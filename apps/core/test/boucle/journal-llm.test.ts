@@ -4,13 +4,14 @@ import "../moteur-environnement";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps, pyJsonLoads, longueurPy, prefixePy } from "@elpis/commun";
 import type { Reglages } from "@elpis/config";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
+import type { Dict } from "@elpis/commun";
 
 import { remplacerBase } from "../../src/base";
 import {
@@ -23,8 +24,6 @@ import {
 } from "../../src/boucle/journal-llm";
 import type { EchangeLlm } from "../../src/boucle/journal-llm";
 import { installerContexteUsage } from "../../src/boucle/ports";
-import { longueurPy, prefixePy } from "../../src/python";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 interface Vecteurs {

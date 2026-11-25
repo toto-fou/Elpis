@@ -5,6 +5,7 @@ import "../moteur-environnement";
 import { describe, expect, it } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import {
   capRunToolHistory,
@@ -14,7 +15,6 @@ import {
   SENTINELLE,
 } from "../../src/boucle/run";
 import type { ChampsRun } from "../../src/boucle/run";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { deplier } from "./aides";
 

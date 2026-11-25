@@ -10,6 +10,7 @@ import {
   texteOu,
   veritePy,
 } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { ValueErrorEn } from "../../../erreur-bilingue";
 import { journal } from "../../../journal";
@@ -22,7 +23,6 @@ import {
   TASK_MAX_ITERS_WEB,
 } from "../../../llm/constantes";
 import { loadAgentPersona } from "../../../prompts/systeme";
-import type { Dict } from "../../../python";
 import { toolsDeniedFor } from "../../categories";
 import {
   AGENT_NAME_RE,

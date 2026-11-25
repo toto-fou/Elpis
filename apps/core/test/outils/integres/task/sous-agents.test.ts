@@ -11,6 +11,7 @@ import { schemaBilanTache } from "@elpis/contracts";
 import type { ConfigMcp } from "@elpis/mcp";
 import type { SousAgent } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import { buildCallMeta, sansAlerteDisque } from "../../../../src/boucle/dispatch-outils";
 import { executeToolBatch } from "../../../../src/boucle/execution-outils";
@@ -26,7 +27,6 @@ import { brancheDeLaListe } from "../../../../src/outils/integres/task/controles
 import type { PortsHoteTache } from "../../../../src/outils/integres/task/controles";
 import * as T from "../../../../src/outils/integres/task";
 import { installerManifesteMcp } from "../../../../src/outils/ports";
-import type { Dict } from "../../../../src/python";
 
 type Runner = (o: OptionsRun) => Promise<SortieRun>;
 

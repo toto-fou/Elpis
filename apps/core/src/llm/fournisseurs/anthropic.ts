@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fournisseurs/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
-import { ErreurPython, intPy, pyJsonDumps, rstripPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  intPy,
+  pyJsonDumps,
+  rstripPy,
+  stripPy,
+  strPy,
+  veritePy,
+  estDict,
+  getPy,
+  iterExige,
+  mettreAJourPy,
+} from "@elpis/commun";
 import { config, parseJsonPy } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../../journal";
-import { estDict } from "../../python";
-import type { Dict } from "../../python";
 import { avecFlux, CancelledError, estAnnulation, getLlmClient } from "../client-http";
 import type { ReponseFlux } from "../client-http";
-import { getPy, iterExige, mettreAJourPy } from "../dict-py";
 import { measureThinkingTokens } from "../jetons-raisonnement";
 import { executions } from "../ports";
 import {

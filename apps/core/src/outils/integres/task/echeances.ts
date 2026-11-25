@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/echeances.ts — fin d'un sous-agent à ses échéances : rapport coupé sans mot inachevé, rapport de garde assemblé au délai dur. */
 import { stripPy, strPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
-import type { Dict } from "../../../python";
 import type { FichierBilan } from "./bilan";
 
 /** Rapport interrompu en pleine génération (délai dur, limite de sortie du moteur) : le mot inachevé retiré (coupe au dernier blanc), sauf s'il finit déjà une phrase, puis la note du harnais. */

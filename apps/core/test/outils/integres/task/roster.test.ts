@@ -9,11 +9,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ErreurPython } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { installerFileLlm, installerTokenHex } from "../../../../src/boucle/ports";
 import * as T from "../../../../src/outils/integres/task";
 import { installerManifesteMcp } from "../../../../src/outils/ports";
-import type { Dict } from "../../../../src/python";
 import { lireVecteurs } from "../../../vecteurs-moteur";
 import { deplier } from "../../../boucle/aides";
 import { ecartDefinitionTache } from "./ecart-tache";

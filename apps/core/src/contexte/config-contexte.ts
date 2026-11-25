@@ -2,7 +2,23 @@
 /** apps/core/src/contexte/config-contexte.ts — textes et réglages injectés au LLM (`context_config.json`), chargés au démarrage : défaut = littéral de l'appelant. */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, ErreurPython, estErreurPython, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  comparePointsDeCode,
+  ErreurPython,
+  estErreurPython,
+  stripPy,
+  strPy,
+  veritePy,
+  intPy as entierPy,
+  estDict,
+  exigerDict,
+  floatPy as flottantPy,
+  iterPy,
+  lire,
+  longueurPy,
+  lowerPy,
+  ouPy as ou,
+} from "@elpis/commun";
 import {
   asStr,
   CHARS_PER_TOKEN,
@@ -13,11 +29,10 @@ import {
   readJsonFile,
   resolveRel,
 } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
 import { getCategories, manifestSource } from "../outils/categories";
-import { entierPy, estDict, exigerDict, flottantPy, iterPy, lire, longueurPy, lowerPy, ou } from "../python";
-import type { Dict } from "../python";
 
 const log = journal("context_config");
 /** env `APP_CONTEXT_CONFIG` > `app.context_config_path` de config.json > défaut ; lu au chargement. */

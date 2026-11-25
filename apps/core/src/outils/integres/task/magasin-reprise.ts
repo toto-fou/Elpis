@@ -20,9 +20,9 @@ import { open, rename, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
 
 import { clesOrdonnees, estDict, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../../../journal";
-import type { Dict } from "../../../python";
 
 const log = journal("outils.reprise-taches");
 

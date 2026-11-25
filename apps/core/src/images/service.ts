@@ -2,16 +2,28 @@
 /** apps/core/src/images/service.ts — orchestration : moteur configuré, capacités en cache, validation, créneaux de la file commune, génération, magasin. */
 import { createHash } from "node:crypto";
 
-import { arrondiEntierPy, arrondiPy, ErreurPython, floatPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  arrondiEntierPy,
+  arrondiPy,
+  ErreurPython,
+  floatPy,
+  stripPy,
+  strPy,
+  veritePy,
+  intPy as entierPy,
+  estDict,
+  lire,
+  longueurPy,
+  prefixePy,
+} from "@elpis/commun";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
+import type { Dict } from "@elpis/commun";
 
 import { base as baseApp } from "../base";
 import { journal } from "../journal";
 import { LLMCircuitOpen, LLMQueueAborted } from "../llm/ordonnanceur";
 import type { Priorite, Slot } from "../llm/ordonnanceur";
-import { entierPy, estDict, lire, longueurPy, prefixePy } from "../python";
-import type { Dict } from "../python";
 import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, imageRequest, QUEUE_MAX_S } from "./base";
 import type { Horloges, ImageProvider, ImageRequest, ImageResult, InfoProgres, SuiviProgres } from "./base";
 import { cleImages } from "./cle";

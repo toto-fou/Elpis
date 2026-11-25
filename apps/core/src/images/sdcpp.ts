@@ -2,12 +2,11 @@
 /** apps/core/src/images/sdcpp.ts — API native `/sdcpp/v1` de sd-server : soumission, sondage du job (file, avancée réelle), annulation. */
 import { randomInt } from "node:crypto";
 
-import { arrondiPy, FlottantPy, maxPy, minPy, rstripPy, strPy, veritePy } from "@elpis/commun";
+import { arrondiPy, FlottantPy, maxPy, minPy, rstripPy, strPy, veritePy, estDict, lire } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
 import { CancelledError } from "../llm/client-http";
-import { estDict, lire } from "../python";
-import type { Dict } from "../python";
 import { dataUrl, HINT_ADMIN, HORLOGES_SYSTEME, ImageError, QUEUE_MAX_S, toResult } from "./base";
 import type {
   Horloges,

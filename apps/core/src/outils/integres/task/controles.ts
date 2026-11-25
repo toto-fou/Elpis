@@ -4,10 +4,10 @@ import { estDict, jsonLoads, prefixePy, strPy } from "@elpis/commun";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { sousAgentEnDict } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { appelerHote } from "../../../admin/pilote-bac";
 import { sandboxHostFor } from "../../../relais/hotes";
-import type { Dict } from "../../../python";
 import { collectMcpTools } from "../../catalogue";
 import { executerOutilMcp } from "../../mcp/clients";
 

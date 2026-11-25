@@ -2,14 +2,12 @@
 /** apps/core/src/llm/fournisseurs/llama-flux.ts — flux reprenable de llama-server : session nommée (HMAC), reprise, arrêt explicite, fin du raisonnement, signe de vie observé. */
 import { createHmac } from "node:crypto";
 
-import { rstripPy, strPy, utf8Remplace, veritePy } from "@elpis/commun";
+import { rstripPy, strPy, utf8Remplace, veritePy, estDict, getPy, iterExige } from "@elpis/commun";
 import { config } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../../journal";
-import { estDict } from "../../python";
-import type { Dict } from "../../python";
 import type { ClientHttp, Delais, ReponseFlux } from "../client-http";
-import { getPy, iterExige } from "../dict-py";
 import { currentEngine } from "../moteurs";
 
 const log = journal("llama_stream");

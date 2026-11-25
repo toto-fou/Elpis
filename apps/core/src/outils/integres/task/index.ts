@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/index.ts — outils intégrés des sous-agents (`task`, `task_status`, `task_wait`, `task_send`) construits par tour, et leur API publique pour le reste du core et ses tests. */
-import type { Dict } from "../../../python";
+import type { Dict } from "@elpis/commun";
 import type { AppelIntegre, OutilIntegre } from "../../catalogue";
 import { attendreTache, envoyerTache, statutTache } from "./canal";
 import {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/reprise.ts — reprises par `task_id` : enregistrements en mémoire (TTL, plafonds) relus contre le magasin disque, points de reprise d'un enfant en cours, état gardé à sa fin. */
 import { estDict, longueurPy, strPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { toolMsgWeight } from "../../../boucle/run";
 import { journal } from "../../../journal";
@@ -10,7 +11,6 @@ import {
   TASK_RESUME_MAX_BYTES,
   TASK_RESUME_TTL_S,
 } from "../../../llm/constantes";
-import type { Dict } from "../../../python";
 import type { RunEnfant } from "./enfant";
 import * as Store from "./magasin-reprise";
 import { cle, estLeDernier } from "./registre";

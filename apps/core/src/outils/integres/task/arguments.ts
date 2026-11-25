@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/arguments.ts — lecture et validation des paramètres facultatifs d'un appel `task`. */
-import type { Dict } from "../../../python";
+import type { Dict } from "@elpis/commun";
 
 /** Paramètres facultatifs de `task` validés ; `erreur` : refus à rendre tel quel. */
 export interface ArgsTache {

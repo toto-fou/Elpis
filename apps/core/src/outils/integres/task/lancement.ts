@@ -12,12 +12,12 @@ import {
   texteOu,
 } from "@elpis/commun";
 import type { SessionNavigateur } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { emit } from "../../../boucle/evenements";
 import { tokenHex } from "../../../boucle/ports";
 import { TASK_CHILD_TIMEOUT_S } from "../../../llm/constantes";
 import type { Priorite } from "../../../llm/ordonnanceur";
-import type { Dict } from "../../../python";
 import type { AppelIntegre } from "../../catalogue";
 import { err } from "../../erreur-outil";
 import { lireArgsTache } from "./arguments";

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/evenements.ts — émission d'un événement du flux par la boucle (`_emit`) ; registre dans @elpis/contracts. */
 import { estErreurAnnulation } from "@elpis/commun";
-
-import type { Dict } from "../python";
+import type { Dict } from "@elpis/commun";
 
 export type Evenement = Dict;
 export type SurEvenement = ((e: Evenement) => void | Promise<void>) | null | undefined;

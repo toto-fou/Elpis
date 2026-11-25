@@ -17,8 +17,14 @@ import {
   sansAccentsPy,
   stripPy,
   strPy,
+  BLANC_PY,
+  intPy as entierPy,
+  longueurPy,
+  lowerPy,
+  poserCle as poser,
+  prefixePy,
 } from "@elpis/commun";
-import type { EntreeZipEcrite, MembreZip } from "@elpis/commun";
+import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/commun";
 import { config, safeSandboxName } from "@elpis/config";
 import {
   comparerChemins,
@@ -56,8 +62,6 @@ import type { Frontmatter, SkillSpec, ValeurFrontmatter } from "@elpis/skills";
 
 import { journal } from "../journal";
 import { exigerUtf8, lireTextePy } from "../memoire/magasin";
-import { BLANC_PY, entierPy, longueurPy, lowerPy, poser, prefixePy } from "../python";
-import type { Dict } from "../python";
 import { pousserMiroir } from "./miroir-distant";
 import { comptesSkills } from "./ports";
 

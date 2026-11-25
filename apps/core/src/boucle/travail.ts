@@ -2,6 +2,7 @@
 /** apps/core/src/boucle/travail.ts — messages de travail d'un run en forme canonique (ce que le moteur a vu, tête brute, paires appel/résultat complètes) : reprise d'un sous-agent. */
 import { config } from "@elpis/config";
 import { estDict, strPy, stripPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import {
   applyPruneMarks,
@@ -10,7 +11,6 @@ import {
   stripInternalKeys,
 } from "../contexte/elagage";
 import { isSummaryCarrier } from "../contexte/etat-compression";
-import type { Dict } from "../python";
 import { sansAlerteDisque } from "./dispatch-outils";
 import { contentText, SENTINELLE } from "./run";
 import type { RunContext, RunRecord } from "./run";

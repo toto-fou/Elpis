@@ -8,6 +8,7 @@ import path from "node:path";
 
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import { executeToolBatch } from "../../../../src/boucle/execution-outils";
 import type { OptionsRun } from "../../../../src/boucle/orchestrateur";
@@ -15,7 +16,6 @@ import type { SortieRun } from "../../../../src/boucle/sortie";
 import type * as C from "../../../../src/llm/constantes";
 import * as T from "../../../../src/outils/integres/task";
 import { installerManifesteMcp } from "../../../../src/outils/ports";
-import type { Dict } from "../../../../src/python";
 
 vi.mock("../../../../src/llm/constantes", async (orig) => ({
   ...(await orig<typeof C>()),

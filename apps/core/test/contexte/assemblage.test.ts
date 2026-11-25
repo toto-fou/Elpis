@@ -2,6 +2,7 @@
 /** apps/core/test/contexte/assemblage.test.ts — assemblage du message système de tête, rejoué sur les vecteurs Python (doublures identiques). */
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import * as A from "../../src/contexte/assemblage";
 import { CTX } from "../../src/contexte/config-contexte";
@@ -11,7 +12,6 @@ import {
   installerPromptsCapacites,
   portPromptsCapacites,
 } from "../../src/contexte/ports";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 interface Vecteurs {

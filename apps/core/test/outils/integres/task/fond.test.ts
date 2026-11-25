@@ -9,6 +9,7 @@ import path from "node:path";
 import { CancelledError } from "@elpis/commun";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import { tachesSimultanees } from "../../../../src/outils/integres/task";
 import type { OptionsRun } from "../../../../src/boucle/orchestrateur";
@@ -18,7 +19,6 @@ import { prepareToolResultForModel } from "../../../../src/contexte/elagage";
 import * as T from "../../../../src/outils/integres/task";
 import { installerManifesteMcp, installerTachesFond } from "../../../../src/outils/ports";
 import type { FinFond, PortTachesFond } from "../../../../src/outils/ports";
-import type { Dict } from "../../../../src/python";
 import type * as Constantes from "../../../../src/llm/constantes";
 
 const slots = vi.hoisted(() => ({ total: 0 }));

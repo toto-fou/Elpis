@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/modeles.ts — fenêtre par slot, nombre de slots et slots occupés du serveur de la cible (caches du process à TTL) ; invalidation globale par registre. */
-import { ErreurPython, estErreurPython, intPy, quotePy, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  estErreurPython,
+  intPy,
+  quotePy,
+  stripPy,
+  strPy,
+  veritePy,
+  estDict,
+  getPy,
+} from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { estDict } from "../python";
-import type { Dict } from "../python";
 import { VISION_CAPABILITY_CACHE } from "./constantes";
-import { getPy } from "./dict-py";
 import { engineCaps } from "./fournisseurs/llama-capacites";
 import { llamaGet, llamaGetText, monotonic } from "./llama-http";
 import { currentEngine, engineLimits } from "./moteurs";

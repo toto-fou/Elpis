@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/traits.ts — ce qu'un outil fait (sériel, rejouable, lecture seule, mutant), décidé en un seul endroit. */
-import { stripPy, veritePy } from "@elpis/commun";
+import { stripPy, veritePy, lowerPy } from "@elpis/commun";
 
 import { LLAMA_TOOL_SERIAL_PREFIXES } from "../llm/constantes";
-import { lowerPy } from "../python";
 import { extractAnnotations, toolInfo, toolPolicy } from "./categories";
 
 export interface ToolTraits {

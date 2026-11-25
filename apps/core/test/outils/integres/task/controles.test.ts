@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/outils/integres/task/controles.test.ts — appels du harnais de `task` à l'hôte d'outils : branche relue par un seul `git_query(action="branches")`, en lecture seule, `null` sur toute panne ; navigateur des sous-agents (fix du quota, sessions orphelines fermées au démarrage). */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import type * as Hotes from "../../../../src/relais/hotes";
 import type { SandboxHost } from "../../../../src/relais/hotes";
-import type { Dict } from "../../../../src/python";
 
 const etat = vi.hoisted(() => ({
   appels: [] as { nom: string; args: unknown; categories: unknown }[],

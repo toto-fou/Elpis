@@ -14,11 +14,11 @@ import type {
   PassageTrouve,
 } from "@elpis/rag";
 import { neutraliserJetonsRole } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
 import type { OutilIntegre } from "../outils/catalogue";
 import { err } from "../outils/erreur-outil";
-import type { Dict } from "../python";
 import { collectionsActivesRag, lireReglageRagChat } from "./chat";
 import type { CollectionActiveRag } from "./chat";
 import { ragActif } from "./depot";

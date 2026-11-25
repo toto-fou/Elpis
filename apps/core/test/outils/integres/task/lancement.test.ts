@@ -9,13 +9,13 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CancelledError } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import type { OptionsRun } from "../../../../src/boucle/orchestrateur";
 import { installerFileLlm, installerTokenHex } from "../../../../src/boucle/ports";
 import type { SortieRun } from "../../../../src/boucle/sortie";
 import * as T from "../../../../src/outils/integres/task";
 import { installerManifesteMcp } from "../../../../src/outils/ports";
-import type { Dict } from "../../../../src/python";
 
 function compteurHex(): (n: number) => string {
   let i = 0;

@@ -2,11 +2,10 @@
 /** apps/core/src/llm/llama-http.ts — appels courts au serveur d'inférence (client d'administration partagé) : GET, POST, DELETE, routes par modèle d'un routeur. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { quotePy, raisonAnnulation } from "@elpis/commun";
+import { quotePy, raisonAnnulation, estDict, prefixePy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { estDict, prefixePy } from "../python";
-import type { Dict } from "../python";
 import { CancelledError, ClientHttp } from "./client-http";
 import { engineCaps } from "./fournisseurs/llama-capacites";
 import { currentEngine, racineIntegre } from "./moteurs";

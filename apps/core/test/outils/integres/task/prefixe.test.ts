@@ -9,6 +9,7 @@ import path from "node:path";
 import { HttpError } from "@elpis/commun";
 import { surchargerConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import { jalonDansDernierResultat } from "../../../../src/boucle/dispatch-outils";
 import { harnessStatusLine } from "../../../../src/boucle/orchestrateur";
@@ -28,7 +29,6 @@ import {
 import { blocHerite, traceDuTour } from "../../../../src/outils/integres/task/brief";
 import { buildTaskBuiltinTool } from "../../../../src/outils/integres/task";
 import { installerManifesteMcp } from "../../../../src/outils/ports";
-import type { Dict } from "../../../../src/python";
 
 // SGLang avec parseur de réflexion : le seul cas où l'ancien code imposait « Raisonnement conservé ».
 vi.mock("../../../../src/llm/sonde-moteur", async (importOriginal) => {

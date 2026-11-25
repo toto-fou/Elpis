@@ -5,6 +5,7 @@ import "../moteur-environnement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import * as F from "../../src/boucle/flux-llm";
 import { durationMsFromTimings } from "../../src/boucle/journal-llm";
@@ -14,7 +15,6 @@ import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { finDeFlux, SseStreamResult, timingsMesures } from "../../src/llm/fournisseurs/llamacpp";
 import { installerDisjoncteur, installerExecutions } from "../../src/llm/ports";
 import { oublierSondes } from "../../src/llm/sonde-moteur";
-import type { Dict } from "../../src/python";
 import { lignesSse, reponseEntiere } from "../llm/faux-vllm-sglang";
 import type { Dialecte, Scenario } from "../llm/faux-vllm-sglang";
 import { data, FauxClient, FauxFlux, reponse } from "./faux-moteur";

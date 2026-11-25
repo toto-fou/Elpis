@@ -63,7 +63,7 @@ import {
 } from "../../src/images/service";
 import { dimensionsImage } from "@elpis/images";
 import { prepareSource, reduireCapture, reduireLargeur, tailleVignette, vignette } from "@elpis/images";
-import type { Dict } from "../../src/python";
+import type { Dict } from "@elpis/commun";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
 import { lireJpeg, webpAvecAlpha } from "./fabrique";
 import { FauxMoteur } from "./faux-moteur";

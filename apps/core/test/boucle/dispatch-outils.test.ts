@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { pyJsonDumps } from "@elpis/commun";
 import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/navigateur";
 import type { SousAgent } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import * as D from "../../src/boucle/dispatch-outils";
 import { callStatus, executeToolBatch, exitCode, NON_DEMARRE } from "../../src/boucle/execution-outils";
@@ -26,7 +27,6 @@ import { DEFINITION_TASK_WAIT } from "../../src/outils/integres/task/definition"
 import { RunContext, RunRecord } from "../../src/boucle/run";
 import type { ChampsRun, LoopDeps } from "../../src/boucle/run";
 import { LiveText } from "../../src/boucle/texte-direct";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 const V = lireVecteurs<{

@@ -11,6 +11,7 @@ import {
   texteOu,
 } from "@elpis/commun";
 import { masquerSecretsTexte } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import type { OptionsRun } from "../../../boucle/orchestrateur";
 import { dansPorteeExecution, fileLlm } from "../../../boucle/ports";
@@ -18,7 +19,6 @@ import type { SortieRun } from "../../../boucle/sortie";
 import { journal } from "../../../journal";
 import { TASK_RESULT_PERSIST_CAP } from "../../../llm/constantes";
 import { currentEngine } from "../../../llm/moteurs";
-import type { Dict } from "../../../python";
 import { BUDGET_WARNINGS_MAX, texteAvertissement } from "./bilan";
 import type { Bilan } from "./bilan";
 import { CONSIGNE_CLOTURE } from "./brief";

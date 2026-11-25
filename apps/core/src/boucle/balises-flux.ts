@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/balises-flux.ts — découpeur en flux des balises de raisonnement (`<think>`, `<|thinking|>`) coupées entre deux morceaux SSE. */
-import { ErreurPython, veritePy } from "@elpis/commun";
+import { ErreurPython, veritePy, nomTypePy, lowerPy } from "@elpis/commun";
 
-import { nomTypePy } from "../llm/dict-py";
 import type { DecoupeurPensee } from "../llm/fournisseurs/llamacpp";
-import { lowerPy } from "../python";
 
 export type GenreSegment = "content" | "thinking";
 export type Segment = [GenreSegment, string];

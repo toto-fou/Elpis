@@ -3,9 +3,9 @@
 import "./environnement-fournisseurs";
 
 import { describe, expect, it } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import { demarrerFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
-import type { Dict } from "../../src/python";
 import { moteurFrais } from "./moteur-frais";
 
 async function monter(type: "vllm" | "sglang", parseurReflexion: string | null) {

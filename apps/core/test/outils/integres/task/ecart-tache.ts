@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/outils/integres/task/ecart-tache.ts — écart voulu à la référence des tests de la définition de `task` (ecarts-python.md de la v0.1.2, « Sous-agents ») : le roster et les types viennent de la référence (résumé de `pr` porté), la description en quatre notes et les huit paramètres sont ceux du TS. */
-import type { Dict } from "../../../../src/python";
+import type { Dict } from "@elpis/commun";
 
 /** `pr` ne publie plus : il rend la commande de publication au parent. */
 const RESUME_PR_PYTHON = "- pr: branches, commits and opens the pull request for work already in the tree";

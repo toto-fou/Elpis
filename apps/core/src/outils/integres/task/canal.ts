@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/canal.ts — outils du parent sur un enfant en fond de sa conversation : `task_status` (lire), `task_wait` (attendre son rapport), `task_send` (lui parler, le faire conclure). */
 import { CancelledError, estDict, longueurPy, pyJsonDumps, strPy, stripPy, texteOu } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { ATTENTE_DEFAUT_S, ATTENTE_MAX_S } from "../../../llm/constantes";
-import type { Dict } from "../../../python";
 import type { AppelIntegre } from "../../catalogue";
 import { err } from "../../erreur-outil";
 import { tachesFond } from "../../ports";

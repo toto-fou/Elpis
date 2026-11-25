@@ -7,9 +7,9 @@ import {
   SHELL_SOUS_AGENT_DELAI_MAX_S,
 } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { neutraliserBalisesHarnais } from "../../../contexte/elagage";
-import type { Dict } from "../../../python";
 import type { ContexteParent } from "../../catalogue";
 import { renderChecklist } from "../format-todo";
 

@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cycle-modeles.ts — charger, décharger, attendre l'inactivité des slots du llama-server (caches de modèle vidés au changement). */
-import { stripPy, veritePy } from "@elpis/commun";
+import { stripPy, veritePy, lire, getPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { lire } from "../python";
-import type { Dict } from "../python";
-import { getPy } from "./dict-py";
 import { dormir, llamaGet, llamaGetText, llamaPost, monotonic } from "./llama-http";
 import { invaliderAuChangementDeModele } from "./modeles";
 import { parsePrometheusMetrics } from "./sante";

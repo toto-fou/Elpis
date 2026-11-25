@@ -21,15 +21,17 @@ import {
   suffixePy,
   utf8Remplace,
   veritePy,
+  estDict,
+  lire,
+  splitlinesPy,
 } from "@elpis/commun";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/outils-mcp";
 import { neutraliserMarqueursTour } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
 import { toolPolicy } from "../outils/categories";
-import { estDict, lire, splitlinesPy } from "../python";
-import type { Dict } from "../python";
 import { BUDGET } from "./budget";
 import {
   countMessagesTokensPerMsg,

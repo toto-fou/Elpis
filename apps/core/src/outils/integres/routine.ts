@@ -4,10 +4,10 @@ import { HttpError, pyJsonDumps, stripPy } from "@elpis/commun";
 import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { err, ok } from "@elpis/outils-mcp";
+import type { Dict } from "@elpis/commun";
 
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
 import { getToolCategoriesDict } from "../categories";
-import type { Dict } from "../../python";
 import { texteModele } from "../../erreur-bilingue";
 import { createRoutine } from "../../routines/magasin";
 import { chargeRoutine } from "../../routines/validation";

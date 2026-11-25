@@ -1,14 +1,28 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sante.ts — santé du serveur d'inférence : préflight de la cible, modèle chargé (cache 5 s), inventaire, métriques Prometheus. */
-import { floatPy, intPy, quotePy, stripPy, strPy, urlsplit, veritePy } from "@elpis/commun";
+import {
+  floatPy,
+  intPy,
+  quotePy,
+  stripPy,
+  strPy,
+  urlsplit,
+  veritePy,
+  estDict,
+  splitlinesPy,
+  splitPy,
+  getPy,
+  inPy,
+  itemPy,
+  iterExige,
+  poserCle,
+} from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { estDict, splitlinesPy, splitPy } from "../python";
-import type { Dict } from "../python";
 import { currentTarget } from "./cible";
 import type { LlmTarget } from "./cible";
 import { ClientHttp, ConnectError, delais, getLlmClient } from "./client-http";
-import { getPy, inPy, itemPy, iterExige, poserCle } from "./dict-py";
 import { buildHeaders as enTetesAnthropic } from "./fournisseurs/anthropic";
 import { headers as enTetesOpenai } from "./fournisseurs/openai-compat";
 import { llamaGet, llamaGetText, METRICS_OFF_S, metricsOffUntil, monotonic } from "./llama-http";

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/contrat-resultat.ts — un résultat d'outil dénote-t-il un échec, et de l'outil lui-même ? Source unique (boucle, compression, sous-agents). */
-import { estDict } from "../python";
-import type { Dict } from "../python";
+import { estDict } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 const CONSTANTES_PY = ["-Infinity", "Infinity", "NaN"] as const;
 const NOMBRE = /-?(?:0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?/y;

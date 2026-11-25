@@ -2,13 +2,22 @@
 /** apps/core/src/contexte/tokens.ts — SEUL compteur de tokens : exact via la tokenisation du moteur de la cible (selon son profil), repli estimé (chars pondérés, ratio mesuré). */
 import { createHash } from "node:crypto";
 
-import { arrondiEntierPy, intPy, pyJsonDumps, strPy, utf8Remplace, veritePy } from "@elpis/commun";
+import {
+  arrondiEntierPy,
+  intPy,
+  pyJsonDumps,
+  strPy,
+  utf8Remplace,
+  veritePy,
+  estDict,
+  longueurPy,
+  getPy,
+  iterExige,
+} from "@elpis/commun";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { estDict, longueurPy } from "../python";
-import type { Dict } from "../python";
-import { getPy, iterExige } from "../llm/dict-py";
 import { engineUrlHeaders, llamaPost, monotonic } from "../llm/llama-http";
 import { currentEngine } from "../llm/moteurs";
 import type { EngineRef } from "../llm/moteurs";

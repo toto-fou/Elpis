@@ -79,7 +79,7 @@ import {
 } from "../../src/bureau";
 import type { PrimitivesBureau, ReponseHttp, RequeteHttp, RequetePost } from "../../src/bureau";
 import { dimensionsImage } from "@elpis/images";
-import type { Dict } from "../../src/python";
+import type { Dict } from "@elpis/commun";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
 
 type Attendu = { valeur?: unknown; erreur?: string };

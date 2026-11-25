@@ -7,12 +7,12 @@ import { estTokensText, toolPromptTokens } from "../contexte/tokens";
 import type { Slot } from "../llm/ordonnanceur";
 import { avecPartDuCompte } from "../llm/part-compte";
 import { journal } from "../journal";
-import type { Dict } from "../python";
 import { resultIsToolFailure } from "./contrat-resultat";
 import type { SurEvenement } from "./evenements";
 import type { ConfigMcp } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 import type { OutilIntegre } from "../outils/catalogue";
 
 import type { LlamaChatFn } from "../contexte/compresseur";

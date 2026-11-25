@@ -5,6 +5,7 @@ import "../moteur-environnement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import * as F from "../../src/boucle/flux-llm";
 import { installerControleRaisonnement } from "../../src/boucle/ports";
@@ -14,7 +15,6 @@ import { SseStreamResult } from "../../src/llm/fournisseurs/llamacpp";
 import { continueFinalCache } from "../../src/llm/parametres";
 import { installerDisjoncteur } from "../../src/llm/ports";
 import { KIND_CONTEXT_OVERFLOW, LLMFailure } from "../../src/llm/reprises";
-import type { Dict } from "../../src/python";
 import { data, FauxClient, FauxFlux, reponse } from "./faux-moteur";
 import type * as LlamaCapacites from "../../src/llm/fournisseurs/llama-capacites";
 import type * as LlamaFlux from "../../src/llm/fournisseurs/llama-flux";

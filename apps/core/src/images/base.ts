@@ -3,8 +3,7 @@
 import { strPy, veritePy } from "@elpis/commun";
 import { dimensionsImage, IMAGE_FORMATS, ImageError, sniffMime } from "@elpis/images";
 import type { Dimensions } from "@elpis/images";
-
-import type { Dict } from "../python";
+import type { Dict } from "@elpis/commun";
 
 export { IMAGE_FORMATS, ImageError, sniffMime };
 export type { OptionsErreurImage } from "@elpis/images";

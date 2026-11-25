@@ -2,13 +2,13 @@
 /** apps/core/test/contexte/elagage.test.ts — élagage, hygiène et budget dur rejoués sur les vecteurs Python (historiques générés). */
 import { surchargerConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import * as P from "../../src/contexte/elagage";
 import type * as Jetons from "../../src/contexte/tokens";
 import { assainirCharge, rendreEvenement } from "../../src/jobs/rendu";
 import { rendreTache } from "../../src/outils/integres/task/bilan";
 import type { Bilan } from "../../src/outils/integres/task/bilan";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 vi.mock("../../src/contexte/tokens", async (importOriginal) => {

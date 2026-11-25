@@ -3,6 +3,7 @@
 import "../moteur-environnement";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import * as U from "../../src/boucle/appels-uniques";
 import {
@@ -16,7 +17,6 @@ import { installerFileLlm, installerTodos } from "../../src/boucle/ports";
 import type { PortFileLlm } from "../../src/boucle/ports";
 import { ConnectError } from "../../src/llm/client-http";
 import { LLMFailure } from "../../src/llm/reprises";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { sortieFenetreReduite } from "./ecart-budget";
 import type * as Flux from "../../src/boucle/flux-llm";

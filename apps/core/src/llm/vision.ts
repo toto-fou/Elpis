@@ -2,12 +2,11 @@
 /** apps/core/src/llm/vision.ts — capacité vision d'un modèle (entrée `/v1/models` ou sonde de la cible) et dernière capture par chat. */
 import { readFile } from "node:fs/promises";
 
-import { strPy } from "@elpis/commun";
+import { strPy, estDict, getPy, inPy, iterExige } from "@elpis/commun";
 import { dimensionsImage } from "@elpis/images";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { estDict } from "../python";
-import type { Dict } from "../python";
 import { ClientHttp, delais } from "./client-http";
 import {
   LAST_SCREENSHOT,
@@ -16,7 +15,6 @@ import {
   VISION_MAX_WIDTH,
   VISION_MODEL_PATTERNS,
 } from "./constantes";
-import { getPy, inPy, iterExige } from "./dict-py";
 import { builtinEngine, currentEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { images } from "./ports";

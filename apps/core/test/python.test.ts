@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/python.test.ts — aides texte et dict du moteur : Unicode de Python 3.13 vérifié point de code par point de code (vecteurs Python). */
 import { describe, expect, it } from "vitest";
-
-import { FlottantPy } from "../src/skills/frontmatter";
 import {
   dictPy,
-  entierPy,
+  intPy as entierPy,
   estChiffresPy,
   estDict,
-  flottantPy,
+  floatPy as flottantPy,
   longueurPy,
   lowerPy,
   lstripPy,
@@ -16,7 +14,9 @@ import {
   rstripPy,
   splitlinesPy,
   splitPy,
-} from "../src/python";
+} from "@elpis/commun";
+
+import { FlottantPy } from "../src/skills/frontmatter";
 import { lireVecteurs, rejouer } from "./vecteurs-moteur";
 import type { Attendu } from "./vecteurs-moteur";
 

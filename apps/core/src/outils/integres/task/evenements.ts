@@ -14,6 +14,7 @@ import {
   veritePy,
 } from "@elpis/commun";
 import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { resultIsToolFailure } from "../../../boucle/contrat-resultat";
 import { emit } from "../../../boucle/evenements";
@@ -21,7 +22,6 @@ import type { SurEvenement } from "../../../boucle/evenements";
 import type { UsageRun } from "../../../boucle/usage-requete";
 import { neutraliserBalisesHarnais, truncateHeadTail } from "../../../contexte/elagage";
 import { journal } from "../../../journal";
-import type { Dict } from "../../../python";
 import type { Bilan } from "./bilan";
 import type { RunEnfant } from "./enfant";
 import { pointDeReprise } from "./reprise";

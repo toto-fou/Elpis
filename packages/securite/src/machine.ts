@@ -3,7 +3,15 @@
 import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 
-import { adresseIpOuNul, dansReseau, ipv4Mappee, reseauPy, texteIp } from "@elpis/commun";
+import {
+  adresseIpOuNul,
+  bestEffort,
+  dansReseau,
+  isErrno,
+  ipv4Mappee,
+  reseauPy,
+  texteIp,
+} from "@elpis/commun";
 import type { AdresseIp, Reseau } from "@elpis/commun";
 
 /** Interfaces de conteneurs et de machines virtuelles : leurs réseaux sont internes à la machine. */
@@ -23,19 +31,17 @@ function ipLue(v: string): AdresseIp | null {
 }
 
 async function lire(chemin: string): Promise<string> {
-  try {
-    return await readFile(chemin, "utf-8");
-  } catch {
-    return "";
-  }
+  return (
+    (await bestEffort(
+      "machine: read of a network file",
+      () => readFile(chemin, "utf-8"),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES") || isErrno(e, "ENOTDIR"),
+    )) ?? ""
+  );
 }
 
 function interfaces(): ReturnType<typeof networkInterfaces> {
-  try {
-    return networkInterfaces();
-  } catch {
-    return {};
-  }
+  return bestEffort("machine: network interfaces", () => networkInterfaces()) ?? {};
 }
 
 /** IPv4 d'un champ hexadécimal de /proc/net/route (ordre des octets de la machine, petit-boutiste). */

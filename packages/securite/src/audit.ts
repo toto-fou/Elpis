@@ -23,6 +23,7 @@ import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 
 import {
+  bestEffort,
   estCleEntiere,
   FlottantPy,
   modePartage,
@@ -33,6 +34,7 @@ import {
 } from "@elpis/commun";
 
 import { journalDe } from "./ports";
+import { errnoIn } from "./trace";
 
 const PIPE_BUF = 4096;
 const DOSSIER_PROD = "/var/lib/elpis/audit";
@@ -109,18 +111,25 @@ function erreurDeDroits(e: unknown): boolean {
   return code === "EACCES" || code === "EPERM";
 }
 
+const DIRECTORY_UNUSABLE = errnoIn("EACCES", "EPERM", "EROFS", "ENOENT", "ENOTDIR", "ELOOP", "ENOSPC");
+const BAD_DESCRIPTOR = errnoIn("EBADF");
+
 function inscriptible(dossier: string): boolean {
-  try {
-    if (!existsSync(dossier)) return false;
-    const test = join(dossier, ".write_test");
-    closeSync(
-      openSync(test, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NONBLOCK),
-    );
-    unlinkSync(test);
-    return true;
-  } catch {
-    return false;
-  }
+  if (!existsSync(dossier)) return false;
+  const test = join(dossier, ".write_test");
+  return (
+    bestEffort(
+      "audit: write probe of the audit directory",
+      () => {
+        closeSync(
+          openSync(test, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NONBLOCK),
+        );
+        unlinkSync(test);
+        return true;
+      },
+      DIRECTORY_UNUSABLE,
+    ) ?? false
+  );
 }
 
 /** `_default_audit_dir` : ELPIS_AUDIT_DIR, sinon /var/lib/elpis/audit s'il est inscriptible, sinon <racine>/logs/audit. */
@@ -196,12 +205,16 @@ export function lireCleAudit(chemin: string): Buffer | null {
 
 /** Vrai quand stderr est le flux du journal systemd (`dev:ino` de JOURNAL_STREAM = ceux du descripteur 2). */
 function fluxJournalSysteme(): boolean {
-  try {
-    const st = fstatSync(2);
-    return process.env["JOURNAL_STREAM"] === `${st.dev}:${st.ino}`;
-  } catch {
-    return false;
-  }
+  return (
+    bestEffort(
+      "audit: stat of stderr",
+      () => {
+        const st = fstatSync(2);
+        return process.env["JOURNAL_STREAM"] === `${st.dev}:${st.ino}`;
+      },
+      BAD_DESCRIPTOR,
+    ) ?? false
+  );
 }
 
 /** Le signal « journal non signé » n'est émis qu'une fois par process. */
@@ -257,11 +270,10 @@ export function oublierConfigurationAudit(): void {
 /** Racine du dépôt comme `racineDepot()` de @elpis/config : `ELPIS_RACINE`, sinon trois niveaux au-dessus de ce fichier. */
 function racineParDefaut(): string {
   const racine = process.env["ELPIS_RACINE"] || resolve(import.meta.dirname, "..", "..", "..");
-  try {
-    return realpathSync(racine);
-  } catch {
-    return racine;
-  }
+  return (
+    bestEffort("audit: realpath of the repository root", () => realpathSync(racine), DIRECTORY_UNUSABLE) ??
+    racine
+  );
 }
 
 /** Sans `configureAudit`, réglages de l'environnement comme `_auto_configure` : un échec garde l'audit, sans HMAC. */
@@ -374,11 +386,13 @@ function propreTrie(v: unknown, profondeur: number): unknown {
 
 /** Chemin rapide de `jsonDetails` (exporté pour les tests) : `propreTrie` puis JSON.stringify ; `null` hors du domaine simple ou à la moindre exception. */
 export function jsonDetailsRapide(details: unknown): string | null {
-  try {
-    return (JSON.stringify(propreTrie(details, 0)) as string | undefined) ?? null;
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort(
+      "audit: fast serialization of details",
+      () => (JSON.stringify(propreTrie(details, 0)) as string | undefined) ?? null,
+      (e) => e === HORS_DOMAINE || e instanceof TypeError || e instanceof RangeError,
+    ) ?? null
+  );
 }
 
 /** `json(propre(details))` : chemin rapide, sinon l'ancien chemin, qui rend ses octets ou son exception. */
@@ -422,23 +436,18 @@ const borne = (v: string | null | undefined): string | null => (v == null ? null
 
 function fermerFichier(): void {
   if (fichier === null) return;
-  try {
-    closeSync(fichier.fd);
-  } catch {
-    /* déjà fermé */
-  }
+  const ouvert = fichier.fd;
   fichier = null;
+  bestEffort("audit: close of the day file", () => closeSync(ouvert), BAD_DESCRIPTOR);
 }
 
 /** Fichier du jour ouvert sans suivre de lien : créé en 0640 (0660 sous le groupe des données : les trois services y ajoutent ; rendu au propriétaire du dossier si root) ou rouvert s'il a été retiré ; refusé s'il n'est pas un fichier régulier à un seul lien. */
 function fdDuJour(dossier: string, jour: string): number {
   const chemin = `${dossier}/audit-${jour}.jsonl`;
   if (fichier !== null && fichier.chemin === chemin) {
-    try {
-      if (fstatSync(fichier.fd).nlink > 0) return fichier.fd;
-    } catch {
-      /* rouvert plus bas */
-    }
+    const ouvert = fichier.fd;
+    if (bestEffort("audit: stat of the open day file", () => fstatSync(ouvert).nlink > 0, BAD_DESCRIPTOR))
+      return ouvert;
   }
   fermerFichier();
   let fd: number;
@@ -461,16 +470,18 @@ function fdDuJour(dossier: string, jour: string): number {
     throw new Error(`${chemin} : pas un fichier régulier à un seul lien`);
   }
   if (cree) {
-    try {
-      fchmodSync(fd, modePartage(0o640));
-      // Créé par un process root (commande d'administration) : rendu au propriétaire du dossier.
-      if (process.getuid?.() === 0) {
-        const d = statSync(dossier);
-        fchownSync(fd, d.uid, d.gid);
-      }
-    } catch {
-      /* au mieux : droits laissés tels quels */
-    }
+    bestEffort(
+      "audit: permissions of the new day file",
+      () => {
+        fchmodSync(fd, modePartage(0o640));
+        // Créé par un process root (commande d'administration) : rendu au propriétaire du dossier.
+        if (process.getuid?.() === 0) {
+          const d = statSync(dossier);
+          fchownSync(fd, d.uid, d.gid);
+        }
+      },
+      errnoIn("EPERM"),
+    );
   }
   fichier = { chemin, fd };
   return fd;
@@ -536,7 +547,7 @@ export function auditEvent(e: EvenementAudit): void {
         erreur,
       );
     } catch {
-      /* comme Python : même le journal ne doit pas faire lever l'audit */
+      process.stderr.write("audit: an event failed and the journal is unavailable\n");
     }
   }
 }
@@ -668,11 +679,7 @@ export function arreterAudit(): void {
   if (ecrivain.battement) clearInterval(ecrivain.battement);
   ecrivain.battement = null;
   for (const f of avantArret) {
-    try {
-      f();
-    } catch {
-      /* un rappel en échec ne retient pas la ligne de fin */
-    }
+    bestEffort("audit: before-stop callback", f);
   }
   auditEvent({ userId: null, username: null, action: "audit.writer.stop", details: { pid: process.pid } });
   fermerFichier();

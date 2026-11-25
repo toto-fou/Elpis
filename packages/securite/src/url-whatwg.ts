@@ -4,6 +4,8 @@ import { domainToASCII } from "node:url";
 
 import { adresseIpOuNul, hostname, port, urlsplit } from "@elpis/commun";
 
+import { traceFailure } from "./trace";
+
 // Caractères qui terminent ou interdisent un hôte pour WHATWG (avec les contrôles, l'espace et DEL) : `domainToASCII` couperait le nom sans le dire.
 const DELIMITEURS_HOTE: ReadonlySet<string> = new Set("#%/:<>?@[\\]^|");
 
@@ -41,7 +43,8 @@ export function cibleNonAmbigue(url: string): URL | null {
 export function urlNonAmbigue(url: string): boolean {
   try {
     return cibleNonAmbigue(url) !== null;
-  } catch {
+  } catch (e) {
+    traceFailure("url-whatwg: unparsable URL", e, e instanceof RangeError);
     return false;
   }
 }

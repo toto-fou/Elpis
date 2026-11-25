@@ -17,6 +17,7 @@ import { ErreurPython, stripPy } from "@elpis/commun";
 import { avecVerrouSync } from "@elpis/verrous";
 
 import { ErreurBase64, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
+import { fsyncDirectory } from "./fsync-directory";
 import { egauxEnTempsConstant } from "./mots-de-passe";
 import { decoderUtf8Py, encoderUtf8Py, estAscii, estErreurPython } from "./outils";
 import { journalDe } from "./ports";
@@ -283,7 +284,8 @@ function lireCle(fichier: string): LectureCle {
   let texte: string;
   try {
     texte = stripPy(decoderUtf8Py(octets).replace(/\r\n?/g, "\n"));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof Error) || !e.message.startsWith("'utf-8' codec can't decode")) throw e;
     return { absent: false, texte: null, motif: "illisible (UTF-8 invalide)" };
   }
   return { absent: false, texte: texte || null, motif: "vide" };
@@ -304,23 +306,6 @@ function relireSousVerrou(fichier: string): LectureCle {
 function cleOuRefus(fichier: string, lue: LectureCle): string | null {
   if (lue.absent) return critique(`Fichier de clé ${fichier} disparu aussitôt créé.`);
   return lue.texte ? coerceToFernetKey(lue.texte) : refuser(fichier, lue.motif);
-}
-
-/** `_fsync_dossier` : rend durable une entrée de dossier ; sans effet là où c'est impossible. */
-function fsyncDossier(dossier: string): void {
-  let fd: number;
-  try {
-    fd = openSync(dossier, "r");
-  } catch {
-    return;
-  }
-  try {
-    fsyncSync(fd);
-  } catch {
-    /* système sans fsync de dossier */
-  } finally {
-    closeSync(fd);
-  }
 }
 
 /** Écrit, synchronise et ferme `fd`. */
@@ -352,7 +337,7 @@ function ecrireExclusif(fichier: string, cle: string): boolean {
     rmSync(fichier, { force: true });
     throw e;
   }
-  fsyncDossier(dirname(fichier));
+  fsyncDirectory(dirname(fichier));
   return true;
 }
 
@@ -364,7 +349,7 @@ function publier(temporaire: string, fichier: string, cle: string): boolean {
     if (codeErreur(e) === "EEXIST") return false;
     return ecrireExclusif(fichier, cle);
   }
-  fsyncDossier(dirname(fichier));
+  fsyncDirectory(dirname(fichier));
   return true;
 }
 

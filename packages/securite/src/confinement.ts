@@ -22,7 +22,9 @@ import {
 import { lstat, open, readdir, rmdir, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import { pyPath, realpathPy, reprPy, stripPy } from "@elpis/commun";
+import { bestEffort, pyPath, realpathPy, reprPy, stripPy } from "@elpis/commun";
+
+import { errnoIn } from "./trace";
 
 /** `O_PATH` de Linux : saisit une entrée sans l'ouvrir (droit de traverser suffisant). */
 export const O_PATH = 0o10000000;
@@ -85,13 +87,7 @@ export function lireDossierBrut(chemin: string): EntreeBrute[] {
   return out;
 }
 
-function tenter(f: () => void): void {
-  try {
-    f();
-  } catch {
-    return;
-  }
-}
+const ENTRY_UNREACHABLE = errnoIn("ENOENT", "ENOTDIR", "EACCES", "EPERM", "ELOOP", "ENAMETOOLONG");
 
 function code(e: unknown): string {
   return String((e as { code?: unknown }).code ?? "");
@@ -126,7 +122,11 @@ export function ouvrirDossierSous(
         suivant = openSync(viaFd(fd, nom), drapeaux);
         const cible = viaFd(suivant);
         if (cree && mode !== undefined && (fstatSync(suivant).mode & 0o777) !== (mode & 0o777))
-          tenter(() => chmodSync(cible, mode));
+          bestEffort(
+            "confinement: chmod of a created directory",
+            () => chmodSync(cible, mode),
+            errnoIn("EPERM"),
+          );
       }
       closeSync(fd);
       fd = suivant;
@@ -152,11 +152,13 @@ export function rouvrir(pfd: number, drapeaux: number = O_RDONLY): number {
 
 /** `leaf_mode` : `st_mode` de l'entrée, lien non suivi ; 0 si elle a disparu ou est inaccessible. */
 export function modeEntree(dossierFd: number, nom: string): number {
-  try {
-    return lstatSync(viaFd(dossierFd, nom)).mode;
-  } catch {
-    return 0;
-  }
+  return (
+    bestEffort(
+      "confinement: lstat of an entry",
+      () => lstatSync(viaFd(dossierFd, nom)).mode,
+      ENTRY_UNREACHABLE,
+    ) ?? 0
+  );
 }
 
 /** `open_leaf` : descripteur en lecture d'un fichier régulier (ou d'un dossier si `dossierPermis`) ; lien, FIFO, socket ou périphérique refusés sans être ouverts. */
@@ -379,13 +381,21 @@ export function ecrireSous(
           const s = Number(options.mtimeNs) / 1e9;
           futimesSync(fd, s, s);
         }
-        tenter(() => fsyncSync(fd));
+        bestEffort(
+          "confinement: fsync of a written file",
+          () => fsyncSync(fd),
+          errnoIn("EINVAL", "ENOSYS", "ENOTSUP"),
+        );
       } finally {
         closeSync(fd);
       }
       renameSync(viaFd(dfd, tmp), viaFd(dfd, feuille));
     } catch (e) {
-      tenter(() => unlinkSync(viaFd(dfd, tmp)));
+      bestEffort(
+        "confinement: removal of a temporary file",
+        () => unlinkSync(viaFd(dfd, tmp)),
+        errnoIn("ENOENT"),
+      );
       throw e;
     }
     return donnees.length;

@@ -4,6 +4,7 @@ import { estErreurAgent } from "@elpis/bac";
 import {
   compilerPy,
   ErreurJsonPy,
+  ErreurPython,
   ErreurRe,
   intPy,
   longueurPy,
@@ -691,7 +692,8 @@ async function lireUn(
         if (!Array.isArray(rng) || rng.length < 1) throw new TypeError("plage");
         s = Math.max(intPy(rng[0]) - 1, 0);
         e = rng.length > 1 && intPy(rng[1]) > 0 ? intPy(rng[1]) : total;
-      } catch {
+      } catch (e) {
+        if (!(e instanceof TypeError || e instanceof ErreurPython)) throw e;
         return errFs("bad_line_range", "line_ranges=[[start,end],...] (1-based inclusive)");
       }
       const demande = JSON.stringify(rng);

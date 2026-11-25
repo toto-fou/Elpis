@@ -8,7 +8,7 @@ import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/bac";
 import type { PortProfilRappel } from "@elpis/bac";
 import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/bac";
 import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/bac";
-import { fixePy, journalDe, longueurPy, prefixePy, reprPy, suffixePy } from "@elpis/commun";
+import { fixePy, journalDe, longueurPy, prefixePy, reprPy, suffixePy, warnThrottled } from "@elpis/commun";
 import type { Dict, Journal } from "@elpis/commun";
 import {
   err,
@@ -159,7 +159,7 @@ export function strErreur(e: unknown): string {
 }
 
 function sansAttente(p: Promise<unknown> | null | undefined): void {
-  p?.catch(() => undefined);
+  p?.catch((e: unknown) => warnThrottled("shell: unawaited call", e));
 }
 
 /** `_ShellStreamBatcher` : sortie d'un exec en notifications `shell_output` (2 Kio ou 150 ms, 64 Kio en tout), `done` toujours émis. */
@@ -231,7 +231,8 @@ export class FluxShell {
     if (this.callId && !Object.hasOwn(p, "call_id")) p["call_id"] = this.callId;
     if (this.logToken && !Object.hasOwn(p, "log_token")) p["log_token"] = this.logToken;
     const envoi = liveNotify(this.ctx, LIVE_KIND_SHELL, p, { loggerName: LIVE_LOGGER_SHELL });
-    if (envoi !== null) this.envois.push(envoi.catch(() => undefined));
+    if (envoi !== null)
+      this.envois.push(envoi.catch((e: unknown) => warnThrottled("shell: live output notification", e)));
   }
 
   /** Dernier lot puis `done` ; attend (2 s au plus) que tout soit écrit avant le résultat de l'outil. */

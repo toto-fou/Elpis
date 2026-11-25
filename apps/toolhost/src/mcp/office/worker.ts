@@ -12,6 +12,7 @@ import { interpreteurPython } from "@elpis/mcp";
 import type { Journal } from "../../journal";
 import { DecodeurCadres, encoderCadre } from "./cadres";
 import type { Cadre } from "./cadres";
+import { warnThrottled } from "@elpis/commun";
 
 export const VERSION_CANAL = 1;
 const DELAI_PRET_MS = 30_000;
@@ -151,7 +152,9 @@ export class CanalOffice {
     let enfant: ChildProcess;
     try {
       enfant = await pret;
-    } catch {
+    } catch (e) {
+      // teardown never throws; the failed startup was also reported to the call that started it
+      warnThrottled("office worker: startup failed before stop", e);
       return;
     }
     if (enfant.exitCode !== null || enfant.signalCode !== null) return;
@@ -260,7 +263,7 @@ export class CanalOffice {
       (e) => {
         if (e === enfant && this.pret === p) this.pret = null;
       },
-      () => undefined,
+      (e: unknown) => warnThrottled("office worker: startup failed", e),
     );
   }
 

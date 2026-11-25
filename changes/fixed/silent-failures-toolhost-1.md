@@ -1,0 +1,1 @@
+- Tool host MCP tools (browser, shell jobs, files, git, office worker, skill-run) no longer swallow failures silently: each former empty or constant-returning handler now narrows the expected error or leaves a path-free warning, and keeps its fallback result.

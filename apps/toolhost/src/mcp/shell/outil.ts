@@ -15,6 +15,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict, Journal } from "@elpis/commun";
 import { AgentError } from "@elpis/fichiers";
@@ -124,7 +125,7 @@ export function purgerAuBesoin(a: AppuisShell, uid: number, username: string): P
   const avant = dernieresPurges.get(username);
   if (!a.purger || (avant !== undefined && maintenant - avant < reglagesPont.purgeIntervalleMs)) return null;
   dernieresPurges.set(username, maintenant);
-  return a.purger(uid, username).catch(() => undefined);
+  return a.purger(uid, username).catch((e: unknown) => warnThrottled("shell: disk purge", e));
 }
 
 /** Oublie les dates des dernières purges (tests). */
@@ -299,7 +300,12 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
       const plein = await auPlus(a.refusDisque(uid, sb), ATTENTE_ALERTE_MS);
       if (plein) return refusDisque(plein);
     }
-    const disque = !a.alerteDisque ? null : a.alerteDisque(uid, sb).catch(() => null);
+    const disque = !a.alerteDisque
+      ? null
+      : a.alerteDisque(uid, sb).catch((e: unknown) => {
+          warnThrottled("shell: disk usage alert probe", e);
+          return null;
+        });
     const wc = args.background ? null : a.releve(uid || null, username, sb);
     await wc?.debut();
     let repli: string | null =

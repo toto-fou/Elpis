@@ -20,6 +20,7 @@ import {
 import type { AgentJobs, AppuisJobs } from "./outil";
 import { formatResult } from "../pont";
 import type { ResultatExec } from "../pont";
+import { bestEffort } from "@elpis/commun";
 
 /** Réglages de l'attente (modifiables par les tests). */
 export const reglagesDetache = { sondeMs: 200, relanceMs: 1_000 };
@@ -66,7 +67,11 @@ async function marquerLivre(
   const livrer = a.rappel.jobLivre;
   if (livrer === undefined) return;
   for (let essai = 0; essai < 3; essai++) {
-    if ((await livrer.call(a.rappel, compte, jobId).catch(() => null)) !== null) return;
+    if (
+      ((await bestEffort("shell job: marking delivered", () => livrer.call(a.rappel, compte, jobId))) ??
+        null) !== null
+    )
+      return;
     await attendre(reglagesDetache.relanceMs);
   }
 }
@@ -115,7 +120,9 @@ export async function executerDetache(
   const debut = Date.now();
   const echeance = debut + d.timeoutS * 1000;
   while (!ctx.signal.aborted) {
-    const fiche = (await agent.jobsStatus(jobId, { passive: true }).catch(() => []))[0];
+    const fiche = ((await bestEffort("shell job: polling the agent status", () =>
+      agent.jobsStatus(jobId, { passive: true }),
+    )) ?? [])[0];
     const etat = String(fiche?.["state"] ?? "");
     if (TERMINAUX.has(etat) && !ctx.signal.aborted) {
       if (etat !== "exited" && etat !== "killed") {

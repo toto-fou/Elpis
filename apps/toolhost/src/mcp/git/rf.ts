@@ -10,17 +10,20 @@ import {
   rstripPy,
   splitlinesPy,
   stripPy,
+  warnThrottled,
 } from "@elpis/commun";
 import { ok } from "@elpis/outils-mcp";
 
 import type { Espace } from "../espace";
 import { lireLots, PROFONDEUR } from "../fs/acces";
 import { identPy, lireExpression, litteral, unparse } from "../fs/code/expr-py";
+import { ErreurSource } from "../fs/code/jetons-py";
 import type { Jeton } from "../fs/code/jetons-py";
 import { lireModule } from "../fs/code/python";
 import { MAX_WALK } from "../fs/liste";
 import { depotSur, errGit, estErreurValeur, fichierDuDepot, strExc } from "./commun";
 import type { CompteGit } from "./commun";
+import { redactedCause } from "../../redacted-cause";
 
 const RF_LIB_EXTENSIONS = new Set([".py", ".robot", ".resource"]);
 const RF_IGNORE_DIRS = new Set([
@@ -345,7 +348,9 @@ function motsClesPython(relDepot: string, contenu: string, init: boolean): Dict 
   try {
     if (contenu.includes("\0")) return null;
     racine = { genre: "autre", enfants: arbre(lireModule(contenu)) };
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurSource || e instanceof ErreurArbre))
+      warnThrottled("git: reading a Python module", redactedCause(e));
     return null;
   }
   const nomFichier = base(relDepot);

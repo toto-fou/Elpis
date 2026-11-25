@@ -19,12 +19,14 @@ import {
   rstripPy,
   splitlinesPy,
   stripPy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { err } from "@elpis/outils-mcp";
 
 import type { SessionCalcul } from "../../fichiers/calcul-execution";
 import { ErreurCodec } from "./codecs";
+import { redactedCause } from "../../redacted-cause";
 
 /** `ValueError` levée par le moteur (message lu par `_edit_err`). */
 export class ErreurEdition extends Error {
@@ -424,7 +426,8 @@ export function candidatProche(texte: string, ancien: string): string {
       400,
     );
     return `\nClosest match in the file (around line ${idx + 1}):\n${fenetre}\nRe-read that region and provide the exact current text.`;
-  } catch {
+  } catch (e) {
+    warnThrottled("fs: building the closest-match hint", redactedCause(e));
     return "";
   }
 }

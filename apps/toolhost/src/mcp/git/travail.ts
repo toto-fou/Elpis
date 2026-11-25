@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/travail.ts — outils d'intention de git_tools.py : git_inspect, git_start_work, git_commit, git_submit (push par le relais, PR ouverte par le core), git_abandon. */
 import type { Dict } from "@elpis/commun";
-import { BLANC_PY, lowerPy, prefixePy, reprPy, splitlinesPy, stripPy, strPy } from "@elpis/commun";
+import {
+  BLANC_PY,
+  lowerPy,
+  prefixePy,
+  reprPy,
+  splitlinesPy,
+  stripPy,
+  strPy,
+  warnThrottled,
+} from "@elpis/commun";
 import { RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel } from "@elpis/fichiers";
 import { ok } from "@elpis/outils-mcp";
@@ -469,7 +478,13 @@ export function gitSubmit(
       body: prefixePy(corps, CORPS_MAX).toWellFormed(),
       draft: a.draft,
     };
-    const issue = pr === null ? null : await pr.ouvrirPr(c.compte(uid), demande).catch(() => null);
+    const issue =
+      pr === null
+        ? null
+        : await pr.ouvrirPr(c.compte(uid), demande).catch((e: unknown) => {
+            warnThrottled("git: opening the pull request", e);
+            return null;
+          });
     if (issue === null)
       return errGit(
         "pr_service_unavailable",

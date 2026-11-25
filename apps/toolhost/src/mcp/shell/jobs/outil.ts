@@ -5,6 +5,7 @@ import { setTimeout as attendre } from "node:timers/promises";
 import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/bac";
 import type { AgentBac } from "@elpis/bac";
 import {
+  bestEffort,
   clesOrdonnees,
   compilerPy,
   ErreurRe,
@@ -336,7 +337,11 @@ async function poserEtat(
   void (async () => {
     for (let i = 0; i < reglagesShellJob.reprisesEtat; i++) {
       await attendre(reglagesShellJob.repriseEtatMs * 2 ** i, undefined, { ref: false });
-      if ((await a.rappel.etatJob(compte, corps).catch(() => null)) !== null) return;
+      if (
+        ((await bestEffort("shell job: retrying the state report", () => a.rappel.etatJob(compte, corps))) ??
+          null) !== null
+      )
+        return;
     }
   })();
 }
@@ -622,16 +627,18 @@ async function tuer(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
 
 /** Fiches de l'agent par id ; `{}` si le conteneur est arrêté ou l'agent muet (seul le core répond alors). */
 async function fichesAgent(a: AppuisJobs, compte: CompteSigne, jobId: string): Promise<Map<string, Dict>> {
-  try {
-    const sb = await a.bac(compte.user_id, compte.username);
-    const agent = agentJobs(sb.agent);
-    const fiches = jobId
-      ? await agent.jobsStatus(jobId, { passive: true })
-      : await agent.jobsList({ passive: true });
-    return new Map(fiches.map((f) => [String(f["id"]), f]));
-  } catch {
-    return new Map();
-  }
+  const fiches = await bestEffort(
+    "shell jobs: reading the agent records",
+    async () => {
+      const sb = await a.bac(compte.user_id, compte.username);
+      const agent = agentJobs(sb.agent);
+      return jobId
+        ? await agent.jobsStatus(jobId, { passive: true })
+        : await agent.jobsList({ passive: true });
+    },
+    estErreurAgent,
+  );
+  return new Map((fiches ?? []).map((f) => [String(f["id"]), f]));
 }
 
 /** Entrée de `status` : registre du core, complété par la fiche vivante de l'agent. */
@@ -686,7 +693,11 @@ async function lire(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
   } catch (e) {
     return BAC_MUET(e);
   }
-  const fiche = (await agent.jobsStatus(args.job_id, { passive: true }).catch(() => []))[0];
+  const fiche = ((await bestEffort(
+    "shell jobs: reading the agent record",
+    () => agent.jobsStatus(args.job_id, { passive: true }),
+    estErreurAgent,
+  )) ?? [])[0];
   const base: Dict = {
     ok: true,
     job_id: args.job_id,

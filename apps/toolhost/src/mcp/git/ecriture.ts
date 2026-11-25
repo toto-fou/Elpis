@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
 import type { Dict, MotifPy } from "@elpis/commun";
-import { compilerPy, ErreurRe, intPy, lowerPy, stripPy } from "@elpis/commun";
+import { compilerPy, ErreurRe, intPy, lowerPy, stripPy, warnThrottled } from "@elpis/commun";
 import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { ok } from "@elpis/outils-mcp";
@@ -23,6 +23,7 @@ import {
 } from "./commun";
 import type { CompteGit } from "./commun";
 import { ErreurFichierGit, octetsSous } from "./requete";
+import { redactedCause } from "../../redacted-cause";
 
 export interface ArgsEcritureGit {
   repo: string;
@@ -84,7 +85,9 @@ async function contenuHistorique(esp: Espace, rel: string): Promise<ContenuHisto
     if (e["kind"] !== "file") return null;
     if (intPy(e["size"] || 0) > MAX_FILE) return TOO_BIG;
     return (await esp.lire(rel, { maxBytes: MAX_FILE })).data;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof AgentError && e.code === "not_found"))
+      warnThrottled("git: reading the previous content for the history", redactedCause(e));
     return null;
   }
 }
@@ -114,7 +117,8 @@ function fichiersChanges(rel: string, avant: ContenuHistorique, apres: ContenuHi
       [ent["lines_added"], ent["lines_removed"]] = statsDiff(lire(anc), lire(apres));
     }
     return { files_changed: [ent] };
-  } catch {
+  } catch (e) {
+    warnThrottled("git: computing the changed-file summary", redactedCause(e));
     return {};
   }
 }

@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/changements.ts — fichiers modifiés par une commande (shell, script de skill, action git) : relevé avant/après par l'agent, historique de session et `files_changed` (llm_core/tools/_work_changes.py). */
-import { estDict, journalDe, longueurPy, rstripPy, splitlinesPy, unifiedDiff } from "@elpis/commun";
+import {
+  bestEffort,
+  estDict,
+  journalDe,
+  longueurPy,
+  rstripPy,
+  splitlinesPy,
+  unifiedDiff,
+  warnThrottled,
+} from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { safeSandboxName } from "@elpis/config";
 import {
@@ -18,6 +27,7 @@ import { userIdFor } from "@elpis/securite";
 
 import { Espace } from "./espace";
 import { typeAffiche } from "./fs/acces";
+import { redactedCause } from "../redacted-cause";
 
 export const SKIP_DIRS: ReadonlySet<string> = new Set([
   ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__",
@@ -65,7 +75,8 @@ export function statsLignes(avant: Uint8Array, apres: Uint8Array): [number, numb
   try {
     a = DECODEUR.decode(avant);
     b = DECODEUR.decode(apres);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return null;
   }
   if (longueurPy(a) + longueurPy(b) > 4 * 1024 * 1024) return null;
@@ -176,8 +187,9 @@ export class WorkChanges {
   async sortir(): Promise<void> {
     try {
       await this.collecter();
-    } catch {
-      // relevé raté : la commande ne doit pas échouer
+    } catch (e) {
+      // the command must not fail because the change report did
+      warnThrottled("changes: closing the change report", redactedCause(e));
     } finally {
       this.fermer();
     }
@@ -203,11 +215,8 @@ export class WorkChanges {
     this.total = Number(bilan["total"] || 0);
     if (!entrees.length) return;
     if (this.uid !== null) {
-      try {
-        await currentSession(this.uid);
-      } catch {
-        // session créée au premier enregistrement
-      }
+      const uid = this.uid;
+      await bestEffort("changes: opening the history session", () => currentSession(uid));
     }
     for (const ent of entrees) {
       const rel = String(ent["path"]);
@@ -258,7 +267,8 @@ export class WorkChanges {
 export async function uidFor(username: string): Promise<number | null> {
   try {
     return (await userIdFor(username)) || null;
-  } catch {
+  } catch (e) {
+    warnThrottled("changes: resolving the account id", e);
     return null;
   }
 }

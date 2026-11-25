@@ -17,6 +17,7 @@ import {
   reprPy,
   stripPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict, Journal } from "@elpis/commun";
 import { config, realpathPy, safeSandboxName } from "@elpis/config";
@@ -35,6 +36,7 @@ import type { OptionsShell } from "../shell/pont";
 import { MAX_COMMANDE } from "../shell/jobs/outil";
 import type { ReleveCommande } from "../shell/outil";
 import { archiverDossier, ErreurArchive, tailleDossier } from "./archive";
+import { redactedCause } from "../../redacted-cause";
 
 export const SKILL_RUN_MAX_BYTES = 8 * 1024 * 1024;
 export const SKILL_RUN_MAX_OUTPUT = 64 * 1024;
@@ -126,7 +128,8 @@ export function dossierPersoDuCompte(username: string): string {
     if (existePy(magasin)) return magasin;
     const miroir = pyJoin(realpathPy(pyJoin(config.SANDBOX_DIR, nom)), "skills");
     return estDossierPy(miroir) ? miroir : magasin;
-  } catch {
+  } catch (e) {
+    warnThrottled("skill-run: resolving the account skills directory", redactedCause(e));
     return magasin;
   }
 }

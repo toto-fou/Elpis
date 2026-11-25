@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/git/requete.ts — `git_query` (git_tools.py) : requêtes en lecture seule (status, log, diff, show, blame, branches, tags, remotes, conflicts, grep, files, find_text, read, repos). */
 
 import type { Dict } from "@elpis/commun";
-import { intPy, longueurPy, lowerPy, prefixePy, splitlinesPy, stripPy } from "@elpis/commun";
+import { intPy, longueurPy, lowerPy, prefixePy, splitlinesPy, stripPy, warnThrottled } from "@elpis/commun";
 import { AgentError } from "@elpis/fichiers";
 import { globMatch, ok, unquote } from "@elpis/outils-mcp";
 
@@ -33,6 +33,7 @@ import {
   USER_GIT_SUBDIR,
 } from "./commun";
 import type { CompteGit } from "./commun";
+import { redactedCause } from "../../redacted-cause";
 
 export interface ArgsRequete {
   repo: string;
@@ -165,7 +166,7 @@ async function depots(c: CompteGit): Promise<Dict> {
       entree["default_branch"] = await baseParDefaut(c, rel);
       const st = await lectureGit(c, rel, ["status", "--porcelain=v1"], { timeout: 4, maxOut: 2000 });
       entree["is_clean"] = st["ok"] === true && !stripPy(sortie(st));
-    })().catch(() => undefined);
+    })().catch((e: unknown) => warnThrottled("git: reading a repository summary", redactedCause(e)));
     if (rel.split("/").includes(USER_GIT_SUBDIR)) entree["legacy_layout"] = true;
     trouves.push(entree);
   }

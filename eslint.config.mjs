@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
+import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 
@@ -274,23 +275,48 @@ const regleReglagesVifs = {
   },
 };
 
-/** Error rules of AGENTS.md: no silent failure (handle, report or bestEffort from @elpis/commun). */
+/** Silent failures (own rule id, so baseline counts stay apart from the invariant selectors). */
 const MESSAGE_ERREURS =
-  "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() (AGENTS.md, error rules).";
-const CALLBACK_CATCH = 'CallExpression[callee.property.name="catch"] > ArrowFunctionExpression.arguments';
+  "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() from @elpis/commun (AGENTS.md › Error handling: zero silent failure).";
+const FONCTION = "/^(ArrowFunctionExpression|FunctionExpression)$/";
+const CONSTANTES_EXPRESSION = (a) => [
+  `[${a}.type="Literal"]`,
+  `[${a}.type="Identifier"][${a}.name="undefined"]`,
+  `[${a}.type="UnaryExpression"][${a}.operator="void"][${a}.argument.type="Literal"]`,
+  `[${a}.type="ArrayExpression"][${a}.elements.length=0]`,
+  `[${a}.type="ObjectExpression"][${a}.properties.length=0]`,
+];
+/** Handler at `arguments.<i>` of `.catch(h)` or `.then(ok, h)` that does nothing or returns a constant. */
+const gestionnairesMuets = (appel, i) => {
+  const h = `arguments.${i}`;
+  const base = `${appel}[${h}.type=${FONCTION}]`;
+  return [
+    `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=0]`,
+    ...CONSTANTES_EXPRESSION(`${h}.body`).map((c) => `${base}${c}`),
+    `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"][${h}.body.body.0.argument=null]`,
+    ...CONSTANTES_EXPRESSION(`${h}.body.body.0.argument`).map(
+      (c) =>
+        `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"]${c}`,
+    ),
+    `${appel}[${h}.type="Identifier"][${h}.name=/^(noop|ignore|ignored)$/i]`,
+  ];
+};
 const ERREURS = [
   "CatchClause[body.body.length=0]",
-  `${CALLBACK_CATCH}[body.type="BlockStatement"][body.body.length=0]`,
-  `${CALLBACK_CATCH}[body.type="Literal"][body.raw="null"]`,
-  `${CALLBACK_CATCH}[body.type="Identifier"][body.name="undefined"]`,
-  `${CALLBACK_CATCH}[body.type="UnaryExpression"][body.operator="void"]`,
-  "CatchClause[body.body.length=1] > BlockStatement > ReturnStatement",
+  "CatchClause[param=null][body.body.length=1] > BlockStatement > ReturnStatement",
+  ...gestionnairesMuets('CallExpression[callee.property.name="catch"]', 0),
+  ...gestionnairesMuets('CallExpression[callee.property.name="then"][arguments.length=2]', 1),
 ].map((selector) => ({ selector, message: MESSAGE_ERREURS }));
+const regleErreurs = builtinRules.get("no-restricted-syntax");
+const PLUGIN_ELPIS = { rules: { "reglages-vifs": regleReglagesVifs, "no-silent-failure": regleErreurs } };
 const REGLES_ERREURS = {
+  "elpis/no-silent-failure": ["error", ...ERREURS],
   "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
   "@typescript-eslint/only-throw-error": "error",
-  "@typescript-eslint/prefer-promise-reject-errors": "error",
-  "no-restricted-syntax": ["error", ...ERREURS],
+  "@typescript-eslint/prefer-promise-reject-errors": [
+    "error",
+    { allowThrowingAny: true, allowThrowingUnknown: true },
+  ],
 };
 
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
@@ -301,6 +327,7 @@ export default defineConfig(
   {
     files: ["apps/**/*.ts", "packages/**/*.ts", "browser-service/**/*.ts", ...SCRIPTS],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -338,19 +365,19 @@ export default defineConfig(
   {
     files: ["apps/**/*.ts", "packages/**/*.ts"],
     ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS],
-    rules: { "no-restricted-syntax": ["error", ...ERREURS, ...requeteJetons, ...ratioJetons] },
+    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons] },
   },
-  { files: [COMPTEUR, PROFILS], rules: { "no-restricted-syntax": ["error", ...ERREURS, ...ratioJetons] } },
+  { files: [COMPTEUR, PROFILS], rules: { "no-restricted-syntax": ["error", ...ratioJetons] } },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
-    plugins: { elpis: { rules: { "reglages-vifs": regleReglagesVifs } } },
+    plugins: { elpis: PLUGIN_ELPIS },
     rules: { "elpis/reglages-vifs": "error" },
   },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_PRODUCTION }] },
   },
-  { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...ERREURS, ...requeteJetons] } },
+  { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
   {
     files: ["apps/core/src/**/*.ts"],
     rules: {
@@ -367,6 +394,7 @@ export default defineConfig(
       ...tseslint.configs.recommended,
       ...pluginVue.configs["flat/recommended"],
     ],
+    plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,

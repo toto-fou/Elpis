@@ -59,10 +59,5 @@ export function appelEnrichissement(): AppelLlmEnrichissement | null {
   return appelLlm;
 }
 
-/** No usage scope is ever installed: the call runs as is. */
-export function dansPorteeUsage<T>(_kind: string, _originId: string, fn: () => Promise<T>): Promise<T> {
-  return fn();
-}
-
 /** Implémentation du port `images()` de `llm/ports.ts` (B1-16), à poser par la composition. */
 export const traitementImages: PortImages = { reduireCapture };

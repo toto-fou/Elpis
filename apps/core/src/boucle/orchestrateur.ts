@@ -79,7 +79,6 @@ export function harnessStatusLine(
     hardLeft?: number | null;
     ctxLeft?: number | null;
     ctxSize?: number | null;
-    sandboxLimits?: string | null;
   } = {},
 ): string | null {
   const hardLeft = o.hardLeft ?? null;
@@ -106,7 +105,6 @@ export function harnessStatusLine(
     corps += ` Wall-clock remaining: ~${Math.max(0, Math.floor(Math.floor(o.wallLeftS / 60)))} min.`;
   if (o.ctxSize && o.ctxSize > 0 && o.ctxLeft !== null && o.ctxLeft !== undefined)
     corps += ` Context window: ~${Math.floor(Math.max(0, Math.trunc(o.ctxLeft)) / 1000)}k of ${Math.floor(Math.trunc(o.ctxSize) / 1000)}k tokens left.`;
-  if (o.sandboxLimits) corps += ` Sandbox limits: ${o.sandboxLimits}.`;
   return `<harness_status>${corps}</harness_status>`;
 }
 

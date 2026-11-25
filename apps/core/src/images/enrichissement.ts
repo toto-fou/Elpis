@@ -8,7 +8,7 @@ import { racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
 import { BLANC_PY, longueurPy, lowerPy, prefixePy, splitPy } from "../python";
-import { appelEnrichissement, dansPorteeUsage } from "./ports";
+import { appelEnrichissement } from "./ports";
 import type { AppelLlmEnrichissement, MessageLlm } from "./ports";
 
 const log = journal("image");
@@ -101,9 +101,11 @@ export async function enhancePrompt(
   let sortie: string;
   try {
     if (appel === null) throw new Error("appel LLM non installé");
-    const enCours = dansPorteeUsage("image_prompt", options.chatId ?? "", () =>
-      appel(msgs, { model: options.model, chatId: options.chatId ?? "", signal: controleur.signal }),
-    );
+    const enCours = appel(msgs, {
+      model: options.model,
+      chatId: options.chatId ?? "",
+      signal: controleur.signal,
+    });
     sortie = await new Promise<string>((ok, ko) => {
       controleur.signal.addEventListener("abort", () => ko(controleur.signal.reason), { once: true });
       enCours.then(ok, ko);

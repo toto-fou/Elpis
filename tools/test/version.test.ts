@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** tools/test/version.test.ts — filing of `changes/` fragments into a version section, and fragment validation. */
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+<<<<<<< HEAD
 import { describe, expect, it } from "vitest";
 import { assembleChangelog, availableFragments, fragmentProblems, internalProblems } from "../version.mts";
+=======
+import { afterAll, describe, expect, it } from "vitest";
+import { assembleChangelog, availableFragments, fragmentProblems } from "../version.mts";
+>>>>>>> rf/0.2-changelog-fragments
 
 describe("assembleChangelog", () => {
   it("creates the headings in type order", () => {
@@ -43,8 +48,12 @@ describe("assembleChangelog", () => {
   });
 });
 
+const made: string[] = [];
+afterAll(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
 function racine(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "version-test-"));
+  made.push(dir);
   for (const [f, text] of Object.entries(files)) {
     mkdirSync(join(dir, f, ".."), { recursive: true });
     writeFileSync(join(dir, f), text);

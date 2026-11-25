@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 /** tools/version.mts — version unique du produit : `npm run bump -- X.Y.Z` la recopie partout et coupe le CHANGELOG, `--check` vérifie que tout s'accorde, `--align` réaligne sans couper. */
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -29,7 +29,7 @@ type Verrou = { version?: string; packages: Record<string, Paquet> };
 const lire = (f: string): string => readFileSync(join(RACINE, f), "utf8");
 const ecrire = (f: string, s: string): void => writeFileSync(join(RACINE, f), s);
 
-/** Les package.json qui portent la version : la racine et les deux projets hors espace de travail ; les paquets internes restent à 0.0.0. */
+/** The package.json files that carry the version: the root and the two projects outside the workspaces; internal packages stay at 0.0.0. */
 const PACKAGE_FILES = ["package.json", "browser-service/package.json", "tools/demo/package.json"];
 
 const normalise = (s: string): string => s.replace(/\r\n/g, "\n");
@@ -165,18 +165,18 @@ function releve(): [string, string | null][] {
   return out;
 }
 
-/** Écrit `version` à chaque emplacement : tout est calculé et validé avant le premier fichier écrit. */
+/** Writes `version` at every location: everything is computed and validated before the first file is written. */
 function appliquer(version: string): void {
   const writes: [string, string][] = [];
   for (const f of PACKAGE_FILES) {
     const s = lire(f);
-    if (!/^(\s*"version": )"[^"]*"/m.test(s)) throw new Error(`${f} : version introuvable`);
+    if (!/^(\s*"version": )"[^"]*"/m.test(s)) throw new Error(`${f} : version not found`);
     writes.push([f, s.replace(/^(\s*"version": )"[^"]*"/m, `$1"${version}"`)]);
   }
   for (const f of VERROUS) {
     const v = JSON.parse(lire(f)) as Verrou;
     if (v.version === undefined || v.packages[""]?.version === undefined)
-      throw new Error(`${f} : version introuvable`);
+      throw new Error(`${f} : version not found`);
     v.version = version;
     v.packages[""].version = version;
     writes.push([f, JSON.stringify(v, null, 2) + "\n"]);
@@ -184,7 +184,7 @@ function appliquer(version: string): void {
   for (const [f, motif] of TEXTES) {
     const s = lire(f);
     const m = motif.exec(s);
-    if (!m) throw new Error(`${f} : version introuvable`);
+    if (!m) throw new Error(`${f} : version not found`);
     writes.push([f, s.slice(0, m.index) + m[0].replace(m[1]!, version) + s.slice(m.index + m[0].length)]);
   }
   for (const [f, text] of writes) ecrire(f, text);
@@ -253,4 +253,6 @@ function principal(args: string[]): number {
   return verifier();
 }
 
-if (import.meta.main) process.exitCode = principal(process.argv.slice(2));
+// `import.meta.main` exists from Node 24.2 on: compare the file with the script otherwise.
+if (import.meta.main ?? import.meta.filename === realpathSync(process.argv[1]!))
+  process.exitCode = principal(process.argv.slice(2));

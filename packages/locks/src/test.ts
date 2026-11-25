@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { isErrno } from "@elpis/common";
 
 const RACINE = fileURLToPath(new URL("../../../", import.meta.url));
-export const SCRIPT_DETENTEUR = path.join(RACINE, "packages", "verrous", "scripts", "verrou-croise.ts");
+export const SCRIPT_DETENTEUR = path.join(RACINE, "packages", "locks", "scripts", "verrou-croise.ts");
 
 /** `ELPIS_PYTHON`, sinon `python3` ; `null` sans Python 3.9+ (l'agent du bac en a besoin). */
 export function pythonDisponible(): string | null {

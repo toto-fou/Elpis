@@ -468,14 +468,14 @@ module variable:
 |---|---|---|
 | **Database** | `packages/db` | Any state that must outlive the process (chats, routines, revoked sessions, subagent resume) |
 | **Internal main → admin channel** | `apps/core/src/evenements/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
-| **`elpis.verrou.v1.1` lock** | `@elpis/verrous` (`packages/verrous/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
+| **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
 | **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`tour/journal-run.ts`), shared JSONL journal (`evenements/journal-commun.ts`), tool category cache (`outils/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
 
 A cancellation never goes through system events: a Stop ends the
 turn through its AbortSignal; the ✕ of a subagent targets the child, never the
 parent turn.
 
-`elpis.verrou.v1.1` lock (`@elpis/verrous`, shared with the remaining Python;
+`elpis.verrou.v1.1` lock (`@elpis/locks`, shared with the remaining Python;
 local disk only, checked by `./elpis doctor`): acquiring it creates the
 file `R.lock` with `O_EXCL` (0600) and a JSON line
 `{"v":1,"pid","hote","debut" (ms),"proc","boot","nspid","peremption" (ms)}`.

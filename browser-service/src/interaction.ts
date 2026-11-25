@@ -12,6 +12,7 @@ import {
 import { erreurCodee } from "./requete.ts";
 import { codeErreur } from "./result_util.ts";
 import type { ParamsCible } from "./result_util.ts";
+import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Champ de formulaire visé par resolveFormInput. */
 type ChampFormulaire = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -78,14 +79,9 @@ interface Point {
 
 // Premier élément visible d'une liste (les `max` premiers examinés), null sinon.
 export async function premierVisible(loc: Locator, max = 10): Promise<Locator | null> {
-  const n = Math.min(await loc.count().catch(() => 0), max);
+  const n = Math.min(await loc.count().catch(tolerated("interaction.count", 0)), max);
   for (let i = 0; i < n; i++)
-    if (
-      await loc
-        .nth(i)
-        .isVisible({ timeout: 150 })
-        .catch(() => false)
-    )
+    if (await loc.nth(i).isVisible({ timeout: 150 }).catch(tolerated("interaction.isVisible", false)))
       return loc.nth(i);
   return null;
 }
@@ -125,7 +121,9 @@ export async function plusInterieurVisible(loc: Locator): Promise<Locator | null
 // n'importe où. Retourne null quand rien de mieux n'est trouvé.
 export async function climbToInteractive(_locator: Locator): Promise<Locator | null> {
   try {
-    const handle = await _locator.elementHandle({ timeout: 500 }).catch(() => null);
+    const handle = await _locator
+      .elementHandle({ timeout: 500 })
+      .catch(tolerated("interaction.elementHandle", null));
     if (!handle) return null;
     // On renvoie un CHEMIN, pas un handle : marquer le nœud (setAttribute)
     // déclencherait les MutationObserver de la page — précisément ce que
@@ -160,7 +158,8 @@ export async function climbToInteractive(_locator: Locator): Promise<Locator | n
           if (ti !== null && ti !== "-1") return true;
           try {
             if (window.getComputedStyle(node).cursor === "pointer") return true;
-          } catch {
+          } catch (e) {
+            if (!(e instanceof DOMException)) throw e;
             /* style unreadable: not interactive by its cursor */
           }
           return false;
@@ -194,19 +193,21 @@ export async function climbToInteractive(_locator: Locator): Promise<Locator | n
         }
         return null;
       })
-      .catch(() => null);
+      .catch(tolerated("interaction.evaluate", null));
     try {
       await handle.dispose();
-    } catch {
+    } catch (e) {
+      noteFailure("interaction.absXPath", e);
       /* handle already gone */
     }
     if (!xpath) return null;
     // Les deux appelants construisent leur locator sur la page principale
     // (getByText / xpath) — on relocalise donc dans le même contexte.
     const loc = _locator.page().locator(`xpath=${xpath}`).first();
-    if ((await loc.count().catch(() => 0)) === 0) return null;
+    if ((await loc.count().catch(tolerated("interaction.count", 0))) === 0) return null;
     return loc;
-  } catch {
+  } catch (e) {
+    noteFailure("interaction.absXPath", e);
     return null;
   }
 }
@@ -219,7 +220,8 @@ export async function scrollIntoViewIfNeeded(locator: Locator): Promise<void> {
       await locator.evaluate((el) =>
         el.scrollIntoView({ behavior: "instant", block: "center", inline: "center" }),
       );
-    } catch {
+    } catch (e) {
+      noteFailure("interaction.scrollIntoViewIfNeeded", e);
       /* detached: left as is */
     }
   }
@@ -258,7 +260,8 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
         document.querySelectorAll(sel).forEach((el) => {
           try {
             el.remove();
-          } catch {
+          } catch (e) {
+            if (!(e instanceof DOMException)) throw e;
             /* already detached */
           }
         }),
@@ -291,7 +294,8 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
         document.querySelectorAll(sel).forEach((el) => {
           try {
             el.remove();
-          } catch {
+          } catch (e) {
+            if (!(e instanceof DOMException)) throw e;
             /* already detached */
           }
         }),
@@ -301,7 +305,8 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
       document.querySelectorAll('.modal-backdrop, .overlay-backdrop, [class*="backdrop"]').forEach((el) => {
         try {
           el.remove();
-        } catch {
+        } catch (e) {
+          if (!(e instanceof DOMException)) throw e;
           /* already detached */
         }
       });
@@ -331,7 +336,8 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
           if (rect.width > window.innerWidth * 0.3 && rect.height > window.innerHeight * 0.15) {
             try {
               el.remove();
-            } catch {
+            } catch (e) {
+              if (!(e instanceof DOMException)) throw e;
               /* already detached */
             }
           }
@@ -349,7 +355,8 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
             if (rect.height < 100 && rect.width > window.innerWidth * 0.5) {
               try {
                 el.remove();
-              } catch {
+              } catch (e) {
+                if (!(e instanceof DOMException)) throw e;
                 /* already detached */
               }
             }
@@ -357,7 +364,8 @@ export async function safeRemoveOverlays(page: Page, aggressive = false): Promis
         }
       });
     }, aggressive);
-  } catch {
+  } catch (e) {
+    noteFailure("interaction.safeRemoveOverlays", e);
     /* page closed or navigating: nothing removed */
   }
 }
@@ -469,19 +477,20 @@ export async function resolveFormInput(
       // Re-resolve to get the actual input locator
       if (resolved.selector) {
         const inputLoc = page.locator(resolved.selector).first();
-        if ((await inputLoc.count().catch(() => 0)) > 0) {
+        if ((await inputLoc.count().catch(tolerated("interaction.count", 0))) > 0) {
           return { locator: inputLoc, method: resolved.method };
         }
       }
       if (resolved.index) {
         // Fallback: find nearest input via label's container
         const containerInput = locator.locator("..").locator("input, textarea, select").first();
-        if ((await containerInput.count().catch(() => 0)) > 0) {
+        if ((await containerInput.count().catch(tolerated("interaction.count", 0))) > 0) {
           return { locator: containerInput, method: "container-child" };
         }
       }
     }
-  } catch {
+  } catch (e) {
+    noteFailure("interaction.name", e);
     /* element gone: keep the original locator */
   }
   return null; // Return null = use original locator
@@ -505,7 +514,9 @@ export async function resolveFormInput(
 export async function captureAncestors(locator: Locator | null | undefined): Promise<AncetreAx[]> {
   if (!locator) return [];
   try {
-    const handle = await locator.elementHandle({ timeout: 500 }).catch(() => null);
+    const handle = await locator
+      .elementHandle({ timeout: 500 })
+      .catch(tolerated("interaction.elementHandle", null));
     if (!handle) return [];
     const ancestors = await handle.evaluate((el) => {
       const SEMANTIC_TAGS = new Set([
@@ -597,7 +608,8 @@ export async function captureAncestors(locator: Locator | null | undefined): Pro
       return out;
     });
     return Array.isArray(ancestors) ? ancestors : [];
-  } catch {
+  } catch (e) {
+    noteFailure("interaction.txt", e);
     return [];
   }
 }
@@ -645,7 +657,9 @@ export async function smartClick(
   const loc: Locator = resolved.locator!;
   const errors: string[] = [];
   let premiere: Error;
-  const vu = await loc.evaluate(decrireNoeud, {}, { timeout: 1000 }).catch(() => null);
+  const vu = await loc
+    .evaluate(decrireNoeud, {}, { timeout: 1000 })
+    .catch(tolerated("interaction.evaluate", null));
   const decrit = vu
     ? { css: vu.tag, ...(vu.role ? { role: vu.role } : {}), ...(vu.name ? { name: vu.name } : {}) }
     : null;
@@ -677,7 +691,7 @@ export async function smartClick(
         node = node.parentElement;
       }
     })
-    .catch(() => {});
+    .catch(tolerated("interaction.evaluate"));
   await page.waitForTimeout(100);
   const etat = await etatClic(loc, position);
   if (!etat) throw await erreurIntrouvable(page, params, selector, " (it left the page)");

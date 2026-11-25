@@ -10,10 +10,11 @@ import { cleanupSessionScreenshots } from "./captures.ts";
 import type { ServiceContext, Session } from "./contexte.ts";
 import { lirePs, orphelins } from "./proc_util.ts";
 import { COOKIES_DIR, HAR_DIR, PW_MUTEX, SCREENSHOT_DIR, TRACE_DIR, VIDEO_DIR } from "./reglages.ts";
-import { acquireLock, lockIdle, makeLock } from "./session_lock.ts";
+import { acquireLock, isLockRejection, lockIdle, makeLock } from "./session_lock.ts";
 import type { Verrou } from "./session_lock.ts";
 import { pingPage, planArtifactPurge, planScreenshotQuota, quotasSessions } from "./session_util.ts";
 import type { EntreeArtefact, EntreeCapture } from "./session_util.ts";
+import { ignoreErrno, noteFailure } from "./best-effort.ts";
 
 // ==========================================
 // SESSION REAPER — Auto-cleanup (Feature 1)
@@ -59,13 +60,15 @@ export async function closeSession(
   if (PW_MUTEX && s._lock && !lockHeld) {
     try {
       (await acquireLock(s._lock, { waitMs: 15000, maxWaiters: Infinity }))();
-    } catch {
+    } catch (e) {
+      if (!isLockRejection(e)) throw e;
       /* timeout → force close */
     }
   }
   try {
     await s.context.close();
-  } catch {
+  } catch (e) {
+    noteFailure("sessions.closeSession", e);
     /* already closed */
   }
   cleanupSessionScreenshots(sid);
@@ -144,12 +147,14 @@ export function killZombieProcesses(): void {
     for (const pid of cibles) {
       try {
         process.kill(pid, "SIGKILL");
-      } catch {
+      } catch (e) {
+        ignoreErrno("sessions.killZombieProcesses", e, "ESRCH");
         /* already gone */
       }
     }
     if (cibles.length) console.log(`[REAPER] ${cibles.length} processus navigateur orphelin(s) arrêté(s).`);
-  } catch {
+  } catch (e) {
+    noteFailure("sessions.killZombieProcesses", e);
     /* ps indisponible : rien à faire */
   }
 }
@@ -200,7 +205,8 @@ function reapScreenshots(ctx: ServiceContext): void {
   let files: string[];
   try {
     files = fs.readdirSync(SCREENSHOT_DIR);
-  } catch {
+  } catch (e) {
+    ignoreErrno("sessions.reapScreenshots", e, "ENOENT");
     return; // dir missing / IO error — nothing to do
   }
   const now = Date.now();
@@ -234,7 +240,8 @@ function reapScreenshots(ctx: ServiceContext): void {
         bytesFreed += stat.size;
         if (isOrphan) orphaned++;
         else stale++;
-      } catch {
+      } catch (e) {
+        ignoreErrno("sessions.reapScreenshots", e, "ENOENT");
         /* file may have been deleted meanwhile */
       }
     } else {
@@ -253,7 +260,8 @@ function reapScreenshots(ctx: ServiceContext): void {
       fs.unlinkSync(fpath);
       bytesFreed += sz;
       quota++;
-    } catch {
+    } catch (e) {
+      ignoreErrno("sessions.reapScreenshots", e, "ENOENT");
       /* file may have been deleted meanwhile */
     }
   }
@@ -276,7 +284,8 @@ function _purgerDossier(dir: string, maxAgeMs: number): number {
   let noms: fs.Dirent[];
   try {
     noms = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
+  } catch (e) {
+    ignoreErrno("sessions._purgerDossier", e, "ENOENT");
     return 0;
   }
   const entrees: EntreeArtefact[] = [];
@@ -284,7 +293,8 @@ function _purgerDossier(dir: string, maxAgeMs: number): number {
     if (!d.isFile()) continue;
     try {
       entrees.push({ name: d.name, mtimeMs: fs.statSync(path.join(dir, d.name)).mtimeMs });
-    } catch {
+    } catch (e) {
+      ignoreErrno("sessions._purgerDossier", e, "ENOENT");
       /* file gone */
     }
   }
@@ -293,7 +303,8 @@ function _purgerDossier(dir: string, maxAgeMs: number): number {
     try {
       fs.unlinkSync(path.join(dir, nom));
       n++;
-    } catch {
+    } catch (e) {
+      ignoreErrno("sessions._purgerDossier", e, "ENOENT");
       /* file gone */
     }
   }
@@ -362,7 +373,8 @@ export async function gracefulShutdown(ctx: ServiceContext, signal: string, code
   if (ctx.navigateur) {
     try {
       await ctx.navigateur.close();
-    } catch {
+    } catch (e) {
+      noteFailure("sessions.gracefulShutdown", e);
       /* already closed */
     }
     ctx.navigateur = null;

@@ -1,0 +1,1 @@
+- Browser service core (page and session helpers, locator resolution, secret entry, recording, relay guard, reaper): every swallowed error is now narrowed to the failure it expects (closed page, timeout, missing file, invalid URL or selector) and traced, or reported as a warning; nothing logs page content, selectors or URLs.

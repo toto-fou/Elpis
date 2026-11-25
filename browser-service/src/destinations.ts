@@ -4,6 +4,7 @@ import type { Response } from "express";
 import type { BrowserContext, Page } from "playwright";
 
 import { analyserUrl, messageRefus } from "./url_guard.ts";
+import { noteFailure, tolerated } from "./best-effort.ts";
 
 // ════════════════════════════════════════════════════════════════════
 //  DESTINATIONS (cf. url_guard.js, proxy_guard.js)
@@ -35,8 +36,10 @@ function gardePage(page: Page): void {
   page.on("framenavigated", (frame) => {
     try {
       if (frame !== page.mainFrame()) return;
-      if (_SCHEMAS_INTERDITS.test(frame.url())) page.goto("about:blank").catch(() => {});
-    } catch {
+      if (_SCHEMAS_INTERDITS.test(frame.url()))
+        page.goto("about:blank").catch(tolerated("destinations.goto"));
+    } catch (e) {
+      noteFailure("destinations.gardePage", e);
       /* page fermée */
     }
   });

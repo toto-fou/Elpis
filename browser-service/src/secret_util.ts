@@ -2,6 +2,7 @@
 // browser-service/src/secret_util.ts — connexion avec un secret du coffre : formes encodées du mot de passe (garde réseau, purge des sorties de /login), contrôle et détection des champs, saisie.
 
 import type { ElementHandle, Locator, Page, Request as RequetePw } from "playwright";
+import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Poignée d'un champ ou d'un bouton de la page (à libérer par qui la reçoit). */
 export type Poignee = ElementHandle<HTMLElement | SVGElement>;
@@ -78,7 +79,8 @@ export function formesSecret(v: unknown): string[] {
       new URLSearchParams({ x: v }).toString().slice(2),
       encodeURI(v),
     );
-  } catch {
+  } catch (e) {
+    if (!(e instanceof URIError)) throw e;
     /* demi-paire de substitution : pas de forme URL */
   }
   for (const p of pourcents) {
@@ -137,7 +139,8 @@ export function purgerTexte(texte: unknown, formes: readonly string[] | null | u
 export function chargeRequete(rq: Pick<RequetePw, "postData" | "headers">): string {
   try {
     return [rq.postData() || "", ...Object.values(rq.headers())].join("\n");
-  } catch {
+  } catch (e) {
+    noteFailure("secret_util.chargeRequete", e);
     return "";
   }
 }
@@ -160,10 +163,10 @@ export async function choisirVisible(
   { timeout, nth = null, quoi = "target" }: { timeout: number; nth?: number | null; quoi?: string },
 ): Promise<Poignee> {
   const visibles = candidats.filter({ visible: true });
-  let n = await visibles.count().catch(() => 0);
+  let n = await visibles.count().catch(tolerated("secret_util.count", 0));
   for (const fin = Date.now() + Math.min(timeout, 1500); n === 0 && Date.now() < fin;) {
     await new Promise((r) => setTimeout(r, 150));
-    n = await visibles.count().catch(() => 0);
+    n = await visibles.count().catch(tolerated("secret_util.count", 0));
   }
   if (n === 0)
     throw erreurSecret(
@@ -260,7 +263,7 @@ export async function controlerChamp(
   try {
     return { h, origine: await controlerPoignee(h, champ) };
   } catch (e) {
-    await h.dispose().catch(() => {});
+    await h.dispose().catch(tolerated("secret_util.dispose"));
     throw e;
   }
 }
@@ -382,7 +385,7 @@ export async function viderChamp(h: Poignee): Promise<void> {
     .evaluate((el) => {
       if ("value" in el) el.value = "";
     })
-    .catch(() => {});
+    .catch(tolerated("secret_util.evaluate"));
 }
 
 /** Description d'un champ sans sa valeur : balise, type, name, id, autocomplete, libellé. */
@@ -408,7 +411,7 @@ export async function decrireChamp(h: Poignee): Promise<DescriptionChamp> {
         label: net(el.getAttribute("aria-label") || labels || el.getAttribute("placeholder")),
       };
     })
-    .catch(() => ({}));
+    .catch(tolerated("secret_util.evaluate", {}));
 }
 
 // Poignées des éléments visibles d'un sélecteur, sur tous les frames de la page.
@@ -417,12 +420,12 @@ async function visiblesPartout(page: Page, selecteur: string): Promise<Poignee[]
   for (const f of page.frames()) {
     if (f.isDetached()) continue;
     const loc = f.locator(selecteur).filter({ visible: true });
-    const n = Math.min(await loc.count().catch(() => 0), 10);
+    const n = Math.min(await loc.count().catch(tolerated("secret_util.count", 0)), 10);
     for (let i = 0; i < n; i++) {
       const h = await loc
         .nth(i)
         .elementHandle({ timeout: 1000 })
-        .catch(() => null);
+        .catch(tolerated("secret_util.elementHandle", null));
       if (h) out.push(h);
     }
   }
@@ -438,7 +441,7 @@ async function compteVisibles(page: Page, selecteur: string): Promise<number> {
         .locator(selecteur)
         .filter({ visible: true })
         .count()
-        .catch(() => 0);
+        .catch(tolerated("secret_util.count", 0));
   return n;
 }
 
@@ -447,9 +450,9 @@ async function memeFormulaire(liste: Poignee[], ref: Poignee | null): Promise<Po
   if (!ref) return liste;
   const formRef = await ref
     .evaluateHandle((el: HTMLElement & { form?: HTMLFormElement | null }) => el.form || null)
-    .catch(() => null);
+    .catch(tolerated("secret_util.evaluateHandle", null));
   if (!formRef || !formRef.asElement()) {
-    if (formRef) await formRef.dispose().catch(() => {});
+    if (formRef) await formRef.dispose().catch(tolerated("secret_util.dispose"));
     return liste;
   }
   const gardes: Poignee[] = [];
@@ -457,10 +460,10 @@ async function memeFormulaire(liste: Poignee[], ref: Poignee | null): Promise<Po
     if (
       await h
         .evaluate((el: HTMLElement & { form?: HTMLFormElement | null }, f) => el.form === f, formRef)
-        .catch(() => false)
+        .catch(tolerated("secret_util.evaluate", false))
     )
       gardes.push(h);
-  await formRef.dispose().catch(() => {});
+  await formRef.dispose().catch(tolerated("secret_util.dispose"));
   return gardes;
 }
 
@@ -491,21 +494,21 @@ async function precedentDansFormulaire(mdp: Poignee): Promise<Poignee | null> {
       }
       return null;
     })
-    .catch(() => null);
+    .catch(tolerated("secret_util.evaluateHandle", null));
   const el = r && r.asElement();
-  if (!el && r) await r.dispose().catch(() => {});
+  if (!el && r) await r.dispose().catch(tolerated("secret_util.dispose"));
   return el || null;
 }
 
 // Choix parmi des candidats : un seul → lui, aucun → null, plusieurs → secret_target_required avec leur description.
 async function unSeul(champ: string, liste: Poignee[], autres: Poignee[]): Promise<Poignee | null> {
   if (liste.length <= 1) {
-    for (const h of autres) await h.dispose().catch(() => {});
+    for (const h of autres) await h.dispose().catch(tolerated("secret_util.dispose"));
     return liste[0] || null;
   }
   const candidates: DescriptionChamp[] = [];
   for (const h of liste.slice(0, 5)) candidates.push(await decrireChamp(h));
-  for (const h of [...liste, ...autres]) await h.dispose().catch(() => {});
+  for (const h of [...liste, ...autres]) await h.dispose().catch(tolerated("secret_util.dispose"));
   throw erreurSecret(
     "secret_target_required",
     `${liste.length} visible ${champ} fields could be the login field: pass ${champ}_target.`,
@@ -538,7 +541,7 @@ export async function detecterChamps(
   if (!p.length)
     p = await visiblesPartout(page, "input[type=password i]:not([autocomplete~=new-password i])");
   if (!veut.has("password") && p.length > 1) {
-    for (const h of p) await h.dispose().catch(() => {});
+    for (const h of p) await h.dispose().catch(tolerated("secret_util.dispose"));
     p = [];
   }
   const password = await unSeul("password", p, []);
@@ -549,7 +552,7 @@ export async function detecterChamps(
         const tous = await visiblesPartout(page, motif);
         const gardes = await memeFormulaire(tous, password);
         if (!gardes.length) {
-          for (const h of tous) await h.dispose().catch(() => {});
+          for (const h of tous) await h.dispose().catch(tolerated("secret_util.dispose"));
           continue;
         }
         username = await unSeul(
@@ -562,11 +565,11 @@ export async function detecterChamps(
       if (!username && password) username = await precedentDansFormulaire(password);
     }
   } catch (e) {
-    if (password) await password.dispose().catch(() => {});
+    if (password) await password.dispose().catch(tolerated("secret_util.dispose"));
     throw e;
   }
   if (password && !veut.has("password")) {
-    await password.dispose().catch(() => {});
+    await password.dispose().catch(tolerated("secret_util.dispose"));
     return { username, password: null };
   }
   return { username, password };

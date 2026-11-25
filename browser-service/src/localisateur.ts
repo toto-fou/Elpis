@@ -15,6 +15,7 @@ import {
   litteralXPath,
   noeudsAria,
 } from "./result_util.ts";
+import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Portée d'un localisateur : la page ou l'un de ses cadres (même API Locator). */
 export type Portee = Page | Frame;
@@ -146,7 +147,8 @@ async function shadowDOMQuery(page: Page, selector: string): Promise<PointTrouve
             const el = root.querySelector(sel);
             const p = el ? auPoint(el) : null;
             if (p) return { found: true, ...p };
-          } catch {
+          } catch (e) {
+            if (!(e instanceof DOMException && e.name === "SyntaxError")) throw e;
             /* invalid selector here: the shadow roots are still scanned */
           }
           for (const child of root.querySelectorAll("*")) {
@@ -160,7 +162,8 @@ async function shadowDOMQuery(page: Page, selector: string): Promise<PointTrouve
       },
       { sel: selector, srcPoint: sourceDe(pointDeClic) },
     );
-  } catch {
+  } catch (e) {
+    noteFailure("localisateur.deepQuery", e);
     return null;
   }
 }
@@ -204,7 +207,8 @@ export async function shadowDOMQueryByText(page: Page, text: string): Promise<Po
       },
       { txt: text, srcPoint: sourceDe(pointDeClic) },
     );
-  } catch {
+  } catch (e) {
+    noteFailure("localisateur.deepTextQuery", e);
     return null;
   }
 }
@@ -224,7 +228,8 @@ export function getAllFrames(page: Page, maxDepth = 5): Frame[] {
       frames.push(f);
       try {
         collect(f.childFrames(), depth + 1);
-      } catch {
+      } catch (e) {
+        noteFailure("localisateur.collect", e);
         /* frame detached meanwhile */
       }
     }
@@ -255,13 +260,16 @@ async function tryLocatorInContext(
   try {
     const isXPath = selector.startsWith("//") || selector.startsWith("(//");
     const loc = isXPath ? scope.locator(`xpath=${selector}`) : scope.locator(selector);
-    const count = await loc.count().catch(() => 0);
+    const count = await loc.count().catch(tolerated("localisateur.count", 0));
     if (count > 0) {
       const first = loc.first();
-      const visible = await first.isVisible({ timeout: visTimeout }).catch(() => false);
+      const visible = await first
+        .isVisible({ timeout: visTimeout })
+        .catch(tolerated("localisateur.isVisible", false));
       if (visible) return first;
     }
-  } catch {
+  } catch (e) {
+    noteFailure("localisateur.tryLocatorInContext", e);
     /* invalid selector for this scope */
   }
   return null;
@@ -539,11 +547,11 @@ export const ACTION_TIMEOUT_MS = parseInt(process.env.PW_ACTION_TIMEOUT_MS || "8
 
 // Nombre d'éléments d'un locator, après une courte attente (`graceMs`) s'il n'y en a encore aucun.
 export async function attendrePresence(loc: Locator, graceMs: number): Promise<number> {
-  let n = await loc.count().catch(() => 0);
+  let n = await loc.count().catch(tolerated("localisateur.count", 0));
   const fin = Date.now() + Math.max(0, graceMs);
   while (n === 0 && Date.now() < fin) {
     await new Promise((r) => setTimeout(r, 200));
-    n = await loc.count().catch(() => 0);
+    n = await loc.count().catch(tolerated("localisateur.count", 0));
   }
   return n;
 }
@@ -569,7 +577,7 @@ export async function resoudreCible(
   ) {
     const entier = { ...sansNth, whole_name: true };
     const locEntier = resolveOfficialLocator(scope, entier)!;
-    const ne = await locEntier.count().catch(() => 0);
+    const ne = await locEntier.count().catch(tolerated("localisateur.count", 0));
     r =
       ne > 0
         ? { liste: locEntier, n: ne, nameMatch: "exact", partial: n0, params: entier }
@@ -586,8 +594,11 @@ export async function trouveParRepli(page: Page, selector: string): Promise<bool
     const r = await smartResolveLocator(page, selector);
     if (r.coords) return true;
     if (!r.locator) return false;
-    return r.strategy !== "fallback" || (await r.locator.count().catch(() => 0)) > 0;
-  } catch {
+    return (
+      r.strategy !== "fallback" || (await r.locator.count().catch(tolerated("localisateur.count", 0))) > 0
+    );
+  } catch (e) {
+    noteFailure("localisateur.trouveParRepli", e);
     return false;
   }
 }
@@ -632,7 +643,7 @@ export async function cocherParScript(locator: Locator, etat: boolean, erreur: u
       etat,
       { timeout: 1000 },
     )
-    .catch(() => false);
+    .catch(tolerated("localisateur.evaluate", false));
   if (!fait) throw erreur;
 }
 
@@ -662,10 +673,12 @@ export async function etatClic(
   loc: Locator,
   position: { x?: number; y?: number } | null = null,
 ): Promise<EtatClic | null> {
-  return loc.evaluate(pointDeClic, position, { timeout: 1500 }).then(
-    (p): EtatClic => (p ? { visible: true, ...p } : { visible: false }),
-    () => null,
-  );
+  return loc
+    .evaluate(pointDeClic, position, { timeout: 1500 })
+    .then(
+      (p): EtatClic => (p ? { visible: true, ...p } : { visible: false }),
+      tolerated("localisateur.etatClic", null),
+    );
 }
 
 // Cibles proposées pour une cible introuvable : rôles et noms de l'instantané ARIA de la page, les plus proches d'abord.
@@ -688,7 +701,8 @@ export async function suggestionsCible(
   let instantane: string;
   try {
     instantane = await page.locator("body").ariaSnapshot({ timeout: 2000 });
-  } catch {
+  } catch (e) {
+    noteFailure("localisateur.suggestionsCible", e);
     return [];
   }
   return classerSuggestions(noeudsAria(instantane), { name: voulu || "", role: p.by_role || "" }, max);
@@ -702,7 +716,9 @@ export async function erreurIntrouvable(
   detail = "",
 ) {
   const expr = describeLocator(params || {}, { first: false }) || JSON.stringify(selector || "");
-  const suggestions = await suggestionsCible(page, params, selector).catch(() => []);
+  const suggestions = await suggestionsCible(page, params, selector).catch(
+    tolerated("localisateur.suggestionsCible", []),
+  );
   return erreurCodee("element_not_found", `No element matches ${expr} on this page${detail}.`, {
     suggestions,
     fix: suggestions.length
@@ -727,10 +743,7 @@ export async function candidatsCible(
   const base = refBase || storeLocatorRef(ctx, sid, loc, params, frame);
   const out: CandidatCible[] = [];
   for (let i = 0; i < Math.min(n, max); i++) {
-    const d = await loc
-      .nth(i)
-      .evaluate(decrireNoeud)
-      .catch(() => null);
+    const d = await loc.nth(i).evaluate(decrireNoeud).catch(tolerated("localisateur.evaluate", null));
     if (!d) continue;
     out.push({
       index: i,
@@ -782,14 +795,15 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
     try {
       const tl = page.getByText(selector, { exact: false }).first();
       if (
-        (await tl.count().catch(() => 0)) > 0 &&
-        (await tl.isVisible({ timeout: VIS_T }).catch(() => false))
+        (await tl.count().catch(tolerated("localisateur.count", 0))) > 0 &&
+        (await tl.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
       ) {
         // Found text, but check if we should climb to interactive ancestor
         const climbed = await climbToInteractive(tl);
         return { locator: climbed || tl, frame: page, strategy: climbed ? "text+climb" : "text" };
       }
-    } catch {
+    } catch (e) {
+      noteFailure("localisateur.smartResolveLocator", e);
       /* next strategy */
     }
 
@@ -800,7 +814,8 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
         const ht = await plusInterieurVisible(page.locator(`${tag}:has-text("${echapperCss(selector)}")`));
         if (ht) return { locator: ht, frame: page, strategy: `has-text(${tag})` };
       }
-    } catch {
+    } catch (e) {
+      noteFailure("localisateur.smartResolveLocator", e);
       /* next strategy */
     }
 
@@ -809,12 +824,13 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
       for (const role of ["button", "link", "menuitem", "tab", "option", "checkbox", "radio"] as const) {
         const rl = page.getByRole(role, { name: selector, exact: false }).first();
         if (
-          (await rl.count().catch(() => 0)) > 0 &&
-          (await rl.isVisible({ timeout: VIS_T }).catch(() => false))
+          (await rl.count().catch(tolerated("localisateur.count", 0))) > 0 &&
+          (await rl.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
         )
           return { locator: rl, frame: page, strategy: `role(${role})` };
       }
-    } catch {
+    } catch (e) {
+      noteFailure("localisateur.smartResolveLocator", e);
       /* next strategy */
     }
 
@@ -837,7 +853,8 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
           };
         }
       }
-    } catch {
+    } catch (e) {
+      noteFailure("localisateur.smartResolveLocator", e);
       /* next strategy */
     }
 
@@ -849,11 +866,13 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
         try {
           const fl = await premierVisible(frame.getByText(selector, { exact: false }));
           if (fl) return { locator: fl, frame, strategy: "iframe-text" };
-        } catch {
+        } catch (e) {
+          noteFailure("localisateur.smartResolveLocator", e);
           /* next frame */
         }
       }
-    } catch {
+    } catch (e) {
+      noteFailure("localisateur.smartResolveLocator", e);
       /* next strategy */
     }
   }
@@ -866,7 +885,8 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
       const frameLoc = await tryLocatorInContext(frame, selector, VIS_T);
       if (frameLoc) return { locator: frameLoc, frame, strategy: "iframe" };
     }
-  } catch {
+  } catch (e) {
+    noteFailure("localisateur.smartResolveLocator", e);
     /* next strategy */
   }
 
@@ -885,11 +905,12 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
       try {
         const al = page.locator(sel).first();
         if (
-          (await al.count().catch(() => 0)) > 0 &&
-          (await al.isVisible({ timeout: VIS_T }).catch(() => false))
+          (await al.count().catch(tolerated("localisateur.count", 0))) > 0 &&
+          (await al.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
         )
           return { locator: al, frame: page, strategy: name };
-      } catch {
+      } catch (e) {
+        noteFailure("localisateur.smartResolveLocator", e);
         /* next attribute */
       }
     }
@@ -899,11 +920,12 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
       try {
         const al = page.locator(`[${attr}="${escapedSel}"]`).first();
         if (
-          (await al.count().catch(() => 0)) > 0 &&
-          (await al.isVisible({ timeout: VIS_T }).catch(() => false))
+          (await al.count().catch(tolerated("localisateur.count", 0))) > 0 &&
+          (await al.isVisible({ timeout: VIS_T }).catch(tolerated("localisateur.isVisible", false)))
         )
           return { locator: al, frame: page, strategy: attr };
-      } catch {
+      } catch (e) {
+        noteFailure("localisateur.smartResolveLocator", e);
         /* next attribute */
       }
     }
@@ -997,7 +1019,8 @@ export async function smartResolveLocator(page: Page, selector: string): Promise
           cover: jsResult.cover,
           element: jsResult.element,
         };
-    } catch {
+    } catch (e) {
+      noteFailure("localisateur.smartResolveLocator", e);
       /* next strategy */
     }
   }
@@ -1067,7 +1090,8 @@ export async function findAlternatives(
       },
       { selector: failedSelector, max: maxSuggestions },
     );
-  } catch {
+  } catch (e) {
+    noteFailure("localisateur.text", e);
     return [];
   }
 }

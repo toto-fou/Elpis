@@ -64,7 +64,8 @@ export function analyserUrl(brut: unknown): AnalyseUrl {
   let u;
   try {
     u = new URL(s);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return { ok: false, motif: "malformed address" };
   }
   const schema = u.protocol.replace(/:$/, "").toLowerCase();

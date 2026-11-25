@@ -30,6 +30,7 @@ import {
 } from "./sessions.ts";
 import { gardeJeton } from "./service_auth.ts";
 import { verifierBac } from "./url_guard.ts";
+import { ignoreErrno } from "./best-effort.ts";
 
 // Service lancé par l'hôte d'outils dans le bac d'un compte : socket unix (FIREFOX_SERVICE_SOCKET) et jeton du bac
 // (BROWSER_SERVICE_TOKEN) exigés ; boucle locale du bac jointe directement, tout le reste par le relais de l'hôte
@@ -169,7 +170,8 @@ registerRecorderRoutes(app, ctx);
 // Socket unix du bac (/run/elpis/browser.sock), joint par l'hôte d'outils avec le jeton du bac.
 try {
   fs.unlinkSync(LISTEN_SOCKET);
-} catch {
+} catch (e) {
+  ignoreErrno("main.JETON", e, "ENOENT");
   /* absent */
 }
 app.listen(LISTEN_SOCKET, () => {

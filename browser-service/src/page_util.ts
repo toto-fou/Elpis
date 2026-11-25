@@ -74,7 +74,8 @@ export function selecteurUnique(
     try {
       const m = tous(sel);
       return m.length === 1 && m[0] === cible;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "SyntaxError")) throw e;
       return false;
     }
   };

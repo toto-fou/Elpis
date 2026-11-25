@@ -148,7 +148,8 @@ export function masquerUrl<U>(url: U): U | string {
   let u: URL;
   try {
     u = new URL(url);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return url;
   }
   let change = false;
@@ -309,7 +310,8 @@ export function decrireElement(el: Element): ElementEnregistre | null {
   const unique = (s: string): boolean => {
     try {
       return document.querySelectorAll(s).length === 1;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "SyntaxError")) throw e;
       return false;
     }
   };
@@ -341,7 +343,8 @@ export function selecteurCadre(el: Element): string {
   const unique = (s: string): boolean => {
     try {
       return document.querySelectorAll(s).length === 1;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "SyntaxError")) throw e;
       return false;
     }
   };

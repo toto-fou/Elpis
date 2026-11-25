@@ -8,6 +8,7 @@ import type { CDPSession, Page } from "playwright";
 import type { ServiceContext } from "./contexte.ts";
 import { SCREENSHOT_DIR } from "./reglages.ts";
 import { sous } from "./session_util.ts";
+import { ignoreErrno, noteFailure, tolerated } from "./best-effort.ts";
 
 /** Largeur de la capture (`0` : aucune) et délai accordé pour la prendre. */
 export interface OptionsCapture {
@@ -80,7 +81,7 @@ async function captureJpeg(
   } catch (e) {
     const c = _cdpDesPages.get(page);
     _cdpDesPages.delete(page);
-    c?.then((session) => session.detach()).catch(() => {});
+    c?.then((session) => session.detach()).catch(tolerated("captures.then"));
     throw e;
   } finally {
     clearTimeout(minuterie);
@@ -125,12 +126,14 @@ export function cleanupSessionScreenshots(sid: string): void {
       ) {
         try {
           fs.unlinkSync(path.join(SCREENSHOT_DIR, f));
-        } catch {
+        } catch (e) {
+          ignoreErrno("captures.cleanupSessionScreenshots", e, "ENOENT");
           /* already gone */
         }
       }
     }
-  } catch {
+  } catch (e) {
+    ignoreErrno("captures.cleanupSessionScreenshots", e, "ENOENT");
     /* folder missing */
   }
 }
@@ -148,7 +151,8 @@ export async function screenshotOnFailure(
     const fpath = path.join(SCREENSHOT_DIR, fname);
     await page.screenshot({ path: fpath, fullPage: false });
     return { screenshot_path: fpath, screenshot_file: fname };
-  } catch {
+  } catch (e) {
+    noteFailure("captures.screenshotOnFailure", e);
     return {};
   }
 }

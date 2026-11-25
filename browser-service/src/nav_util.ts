@@ -131,7 +131,8 @@ export function finalUrl(targetUrl: unknown, landedUrl: string | null | undefine
   let demandee = String(targetUrl ?? "");
   try {
     demandee = new URL(demandee).href;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     /* adresse brute */
   }
   return landedUrl === demandee ? null : landedUrl;

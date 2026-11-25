@@ -93,3 +93,19 @@ export function handleExpected(label: string, e: unknown): void {
   if (!isExpectedBrowserError(e)) throw e;
   trace(label, e, true);
 }
+
+/** For a `catch (e)` that carries on: expected failures at debug, any other one as a throttled warning. */
+export function noteFailure(label: string, e: unknown): void {
+  report(label, e, isExpectedBrowserError);
+}
+
+/** For a `catch (e)` around a file operation: the named errno codes are traced at debug, any other failure is warned. */
+export function ignoreErrno(label: string, e: unknown, ...codes: readonly string[]): void {
+  const code = typeof e === "object" && e !== null && "code" in e ? e.code : undefined;
+  report(label, e, () => typeof code === "string" && codes.includes(code));
+}
+
+/** True when `e` carries the given `code` (errno or Node error code); duck-typed, so errors from another vm realm match too. */
+export function isErrno(e: unknown, code: string): boolean {
+  return typeof e === "object" && e !== null && "code" in e && e.code === code;
+}

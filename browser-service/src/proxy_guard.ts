@@ -14,6 +14,7 @@
 import http from "http";
 import net from "net";
 import type { Socket } from "net";
+import { noteFailure } from "./best-effort.ts";
 
 /** Jugement d'une destination : jointe directement à ``adresse``, confiée au relais de l'hôte (``amont``), ou refusée avec son motif. */
 export interface Verdict {
@@ -180,7 +181,8 @@ export function demarrerRelais({
       const v = await verifier!(hote, port);
       if (v && v.ok && v.amont && amont) return v;
       return v && v.ok && v.adresse ? v : { ok: false, motif: (v && v.motif) || "destination refusée" };
-    } catch {
+    } catch (e) {
+      noteFailure("proxy_guard.juger", e);
       return { ok: false, motif: "vérification impossible" };
     }
   }
@@ -292,7 +294,8 @@ export function demarrerRelais({
     direct.on("error", () => {
       try {
         client.end("HTTP/1.1 502 Bad Gateway\r\n\r\n");
-      } catch {
+      } catch (e) {
+        noteFailure("proxy_guard.fin", e);
         /* client déjà parti */
       }
       fin();
@@ -344,7 +347,8 @@ export function demarrerRelais({
   serveur.on("clientError", (_e, s) => {
     try {
       s.end("HTTP/1.1 400 Bad Request\r\n\r\n");
-    } catch {
+    } catch (e) {
+      noteFailure("proxy_guard.fin", e);
       /* socket déjà fermé */
     }
   });

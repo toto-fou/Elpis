@@ -116,9 +116,9 @@ export async function pingPage(
           .evaluate(() => true)
           .then(
             (): "ok" => "ok",
-            (e: Error | null | undefined): "navigating" | "crashed" => {
+            (e: unknown): "navigating" | "crashed" => {
               const ferme = typeof page.isClosed === "function" && page.isClosed();
-              return !ferme && _CONTEXTE_EN_NAVIGATION.test(String(e && e.message))
+              return !ferme && _CONTEXTE_EN_NAVIGATION.test(e instanceof Error ? e.message : "")
                 ? "navigating"
                 : "crashed";
             },

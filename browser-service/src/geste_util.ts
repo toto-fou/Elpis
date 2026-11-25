@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { noteFailure, tolerated } from "./best-effort.ts";
 /** browser-service/src/geste_util.ts — navigation déclenchée par un geste (clic, Entrée) : suivie jusqu'à la page d'arrivée, bornée. */
 
 /** Requête lue par le suivi (Request de Playwright). */
@@ -64,7 +65,8 @@ export function suivreNavigation(
   try {
     principal = page.mainFrame();
     avant = page.url();
-  } catch {
+  } catch (e) {
+    noteFailure("geste_util.suivreNavigation", e);
     return Object.assign(async (): Promise<NavGeste | null> => null, {
       annuler: () => {
         /* rien à retirer */
@@ -78,7 +80,8 @@ export function suivreNavigation(
   const estNavigation = (r: RequeteSuivie): boolean => {
     try {
       return r.isNavigationRequest() && r.frame() === principal;
-    } catch {
+    } catch (e) {
+      noteFailure("geste_util.estNavigation", e);
       return false;
     }
   };
@@ -127,10 +130,9 @@ export function suivreNavigation(
         const reste = fin - Date.now();
         enCours = !(
           reste > 0 &&
-          (await page.waitForLoadState("domcontentloaded", { timeout: reste }).then(
-            () => true,
-            () => false,
-          ))
+          (await page
+            .waitForLoadState("domcontentloaded", { timeout: reste })
+            .then(() => true, tolerated("geste_util.waitForLoadState", false)))
         );
       }
     } finally {

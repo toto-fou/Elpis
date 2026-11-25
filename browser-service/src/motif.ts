@@ -2,6 +2,8 @@
 /** browser-service/src/motif.ts — expression régulière fournie par l'appelant (url-matches, pw_mock is_regex) : compilée et essayée à part, sous un délai, pour qu'un motif coûteux n'arrête jamais le service. */
 import vm from "node:vm";
 
+import { isErrno } from "./best-effort.ts";
+
 /** Longueur d'un motif, et durée accordée à sa compilation comme à chacun de ses essais (ms). */
 const LONGUEUR_MAX = 2000;
 const DELAI_MS = 100;
@@ -25,7 +27,8 @@ export function compilerMotif(source: string, drapeaux = ""): Motif {
       bac["texte"] = texte;
       try {
         return ESSAYER.runInContext(bac, { timeout: DELAI_MS }) === true;
-      } catch {
+      } catch (e) {
+        if (!isErrno(e, "ERR_SCRIPT_EXECUTION_TIMEOUT")) throw e;
         return false;
       }
     },

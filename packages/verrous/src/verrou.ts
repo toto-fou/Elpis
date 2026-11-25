@@ -7,7 +7,18 @@ import path from "node:path";
 import { setTimeout as dormirAsync } from "node:timers/promises";
 import { isMainThread } from "node:worker_threads";
 
-import { FlottantPy, fixePy, modePartage, pyJsonDumps, pyJsonLoads, stripPy, strPy } from "@elpis/commun";
+import {
+  bestEffort,
+  FlottantPy,
+  fixePy,
+  isErrno,
+  modePartage,
+  pyJsonDumps,
+  pyJsonLoads,
+  stripPy,
+  strPy,
+  warnThrottled,
+} from "@elpis/commun";
 
 import { demarrerBattement } from "./battement";
 import {
@@ -129,20 +140,26 @@ export function pidVivant(pid: number): boolean {
 }
 
 function lireTexteAscii(chemin: string): string {
-  try {
-    const octets = readFileSync(chemin);
-    return octets.some((o) => o > 0x7f) ? "" : stripPy(octets.toString("latin1"));
-  } catch {
-    return "";
-  }
+  return (
+    bestEffort(
+      "locks: read of an identity file",
+      () => {
+        const octets = readFileSync(chemin);
+        return octets.some((o) => o > 0x7f) ? "" : stripPy(octets.toString("latin1"));
+      },
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES") || isErrno(e, "ENOTDIR"),
+    ) ?? ""
+  );
 }
 
 function lireLien(chemin: string): string {
-  try {
-    return readlinkSync(chemin);
-  } catch {
-    return "";
-  }
+  return (
+    bestEffort(
+      "locks: read of a namespace link",
+      () => readlinkSync(chemin),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES") || isErrno(e, "EINVAL"),
+    ) ?? ""
+  );
 }
 
 /** (hôte, identifiant de démarrage, espace de PID) de ce processus ; vides quand inconnus. */
@@ -211,7 +228,9 @@ export function decoderContenu(brut: Uint8Array): Contenu | null {
   let d: unknown;
   try {
     d = pyJsonLoads(DECODEUR.decode(brut));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError || e instanceof TypeError))
+      warnThrottled("locks: lock content not decoded", e);
     return null;
   }
   if (typeof d !== "object" || d === null || Object.getPrototypeOf(d) !== Object.prototype) return null;
@@ -325,12 +344,16 @@ function* supprimerP(chemin: string): Proc<void> {
   }
 }
 
-function* existeLienP(chemin: string): Proc<boolean> {
+/** Vrai si le chemin existe ; une erreur système autre qu'une absence le laisse « présent » (on ne casse jamais un chemin dont l'état est inconnu). */
+export function* existeLienP(chemin: string): Proc<boolean> {
   try {
     yield* etatLien(chemin);
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return false;
+    if (!estErreurSysteme(e)) throw e;
+    warnThrottled("locks: lstat of the lock path failed, taken as present", e);
+    return true;
   }
 }
 

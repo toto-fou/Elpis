@@ -2429,31 +2429,6 @@
       "count": 2
     }
   },
-  "packages/verrous/src/balayage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/verrous/src/distants.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/verrous/src/test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/verrous/src/verrou.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "packages/verrous/test/verrou.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "tools/generate_tailwind_css.mts": {
     "elpis/no-silent-failure": {
       "count": 1

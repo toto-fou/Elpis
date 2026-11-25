@@ -2,7 +2,7 @@
 /** packages/verrous/src/distants.ts — dossiers de données sur un système de fichiers réseau, où O_EXCL et les verrous ne tiennent pas (verrou_fichier.systemes_distants, `./elpis doctor`). */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, realpathPy, rstripPy, splitlinesPy, splitPy } from "@elpis/commun";
+import { bestEffort, comparePointsDeCode, realpathPy, rstripPy, splitlinesPy, splitPy } from "@elpis/commun";
 
 export const SYSTEMES_DISTANTS: ReadonlySet<string> = new Set([
   "nfs",
@@ -33,14 +33,15 @@ function decoderMontage(champ: string): string {
   return champ.replace(/\\([0-7]{3})/gu, (_t, o: string) => String.fromCharCode(parseInt(o, 8)));
 }
 
-/** `systemes_distants` : `[chemin, type]` des chemins sur un système réseau ou contenant un montage réseau, triés. */
-export function systemesDistants(chemins: readonly string[], montagesTexte?: string): [string, string][] {
-  let texte: string;
-  try {
-    texte = montagesTexte ?? readFileSync("/proc/self/mounts", "utf-8");
-  } catch {
-    return [];
-  }
+/** `systemes_distants` : `[chemin, type]` des chemins sur un système réseau ou contenant un montage réseau, triés ; `null` si la table des montages est illisible. */
+export function systemesDistants(
+  chemins: readonly string[],
+  montagesTexte?: string,
+  source = "/proc/self/mounts",
+): [string, string][] | null {
+  const texte =
+    montagesTexte ?? bestEffort("locks: read of the mount table", () => readFileSync(source, "utf-8"));
+  if (texte === undefined) return null;
   const points = splitlinesPy(texte)
     .map((ligne) => splitPy(ligne))
     .filter((m) => m.length > 2)

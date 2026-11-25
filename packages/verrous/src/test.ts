@@ -6,6 +6,8 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { isErrno } from "@elpis/commun";
+
 const RACINE = fileURLToPath(new URL("../../../", import.meta.url));
 export const SCRIPT_DETENTEUR = path.join(RACINE, "packages", "verrous", "scripts", "verrou-croise.ts");
 
@@ -50,8 +52,9 @@ export async function tenirParAutreProcessus(
     try {
       const c = JSON.parse(readFileSync(verrou, "utf8")) as { proc?: unknown; pid?: unknown };
       if (c.proc === proc && c.pid === detenteur.pid) return detenteur;
-    } catch {
-      /* pas encore pris */
+    } catch (e) {
+      // fichier pas encore créé ou écrit à moitié : on réessaie ; toute autre erreur est un défaut
+      if (!isErrno(e, "ENOENT") && !(e instanceof SyntaxError)) throw e;
     }
     await dormir(20);
   }

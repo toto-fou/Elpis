@@ -199,7 +199,7 @@ settings (back to the Database page), switching to SQLite, or aborting.
 | Database (`--db sqlite\|postgres-local\|external`) | sqlite (first time; unchanged afterwards) | see [Database](#database) |
 | LibreOffice (`--with-office`, `--no-office`) | yes if already installed | docx/xlsx/pptx previews (LibreOffice nogui + bubblewrap, installed with apt) |
 | Caddy (`--with-caddy`, `--no-caddy`) | no | HTTPS front end (`caddy` package installed with apt, then configured by install.sh; see [HTTPS](#https-caddy-front-end)) |
-| AGPL extras (`--with-agpl`, `--no-agpl`) | no | PyMuPDF and pdf2docx |
+| AGPL extras (`--with-agpl`, `--no-agpl`) | no | accepted, no effect (PyMuPDF and pdf2docx are no longer used) |
 | Configuration (`--configure`, `--no-configure`) | yes (first time) | `./elpis configure` |
 | Mode (`--standard`) | asked first (Standard installation, or Trial in this folder) | Standard: Elpis starts with the machine (systemd services, one account per service), clone moved to `/opt/elpis` when those accounts cannot reach it |
 | Startup (`--service`, `--start`, `--no-start`) | service | `sudo ./elpis service install` or `./elpis start` |
@@ -213,8 +213,7 @@ ELPIS_CFG_ADMIN_PASSWORD='…' ./install.sh --yes --with-caddy --standard -- \
 ```
 
 Python dependencies: `requirements.txt` (core), `requirements-rag.txt`
-(RAG extractor), `requirements-agpl-optional.txt` (optional, AGPL, no longer
-used),
+(RAG extractor),
 `requirements-dev.txt` (tests). Offline: `./install.sh --offline <dir>`
 with the package produced by `make_release.sh` (see
 [operations.md](operations.md#installing-an-offline-server)).

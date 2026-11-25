@@ -923,7 +923,7 @@ cat <<EOF
 EOF
 [ -z "$APT_PAQUETS" ] || printf '%s\n' "$APT_PAQUETS"
 cat <<EOF
-    Python            : venv/ + requirements-rag.txt$([ "$WITH_AGPL" -eq 1 ] && echo " + extras AGPL")
+    Python            : venv/ + requirements-rag.txt
     core (Node.js)    : Node ${NODE_VERSION:-?} dans node/ + $([ -n "$OFFLINE_DIR" ] && echo "bundle du paquet hors ligne" || echo "npm ci, npm run build")
     hôte d'outils     : $([ -n "$OFFLINE_DIR" ] && echo "bundle du paquet hors ligne" || echo "construit sur place (node-pty compilé)")
     navigateur        : $(yn "$WITH_BROWSER")
@@ -975,7 +975,7 @@ plan_dry_run() {
     fi
     if [ -x "$VENV/bin/python" ]; then v="venv/ gardé"; else v="venv/ créé par $PYBIN ($("$PYBIN" --version 2>/dev/null || echo "posé par apt"))"; fi
     [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=(PyPI)
-    etape "Python : $v, pip install -r $([ "$WITH_AGPL" -eq 1 ] && echo requirements-agpl-optional.txt || echo requirements-rag.txt) ($([ -n "$OFFLINE_DIR" ] && echo "roues de $OFFLINE_DIR/wheels" || echo PyPI))"
+    etape "Python : $v, pip install -r requirements-rag.txt ($([ -n "$OFFLINE_DIR" ] && echo "roues de $OFFLINE_DIR/wheels" || echo PyPI))"
     if [ "$("$ROOT/node/bin/node" -v 2>/dev/null)" = "v$NODE_VERSION" ]; then
         v="déjà dans node/ (empreinte revérifiée)"
     else
@@ -1147,7 +1147,6 @@ install_python() {
     fi
     local pip=(as_app "$VENV/bin/python" -m pip)
     local req="$ROOT/requirements-rag.txt"
-    [ "$WITH_AGPL" -eq 1 ] && req="$ROOT/requirements-agpl-optional.txt"
     if [ -n "$OFFLINE_DIR" ]; then
         [ -d "$OFFLINE_DIR/wheels" ] || die "$OFFLINE_DIR/wheels absent du paquet hors-ligne."
         info "Dépendances Python depuis $OFFLINE_DIR/wheels…"
@@ -1158,7 +1157,6 @@ install_python() {
         info "Dépendances Python ($(basename "$req"))…"
         "${pip[@]}" install -r "$req" || die "Échec pip."
     fi
-    [ "$WITH_AGPL" -eq 1 ] && warn "Extras AGPL installés (PyMuPDF, pdf2docx) : voir requirements-agpl-optional.txt."
     ok "Environnement Python prêt."
 }
 

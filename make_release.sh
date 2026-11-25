@@ -260,7 +260,6 @@ sbom_paquet() {
 
 # ── 1. Roues Python ──────────────────────────────────────────────────────────
 req="$ROOT/requirements-rag.txt"
-[ "$WITH_AGPL" -eq 1 ] && req="$ROOT/requirements-agpl-optional.txt"
 info "Roues Python ($(basename "$req"), $("$PY" -V))…"
 "$PY" -m pip download --dest "$OUT/wheels" -r "$req" --only-binary=:all: \
     || "$PY" -m pip download --dest "$OUT/wheels" -r "$req"

@@ -682,7 +682,7 @@ folder it points to, and reports a list of folders.
 
 In order: refusal if the repository has local modifications, full backup in
 `backups/` (fails if the database could not enter it), `git pull --ff-only`,
-Python dependencies (the AGPL extras stay up to date if installed), Node.js
+Python dependencies, Node.js
 runtime from `deploy/node/node.env` into `node/`, core rebuilt (`npm ci`,
 `npm run build`, with the official archive's npm for the duration of the build;
 the old bundle stays in place if the build fails), sandbox image expected by

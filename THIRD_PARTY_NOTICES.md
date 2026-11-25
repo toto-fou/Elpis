@@ -470,19 +470,6 @@ from this project's; check them before use.
 
 ## 3. Copyleft dependencies
 
-### Optional, not installed by default — AGPL-3.0
-
-| Package | License | Used for |
-|---|---|---|
-| PyMuPDF (`fitz`) | AGPL-3.0 (or commercial license from Artifex) | Faster PDF rasterization / text extraction in the RAG OCR pipeline |
-| pdf2docx | MIT, but requires PyMuPDF (AGPL-3.0) | PDF → DOCX conversion in the RAG service |
-
-They are listed in `requirements-agpl-optional.txt` and only installed with
-`./install.sh --with-agpl`. Without them, Elpis falls back to `pypdfium2`
-(rasterization and text extraction) and reports PDF → DOCX conversion as
-unavailable. **If you install them and make Elpis available to users over a
-network, the AGPL obligations of those packages apply to your deployment.**
-
 ### Installed, used unmodified — LGPL
 
 | Package | License |

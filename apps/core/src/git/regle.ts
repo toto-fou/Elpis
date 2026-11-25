@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/regle.ts — règle Git du profil réseau d'un compte, lue par le core : serveurs choisis par l'administrateur, portées des comptes Git du compte. */
 import { getUserSettings } from "@elpis/auth";
-import { chargerConfigBac, profilParId } from "@elpis/bac";
-import type { ProfilReseau } from "@elpis/bac";
+import { chargerConfigBac, profilParId } from "@elpis/bac/shared";
+import type { ProfilReseau } from "@elpis/bac/shared";
 import type { Base } from "@elpis/db";
-import { cleServeurGit, regleDuProfil } from "@elpis/fichiers";
-import type { RegleGit } from "@elpis/fichiers";
+import { cleServeurGit, regleDuProfil } from "@elpis/fichiers/shared";
+import type { RegleGit } from "@elpis/fichiers/shared";
 
 import { resolveNetworkProfileId } from "../relais/identite";
 import { listConnectorScopes } from "./connecteurs";

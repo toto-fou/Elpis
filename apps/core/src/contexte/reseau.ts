@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/reseau.ts — capacité réseau réelle du bac du compte, dite au modèle sans le nom du profil ni aucune adresse : niveau, domaines et ports permis, plages d'adresses et résolveurs comptés, refus des relais, règle du relais Git ; texte stable tant que le profil appliqué ne change pas. */
-import { profilFiltre, protectionsDe } from "@elpis/bac";
+import { profilFiltre, protectionsDe } from "@elpis/bac/shared";
 import { comparePointsDeCode } from "@elpis/commun";
 
 import type { ProfilEffectif } from "./ports";

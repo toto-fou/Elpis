@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/admin-executeurs.ts — `/api/admin` des exécuteurs et des hôtes d'outils : réglages des bacs à sable, santé Docker, conteneurs des comptes, GC ; affectations et migration entre hôtes (shared_infra/routes/admin/executors.py, toolhosts.py). */
 import { getUserSettings, getUsernameById, reglagesDepuis } from "@elpis/auth";
-import { argsRunPermis, chargerConfigBac, configuredImage, releveHote, verifierMontages } from "@elpis/bac";
+import {
+  argsRunPermis,
+  chargerConfigBac,
+  configuredImage,
+  releveHote,
+  verifierMontages,
+} from "@elpis/bac/shared";
 import {
   estDict,
   getPy,

@@ -12,7 +12,7 @@ import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy, texteNet } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { config } from "@elpis/config";
-import { regleCouvre } from "@elpis/fichiers";
+import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
 import { toolhostEntry } from "@elpis/mcp";
 import { IDENTITY_HEADER, verify } from "@elpis/securite";

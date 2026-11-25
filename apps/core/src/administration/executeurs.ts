@@ -46,8 +46,8 @@ import {
   RUN_SPEC,
   serveurGitCanonique,
   seuilsDisqueDepuis,
-} from "@elpis/bac";
-import type { ProfilReseau } from "@elpis/bac";
+} from "@elpis/bac/shared";
+import type { ProfilReseau } from "@elpis/bac/shared";
 import { hostAddressesRecent } from "@elpis/securite";
 import type { HoteMachine } from "@elpis/securite";
 

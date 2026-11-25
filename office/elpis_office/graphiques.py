@@ -279,7 +279,7 @@ def _dessiner(env: Env, travaux: List[Tuple[Rendu, Dict[str, Any]]]) -> None:
         return
     try:
         sorties = env.echarts_svg([o for _, o in travaux])
-    except Exception as e:                      # noqa: BLE001 — repli documenté
+    except Exception as e:                      # noqa: BLE001 — the node/LibreOffice bridge may fail in any way; repli() logs and inserts a table
         repli([r for r, _ in travaux], f"server-side chart rendering failed: {e}")
         return
     a_convertir: List[Tuple[Rendu, str]] = []
@@ -300,7 +300,7 @@ def _dessiner(env: Env, travaux: List[Tuple[Rendu, Dict[str, Any]]]) -> None:
         return
     try:
         pngs = env.svg_png([svg for _, svg in a_convertir])
-    except Exception as e:                      # noqa: BLE001 — repli documenté
+    except Exception as e:                      # noqa: BLE001 — the node/LibreOffice bridge may fail in any way; repli() logs and inserts a table
         repli([r for r, _ in a_convertir], f"PNG conversion failed: {e}")
         return
     for (r, _), png in zip(a_convertir, pngs):

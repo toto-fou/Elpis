@@ -539,9 +539,9 @@ def _ouvrir(env: Env, path: Any) -> Tuple[str, Any, str]:
         env.notes.fix(n)
     try:
         return rel, Presentation(io.BytesIO(blob)), sha
-    except Exception as e:                       # noqa: BLE001 — fichier corrompu
+    except Exception as e:  # noqa: BLE001 — python-pptx raises many types on a corrupt package; reported as bad_file
         raise OfficeError(f"'{rel}' could not be opened as a PowerPoint deck: {e}",
-                          code="bad_file", fix="check that the file is a valid .pptx")
+                          code="bad_file", fix="check that the file is a valid .pptx") from e
 
 
 def _enregistrer(env: Env, prs: Any, rel: str, attendu: Optional[str] = None

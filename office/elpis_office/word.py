@@ -307,9 +307,9 @@ def _ouvrir(env: Env, path: Any) -> Tuple[str, Any, str]:
         env.notes.fix(n)
     try:
         return rel, docx.Document(io.BytesIO(blob)), sha
-    except Exception as e:                       # noqa: BLE001 — fichier corrompu
+    except Exception as e:  # noqa: BLE001 — python-docx raises many types on a corrupt package; reported as bad_file
         raise OfficeError(f"'{rel}' could not be opened as a Word document: {e}",
-                          code="bad_file", fix="check that the file is a valid .docx")
+                          code="bad_file", fix="check that the file is a valid .docx") from e
 
 
 def _enregistrer(env: Env, document: Any, rel: str, attendu: Optional[str] = None
@@ -434,9 +434,9 @@ def docx_create(args: Dict[str, Any], env: Env) -> Dict[str, Any]:
                 env.notes.fix(n)
             try:
                 docx.Document(io.BytesIO(base))
-            except Exception as e:               # noqa: BLE001 — modèle illisible
+            except Exception as e:  # noqa: BLE001 — python-docx raises many types on a corrupt template; reported as bad_file
                 raise OfficeError(f"the template '{a['template']}' cannot be opened: {e}",
-                                  code="bad_file", fix="use a valid .dotx or .docx template")
+                                  code="bad_file", fix="use a valid .dotx or .docx template") from e
         document, ctx = _moteur(B.build_document, spec, base)
     finally:
         retirer_lecteur(jeton)

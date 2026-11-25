@@ -8,6 +8,7 @@ tile or a section banner look designed rather than default.
 
 from __future__ import annotations
 
+import re
 from typing import Sequence
 
 from .util import (
@@ -223,12 +224,15 @@ def make_placeholder(shape, kind: str, name: str) -> None:
             properties.set("algn", "l")
 
 
+_XML_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+
+
 def set_alt_text(shape, text: str) -> None:
     """Accessibility description. Corporate decks are routinely audited for this."""
     c_nv_pr = _c_nv_pr(shape)
     if c_nv_pr is None:  # pragma: no cover — every shape kind above is covered
         return
-    c_nv_pr.set("descr", text)
+    c_nv_pr.set("descr", _XML_ILLEGAL.sub("", text))   # lxml refuses XML-illegal control characters
 
 
 def set_hidden(shape, hidden: bool = True) -> None:

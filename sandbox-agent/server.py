@@ -106,6 +106,7 @@ import hashlib
 import io
 import itertools
 import json
+import logging
 import os
 import re
 import secrets
@@ -126,6 +127,8 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Dict, Iterable, Iterator, Optional, Tuple
 from urllib.parse import parse_qs, urlsplit
+
+_log = logging.getLogger("elpis.agent")
 
 with open(__file__, "rb") as _f:
     VERSION = hashlib.sha256(_f.read()).hexdigest()[:16]
@@ -2966,7 +2969,9 @@ class _Jobs:
 
     def _superviser(self) -> None:
         """Toutes les 0,5 s : fin et déclencheurs de TOUS les jobs, puis leurs journaux, chacun dans son budget."""
+        signales: set = set()                            # (job, phase) already reported while still failing
         while not self._arret.wait(_JOBS_TOUR_S):
+            echecs: list = []
             with self._jv:
                 suivis = [j for j in self._jobs.values() if j.state == "running" and not j.arret]
                 if not suivis and not any(j.arret for j in self._jobs.values()):
@@ -2974,16 +2979,21 @@ class _Jobs:
                     return
                 ports = _ports_en_ecoute() if any(
                     g == "port" and s not in j.fired for j in suivis for s, g, _ in j.declencheurs) else frozenset()
-                for job in suivis:
-                    try:
-                        self._evaluer(job, ports)
-                    except Exception:  # noqa: BLE001, S112 — one failing job does not stop the others
-                        continue
-                for job in suivis:
-                    try:
-                        self._avancer(job)
-                    except Exception:  # noqa: BLE001, S112
-                        continue
+                for phase in ("evaluate", "advance"):
+                    for job in suivis:
+                        try:
+                            if phase == "evaluate":
+                                self._evaluer(job, ports)
+                            else:
+                                self._avancer(job)
+                        except Exception as e:  # noqa: BLE001 — one failing job must not stop the others; reported below
+                            echecs.append((job.id, phase, e))
+                        else:
+                            signales.discard((job.id, phase))
+            for ident, phase, err in echecs:               # logged outside the jobs lock, once per failure streak
+                if (ident, phase) not in signales:
+                    signales.add((ident, phase))
+                    _log.warning("[agent] job %s: %s failed: %s: %s", ident, phase, type(err).__name__, err)
 
     def _vivant(self, job: _Job) -> bool:
         if job.proc is not None:
@@ -3377,7 +3387,8 @@ class _Gestionnaire(BaseHTTPRequestHandler):
             self.close_connection = True
         except (ValueError, TypeError) as e:             # paramètre mal formé
             self._echec(Refus(400, "bad_request", str(e)))
-        except Exception as e:                           # noqa: BLE001 — jamais tuer l'agent
+        except Exception as e:  # noqa: BLE001 — never kill the agent: logged, answered as a 500
+            _log.error("[agent] %s %s: %s: %s", self.command, self.path.split("?")[0], type(e).__name__, e, exc_info=True)
             self._echec(Refus(500, "internal", f"{type(e).__name__}: {e}"))
 
     def _router(self, agent: Agent, route: str, q: Dict[str, str]) -> None:
@@ -3573,7 +3584,8 @@ class _Gestionnaire(BaseHTTPRequestHandler):
                 yield from suite
             except Refus as r:                           # en cours de flux : dernière ligne
                 yield {"error": r.code, "message": r.message}
-            except Exception as e:                       # noqa: BLE001
+            except Exception as e:  # noqa: BLE001 — mid-stream: logged, reported as the last frame
+                _log.error("[agent] stream: %s: %s", type(e).__name__, e, exc_info=True)
                 yield {"error": "internal", "message": f"{type(e).__name__}: {e}"}
         vide = time.monotonic()
         for obj in lignes():
@@ -3606,7 +3618,8 @@ class _Gestionnaire(BaseHTTPRequestHandler):
         except OSError as e:
             refus = _refus_os(e)
             fin = {"error": refus.code, "message": refus.message}
-        except Exception as e:                           # noqa: BLE001
+        except Exception as e:  # noqa: BLE001 — logged, reported as the final frame
+            _log.error("[agent] frames: %s: %s", type(e).__name__, e, exc_info=True)
             fin = {"error": "internal", "message": f"{type(e).__name__}: {e}"}
         sortie.json(fin)
         sortie.fermer()
@@ -3755,6 +3768,7 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--lock-wait", type=float, default=10.0,
                     help="attente du verrou d'instance (s) : un agent qui s'arrête le tient encore")
     args = ap.parse_args(argv)
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     os.umask(0o022)                                      # un seul UID écrit dans /work
     if _verrou_instance(os.path.dirname(args.socket), args.lock_wait) is None:
         return 0

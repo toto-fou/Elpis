@@ -25,7 +25,9 @@ import argparse
 import contextlib
 import errno
 import getpass
+import http.client
 import json
+import logging
 import os
 import re
 import secrets
@@ -41,6 +43,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
+log = logging.getLogger("elpis.deploy")
 CONFIG = ROOT / "config.json"
 ENV_FILE = ROOT / ".env"
 USER_DB = ROOT / "user_db"
@@ -321,7 +324,9 @@ def read_json(p: Path) -> Dict[str, Any]:
     try:
         d = json.loads(read_text(p))
         return d if isinstance(d, dict) else {}
-    except Exception:  # noqa: BLE001
+    except (OSError, ValueError) as e:  # absent, unreadable or not JSON: callers start from an empty config
+        if not isinstance(e, FileNotFoundError):
+            log.warning("[configure] %s unreadable, using {}: %s", p, e)
         return {}
 
 
@@ -329,7 +334,9 @@ def read_config_strict(p: Path) -> Optional[Dict[str, Any]]:
     """config.json relu sans indulgence : None s'il n'est pas un objet JSON lisible."""
     try:
         d = json.loads(read_text(p))
-    except Exception:                                           # noqa: BLE001
+    except (OSError, ValueError) as e:  # the documented answer for "not a readable JSON object"
+        if not isinstance(e, FileNotFoundError):
+            log.warning("[configure] %s not readable as JSON: %s", p, e)
         return None
     return d if isinstance(d, dict) else None
 
@@ -525,7 +532,7 @@ def http_json(url: str, headers: Optional[Dict[str, str]] = None,
             return json.loads(r.read().decode("utf-8", "replace") or "null"), ""
     except urllib.error.HTTPError as e:
         return None, f"HTTP {e.code}"
-    except Exception as e:                                      # noqa: BLE001
+    except (OSError, ValueError, http.client.HTTPException) as e:  # URLError is an OSError; the reason goes to the caller
         return None, str(getattr(e, "reason", e)) or type(e).__name__
 
 
@@ -615,8 +622,8 @@ def primary_ip() -> str:
         for ip in out.split():
             if "." in ip and not ip.startswith("127.") and not ip.startswith("172.17."):
                 return ip
-    except Exception:  # noqa: BLE001, S110
-        pass
+    except (OSError, subprocess.SubprocessError) as e:  # no `hostname -I`: fall back to the host name
+        log.debug("[configure] hostname -I failed: %s", e)
     return socket.gethostname()
 
 
@@ -935,8 +942,8 @@ def step_sandbox(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> Non
         default_image = subprocess.run(
             [str(ROOT / "deploy/docker/sandbox/build_offline.sh"), "--print-image"],
             capture_output=True, text=True, timeout=10).stdout.strip()
-    except Exception:  # noqa: BLE001, S110
-        pass
+    except (OSError, subprocess.SubprocessError) as e:  # script missing or slow: the default image stays empty
+        log.warning("[configure] default sandbox image unknown (build_offline.sh --print-image failed): %s", e)
     image = pick(a.sandbox_image, "ELPIS_CFG_SANDBOX_IMAGE", ex.get("image"), default_image)
     if image_officielle(image, default_image):   # d'une version antérieure : la livrée
         image = default_image
@@ -1024,7 +1031,8 @@ def _db_check(target: Dict[str, Any]) -> Dict[str, Any]:
                            timeout=90, cwd=str(ROOT),
                            env=dict(os.environ, ELPIS_RACINE=str(ROOT), ELPIS_DB_CHECK_PW=target.get("password") or ""))
         return json.loads(r.stdout)
-    except Exception as e:                                      # noqa: BLE001
+    except (OSError, subprocess.SubprocessError, ValueError) as e:  # reported to the caller as an error result
+        log.warning("[configure] database check failed: %s", e)
         return {"ok": False, "error": str(e)[:300]}
 
 
@@ -1078,7 +1086,8 @@ def _sqlite_has_data(path: Path) -> bool:
             return bool(c.execute("SELECT COUNT(*) FROM users").fetchone()[0])
         finally:
             c.close()
-    except Exception:                                           # noqa: BLE001
+    except (OSError, sqlite3.Error) as e:  # no readable database: no existing accounts
+        log.debug("[configure] %s not readable as SQLite: %s", path, e)
         return False
 
 
@@ -1911,8 +1920,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
     try:
         sys.stdout.reconfigure(line_buffering=True)
-    except Exception:  # noqa: BLE001, S110
-        pass
+    except (AttributeError, OSError, ValueError) as e:  # stdout replaced by a stream without reconfigure()
+        log.debug("[configure] stdout line buffering not set: %s", e)
     for k in ("rag", "voice", "db_transfer"):
         v = getattr(a, k)
         if v is not None:

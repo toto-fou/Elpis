@@ -2329,7 +2329,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"sandbox_deleted\":false,\"sandbox_error\":\"[Errno None] None: PosixPath('{bac}/frank/work')\"}",
+      "corps": "{\"ok\":true,\"sandbox_deleted\":false,\"sandbox_error\":\"Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.\"}",
       "entetes": {
         "content-type": "application/json"
       },

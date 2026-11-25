@@ -84,14 +84,14 @@ describe("suppression du bac mis de côté", () => {
     expect(await supprimerBac()).toEqual([false, null]);
   });
 
-  it("/work refusé à l'hôte sans pilote : erreur rendue, le dossier mis de côté reste", async () => {
+  it("/work refusé à l'hôte sans pilote : message générique, le dossier mis de côté reste", async () => {
     const travail = join(dossier, "sb", "bob", "work");
     mkdirSync(join(travail, "verrou"), { recursive: true });
     writeFileSync(join(travail, "verrou", "x"), "x");
     chmodSync(join(travail, "verrou"), 0o500);
     const [supprime, erreur] = await supprimerBac();
     expect(supprime).toBe(false);
-    expect(erreur).toMatch(/^\[Errno 13\] Permission denied: '/u);
+    expect(erreur).toBe("Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.");
     expect(gardes()).toHaveLength(1);
     expect(existsSync(join(dossier, "sb", "bob"))).toBe(false);
     chmodSync(join(dossier, "sb", gardes()[0] as string, "work", "verrou"), 0o700);
@@ -105,9 +105,7 @@ describe("suppression du bac mis de côté", () => {
     symlinkSync(ailleurs, join(dossier, "sb", "bob", "work"));
     const [supprime, erreur] = await supprimerBac();
     expect(supprime).toBe(false);
-    expect(erreur).toBe(
-      `[Errno None] None: PosixPath('${join(dossier, "sb", gardes()[0] as string, "work")}')`,
-    );
+    expect(erreur).toBe("Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.");
     expect(existsSync(join(ailleurs, "garde"))).toBe(true);
   });
 

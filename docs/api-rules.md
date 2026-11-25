@@ -3,7 +3,7 @@
 The routes, their bodies and their answers are the Zod contracts in
 `packages/contracts/src/rest/*` (one file per area, registry in `registre.ts`); the
 NDJSON stream events are `packages/contracts/src/stream-events.gen.ts`; the order of
-events of a turn is [apps/core/src/tour/README.md](../apps/core/src/tour/README.md).
+events of a turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 This page keeps only the behaviours a reader of the contracts could not guess.
 CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cross-cutting-security).
 
@@ -41,7 +41,7 @@ change applies without a restart.
 ## Chat stream
 
 `POST /api/chat-saved-stream3` answers in NDJSON. Roles accepted in `messages`: `user`,
-`assistant`, `system`, `tool`, `notice` (`CLIENT_ROLES`, `apps/core/src/tour/historique.ts`).
+`assistant`, `system`, `tool`, `notice` (`CLIENT_ROLES`, `apps/core/src/turn/historique.ts`).
 `model` and `connector_id` are an atomic pair. `resumable` marks a run whose events are journaled
 and whose disconnect is a **detach**.
 
@@ -56,7 +56,7 @@ and whose disconnect is a **detach**.
 >
 > The mode is **ONE-SHOT**: once the plan is delivered, the server itself clears
 > `meta_json["plan_mode"]` at the end of a successful turn (`planModeShouldEnd`,
-> `apps/core/src/tour/persistance.ts`) and signals the frontend with
+> `apps/core/src/turn/persistance.ts`) and signals the frontend with
 > `plan_mode_done` in the `final` event. A
 > **truncation** (token cap / tool limit) does NOT clear it: "Continue"
 > must resume IN plan mode. Cancellation, error, failed persist, ephemeral
@@ -65,7 +65,7 @@ and whose disconnect is a **detach**.
 > The **`notice`** role is an INTERFACE marker ("conversation compacted")
 > that must travel through the client round trip to stay in the thread, but
 > **never** reaches the model (`expandHistoryForLlm`,
-> `apps/core/src/tour/historique.ts`, excludes it; an unknown role gives a 400
+> `apps/core/src/turn/historique.ts`, excludes it; an unknown role gives a 400
 > on the template side). A corollary not to forget: the history can end
 > with a notice — so the "Continue" merge goes through `splitForContinue`,
 > not through the last message.
@@ -78,7 +78,7 @@ even if the turn still holds the lock; `session_expired` can arrive during a str
 
 Leaving a conversation that is generating **stops reading** its stream; the run
 continues server-side (`resumable` ⇒ detach) and journals its events
-in `apps/core/src/tour/journal-run.ts`:
+in `apps/core/src/turn/journal-run.ts`:
 
 ```
 <RUNTIME_DIR>/chat_runs/u<uid>-<sha(chat)>/current.json    pointer (run_id, base_count, user_message, engine_key…)
@@ -116,7 +116,7 @@ A provider that is not llama.cpp receives none of these probes. Per-model
 caches are indexed by server (`EngineRef.cache_key`: key unchanged for the
 built-in one, `conn:<id>|<model>` otherwise). Each llama.cpp connector
 has its own queue in the process scheduler
-(`apps/core/src/llm/ordonnanceur/process.ts`, sized by `max_models` /
+(`apps/core/src/llm/scheduler/process.ts`, sized by `max_models` /
 `max_concurrency`, re-read from the database) and its own circuit breaker.
 
 ⚠ Before: a turn aimed at a second server sent `/tokenize` and
@@ -150,7 +150,7 @@ in a write transaction): a partial PUT never erases the other settings, and
 there is no read-modify-write race. `sandbox_mode` and
 `network_profile_id` are **removed from the payload** (they can only be changed through
 `/api/sandbox/me`). `custom_agents` is validated by the **single source of truth**
-`validateCustomAgents` (`apps/core/src/outils/integres/task/roster.ts`).
+`validateCustomAgents` (`apps/core/src/tools/builtin/task/roster.ts`).
 
 Other rules: `assistant_name` is read-only (the application name, `app_info.name`); the
 assistant's avatar is the application logo (`POST /api/settings/assistant-avatar` answers 403).

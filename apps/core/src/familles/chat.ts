@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/familles/chat.ts — génération d'un tour de chat en flux NDJSON : ouverture commune au tour « Images » et au réveilleur des jobs (`tour/ouverture.ts`), puis le tour (chatbot_app/routes/chats.py). */
+/** apps/core/src/familles/chat.ts — génération d'un tour de chat en flux NDJSON : ouverture commune au tour « Images » et au réveilleur des jobs (`turn/ouverture.ts`), puis le tour (chatbot_app/routes/chats.py). */
 import { metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { estDict, HttpError, pyJsonLoads, texteJsonPy } from "@elpis/common";

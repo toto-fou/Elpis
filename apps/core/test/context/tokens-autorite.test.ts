@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/tokens-autorite.test.ts — invariant 3 : le lint refuse une requête /tokenize ou /apply-template (chemin absolu ou URL relative) hors de contexte/tokens.ts et un ratio chars/token redéfini hors de @elpis/config ; un message qui cite /tokenize passe. */
+/** apps/core/test/context/tokens-autorite.test.ts — invariant 3 : le lint refuse une requête /tokenize ou /apply-template (chemin absolu ou URL relative) hors de context/tokens.ts et un ratio chars/token redéfini hors de @elpis/config ; un message qui cite /tokenize passe. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 

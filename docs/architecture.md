@@ -459,7 +459,7 @@ by the [secrets vault](#secrets-vault); the old plain `webhook_secret` stays emp
 
 main is **a single process**: running turns, conversation presence locks,
 cancellations and the system event bus
-live in memory (`apps/core/src/tour/etat.ts`,
+live in memory (`apps/core/src/turn/etat.ts`,
 `apps/core/src/evenements/`). Between processes (main, admin, tool host),
 shared state goes through one of these channels, never through a
 module variable:
@@ -508,7 +508,7 @@ longer than 30 s is logged with the holder.
 
 ## The context harness
 
-The `apps/core/src/contexte/` folder answers "how much does this prompt weigh and what
+The `apps/core/src/context/` folder answers "how much does this prompt weigh and what
 must it contain?" through a single code path. One responsibility per
 module:
 
@@ -589,7 +589,7 @@ flowchart TB
 
 ## The agent loop
 
-`runChatMultiMcp` (`apps/core/src/boucle/orchestrateur.ts`) chains LLM ↔
+`runChatMultiMcp` (`apps/core/src/loop/orchestrateur.ts`) chains LLM ↔
 tools up to the iteration budget; it is the only chat function (a
 turn without tools takes the same path). The `optimized` mode releases the LLM
 slot during tools. The **orchestrator** holds: prelude (vision, tool catalog,
@@ -612,13 +612,13 @@ pruning and the summary read the result without it
 A result that is not text, a batch without a result, or the text channel
 keep the `user` message, as do llama.cpp, vLLM and SGLang without returned thinking.
 
-The rest lives in modules of `apps/core/src/boucle/`. None imports
+The rest lives in modules of `apps/core/src/loop/`. None imports
 the orchestrator: it imports them.
 
-| Module (`apps/core/src/boucle/`) | Role | Interface |
+| Module (`apps/core/src/loop/`) | Role | Interface |
 |---|---|---|
 | `run.ts` | run state | `RunContext` (run constants), `RunRecord` (trace: events, tool history delta, reasoning, usage, current batch, context window, pruning marks, messages sent on the engine's last call), `LoopDeps` (injected dependencies) |
-| `apps/core/src/outils/catalogue.ts` | turn tools | `collectMcpTools`: MCP and built-in tools in one `tools[]` payload, then filters (denials, checked categories, plan mode, memory); `ContexteParent` (request, send to engine, turn tools), read by `task` |
+| `apps/core/src/tools/catalogue.ts` | turn tools | `collectMcpTools`: MCP and built-in tools in one `tools[]` payload, then filters (denials, checked categories, plan mode, memory); `ContexteParent` (request, send to engine, turn tools), read by `task` |
 | `tour-llm.ts` | one LLM turn | `callLlm(…) → LLMTurn` (context measurement, compactions, recovery series) |
 | `flux-llm.ts` | call transport | SSE stream → OpenAI-format response, fallbacks (no stream, then text parsing), resume of a cut stream, engine-side stop, circuit breaker |
 | `texte-direct.ts` | direct emission | `LiveText`: holdback window and markup gate |
@@ -736,9 +736,9 @@ counter stays true, and `finishOnLimit` receives the actual cause.
 ## The flow of a chat turn
 
 `POST /api/chat-saved-stream3` (`apps/core/src/familles/chat.ts`) only chains
-steps. The turn itself lives in `apps/core/src/tour/`, which never imports
+steps. The turn itself lives in `apps/core/src/turn/`, which never imports
 the routes; its invariants and the order of its events are written
-in [apps/core/src/tour/README.md](../apps/core/src/tour/README.md).
+in [apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 
 ```mermaid
 sequenceDiagram
@@ -798,14 +798,14 @@ throw between taking the lock and opening the stream; MCP addresses
 resolved on the server side; cancellation through the turn's AbortSignal, partial
 saved; optimistic save, which precedes `kv_cache` and `final`.
 The order of events is written in
-[apps/core/src/tour/README.md](../apps/core/src/tour/README.md).
+[apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 
 ---
 
 ## LLM scheduling and resilience
 
 Every generation call goes through the process scheduler
-(`apps/core/src/llm/ordonnanceur/`, `LLMQueue` and `withLLM`), one queue per
+(`apps/core/src/llm/scheduler/`, `LLMQueue` and `withLLM`), one queue per
 inference server:
 
 | Level | Role |
@@ -814,7 +814,7 @@ inference server:
 | Slots (level 2) | Limits concurrency per model (`/props.total_slots`, fallback `LLAMA_MAX_CONCURRENCY`, or connector settings) |
 | Circuit breaker (`disjoncteur.ts`) | ≥ `LLM_BREAKER_FAILS` consecutive **transport** failures → circuit open `LLM_BREAKER_COOLDOWN_S` → immediate failure without occupying a slot |
 
-Details: [apps/core/src/llm/ordonnanceur/README.md](../apps/core/src/llm/ordonnanceur/README.md).
+Details: [apps/core/src/llm/scheduler/README.md](../apps/core/src/llm/scheduler/README.md).
 
 **Scheduling modes** (`llm.scheduling_mode`):
 
@@ -1376,7 +1376,7 @@ sequenceDiagram
 
 The parent is the **manager**: it splits up the work, orders it and coordinates writes; the harness imposes
 no scheduling rule, it guarantees a report within the deadline and keeps what leaves the sandbox.
-Code: `apps/core/src/outils/integres/task/`, one file per phase, 400 lines at most: `index.ts`
+Code: `apps/core/src/tools/builtin/task/`, one file per phase, 400 lines at most: `index.ts`
 (the four tools built per turn), `definition.ts` (schemas, legend), `roster.ts` and
 `fiche-agent.ts` (bundled types, account agents), `arguments.ts`, `tour.ts` (options, caps and
 slots of the turn), `lancement.ts` (`handleTask`: refusals, frame, registration), `enfant.ts` (state of a run),
@@ -1631,7 +1631,7 @@ sequenceDiagram
   of their author.
 - **Sources**: `rag_sources` is sent as soon as a tool has numbered passages;
   the sources are saved with the message and never go back to the
-  model (`apps/core/src/tour/README.md`).
+  model (`apps/core/src/turn/README.md`).
 
 ---
 
@@ -1741,7 +1741,7 @@ sequenceDiagram
 
 The routes are the contracts in `packages/contracts/src/rest/*` (registry `registre.ts`, one file per
 area); the NDJSON events are `packages/contracts/src/stream-events.gen.ts`; the order of events of a
-turn is [apps/core/src/tour/README.md](../apps/core/src/tour/README.md). The behaviours a contract
+turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md). The behaviours a contract
 does not say are in [api-rules.md](api-rules.md). The tools the model calls are described by
 `<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`); their contracts and safety rules are in
 [tools.md](tools.md) and [browser-tool.md](browser-tool.md). Git accounts and the voice engine are
@@ -2007,7 +2007,7 @@ See [the diagram](#routine-execution). Additional notes:
 
 ## Agent bank: built-ins are templates
 
-- The five built-ins (`AGENTS` in `apps/core/src/outils/integres/task/roster.ts`) are
+- The five built-ins (`AGENTS` in `apps/core/src/tools/builtin/task/roster.ts`) are
   **templates**. A `settings.custom_agents` entry that bears the name of one
   of them is a field-by-field **override** (prompt, categories, budget,
   MCP servers, `enabled`, `read_only`, `thinking`), never a collision: `RESERVED_AGENT_NAMES` now
@@ -2568,7 +2568,7 @@ tool calls not extracted.
 (`<tool_call>NAME<arg_key>K</arg_key><arg_value>V</arg_value></tool_call>`); older
 llama.cpp versions parsed it as JSON.
 **Fix**: update llama.cpp.
-**Workaround**: `extractToolCalls()` fallback (`apps/core/src/boucle/analyse-appels.ts`)
+**Workaround**: `extractToolCalls()` fallback (`apps/core/src/loop/analyse-appels.ts`)
 + a second request without tools — works but doubles the calls.
 
 ### `id_slot` slot not exposed
@@ -2602,7 +2602,7 @@ Automatic reaper on the Node side (15 min TTL).
 
 This message almost always masks an **exception thrown in the response
 generator**. Look for the real error in `runTurn`
-(`apps/core/src/tour/execution.ts`), not in the HTTP layer.
+(`apps/core/src/turn/execution.ts`), not in the HTTP layer.
 
 ### Tool-call markup in the bubble
 

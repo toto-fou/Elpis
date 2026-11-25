@@ -242,13 +242,13 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   input tolerance); its published definition (name, description, schema,
   annotations) is added to the family's `<family>.golden.json`. An
   account-bound family is plugged into the core
-  (`apps/core/src/outils/mcp/en-processus.ts`).
+  (`apps/core/src/tools/mcp/en-processus.ts`).
 - **Office family**: a tool of the `office/elpis_office/` engine (`TOOLS`), its
   published definition in `apps/toolhost/src/mcp/office/office.golden.json`; files
   and conversions on the host side, `apps/toolhost/src/mcp/office/`.
 - Optional: a `system_prompts/FRAGMENT_<X>.md` for the capability
   instruction, wired into the system head assembly
-  (`apps/core/src/contexte/assemblage.ts`).
+  (`apps/core/src/context/assemblage.ts`).
 
 **Behavior annotations.** Each tool chooses the kwargs set that
 describes what it does — the MCP hints (`readOnlyHint`, `destructiveHint`,

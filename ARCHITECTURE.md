@@ -38,16 +38,16 @@ A chat turn, from the request to the last event:
    (`apps/core/src/familles/chat.ts`). Admission (`apps/core/src/turn/ouverture.ts`,
    `admission.ts`) authenticates, then refuses if a compaction or a
    generation is already running on this conversation (409) or if the account has too
-   many runs in progress (429). Preparation (`tour/preparation.ts`) then decides
+   many runs in progress (429). Preparation (`turn/preparation.ts`) then decides
    the whole turn: target, tools, history, compaction, title.
 2. **Target.** `apps/core/src/llm/cible.ts` resolves the engine: the built-in
    `llama-server` by default, or a connector (enabled, readable key, allowed
    provider). MCP server addresses are resolved on the server side,
    never taken from the client.
 3. **Lock and stream.** An in-memory presence lock per conversation
-   (main is a single process, `tour/etat.ts`); the route takes it, the turn
-   claims it. The response is an NDJSON stream (`tour/execution.ts`) pumped by
-   `tour/evenements.ts`, tokens batched every 25 ms. The order of
+   (main is a single process, `turn/etat.ts`); the route takes it, the turn
+   claims it. The response is an NDJSON stream (`turn/execution.ts`) pumped by
+   `turn/evenements.ts`, tokens batched every 25 ms. The order of
    events and the stream invariants are written in
    [apps/core/src/turn/README.md](apps/core/src/turn/README.md).
 4. **Scheduling.** For a llama.cpp target, `apps/core/src/llm/scheduler/`
@@ -55,14 +55,14 @@ A chat turn, from the request to the last event:
 5. **Loop.** A single path, with tools: the orchestrator
    (`apps/core/src/loop/orchestrateur.ts`) collects the tools from the MCP
    pool and assembles the system head, then, at each iteration, an LLM turn
-   (`boucle/tour-llm.ts`): compaction gate, periodic pruning,
+   (`loop/tour-llm.ts`): compaction gate, periodic pruning,
    fitting to the context, model call (native Anthropic or OpenAI-compatible).
    Then the execution of the batch of tool calls, the same for native calls
-   and calls written in text (`boucle/dispatch-outils.ts`,
+   and calls written in text (`loop/dispatch-outils.ts`,
    `execution-outils.ts`): mutating tools one by one, the others in
    bounded parallel, results returned in order; traits of each tool in
    `apps/core/src/tools/traits.ts`. The final answer, the synthesis on limit and
-   the error exit are in `boucle/sortie.ts`.
+   the error exit are in `loop/sortie.ts`.
 6. **Tools.** The MCP pool (`apps/core/src/tools/mcp/clients.ts`) reaches the
    **tool host** (`apps/toolhost`, :8765, a required service: the core never
    launches it itself); the account's identity travels in `_meta`. The
@@ -74,7 +74,7 @@ A chat turn, from the request to the last event:
    (`sandbox-agent/`, client `@elpis/fichiers`), under the same
    UID; network Git operations launched by Elpis go through the host's
    authenticating relay (`packages/fichiers/src/relais-git.ts`).
-8. **End of turn.** The turn is recorded (`tour/persistance.ts` then
+8. **End of turn.** The turn is recorded (`turn/persistance.ts` then
    `apps/core/src/chats/stockage.ts`, optimistic check on `updated_at`: a
    conflict is reported, nothing is overwritten), then the `kv_cache` and
    `final` events go out. Consumption goes into `usage_events`, tool calls
@@ -84,7 +84,7 @@ A chat turn, from the request to the last event:
    AbortSignal. If the browser disconnects, the run continues detached
    (as soon as a tool has run, or if resume is enabled) or stops
    after recording the partial output; you rejoin it through `GET /api/chat/{id}/run/events`,
-   even after a restart (`tour/journal-run.ts`).
+   even after a restart (`turn/journal-run.ts`).
 
 ## Code map
 
@@ -93,14 +93,14 @@ A chat turn, from the request to the last event:
 - `src/main.ts` (process, signals), `composition.ts` (assembly),
   `familles/` (HTTP routes by family, mounted according to `APP_MODE`; list in
   `familles.ts`).
-- **Chat**: `tour/` (admission, preparation, execution, NDJSON pump,
-  persistence, a turn's history), `boucle/` (agent loop: tool
+- **Chat**: `turn/` (admission, preparation, execution, NDJSON pump,
+  persistence, a turn's history), `loop/` (agent loop: tool
   dispatch, calls written in text, stream tags, result contract),
   `chats/` (storage, prompts, templates).
 - **LLM**: `llm/` (providers, per-request target, parameters, health,
-  capabilities, `ordonnanceur/`), `contexte/` (budget, pruning, assembly,
+  capabilities, `scheduler/`), `context/` (budget, pruning, assembly,
   compression).
-- **Tools**: `outils/` (catalog, categories, MCP, OpenAPI, built-in
+- **Tools**: `tools/` (catalog, categories, MCP, OpenAPI, built-in
   tools), `relais/` (to the tool host), `memoire/`, `skills/`,
   `graphiques/`, `images/`, `rag/`, `voix/`.
 - **Operations**: `admin/` and `administration/` (console), `ops/`

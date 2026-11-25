@@ -96,7 +96,7 @@ links (`packages/security/src/confinement.ts`).
   sandbox, for the ticket's repository, service and refs only. Outside an
   operation, the terminal has only the network of its profile.
 - What the assistant is told (`<runtime_context>`,
-  `apps/core/src/contexte/reseau.ts`): the sandbox's real network (none, the
+  `apps/core/src/context/reseau.ts`): the sandbox's real network (none, the
   allowed domains and ports with the number of address ranges and DNS
   resolvers, or full access minus the profile's protections and IPv6; no IPv6
   for the shell and the browser relay's own refusals on both) and the

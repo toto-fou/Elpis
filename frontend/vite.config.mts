@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 
-import { champsAdmin } from "./champs-admin.mts";
+import { adminFieldsPlugin } from "./champs-admin.mts";
 import { precompression } from "./precompression.mts";
 import { vendorElpis } from "./vendor.config.mts";
 
@@ -19,7 +19,7 @@ export default defineConfig({
   root: ICI,
   base: "./",
   publicDir: false,
-  plugins: [vue(), vendorElpis(), champsAdmin(), precompression()],
+  plugins: [vue(), vendorElpis(), adminFieldsPlugin(), precompression()],
   resolve: {
     // Build runtime : tous les gabarits sont des SFC compilés au build (frontend/test/build/sans-compilateur.test.ts).
     alias: [{ find: /^vue$/, replacement: "vue/dist/vue.runtime.esm-bundler.js" }],

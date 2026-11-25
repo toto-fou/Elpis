@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** tools/version.mts — version unique du produit : `npm run bump -- X.Y.Z` la recopie partout et coupe le CHANGELOG, `--check` vérifie que tout s'accorde, `--align` réaligne sans couper. */
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -236,4 +236,6 @@ function principal(args: string[]): number {
   return verifier();
 }
 
-if (import.meta.main) process.exitCode = principal(process.argv.slice(2));
+// `import.meta.main` exists from Node 24.2 on: compare the file with the script otherwise.
+if (import.meta.main ?? import.meta.filename === realpathSync(process.argv[1]!))
+  process.exitCode = principal(process.argv.slice(2));

@@ -22,10 +22,12 @@ import {
   strPy,
   stripPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 
+import { warnUnlessAbsent } from "./absence";
 import { getAccessToken } from "./contexte";
 import type { ContexteAppel } from "./contexte";
 
@@ -33,7 +35,8 @@ import type { ContexteAppel } from "./contexte";
 function entierEnv(nom: string, defaut: number): number {
   try {
     return Math.max(1, intPy(stripPy(process.env[nom] ?? "") || defaut));
-  } catch {
+  } catch (e) {
+    warnThrottled(`[mcp] ${nom} unreadable, default used`, e);
     return defaut;
   }
 }
@@ -73,8 +76,8 @@ export function err(code: string, message: string, options: OptionsErr = {}): Di
       if (veritePy(ov["message"])) e["message"] = ov["message"];
       if (veritePy(ov["fix"])) e["fix"] = ov["fix"];
     }
-  } catch {
-    // surcharge illisible : texte d'origine
+  } catch (e) {
+    warnThrottled("[mcp] error text override failed, original text kept", e);
   }
   return e;
 }
@@ -277,7 +280,8 @@ function battementEnv(): number {
   try {
     const brut = process.env["ELPIS_TOOL_HEARTBEAT_S"] ?? "15";
     return brut ? floatPy(brut) : 0;
-  } catch {
+  } catch (e) {
+    warnThrottled("[mcp] ELPIS_TOOL_HEARTBEAT_S unreadable, 15 s used", e);
     return 15;
   }
 }
@@ -324,7 +328,7 @@ export class Heartbeat {
       loggerName: LIVE_LOGGER_HEARTBEAT,
     });
     if (envoi === null) return;
-    envoi.catch(() => undefined);
+    envoi.catch((e: unknown) => warnThrottled("[mcp] heartbeat notification failed", e));
     this.ticks++;
   }
 
@@ -507,7 +511,8 @@ export function unicodeTwinWarning(cible: string, racine: string, maxScan = 500)
     const r = realpathPy(racine);
     if (c !== r && !c.startsWith(r === "/" ? "/" : r + "/")) return null;
     rel = c === r ? [] : c.slice(r === "/" ? 1 : r.length + 1).split("/");
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[mcp] twin check skipped, path unreadable", e);
     return null;
   }
   const jumeaux: [string, string][] = [];
@@ -529,8 +534,8 @@ export function unicodeTwinWarning(cible: string, racine: string, maxScan = 500)
           dossier.closeSync();
         }
       }
-    } catch {
-      // erreur d'E/S : jamais bloquante
+    } catch (e) {
+      warnUnlessAbsent("[mcp] twin scan interrupted, never blocking", e);
     }
     parent = cur;
   }
@@ -541,7 +546,8 @@ function existe(p: string): boolean {
   try {
     statSync(p);
     return true;
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[mcp] path not statable", e);
     return false;
   }
 }
@@ -549,7 +555,8 @@ function existe(p: string): boolean {
 function estDossier(p: string): boolean {
   try {
     return statSync(p).isDirectory();
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[mcp] path not statable", e);
     return false;
   }
 }

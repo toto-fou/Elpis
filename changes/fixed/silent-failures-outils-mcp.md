@@ -1,0 +1,1 @@
+- MCP tool server: unreadable environment limits, error-text overrides, heartbeat notifications, caller identity and package version are now logged instead of vanishing; tool results keep their `{ok:false}` shape.

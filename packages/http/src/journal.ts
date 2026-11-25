@@ -28,6 +28,7 @@ export type Sortie = (ligne: string) => void;
 export type CrochetJournal = (niveau: string, message: string, date: Date) => void;
 
 let crochetJournal: CrochetJournal | null = null;
+let hookFailureReported = false;
 
 /** Un seul crochet par process, le dernier posé (`SSELogHandler` sur le logger racine) ; `null` le retire. */
 export function installerCrochetJournal(crochet: CrochetJournal | null): void {
@@ -38,8 +39,13 @@ export function installerCrochetJournal(crochet: CrochetJournal | null): void {
 function copier(niveau: string, message: string, date: Date): void {
   try {
     crochetJournal?.(niveau, message, date);
-  } catch {
-    return;
+  } catch (e) {
+    if (!hookFailureReported) {
+      hookFailureReported = true;
+      sortieStderr(
+        `[journal] log hook failed, copies stop being guaranteed: ${e instanceof Error ? e.name : "error"}`,
+      );
+    }
   }
 }
 
@@ -71,7 +77,8 @@ function texte(valeur: unknown): string {
   if (typeof valeur === "string") return valeur;
   try {
     return JSON.stringify(valeur);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return String(valeur);
   }
 }

@@ -5,6 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import * as tls from "node:tls";
 
+import { isErrno } from "@elpis/commun";
+
 import { journal } from "./journal";
 
 /** Nom d'un certificat dans un `capath` d'OpenSSL (`c_rehash`) : empreinte du sujet, point, rang. */
@@ -17,7 +19,9 @@ function lireCapath(dossier: string): string[] {
   let noms: string[];
   try {
     noms = readdirSync(dossier).filter((n) => NOM_CAPATH.test(n));
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR") && !isErrno(e, "EACCES")) throw e;
+    journal("tls").debug(`capath ${dossier} unreadable: ${e.code}`);
     return [];
   }
   const pems: string[] = [];

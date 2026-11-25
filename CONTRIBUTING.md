@@ -58,6 +58,9 @@ the commands above on Node 24.
 
 - Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`.
 - Formatting: `npm run format` (Prettier).
+- Errors: no silent failure; every `catch` / `except` handles, reports, is
+  best effort through `bestEffort`, or shows a generic message (rules in
+  [AGENTS.md](AGENTS.md), "Error handling"). Lint enforces them.
 - After adding Tailwind utility classes:
   `node tools/generate_tailwind_css.mts`.
 - One pull request = one lot: never batch several `devs/main` lots into one.

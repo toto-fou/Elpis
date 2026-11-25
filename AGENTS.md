@@ -135,6 +135,25 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 - System prompts (`system_prompts/*.md`) are in **English**, with no emoji,
   within their character budgets.
 
+**Error handling: zero silent failure**
+
+Every `catch`, `.catch` and `except` does exactly one of:
+
+- **Handle**: narrow to an expected, named error (`isErrno(e, "ENOENT")`), act,
+  rethrow everything else.
+- **Report**: log with context `[domain] action: cause`, then rethrow with
+  `cause` or return a typed failure the caller must handle.
+- **Best effort**: cleanup or a non-essential side effect, through
+  `bestEffort(label, fn)` from `@elpis/commun`, which logs.
+- **Show**: a generic message to the user ("demandez à votre administrateur");
+  the detail goes to the server log and `./elpis doctor`.
+
+Forbidden: an empty `catch` (a comment alone counts as empty),
+`.catch(() => {})`, `.catch(() => null)`, `.catch(() => undefined)`, a
+fallback without narrowing and trace, `except: pass`, `|| true` or
+`2>/dev/null` in a script without a reason on the same line. ESLint and ruff
+enforce it, with a suppression baseline that only shrinks.
+
 **Python code** (remaining: RAG, Office engine, desktop-agent, sandbox agent, deploy)
 
 <!-- REUSE-IgnoreStart -->
@@ -147,8 +166,9 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
   message.
 - `from __future__ import annotations`; logging via
   `logging.getLogger("uvicorn.error")`, messages prefixed `[domain]`.
-- Errors: never a silent `except Exception: pass`; never swallow `BaseException`
-  or `asyncio.CancelledError`; a deliberate broad `except` carries `# noqa: BLE001`.
+- Errors: the rules of "Error handling" above apply (never `except: pass`);
+  never swallow `BaseException` or `asyncio.CancelledError`; a deliberate broad
+  `except` carries `# noqa: BLE001` and a reason.
 - Setting of a Python service: read from its environment (set by `./elpis`),
   documented in `docs/configuration.md`.
 

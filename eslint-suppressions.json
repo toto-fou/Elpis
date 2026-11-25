@@ -2874,24 +2874,9 @@
       "count": 8
     }
   },
-  "packages/commun/src/droits.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/commun/src/empreinte.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/commun/src/json-lecture.ts": {
     "elpis/no-silent-failure": {
       "count": 4
-    }
-  },
-  "packages/commun/src/mimetypes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
     }
   },
   "packages/commun/src/python.ts": {

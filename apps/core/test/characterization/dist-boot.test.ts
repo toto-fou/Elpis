@@ -85,8 +85,10 @@ async function waitFor200(url: string, child: Child, timeoutMs = 60_000): Promis
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(2_000) });
       if (r.status === 200) return r.status;
-    } catch {
-      /* not listening yet */
+    } catch (e) {
+      // Only "not listening yet" keeps the polling going: a refused or failed connection, or the per-request timeout.
+      const expected = e instanceof TypeError || (e instanceof DOMException && e.name === "TimeoutError");
+      if (!expected) throw e;
     }
     if (Date.now() > end) throw new Error(`${url}: no 200 within ${timeoutMs} ms\n${tail()}`);
     await new Promise((r) => setTimeout(r, 250));

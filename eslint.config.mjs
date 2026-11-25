@@ -60,7 +60,7 @@ const PATTERNS_BACS = [
       "!@elpis/sandbox/probe",
       "!@elpis/navigateur/shared",
       "!@elpis/fichiers/shared",
-      "**/packages/bac/**",
+      "**/packages/sandbox/**",
       "**/packages/navigateur/**",
       "**/packages/fichiers/**",
     ],

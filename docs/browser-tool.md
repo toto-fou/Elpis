@@ -98,7 +98,7 @@ ignored (one info line from the tool host at start).
   `/opt/elpis/browser-service/dist/main.mjs`; no source, token or other file of that folder),
   its resolved `node_modules` (Playwright) at `/opt/elpis/browser-service/node_modules`, the
   installation's Node runtime at `/opt/elpis/node` and the Playwright cache at
-  `/opt/elpis/ms-playwright` (`packages/bac/src/navigateur.ts`). The `elpis.browser` label (hash of
+  `/opt/elpis/ms-playwright` (`packages/sandbox/src/navigateur.ts`). The `elpis.browser` label (hash of
   the mounts and of their sources' inodes) recreates a container whose mounts changed or whose
   bundle was rebuilt by an update (a container created before the browser was installed is
   recreated once). The mounted files must be readable by the sandbox UID (10001): `./elpis

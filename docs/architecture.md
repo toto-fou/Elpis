@@ -1797,7 +1797,7 @@ Defined by the admin in `executors.network_profiles`:
   rules a sandbox created now would receive and what its sandboxes reach (graph and
   table), computed in the browser by `frontend/src/features/admin/reseau-vue.ts`:
   a mirror of `plagesRefusees` and of `sandbox-agent/demarrage.sh`, which
-  `packages/bac/test/reseau-vue.test.ts` compares with the real script (rules, `--dns`,
+  `packages/sandbox/test/reseau-vue.test.ts` compares with the real script (rules, `--dns`,
   `--add-host`), so a change to either goes with the mirror. Each verdict is read from
   those rules (first matching rule of the OUTPUT chain, then the policy) for
   representative addresses: the machine's, one per local range, the three metadata

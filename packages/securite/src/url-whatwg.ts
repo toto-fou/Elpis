@@ -44,7 +44,7 @@ export function urlNonAmbigue(url: string): boolean {
   try {
     return cibleNonAmbigue(url) !== null;
   } catch (e) {
-    traceFailure("url-whatwg: unparsable URL", e, e instanceof RangeError);
+    traceFailure("url-whatwg: unparsable URL", e, (x) => x instanceof RangeError);
     return false;
   }
 }

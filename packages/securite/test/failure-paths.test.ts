@@ -7,7 +7,13 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { arreterAudit, avantArretAudit, configureAudit, oublierConfigurationAudit } from "../src/audit";
+import {
+  arreterAudit,
+  avantArretAudit,
+  configureAudit,
+  jsonDetailsRapide,
+  oublierConfigurationAudit,
+} from "../src/audit";
 import { modeEntree } from "../src/confinement";
 import { fsyncDirectory } from "../src/fsync-directory";
 import { userIdFor, usernameFor, userNetworkProfileId, verify } from "../src/identite";
@@ -45,6 +51,27 @@ describe("traceFailure", () => {
     expect(lines[0]?.[0]).toBe("WARNING");
     expect(text(lines)).toContain("TypeError");
     expect(text(lines)).not.toContain("secret-detail");
+  });
+
+  it("keeps an errno code, drops anything else, and never throws on a hostile error or predicate", () => {
+    const lines = capturerJournal();
+    traceFailure("test: errno", Object.assign(new Error("m"), { code: "EACCES" }), true);
+    traceFailure("test: free code", Object.assign(new Error("m"), { code: "secret value" }), true);
+    expect(lines.map((l) => l[1])).toEqual([
+      "[securite] test: errno: Error EACCES",
+      "[securite] test: free code: Error",
+    ]);
+    const hostile = Object.defineProperty(new Error("m"), "name", {
+      get() {
+        throw new Error("getter");
+      },
+    });
+    expect(() => traceFailure("test: hostile", hostile, true)).not.toThrow();
+    expect(() =>
+      traceFailure("test: predicate", new Error("m"), () => {
+        throw new Error("predicate");
+      }),
+    ).not.toThrow();
   });
 
   it("never throws when the journal does", () => {
@@ -89,6 +116,7 @@ describe("account lookups fall back and warn", () => {
     brancherComptes(failing);
     expect(await usernameFor(7)).toBe("user_7");
     expect(text(lines)).toContain("identity: username lookup");
+    expect(text(lines)).not.toContain("db down");
   });
 
   it("user id: 0", async () => {
@@ -115,6 +143,19 @@ describe("ssrf guard stays closed", () => {
     expect(reason).toBe("unresolvable_host");
     expect(lines[0]?.[0]).toBe("WARNING");
     expect(text(lines)).not.toContain("secret-detail");
+  });
+
+  it("an error whose name getter throws still yields a refusal", async () => {
+    capturerJournal();
+    const hostile = Object.defineProperty(new Error("m"), "name", {
+      get() {
+        throw new Error("getter");
+      },
+    });
+    const reason = await blockRemoteUrlReason("https://example.com/", {
+      resoudre: () => Promise.reject(hostile),
+    });
+    expect(reason).toBe("unresolvable_host");
   });
 
   it("DNS failure: refused, debug trace only", async () => {
@@ -169,5 +210,25 @@ describe("audit writer stop", () => {
     const file = readdirSync(audit)[0] ?? "";
     expect(readFileSync(join(audit, file), "utf-8")).toContain('"audit.writer.stop"');
     expect(text(lines)).toContain("audit: before-stop callback");
+  });
+
+  it("a cancelled before-stop callback still lets the end line be written and the file closed", () => {
+    capturerJournal();
+    oublierConfigurationAudit();
+    const audit = join(dir, "audit");
+    configureAudit({ auditDir: audit, hmacKeyPath: join(dir, "absent"), maintenant: () => 1 });
+    const off = avantArretAudit(() => {
+      throw new DOMException("cancelled", "AbortError");
+    });
+    expect(() => arreterAudit()).toThrow();
+    off();
+    const file = readdirSync(audit)[0] ?? "";
+    expect(readFileSync(join(audit, file), "utf-8")).toContain('"audit.writer.stop"');
+  });
+
+  it("details outside the simple domain take the slow path with no failure log", () => {
+    const lines = capturerJournal();
+    expect(jsonDetailsRapide({ when: new Date(0) })).toBeNull();
+    expect(lines).toEqual([]);
   });
 });

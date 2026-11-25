@@ -285,7 +285,7 @@ function lireCle(fichier: string): LectureCle {
   try {
     texte = stripPy(decoderUtf8Py(octets).replace(/\r\n?/g, "\n"));
   } catch (e) {
-    if (!(e instanceof Error) || !e.message.startsWith("'utf-8' codec can't decode")) throw e;
+    if (!estErreurPython(e, "ValueError")) throw e;
     return { absent: false, texte: null, motif: "illisible (UTF-8 invalide)" };
   }
   return { absent: false, texte: texte || null, motif: "vide" };

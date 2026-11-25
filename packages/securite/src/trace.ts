@@ -8,18 +8,21 @@ export const errnoIn =
   (e: unknown): boolean =>
     codes.some((c) => isErrno(e, c));
 
-/** Traces a handled failure with the error name only: debug when expected, throttled warning otherwise. */
-export function traceFailure(label: string, e: unknown, expected: boolean): void {
-  const name = e instanceof Error ? e.name : "non-error";
-  if (expected) {
-    try {
-      journalDe("securite").debug(`${label}: ${name}`);
-    } catch {
-      process.stderr.write(`securite: ${label} failed and the journal is unavailable\n`);
+const ERRNO_CODE = /^E[A-Z0-9_]+$/u;
+
+/** Traces a handled failure with the error name and errno code only: debug when expected, throttled warning otherwise; never throws. */
+export function traceFailure(label: string, e: unknown, expected: boolean | ((e: unknown) => boolean)): void {
+  try {
+    const name = e instanceof Error ? e.name : "non-error";
+    const raw = typeof e === "object" && e !== null && "code" in e ? e.code : undefined;
+    const code = typeof raw === "string" && ERRNO_CODE.test(raw) ? raw : undefined;
+    if (typeof expected === "function" ? expected(e) : expected) {
+      journalDe("securite").debug(`${label}: ${name}${code === undefined ? "" : ` ${code}`}`);
+      return;
     }
-    return;
+    const nameOnly = Object.assign(new Error("details withheld"), { name });
+    warnThrottled(label, code === undefined ? nameOnly : Object.assign(nameOnly, { code }));
+  } catch {
+    process.stderr.write(`securite: ${label} failed and the trace is unavailable\n`);
   }
-  const nameOnly = new Error("details withheld");
-  nameOnly.name = name;
-  warnThrottled(label, nameOnly);
 }

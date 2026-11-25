@@ -389,8 +389,15 @@ export function jsonDetailsRapide(details: unknown): string | null {
   return (
     bestEffort(
       "audit: fast serialization of details",
-      () => (JSON.stringify(propreTrie(details, 0)) as string | undefined) ?? null,
-      (e) => e === HORS_DOMAINE || e instanceof TypeError || e instanceof RangeError,
+      () => {
+        try {
+          return (JSON.stringify(propreTrie(details, 0)) as string | undefined) ?? null;
+        } catch (e) {
+          if (e === HORS_DOMAINE) return null;
+          throw e;
+        }
+      },
+      (e) => e instanceof TypeError || e instanceof RangeError,
     ) ?? null
   );
 }
@@ -678,11 +685,12 @@ export function avantArretAudit(f: () => void): () => void {
 export function arreterAudit(): void {
   if (ecrivain.battement) clearInterval(ecrivain.battement);
   ecrivain.battement = null;
-  for (const f of avantArret) {
-    bestEffort("audit: before-stop callback", f);
+  try {
+    for (const f of avantArret) bestEffort("audit: before-stop callback", f);
+  } finally {
+    auditEvent({ userId: null, username: null, action: "audit.writer.stop", details: { pid: process.pid } });
+    fermerFichier();
   }
-  auditEvent({ userId: null, username: null, action: "audit.writer.stop", details: { pid: process.pid } });
-  fermerFichier();
 }
 
 /** `audit_code_exec` : empreinte SHA-256 et taille du code, jamais le code. */

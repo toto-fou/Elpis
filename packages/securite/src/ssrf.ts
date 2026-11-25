@@ -74,7 +74,7 @@ export async function blockRemoteUrlReason(
   try {
     p = urlsplit(u);
   } catch (e) {
-    traceFailure("ssrf: URL split refused", e, e instanceof RangeError);
+    traceFailure("ssrf: URL split refused", e, (x) => x instanceof RangeError);
     return "malformed_url";
   }
   const scheme = p.scheme.toLowerCase();
@@ -83,7 +83,7 @@ export async function blockRemoteUrlReason(
   try {
     host = (hostname(p) ?? "").toLowerCase();
   } catch (e) {
-    traceFailure("ssrf: URL host refused", e, e instanceof RangeError);
+    traceFailure("ssrf: URL host refused", e, (x) => x instanceof RangeError);
     return "malformed_url";
   }
   if (!host) return "no_host";
@@ -107,7 +107,7 @@ export async function blockRemoteUrlReason(
   try {
     adresses = await (options.resoudre ?? resoudreSysteme)(host, portUrl || null);
   } catch (e) {
-    traceFailure("ssrf: host resolution failed", e, isResolutionFailure(e));
+    traceFailure("ssrf: host resolution failed", e, isResolutionFailure);
     return "unresolvable_host";
   }
   for (const brute of adresses) {

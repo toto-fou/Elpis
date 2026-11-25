@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
 import {
-  bestEffort,
+  estErreurAnnulation,
   comparePointsDeCode,
   ErreurPython,
   floatPy,
@@ -187,9 +187,20 @@ export function resolveForcedNetworkProfileId(userId: unknown): string | null {
   return identiteDuCompte(userId)?.forced_network_profile_id ?? null;
 }
 
+/** Account lookup that falls back to `undefined` on failure; the trace carries the error name only (a database message may hold user data). */
+async function lookup<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    traceFailure(label, e, false);
+    return undefined;
+  }
+}
+
 /** `_username_for` des routes : identité, base, puis `user_<id>` (journaux, comparaisons de propriété). */
 export async function usernameFor(userId: number): Promise<string> {
-  const found = await bestEffort(
+  const found = await lookup(
     "identity: username lookup",
     async () => resolveUsername(userId) || (await comptesBranches()?.getUsernameById(userId)),
   );
@@ -201,7 +212,7 @@ export async function userIdFor(username: string): Promise<number> {
   const identite = resolveUser(username);
   if (identite !== null && identite.user_id) return identite.user_id;
   return (
-    (await bestEffort("identity: user id lookup", async () =>
+    (await lookup("identity: user id lookup", async () =>
       comptesBranches()?.getUserIdByUsername(username),
     )) || 0
   );
@@ -209,7 +220,7 @@ export async function userIdFor(username: string): Promise<number> {
 
 /** `user_network_profile_id` : profil de l'identité, sinon de la base ; « isolated » en cas d'échec. */
 export async function userNetworkProfileId(userId: number): Promise<string> {
-  const found = await bestEffort(
+  const found = await lookup(
     "identity: network profile lookup",
     async () => resolveNetworkProfileId(userId) || (await comptesBranches()?.getNetworkProfileId(userId)),
   );
@@ -267,7 +278,7 @@ function corpsVerifie(
     brut = b64d(header.slice(0, point));
     mac = b64d(header.slice(point + 1));
   } catch (e) {
-    traceFailure("identity: undecodable envelope refused", e, e instanceof ErreurPython);
+    traceFailure("identity: undecodable envelope refused", e, (x) => x instanceof ErreurPython);
     return null;
   }
   const attendu = createHmac("sha256", encoderUtf8Py(key)).update(brut).digest();
@@ -279,7 +290,7 @@ function corpsVerifie(
     traceFailure(
       "identity: signed payload is not JSON, refused",
       e,
-      e instanceof SyntaxError || (e instanceof Error && e.message.startsWith("'utf-8' codec can't decode")),
+      (x) => x instanceof SyntaxError || estErreurPython(x, "ValueError"),
     );
     return null;
   }

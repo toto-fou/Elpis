@@ -35,7 +35,7 @@ async function lire(chemin: string): Promise<string> {
     (await bestEffort(
       "machine: read of a network file",
       () => readFile(chemin, "utf-8"),
-      (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES") || isErrno(e, "ENOTDIR"),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
     )) ?? ""
   );
 }

@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/contrat.ts — forme d'une route sous contrat et fabriques `c`, `t`, `flux` partagées par les listes de routes par domaine. */
+/** packages/contracts/src/rest/contrat.ts — shape of a route under contract and the `c`, `t`, `flux` factories shared by the per-domain route lists. */
 import type { z } from "zod";
 
 export type Methode = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export interface ContratRoute {
   readonly methode: Methode;
-  /** Chemin à la Fastify (`:chat_id`), tel que le core le monte. */
+  /** Fastify-style path (`:chat_id`), as the core mounts it. */
   readonly chemin: string;
   readonly domaine: string;
   readonly corps?: z.ZodType;
-  /** Réponse de succès (200, ou `statut`) ; `null` : 204 sans corps. */
+  /** Success response (200, or `statut`); `null`: 204 without a body. */
   readonly reponse: z.ZodType | null;
-  /** Code HTTP de succès quand ce n'est pas 200 (webhook : 202). */
+  /** Success HTTP code when it is not 200 (webhook: 202). */
   readonly statut?: number;
 }
 
-/** Route de l'hôte : `flux` décrit chaque ligne d'une réponse NDJSON (la réponse JSON est alors nulle). */
+/** Tool-host route: `flux` describes each line of an NDJSON response (the JSON response is then null). */
 export interface ContratToolhost extends ContratRoute {
   readonly flux?: z.ZodType;
 }

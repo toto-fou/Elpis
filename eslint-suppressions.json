@@ -3054,56 +3054,6 @@
       "count": 2
     }
   },
-  "packages/securite/src/audit.ts": {
-    "elpis/no-silent-failure": {
-      "count": 9
-    }
-  },
-  "packages/securite/src/chiffrement.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/securite/src/coffre.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/securite/src/confinement.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/securite/src/identite.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "packages/securite/src/machine.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/securite/src/ssrf.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/securite/src/url-whatwg.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/securite/test/identite.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/securite/test/ssrf.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/verrous/src/balayage.ts": {
     "elpis/no-silent-failure": {
       "count": 2

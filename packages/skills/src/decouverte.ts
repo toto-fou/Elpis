@@ -66,8 +66,8 @@ export function racineSkillsGlobale(): string {
   const candidat = pyJoin(racineDepot(), "skills");
   try {
     if (statSync(candidat).isDirectory()) return candidat;
-  } catch {
-    /* absent : repli relatif */
+  } catch (e) {
+    if (!estErreurOs(e)) throw e;
   }
   return "skills";
 }

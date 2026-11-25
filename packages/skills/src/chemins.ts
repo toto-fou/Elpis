@@ -2,7 +2,7 @@
 /** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
-import { comparePointsDeCode } from "@elpis/commun";
+import { comparePointsDeCode, ErreurPython } from "@elpis/commun";
 import { pyJoin, pyParent, pyPath, realpathPy } from "@elpis/config";
 
 export { pyJoin, pyParent, pyPath };
@@ -59,8 +59,9 @@ export function resoudre(p: string): string {
 export function estSous(p: string, base: string): boolean {
   try {
     return partiesRelatives(realpathPy(p), realpathPy(base)) !== null;
-  } catch {
-    return false;
+  } catch (e) {
+    if (e instanceof ErreurPython || estErreurOs(e)) return false;
+    throw e;
   }
 }
 
@@ -83,7 +84,8 @@ export async function rglob(racine: string, convient: (nom: string) => boolean):
     let entrees;
     try {
       entrees = await readdir(dossier, { withFileTypes: true });
-    } catch {
+    } catch (e) {
+      if (!estErreurOs(e)) throw e;
       continue;
     }
     for (const e of entrees) {
@@ -102,26 +104,23 @@ export async function rglobTrie(racine: string, convient: (nom: string) => boole
 
 /** `Path.is_dir()` (lien suivi, faux sur erreur). */
 export async function estDossier(p: string): Promise<boolean> {
-  return stat(p).then(
-    (s) => s.isDirectory(),
-    () => false,
-  );
+  return stat(p).then((s) => s.isDirectory(), absentOuIllisible);
 }
 
 /** `Path.is_file()`. */
 export async function estFichier(p: string): Promise<boolean> {
-  return stat(p).then(
-    (s) => s.isFile(),
-    () => false,
-  );
+  return stat(p).then((s) => s.isFile(), absentOuIllisible);
 }
 
 /** `Path.exists()`. */
 export async function existe(p: string): Promise<boolean> {
-  return stat(p).then(
-    () => true,
-    () => false,
-  );
+  return stat(p).then(() => true, absentOuIllisible);
+}
+
+/** Expected "absent or unreadable": an OS error means false, anything else is a bug and propagates. */
+function absentOuIllisible(e: unknown): false {
+  if (!estErreurOs(e)) throw e;
+  return false;
 }
 
 /** `OSError` de Python : erreur système de Node (`ENOENT`, `EACCES`…), pas une erreur interne `ERR_*`. */
@@ -149,13 +148,7 @@ export async function rmtree(p: string, ignorer = false): Promise<void> {
 
 /** `shutil.copytree(src, dst)` : destination absente exigée, liens suivis, dates et modes gardés. */
 export async function copytree(src: string, dst: string): Promise<void> {
-  if (
-    await lstat(dst).then(
-      () => true,
-      () => false,
-    )
-  )
-    throw erreurOs("EEXIST", `File exists: '${dst}'`);
+  if (await lstat(dst).then(() => true, absentOuIllisible)) throw erreurOs("EEXIST", `File exists: '${dst}'`);
   await cp(src, dst, {
     recursive: true,
     dereference: true,

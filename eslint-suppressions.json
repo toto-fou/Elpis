@@ -3209,16 +3209,6 @@
       "count": 1
     }
   },
-  "packages/skills/src/chemins.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "packages/skills/src/decouverte.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/verrous/src/balayage.ts": {
     "elpis/no-silent-failure": {
       "count": 2

@@ -55,6 +55,19 @@ describe("DDL table par table", () => {
   });
 });
 
+describe("DDL snapshots", () => {
+  it.each(["sqlite", "postgres"] as const)("%s", async (d) => {
+    const lines = TABLES.filter((t) => !t.only || t.only.includes(d)).flatMap((t) => [
+      `-- ${t.name}`,
+      createTableSql(t, d),
+      ...(t.indexes ?? []).map((ix) => createIndexSql(t, ix, d)),
+      ...t.cols.filter((c) => c.type !== "id").map((c) => `ADD ${addColumnSql(c, d)}`),
+      "",
+    ]);
+    await expect(lines.join("\n")).toMatchFileSnapshot(`./snapshots/ddl-${d}.sql`);
+  });
+});
+
 describe("plein texte PostgreSQL", () => {
   it("document indexé identique (ponctuation remplacée par des espaces)", () => {
     expect(pgFtsDocument("content")).toBe(ftsPg);
@@ -71,6 +84,9 @@ describe("base neuve", () => {
       );
       expect(objets.map((o) => [o.type, o.name, o.tbl_name, o.sql])).toEqual(
         python.objets.filter(([, , table]) => !retiree(table)),
+      );
+      await expect(objets.map((o) => `${o.type} ${o.name} ON ${o.tbl_name}\n${o.sql}\n`).join("\n")).toMatchFileSnapshot(
+        "./snapshots/sqlite-master.sql",
       );
     } finally {
       await t.fermer();

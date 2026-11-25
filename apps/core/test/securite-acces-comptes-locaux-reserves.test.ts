@@ -42,7 +42,7 @@ describe("accesPerimeDe : mode local réservé aux administrateurs", () => {
     ident_is_admin: admin,
   });
 
-  it("compte local non administrateur périmé seulement quand le mode est réservé ; administrateur jamais", async () => {
+  it("compte local non administrateur périmé seulement quand le mode est réservé (ou illisible) ; administrateur jamais", async () => {
     const reserve = { localReserveAuxAdmins: () => true };
     expect(await accesPerimeDe(reserve, local(0), T)).toBe(true);
     expect(await accesPerimeDe(reserve, local(2), T)).toBe(true);
@@ -59,7 +59,7 @@ describe("accesPerimeDe : mode local réservé aux administrateurs", () => {
         local(0),
         T,
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 });
 

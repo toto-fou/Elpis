@@ -16,7 +16,7 @@ import { brancherGardeUrl, deConfiance } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getChat, upsertChat } from "../../src/chats/stockage";
+import { getChat, upsertChat } from "../../src/chat/stockage";
 import { corpsDuTour, creerFamilleChat, ouvrirTour } from "../../src/familles/chat";
 import {
   acquireGenPresence,

@@ -65,8 +65,8 @@ import { brancherCoffreMcpDuCore } from "../secrets/mcp";
 import type { CycleDeVie } from "../cycle";
 import type { ModeApp } from "../mode";
 import { prechaufferOutilsMcp } from "../tools/mcp/clients";
-import { comptesMemoire } from "../memoire";
-import { outilsMemoire } from "../memoire/mcp";
+import { comptesMemoire } from "../memory";
+import { outilsMemoire } from "../memory/mcp";
 import {
   creerServeurEnProcessus,
   enregistrerFamillesEnProcessus,

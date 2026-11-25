@@ -6,9 +6,9 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { redemarrerApp } from "../../src/admin/securite";
-import { RECYCLAGE } from "../../src/evenements/branchement";
-import { logRecordToEvent } from "../../src/evenements/journal-staff";
-import { AnalyseurSse } from "../../src/evenements/sse";
+import { RECYCLAGE } from "../../src/events/branchement";
+import { logRecordToEvent } from "../../src/events/journal-staff";
+import { AnalyseurSse } from "../../src/events/sse";
 import { refreshModelCache } from "../../src/llm/cache-modeles";
 import { pousserNotification } from "../../src/notifications/envoi";
 import { journalMuet } from "../aides";

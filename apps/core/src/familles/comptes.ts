@@ -86,7 +86,7 @@ import { memoKey } from "../core-module";
 import type { CoreContext, CoreModule } from "../core-module";
 import { oidcConfigurations } from "../identite/oidc/configuration";
 import { getCategories } from "../tools/categories";
-import { ouvrirSessionHistorique } from "../relais/services";
+import { ouvrirSessionHistorique } from "../relay/services";
 import { adresseDeFinDeSession } from "../identite/oidc/deconnexion";
 
 export interface DependancesComptes {

@@ -14,12 +14,12 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { load, oublierManifeste } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { getChatTodos, upsertChat } from "../../src/chats/stockage";
+import { getChatTodos, upsertChat } from "../../src/chat/stockage";
 import { brancherFamillesDuCompte } from "../../src/familles/mcp";
 import { familyCfg } from "../../src/tools/openapi";
-import { installerComptesMemoire } from "../../src/memoire";
-import { MAX_MOTS_REQUETE, sessionSearch } from "../../src/memoire/outil";
-import { sessionIndexMessages } from "../../src/memoire/sessions";
+import { installerComptesMemoire } from "../../src/memory";
+import { MAX_MOTS_REQUETE, sessionSearch } from "../../src/memory/outil";
+import { sessionIndexMessages } from "../../src/memory/sessions";
 import { executerOutilMcp, poolMcp, resoudreClientMcp } from "../../src/tools/mcp/clients";
 import { toolTraits } from "../../src/tools/traits";
 import {

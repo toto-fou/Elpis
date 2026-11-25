@@ -19,7 +19,7 @@ import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
 
-import { enforceRecentChatsCap, getChat, setTitleIfDefault, upsertChat } from "../chats/stockage";
+import { enforceRecentChatsCap, getChat, setTitleIfDefault, upsertChat } from "../chat/stockage";
 import {
   buildStateSystemMessage,
   extractCompressionState,

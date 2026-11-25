@@ -52,9 +52,9 @@ import { module as skills } from "./familles/skills";
 import { module as usage } from "./familles/usage";
 import { module as voice, ports as voicePorts } from "./familles/voix";
 import { module as webhooks } from "./familles/webhooks";
-import { module as relay } from "./relais";
+import { module as relay } from "./relay";
 import { module as accountsWork } from "./ops/travail-hote";
-import { module as events } from "./evenements";
+import { module as events } from "./events";
 import { module as journalFeed } from "./observabilite/journal-feed";
 
 /** The order is the mount order of the route families and, within each boot stage, the wiring order: wire-only modules sit where their stage needs them. */

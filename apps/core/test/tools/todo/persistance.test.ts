@@ -8,7 +8,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { getChat, getChatTodos, setChatTodos, setChatTools, upsertChat } from "../../../src/chats/stockage";
+import { getChat, getChatTodos, setChatTodos, setChatTools, upsertChat } from "../../../src/chat/stockage";
 import { dependancesTodo, todowrite } from "../../../src/tools/todo";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);

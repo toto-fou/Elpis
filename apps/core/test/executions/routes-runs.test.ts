@@ -9,7 +9,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { upsertChat } from "../../src/chats/stockage";
+import { upsertChat } from "../../src/chat/stockage";
 import { argumentPrincipal, masquer } from "../../src/executions/chronologie";
 import { creerFamilleExecutions } from "../../src/familles/executions";
 import { appTest } from "../aides";

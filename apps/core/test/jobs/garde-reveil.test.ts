@@ -7,7 +7,7 @@ import type { Dict } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { getChat, setChatTools } from "../../src/chats/stockage";
+import { getChat, setChatTools } from "../../src/chat/stockage";
 import { creerFamilleChatControle } from "../../src/familles/chat-controle";
 import { enAttente } from "../../src/jobs/magasin";
 import { isGenerationActive } from "../../src/turn/etat";

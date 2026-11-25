@@ -17,7 +17,7 @@ import { oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { upsertChat } from "../src/chats/stockage";
+import { upsertChat } from "../src/chat/stockage";
 import { composer } from "../src/composition";
 import { creerFamilleAx } from "../src/familles/ax";
 import { creerFamilleMemoire } from "../src/familles/memoire";
@@ -35,8 +35,8 @@ import {
   installerComptesMemoire,
   installerIndexSessions,
   memoryJournal,
-} from "../src/memoire";
-import { sessionIndexMessage } from "../src/memoire/sessions";
+} from "../src/memory";
+import { sessionIndexMessage } from "../src/memory/sessions";
 import { partiesRelatives, rglobTrie } from "../src/skills/chemins";
 import { appTest, journalMuet } from "./aides";
 

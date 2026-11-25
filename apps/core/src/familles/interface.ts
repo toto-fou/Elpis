@@ -23,7 +23,7 @@ import type { Process, RequetePublique } from "../interface/urls-publiques";
 import type { ModeApp } from "../mode";
 import { PRODUCT_VERSION } from "../version";
 import type { DefinitionRoute, Famille } from "../routes";
-import { drapeauxVoix } from "../voix/config";
+import { drapeauxVoix } from "../voice/config";
 
 const SANS_CACHE = {
   "cache-control": "no-cache, no-store, must-revalidate",

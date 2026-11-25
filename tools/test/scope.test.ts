@@ -65,7 +65,7 @@ describe("evaluate", () => {
     const paths = [
       "packages/db/src/index.ts",
       "apps/core/src/auth/a.ts",
-      "apps/core/src/chats/a.ts",
+      "apps/core/src/chat/a.ts",
       "apps/toolhost/src/bac/a.ts",
     ];
     expect(evaluate(paths, [], { dependencies }).unexplained).toEqual([]);
@@ -84,7 +84,7 @@ describe("evaluate", () => {
     expect(evaluate(paths, [], { dependencies }).unexplained).toEqual(["core:auth"]);
   });
   it("an app folder public entry explains its app", () => {
-    const paths = ["apps/core/src/auth/index.ts", "apps/core/src/chats/a.ts", "apps/toolhost/src/bac/a.ts"];
+    const paths = ["apps/core/src/auth/index.ts", "apps/core/src/chat/a.ts", "apps/toolhost/src/bac/a.ts"];
     expect(evaluate(paths, []).unexplained).toEqual(["toolhost:bac"]);
   });
   it("a package.json counts only when its name or exports changed", () => {

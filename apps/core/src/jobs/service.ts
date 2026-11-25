@@ -15,7 +15,7 @@ import { estDict, HttpError, poserCle, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { getChat, mergeMetaJson } from "../chats/stockage";
+import { getChat, mergeMetaJson } from "../chat/stockage";
 import { stripSummaryMessages } from "../context/etat-compression";
 import { journal } from "../journal";
 import { err } from "../tools/erreur-outil";

@@ -48,7 +48,7 @@ import { getToolCategoriesDict } from "../tools/categories";
 import { serviceJoignable } from "../tools/mcp/clients";
 import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/systeme";
 import { ping, RagServiceError } from "../rag/client";
-import { hostFromSpec } from "../relais/hotes";
+import { hostFromSpec } from "../relay/hotes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs, entrees, nonFinisEnNul, py } from "@elpis/http";
 import type { CoreModule } from "../core-module";

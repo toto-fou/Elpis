@@ -34,7 +34,7 @@ import type { Dispatcher } from "undici";
 
 import type { Extension } from "../app";
 import type { Journal } from "../journal";
-import { decrire, drainOuFermeture } from "../relais/http";
+import { decrire, drainOuFermeture } from "../relay/http";
 import type { Famille } from "../routes";
 import { oauthDeps, wwwAuthenticate } from "./oauth";
 import { corpsLu, decouperCible, entetesFlux, installerCorpsBorne } from "@elpis/http";

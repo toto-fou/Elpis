@@ -9,7 +9,7 @@ import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteChat, enforceRecentChatsCap, getChat, upsertChat } from "../../src/chats/stockage";
+import { deleteChat, enforceRecentChatsCap, getChat, upsertChat } from "../../src/chat/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import { enAttente, listerJobs } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";

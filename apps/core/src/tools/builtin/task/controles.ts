@@ -7,7 +7,7 @@ import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { appelerHote } from "../../../admin/pilote-bac";
-import { sandboxHostFor } from "../../../relais/hotes";
+import { sandboxHostFor } from "../../../relay/hotes";
 import { collectMcpTools } from "../../catalogue";
 import { executerOutilMcp } from "../../mcp/clients";
 

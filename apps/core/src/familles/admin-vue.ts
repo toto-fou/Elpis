@@ -9,15 +9,15 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { lireEvenementsRecents } from "../admin/journaux";
 import { alertesPourModerateur, CACHE_TTL, collecter } from "../admin/vue";
 import type { Faits, Sondes } from "../admin/vue";
-import { cheminJournalCommun } from "../evenements/journal-commun";
-import type { EntreeHistorique } from "../evenements/systeme";
+import { cheminJournalCommun } from "../events/journal-commun";
+import type { EntreeHistorique } from "../events/systeme";
 import type { Journal } from "../journal";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import type { CoreContext } from "../core-module";
-import { lireStatutMain, restartPaths, SOURCE_REDEMARRAGE } from "../evenements";
+import { lireStatutMain, restartPaths, SOURCE_REDEMARRAGE } from "../events";
 import { etatJournalSecurite } from "../journal-securite/etat";
 import { faitsParDefaut, sondesParDefaut } from "../admin/vue";
 

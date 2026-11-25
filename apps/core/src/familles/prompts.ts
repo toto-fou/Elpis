@@ -24,7 +24,7 @@ import {
   ErreurGabarit,
   listTemplates,
   updateTemplate,
-} from "../chats/gabarits";
+} from "../chat/gabarits";
 import {
   clearAllSharedPrompts,
   deletePrompt,
@@ -34,7 +34,7 @@ import {
   listSharedPrompts,
   savePrompt,
   sharePromptToUsers,
-} from "../chats/prompts";
+} from "../chat/prompts";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py } from "@elpis/http";

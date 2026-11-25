@@ -18,7 +18,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { getChat, upsertChat } from "../../src/chats/stockage";
+import { getChat, upsertChat } from "../../src/chat/stockage";
 import { buildStateSystemMessage } from "../../src/context/etat-compression";
 import { getRun, installerBaseExecutions } from "../../src/executions/registre";
 import { creerFamilleChat, ouvrirTour } from "../../src/familles/chat";

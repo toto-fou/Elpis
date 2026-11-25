@@ -3,10 +3,10 @@
 import { estDict, getOu, strPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { getChatTodos, setChatTodos } from "../../chats/stockage";
+import { getChatTodos, setChatTodos } from "../../chat/stockage";
 import { journal } from "../../journal";
-import type { PortComptesMemoire } from "../../memoire/ports";
-import { safeUsername } from "../../memoire/portee";
+import type { PortComptesMemoire } from "../../memory/ports";
+import { safeUsername } from "../../memory/portee";
 import { buildResult } from "./resultat";
 import type { ResultatTodoWrite } from "./resultat";
 

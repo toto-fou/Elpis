@@ -16,7 +16,7 @@ import { brancherGardeUrl } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteChat, getChat, upsertChat } from "../../src/chats/stockage";
+import { deleteChat, getChat, upsertChat } from "../../src/chat/stockage";
 import { creerFamilleChat, ouvrirTour } from "../../src/familles/chat";
 import { LLMQueueAborted } from "../../src/llm/scheduler";
 import { viderAdmissionPourTests } from "../../src/turn/admission";

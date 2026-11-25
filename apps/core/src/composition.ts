@@ -34,8 +34,8 @@ import {
   cheminJournalCommun,
   ecrivainJournalCommun,
   SOURCE_REDEMARRAGE,
-} from "./evenements";
-import type { Evenements } from "./evenements";
+} from "./events";
+import type { Evenements } from "./events";
 import type { BusHooks } from "./core-module";
 import { brancherJobs } from "./jobs/branchements";
 import type { ServiceJobs } from "./jobs/service";
@@ -44,8 +44,8 @@ import { installerRefusGeneriques, signalerRefusAuth } from "./journal-securite/
 import type { ModeApp } from "./mode";
 import { ecrivainDuProcess, journalAcces } from "./observabilite/journal-acces";
 import { installerMaintenance } from "./ops/bascule";
-import { creerRelais } from "./relais";
-import type { Relais } from "./relais";
+import { creerRelais } from "./relay";
+import type { Relais } from "./relay";
 import type { Famille, Gardes } from "./routes";
 import { installerMeneur, Meneur } from "./routines/meneur";
 import { installerPlanificateur, Planificateur } from "./routines/planificateur";

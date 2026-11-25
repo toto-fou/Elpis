@@ -8,7 +8,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { supprimerEntreeSous } from "@elpis/security";
 
 import { purgerPersoCompte } from "../apparence/comptes-perso";
-import { purgerCacheGraphique } from "../graphiques/incrustation";
+import { purgerCacheGraphique } from "../charts/incrustation";
 import { deleteUserDir } from "../images/magasin";
 import { journal } from "../journal";
 import { deletePrincipalRows } from "../llm/acces-moteurs";
@@ -16,7 +16,7 @@ import { exigerAdminLocal } from "../identite/etat";
 import { invaliderAccesRag, purgerCompteRag } from "../rag/acces";
 import { nettoyerRagCompte } from "../rag/nettoyage";
 import type { CollectionPartieRag } from "../rag/nettoyage";
-import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memoire/portee";
+import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 
 const log = journal("users");
 

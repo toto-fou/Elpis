@@ -20,7 +20,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { horsTour, llamaChatCompaction } from "../loop/appels-uniques";
 import { avecPartDuCompte } from "../llm/part-compte";
-import { clearChatCtxUsage, getChat, upsertChat } from "../chats/stockage";
+import { clearChatCtxUsage, getChat, upsertChat } from "../chat/stockage";
 import type { LlamaChatFn } from "../context/compresseur";
 import { maybeCompressConversation } from "../context/compresseur";
 import {

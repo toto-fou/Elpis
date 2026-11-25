@@ -15,7 +15,7 @@ import {
   schemaReponseHotesOutils,
   schemaReponseSanteDocker,
 } from "@elpis/contracts";
-import { oublierHotes } from "../../src/relais/hotes";
+import { oublierHotes } from "../../src/relay/hotes";
 import { journalMuet } from "../aides";
 import { creerAppToolhost } from "../../../toolhost/src/app";
 import { routesConsole } from "../../../toolhost/src/bac/console";

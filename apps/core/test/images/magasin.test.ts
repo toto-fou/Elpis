@@ -27,7 +27,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 
-import { deleteAllChats, deleteChat, deleteChatsByIds, upsertChat } from "../../src/chats/stockage";
+import { deleteAllChats, deleteChat, deleteChatsByIds, upsertChat } from "../../src/chat/stockage";
 import {
   cleanPrefs,
   enabledIn,

@@ -8,7 +8,7 @@ import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { getChat } from "../chats/stockage";
+import { getChat } from "../chat/stockage";
 import { journal } from "../journal";
 import { getLlmClient } from "../llm/client-http";
 import { engineCaps } from "../llm/providers/llama-capacites";

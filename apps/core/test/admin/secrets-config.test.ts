@@ -23,7 +23,7 @@ import { dig, MASQUE_SECRET, plant, SECRETS_MASQUES } from "../../src/admin/conf
 import { creerFamilleAdminConfig } from "../../src/familles/admin-config";
 import { creerFamilleAdminIntegrations } from "../../src/familles/admin-integrations";
 import { creerFamilleConfig } from "../../src/familles/config";
-import { configVoix } from "../../src/voix/config";
+import { configVoix } from "../../src/voice/config";
 import { appTest, journalMuet } from "../aides";
 
 /** Une valeur distincte par secret : la fuite d'un seul est vue. */

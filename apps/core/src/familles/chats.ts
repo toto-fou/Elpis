@@ -39,14 +39,14 @@ import {
   unarchiveChat,
   upsertChat,
   valeurSql,
-} from "../chats/stockage";
-import { listSharedPrompts } from "../chats/prompts";
+} from "../chat/stockage";
+import { listSharedPrompts } from "../chat/prompts";
 import {
   buildStateSystemMessage,
   extractCompressionState,
   stripSummaryMessages,
 } from "../context/etat-compression";
-import { embedChartConfigs } from "../graphiques/incrustation";
+import { embedChartConfigs } from "../charts/incrustation";
 import { ecrireReglageRagChat, idsLisiblesRag, reglageRagDe } from "../rag/chat";
 import { journal } from "../journal";
 import type { Famille } from "../routes";

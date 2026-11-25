@@ -50,8 +50,8 @@ import {
 import type { Acteur } from "../administration/hote-console";
 import type { Journal } from "../journal";
 import { auditerRequete as auditer } from "../journal-securite/auditer";
-import { resolveNetworkProfileId } from "../relais/identite";
-import { assign, countsByHost } from "../relais/placement";
+import { resolveNetworkProfileId } from "../relay/identite";
+import { assign, countsByHost } from "../relay/placement";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { syncUserMirror } from "../skills/bibliotheque";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";

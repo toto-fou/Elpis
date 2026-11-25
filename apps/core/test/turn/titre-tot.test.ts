@@ -13,7 +13,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { getChat, renameChat, upsertChat } from "../../src/chats/stockage";
+import { getChat, renameChat, upsertChat } from "../../src/chat/stockage";
 import { cibleDuContexte } from "../../src/llm/cible";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
 import { viderEtatPourTests } from "../../src/turn/etat";

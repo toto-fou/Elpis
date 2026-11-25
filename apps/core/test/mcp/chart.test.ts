@@ -25,7 +25,7 @@ import { demarrerTs, rejouer } from "../../../../packages/mcp-tools/test/differe
 import { ClientBrut } from "../../../../packages/mcp-tools/test/aides";
 import { ouvrirEnMemoire } from "../../../../packages/mcp-tools/src/memoire";
 import type { ConnexionEnMemoire } from "../../../../packages/mcp-tools/src/memoire";
-import { PER_TYPE, reinitialiserRefus, toolDescription } from "../../src/graphiques/moteur/index";
+import { PER_TYPE, reinitialiserRefus, toolDescription } from "../../src/charts/moteur/index";
 import {
   finish,
   limites,

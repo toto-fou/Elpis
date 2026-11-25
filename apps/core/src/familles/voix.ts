@@ -25,19 +25,19 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
 import type { Famille } from "../routes";
-import { AudioInvalide, DUREE_MINIMALE_MS, dureeMs, valideWavDictee } from "../voix/audio";
-import type { EnTeteWav } from "../voix/audio";
-import { synthesize, transcribe } from "../voix/client";
-import type { SectionVoix, Transcription } from "../voix/client";
-import { configVoix, drapeauxVoix } from "../voix/config";
-import { VoiceError } from "../voix/erreurs";
-import { estBruit } from "../voix/filtre";
-import { estPrononcable, pourLaVoix } from "../voix/texte";
+import { AudioInvalide, DUREE_MINIMALE_MS, dureeMs, valideWavDictee } from "../voice/audio";
+import type { EnTeteWav } from "../voice/audio";
+import { synthesize, transcribe } from "../voice/client";
+import type { SectionVoix, Transcription } from "../voice/client";
+import { configVoix, drapeauxVoix } from "../voice/config";
+import { VoiceError } from "../voice/erreurs";
+import { estBruit } from "../voice/filtre";
+import { estPrononcable, pourLaVoix } from "../voice/texte";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, lireFormulaire, reponseJsonPy, valeursFormulaire } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { CLIENT_VOIX } from "../voix/client";
-import { installerClientVoix } from "../voix/ports";
+import { CLIENT_VOIX } from "../voice/client";
+import { installerClientVoix } from "../voice/ports";
 
 const log = journal("voice");
 

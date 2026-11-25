@@ -61,7 +61,7 @@ import {
 import type { Frontmatter, SkillSpec, ValeurFrontmatter } from "@elpis/skills";
 
 import { journal } from "../journal";
-import { exigerUtf8, lireTextePy } from "../memoire/magasin";
+import { exigerUtf8, lireTextePy } from "../memory/magasin";
 import { pousserMiroir } from "./miroir-distant";
 import { comptesSkills } from "./ports";
 

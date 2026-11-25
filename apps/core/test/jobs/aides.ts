@@ -11,7 +11,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl } from "@elpis/mcp";
 
-import { upsertChat } from "../../src/chats/stockage";
+import { upsertChat } from "../../src/chat/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import type { ParArret, PortHoteJobs } from "../../src/jobs/hote";
 import { DEFAUTS_JOBS } from "../../src/jobs/reglages";

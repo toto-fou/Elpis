@@ -5,13 +5,13 @@ import type { Base } from "@elpis/db";
 
 import type { Extension } from "./app";
 import type { CycleDeVie } from "./cycle";
-import type { Evenements } from "./evenements";
+import type { Evenements } from "./events";
 import type { OptionsSortant } from "./identite/sortant";
 import type { lecteurActifs } from "./identite/fraicheur";
 import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
-import type { Relais } from "./relais";
+import type { Relais } from "./relay";
 import type { Famille } from "./routes";
 import type { Planificateur } from "./routines/planificateur";
 

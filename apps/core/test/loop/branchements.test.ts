@@ -28,7 +28,7 @@ import {
   portTodos,
   portVisionBureau,
 } from "../../src/loop/ports";
-import { getChatTodos, setChatTodos, upsertChat } from "../../src/chats/stockage";
+import { getChatTodos, setChatTodos, upsertChat } from "../../src/chat/stockage";
 import { installerPromptsCapacites, portPromptsCapacites } from "../../src/context/ports";
 import {
   appelEnrichissement,

@@ -12,9 +12,9 @@ import {
   cheminJournalCommun,
   ecrivainJournalCommun,
   masquerJetonsApercu,
-} from "../evenements/journal-commun";
-import type { EcrivainJournal } from "../evenements/journal-commun";
-import type { EcrireJournal } from "../evenements/systeme";
+} from "../events/journal-commun";
+import type { EcrivainJournal } from "../events/journal-commun";
+import type { EcrireJournal } from "../events/systeme";
 import { installerCrochetJournal } from "../journal";
 import type { CrochetJournal } from "../journal";
 import { decouperCible, desechapper, erreursInattendues } from "@elpis/http";

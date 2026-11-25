@@ -13,10 +13,10 @@ import {
 import type { LireUrlSession } from "@elpis/browser/shared";
 
 import { appelerHote } from "../admin/pilote-bac";
-import { sessionIndexMessages } from "../memoire/sessions";
+import { sessionIndexMessages } from "../memory/sessions";
 import { recordTurnUsage, usageScope } from "../observabilite/usage-contexte";
-import { sandboxHostFor } from "../relais/hotes";
-import { resolveNetworkProfileId } from "../relais/identite";
+import { sandboxHostFor } from "../relay/hotes";
+import { resolveNetworkProfileId } from "../relay/identite";
 import { installerMemoireAx, installerPortCompresseur, installerProfilReseau } from "./ports";
 import type { PortCompresseur, PortMemoireAx, PortProfilReseau } from "./ports";
 

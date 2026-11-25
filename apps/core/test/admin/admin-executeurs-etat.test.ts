@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { comptesDesProfils } from "../../src/administration/executeurs";
-import { resolveNetworkProfileId } from "../../src/relais/identite";
+import { resolveNetworkProfileId } from "../../src/relay/identite";
 
 const PROFILS = [{ id: "isolated" }, { id: "web" }, { id: "lan" }];
 

@@ -4,7 +4,7 @@ import { HttpError } from "@elpis/common";
 
 import { appelerHote, ErreurHote } from "../admin/pilote-bac";
 import { journal } from "../journal";
-import { sandboxHostFor } from "../relais/hotes";
+import { sandboxHostFor } from "../relay/hotes";
 
 const log = journal("sandbox");
 const MESSAGE_INJOIGNABLE = "L'hôte d'outils ne répond pas. Vérifiez qu'il est démarré, puis réessayez.";

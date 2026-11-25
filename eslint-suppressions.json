@@ -152,27 +152,27 @@
       "count": 4
     }
   },
-  "apps/core/src/evenements/canal.ts": {
+  "apps/core/src/events/canal.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/evenements/cron.ts": {
+  "apps/core/src/events/cron.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/evenements/journal-commun.ts": {
+  "apps/core/src/events/journal-commun.ts": {
     "elpis/no-silent-failure": {
       "count": 6
     }
   },
-  "apps/core/src/evenements/journal-staff.ts": {
+  "apps/core/src/events/journal-staff.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/evenements/systeme.ts": {
+  "apps/core/src/events/systeme.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -367,12 +367,12 @@
       "count": 2
     }
   },
-  "apps/core/src/graphiques/incrustation.ts": {
+  "apps/core/src/charts/incrustation.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/graphiques/moteur/cache.ts": {
+  "apps/core/src/charts/moteur/cache.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
@@ -637,32 +637,32 @@
       "count": 3
     }
   },
-  "apps/core/src/memoire/gestionnaire.ts": {
+  "apps/core/src/memory/gestionnaire.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/memoire/journal.ts": {
+  "apps/core/src/memory/journal.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/memoire/magasin.ts": {
+  "apps/core/src/memory/magasin.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/memoire/migration.ts": {
+  "apps/core/src/memory/migration.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/memoire/outil.ts": {
+  "apps/core/src/memory/outil.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/memoire/sessions.ts": {
+  "apps/core/src/memory/sessions.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
@@ -950,22 +950,22 @@
       "count": 2
     }
   },
-  "apps/core/src/relais/hotes.ts": {
+  "apps/core/src/relay/hotes.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/relais/index.ts": {
+  "apps/core/src/relay/index.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/relais/placement.ts": {
+  "apps/core/src/relay/placement.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/relais/services.ts": {
+  "apps/core/src/relay/services.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -1043,7 +1043,7 @@
       "count": 1
     }
   },
-  "apps/core/src/voix/client.ts": {
+  "apps/core/src/voice/client.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
@@ -1228,17 +1228,17 @@
       "count": 4
     }
   },
-  "apps/core/test/memoire/magasin.test.ts": {
+  "apps/core/test/memory/magasin.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/test/memoire/outil.test.ts": {
+  "apps/core/test/memory/outil.test.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/test/memoire/vecteurs.test.ts": {
+  "apps/core/test/memory/vecteurs.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }

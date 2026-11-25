@@ -4,8 +4,8 @@ import { getUsernameById } from "@elpis/auth";
 import { estDict, getOu, HttpError, iterExige, pyJsonLoads, strPy, texteUtf8 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { getChat } from "../chats/stockage";
-import { idGraphiqueSur, lireCacheGraphique } from "../graphiques/incrustation";
+import { getChat } from "../chat/stockage";
+import { idGraphiqueSur, lireCacheGraphique } from "../charts/incrustation";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";

@@ -6,7 +6,7 @@ import { entrees, py } from "@elpis/http";
 import { compterActifs, listerJobs } from "../jobs/magasin";
 import { reglagesJobs } from "../jobs/reglages";
 import type { ServiceJobs } from "../jobs/service";
-import { sandboxHostFor } from "../relais/hotes";
+import { sandboxHostFor } from "../relay/hotes";
 import type { Famille } from "../routes";
 import { compteSigne } from "./interne-toolhost";
 import type { CoreModule } from "../core-module";

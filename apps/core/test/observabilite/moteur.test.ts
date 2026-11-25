@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { base, demarrerBase, nettoyerAuDemarrage, remplacerBase } from "../../src/base";
 import { CycleDeVie } from "../../src/cycle";
-import type { Evenements } from "../../src/evenements";
+import type { Evenements } from "../../src/events";
 import { brancherMoteurMetriques } from "../../src/observabilite/demarrage";
 import {
   echantillonsDuProcess,

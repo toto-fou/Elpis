@@ -9,7 +9,7 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
-import { lireTextePy } from "../memoire/magasin";
+import { lireTextePy } from "../memory/magasin";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import type { SkillSpec } from "../skills/bibliotheque";
 import { comparerChemins, estDossier, estErreurOs, pyJoin, stemDe } from "../skills/chemins";

@@ -33,14 +33,14 @@ import {
   getChat,
   setTitleIfDefault,
   SUFFIXE_LLM_MAX,
-} from "../chats/stockage";
+} from "../chat/stockage";
 import {
   buildStateSystemMessage,
   extractCompressionState,
   stripSummaryMessages,
 } from "../context/etat-compression";
 import { currentRun, runScope } from "../executions/registre";
-import { embedChartConfigs } from "../graphiques/incrustation";
+import { embedChartConfigs } from "../charts/incrustation";
 import { journal } from "../journal";
 import type { LlmTarget } from "../llm/cible";
 import { useLlmTarget } from "../llm/cible";

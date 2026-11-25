@@ -10,8 +10,8 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { oublierHotes } from "../../src/relais/hotes";
-import { JETON } from "../relais/aides";
+import { oublierHotes } from "../../src/relay/hotes";
+import { JETON } from "../relay/aides";
 import { demarrerHoteReel, ouvrirConsole } from "./aides-bac";
 import type { ConsoleDeTest, HoteReel } from "./aides-bac";
 

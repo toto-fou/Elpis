@@ -29,7 +29,7 @@ import {
 import type { CacheSecretsMcp } from "@elpis/mcp";
 
 import { tokenHex } from "../loop/ports";
-import { getChat, getChatPlanMode, setTitleIfDefault, upsertChat } from "../chats/stockage";
+import { getChat, getChatPlanMode, setTitleIfDefault, upsertChat } from "../chat/stockage";
 import { applyPersistedState, extractCompressionState } from "../context/etat-compression";
 import { mergeUserSuffix } from "../context/elagage";
 import { compactionActive, resolveMaxRounds, resolveThreshold } from "../context/porte-compaction";
@@ -43,8 +43,8 @@ import type { LlmTarget } from "../llm/cible";
 import { BUILTIN_KEY, connectorKey } from "../llm/moteurs";
 import { continueFinalSupport } from "../llm/parametres";
 import { diffusion, ErreurPortAbsent } from "../llm/ports";
-import { buildDefaultManager } from "../memoire/gestionnaire";
-import type { MemoryManager } from "../memoire/gestionnaire";
+import { buildDefaultManager } from "../memory/gestionnaire";
+import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { assembleSystemMessages } from "../prompts/systeme";
 import {

@@ -16,7 +16,7 @@ import { tokenDigest } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { reinitialiserRefus } from "../../src/graphiques/moteur/index";
+import { reinitialiserRefus } from "../../src/charts/moteur/index";
 import { creerFamilleOpenapi } from "../../src/familles/openapi";
 import { creerPontMcp } from "../../src/familles/pont-mcp";
 import { clearCache } from "../../src/tools/openapi";

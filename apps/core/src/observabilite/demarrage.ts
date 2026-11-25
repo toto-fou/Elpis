@@ -3,7 +3,7 @@
 import type { Base } from "@elpis/db";
 
 import type { CycleDeVie } from "../cycle";
-import type { Evenements } from "../evenements";
+import type { Evenements } from "../events";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
 import { planificateurDuProcess } from "../routines/planificateur";

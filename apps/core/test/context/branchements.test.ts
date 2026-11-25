@@ -39,7 +39,7 @@ import {
   siteSignal,
   urlCouranteDeSession,
 } from "@elpis/browser";
-import { sessionIndexMessages } from "../../src/memoire/sessions";
+import { sessionIndexMessages } from "../../src/memory/sessions";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;

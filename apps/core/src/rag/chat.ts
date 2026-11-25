@@ -7,7 +7,7 @@ import type { ReglageRagChat } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
 
-import { mergeMetaJson } from "../chats/stockage";
+import { mergeMetaJson } from "../chat/stockage";
 import { userSuffixSig } from "../context/elagage";
 import { accesCollection } from "./acces";
 import type { RoleRag } from "./acces";

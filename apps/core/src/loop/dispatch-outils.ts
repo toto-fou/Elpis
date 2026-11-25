@@ -53,7 +53,7 @@ import {
   toolTimeoutJson,
 } from "../tools/mcp/clients";
 import { bornesDuLot } from "../tools/builtin/task/tour";
-import { fetchRelayedBytes } from "../relais/services";
+import { fetchRelayedBytes } from "../relay/services";
 import * as Analyse from "./analyse-appels";
 import { looksLikePureToolCallText, stripToolCallMarkup, TOOL_MARKUP_TRACE_RE } from "./analyse-appels";
 import type { AppelTexte } from "./analyse-appels";

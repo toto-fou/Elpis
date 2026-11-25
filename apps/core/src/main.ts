@@ -8,7 +8,7 @@ import { base, demarrerBase } from "./base";
 import { composer, serviceDuProcess } from "./composition";
 import { codeDeSortie, CycleDeVie, DELAI_ARRET_MS } from "./cycle";
 import { adresseEcoute, hoteParDefaut } from "./ecoute";
-import { cheminJournalCommun } from "./evenements";
+import { cheminJournalCommun } from "./events";
 import { journal } from "./journal";
 import { resoudreModeApp } from "./mode";
 import { configurerJournalProcess, ecrivainDuProcess } from "./observabilite/journal-acces";

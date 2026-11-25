@@ -15,7 +15,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { upsertChat } from "../../src/chats/stockage";
+import { upsertChat } from "../../src/chat/stockage";
 import { creerFamilleChatControle } from "../../src/familles/chat-controle";
 import { engineCaps, invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
 import {

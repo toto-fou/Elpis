@@ -31,7 +31,7 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 
-import { lireTextePy } from "../memoire/magasin";
+import { lireTextePy } from "../memory/magasin";
 import type { Famille } from "../routes";
 import { existe } from "../skills/chemins";
 import { corpsJsonValeurs, reponseJsonPy } from "@elpis/http";

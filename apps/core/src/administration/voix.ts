@@ -19,10 +19,10 @@ import type { Dict } from "@elpis/common";
 
 import { MASQUE_SECRET } from "../admin/config";
 import type { Journal } from "../journal";
-import { configVoix, drapeauxVoix } from "../voix/config";
-import type { ConfigVoix } from "../voix/config";
-import { VoiceError } from "../voix/erreurs";
-import { clientVoix } from "../voix/ports";
+import { configVoix, drapeauxVoix } from "../voice/config";
+import type { ConfigVoix } from "../voice/config";
+import { VoiceError } from "../voice/erreurs";
+import { clientVoix } from "../voice/ports";
 
 const CHAMPS_VOIX = ["endpoint_url", "format", "model", "language", "prompt", "token", "voice"] as const;
 type Section = "stt" | "tts";

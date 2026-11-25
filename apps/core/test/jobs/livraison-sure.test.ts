@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
-import { getChat, upsertChat } from "../../src/chats/stockage";
+import { getChat, upsertChat } from "../../src/chat/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import { enAttente } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";

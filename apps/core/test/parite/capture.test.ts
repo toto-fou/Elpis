@@ -27,7 +27,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { remplacerBase } from "../../src/base";
-import { upsertChat } from "../../src/chats/stockage";
+import { upsertChat } from "../../src/chat/stockage";
 import { composer } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";

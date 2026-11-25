@@ -6,7 +6,7 @@ import { schemaSystemeTravailRag } from "@elpis/contracts";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { CycleDeVie } from "../../src/cycle";
-import { brancherEvenements } from "../../src/evenements/branchement";
+import { brancherEvenements } from "../../src/events/branchement";
 import { creerFamilleRag } from "../../src/familles/rag";
 import { ServiceIndexationRag } from "../../src/rag/service";
 import { journalMuet } from "../aides";
@@ -20,8 +20,8 @@ import {
   environnementAuth,
   ouvrirFlux,
   SOURCE_TEST,
-} from "../evenements/aides";
-import type { FluxBrut } from "../evenements/aides";
+} from "../events/aides";
+import type { FluxBrut } from "../events/aides";
 import { FauxQdrant } from "./aides-indexation";
 import { corpsMultipart, demarrerEnvironnement } from "./aides-routes";
 import type { Environnement } from "./aides-routes";

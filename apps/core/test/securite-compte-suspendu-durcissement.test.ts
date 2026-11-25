@@ -16,7 +16,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { reactiver, suspendre } from "../src/comptes/etat";
-import { brancherEvenements } from "../src/evenements/branchement";
+import { brancherEvenements } from "../src/events/branchement";
 import { annulerEnFondDuCompte, FOND } from "../src/tools/builtin/task/fond";
 import type { EnFond } from "../src/tools/builtin/task/fond";
 import { ACTIFS, cle } from "../src/tools/builtin/task/registre";

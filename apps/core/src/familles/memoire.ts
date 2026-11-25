@@ -42,17 +42,17 @@ import {
   storeFor,
   storeTransaction,
   StoreBusyError,
-} from "../memoire";
-import type { MarkdownStore, StoreOpResult } from "../memoire";
-import { exigerUtf8, lireTextePy } from "../memoire/magasin";
+} from "../memory";
+import type { MarkdownStore, StoreOpResult } from "../memory";
+import { exigerUtf8, lireTextePy } from "../memory/magasin";
 import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { getUser } from "@elpis/auth";
-import { installerComptesMemoire, installerIndexSessions } from "../memoire";
-import { sessionIndexMessage } from "../memoire/sessions";
+import { installerComptesMemoire, installerIndexSessions } from "../memory";
+import { sessionIndexMessage } from "../memory/sessions";
 
 export interface DependancesMemoire {
   readonly base: Base;

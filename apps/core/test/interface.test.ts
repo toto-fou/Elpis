@@ -17,7 +17,7 @@ import {
   SCRIPT_HABILLAGE,
 } from "../src/interface/pages";
 import { hotePourConfig, hoteParDefaut } from "../src/ecoute";
-import { configVoix, drapeauxVoix } from "../src/voix/config";
+import { configVoix, drapeauxVoix } from "../src/voice/config";
 import { journalMuet } from "./aides";
 
 const vecteurs = JSON.parse(

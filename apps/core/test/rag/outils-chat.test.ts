@@ -8,7 +8,7 @@ import type { SourceCiteeRag } from "@elpis/contracts";
 import { ClientQdrant } from "@elpis/rag";
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it } from "vitest";
 
-import { upsertChat } from "../../src/chats/stockage";
+import { upsertChat } from "../../src/chat/stockage";
 import { appliquerPublication, invaliderAccesRag } from "../../src/rag/acces";
 import { ecrireReglageRagChat } from "../../src/rag/chat";
 import { creerOutilsChatRag, DEFINITIONS_OUTILS_RAG, NOMS_OUTILS_RAG } from "../../src/rag/outils-chat";

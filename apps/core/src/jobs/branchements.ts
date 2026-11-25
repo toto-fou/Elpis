@@ -4,7 +4,7 @@ import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { installerJobsBoucle } from "../loop/ports";
-import { installerCrochetsConversations } from "../chats/stockage";
+import { installerCrochetsConversations } from "../chat/stockage";
 import { installerJobsActifs } from "../context/ports";
 import type { CycleDeVie } from "../cycle";
 import { annulerEnFond } from "../tools/builtin/task/fond";

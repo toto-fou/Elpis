@@ -17,7 +17,7 @@ import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@el
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getChat } from "../../src/chats/stockage";
+import { getChat } from "../../src/chat/stockage";
 import { userSuffixSig } from "../../src/context/elagage";
 import { creerFamilleChat } from "../../src/familles/chat";
 import { annonceSecretsDuTour, blocSecrets, derniereAnnonceSecrets } from "../../src/secrets/annonce";

@@ -7,7 +7,7 @@ import type { Base } from "@elpis/db";
 import { cleServeurGit, regleDuProfil } from "@elpis/fichiers/shared";
 import type { RegleGit } from "@elpis/fichiers/shared";
 
-import { resolveNetworkProfileId } from "../relais/identite";
+import { resolveNetworkProfileId } from "../relay/identite";
 import { listConnectorScopes } from "./connecteurs";
 
 async function profilDuCompte(base: Base, uid: number): Promise<ProfilReseau> {

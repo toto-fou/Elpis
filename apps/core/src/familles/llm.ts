@@ -26,7 +26,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { compactionActive, resolveThreshold, resumeFenetre } from "../context/porte-compaction";
 import type { ResumeFenetre } from "../context/porte-compaction";
-import { ABANDON, DELAI, FileAttente } from "../evenements/file";
+import { ABANDON, DELAI, FileAttente } from "../events/file";
 import type { Journal } from "../journal";
 import {
   BUILTIN_KEY,

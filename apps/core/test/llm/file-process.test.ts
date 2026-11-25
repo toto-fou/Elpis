@@ -16,8 +16,8 @@ import { configurerChiffrement } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { CycleDeVie } from "../../src/cycle";
-import { brancherEvenements } from "../../src/evenements/branchement";
-import { SystemEvents } from "../../src/evenements/systeme";
+import { brancherEvenements } from "../../src/events/branchement";
+import { SystemEvents } from "../../src/events/systeme";
 import { DiffuseurFile, instantaneFile, reglagesLlm } from "../../src/familles/llm";
 import { Journal } from "../../src/journal";
 import { brancherDiffusionLlm, brancherLlm } from "../../src/llm/branchement";
@@ -56,7 +56,7 @@ import {
   environnementAuth,
   JETON_INTERNE,
   SOURCE_TEST,
-} from "../evenements/aides";
+} from "../events/aides";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 

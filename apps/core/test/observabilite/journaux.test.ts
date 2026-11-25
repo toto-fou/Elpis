@@ -10,8 +10,8 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { lireEvenementsRecents } from "../../src/admin/journaux";
-import { ecrivainJournalCommun, ligneJournal } from "../../src/evenements/journal-commun";
-import type { LigneJournal } from "../../src/evenements/systeme";
+import { ecrivainJournalCommun, ligneJournal } from "../../src/events/journal-commun";
+import type { LigneJournal } from "../../src/events/systeme";
 import { journal } from "../../src/journal";
 import {
   brancherHistoriqueJournal,

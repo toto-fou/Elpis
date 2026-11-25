@@ -38,7 +38,7 @@ import {
   runChart,
   safeUsername,
   saveChartConfig,
-} from "../../graphiques/moteur/index";
+} from "../../charts/moteur/index";
 
 export const MAX_ROWS_DEFAUT = 10000;
 export const MAX_CELLS_DEFAUT = 60000;

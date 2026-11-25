@@ -13,7 +13,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { addChatPrunedKeys, getChat, upsertChat } from "../../src/chats/stockage";
+import { addChatPrunedKeys, getChat, upsertChat } from "../../src/chat/stockage";
 import { pruneKey } from "../../src/context/elagage";
 import { creerFamilleChatCompression, reglerCompressionPourTests } from "../../src/familles/chat-compression";
 import { invalidateCache } from "../../src/llm/acces-moteurs";

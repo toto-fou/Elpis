@@ -53,7 +53,7 @@ import { runChatMultiMcp } from "../loop/orchestrateur";
 import type { OptionsRun } from "../loop/orchestrateur";
 import { fileLlm, logMetric } from "../loop/ports";
 import type { SortieRun } from "../loop/sortie";
-import { cronMatches } from "../evenements/cron";
+import { cronMatches } from "../events/cron";
 import { journal } from "../journal";
 import { canUseEngine } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";

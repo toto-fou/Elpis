@@ -15,7 +15,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { OptionsRun } from "../../src/loop/orchestrateur";
-import { getChat } from "../../src/chats/stockage";
+import { getChat } from "../../src/chat/stockage";
 import { creerFamilleChat } from "../../src/familles/chat";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
 import { viderEtatPourTests } from "../../src/turn/etat";

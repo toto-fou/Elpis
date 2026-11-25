@@ -45,7 +45,7 @@ import { describeEffectiveParams, describeEffectiveParamsDegraded } from "../../
 import { installerDiffusion } from "../../src/llm/ports";
 import { loadedModelCache } from "../../src/llm/sante";
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
-import { attendreQue, ouvrirFlux } from "../evenements/aides";
+import { attendreQue, ouvrirFlux } from "../events/aides";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 
 type Dict = Record<string, unknown>;

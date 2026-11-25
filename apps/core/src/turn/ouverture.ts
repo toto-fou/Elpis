@@ -6,7 +6,7 @@ import { HttpError, stripPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { getChat } from "../chats/stockage";
+import { getChat } from "../chat/stockage";
 import { journal } from "../journal";
 import {
   acquireGenPresence,

@@ -33,7 +33,7 @@ import { importLegacyGitCredentials, saveGitCredential } from "../git/resolveur"
 import type { Journal } from "../journal";
 import { createNotification } from "../notifications/stockage";
 import { jetonServiceDuManifeste } from "../identite/service-token";
-import { resolveNetworkProfileId } from "../relais/identite";
+import { resolveNetworkProfileId } from "../relay/identite";
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
 

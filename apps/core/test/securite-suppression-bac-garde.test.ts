@@ -20,10 +20,10 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { oublierHotes } from "../src/relais/hotes";
+import { oublierHotes } from "../src/relay/hotes";
 import { MOTEURS, ouvrirConsole } from "./admin/aides-bac";
 import type { ConsoleDeTest } from "./admin/aides-bac";
-import { FauxToolhost, JETON } from "./relais/aides";
+import { FauxToolhost, JETON } from "./relay/aides";
 
 let tmp: string;
 let c: ConsoleDeTest;

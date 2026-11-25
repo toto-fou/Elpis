@@ -22,12 +22,12 @@ import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
 import { ClientHttp, delais, getReasonPhrase, raiseForStatus } from "../llm/client-http";
-import { estDict, lire } from "../relais/dict";
-import type { Spec } from "../relais/dict";
-import { hostFromSpec, lireHotes } from "../relais/hotes";
-import type { HotesDeclares, SandboxHost } from "../relais/hotes";
-import { entetesRelais } from "../relais/identite";
-import { assign, placementOf } from "../relais/placement";
+import { estDict, lire } from "../relay/dict";
+import type { Spec } from "../relay/dict";
+import { hostFromSpec, lireHotes } from "../relay/hotes";
+import type { HotesDeclares, SandboxHost } from "../relay/hotes";
+import { entetesRelais } from "../relay/identite";
+import { assign, placementOf } from "../relay/placement";
 
 const CHAMPS_SANTE = ["families", "tools", "uptime_s", "auth", "service"] as const;
 const DELAI_MIGRATION_S = 600;

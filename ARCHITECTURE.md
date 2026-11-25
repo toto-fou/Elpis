@@ -75,7 +75,7 @@ A chat turn, from the request to the last event:
    UID; network Git operations launched by Elpis go through the host's
    authenticating relay (`packages/fichiers/src/relais-git.ts`).
 8. **End of turn.** The turn is recorded (`turn/persistance.ts` then
-   `apps/core/src/chats/stockage.ts`, optimistic check on `updated_at`: a
+   `apps/core/src/chat/stockage.ts`, optimistic check on `updated_at`: a
    conflict is reported, nothing is overwritten), then the `kv_cache` and
    `final` events go out. Consumption goes into `usage_events`, tool calls
    into `tool_call_metrics`, counters into `metric_events`.

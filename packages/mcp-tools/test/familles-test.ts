@@ -13,7 +13,7 @@ import type { DefinitionOutil } from "../src/serveur";
 /** Where each family's frozen tools/list now lives, next to the code that serves it (relative to the repository root). */
 export const CHEMINS_GOLDENS: Readonly<Record<string, string>> = {
   todo: "apps/core/src/tools/todo/todo.golden.json",
-  memory: "apps/core/src/memoire/memory.golden.json",
+  memory: "apps/core/src/memory/memory.golden.json",
   skill: "apps/core/src/tools/mcp/skill.golden.json",
   chart: "apps/core/src/tools/mcp/chart.golden.json",
   fs: "apps/toolhost/src/mcp/fs/fs.golden.json",

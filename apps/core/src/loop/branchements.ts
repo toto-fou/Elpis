@@ -10,7 +10,7 @@ import {
 } from "@elpis/browser/shared";
 
 import { desktopFramePath, extractDesktopFrame, registerDesktopFrameOwner } from "../bureau";
-import { getChatTodos } from "../chats/stockage";
+import { getChatTodos } from "../chat/stockage";
 import { installerPromptsCapacites } from "../context/ports";
 import { installerAppelEnrichissement, installerFileImages } from "../images/ports";
 import { avecLLM, ordonnanceur } from "../llm/scheduler/process";

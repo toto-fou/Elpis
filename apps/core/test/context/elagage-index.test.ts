@@ -16,7 +16,7 @@ import { applyPruneMarks, selectPruneKeys } from "../../src/context/elagage";
 import { installerPortCompresseur } from "../../src/context/ports";
 import type * as Jetons from "../../src/context/tokens";
 import type * as Modeles from "../../src/llm/modeles";
-import { sessionSearch } from "../../src/memoire/outil";
+import { sessionSearch } from "../../src/memory/outil";
 
 vi.mock("../../src/context/tokens", async (importOriginal) => {
   const reel = await importOriginal<typeof Jetons>();

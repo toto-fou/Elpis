@@ -39,7 +39,7 @@ vi.mock("@elpis/mcp", async (orig) => recording(await orig<Record<string, unknow
 vi.mock("../../src/secrets/mcp", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherCoffreMcpDuCore"]),
 );
-vi.mock("../../src/memoire", async (orig) =>
+vi.mock("../../src/memory", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerComptesMemoire", "installerIndexSessions"]),
 );
 vi.mock("../../src/skills/ports", async (orig) =>
@@ -100,7 +100,7 @@ vi.mock("../../src/observabilite/branchements", async (orig) =>
 vi.mock("../../src/tools/mcp/clients", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherOutilsMcp", "brancherInvalidationOutils"]),
 );
-vi.mock("../../src/voix/ports", async (orig) =>
+vi.mock("../../src/voice/ports", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerClientVoix"]),
 );
 vi.mock("../../src/tools/mcp/en-processus", async (orig) =>

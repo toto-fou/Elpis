@@ -7,7 +7,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { travailBac } from "../admin/bac";
 import type { PortBac } from "../admin/bac";
 import { exigerAdminLocal } from "../identite/etat";
-import { profilReseauDesReglages } from "../relais/identite";
+import { profilReseauDesReglages } from "../relay/identite";
 import type { Journal } from "../journal";
 
 export interface DependancesEtat {

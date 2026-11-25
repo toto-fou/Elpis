@@ -42,7 +42,7 @@ import { getLlmHealth } from "../llm/sante";
 import { lireDernierEnvoi } from "../ops/sauvegarde-distante";
 import { allToolNames } from "../tools/categories";
 import { getServiceUrl, isConfigured, ping, RagServiceError } from "../rag/client";
-import { configVoix, drapeauxVoix } from "../voix/config";
+import { configVoix, drapeauxVoix } from "../voice/config";
 
 export const CACHE_TTL = 15.0;
 export const PROBE_TIMEOUT = 3.0;

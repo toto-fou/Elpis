@@ -74,7 +74,7 @@ import {
   setPolicy,
 } from "../llm/acces-moteurs";
 import { invaliderAccesRag, purgerGroupeRag } from "../rag/acces";
-import { profilReseauDesReglages } from "../relais/identite";
+import { profilReseauDesReglages } from "../relay/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";

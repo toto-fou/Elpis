@@ -14,7 +14,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { setChatPlanMode, upsertChat } from "../../src/chats/stockage";
+import { setChatPlanMode, upsertChat } from "../../src/chat/stockage";
 import type { OutilIntegre } from "../../src/tools/catalogue";
 import { installerBaseExecutions } from "../../src/executions/registre";
 import { ouvrirTour } from "../../src/familles/chat";

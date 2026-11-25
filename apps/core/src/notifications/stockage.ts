@@ -3,7 +3,7 @@
 import { entierOuNulPy, estChiffresPy, intPy, prefixePy, versFlottantPy } from "@elpis/common";
 import type { Base, Executeur, Ligne, Valeur } from "@elpis/db";
 
-import { maintenant } from "../chats/stockage";
+import { maintenant } from "../chat/stockage";
 
 /** Rétention par compte : la purge a lieu à chaque création. */
 export const MAX_PER_USER = 200;

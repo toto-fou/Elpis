@@ -14,7 +14,7 @@ import { brancherGardeUrl } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getChat, setChatPlanMode, upsertChat } from "../../src/chats/stockage";
+import { getChat, setChatPlanMode, upsertChat } from "../../src/chat/stockage";
 import { installerMemoireAx, installerPromptsCapacites } from "../../src/context/ports";
 import { creerFamilleChat } from "../../src/familles/chat";
 import { creerFamilleRag } from "../../src/familles/rag";

@@ -178,6 +178,21 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
   `config.json` field carries `data-field="config:path"` and is sent by
   `PATCH /api/admin/config` with its page's save bar.
 
+**Components and scope**
+
+- A component is: a `packages/<x>`; a feature folder
+  `apps/{core,toolhost}/src/<feature>/` with its routes, tests and README; a
+  frontend feature (`features/<x>` + `components/<x>` + `test/<x>`); a contract
+  domain `packages/contracts/src/rest/<domain>.ts`; the installer (`elpis`,
+  `install.sh`, `deploy/`).
+- A change that does not alter a component's public API (its `index.ts`, its
+  package `exports`, its contract schemas) touches only that component: code,
+  its tests on `devs/main`, its `changes/` fragment, its README. Touching
+  another component requires a changed public entry point or the pull request
+  label `mechanical` or `cross-component`; `tools/scope.mts` checks it.
+- One pull request = one lot: never batch several `devs/main` lots into one
+  pull request. See [docs/adr/0003-component-rule.md](docs/adr/0003-component-rule.md).
+
 **Frontend**
 
 - Vite build: `frontend/` is the `@elpis/web` workspace; `npm run build:web`
@@ -275,7 +290,7 @@ short, a change must never:
 
 ## Git and pull requests
 
-- One pull request = one topic; describe the before and after.
+- One pull request = one lot (one topic); describe the before and after.
 - Commit messages in English, subject `Area: summary` (`Db: …`, `Chat: …`,
   `Sandbox: …`, `Docs: …`), body in short bullets saying why.
 - Never version: `venv/`, `node/`, `node_modules/`, `config.json*`,

@@ -76,9 +76,10 @@ the commands above on Node 24.
 ## Versions and releases
 
 Elpis has one version for the whole product. The root `package.json` carries
-it, and `npm run bump` copies it everywhere else: workspace packages and their
-`@elpis/*` pins, lockfiles, `pyproject.toml`, the browser service, the RAG
-extractor, the desktop agent and the interface defaults.
+it, and `npm run bump` copies it everywhere else: lockfile roots,
+`pyproject.toml`, the browser service, the RAG extractor, the desktop agent and
+the interface defaults. Internal workspace packages stay at `0.0.0` and depend
+on each other as `"@elpis/x": "*"`.
 
 - **Pull requests never change the version.** They add one fragment file under
   `changes/` (no merge conflicts on `CHANGELOG.md`).

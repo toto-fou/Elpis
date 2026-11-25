@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 /** tools/version.mts — version unique du produit : `npm run bump -- X.Y.Z` la recopie partout et coupe le CHANGELOG, `--check` vérifie que tout s'accorde, `--align` réaligne sans couper. */
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,11 +29,8 @@ type Verrou = { version?: string; packages: Record<string, Paquet> };
 const lire = (f: string): string => readFileSync(join(RACINE, f), "utf8");
 const ecrire = (f: string, s: string): void => writeFileSync(join(RACINE, f), s);
 
-/** Les package.json suivis par git (racine, workspaces, service navigateur, démo). */
-function paquets(): string[] {
-  const sortie = execFileSync("git", ["ls-files", "*package.json"], { cwd: RACINE, encoding: "utf8" });
-  return sortie.split("\n").filter((f) => f.endsWith("package.json"));
-}
+/** Les package.json qui portent la version : la racine et les deux projets hors espace de travail ; les paquets internes restent à 0.0.0. */
+const PAQUETS = ["package.json", "browser-service/package.json", "tools/demo/package.json"];
 
 const normalise = (s: string): string => s.replace(/\r\n/g, "\n");
 type ChangeType = (typeof TYPES)[number];
@@ -123,23 +119,10 @@ function plusRecente(a: string, b: string): boolean {
 /** Chaque emplacement et la version qu'il porte (`null` : motif introuvable). */
 function releve(): [string, string | null][] {
   const out: [string, string | null][] = [];
-  for (const f of paquets()) {
-    const s = lire(f);
-    out.push([f, (JSON.parse(s) as Paquet).version ?? null]);
-    for (const m of s.matchAll(new RegExp(String.raw`"(@elpis/[a-z0-9-]+)": "${NOMBRE}"`, "g")))
-      out.push([`${f} ${m[1]}`, m[2]!]);
-  }
+  for (const f of PAQUETS) out.push([f, (JSON.parse(lire(f)) as Paquet).version ?? null]);
   for (const f of VERROUS) {
     const v = JSON.parse(lire(f)) as Verrou;
-    out.push([f, v.version ?? null]);
-    for (const [k, p] of Object.entries(v.packages)) {
-      if (!k.includes("node_modules/") && p.version !== undefined) out.push([`${f} "${k}"`, p.version]);
-      for (const champ of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
-        const deps = (p[champ] ?? {}) as Record<string, string>;
-        for (const [d, ver] of Object.entries(deps))
-          if (d.startsWith("@elpis/")) out.push([`${f} "${k}" ${d}`, ver]);
-      }
-    }
+    out.push([`${f} (racine)`, v.version ?? null], [`${f} packages[""]`, v.packages[""]?.version ?? null]);
   }
   for (const [f, motif] of TEXTES) out.push([f, motif.exec(lire(f))?.[1] ?? null]);
   return out;
@@ -147,22 +130,11 @@ function releve(): [string, string | null][] {
 
 /** Écrit `version` à chaque emplacement. */
 function appliquer(version: string): void {
-  for (const f of paquets()) {
-    const s = lire(f)
-      .replace(/^(\s*"version": )"[^"]*"/m, `$1"${version}"`)
-      .replace(new RegExp(String.raw`("@elpis/[a-z0-9-]+": )"${NOMBRE}"`, "g"), `$1"${version}"`);
-    ecrire(f, s);
-  }
+  for (const f of PAQUETS) ecrire(f, lire(f).replace(/^(\s*"version": )"[^"]*"/m, `$1"${version}"`));
   for (const f of VERROUS) {
     const v = JSON.parse(lire(f)) as Verrou;
     v.version = version;
-    for (const [k, p] of Object.entries(v.packages)) {
-      if (!k.includes("node_modules/") && p.version !== undefined) p.version = version;
-      for (const champ of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
-        const deps = p[champ] as Record<string, string> | undefined;
-        for (const d of Object.keys(deps ?? {})) if (d.startsWith("@elpis/")) deps![d] = version;
-      }
-    }
+    if (v.packages[""]) v.packages[""].version = version;
     ecrire(f, JSON.stringify(v, null, 2) + "\n");
   }
   for (const [f, motif] of TEXTES) {

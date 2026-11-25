@@ -449,7 +449,7 @@ export async function construire(
     const sources = sourcesDuBundle(resultat.metafile);
     const empreinte = empreinteSources(RACINE, sources);
     const version = (
-      JSON.parse(readFileSync(path.join(CORE, "package.json"), "utf-8")) as { version: string }
+      JSON.parse(readFileSync(path.join(RACINE, "package.json"), "utf-8")) as { version: string }
     ).version;
     writeFileSync(
       path.join(provisoire, "construction.json"),

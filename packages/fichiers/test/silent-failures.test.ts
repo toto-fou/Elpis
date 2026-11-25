@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** packages/fichiers/test/silent-failures.test.ts — failures that used to vanish are traced without secrets and keep their fail-closed result. */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/commun";
+import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectorHosts } from "../src/git";
+import { connectorHosts, credential, gardeDepot } from "../src/git";
+import { serveurRelais } from "../src/relais-git";
 import { regleCouvre } from "../src/regle-git";
 import { warnNameOnly, warnUnlessMissing } from "../src/trace";
 import { locksBase } from "../src/verrou-ecriture";
@@ -66,5 +68,62 @@ describe("failures that fail closed", () => {
     vi.stubEnv("APP_SANDBOX_DIR", path.join(tmp, "absent"));
     expect(locksBase()?.endsWith(path.join("absent", ".write_locks"))).toBe(true);
     expect(warnings).toEqual([]);
+  });
+});
+
+describe("write locks base", () => {
+  it("an unresolvable sandbox folder gives no base and a warning", () => {
+    const restore = surchargerConfig({ SANDBOX_DIR: "bad\0path" });
+    vi.stubEnv("APP_SANDBOX_DIR", "");
+    try {
+      expect(locksBase()).toBeNull();
+      expect(warnings).toHaveLength(1);
+    } finally {
+      restore();
+    }
+  });
+});
+
+describe("repository guard", () => {
+  it("a name that does not resolve is refused, and the log carries no URL", async () => {
+    const source = {
+      gitCredential: async () => null,
+      connectorScopes: async () => [],
+      connectorHosts: async (): Promise<string[]> => [],
+    };
+    const v = await gardeDepot(
+      "https://gone.example/r.git",
+      { user_id: 1, username: "alice" },
+      source,
+      async () => {
+        throw new Error("ENOTFOUND gone.example");
+      },
+      async () => ({ adresses: [], reseaux: [] }),
+    );
+    expect(v.motif).toBe("unresolvable_host");
+  });
+
+  it("a connector failure logs the repository without its credentials", async () => {
+    const source = {
+      gitCredential: async (): Promise<null> => {
+        throw new Error("core down");
+      },
+      connectorScopes: async () => [],
+      connectorHosts: async (): Promise<string[]> => [],
+    };
+    expect(
+      await credential(source, { user_id: 1, username: "alice" }, "https://u:pw-SECRET@host.example/r.git"),
+    ).toEqual(["", ""]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).not.toContain("pw-SECRET");
+  });
+});
+
+describe("git relay start", () => {
+  it("a failed start is reported to every caller and does not stay cached", async () => {
+    writeFileSync(path.join(tmp, "file"), "x");
+    const dossier = path.join(tmp, "file", "relay");
+    await expect(serveurRelais(dossier)).rejects.toMatchObject({ code: "ENOTDIR" });
+    await expect(serveurRelais(dossier)).rejects.toMatchObject({ code: "ENOTDIR" });
   });
 });

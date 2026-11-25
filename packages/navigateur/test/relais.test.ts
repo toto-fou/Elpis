@@ -23,6 +23,7 @@ import path from "node:path";
 import { connect as connexionTls } from "node:tls";
 import { gzipSync } from "node:zlib";
 
+import { isErrno } from "@elpis/commun";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { chargerAutorite, Feuilles } from "../src/autorite";
@@ -688,7 +689,8 @@ describe("relais des secrets (socket unix réel)", () => {
       readdirSync("/proc/self/fd").filter((n) => {
         try {
           return readlinkSync(path.join("/proc/self/fd", n)) === dossier;
-        } catch {
+        } catch (e) {
+          if (!isErrno(e, "ENOENT")) throw e;
           return false;
         }
       }).length;
@@ -711,7 +713,8 @@ describe("relais des secrets (socket unix réel)", () => {
       readdirSync("/proc/self/fd").filter((n) => {
         try {
           return readlinkSync(path.join("/proc/self/fd", n)) === sous;
-        } catch {
+        } catch (e) {
+          if (!isErrno(e, "ENOENT")) throw e;
           return false;
         }
       }).length;

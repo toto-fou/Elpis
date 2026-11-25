@@ -5,7 +5,7 @@ page does not repeat it. The browser tool has its own page: [browser-tool.md](br
 
 The tool host (`apps/toolhost`) itself serves the families ported to
 TypeScript (`apps/toolhost/src/mcp/<family>/`, on the MCP server in
-`packages/outils-mcp/src/serveur.ts`): `fs`, `shell`, `git`, `browser`,
+`packages/mcp-tools/src/serveur.ts`): `fs`, `shell`, `git`, `browser`,
 `desktop`, `skill_run`, `office` (Python `office/` engine, launched as a worker
 by the host). The account-bound families
 (`chart`, `memory`, `skill`, `todo`) are served in-process by
@@ -18,7 +18,7 @@ from `tools/list`.
 **Processing stack** of a call: rate limit → `{ok: false}` envelope
 rendered with `isError: true` (the envelope is kept) → completed title.
 
-**Single contract** (`packages/outils-mcp/src/boite.ts`) — one result envelope,
+**Single contract** (`packages/mcp-tools/src/boite.ts`) — one result envelope,
 one error shape, one truncation rule, one set of input
 coercions:
 
@@ -72,7 +72,7 @@ neutralized like the rest (a cloned repository is the most common injection path
 **Argument restoration**: what the model copies from a result into a tool
 must get its text back, otherwise the file, command or page written carries an
 invisible joiner. It happens in the tool host's central guard
-(`ServeurOutils.appeler`, `packages/outils-mcp/src/serveur.ts`) for **all**
+(`ServeurOutils.appeler`, `packages/mcp-tools/src/serveur.ts`) for **all**
 local tools (`read_file`, `execute_shell`, `shell_job`, `git_*`, `docx_edit`,
 `pptx_edit`, `desktop_*`, `pw_*`, `manage_files`, `skill_run_script`…), then
 on the validated values; tools no longer have to do it. The core does not touch it
@@ -238,7 +238,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
 
 - **Native family (TypeScript)**: the code goes in
   `apps/toolhost/src/mcp/<family>/`, on the toolbox in
-  `packages/outils-mcp/src/boite.ts` (`ok` / `err` envelopes, cuts,
+  `packages/mcp-tools/src/boite.ts` (`ok` / `err` envelopes, cuts,
   input tolerance); its published definition (name, description, schema,
   annotations) is added to the family's `<family>.golden.json`. An
   account-bound family is plugged into the core

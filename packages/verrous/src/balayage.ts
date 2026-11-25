@@ -7,7 +7,7 @@ import { bestEffort, isErrno, warnThrottled } from "@elpis/commun";
 
 export const JOUR_S = 86_400;
 
-const ABSENT = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR") || isErrno(e, "EACCES");
+const ABSENT = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 
 /** Numéros d'inode portant un `flock` en ce moment (`/proc/locks`, détenteurs en attente compris) ; `null` si la table est illisible. */
 export async function inodesVerrouilles(source = "/proc/locks"): Promise<Set<string> | null> {

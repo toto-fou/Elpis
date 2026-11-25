@@ -344,15 +344,16 @@ function* supprimerP(chemin: string): Proc<void> {
   }
 }
 
-function* existeLienP(chemin: string): Proc<boolean> {
+/** Vrai si le chemin existe ; une erreur système autre qu'une absence le laisse « présent » (on ne casse jamais un chemin dont l'état est inconnu). */
+export function* existeLienP(chemin: string): Proc<boolean> {
   try {
     yield* etatLien(chemin);
     return true;
   } catch (e) {
     if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return false;
     if (!estErreurSysteme(e)) throw e;
-    warnThrottled("locks: lstat of the lock path failed, taken as absent", e);
-    return false;
+    warnThrottled("locks: lstat of the lock path failed, taken as present", e);
+    return true;
   }
 }
 

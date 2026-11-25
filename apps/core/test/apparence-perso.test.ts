@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/apparence-perso.test.ts — vecteurs du moteur des habillages personnels : skin valide, injections, liste blanche, requis, alpha, contraste, dérivations, darkBase, taille, spécificité. */
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { analyse } from "@elpis/commun/couleurs";
@@ -18,6 +16,7 @@ import {
   rayonAdmis,
   verifierSkinPerso,
 } from "../src/apparence/perso";
+import { expandedStylesheet } from "../src/interface/stylesheet";
 
 const CLAIR = {
   "--app-bg": "#f1f5f9",
@@ -243,18 +242,202 @@ describe("habillage personnel : darkBase et taille", () => {
   });
 });
 
-/** style.css with its `@import "x.css";` lines expanded in place, as the browser applies them. */
-function readSheet(path: string): string {
-  return readFileSync(path, "utf8").replace(/^@import "([^"]+\.css)";\n/gm, (_all, part: string) =>
-    readSheet(join(dirname(path), part)),
-  );
-}
+describe("habillage personnel : cas valide", () => {
+  it("accepte le jeu minimal, dérive le reste et génère la feuille", () => {
+    const { rapport, manifeste } = evaluerSkinPerso(base());
+    expect(rapport.erreurs).toEqual([]);
+    expect(rapport.ok).toBe(true);
+    expect(manifeste).toMatchObject({ id: "mon-style", label: "Mon style", darkBase: false });
+    expect(manifeste?.["swatch"]).toEqual(["#0f172a", "#f1f5f9", "#2563eb"]);
+    expect(rapport.contrastes.length).toBeGreaterThan(10);
+    expect(rapport.contrastes.every((c) => c.ok)).toBe(true);
+    expect(new Set(rapport.contrastes.map((c) => c.mode))).toEqual(new Set(["light", "dark"]));
+    expect(rapport.css).toContain("body.elpis-skin-perso {");
+    expect(rapport.css).toContain("body.elpis-skin-perso.elpis-app-dark {");
+    expect(rapport.css).toContain("--accent-fg:");
+    expect(rapport.css).not.toMatch(/url\(|var\(--(?!radius)/);
+  });
+  it("verifierSkinPerso rend le même rapport", () => {
+    expect(verifierSkinPerso(base()).ok).toBe(true);
+  });
+  it("les jetons requis sont tous dans la liste blanche", () => {
+    for (const k of JETONS_REQUIS) expect(JETONS_PERSO).toContain(k);
+    expect(JETONS_PERSO.length).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe("habillage personnel : injections et grammaire", () => {
+  const MAUVAISES = [
+    "url(https://x.test/a.png)",
+    "#fff;}body{display:none",
+    "#fff</style><script>",
+    "expression(alert(1))",
+    "var(--accent)",
+    "#fff\\",
+    "#fff /* x */",
+    "red",
+    "rgb(var(--x), 0, 0)",
+    "rgb(300, 0, 0)",
+    "#12345",
+    "calc(1px + 2px)",
+    "oklch(0.5 0.1 200)",
+  ];
+  it.each(MAUVAISES)("refuse %s comme couleur", (v) => {
+    const r = verifierSkinPerso(avec("light", { "--accent": v }));
+    expect(r.ok).toBe(false);
+    expect(r.css).toBe("");
+  });
+  it("accepte les formes de couleur numériques", () => {
+    for (const v of [
+      "#fff",
+      "#ffff",
+      "#ffffff",
+      "#ffffff80",
+      "rgb(1,2,3)",
+      "rgba(1 2 3 / 50%)",
+      "hsl(210, 40%, 50%)",
+      "hsla(210deg 40% 50% / .5)",
+    ])
+      expect(couleurAdmise(v), v).toBe(true);
+  });
+  it("rayon : 0 à 32px ou 2rem", () => {
+    for (const v of ["0", "8px", "32px", "0.5rem", "2rem"]) expect(rayonAdmis(v), v).toBe(true);
+    for (const v of ["33px", "2.5rem", "-1px", "1em", "8", "var(--x)", "8px;"])
+      expect(rayonAdmis(v), v).toBe(false);
+  });
+  it("refuse un rayon hors borne", () => {
+    expect(verifierSkinPerso(avec("light", { "--radius": "40px" })).ok).toBe(false);
+    expect(verifierSkinPerso(avec("light", { "--radius": "12px" })).ok).toBe(true);
+  });
+  it("refuse une clé hors liste, un jeton non préfixé et des clés interdites", () => {
+    expect(verifierSkinPerso(avec("light", { "--toast-bg": "#000000" })).erreurs.join()).toContain(
+      "hors de la liste",
+    );
+    expect(verifierSkinPerso(avec("light", { color: "#000000" })).ok).toBe(false);
+    for (const cle of ["css", "brand", "mascot", "assets"]) {
+      const m = { ...base(), [cle]: cle === "css" ? "skin.css" : {} };
+      expect(verifierSkinPerso(m).erreurs.join()).toContain("interdite");
+    }
+    expect(verifierSkinPerso({ ...base(), autre: 1 }).ok).toBe(false);
+  });
+  it("refuse tokens malformés et valeurs non texte", () => {
+    expect(verifierSkinPerso({ ...base(), tokens: "x" }).ok).toBe(false);
+    expect(verifierSkinPerso({ ...base(), tokens: { light: CLAIR, dark: SOMBRE, autre: {} } }).ok).toBe(
+      false,
+    );
+    expect(verifierSkinPerso(avec("light", { "--accent": 12 as unknown as string })).ok).toBe(false);
+    expect(verifierSkinPerso(null).ok).toBe(false);
+    expect(verifierSkinPerso([]).ok).toBe(false);
+  });
+  it("refuse un identifiant invalide, un nom vide et une pastille douteuse", () => {
+    expect(verifierSkinPerso({ ...base(), id: "Mauvais Id" }).ok).toBe(false);
+    expect(verifierSkinPerso({ ...base(), id: "elpis" }).ok).toBe(false);
+    expect(verifierSkinPerso({ ...base(), label: "" }).ok).toBe(false);
+    expect(verifierSkinPerso({ ...base(), swatch: ["red", "#fff", "#000"] }).ok).toBe(false);
+    expect(verifierSkinPerso({ ...base(), swatch: ["#111", "#fff", "#000"] }).ok).toBe(true);
+    expect(verifierSkinPerso({ ...base(), desc: "x".repeat(201) }).ok).toBe(false);
+  });
+});
+
+describe("habillage personnel : requis, alpha, contraste", () => {
+  it("signale les jetons requis manquants, par mode", () => {
+    const m = base();
+    delete (m["tokens"] as { light: Record<string, string> }).light["--surface"];
+    delete (m["tokens"] as { dark: Record<string, string> }).dark["--rail-text"];
+    const e = verifierSkinPerso(m).erreurs.join("\n");
+    expect(e).toContain("clairs requis manquants : --surface");
+    expect(e).toContain("sombres requis manquants : --rail-text");
+  });
+  it("refuse le jeu sombre absent hors darkBase", () => {
+    const m = base();
+    delete (m["tokens"] as Record<string, unknown>)["dark"];
+    expect(verifierSkinPerso(m).ok).toBe(false);
+  });
+  it("refuse l'alpha sur un fond ou un texte du cœur, l'admet sur une bordure", () => {
+    expect(
+      verifierSkinPerso(avec("light", { "--surface": "rgba(255,255,255,0.9)" })).erreurs.join(),
+    ).toContain("transparence");
+    expect(verifierSkinPerso(avec("light", { "--text-900": "#0f172acc" })).ok).toBe(false);
+    expect(verifierSkinPerso(avec("light", { "--border": "rgba(0, 0, 0, 0.1)" })).ok).toBe(true);
+  });
+  it("bloque un texte sous 4,5:1 et un accent sous 3:1", () => {
+    const faible = verifierSkinPerso(avec("light", { "--text-600": "#b0b0b0" }));
+    expect(faible.ok).toBe(false);
+    expect(faible.erreurs.join()).toContain("--text-600 / --surface");
+    const jaune = verifierSkinPerso(avec("light", { "--accent": "#facc15" }));
+    expect(jaune.contrastes.find((c) => c.paire === "--accent / --surface")).toMatchObject({
+      ok: false,
+      seuil: 3,
+    });
+    expect(jaune.ok).toBe(false);
+    expect(faible.css).not.toBe("");
+  });
+  it("le rapport affiche un ratio jamais surestimé", () => {
+    const c = verifierSkinPerso(base()).contrastes.find((x) => x.paire === "--text-900 / --surface");
+    expect(c?.ratio).toBeGreaterThan(15);
+  });
+});
+
+describe("habillage personnel : dérivations", () => {
+  it("dérive la famille accent, le texte sur accent, la rampe et le rail", () => {
+    const d = deriver(CLAIR);
+    expect(d["--accent-fg"]).toBe("#ffffff");
+    expect(d["--accent-ring"]).toBe("#2563eb");
+    expect(d["--accent-strong"]).not.toBe(d["--accent"]);
+    for (const k of [
+      "--accent-surface",
+      "--accent-border",
+      "--surface-2",
+      "--text-500",
+      "--rail-muted",
+      "--rail-bg-2",
+      "--prose-link",
+    ])
+      expect(d[k], k).toMatch(/^#[0-9a-f]{6}$/);
+    expect(d["--rail-hover"]).toMatch(/^rgba\(/);
+  });
+  it("choisit noir sur un accent clair et ne touche pas une valeur posée", () => {
+    expect(deriver({ ...CLAIR, "--accent": "#fde047" })["--accent-fg"]).toBe("#000000");
+    expect(deriver({ ...CLAIR, "--accent-fg": "#123456" })["--accent-fg"]).toBe("#123456");
+  });
+  it("rayon : l'échelle dérivée accompagne --radius", () => {
+    const css = verifierSkinPerso(avec("light", { "--radius": "12px" })).css;
+    expect(css).toContain("--radius-sm: calc(var(--radius) - 4px);");
+    expect(css.match(/--radius: 12px/g)).toHaveLength(1);
+  });
+});
+
+describe("habillage personnel : darkBase et taille", () => {
+  it("un seul jeu sert aux deux modes", () => {
+    const m = { ...base(), darkBase: true, tokens: { light: { ...SOMBRE } } };
+    const { rapport, manifeste } = evaluerSkinPerso(m);
+    expect(rapport.erreurs).toEqual([]);
+    expect(new Set(rapport.contrastes.map((c) => c.mode))).toEqual(new Set(["light"]));
+    expect(manifeste).toMatchObject({ darkBase: true, tokens: { light: SOMBRE, dark: {} } });
+    const [clair, sombre] = rapport.css.split("body.elpis-skin-perso.elpis-app-dark {");
+    expect(clair).toContain("--surface: #252526");
+    expect(sombre).toContain("--surface: #252526");
+  });
+  it("ignore un jeu sombre superflu avec avertissement", () => {
+    const r = verifierSkinPerso({ ...base(), darkBase: true, tokens: { light: SOMBRE, dark: CLAIR } });
+    expect(r.ok).toBe(true);
+    expect(r.avertissements.join()).toContain("ignoré");
+  });
+  it("refuse un manifeste de plus de 16 Ko", () => {
+    const r = verifierSkinPerso({ ...base(), desc: "é".repeat(MAX_PERSO_OCTETS) });
+    expect(r.ok).toBe(false);
+    expect(r.erreurs.join()).toContain("16 Ko");
+  });
+  it("refuse un nom de plus de 40 caractères", () => {
+    expect(verifierSkinPerso({ ...base(), label: "x".repeat(41) }).ok).toBe(false);
+  });
+});
 
 describe("habillage personnel : spécificité contre style.css", () => {
-  const CSS = readSheet(fileURLToPath(new URL("../../../frontend/css/style.css", import.meta.url))).replace(
-    /\/\*[\s\S]*?\*\//g,
-    "",
-  );
+  const CSS = expandedStylesheet(fileURLToPath(new URL("../../../frontend", import.meta.url)))
+    .current()
+    .body.toString("utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
   const spec = (sel: string): [number, number, number] => {
     const classes = (sel.match(/\.[\w-]+|:(?!:)[\w-]+/g) ?? []).length;
     const elems = (sel.replace(/\.[\w-]+|:[\w-]+/g, "").match(/\b[a-z][\w-]*/gi) ?? []).length;

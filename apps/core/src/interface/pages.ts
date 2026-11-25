@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { reprPy } from "@elpis/commun";
 import { buildIdDepuis, configView } from "@elpis/config";
 
-import { servedSources, servedStat } from "./stylesheet";
+import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { empreinteFichier } from "./statiques";
 
 /** Manifeste du build Vite (`npm run build -w @elpis/web`), relatif à `frontend/`. */
@@ -147,7 +147,7 @@ function cleSources(chemins: readonly string[]): string {
     .map((p) => {
       try {
         const st = statSync(p, { bigint: true });
-        return `${p}:${st.mtimeNs}:${st.size}`;
+        return `${p}:${st.mtimeNs}:${st.ctimeNs}:${st.size}`;
       } catch {
         return `${p}:0:-1`;
       }
@@ -212,11 +212,21 @@ export class Pages {
     this.buildId = buildIdDepuis(buildId);
   }
 
-  /** Version d'un fichier de `frontend/` : celle que `/static/` sert en cache immuable ; le BUILD_ID s'il manque. */
+  /** Files the last version of the main stylesheet was built from (the stylesheet alone when it could not be read). */
+  private mainSources: string[] = [MAIN_STYLESHEET];
+
+  /** Version of a `frontend/` file (the one `/static/` serves as immutable); the BUILD_ID, logged, when it cannot be read. */
   empreinte(rel: string): string {
     try {
-      return empreinteFichier(servedStat(this.frontend, rel));
-    } catch {
+      if (rel === MAIN_STYLESHEET) {
+        const sheet = expandedStylesheet(this.frontend).current();
+        this.mainSources = sheet.sources;
+        return sheet.version;
+      }
+      return empreinteFichier(statSync(join(this.frontend, rel)));
+    } catch (e) {
+      if (rel === MAIN_STYLESHEET) this.mainSources = [MAIN_STYLESHEET];
+      process.stderr.write(`[web] no version for ${rel}, using the build id: ${String(e)}\n`);
       return this.buildId;
     }
   }
@@ -236,8 +246,9 @@ export class Pages {
     const texte = contenu
       .replace(STATIQUE, (tout, a: string, chemin: string, rel: string, v: string | undefined, b: string) => {
         if (v === undefined && !rel.startsWith("vendor/")) return tout;
-        lus.push(...servedSources(this.frontend, rel).map((f) => join(this.frontend, f)));
-        return `${a}${chemin}?v=${echapperHtml(this.empreinte(rel))}${b}`;
+        const version = this.empreinte(rel);
+        lus.push(...(rel === MAIN_STYLESHEET ? this.mainSources : [rel]).map((f) => join(this.frontend, f)));
+        return `${a}${chemin}?v=${echapperHtml(version)}${b}`;
       })
       .replace(HABILLAGE, () => `<script>${SCRIPT_HABILLAGE}</script>`);
     if (!/<!--\s*@entree\s/.test(texte)) return texte;

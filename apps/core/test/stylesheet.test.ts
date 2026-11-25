@@ -1,17 +1,33 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/stylesheet.test.ts — `css/style.css` is served as one file, byte for byte as before the split, at its parts' fingerprint and cached as immutable. */
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-import { servedStat } from "../src/interface/stylesheet";
+import type * as CompressionModule_ from "../src/interface/compression";
+
 import { Pages } from "../src/interface/pages";
-import { empreinteFichier, servirStatique } from "../src/interface/statiques";
+import { servirStatique } from "../src/interface/statiques";
+import { ExpandedStylesheet, expandedStylesheet, parseImports } from "../src/interface/stylesheet";
 import { appTest } from "./aides";
+
+type CompressionModule = typeof CompressionModule_;
+const failure = vi.hoisted(() => ({ next: false }));
+vi.mock("../src/interface/compression", async (importOriginal) => {
+  const original = await importOriginal<CompressionModule>();
+  return {
+    ...original,
+    compresser: (...args: Parameters<CompressionModule["compresser"]>) => {
+      if (!failure.next) return original.compresser(...args);
+      failure.next = false;
+      return Promise.reject(new Error("compression failed"));
+    },
+  };
+});
 
 /** SHA-256 of `frontend/css/style.css` before the split into parts. */
 const SHA_BEFORE_SPLIT = "6a425d4cc01171d6beb1392a3b14c85be70010db65ebe3fef728e23a60468f37";
@@ -48,7 +64,7 @@ describe("real main stylesheet", () => {
   });
 
   it("the served body is the former style.css, byte for byte, immutable at its fingerprint", async () => {
-    const v = empreinteFichier(servedStat(REAL, "css/style.css"));
+    const v = expandedStylesheet(REAL).current().version;
     const r = await app.inject({ method: "GET", url: `/static/css/style.css?v=${v}` });
     expect([r.statusCode, r.headers["content-type"], r.headers["cache-control"]]).toEqual([
       200,
@@ -59,7 +75,7 @@ describe("real main stylesheet", () => {
   });
 
   it("brotli: same content; ETag: 304; other version: revalidated", async () => {
-    const v = empreinteFichier(servedStat(REAL, "css/style.css"));
+    const v = expandedStylesheet(REAL).current().version;
     const br = await app.inject({
       method: "GET",
       url: `/static/css/style.css?v=${v}`,
@@ -75,14 +91,28 @@ describe("real main stylesheet", () => {
       headers: { "accept-encoding": "br", "if-none-match": String(br.headers["etag"]) },
     });
     expect(r304.statusCode).toBe(304);
+    for (const header of [`"x", ${String(br.headers["etag"])}`, "*"]) {
+      const listed = await app.inject({
+        method: "GET",
+        url: `/static/css/style.css?v=${v}`,
+        headers: { "accept-encoding": "br", "if-none-match": header },
+      });
+      expect(listed.statusCode, header).toBe(304);
+    }
     const other = await app.inject({ method: "GET", url: "/static/css/style.css?v=0" });
     expect(other.headers["cache-control"]).toBe("no-cache, must-revalidate");
+  });
+
+  it("the version is the hash of the expanded bytes", () => {
+    const { version, body } = expandedStylesheet(REAL).current();
+    expect(createHash("sha256").update(body).digest("hex")).toBe(SHA_BEFORE_SPLIT);
+    expect(version).toBe(SHA_BEFORE_SPLIT.slice(0, 10));
   });
 
   it("the page links style.css at the parts' version, the one served as immutable", () => {
     const html = new Pages(REAL, "B1").rendre("index.html");
     const v = /static\/css\/style\.css\?v=([^"]+)"/.exec(html)?.[1];
-    expect(v).toBe(empreinteFichier(servedStat(REAL, "css/style.css")));
+    expect(v).toBe(expandedStylesheet(REAL).current().version);
   });
 });
 
@@ -102,14 +132,14 @@ describe("editing a part", () => {
   });
 
   it("the old URL is no longer immutable and the new content goes with the new fingerprint", async () => {
-    const v1 = empreinteFichier(servedStat(root, "css/style.css"));
+    const v1 = expandedStylesheet(root).current().version;
     const before = await app.inject({ method: "GET", url: `/static/css/style.css?v=${v1}` });
     expect([before.body, before.headers["cache-control"]]).toEqual([
       ".a{color:red}\n.b{color:blue}\n",
       IMMUTABLE,
     ]);
     writeFileSync(join(root, "css/b.css"), ".b{color:green;margin:0}\n");
-    const v2 = empreinteFichier(servedStat(root, "css/style.css"));
+    const v2 = expandedStylesheet(root).current().version;
     expect(v2).not.toBe(v1);
     const stale = await app.inject({ method: "GET", url: `/static/css/style.css?v=${v1}` });
     expect(stale.headers["cache-control"]).toBe("no-cache, must-revalidate");
@@ -118,5 +148,87 @@ describe("editing a part", () => {
       ".a{color:red}\n.b{color:green;margin:0}\n",
       IMMUTABLE,
     ]);
+  });
+
+  it("a same-size edit with an older mtime still changes the version", async () => {
+    const v1 = expandedStylesheet(root).current().version;
+    writeFileSync(join(root, "css/b.css"), ".b{color:green;margin:0}\n");
+    const same = ".b{color:red  ;margin:0}\n";
+    expect(same.length).toBe(".b{color:green;margin:0}\n".length);
+    writeFileSync(join(root, "css/b.css"), same);
+    utimesSync(join(root, "css/b.css"), 1000, 1000);
+    const v2 = expandedStylesheet(root).current().version;
+    expect(v2).not.toBe(v1);
+    const stale = await app.inject({ method: "GET", url: `/static/css/style.css?v=${v1}` });
+    expect(stale.headers["cache-control"]).toBe("no-cache, must-revalidate");
+    const fresh = await app.inject({ method: "GET", url: `/static/css/style.css?v=${v2}` });
+    expect([fresh.body, fresh.headers["cache-control"]]).toEqual([`.a{color:red}\n${same}`, IMMUTABLE]);
+  });
+});
+
+describe("malformed import list", () => {
+  it.each([
+    ["CRLF", '@import "a.css";\r\n'],
+    ["url()", '@import url("a.css");\n'],
+    ["layer()", '@import "a.css" layer(x);\n'],
+    ["a rule", '@import "a.css";\nbody{color:red}\n'],
+    ["a path", '@import "../a.css";\n'],
+    ["no import", "/* nothing */\n"],
+  ])("%s throws", (_name, text) => {
+    expect(() => parseImports(text)).toThrow(/style\.css/);
+  });
+
+  it("accepts comments, blank lines and valid imports", () => {
+    expect(parseImports('/* x */\n\n@import "a.css";\n@import "b-c.css";\n')).toEqual([
+      "css/a.css",
+      "css/b-c.css",
+    ]);
+  });
+
+  it("the route answers 500 instead of serving a raw or partial list", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "elpis-stylesheet-bad-"));
+    mkdirSync(join(dir, "css"));
+    writeFileSync(join(dir, "css/style.css"), 'body{color:red}\n@import "a.css";\n');
+    writeFileSync(join(dir, "css/a.css"), ".a{}\n");
+    const bad = await appFor(dir);
+    try {
+      expect((await bad.inject({ method: "GET", url: "/static/css/style.css" })).statusCode).toBe(500);
+    } finally {
+      await bad.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("a part that leaves frontend/ through a link is refused", () => {
+    const dir = mkdtempSync(join(tmpdir(), "elpis-stylesheet-link-"));
+    const outside = mkdtempSync(join(tmpdir(), "elpis-stylesheet-out-"));
+    try {
+      mkdirSync(join(dir, "css"));
+      writeFileSync(join(outside, "a.css"), ".a{}\n");
+      symlinkSync(join(outside, "a.css"), join(dir, "css/a.css"));
+      writeFileSync(join(dir, "css/style.css"), '@import "a.css";\n');
+      expect(() => new ExpandedStylesheet(dir).current()).toThrow(/outside frontend/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("compressed variants", () => {
+  it("a failed compression is not kept: the next request compresses again", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "elpis-stylesheet-variant-"));
+    try {
+      mkdirSync(join(dir, "css"));
+      writeFileSync(join(dir, "css/style.css"), '@import "a.css";\n');
+      writeFileSync(join(dir, "css/a.css"), ".a{color:red}\n");
+      const sheet = new ExpandedStylesheet(dir);
+      const snap = sheet.current();
+      failure.next = true;
+      await expect(sheet.variant(snap, "br")).rejects.toThrow("compression failed");
+      expect((await sheet.variant(snap, "br")).length).toBeGreaterThan(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

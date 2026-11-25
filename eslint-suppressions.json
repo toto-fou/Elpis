@@ -464,7 +464,7 @@
   },
   "apps/core/src/interface/pages.ts": {
     "elpis/no-silent-failure": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/interface/statiques.ts": {

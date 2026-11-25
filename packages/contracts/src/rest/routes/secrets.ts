@@ -26,13 +26,4 @@ export const routes: readonly ContratRoute[] = [
     secrets.schemaReponseSecretsChat,
     secrets.schemaCorpsSecretsChat,
   ),
-  c("admin-secrets", "GET", "/api/admin/secrets", secrets.schemaReponseSecrets),
-  c(
-    "admin-secrets",
-    "POST",
-    "/api/admin/secrets/:secret_id/rotate",
-    secrets.schemaReponseSecret,
-    secrets.schemaCorpsRotationSecret,
-  ),
-  c("admin-secrets", "DELETE", "/api/admin/secrets/:secret_id", schemaOk),
 ];

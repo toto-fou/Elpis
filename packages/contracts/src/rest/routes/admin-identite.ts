@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/rest/routes/admin-identite.ts — REST route contracts of the admin-identite domain. */
 import * as adminIdentite from "../admin-identite";
+import * as adminIdentiteOidc from "../admin-identite-oidc";
 import { schemaOk } from "../commun";
 import { c } from "../contrat";
 import type { ContratRoute } from "../contrat";
@@ -44,5 +45,18 @@ export const routes: readonly ContratRoute[] = [
     "/api/admin/auth/providers/test",
     adminIdentite.schemaReponseEssaiFournisseur,
     adminIdentite.schemaCorpsEssaiFournisseur,
+  ),
+  c(
+    "admin-identite",
+    "POST",
+    "/api/admin/auth/providers/:id/trial",
+    adminIdentiteOidc.schemaReponseLancementEssai,
+    adminIdentiteOidc.schemaCorpsLancementEssai,
+  ),
+  c(
+    "admin-identite",
+    "GET",
+    "/api/admin/auth/providers/:id/trial",
+    adminIdentiteOidc.schemaReponseDernierEssai,
   ),
 ];

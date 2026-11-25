@@ -5,7 +5,7 @@ export type { ContratRoute, Methode } from "./contrat";
 import type { ContratRoute } from "./contrat";
 
 import { routes as usage } from "./routes/usage";
-import { routes as bacInstantanes } from "./routes/bac-instantanes";
+import { routes as apercuBac } from "./routes/apercu-bac";
 import { routes as rag } from "./routes/rag";
 import { routes as git } from "./routes/git";
 import { routes as jetons } from "./routes/jetons";
@@ -22,6 +22,7 @@ import { routes as prompts } from "./routes/prompts";
 import { routes as memoire } from "./routes/memoire";
 import { routes as skills } from "./routes/skills";
 import { routes as secrets } from "./routes/secrets";
+import { routes as adminSecrets } from "./routes/admin-secrets";
 import { routes as mcp } from "./routes/mcp";
 import { routes as llm } from "./routes/llm";
 import { routes as adminConfig } from "./routes/admin-config";
@@ -31,7 +32,6 @@ import { routes as adminSecurite } from "./routes/admin-securite";
 import { routes as adminAudit } from "./routes/admin-audit";
 import { routes as adminIdentite } from "./routes/admin-identite";
 import { routes as adminRattachement } from "./routes/admin-rattachement";
-import { routes as adminIdentiteOidc } from "./routes/admin-identite-oidc";
 import { routes as adminRuns } from "./routes/admin-runs";
 import { routes as adminCycle } from "./routes/admin-cycle";
 import { routes as adminSkins } from "./routes/admin-skins";
@@ -44,6 +44,7 @@ import { routes as adminAgents } from "./routes/admin-agents";
 import { routes as adminSauvegarde } from "./routes/admin-sauvegarde";
 import { routes as ax } from "./routes/ax";
 import { routes as outils } from "./routes/outils";
+import { routes as webhooks } from "./routes/webhooks";
 import { routes as bureau } from "./routes/bureau";
 import { routes as routines } from "./routes/routines";
 import { routes as images } from "./routes/images";
@@ -53,7 +54,7 @@ import { routes as ragAdmin } from "./routes/rag-admin";
 /** Domain lists in assembly order: `contratDe` keeps a fixed path ahead of a parameterised one, ties go to the first listed. */
 export const CONTRATS_REST: readonly ContratRoute[] = [
   usage,
-  bacInstantanes,
+  apercuBac,
   rag,
   git,
   jetons,
@@ -70,6 +71,7 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   memoire,
   skills,
   secrets,
+  adminSecrets,
   mcp,
   llm,
   adminConfig,
@@ -79,7 +81,6 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   adminAudit,
   adminIdentite,
   adminRattachement,
-  adminIdentiteOidc,
   adminRuns,
   adminCycle,
   adminSkins,
@@ -92,6 +93,7 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   adminSauvegarde,
   ax,
   outils,
+  webhooks,
   bureau,
   routines,
   images,

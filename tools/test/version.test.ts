@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { assembleChangelog, availableFragments, fragmentProblems } from "../version.mts";
+import { assembleChangelog, availableFragments, fragmentProblems, internalProblems } from "../version.mts";
 
 describe("assembleChangelog", () => {
   it("creates the headings in type order", () => {
@@ -82,5 +82,41 @@ describe("fragments", () => {
     const { files, byType } = availableFragments(dir);
     expect(byType).toEqual({ added: ["- c"], fixed: ["- a", "- b"] });
     expect(files).toHaveLength(3);
+  });
+});
+
+describe("internalProblems", () => {
+  const pkg = (o: Record<string, unknown>): string =>
+    JSON.stringify({ private: true, version: "0.0.0", ...o });
+  const ok = {
+    "packages/a/package.json": pkg({ name: "@elpis/a" }),
+    "apps/b/package.json": pkg({ name: "@elpis/b", dependencies: { "@elpis/a": "*" } }),
+    "frontend/package.json": pkg({ name: "@elpis/web" }),
+    "package-lock.json": JSON.stringify({ packages: { "node_modules/@elpis/a": { link: true } } }),
+  };
+
+  it("accepts a consistent workspace", () => {
+    expect(internalProblems(racine(ok))).toEqual([]);
+  });
+
+  it.each([
+    ["a version", { "packages/a/package.json": pkg({ name: "@elpis/a", version: "0.2.0" }) }],
+    ["a public package", { "packages/a/package.json": pkg({ name: "@elpis/a", private: false }) }],
+    [
+      "a pinned spec",
+      { "apps/b/package.json": pkg({ name: "@elpis/b", dependencies: { "@elpis/a": "0.0.0" } }) },
+    ],
+    [
+      "an unknown workspace",
+      { "apps/b/package.json": pkg({ name: "@elpis/b", devDependencies: { "@elpis/zz": "*" } }) },
+    ],
+    [
+      "a registry lock entry",
+      {
+        "package-lock.json": JSON.stringify({ packages: { "node_modules/@elpis/a": { version: "1.0.0" } } }),
+      },
+    ],
+  ])("flags %s", (_, change) => {
+    expect(internalProblems(racine({ ...ok, ...change }))).toHaveLength(1);
   });
 });

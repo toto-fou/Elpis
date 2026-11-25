@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/cycle.ts — tâches de démarrage et d'arrêt d'un process (core et hôte d'outils) : ordre, arrière-plan, arrêt gracieux borné. */
+/** packages/http/src/cycle.ts — startup and shutdown tasks of a process (core and tool host): order, background tasks, bounded graceful stop. */
 import type { Journal } from "./journal";
 
 type Action = () => unknown;
@@ -17,14 +17,14 @@ export class CycleDeVie<M extends string = never> {
   protected readonly enCours = new Set<Promise<unknown>>();
   private readonly controleurArret = new AbortController();
   private readonly journal: Journal;
-  private readonly delaiActionDefautMs: number;
+  private readonly defaultActionTimeoutMs: number;
 
-  constructor(journal: Journal, delaiActionDefautMs = 5_000) {
+  constructor(journal: Journal, defaultActionTimeoutMs = 5_000) {
     this.journal = journal;
-    this.delaiActionDefautMs = delaiActionDefautMs;
+    this.defaultActionTimeoutMs = defaultActionTimeoutMs;
   }
 
-  /** Levé au début de l'arrêt : les flux longs (SSE) et les boucles de fond s'arrêtent. */
+  /** Aborted when the stop begins: long streams (SSE) and background loops end. */
   get signalArret(): AbortSignal {
     return this.controleurArret.signal;
   }
@@ -53,7 +53,7 @@ export class CycleDeVie<M extends string = never> {
     void suivie.finally(() => this.enCours.delete(suivie));
   }
 
-  /** Un échec est journalisé sans empêcher le démarrage ; une tâche d'arrière-plan ne retarde pas l'écoute. */
+  /** A failure is logged without blocking startup; a background task does not delay listening. */
   async demarrer(mode?: M): Promise<void> {
     for (const d of this.demarrages) {
       if (d.modes && (mode === undefined || !d.modes.includes(mode))) continue;
@@ -73,8 +73,11 @@ export class CycleDeVie<M extends string = never> {
     if (!this.controleurArret.signal.aborted) this.controleurArret.abort(new Error("arrêt du process"));
   }
 
-  /** Tâches de fond d'abord (elles voient `signalArret`), puis les actions d'arrêt, chacune bornée. */
-  async executerArrets(delaiTachesFondMs = 5_000, delaiActionMs = this.delaiActionDefautMs): Promise<void> {
+  /** Background tasks first (they see `signalArret`), then the stop actions, each bounded. */
+  async executerArrets(
+    delaiTachesFondMs = 5_000,
+    delaiActionMs = this.defaultActionTimeoutMs,
+  ): Promise<void> {
     this.annoncerArret();
     if (this.enCours.size > 0) await borner(Promise.allSettled([...this.enCours]), delaiTachesFondMs);
     for (const a of this.arrets) {
@@ -88,7 +91,7 @@ export class CycleDeVie<M extends string = never> {
   }
 }
 
-/** Vrai si la promesse se règle avant le délai ; ses erreurs remontent. */
+/** True if the promise settles before the delay; its errors propagate. */
 async function borner(promesse: Promise<unknown>, delaiMs: number): Promise<boolean> {
   let minuterie: NodeJS.Timeout | undefined;
   const delai = new Promise<false>((fin) => {

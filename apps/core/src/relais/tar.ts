@@ -3,11 +3,11 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import { BLOC_TAR, bourrageTar, recordPax, signerEnteteTar, terminerArchiveTar } from "@elpis/commun";
+import { TAR_BLOCK_SIZE, tarPadding, paxRecord, signTarHeader, finishTarArchive } from "@elpis/commun";
 
 import { estAscii } from "./chemins";
 
-const BLOC = BLOC_TAR;
+const BLOC = TAR_BLOCK_SIZE;
 
 function octal(tampon: Buffer, position: number, largeur: number, valeur: number): void {
   const texte = Math.trunc(valeur).toString(8);
@@ -27,7 +27,7 @@ function entete(nom: Buffer, taille: number, mode: number, mtime: number, type: 
   b.write(type, 156, 1, "latin1");
   b.write("ustar\0", 257, 6, "latin1");
   b.write("00", 263, 2, "latin1");
-  signerEnteteTar(b);
+  signTarHeader(b);
   return b;
 }
 
@@ -35,14 +35,14 @@ function membre(nom: string, contenu: Buffer, mode: number, mtime: number): Buff
   const octets = Buffer.from(nom, "utf8");
   const parties: Buffer[] = [];
   if (octets.length > 100 || !estAscii(nom)) {
-    const pax = recordPax("path", octets);
+    const pax = paxRecord("path", octets);
     parties.push(
       entete(Buffer.from("././@PaxHeader"), pax.length, 0o644, mtime, "x"),
       pax,
-      bourrageTar(pax.length),
+      tarPadding(pax.length),
     );
   }
-  parties.push(entete(octets, contenu.length, mode, mtime, "0"), contenu, bourrageTar(contenu.length));
+  parties.push(entete(octets, contenu.length, mode, mtime, "0"), contenu, tarPadding(contenu.length));
   return parties;
 }
 
@@ -67,5 +67,5 @@ export function archiverDossier(racine: string): Buffer {
     const etat = lstatSync(chemin);
     parties.push(...membre(relatif, readFileSync(chemin), etat.mode & 0o7777, etat.mtimeMs / 1000));
   }
-  return terminerArchiveTar(parties);
+  return finishTarArchive(parties);
 }

@@ -5,19 +5,19 @@ import { lstat, open, readdir, readlink, stat } from "node:fs/promises";
 
 import {
   arrondiEntierPy,
-  BLOC_TAR,
-  bourrageTar,
+  TAR_BLOCK_SIZE,
+  tarPadding,
   comparePointsDeCode,
   messageErreurPy,
-  recordPax,
+  paxRecord,
   reprFlottant,
-  signerEnteteTar,
+  signTarHeader,
   stMtimePy,
-  terminerArchiveTar,
+  finishTarArchive,
 } from "@elpis/commun";
 import { pyJoin, rglob } from "@elpis/skills";
 
-const BLOC = BLOC_TAR;
+const BLOC = TAR_BLOCK_SIZE;
 /** Plus grand entier d'un champ numérique ustar de 8 octets (`8**7 - 1`) ; au-delà, 0 et un enregistrement pax. */
 const MAX8 = 0o7777777n;
 /** Erreurs que `Path.is_file()` de Python 3.13 rend en « faux » ; les autres lèvent. */
@@ -78,7 +78,7 @@ function entete(e: Entete): Buffer {
   b.write("00", 263, 2, "latin1");
   octal(b, 329, 8, e.majeur);
   octal(b, 337, 8, e.mineur);
-  signerEnteteTar(b);
+  signTarHeader(b);
   return b;
 }
 
@@ -93,11 +93,11 @@ function membre(
   contenu: Buffer | null,
 ): Buffer[] {
   const records: Buffer[] = [];
-  if (!estAscii(nom) || nom.length > 100) records.push(recordPax("path", Buffer.from(nom, "utf8")));
-  if (!estAscii(lien) || lien.length > 100) records.push(recordPax("linkpath", Buffer.from(lien, "utf8")));
-  if (e.uid > MAX8) records.push(recordPax("uid", Buffer.from(String(e.uid))));
-  if (e.gid > MAX8) records.push(recordPax("gid", Buffer.from(String(e.gid))));
-  records.push(recordPax("mtime", Buffer.from(reprFlottant(e.mtime))));
+  if (!estAscii(nom) || nom.length > 100) records.push(paxRecord("path", Buffer.from(nom, "utf8")));
+  if (!estAscii(lien) || lien.length > 100) records.push(paxRecord("linkpath", Buffer.from(lien, "utf8")));
+  if (e.uid > MAX8) records.push(paxRecord("uid", Buffer.from(String(e.uid))));
+  if (e.gid > MAX8) records.push(paxRecord("gid", Buffer.from(String(e.gid))));
+  records.push(paxRecord("mtime", Buffer.from(reprFlottant(e.mtime))));
   const parties: Buffer[] = [];
   if (records.length > 0) {
     const pax = Buffer.concat(records);
@@ -115,11 +115,11 @@ function membre(
         mineur: 0,
       }),
       pax,
-      bourrageTar(pax.length),
+      tarPadding(pax.length),
     );
   }
   parties.push(entete({ ...e, nom: Buffer.from(nom, "utf8"), lien: Buffer.from(lien, "utf8") }));
-  if (contenu !== null) parties.push(contenu, bourrageTar(contenu.length));
+  if (contenu !== null) parties.push(contenu, tarPadding(contenu.length));
   return parties;
 }
 
@@ -190,5 +190,5 @@ export async function archiverDossier(dossier: string): Promise<Buffer> {
     const p = (e as { path?: unknown } | null)?.path;
     throw new ErreurArchive(messageErreurPy(e, typeof p === "string" ? p : dossier), { cause: e });
   }
-  return terminerArchiveTar(parties);
+  return finishTarArchive(parties);
 }

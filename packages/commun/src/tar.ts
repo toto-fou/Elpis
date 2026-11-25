@@ -1,35 +1,31 @@
 // SPDX-License-Identifier: MIT
-/** packages/commun/src/tar.ts — briques communes des écrivains tar (ustar et pax) : bloc, bourrage, record pax, somme de contrôle, fin d'archive. */
+/** packages/commun/src/tar.ts — shared pieces of the tar writers (ustar and pax): block size, padding, pax record, checksum, end of archive. */
 
-export const BLOC_TAR = 512;
-const ENREGISTREMENT = 20 * BLOC_TAR;
+export const TAR_BLOCK_SIZE = 512;
+const RECORD_SIZE = 20 * TAR_BLOCK_SIZE;
 
-/** Octets de bourrage qui complètent un contenu à un multiple de bloc. */
-export function bourrageTar(taille: number): Buffer {
-  return Buffer.alloc((BLOC_TAR - (taille % BLOC_TAR)) % BLOC_TAR);
+/** Zero bytes that complete a content to a whole number of blocks. */
+export function tarPadding(size: number): Buffer {
+  return Buffer.alloc((TAR_BLOCK_SIZE - (size % TAR_BLOCK_SIZE)) % TAR_BLOCK_SIZE);
 }
 
-/** Enregistrement pax `<longueur> clé=valeur\n`, la longueur se comptant elle-même. */
-export function recordPax(cle: string, valeur: Buffer): Buffer {
-  const corps = Buffer.concat([Buffer.from(` ${cle}=`, "utf8"), valeur, Buffer.from("\n")]);
-  let longueur = corps.length + 1;
-  while (String(longueur).length + corps.length !== longueur)
-    longueur = String(longueur).length + corps.length;
-  return Buffer.concat([Buffer.from(String(longueur)), corps]);
+/** Pax record `<length> key=value\n`, the length counting itself. */
+export function paxRecord(key: string, value: Buffer): Buffer {
+  const body = Buffer.concat([Buffer.from(` ${key}=`, "utf8"), value, Buffer.from("\n")]);
+  let length = body.length + 1;
+  while (String(length).length + body.length !== length) length = String(length).length + body.length;
+  return Buffer.concat([Buffer.from(String(length)), body]);
 }
 
-/** Écrit la somme de contrôle d'un en-tête ustar dont le champ est déjà rempli d'espaces. */
-export function signerEnteteTar(b: Buffer): void {
-  let somme = 0;
-  for (const octet of b) somme += octet;
-  b.write(somme.toString(8).padStart(6, "0") + "\0 ", 148, 8, "latin1");
+/** Writes the checksum of a ustar header whose checksum field is already filled with spaces. */
+export function signTarHeader(b: Buffer): void {
+  let sum = 0;
+  for (const byte of b) sum += byte;
+  b.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, 8, "latin1");
 }
 
-/** Deux blocs vides, puis bourrage à l'enregistrement de 10 Kio comme `tarfile`. */
-export function terminerArchiveTar(parties: Buffer[]): Buffer {
-  const archive = Buffer.concat([...parties, Buffer.alloc(2 * BLOC_TAR)]);
-  return Buffer.concat([
-    archive,
-    Buffer.alloc((ENREGISTREMENT - (archive.length % ENREGISTREMENT)) % ENREGISTREMENT),
-  ]);
+/** Two empty blocks, then padding to the 10 KiB record like `tarfile`. */
+export function finishTarArchive(parts: Buffer[]): Buffer {
+  const archive = Buffer.concat([...parts, Buffer.alloc(2 * TAR_BLOCK_SIZE)]);
+  return Buffer.concat([archive, Buffer.alloc((RECORD_SIZE - (archive.length % RECORD_SIZE)) % RECORD_SIZE)]);
 }

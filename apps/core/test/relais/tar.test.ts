@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/relais/tar.test.ts — octets exacts de l'archive tar du miroir des skills (ustar, nom long et accentué en pax, bourrage à 10 Kio). */
+/** apps/core/test/relais/tar.test.ts — exact bytes of the skills mirror tar archive (ustar, long and accented names in pax, 10 KiB padding). */
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,26 +9,26 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { archiverDossier } from "../../src/relais/tar";
 
-const racine = mkdtempSync(join(tmpdir(), "tar-relais-"));
-afterAll(() => rmSync(racine, { recursive: true, force: true }));
+const root = mkdtempSync(join(tmpdir(), "tar-relais-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-function ecrire(relatif: string, contenu: string): void {
-  const chemin = join(racine, relatif);
-  mkdirSync(join(chemin, ".."), { recursive: true });
-  writeFileSync(chemin, contenu, { mode: 0o644 });
-  chmodSync(chemin, 0o644);
-  utimesSync(chemin, 1_700_000_000, 1_700_000_000);
+function write(relative: string, content: string): void {
+  const path = join(root, relative);
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, content, { mode: 0o644 });
+  chmodSync(path, 0o644);
+  utimesSync(path, 1_700_000_000, 1_700_000_000);
 }
 
-describe("archiverDossier du relais", () => {
-  it("octets stables : tri, pax pour nom long ou accentué, __pycache__ exclu, fin d'archive bourrée", () => {
-    ecrire("SKILL.md", "# skill\n");
-    ecrire("sous/b.txt", "b".repeat(700));
-    ecrire("sous/a.txt", "a");
-    ecrire("__pycache__/x.pyc", "x");
-    ecrire("é.txt", "accent");
-    ecrire(`${"long/".repeat(25)}fin.txt`, "long");
-    const archive = archiverDossier(racine);
+describe("relay archiverDossier", () => {
+  it("stable bytes: sorting, pax for long or accented names, __pycache__ excluded, padded end of archive", () => {
+    write("SKILL.md", "# skill\n");
+    write("sous/b.txt", "b".repeat(700));
+    write("sous/a.txt", "a");
+    write("__pycache__/x.pyc", "x");
+    write("é.txt", "accent");
+    write(`${"long/".repeat(25)}fin.txt`, "long");
+    const archive = archiverDossier(root);
     expect(archive.length % 10240).toBe(0);
     expect(archive.subarray(257, 262).toString("latin1")).toBe("ustar");
     expect(createHash("sha256").update(archive).digest("hex")).toBe(

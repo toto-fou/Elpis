@@ -162,7 +162,7 @@ export {
 export type { Correspondance, MotifPy, ReCompile } from "./regex-py";
 export { blocsCorrespondants, getCloseMatches, opcodes, opcodesGroupes, ratio, unifiedDiff } from "./difflib";
 export type { Bloc, Opcode } from "./difflib";
-export { BLOC_TAR, bourrageTar, recordPax, signerEnteteTar, terminerArchiveTar } from "./tar";
+export { TAR_BLOCK_SIZE, tarPadding, paxRecord, signTarHeader, finishTarArchive } from "./tar";
 export {
   ArchiveZip,
   dateHeureLocale,

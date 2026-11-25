@@ -142,16 +142,16 @@ describe("vecteurs Python", () => {
     expect(delai).toBeLessThanOrEqual(30);
   });
 
-  it("Retry-After en date HTTP : IMF-fixdate, RFC 850 et asctime, borné ; illisible = null", () => {
-    const delai = (brut: string, epoch: number) =>
-      m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": brut }), () => epoch);
-    expect(delai("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 10)).toBe(10);
-    expect(delai("Sunday, 06-Nov-94 08:49:37 GMT", 784111777 - 7)).toBe(7);
-    expect(delai("Sun Nov  6 08:49:37 1994", Date.parse("Sun Nov  6 08:49:37 1994") / 1000 - 3)).toBe(3); // no zone: local time
-    expect(delai("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 500)).toBe(60);
-    expect(delai("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 + 500)).toBe(0);
-    expect(delai("n'importe quoi", 0)).toBeNull();
-    expect(delai("", 0)).toBeNull();
+  it("Retry-After as an HTTP date: IMF-fixdate, RFC 850 and asctime, capped; unreadable = null", () => {
+    const delay = (raw: string, epoch: number) =>
+      m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": raw }), () => epoch);
+    expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 10)).toBe(10);
+    expect(delay("Sunday, 06-Nov-94 08:49:37 GMT", 784111777 - 7)).toBe(7);
+    expect(delay("Sun Nov  6 08:49:37 1994", Date.parse("Sun Nov  6 08:49:37 1994") / 1000 - 3)).toBe(3); // no zone: local time
+    expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 500)).toBe(60);
+    expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 + 500)).toBe(0);
+    expect(delay("not a date", 0)).toBeNull();
+    expect(delay("", 0)).toBeNull();
   });
 
   it("backoff à gigue complète : plafond min(cap, base·2^tentative)", () => {

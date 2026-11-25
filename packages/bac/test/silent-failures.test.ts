@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/test/silent-failures.test.ts — failures that used to vanish are traced and keep their fail-closed result. */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -11,10 +11,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { warnUnlessAbsent } from "../src/absence";
 import { entreePermise, lireEntree } from "../src/durcissement";
+import { verifierMontages } from "../src/options-run";
 import { domainesEpingles } from "../src/profils";
 import { profilReseauEffectif } from "../src/registre";
 import { seuilsDisque, DEFAUTS_DISQUE } from "../src/seuils-disque";
-import { supprimerDossierBac } from "../src/suppression";
+import { mettreBacDeCote, supprimerDossierBac } from "../src/suppression";
 import { lireMarqueur } from "../src/travail";
 
 let tmp = "";
@@ -46,10 +47,14 @@ describe("warnUnlessAbsent", () => {
 });
 
 describe("hardening inspection", () => {
-  it("an unreadable inspection is traced without its content and never counts as hardened", () => {
+  it("an unreadable inspection is traced at debug without its content and never counts as hardened", () => {
+    const debug: string[] = [];
+    brancherJournal((d) => ({ ...journalStderr(d), debug: (...a: unknown[]) => debug.push(a.join(" ")) }));
     expect(lireEntree("secret-looking\nnot json\n{")).toBeNull();
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).not.toContain("secret-looking");
+    expect(lireEntree("one line")).toBeNull();
+    expect(lireEntree("1\n2\n3")).toBeNull();
+    expect(debug).toHaveLength(3);
+    expect(debug.join("\n")).not.toContain("secret-looking");
     expect(entreePermise("secret-looking\nnot json\n{", "10001:10001")).toBe(false);
   });
 });
@@ -67,8 +72,12 @@ describe("disk thresholds", () => {
   it("an unreadable config falls back to the defaults and says so", () => {
     const restore = surchargerConfig({ CONFIG_JSON_PATH: path.join(tmp, "config.json") });
     try {
-      writeFileSync(path.join(tmp, "config.json"), "{not json");
+      writeFileSync(
+        path.join(tmp, "config.json"),
+        JSON.stringify({ executors: { disk: { warn_pct: "abc" } } }),
+      );
       expect(seuilsDisque()).toEqual(DEFAUTS_DISQUE);
+      expect(warnings.some((w) => w.includes("warn_pct"))).toBe(true);
     } finally {
       restore();
     }
@@ -86,14 +95,64 @@ describe("marker reading", () => {
 });
 
 describe("supprimerDossierBac", () => {
-  it("a missing folder is [false, null]; a folder that cannot be inspected reports its error", async () => {
+  it("a missing folder, or a path under a file, is [false, null]", async () => {
     expect(await supprimerDossierBac(path.join(tmp, "absent"))).toEqual([false, null]);
     writeFileSync(path.join(tmp, "file"), "x");
-    const [done, error] = await supprimerDossierBac(path.join(tmp, "file", "child"));
-    expect(done).toBe(false);
-    expect(error).toEqual(expect.any(String));
+    expect(await supprimerDossierBac(path.join(tmp, "file", "child"))).toEqual([false, null]);
     mkdirSync(path.join(tmp, "ok"));
     expect(await supprimerDossierBac(path.join(tmp, "ok"))).toEqual([true, null]);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "a failure gives a generic message; the detail stays in the server log",
+    async () => {
+      const dossier = path.join(tmp, "bac");
+      mkdirSync(path.join(dossier, "work"), { recursive: true });
+      chmodSync(path.join(dossier, "work"), 0o000);
+      try {
+        const [done, error] = await supprimerDossierBac(dossier);
+        expect(done).toBe(false);
+        expect(error).toContain("administrateur");
+        expect(error).not.toContain(tmp);
+        expect(warnings.some((w) => w.includes("[admin]") && w.includes(tmp))).toBe(true);
+      } finally {
+        chmodSync(path.join(dossier, "work"), 0o700);
+      }
+    },
+  );
+});
+
+describe("mettreBacDeCote", () => {
+  it.skipIf(process.getuid?.() === 0)(
+    "a failed second rename puts the first back and rethrows the original error",
+    async () => {
+      mkdirSync(path.join(tmp, "alice"));
+      mkdirSync(path.join(tmp, "_snapshots", "alice"), { recursive: true });
+      chmodSync(path.join(tmp, "_snapshots"), 0o500);
+      try {
+        await expect(mettreBacDeCote(tmp, "alice", 7, 1000)).rejects.toMatchObject({ code: "EACCES" });
+        expect(existsSync(path.join(tmp, "alice"))).toBe(true);
+      } finally {
+        chmodSync(path.join(tmp, "_snapshots"), 0o700);
+      }
+    },
+  );
+});
+
+describe.skipIf(process.getuid?.() === 0)("mount source verification", () => {
+  it("an unreadable source is refused with the usual reason and the failure is logged", async () => {
+    mkdirSync(path.join(tmp, "locked", "src"), { recursive: true });
+    chmodSync(path.join(tmp, "locked"), 0o000);
+    try {
+      const r = await verifierMontages([
+        `--mount=type=bind,source=${path.join(tmp, "locked", "src")},target=/mnt/x,readonly`,
+      ]);
+      expect(r.args).toEqual([]);
+      expect(r.refus).toHaveLength(1);
+      expect(warnings.some((w) => w.includes("mount source refused"))).toBe(true);
+    } finally {
+      chmodSync(path.join(tmp, "locked"), 0o700);
+    }
   });
 });
 

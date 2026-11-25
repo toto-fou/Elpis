@@ -14,19 +14,29 @@ DIST_WEB="$ROOT/frontend/dist"
 DIST_NAV="$ROOT/browser-service/dist"
 NETTOYER=()
 NPM_CHEMIN=""
-trap 'rm -rf "${NETTOYER[@]}"' EXIT
+# node_modules swap in progress: ANCIEN_DEPUIS (set aside) goes back to ANCIEN_VERS if the swap is interrupted or fails.
+ANCIEN_DEPUIS=""; ANCIEN_VERS=""
+nettoyer() {
+    if [ -n "$ANCIEN_DEPUIS" ] && [ ! -e "$ANCIEN_VERS" ] && [ ! -L "$ANCIEN_VERS" ] && { [ -e "$ANCIEN_DEPUIS" ] || [ -L "$ANCIEN_DEPUIS" ]; }; then mv -T -- "$ANCIEN_DEPUIS" "$ANCIEN_VERS"; fi
+    rm -rf "${NETTOYER[@]}"
+}
+trap nettoyer EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 info() { printf '\033[1;34m[ node  ]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[  ok   ]\033[0m %s\n' "$*"; }
+avert() { printf '\033[1;33m[ avert ]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { die "usage : deploy/node/installer.sh node|core|hote|bundles|web|navigateur [--offline DOSSIER] | npm DOSSIER"; }
+usage() { die "usage : deploy/node/installer.sh node|core|hote|bundles|web|navigateur|navigateur-modules|navigateur-shell [--offline DOSSIER] [--avec-shell] | npm DOSSIER"; }
 
 ACTION="${1:-}"; shift || true
-OFFLINE=""; DOSSIER_NPM=""
+OFFLINE=""; DOSSIER_NPM=""; AVEC_SHELL=0
 if [ "$ACTION" = npm ]; then DOSSIER_NPM="${1:-}"; [ -n "$DOSSIER_NPM" ] || usage; shift; fi
 while [ $# -gt 0 ]; do
     case "$1" in
         --offline) OFFLINE="${2:-}"; [ -n "$OFFLINE" ] || usage; shift ;;
+        --avec-shell) AVEC_SHELL=1 ;;
         *) usage ;;
     esac
     shift
@@ -225,6 +235,50 @@ installer_navigateur() {
     installer_bundle "Service navigateur" "$DIST_NAV" browser/dist bundle_navigateur_sain build:browser "au service navigateur en TypeScript"
 }
 
+# Browser service modules: npm ci in a sibling folder (with --avec-shell, plus the headless shell they expect), then node_modules swapped at once, the old one restored on any failure: Playwright loads from node_modules at run time, so it is never emptied first.
+installer_navigateur_modules() {
+    local bs="$ROOT/browser-service" tmp node chemin neuf ancien="$ROOT/browser-service/.modules-anciens"
+    [ -f "$bs/package-lock.json" ] || die "browser-service/package-lock.json absent."
+    node="$(node_bin)"
+    tmp="$(mktemp -d "$ROOT/.node-npm.XXXXXX")" || die "Dossier temporaire impossible dans $ROOT : modules du service navigateur non installés."
+    NETTOYER+=("$tmp")
+    neuf="$(mktemp -d "$bs/.modules-neufs.XXXXXX")" || die "Dossier temporaire impossible dans browser-service : modules du service navigateur non installés."
+    NETTOYER+=("$neuf")
+    cp -- "$bs/package.json" "$bs/package-lock.json" "$neuf/" || die "Copie de package.json et du verrou impossible : modules du service navigateur non installés."
+    installer_npm "$tmp"
+    chemin="$tmp/bin:$PATH"
+    case "$node" in */*) chemin="$(dirname "$node"):$chemin" ;; esac
+    info "Service navigateur : npm ci…"
+    ( umask 022; cd "$neuf" && PATH="$chemin" npm ci --no-audit --no-fund ) \
+        || die "npm ci du service navigateur échoué (réseau ?) : node_modules en place inchangé."
+    if [ "$AVEC_SHELL" -eq 1 ]; then
+        info "Headless shell de Chromium et ffmpeg (Playwright)…"
+        ( umask 022; cd "$neuf" && PATH="$chemin" PLAYWRIGHT_SKIP_BROWSER_GC=1 ./node_modules/.bin/playwright install --only-shell chromium ) \
+            || die "Installation de Chromium échouée (réseau ?) : node_modules en place inchangé."
+    fi
+    # Leftover of an earlier run: removed, else moved aside; never a permanent failure.
+    rm -rf "$ancien" 2>/dev/null || mv -T -- "$ancien" "$(mktemp -u "$bs/.modules-restes.XXXXXX")" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
+    ANCIEN_DEPUIS="$ancien"; ANCIEN_VERS="$bs/node_modules"
+    if [ -e "$bs/node_modules" ] || [ -L "$bs/node_modules" ]; then mv -T -- "$bs/node_modules" "$ancien" || die "node_modules en place non déplacé : inchangé."; fi
+    mv -T -- "$neuf/node_modules" "$bs/node_modules" || die "Nouveaux modules non mis en place : node_modules d'avant remis."
+    ANCIEN_DEPUIS=""
+    # Running sandboxes mount the old folder: ELPIS_GARDER_MODULES=1 leaves it to the caller (removed after the restart).
+    [ "${ELPIS_GARDER_MODULES:-0}" = 1 ] || rm -rf "$ancien" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
+    ok "Modules du service navigateur installés."
+}
+
+# Chromium headless shell (and ffmpeg) expected by the installed Playwright modules.
+installer_navigateur_shell() {
+    local bs="$ROOT/browser-service" node chemin="$PATH"
+    [ -x "$bs/node_modules/.bin/playwright" ] || die "browser-service/node_modules/.bin/playwright absent : modules du service navigateur d'abord."
+    node="$(node_bin)"
+    case "$node" in */*) chemin="$(dirname "$node"):$chemin" ;; esac
+    info "Headless shell de Chromium et ffmpeg (Playwright)…"
+    ( umask 022; cd "$bs" && PATH="$chemin" ./node_modules/.bin/playwright install --only-shell chromium ) \
+        || die "Installation de Chromium échouée (réseau ?) : le navigateur des sandboxes ne démarre pas tant que le headless shell attendu manque (cd browser-service && ./node_modules/.bin/playwright install --only-shell chromium)."
+    ok "Headless shell de Chromium prêt."
+}
+
 case "$ACTION" in
     node) installer_node ;;
     core) installer_core ;;
@@ -232,6 +286,8 @@ case "$ACTION" in
     bundles) installer_core; installer_hote ;;
     web) installer_web ;;
     navigateur) installer_navigateur ;;
+    navigateur-modules) installer_navigateur_modules ;;
+    navigateur-shell) installer_navigateur_shell ;;
     npm) installer_npm "$DOSSIER_NPM" ;;
     *) usage ;;
 esac

@@ -1245,9 +1245,12 @@ navigateurs_bac() {
     src="$(_navigateurs "$1")"
     { [ -d "$src" ] && chemin_refuse "$UNIT_PREFIX-toolhost" x "$src" >/dev/null; } || return 0
     [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { warn "PLAYWRIGHT_BROWSERS_PATH ($src) hors de portée de $UNIT_PREFIX-toolhost : navigateur des bacs indisponible tant que ce dossier n'est pas accessible aux autres comptes (docs/operations/service-accounts.md)."; return 0; }
-    if [ ! -d "$copie" ] || [ "$(ls -A -- "$src")" != "$(ls -A -- "$copie")" ]; then
+    # Read as the operator (root never follows the operator's links), copied with tar; up to date when the revision folders and their INSTALLATION_COMPLETE markers match.
+    lister() { find "$1" -mindepth 1 -maxdepth 2 \( -type d -o -name INSTALLATION_COMPLETE \) -printf '%P\n' | sort; }
+    if [ ! -d "$copie" ] || [ "$( (cd / && setsid -w runuser -u "$1" -- find "$src" -mindepth 1 -maxdepth 2 \( -type d -o -name INSTALLATION_COMPLETE \) -printf '%P\n' </dev/null) | sort)" != "$(lister "$copie")" ]; then
         tmp="$(mktemp -d "${copie%/*/*}/.$UNIT_PREFIX-ms-playwright.XXXXXX")" || return 1
-        { cp -a -- "$src/." "$tmp/c" && chown -R "$UNIT_PREFIX-toolhost:$GROUPE_DONNEES" -- "$tmp/c" && chmod -R u=rwX,go=rX -- "$tmp/c" \
+        { mkdir "$tmp/c" && (set -o pipefail; cd / && setsid -w runuser -u "$1" -- tar -C "$src" -cf - . </dev/null | tar -C "$tmp/c" -xf - --no-same-owner) \
+            && chown -R "$UNIT_PREFIX-toolhost:$GROUPE_DONNEES" -- "$tmp/c" && chmod -R u=rwX,go=rX -- "$tmp/c" \
             && rm -rf -- "$copie" && mv -T -- "$tmp/c" "$copie"; } || { rm -rf -- "$tmp"; return 1; }
         rm -rf -- "$tmp"
         info "Navigateurs de Playwright copiés dans $copie ($src est hors de portée de $UNIT_PREFIX-toolhost)."
@@ -1808,6 +1811,14 @@ cmd_service() {
             systemctl daemon-reload
             ok "Services systemd retirés."
             ;;
+        browsers)
+            # Refreshes the toolhost copy of the operator's browsers (separated accounts) when a copy is in use; called by cmd_upgrade.
+            [ "$(mode_installe)" = separes ] && [ -d "$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost/ms-playwright" ] || return 0
+            charger_env_sur
+            local op="${ELPIS_USER:-${SUDO_USER:-$(stat -c %U -- "$ROOT")}}"
+            [ -d "$(_navigateurs "$op")" ] || die "Navigateurs de Playwright de $op introuvables : ./elpis upgrade ou cd browser-service && ./node_modules/.bin/playwright install --only-shell chromium, puis sudo ./elpis service install."
+            navigateurs_bac "$op" || die "Navigateurs de Playwright non copiés pour $UNIT_PREFIX-toolhost (voir ci-dessus)."
+            ;;
         *) die "Usage : sudo ./elpis service install|remove   (ou ./elpis service print)" ;;
     esac
 }
@@ -1957,9 +1968,56 @@ print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mod
     return 0
 }
 
+# Headless shell revision expected by the installed Playwright (browsers.json): digits, or nothing with the reason on stderr.
+revision_shell_attendue() {
+    app_cmd timeout 10 python3 -I -c 'import json, re, sys
+try:
+    rev = str(next(b["revision"] for b in json.load(open(sys.argv[1]))["browsers"] if b["name"] == "chromium-headless-shell"))
+    if not re.fullmatch(r"[0-9]+", rev): raise ValueError("révision invalide : " + rev[:40])
+    print(rev)
+except Exception as e:
+    print("browsers.json de Playwright illisible : " + type(e).__name__ + " " + str(e)[:80], file=sys.stderr)' "$ROOT/browser-service/node_modules/playwright-core/browsers.json" || [ $? -ne 124 ] || echo "browsers.json de Playwright : délai de lecture dépassé (10 s)" >&2
+}
+
+# True if the headless shell of revision $2 is complete in browsers path $1 (INSTALLATION_COMPLETE, regular non-empty executable), as seen by account $3 when given.
+shell_present() {
+    local d="$1/chromium_headless_shell-${2:-}" b
+    [[ "${2:-}" =~ ^[0-9]+$ ]] || return 1
+    b="$d/chrome-headless-shell-linux64/chrome-headless-shell"
+    if [ -n "${3:-}" ]; then ! chemin_refuse "$3" f "$d/INSTALLATION_COMPLETE" f "$b" x "$b" s "$b" >/dev/null; return; fi
+    [ -f "$d/INSTALLATION_COMPLETE" ] && [ -f "$b" ] && [ -x "$b" ] && [ -s "$b" ]
+}
+
+# True if the expected headless shell revision is missing (unreadable browsers.json included) from the running account's browsers.
+shell_navigateur_manquant() {
+    local rev pw
+    rev="$(revision_shell_attendue)"
+    pw="$(_navigateurs "$(id -un)")"
+    ! shell_present "$pw" "$rev"
+}
+
+# True (stale) if the installed browser modules differ from browser-service/package-lock.json; any read error, timeout or missing file counts as stale, with the reason on stderr.
+modules_navigateur_perimes() {
+    local bs="$ROOT/browser-service" rc=0
+    app_cmd timeout 20 python3 -I -c 'import json, sys
+def pk(p):
+    d = json.load(open(p))["packages"]
+    if not isinstance(d, dict) or any(not isinstance(v, dict) for v in d.values()): raise ValueError("entrée nulle ou invalide dans " + p)
+    return d
+try:
+    voulu, pose = pk(sys.argv[1]), pk(sys.argv[2])
+    stale = [k for k, v in voulu.items() if k.startswith("node_modules/") and not v.get("optional") and (k not in pose or pose[k].get("version") != v.get("version"))]
+except Exception as e:
+    print("verrou du service navigateur non comparable (" + type(e).__name__ + " " + str(e)[:80] + ") : modules tenus pour périmés", file=sys.stderr)
+    sys.exit(0)
+sys.exit(0 if stale else 1)' "$bs/package-lock.json" "$bs/node_modules/.package-lock.json" || rc=$?
+    [ "$rc" -ne 124 ] || echo "verrou du service navigateur : délai de comparaison dépassé (20 s) : modules tenus pour périmés" >&2
+    [ "$rc" -ne 1 ]
+}
+
 # Navigateur, dans la sandbox de chaque compte seulement : autorité du relais (clé 0600), dossiers montés lisibles par l'UID du bac, headless shell (celui que lit l'hôte d'outils, sous sudo celui du propriétaire du dépôt : jamais le cache de root), services des comptes en marche et leur relais ; appelée par cmd_doctor (compteur bad).
 doctor_navigateur_bac() {
-    local ca cpu pw nm sb s d j jt n=0 voit=1 vus=()
+    local ca cpu pw nm sb s d j jt h tc="" n=0 voit=1 rev vus=()
     # Navigateur non installé : déjà signalé par le contrôle « service navigateur ».
     [ -d "$ROOT/browser-service/node_modules" ] || return 0
     ca="${ELPIS_BROWSER_CA_DIR:-$ROOT/user_db/browser-relay-ca}"
@@ -1975,16 +2033,24 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"
     [ "${cpu:-100}" -ge 200 ] || info "navigateur dans le bac : ${cpu:-100} % de CPU par bac (executors.limits.cpu_quota_pct) ; Chromium y partage ce quota, 200 conseillé (captures d'étape des pages lourdes hors délai à 100)."
     pw="${PLAYWRIGHT_BROWSERS_PATH:-}"
     [ -n "$pw" ] || [ "$(mode_installe)" != separes ] || pw="$(systemctl show -p Environment --value "$UNIT_PREFIX-toolhost" 2>/dev/null | tr ' ' '\n' | sed -n 's/^PLAYWRIGHT_BROWSERS_PATH=//p')"
-    [ -n "$pw" ] || { [ "$(mode_installe)" != separes ] && [ "$(id -u)" -ne 0 ]; } || pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"
+    if [ -z "$pw" ]; then
+        # Without the unit variable, the toolhost reads its own account's cache (packages/bac/src/navigateur.ts), not the operator's.
+        if [ "$(mode_installe)" = separes ]; then h="$(getent passwd "$UNIT_PREFIX-toolhost" | cut -d: -f6)"; [ -z "$h" ] || pw="$h/.cache/ms-playwright"
+        elif [ "$(id -u)" -eq 0 ]; then pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"; fi
+    fi
     pw="${pw:-$HOME/.cache/ms-playwright}"
     [ ! -e "${pw%/*}" ] || [ -x "${pw%/*}" ] || voit=0
     if [ "$voit" = 1 ]; then
-        check "navigateur dans le bac : headless shell de Chromium ($pw)" "./install.sh" compgen -G "$pw/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell"
+        rev="$(revision_shell_attendue)"
+        [ "$(mode_installe)" = separes ] && [ "$(id -u)" -eq 0 ] && tc="$UNIT_PREFIX-toolhost"
+        check "navigateur dans le bac : headless shell de Chromium ${rev:+révision $rev }($pw)" \
+            "${rev:+cd browser-service && ./node_modules/.bin/playwright install --only-shell chromium ; en comptes séparés, puis sudo ./elpis service install}${rev:-révision attendue illisible : browser-service/node_modules/playwright-core/browsers.json absent ou invalide, relancez npm ci dans browser-service}" \
+            shell_present "$pw" "$rev" "$tc"
     else
         info "navigateur dans le bac : navigateurs de l'hôte d'outils ($pw) non vérifiables par ce compte (doctor avec sudo)"
     fi
     nm="$(readlink -f "$ROOT/browser-service/node_modules" 2>/dev/null)"
-    vus=("$ROOT/browser-service" "$ROOT/browser-service/dist" "${nm:-/nonexistent}"); [ "$voit" = 0 ] || vus+=("$pw")
+    vus=("$ROOT/browser-service" "$ROOT/browser-service/dist" "${nm:-/nonexistent}"); [ "$voit" = 0 ] || vus+=("$pw" ${rev:+"$pw/chromium_headless_shell-$rev"})
     check "navigateur dans le bac : service, modules et headless shell lisibles par l'UID du bac (o+rx)" "chmod o+rx ${nm:-browser-service/node_modules} browser-service/dist ; chmod o+r browser-service/dist/main.mjs" \
         test "$(find "${vus[@]}" -maxdepth 0 -perm -o+rx 2>/dev/null | wc -l)" = "${#vus[@]}" -a -n "$(find "$ROOT/browser-service/dist/main.mjs" -perm -o+r 2>/dev/null)"
     if separe_vise; then sb="$SANDBOX_DIR"; else sb="$(core_cmd config SANDBOX_DIR 2>/dev/null)"; fi
@@ -2957,10 +3023,12 @@ relancer_unites() {
 }
 
 cmd_upgrade() {
-    local backup=1 req="$ROOT/requirements-rag.txt"
+    local backup=1 req="$ROOT/requirements-rag.txt" nav_echec=""
     case "${1:-}" in --no-backup) backup=0 ;; "") ;; *) die "Usage : ./elpis upgrade [--no-backup]" ;; esac
     [ "$(id -u)" -ne 0 ] || [ "$(mode_installe)" != separes ] \
         || die "Un compte par service : ./elpis upgrade se lance sans sudo, depuis le compte de l'opérateur (la sauvegarde et le redémarrage demandent sudo d'eux-mêmes)."
+    [ "$(id -u)" -ne 0 ] || [ "$(stat -c %U -- "$ROOT")" = root ] \
+        || die "Le dépôt appartient à $(stat -c %U -- "$ROOT") : lancez ./elpis upgrade depuis ce compte, sans sudo (la sauvegarde et le redémarrage demandent sudo d'eux-mêmes)."
     load_runtime
     git -C "$ROOT" diff --quiet HEAD -- \
         || die "Modifications locales dans le dépôt (git status) : mise à jour annulée."
@@ -2999,8 +3067,25 @@ cmd_upgrade() {
     ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" web \
         || die "Construction du frontend échouée : relancez ./elpis upgrade --no-backup une fois corrigé."
     if [ -d "$ROOT/browser-service/node_modules" ]; then
+        local shell_requis=0
+        if modules_navigateur_perimes; then
+            shell_requis=1
+            info "Modules du service navigateur modifiés : npm ci et headless shell de Chromium correspondant, installés avant de remplacer node_modules…"
+            ELPIS_NODE_CACHE="$CACHE_NODE" ELPIS_GARDER_MODULES=1 "$ROOT/deploy/node/installer.sh" navigateur-modules --avec-shell \
+                || die "Modules du service navigateur non installés (réseau ?) : l'ancien navigateur reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
+        fi
         ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur \
             || die "Construction du service navigateur échouée : l'ancien bundle reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
+        if [ "$shell_requis" = 1 ] || shell_navigateur_manquant; then
+            shell_requis=1
+            ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur-shell \
+                || die "Chromium du service navigateur non installé (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
+        fi
+        # Separated accounts: the toolhost reads its own copy of the browsers (/var/lib/…/ms-playwright), refreshed by root before the restart.
+        if [ "$shell_requis" = 1 ] && [ "$(mode_installe)" = separes ] && ! sudo "$ROOT/elpis" service browsers; then
+            nav_echec="Navigateurs de Playwright mis à jour mais non copiés pour $UNIT_PREFIX-toolhost : le navigateur des sandboxes ne démarre pas avant sudo ./elpis service install."
+            warn "$nav_echec"
+        fi
     fi
     info "Image de la sandbox…"
     ensure_sandbox_image || die "Image de sandbox indisponible : chargez son archive \
@@ -3017,7 +3102,11 @@ puis ./elpis restart. Sans elle, fichiers, éditeur et git des sandboxes ne marc
         cmd_stop
         cmd_start || die "L'application ne répond pas après la mise à jour (voir ci-dessus) : ./elpis logs main"
     fi
+    # Sandboxes mounted the old node_modules: removed only after the restart.
+    [ ! -d "$ROOT/browser-service/.modules-anciens" ] || rm -rf -- "$ROOT/browser-service/.modules-anciens" \
+        || warn "Ancien node_modules du service navigateur non supprimé (browser-service/.modules-anciens) : à retirer à la main."
     # Un compte par service : base et diagnostic vus par le core avec les clés des services, sous sudo.
+    [ -z "$nav_echec" ] || warn "$nav_echec"
     if operateur_separe; then ok "Mise à jour appliquée ; diagnostic (sudo ./elpis doctor) :"; sudo "$ROOT/elpis" doctor || true; return 0; fi
     local base
     base="$(core_cmd migrations 2>/dev/null)" || die "Base après la mise à jour : ${base:-injoignable} (./elpis db info, ./elpis logs main)"

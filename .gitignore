@@ -87,3 +87,6 @@ coverage/
 
 # Jeton de l'agent de bureau (généré par install_agent.sh / run.ps1)
 desktop-agent/agent_token.txt
+
+# Staging and leftover folders of the browser modules swap (deploy/node/installer.sh).
+/browser-service/.modules-*

@@ -61,15 +61,20 @@ def test_navigateurs_de_l_hote_d_outils(depot, tmp_path):
     for d in ("browser-service/node_modules", "browser-service/dist"):
         (depot / d).mkdir(parents=True)
     (depot / "browser-service/dist/main.mjs").write_text("", encoding="utf-8")
+    (depot / "browser-service/node_modules/playwright-core").mkdir()
+    (depot / "browser-service/node_modules/playwright-core/browsers.json").write_text(
+        '{"browsers": [{"name": "chromium-headless-shell", "revision": "1"}]}', encoding="utf-8")
     pw = tmp_path / "toolhost/ms-playwright"
     shell = pw / "chromium_headless_shell-1/chrome-headless-shell-linux64/chrome-headless-shell"
     shell.parent.mkdir(parents=True)
-    shell.write_text("", encoding="utf-8")
+    shell.write_text("#!/bin/sh\n", encoding="utf-8")
+    shell.chmod(0o755)
+    (pw / "chromium_headless_shell-1/INSTALLATION_COMPLETE").write_text("", encoding="utf-8")
     corps = (CHECK + 'mode_installe() { echo separes; }; conf_json() { echo 200; }\n'
              f'systemctl() {{ [ "$1 $2 $3" = "show -p Environment" ] && echo "A=1 PLAYWRIGHT_BROWSERS_PATH={pw}"; }}\n'
              'doctor_navigateur_bac')
     r = _harnais(depot, corps, FAUX_UID="0")
-    assert f"[ ok  ] navigateur dans le bac : headless shell de Chromium ({pw})" in SANS_COULEUR.sub("", r.stdout), r.stdout + r.stderr
+    assert f"[ ok  ] navigateur dans le bac : headless shell de Chromium révision 1 ({pw})" in SANS_COULEUR.sub("", r.stdout), r.stdout + r.stderr
     (tmp_path / "toolhost").chmod(0o000)
     try:
         r = _harnais(depot, corps, FAUX_UID="1000")

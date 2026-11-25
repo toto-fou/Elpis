@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { intPy, journalDe, reprPy, veritePy } from "@elpis/commun";
+import { ErreurPython, intPy, journalDe, reprPy, veritePy, warnThrottled } from "@elpis/commun";
 import type { FabriqueJournal } from "@elpis/commun";
 import { config, configView, DB_BACKENDS_RETIRED, dbPassword, retiredBackendMessage } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
@@ -42,7 +42,9 @@ export function reglagesBase(): ReglagesBase {
 function entier(valeur: unknown): number {
   try {
     return intPy(veritePy(valeur) ? valeur : 0);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
+    warnThrottled("db: generation in config.json is not an integer, taken as 0", e);
     return 0;
   }
 }

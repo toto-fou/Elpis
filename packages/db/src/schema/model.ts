@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/model.ts — modèle déclaratif des tables et rendu de leur DDL par dialecte (port de shared_infra/db/_schema.py). */
+import { warnThrottled } from "@elpis/commun";
+
 import type { Base, Executeur } from "../base";
 import type { Dialecte } from "../dialecte";
 import { ErreurBase } from "../erreurs";
@@ -123,7 +125,7 @@ export async function tableNames(x: Executeur): Promise<string[]> {
 
 export async function tableColumns(x: Executeur, table: string): Promise<string[]> {
   if (x.dialecte === "sqlite") {
-    const lignes = await x.all<{ name: string }>(`PRAGMA table_info(${q(table)})`).catch(() => []);
+    const lignes = await x.all<{ name: string }>(`PRAGMA table_info(${q(table)})`);
     return lignes.map((r) => r.name);
   }
   const lignes = await x.all<{ name: string }>(
@@ -316,7 +318,8 @@ export async function schemaIncomplet(x: Executeur): Promise<boolean> {
     }
     if (sqlite) return OBJETS_FTS_SQLITE.some((n) => !objets.has(n));
     return !objets.has("idx_sm_fts") || !colonnes.has("session_messages.content_tsv");
-  } catch {
+  } catch (e) {
+    warnThrottled("db: schema check failed, taken as incomplete", e);
     return true;
   }
 }

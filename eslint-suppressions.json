@@ -2710,26 +2710,6 @@
       "count": 1
     }
   },
-  "packages/outils-mcp/src/boite.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
-  "packages/outils-mcp/src/limites.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/outils-mcp/src/serveur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "packages/outils-mcp/test/differentiel.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/rag/src/reseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2

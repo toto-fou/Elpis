@@ -8,6 +8,7 @@ import {
   estDict,
   FlottantPy,
   intPy,
+  isErrno,
   journalDe,
   messageErreurOs,
   noterOrdreDesCles,
@@ -17,6 +18,7 @@ import {
   strPy,
   stripPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { racineDepot } from "@elpis/config";
@@ -190,14 +192,15 @@ export function versionElpis(): string {
       readFileSync(join(racine, "pyproject.toml"), "utf8"),
     );
     if (m?.[1]) return m[1];
-  } catch {
-    // pas de pyproject : version du paquet
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[mcp] pyproject.toml unreadable, package version used", e);
   }
   try {
     const v = (JSON.parse(readFileSync(join(racine, "package.json"), "utf8")) as { version?: unknown })
       .version;
     return typeof v === "string" && v ? v : "0";
-  } catch {
+  } catch (e) {
+    warnThrottled("[mcp] package.json unreadable, version 0 announced", e);
     return "0";
   }
 }
@@ -205,7 +208,8 @@ export function versionElpis(): string {
 function taillePageEnv(): number {
   try {
     return Math.max(1, intPy(process.env["LOCAL_MCP_LIST_PAGE_SIZE"] || 100));
-  } catch {
+  } catch (e) {
+    warnThrottled("[mcp] LOCAL_MCP_LIST_PAGE_SIZE unreadable, 100 used", e);
     return 100;
   }
 }
@@ -497,7 +501,8 @@ export class ServeurOutils {
       ident = fromMeta(meta);
       const tid = tokenIdentity();
       if (tid) ident = creerIdentite({ user_id: 0, username: tid });
-    } catch {
+    } catch (e) {
+      warnThrottled("[mcp] caller identity unreadable, call treated as anonymous", e);
       return null;
     }
     if (ident !== null && !ident.user_id && this.rappel?.actif) {
@@ -515,7 +520,7 @@ export class ServeurOutils {
           });
       } catch (e) {
         if (e instanceof CompteRefuse) throw e;
-        // rappel en échec : id inconnu (0), les chemins par nom restent justes
+        warnThrottled("[mcp] identity callback failed, unknown id (0) kept, name paths still apply", e);
       }
     }
     return ident;
@@ -731,7 +736,8 @@ function normaliserUri(uri: string): string | null {
   if (!uri.isWellFormed()) return null;
   try {
     return new URL(uri).href;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return null;
   }
 }

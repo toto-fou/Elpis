@@ -48,7 +48,8 @@ export function evenements(texte: string): Dict[] {
     let valeur: unknown;
     try {
       valeur = JSON.parse(donnees);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       valeur = donnees.includes("?session_id=")
         ? `${donnees.split("?session_id=")[0] ?? ""}?session_id=<sid>`
         : donnees;
@@ -61,7 +62,8 @@ export function evenements(texte: string): Dict[] {
 function jsonOuTexte(texte: string): unknown {
   try {
     return JSON.parse(texte);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return texte;
   }
 }

@@ -64,7 +64,7 @@ fi
 
 echo "--- Jeton de service ---"
 if [ ! -s user_db/.local_mcp_token ]; then
-    ( umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > user_db/.local_mcp_token )
+    ( umask 077; python3 -c 'import secrets; print("ELPIS_" + secrets.token_hex(32))' > user_db/.local_mcp_token )
     echo "  jeton généré : user_db/.local_mcp_token — à recopier dans le mcp.json de l'APP (\${file:…})"
 fi
 

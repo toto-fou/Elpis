@@ -1964,6 +1964,13 @@ try: print(next(b["revision"] for b in json.load(open(sys.argv[1]))["browsers"] 
 except Exception: pass' "$ROOT/browser-service/node_modules/playwright-core/browsers.json" 2>/dev/null
 }
 
+# Vrai si la révision attendue du headless shell manque dans les navigateurs de l'opérateur (PLAYWRIGHT_BROWSERS_PATH, sinon ~/.cache/ms-playwright).
+shell_navigateur_manquant() {
+    local rev pw="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+    rev="$(revision_shell_attendue)"
+    [ -n "$rev" ] && ! compgen -G "$pw/chromium_headless_shell-$rev/chrome-headless-shell-linux64/chrome-headless-shell" >/dev/null
+}
+
 # Vrai si les modules installés du service navigateur (node_modules/.package-lock.json) diffèrent de browser-service/package-lock.json (version d'un paquet ou paquet manquant).
 modules_navigateur_perimes() {
     local bs="$ROOT/browser-service"
@@ -3023,14 +3030,21 @@ cmd_upgrade() {
     ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" web \
         || die "Construction du frontend échouée : relancez ./elpis upgrade --no-backup une fois corrigé."
     if [ -d "$ROOT/browser-service/node_modules" ]; then
+        local npm_change=0
         if modules_navigateur_perimes; then
-            info "Modules du service navigateur modifiés : npm ci et headless shell de Chromium correspondant…"
+            npm_change=1
+            info "Modules du service navigateur modifiés : npm ci…"
             ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur-modules \
-                || die "Modules du service navigateur ou Chromium non installés (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
-            [ "$(mode_installe)" != separes ] || warn "Navigateurs de Playwright mis à jour : sudo ./elpis service install les copie vers l'hôte d'outils (sans cela, le navigateur des sandboxes ne démarre pas)."
+                || die "Modules du service navigateur non installés (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
         fi
         ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur \
             || die "Construction du service navigateur échouée : l'ancien bundle reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
+        if [ "$npm_change" = 1 ] || shell_navigateur_manquant; then
+            info "Headless shell de Chromium correspondant aux modules…"
+            ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur-shell \
+                || die "Chromium du service navigateur non installé (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
+            [ "$(mode_installe)" != separes ] || warn "Navigateurs de Playwright mis à jour : sudo ./elpis service install les copie vers l'hôte d'outils (sans cela, le navigateur des sandboxes ne démarre pas)."
+        fi
     fi
     info "Image de la sandbox…"
     ensure_sandbox_image || die "Image de sandbox indisponible : chargez son archive \

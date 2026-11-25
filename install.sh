@@ -1300,10 +1300,11 @@ install_browser() {
         return 0
     fi
     as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-modules \
-        || { note_warn "Modules ou Chromium du service navigateur non installés (réseau ?) : navigateur indisponible."; return 0; }
+        || { note_warn "npm ci a échoué (réseau ?) : navigateur indisponible."; return 0; }
     as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur \
         || { note_warn "Bundle du service navigateur non construit : navigateur indisponible."; return 0; }
-    ok "Service navigateur prêt."
+    info "Headless shell de Chromium et ffmpeg (Playwright)…"
+    if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-shell; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (réseau ?)."; fi
 }
 
 install_qdrant() {

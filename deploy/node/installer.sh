@@ -19,7 +19,7 @@ trap 'rm -rf "${NETTOYER[@]}"' EXIT
 info() { printf '\033[1;34m[ node  ]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[  ok   ]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { die "usage : deploy/node/installer.sh node|core|hote|bundles|web|navigateur|navigateur-modules [--offline DOSSIER] | npm DOSSIER"; }
+usage() { die "usage : deploy/node/installer.sh node|core|hote|bundles|web|navigateur|navigateur-modules|navigateur-shell [--offline DOSSIER] | npm DOSSIER"; }
 
 ACTION="${1:-}"; shift || true
 OFFLINE=""; DOSSIER_NPM=""
@@ -225,7 +225,7 @@ installer_navigateur() {
     installer_bundle "Service navigateur" "$DIST_NAV" browser/dist bundle_navigateur_sain build:browser "au service navigateur en TypeScript"
 }
 
-# Modules du service navigateur (npm ci dans browser-service) puis le headless shell de Chromium que ces modules attendent ; un échec (réseau ?) s'arrête avec son message et laisse l'état précédent.
+# Modules du service navigateur (npm ci dans browser-service) ; un échec (réseau ?) s'arrête avec son message et laisse l'état précédent.
 installer_navigateur_modules() {
     local bs="$ROOT/browser-service" tmp node chemin
     [ -f "$bs/package-lock.json" ] || die "browser-service/package-lock.json absent."
@@ -238,10 +238,19 @@ installer_navigateur_modules() {
     info "Service navigateur : npm ci…"
     ( cd "$bs" && PATH="$chemin" npm ci --no-audit --no-fund ) \
         || die "npm ci du service navigateur échoué (réseau ?) : modules précédents conservés, navigateur possiblement désaccordé."
+    ok "Modules du service navigateur installés."
+}
+
+# Headless shell de Chromium (et ffmpeg) que les modules installés de Playwright attendent.
+installer_navigateur_shell() {
+    local bs="$ROOT/browser-service" node chemin="$PATH"
+    [ -x "$bs/node_modules/.bin/playwright" ] || die "browser-service/node_modules/.bin/playwright absent : modules du service navigateur d'abord."
+    node="$(node_bin)"
+    case "$node" in */*) chemin="$(dirname "$node"):$chemin" ;; esac
     info "Headless shell de Chromium et ffmpeg (Playwright)…"
     ( cd "$bs" && PATH="$chemin" ./node_modules/.bin/playwright install --only-shell chromium ) \
         || die "Installation de Chromium échouée (réseau ?) : le navigateur des sandboxes ne démarre pas tant que le headless shell attendu manque (cd browser-service && ./node_modules/.bin/playwright install --only-shell chromium)."
-    ok "Modules du service navigateur et headless shell de Chromium prêts."
+    ok "Headless shell de Chromium prêt."
 }
 
 case "$ACTION" in
@@ -252,6 +261,7 @@ case "$ACTION" in
     web) installer_web ;;
     navigateur) installer_navigateur ;;
     navigateur-modules) installer_navigateur_modules ;;
+    navigateur-shell) installer_navigateur_shell ;;
     npm) installer_npm "$DOSSIER_NPM" ;;
     *) usage ;;
 esac

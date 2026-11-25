@@ -520,7 +520,7 @@ export class ServeurOutils {
           });
       } catch (e) {
         if (e instanceof CompteRefuse) throw e;
-        // rappel en échec : id inconnu (0), les chemins par nom restent justes
+        warnThrottled("[mcp] identity callback failed, unknown id (0) kept, name paths still apply", e);
       }
     }
     return ident;

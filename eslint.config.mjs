@@ -41,86 +41,19 @@ const CHEMINS_PRODUCTION = [
     message: "Les sessions s'ouvrent par @elpis/auth, jamais par son fichier interne.",
   },
 ];
-/** Seul l'hôte d'outils pilote Docker et joint les conteneurs et sockets des bacs : le cœur n'importe de leurs paquets que réglages, validateurs, textes, disque et sonde bubblewrap. */
+/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: the core imports these packages through their `./shared` entry only (settings, validators, texts, disk, bubblewrap probe). */
 const MESSAGE_BACS =
-  "Docker et bacs réservés à l'hôte d'outils : le cœur passe par ses routes internes (/api/internal/…), le nom importé n'est pas permis (eslint.config.mjs, PERMIS_BACS).";
-const PERMIS_BACS = [
-  [
-    "@elpis/bac",
-    [
-      "ACCES_GIT",
-      "DEFAULT_IMAGE",
-      "DOMAIN_RE",
-      "PROFILE_ID_RE",
-      "RUN_SPEC",
-      "WORK_SUBDIR",
-      "adressesEpinglables",
-      "argsRunPermis",
-      "assainirSeuilsDisque",
-      "bwrap",
-      "chargerConfigBac",
-      "configuredImage",
-      "domainesEpingles",
-      "domainesPerimes",
-      "ipv4Canonique",
-      "messageSuppression",
-      "mettreBacDeCote",
-      "netcfgHash",
-      "nomMisDeCote",
-      "oublierOccupations",
-      "profilFiltre",
-      "profilParId",
-      "profilReseauDepuis",
-      "protectionsDe",
-      "regleGitDepuis",
-      "releveHote",
-      "remettreBacMisDeCote",
-      "resolveurValide",
-      "resoudreIpv4",
-      "sandboxUsageBytes",
-      "serveurGitCanonique",
-      "seuilsDisqueDepuis",
-      "supprimerBacMisDeCote",
-      "supprimerDossierBac",
-      "tailleBac",
-      "verifierMontages",
-    ],
-  ],
-  [
-    "@elpis/navigateur",
-    [
-      "deleteCredentials",
-      "deleteSite",
-      "deleteSitesBulk",
-      "detectSessionUrl",
-      "detectSitesFromText",
-      "extractPwScreenshotUrl",
-      "extractPwVisionCapture",
-      "getSiteStats",
-      "getTreeJson",
-      "listSitesWithStats",
-      "markSiteStale",
-      "normalizeUrl",
-      "pwVerbOf",
-      "renderFullDomForPrompt",
-      "renderSiteContextual",
-      "trackPwSessionOwnership",
-      "wipeAll",
-    ],
-  ],
-  ["@elpis/fichiers", ["cleServeurGit", "regleCouvre", "regleDuProfil"]],
-].map(([name, allowImportNames]) => ({
-  name,
-  allowImportNames,
-  allowTypeImports: true,
-  message: MESSAGE_BACS,
-}));
+  "Docker and sandboxes are reserved to the toolhost: the core imports only `@elpis/<package>/shared` (add a name there if it is safe), or goes through its internal routes (/api/internal/...).";
 const CHEMINS_BACS = [
+  ...["bac", "navigateur", "fichiers"].map((name) => ({ name: `@elpis/${name}`, message: MESSAGE_BACS })),
+];
+const PATTERNS_BACS = [
   {
     group: [
       "@elpis/bac/*",
       "@elpis/navigateur/*",
       "@elpis/fichiers/*",
+      "!@elpis/*/shared",
       "**/packages/bac/**",
       "**/packages/navigateur/**",
       "**/packages/fichiers/**",
@@ -401,7 +334,7 @@ export default defineConfig(
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: PERMIS_BACS, patterns: [...CHEMINS_PRODUCTION, ...CHEMINS_BACS] },
+        { paths: CHEMINS_BACS, patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS] },
       ],
     },
   },

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/architecture-bacs.test.ts — seul l'hôte d'outils pilote Docker et joint les bacs : imports statiques gardés par eslint.config.mjs (PERMIS_BACS), ici les imports dynamiques, le client docker et les sockets. */
+/** apps/core/test/architecture-bacs.test.ts — seul l'hôte d'outils pilote Docker et joint les bacs : imports statiques gardés par eslint.config.mjs (core imports only `./shared` entries), ici les imports dynamiques, le client docker et les sockets. */
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

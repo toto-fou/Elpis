@@ -7,14 +7,14 @@ import {
   ServeurOutils,
   ServiceMcpHttp,
   SCOPE_LOCAL_TOOLS,
-} from "@elpis/outils-mcp";
+} from "@elpis/mcp-tools";
 import type {
   DefinitionOutil,
   DefinitionRessource,
   FamilleAEnregistrer,
   JetonAcces,
   OptionsServeur,
-} from "@elpis/outils-mcp";
+} from "@elpis/mcp-tools";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 import { CTX } from "../../contexte/config-contexte";

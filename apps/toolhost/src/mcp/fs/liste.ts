@@ -19,8 +19,8 @@ import {
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { getUsername, globMatch, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";

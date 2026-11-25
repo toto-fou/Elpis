@@ -26,7 +26,7 @@ import {
   splitlinesPy,
 } from "@elpis/common";
 import { config } from "@elpis/config";
-import { contenuElide } from "@elpis/outils-mcp";
+import { contenuElide } from "@elpis/mcp-tools";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 

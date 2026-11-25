@@ -3,7 +3,7 @@
 import type { Dict } from "@elpis/common";
 import { lowerPy, reprPy, splitlinesPy, stripPy } from "@elpis/common";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
-import { ok } from "@elpis/outils-mcp";
+import { ok } from "@elpis/mcp-tools";
 
 import { agentEnAnglais, enAnglais } from "../anglais";
 import { avecChangements } from "../changements";

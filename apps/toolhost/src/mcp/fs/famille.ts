@@ -3,8 +3,8 @@
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { py } from "@elpis/http";
-import { outilDuGolden } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
+import { outilDuGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
 import goldenFs from "./fs.golden.json" with { type: "json" };
 
 import { gardeDisque, politiqueFs, sousGardeDisque } from "../disque";

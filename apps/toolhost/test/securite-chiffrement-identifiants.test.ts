@@ -8,12 +8,12 @@ import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
-import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { configurerChiffrement, encrypt } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/outils-mcp/test/aides";
+import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { baseHote, fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";
 import { outilsBrowser } from "../src/mcp/browser";
 import { journalMuet } from "./aides";

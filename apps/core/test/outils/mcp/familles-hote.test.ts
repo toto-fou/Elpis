@@ -7,12 +7,12 @@ import path from "node:path";
 
 import { FAMILY_NAMES, oublierManifeste, PoolMcp } from "@elpis/mcp";
 import type { ConfigMcp } from "@elpis/mcp";
-import { getUsername, Heartbeat } from "@elpis/outils-mcp";
+import { getUsername, Heartbeat } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { lireGolden } from "../../../../../packages/outils-mcp/test/familles-test";
-import { argumentsRequis, hoteDesGoldens } from "../../../../../packages/outils-mcp/test/hote-goldens";
-import type { HoteGoldens } from "../../../../../packages/outils-mcp/test/hote-goldens";
+import { lireGolden } from "../../../../../packages/mcp-tools/test/familles-test";
+import { argumentsRequis, hoteDesGoldens } from "../../../../../packages/mcp-tools/test/hote-goldens";
+import type { HoteGoldens } from "../../../../../packages/mcp-tools/test/hote-goldens";
 import { installerCrochetJournal } from "../../../src/journal";
 import {
   brancherDelaiFamille,

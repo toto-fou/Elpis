@@ -7,12 +7,12 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/navigateur";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
-import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import goldenBrowser from "../src/mcp/browser/browser.golden.json" with { type: "json" };
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/outils-mcp/test/aides";
+import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { familleBrowser } from "../src/mcp/browser";
 import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
 import { journalMuet } from "./aides";

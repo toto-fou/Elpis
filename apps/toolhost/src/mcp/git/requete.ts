@@ -4,7 +4,7 @@
 import type { Dict } from "@elpis/common";
 import { intPy, longueurPy, lowerPy, prefixePy, splitlinesPy, stripPy, warnThrottled } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
-import { globMatch, ok, unquote } from "@elpis/outils-mcp";
+import { globMatch, ok, unquote } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
 import { PROFONDEUR } from "../fs/acces";

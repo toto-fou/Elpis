@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/resolution.ts — un skill désigné par le modèle (llm_core/tools/skill_tools.py `_resolve_skill_spec`, `_safe_skill_file`) : commun aux outils skill_get, skill_read_file (core) et skill_run_script (hôte d'outils). */
 import { ErreurPython, stripPy } from "@elpis/common";
-import { asStr } from "@elpis/outils-mcp";
+import { asStr } from "@elpis/mcp-tools";
 
 import { partiesRelatives, pyJoin, resoudre } from "./chemins";
 import { discoverSkills, slugifyName } from "./decouverte";

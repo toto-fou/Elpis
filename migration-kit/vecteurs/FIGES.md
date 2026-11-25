@@ -27,8 +27,8 @@ reportés depuis dans les JSON, chacun signalé dans le message de son commit :
 | `packages/auth/test/vecteurs/auth.json` | retrait de Remote code : plus de genre de jeton `opencode` (préfixes `ept_` et `evt_` seuls, `pcr_…` sans genre) |
 | `packages/mcp/test/vecteurs/mcp-manifeste.json` | sorties sans `opencode_families`, `opencode_prefix`, `opencode_publish` ni familles publiées pour opencode ; entrées gardées (un ancien bloc `x-elpis.opencode` se charge toujours) |
 | `packages/mcp/test/vecteurs/mcp-paquet.json` | constantes, `opencode_families`, `parse_family_set`, `opencode_entry_for` et `expose_opencode` retirés ; jeton délégué recalculé pour le genre `tools` |
-| `packages/outils-mcp/test/vecteurs/jetons.json` | délégation `opencode` et familles cachées d'opencode retirées |
-| `packages/outils-mcp/test/vecteurs/protocole.json` | `LOCAL_MCP_OPENCODE_FAMILIES` et l'étape HTTP d'un jeton délégué `opencode` retirés |
+| `packages/mcp-tools/test/vecteurs/jetons.json` | délégation `opencode` et familles cachées d'opencode retirées |
+| `packages/mcp-tools/test/vecteurs/protocole.json` | `LOCAL_MCP_OPENCODE_FAMILIES` et l'étape HTTP d'un jeton délégué `opencode` retirés |
 | `apps/core/test/vecteurs/admin-integrations.json` | vue publique du manifeste sans `opencode_families` ni `opencode_publish` |
 | `apps/core/test/vecteurs/admin-base.json` | transfert sans les tables de Remote code (migration 0031) : 49 tables au lieu de 59, contrôle d'une copie partielle à 50 |
 | `apps/core/test/vecteurs/bureau-lan.json`, `apps/core/test/vecteurs/routes-bureau.json` | seconde source de la CA des installeurs de l'agent : `/api/cli/ca.crt` → `/api/desktop/ca.crt` |

@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { getChatId, getUsername } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { getChatId, getUsername } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

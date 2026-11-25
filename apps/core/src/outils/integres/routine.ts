@@ -3,7 +3,7 @@
 import { HttpError, pyJsonDumps, stripPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
-import { err, ok } from "@elpis/outils-mcp";
+import { err, ok } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";

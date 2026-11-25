@@ -6,8 +6,8 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { py } from "@elpis/http";
-import { err, getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
+import { err, getChatId, getUsername, outilDuGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
 import goldenOffice from "./office.golden.json" with { type: "json" };
 import { userIdFor } from "@elpis/security";
 

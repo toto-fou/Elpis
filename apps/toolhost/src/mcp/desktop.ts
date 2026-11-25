@@ -19,8 +19,8 @@ import type { AgentClient } from "@elpis/fichiers";
 import { py } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";
-import { err, getUsername, Heartbeat, outilDuGolden } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden, ParametrePython } from "@elpis/outils-mcp";
+import { err, getUsername, Heartbeat, outilDuGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, DefinitionOutil, Golden, ParametrePython } from "@elpis/mcp-tools";
 import goldenBrut from "./desktop/desktop-raw.golden.json" with { type: "json" };
 import goldenDesktop from "./desktop/desktop.golden.json" with { type: "json" };
 

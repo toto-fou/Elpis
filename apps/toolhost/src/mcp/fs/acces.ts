@@ -26,7 +26,7 @@ import {
   TOO_BIG,
 } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
-import { unquote } from "@elpis/outils-mcp";
+import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 
 import { agentEnAnglais } from "../anglais";

@@ -6,7 +6,7 @@ import { estDict, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { buildLocatorPayload, errPw } from "@elpis/navigateur";
 import type { ClientNavigateur } from "@elpis/navigateur";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import type { SecretApplicable } from "../../rappel";
 import { ouvrirAppel } from "./appel";

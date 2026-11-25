@@ -3,7 +3,7 @@
 import { reprPy, stripPy, veritePy, versFlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { dslToSelector, errPw, first } from "@elpis/navigateur";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { borne, ouvrirAppel } from "./appel";
 import type { ServicesBrowser } from "./appel";

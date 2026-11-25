@@ -6,8 +6,8 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { AgentClient, arreterRelais, fileEntry } from "@elpis/fichiers";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
-import type { Golden } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import type { Golden } from "@elpis/mcp-tools";
 import goldenGit from "../src/mcp/git/git.golden.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

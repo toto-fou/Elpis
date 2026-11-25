@@ -2,8 +2,8 @@
 /** apps/core/src/outils/todo/mcp.ts — outil MCP `todowrite` (famille todo) : définition figée par le golden, signature pydantic lax, identité de l'appel. */
 import { py } from "@elpis/http";
 import golden from "./todo.golden.json" with { type: "json" };
-import { avant, getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";
-import type { DefinitionOutil, Golden } from "@elpis/outils-mcp";
+import { avant, getChatId, getUsername, outilDuGolden } from "@elpis/mcp-tools";
+import type { DefinitionOutil, Golden } from "@elpis/mcp-tools";
 
 import { todowrite } from "./ecriture";
 import type { DependancesTodo } from "./ecriture";

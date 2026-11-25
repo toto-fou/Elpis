@@ -18,8 +18,8 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { err, getUsername, readMetaField } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { err, getUsername, readMetaField } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 
 import type { CompteSigne } from "../../../rappel";

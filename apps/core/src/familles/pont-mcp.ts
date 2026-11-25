@@ -26,8 +26,8 @@ import {
   serviceUpstream,
   TYPE_INPROCESS,
 } from "@elpis/mcp";
-import { jetonDelegue, VERSIONS_PROTOCOLE } from "@elpis/outils-mcp";
-import type { ServiceMcpHttp } from "@elpis/outils-mcp";
+import { jetonDelegue, VERSIONS_PROTOCOLE } from "@elpis/mcp-tools";
+import type { ServiceMcpHttp } from "@elpis/mcp-tools";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";

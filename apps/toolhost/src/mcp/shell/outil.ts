@@ -20,8 +20,8 @@ import {
 import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
 import { py } from "@elpis/http";
-import { err, getUsername, outilDuGolden, readMetaField } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
+import { err, getUsername, outilDuGolden, readMetaField } from "@elpis/mcp-tools";
+import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
 import goldenShell from "./shell.golden.json" with { type: "json" };
 import {
   envShellSousAgent,

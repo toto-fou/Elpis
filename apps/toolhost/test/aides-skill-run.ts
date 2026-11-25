@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { rstripPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 
 /** Contexte d'appel de test : `ctx.info` noté dans l'ordre, comme la doublure Python. */
 export function ctxTest(meta: Dict | null, appels: unknown[] = []): ContexteAppel {

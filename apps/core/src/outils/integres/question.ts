@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/question.ts — outil `ask_user` du tour : questionnaire affiché au-dessus de la barre de saisie, réponses dans le message suivant. */
 import { estDict, pyJsonDumps, reprPy, stripPy, veritePy, longueurPy, prefixePy } from "@elpis/common";
-import { asList, asStr } from "@elpis/outils-mcp";
+import { asList, asStr } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
 import { enveloppe } from "../../skills/outils";

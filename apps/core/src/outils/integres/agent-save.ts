@@ -3,7 +3,7 @@
 import { mergeUserSettings } from "@elpis/auth";
 import { estDict, estErreurPython, pyJsonDumps, stripPy, longueurPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { err, ok } from "@elpis/outils-mcp";
+import { err, ok } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
 import { texteModele } from "../../erreur-bilingue";

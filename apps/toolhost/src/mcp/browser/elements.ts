@@ -17,7 +17,7 @@ import {
   recordAction,
   waitPayload,
 } from "@elpis/navigateur";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { ouChamps, ouvrirAppel, rappelOngletActif, refusUrlAppel, urlApres } from "./appel";
 import type { ServicesBrowser } from "./appel";

@@ -8,11 +8,11 @@ import type { Dict } from "@elpis/common";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { recordAction } from "@elpis/navigateur";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
-import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ClientBrut } from "../../../packages/outils-mcp/test/aides";
+import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { outilsBrowser } from "../src/mcp/browser";
 import { journalMuet } from "./aides";
 

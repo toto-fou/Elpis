@@ -24,7 +24,7 @@
     "@elpis/images": "*",
     "@elpis/mcp": "*",
     "@elpis/navigateur": "*",
-    "@elpis/outils-mcp": "*",
+    "@elpis/mcp-tools": "*",
     "@elpis/security": "*",
     "@elpis/skills": "*",
     "@elpis/verrous": "*",

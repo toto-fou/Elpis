@@ -22,8 +22,8 @@ import {
 import { config, parseJsonPy } from "@elpis/config";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel, GitResult, SourceGit } from "@elpis/fichiers";
-import { err, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { err, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current, lireSousAgent, userIdFor } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/natives.ts — familles servies par l'hôte lui-même (@elpis/outils-mcp) derrière la façade : serveur, jetons et portée, routage des requêtes MCP, agrégats de /health et /manifest. */
+/** apps/toolhost/src/mcp/natives.ts — familles servies par l'hôte lui-même (@elpis/mcp-tools) derrière la façade : serveur, jetons et portée, routage des requêtes MCP, agrégats de /health et /manifest. */
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { cheminContextConfig, deepGet, outilsEteints, readJsonFile } from "@elpis/config";
@@ -10,8 +10,8 @@ import {
   creerVerificateur,
   ServeurOutils,
   ServiceMcpHttp,
-} from "@elpis/outils-mcp";
-import type { DefinitionOutil } from "@elpis/outils-mcp";
+} from "@elpis/mcp-tools";
+import type { DefinitionOutil } from "@elpis/mcp-tools";
 
 import type { ToolhostConfig } from "../config";
 import type { Journal } from "../journal";

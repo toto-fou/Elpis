@@ -17,7 +17,7 @@ import {
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { clipText, err } from "@elpis/outils-mcp";
+import { clipText, err } from "@elpis/mcp-tools";
 
 import { requeteService } from "./mode";
 import type { ServiceNavigateur } from "./mode";

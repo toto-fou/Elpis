@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/disque.ts — garde de remplissage des outils qui écrivent (harnais N-08, propre au TS) : `disk_warning` au-delà du seuil d'alerte, refus `disk_full_risk` au-delà du seuil de refus, mesure bornée dans le temps et jamais bloquante. */
 import { racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { err, getUsername } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { err, getUsername } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
 
 import type { RappelFichiers } from "../fichiers/commun";

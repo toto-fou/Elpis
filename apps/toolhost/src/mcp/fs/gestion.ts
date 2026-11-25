@@ -4,8 +4,8 @@ import { estErreurAgent } from "@elpis/sandbox";
 import { intPy, lowerPy, rstripPy, stripPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { TOO_BIG } from "@elpis/fichiers";
-import { getUsername, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { getUsername, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";

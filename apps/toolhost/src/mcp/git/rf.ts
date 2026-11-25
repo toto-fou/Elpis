@@ -12,7 +12,7 @@ import {
   stripPy,
   warnThrottled,
 } from "@elpis/common";
-import { ok } from "@elpis/outils-mcp";
+import { ok } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
 import { lireLots, PROFONDEUR } from "../fs/acces";

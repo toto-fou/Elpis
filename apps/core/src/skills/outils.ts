@@ -4,7 +4,7 @@ import { open, stat } from "node:fs/promises";
 
 import { getCloseMatches, longueurPy, messageErreurOs, prefixePy, stripPy } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
-import { asList, asStr } from "@elpis/outils-mcp";
+import { asList, asStr } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
 import type { Dict } from "@elpis/common";
 

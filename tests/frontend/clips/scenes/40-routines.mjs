@@ -47,7 +47,7 @@ const QUESTIONS = [
 
 // Plateau d'une installation complète : hôte d'outils simulé servant les définitions réelles des familles fs, shell, git, browser et office, familles du compte servies par le core, champs natifs du navigateur en français.
 export async function ouvrirAvecOutils(options = {}) {
-    const definitions = (famille) => JSON.parse(fs.readFileSync(path.join(DEPOT, 'packages/outils-mcp/goldens', `${famille}.json`), 'utf8')).outils;
+    const definitions = (famille) => JSON.parse(fs.readFileSync(path.join(DEPOT, 'packages/mcp-tools/goldens', `${famille}.json`), 'utf8')).outils;
     const hote = await demarrerFauxMcp({ nom: 'elpis-toolhost', outils: FAMILLES_HOTE.flatMap(definitions) });
     const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'elpis-clips-outils-'));
     const manifeste = path.join(dossier, 'mcp.json');

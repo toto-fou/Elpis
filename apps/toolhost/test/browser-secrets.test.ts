@@ -10,13 +10,13 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { chargerAutorite, RelaisNavigateur } from "@elpis/navigateur";
 import type { Autorite } from "@elpis/navigateur";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
-import type { ConnexionEnMemoire, JetonAcces } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import type { ConnexionEnMemoire, JetonAcces } from "@elpis/mcp-tools";
 import { IDENTITY_HEADER, verify } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientBrut } from "../../../packages/outils-mcp/test/aides";
+import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { familleBrowser } from "../src/mcp/browser";
 import { arreterNavigateursBac, poserRelaisPourTests } from "../src/mcp/browser/bac";
 import { oublierTout } from "../src/mcp/browser/liaisons";

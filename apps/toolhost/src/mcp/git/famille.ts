@@ -5,8 +5,8 @@ import { strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { CompteRappel, SourceGit } from "@elpis/fichiers";
 import { py } from "@elpis/http";
-import { getUsername, outilDuGolden } from "@elpis/outils-mcp";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
+import { getUsername, outilDuGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
 import goldenGit from "./git.golden.json" with { type: "json" };
 import { lireSousAgent } from "@elpis/security";
 

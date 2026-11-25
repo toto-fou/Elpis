@@ -32,7 +32,7 @@ export interface ContexteFacade {
   readonly journal: Journal;
 }
 
-/** Requête d'une famille native prise avant toute analyse : servie par @elpis/outils-mcp, 404 si non prise, 500 sur échec. */
+/** Requête d'une famille native prise avant toute analyse : servie par @elpis/mcp-tools, 404 si non prise, 500 sur échec. */
 function servirNatif(
   natif: AiguillageNatif,
   requete: FastifyRequest,

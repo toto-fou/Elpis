@@ -17,7 +17,7 @@
     "@elpis/config": "*",
     "@elpis/http": "*",
     "@elpis/mcp": "*",
-    "@elpis/outils-mcp": "*",
+    "@elpis/mcp-tools": "*",
     "@elpis/verrous": "*"
   }
 }

@@ -13,7 +13,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { load, oublierManifeste } from "@elpis/mcp";
-import type { Golden } from "@elpis/outils-mcp";
+import type { Golden } from "@elpis/mcp-tools";
 import { tokenDigest } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

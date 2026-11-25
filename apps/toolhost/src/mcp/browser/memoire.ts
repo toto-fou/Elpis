@@ -17,7 +17,7 @@ import {
   searchNodes,
   selecteurInerte,
 } from "@elpis/navigateur";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { borne } from "./appel";
 import type { ServicesBrowser } from "./appel";

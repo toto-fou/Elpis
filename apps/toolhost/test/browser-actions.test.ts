@@ -6,12 +6,12 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { AgentClient } from "@elpis/fichiers";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
-import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
-import { ClientBrut } from "../../../packages/outils-mcp/test/aides";
+import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { familleBrowser } from "../src/mcp/browser";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { journalMuet } from "./aides";

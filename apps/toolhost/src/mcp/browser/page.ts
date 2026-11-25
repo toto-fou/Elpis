@@ -17,8 +17,8 @@ import {
   screenshotResult,
 } from "@elpis/navigateur";
 import type { ClientNavigateur } from "@elpis/navigateur";
-import { Heartbeat } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { Heartbeat } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { borne, entierEnv, ouChamps, ouvrirAppel, refusUrlAppel } from "./appel";
 import type { ServicesBrowser } from "./appel";

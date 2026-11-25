@@ -6,8 +6,8 @@ import { estErreurAgent, which } from "@elpis/sandbox";
 import { estDict, ErreurPython, longueurPy, lowerPy, nomTypePy, stripPy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "@elpis/fichiers";
-import { asList, err, estContenuElide, getUsername, ok } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { asList, err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import { SessionCalcul } from "../../fichiers/calcul-execution";

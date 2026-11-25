@@ -14,7 +14,7 @@ import {
   valueMatches,
 } from "@elpis/bureau";
 import { AgentClient } from "@elpis/fichiers";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

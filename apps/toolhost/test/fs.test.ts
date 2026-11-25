@@ -15,15 +15,15 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { AgentClient, AgentError, fileEntry } from "@elpis/fichiers";
-import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/outils-mcp";
-import type { Golden } from "@elpis/outils-mcp";
+import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/mcp-tools";
+import type { Golden } from "@elpis/mcp-tools";
 import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMcpHttp, pickToolPayload } from "../../core/src/outils/mcp/clients";
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
-import { demarrerTs } from "../../../packages/outils-mcp/test/differentiel";
+import { demarrerTs } from "../../../packages/mcp-tools/test/differentiel";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { errAgent, ERREURS_AGENT, INJOIGNABLE, typeAffiche } from "../src/mcp/fs/acces";
 import { CODES_MESSAGE, enrichirErreur, errFs, PHRASES } from "../src/mcp/fs/edition";

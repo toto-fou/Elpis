@@ -17,8 +17,8 @@ import {
   Heartbeat,
   liveNotify,
   readMetaField,
-} from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+} from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { auditCodeExec, masquerArgv, toContainer } from "@elpis/security";
 
 import { strErreurAnglais } from "../anglais";

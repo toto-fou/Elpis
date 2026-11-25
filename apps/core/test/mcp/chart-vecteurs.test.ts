@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { validerArguments } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { validerArguments } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { reinitialiserRefus } from "../../src/graphiques/moteur/index";

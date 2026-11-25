@@ -5,8 +5,8 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { validerArguments } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { validerArguments } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { outilsSkill } from "../../../src/outils/mcp/famille-skill";

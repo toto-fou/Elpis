@@ -6,8 +6,8 @@ import { config } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
 import { py } from "@elpis/http";
 import golden from "./memory.golden.json" with { type: "json" };
-import { getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";
-import type { DefinitionOutil, Golden } from "@elpis/outils-mcp";
+import { getChatId, getUsername, outilDuGolden } from "@elpis/mcp-tools";
+import type { DefinitionOutil, Golden } from "@elpis/mcp-tools";
 
 import { memory, sessionSearch } from "./outil";
 import type { PortComptesMemoire } from "./ports";

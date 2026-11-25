@@ -21,14 +21,14 @@ import {
   outilDuGolden,
   safeUsername as safeUsernameToolkit,
   tokenIdentity,
-} from "@elpis/outils-mcp";
+} from "@elpis/mcp-tools";
 import type {
   ContexteAppel,
   DefinitionOutil,
   DefinitionRessource,
   FamilleAEnregistrer,
   Golden,
-} from "@elpis/outils-mcp";
+} from "@elpis/mcp-tools";
 import golden from "./chart.golden.json" with { type: "json" };
 
 import {

@@ -6,7 +6,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { AgentClient } from "@elpis/fichiers";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

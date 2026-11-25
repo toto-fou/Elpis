@@ -13,7 +13,7 @@ import {
 } from "@elpis/common";
 import { RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel } from "@elpis/fichiers";
-import { ok } from "@elpis/outils-mcp";
+import { ok } from "@elpis/mcp-tools";
 
 import { enAnglais } from "../anglais";
 import { avecChangements } from "../changements";

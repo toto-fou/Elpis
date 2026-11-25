@@ -3,8 +3,8 @@
 import { setTimeout as attendre } from "node:timers/promises";
 
 import type { Dict } from "@elpis/common";
-import { err } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { err } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import {

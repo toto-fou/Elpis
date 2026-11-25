@@ -28,13 +28,13 @@ import {
   jugeRelaisBac,
   reponseDigest,
 } from "@elpis/navigateur";
-import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
-import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
+import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
+import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ClientBrut } from "../../../packages/outils-mcp/test/aides";
+import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { creerApp } from "../../core/src/app";
 import { mergeMetaJson, upsertChat } from "../../core/src/chats/stockage";
 import { creerFamilleSecrets } from "../../core/src/familles/secrets";

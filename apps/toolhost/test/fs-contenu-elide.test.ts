@@ -11,7 +11,7 @@ import {
   estContenuElide,
   ouvrirEnMemoire,
   ServeurOutils,
-} from "@elpis/outils-mcp";
+} from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

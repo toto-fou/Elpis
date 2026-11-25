@@ -4,7 +4,7 @@ import type { Dict, MotifPy } from "@elpis/common";
 import { compilerPy, ErreurRe, intPy, lowerPy, stripPy, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
-import { ok } from "@elpis/outils-mcp";
+import { ok } from "@elpis/mcp-tools";
 
 import { avecFilCalcul } from "../../fichiers/calcul-execution";
 import { Espace } from "../espace";

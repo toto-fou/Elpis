@@ -16,15 +16,15 @@ import { join } from "node:path";
 
 import { FlottantPy, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { ServeurOutils } from "@elpis/outils-mcp";
-import type { ContexteAppel, JetonAcces } from "@elpis/outils-mcp";
+import { ServeurOutils } from "@elpis/mcp-tools";
+import type { ContexteAppel, JetonAcces } from "@elpis/mcp-tools";
 import golden from "../../src/outils/mcp/chart.golden.json" with { type: "json" };
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { demarrerTs, rejouer } from "../../../../packages/outils-mcp/test/differentiel";
-import { ClientBrut } from "../../../../packages/outils-mcp/test/aides";
-import { ouvrirEnMemoire } from "../../../../packages/outils-mcp/src/memoire";
-import type { ConnexionEnMemoire } from "../../../../packages/outils-mcp/src/memoire";
+import { demarrerTs, rejouer } from "../../../../packages/mcp-tools/test/differentiel";
+import { ClientBrut } from "../../../../packages/mcp-tools/test/aides";
+import { ouvrirEnMemoire } from "../../../../packages/mcp-tools/src/memoire";
+import type { ConnexionEnMemoire } from "../../../../packages/mcp-tools/src/memoire";
 import { PER_TYPE, reinitialiserRefus, toolDescription } from "../../src/graphiques/moteur/index";
 import {
   finish,

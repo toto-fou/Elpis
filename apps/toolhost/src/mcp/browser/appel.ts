@@ -12,8 +12,8 @@ import {
   rappelOnglet,
   refusSessionDAutrui,
 } from "@elpis/navigateur";
-import { getUsername, readMetaField } from "@elpis/outils-mcp";
-import type { ContexteAppel } from "@elpis/outils-mcp";
+import { getUsername, readMetaField } from "@elpis/mcp-tools";
+import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current, lireSousAgent } from "@elpis/security";
 import type { SousAgentHote } from "@elpis/security";
 

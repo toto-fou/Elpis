@@ -5,9 +5,9 @@ import type { Ref } from "vue";
 
 import { suiteOAuthValide } from "../../features/auth/sso";
 import { copyImageFields } from "../../features/images/formats";
-import { capturesRestituees } from "../../features/chat/historique/historique";
-import { segmentsOutils } from "../../features/chat/outils/segments";
-import type { MessageChat } from "../../features/chat/coeur/types";
+import { capturesRestituees } from "../../features/chat/history/historique";
+import { segmentsOutils } from "../../features/chat/tools/segments";
+import type { MessageChat } from "../../features/chat/core/types";
 import type { FetchAuth } from "../../features/editor/etat";
 
 export const CLE_SESSION = "elpis_chat_session";

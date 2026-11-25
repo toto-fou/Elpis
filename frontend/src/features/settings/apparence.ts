@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 
 import { definirMouvement } from "../../platform/mouvement";
 import { corpsJson, estObjet, liste, objet, texte } from "../../utils/lecture-json";
-import { rethemerVisuels as rethemerRendus } from "../chat/rendu/enrichissement";
+import { rethemerVisuels as rethemerRendus } from "../chat/render/enrichissement";
 import { lireMemoire, poserHabillage } from "./habillage";
 import type { Habillage, ModeTheme } from "./habillage";
 import type { Persistance } from "./persistance";

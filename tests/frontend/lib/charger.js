@@ -79,16 +79,16 @@ function globalsPortes(mode, surcharges) {
         setupRunDetails: src('details-run.ts').setupRunDetails,
         setupChatModels: src('modeles/modeles.ts').setupChatModels,
         setupChatRendering: (vue, refs, ctx) => src('rendu/rendu-chat.ts').creerRenduChat(md, vue, refs, ctx),
-        setupChatVirtualScroll: require('../../../frontend/src/features/chat/liste/defilement-virtuel.ts').creerDefilementVirtuel,
-        setupChatCompose: require('../../../frontend/src/features/chat/composeur/composeur.ts').creerComposeur,
-        setupChatSlash: require('../../../frontend/src/features/chat/composeur/slash.ts').creerMenuSlash,
-        setupChatTemplates: require('../../../frontend/src/features/chat/composeur/templates.ts').creerTemplates,
-        setupChatDnd: require('../../../frontend/src/features/chat/composeur/depot.ts').creerDepotChat,
+        setupChatVirtualScroll: require('../../../frontend/src/features/chat/list/defilement-virtuel.ts').creerDefilementVirtuel,
+        setupChatCompose: require('../../../frontend/src/features/chat/composer/composeur.ts').creerComposeur,
+        setupChatSlash: require('../../../frontend/src/features/chat/composer/slash.ts').creerMenuSlash,
+        setupChatTemplates: require('../../../frontend/src/features/chat/composer/templates.ts').creerTemplates,
+        setupChatDnd: require('../../../frontend/src/features/chat/composer/depot.ts').creerDepotChat,
         setupChatMemoryCard: require('../../../frontend/src/features/chat/message/effets.ts').creerCartesMemoire,
         setupChatDiffCard: require('../../../frontend/src/features/chat/message/fichiers-modifies.ts').creerCarteFichiers,
         elpisFilesChanged: require('../../../frontend/src/features/chat/message/fichiers-modifies.ts').elpisFilesChanged,
-        setupChatSearch: require('../../../frontend/src/features/chat/historique/recherche.ts').creerRechercheChat,
-        setupChatHistory: (vue, refs, ctx, deps) => require('../../../frontend/src/features/chat/historique/historique.ts').creerHistoriqueChat(vue, refs, ctx, deps, null),
+        setupChatSearch: require('../../../frontend/src/features/chat/history/recherche.ts').creerRechercheChat,
+        setupChatHistory: (vue, refs, ctx, deps) => require('../../../frontend/src/features/chat/history/historique.ts').creerHistoriqueChat(vue, refs, ctx, deps, null),
         setupChatVoice: (vue, refs, ctx) => require('../../../frontend/src/features/voix/voix.ts').creerVoix(refs, ctx),
         setupChatSampling: (vue, refs, ctx) => require('../../../frontend/src/features/settings/echantillonnage.ts').setupEchantillonnage(vue, refs, Object.assign({ stockage: surcharges && surcharges.localStorage }, ctx)),
         setupChatImage: (vue, refs, ctx) => require('../../../frontend/src/features/images/images.ts').creerImages(apiImagesInerte(), refs, ctx),
@@ -106,7 +106,7 @@ function apiImagesInerte() {
 
 /** Moteur Markdown porté (features/chat/rendu), sans marked : texte échappé, comme la page sans vendor. */
 function moteurMarkdownSansMarked() {
-    return require('../../../frontend/src/features/chat/rendu/markdown.ts').creerMoteurMarkdown({ analyseur: undefined });
+    return require('../../../frontend/src/features/chat/render/markdown.ts').creerMoteurMarkdown({ analyseur: undefined });
 }
 
 /** Doublures inertes des globals de session portés (features/auth, qui tirent Zod) : les usines historiques s'y branchent sans réseau. */

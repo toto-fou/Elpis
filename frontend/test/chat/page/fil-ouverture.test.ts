@@ -14,7 +14,7 @@ const { bouchon } = vi.hoisted(() => ({
     return { default: defineComponent({ name: nom, render: () => h("div", { "data-bouchon": nom }) }) };
   },
 }));
-vi.mock("../../../src/components/chat/liste/ListeMessages.vue", () => bouchon("ListeMessages"));
+vi.mock("../../../src/components/chat/list/ListeMessages.vue", () => bouchon("ListeMessages"));
 vi.mock("../../../src/components/chat/page/AccueilChat.vue", () => bouchon("AccueilChat"));
 vi.mock("../../../src/components/chat/page/RechercheMessages.vue", () => bouchon("RechercheMessages"));
 

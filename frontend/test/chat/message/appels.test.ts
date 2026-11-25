@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { appelsDuTour } from "../../../src/features/chat/message/appels";
 import type { AppelTour } from "../../../src/features/chat/message/appels";
 import { chronologieTour } from "../../../src/features/chat/message/chronologie";
-import type { EtapeOutil } from "../../../src/features/chat/outils/types";
+import type { EtapeOutil } from "../../../src/features/chat/tools/types";
 
 const lit = (path: string, seg: number, extra: Partial<EtapeOutil> = {}): EtapeOutil => ({
   name: "read_file",

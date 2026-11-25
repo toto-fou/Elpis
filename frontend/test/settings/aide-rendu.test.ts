@@ -7,9 +7,9 @@ import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import ModaleAide from "../../src/components/chat/modales/ModaleAide.vue";
-import { CLE_MODALES } from "../../src/features/chat/modales/domaine";
-import { clicMarkdown } from "../../src/features/chat/rendu/enrichissement";
+import ModaleAide from "../../src/components/chat/modals/ModaleAide.vue";
+import { CLE_MODALES } from "../../src/features/chat/modals/domaine";
+import { clicMarkdown } from "../../src/features/chat/render/enrichissement";
 import { BLOCS_AIDE } from "../../src/features/settings/aide";
 import {
   ancreTitre,

@@ -3,10 +3,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { vBlocHtml } from "../../features/chat/rendu/bloc-html";
-import { ATTRIBUT_COMPOSANT } from "../../features/chat/rendu/enrichissement";
-import { listerBlocs } from "../../features/chat/rendu/flux-blocs";
-import type { AffichageBlocs, PorteurFlux } from "../../features/chat/rendu/porteur-flux";
+import { vBlocHtml } from "../../features/chat/render/bloc-html";
+import { ATTRIBUT_COMPOSANT } from "../../features/chat/render/enrichissement";
+import { listerBlocs } from "../../features/chat/render/flux-blocs";
+import type { AffichageBlocs, PorteurFlux } from "../../features/chat/render/porteur-flux";
 
 import type { BlocRendu } from "./ContenuMarkdown.vue";
 

@@ -5,10 +5,10 @@ import { computed, inject, onUnmounted, ref, watch } from "vue";
 import type { ResumeJob } from "@elpis/contracts";
 
 import { preferencesChat } from "../../settings/affichage-chat.ts";
-import { CLE_MODALES } from "../modales/domaine.ts";
-import { avecJobFond } from "../outils/agents.ts";
-import { fmtCompression, fmtDuree } from "../outils/format.ts";
-import type { EtapeOutil } from "../outils/types.ts";
+import { CLE_MODALES } from "../modals/domaine.ts";
+import { avecJobFond } from "../tools/agents.ts";
+import { fmtCompression, fmtDuree } from "../tools/format.ts";
+import type { EtapeOutil } from "../tools/types.ts";
 import { CLE_FIL, CLE_PAGE, domaine } from "../page/domaines.ts";
 import { capturesDuTour, visionneuseCaptures } from "./captures-tour.ts";
 import { chronologieTour } from "./chronologie.ts";

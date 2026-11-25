@@ -3,7 +3,7 @@
 import type { EtatJob, ResumeJob, StatutTache } from "@elpis/contracts";
 
 import { fmtTokenCount } from "../../../utils/utils-purs.ts";
-import { libelleStatutTache } from "../outils/bilan-tache.ts";
+import { libelleStatutTache } from "../tools/bilan-tache.ts";
 
 const ETATS: Readonly<Record<EtatJob, string>> = {
   starting: "démarrage",

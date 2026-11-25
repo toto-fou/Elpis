@@ -3,7 +3,7 @@
 //  tests/frontend/slash-unit.mjs
 //  Lancer : node tests/frontend/slash-unit.mjs
 //
-//  Cible : frontend/src/features/chat/composeur/slash.ts — le menu « / » du composeur et
+//  Cible : frontend/src/features/chat/composer/slash.ts — le menu « / » du composeur et
 //  la résolution des commandes à l'envoi.
 //
 //  POURQUOI CE TEST

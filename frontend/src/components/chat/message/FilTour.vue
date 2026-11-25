@@ -7,10 +7,10 @@ import type { EntreeMessage } from "../../../features/chat/message/types";
 import { resumeCompression, utiliserTour } from "../../../features/chat/message/tour-affiche";
 
 import ContenuMarkdown from "../ContenuMarkdown.vue";
-import CarteOutil from "../outils/CarteOutil.vue";
-import LigneEtapes from "../outils/LigneEtapes.vue";
-import LigneJob from "../outils/LigneJob.vue";
-import LignesAgents from "../outils/LignesAgents.vue";
+import CarteOutil from "../tools/CarteOutil.vue";
+import LigneEtapes from "../tools/LigneEtapes.vue";
+import LigneJob from "../tools/LigneJob.vue";
+import LignesAgents from "../tools/LignesAgents.vue";
 import EffetMemoire from "./EffetMemoire.vue";
 import LigneReflexion from "./LigneReflexion.vue";
 

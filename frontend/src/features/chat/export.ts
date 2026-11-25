@@ -3,7 +3,7 @@
 import * as marked from "marked";
 
 import { escapeHtml, fmtElapsed } from "../../utils/utils-purs.ts";
-import { purificateur } from "./rendu/instance.ts";
+import { purificateur } from "./render/instance.ts";
 
 export type FormatExport = "json" | "md" | "txt" | "pdf";
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/page/puces.ts — libellés des puces d'état du composeur (contexte, tâches de la session, réflexion) et nom de modèle abrégé. */
-import type { TacheSession } from "../outils/types";
+import type { TacheSession } from "../tools/types";
 import type { OccupationContexte, StatsDirect } from "./types";
 
 export interface PuceContexte {

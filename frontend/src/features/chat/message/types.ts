@@ -9,9 +9,9 @@ import type {
   GroupeSegment,
   MessageOutils,
   PatchUiMessage,
-} from "../outils/types";
+} from "../tools/types";
 import type { ProgressionImage } from "../../images/formats";
-import type { PorteurFlux } from "../rendu/porteur-flux";
+import type { PorteurFlux } from "../render/porteur-flux";
 import type { ImageAffichee } from "../../images/partage";
 
 export interface MetriquesMessage {

@@ -5,7 +5,7 @@ import { ref } from "vue";
 import { fmtTokenCount, tokenBreakdown } from "../../utils/utils-purs.ts";
 import type { DetailTokens } from "../../utils/utils-purs.ts";
 import { telechargerBlob } from "./export.ts";
-import type { FetchAuth } from "./flux/aides.ts";
+import type { FetchAuth } from "./stream/aides.ts";
 
 export interface EtatDetailsRun {
   runId: string;

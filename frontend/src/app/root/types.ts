@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/app/root/types.ts — modules montés par la racine (surfaces typées), présents ou non selon la page. */
 import type { setupAuth } from "../../features/auth/auth";
-import type { setupChat } from "../../features/chat/coeur/chat";
+import type { setupChat } from "../../features/chat/core/chat";
 import type { SurfaceAdmin } from "../../features/admin/console";
 import type { setupAdminRuns } from "../../features/admin/executions";
 import type { setupAdminSkins } from "../../features/admin/skins";

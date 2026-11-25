@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
-import { ouvrirApercu } from "../../features/chat/rendu/apercu";
+import { ouvrirApercu } from "../../features/chat/render/apercu";
 import {
   apercuSkin,
   composerApercu,

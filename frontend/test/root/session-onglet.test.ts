@@ -4,8 +4,8 @@ import { ref } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { creerSessionOnglet } from "../../src/app/root/session-onglet";
-import type { MessageChat } from "../../src/features/chat/coeur/types";
-import { moteurMarkdown } from "../../src/features/chat/rendu/instance";
+import type { MessageChat } from "../../src/features/chat/core/types";
+import { moteurMarkdown } from "../../src/features/chat/render/instance";
 
 afterEach(() => sessionStorage.clear());
 

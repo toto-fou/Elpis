@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 
-import { fmtDuree } from "../../../features/chat/outils/format";
+import { fmtDuree } from "../../../features/chat/tools/format";
 
 import LibelleVivant from "../../common/LibelleVivant.vue";
 import TexteFlux from "../TexteFlux.vue";

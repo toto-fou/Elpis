@@ -4,7 +4,7 @@ import { createApp, h, nextTick } from "vue";
 import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import PuceJobs from "../../../src/components/chat/outils/PuceJobs.vue";
+import PuceJobs from "../../../src/components/chat/tools/PuceJobs.vue";
 import { job } from "./outils-jobs";
 
 let app: App | null = null;

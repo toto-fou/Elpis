@@ -1619,7 +1619,7 @@
       "count": 8
     }
   },
-  "frontend/src/components/chat/modales/ModaleAide.vue": {
+  "frontend/src/components/chat/modals/ModaleAide.vue": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -1754,82 +1754,82 @@
       "count": 3
     }
   },
-  "frontend/src/features/chat/coeur/chat.ts": {
+  "frontend/src/features/chat/core/chat.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "frontend/src/features/chat/coeur/compression-manuelle.ts": {
+  "frontend/src/features/chat/core/compression-manuelle.ts": {
     "elpis/no-silent-failure": {
       "count": 5
     }
   },
-  "frontend/src/features/chat/coeur/deltas-outils.ts": {
+  "frontend/src/features/chat/core/deltas-outils.ts": {
     "elpis/no-silent-failure": {
       "count": 6
     }
   },
-  "frontend/src/features/chat/coeur/envoi.ts": {
+  "frontend/src/features/chat/core/envoi.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/coeur/formats.ts": {
+  "frontend/src/features/chat/core/formats.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/coeur/generation.ts": {
+  "frontend/src/features/chat/core/generation.ts": {
     "elpis/no-silent-failure": {
       "count": 13
     }
   },
-  "frontend/src/features/chat/coeur/outils-chat.ts": {
+  "frontend/src/features/chat/core/outils-chat.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/features/chat/coeur/runs.ts": {
+  "frontend/src/features/chat/core/runs.ts": {
     "elpis/no-silent-failure": {
       "count": 13
     }
   },
-  "frontend/src/features/chat/coeur/segments-vue.ts": {
+  "frontend/src/features/chat/core/segments-vue.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/coeur/vue-flux.ts": {
+  "frontend/src/features/chat/core/vue-flux.ts": {
     "elpis/no-silent-failure": {
       "count": 11
     }
   },
-  "frontend/src/features/chat/composeur/composeur.ts": {
+  "frontend/src/features/chat/composer/composeur.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "frontend/src/features/chat/composeur/depot.ts": {
+  "frontend/src/features/chat/composer/depot.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/composeur/liste-serveur.ts": {
+  "frontend/src/features/chat/composer/liste-serveur.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/composeur/premier-envoi.ts": {
+  "frontend/src/features/chat/composer/premier-envoi.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/composeur/slash.ts": {
+  "frontend/src/features/chat/composer/slash.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "frontend/src/features/chat/composeur/templates.ts": {
+  "frontend/src/features/chat/composer/templates.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
@@ -1839,27 +1839,27 @@
       "count": 2
     }
   },
-  "frontend/src/features/chat/flux/aides.ts": {
+  "frontend/src/features/chat/stream/aides.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/flux/compression.ts": {
+  "frontend/src/features/chat/stream/compression.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "frontend/src/features/chat/historique/historique.ts": {
+  "frontend/src/features/chat/history/historique.ts": {
     "elpis/no-silent-failure": {
       "count": 12
     }
   },
-  "frontend/src/features/chat/historique/ouverture.ts": {
+  "frontend/src/features/chat/history/ouverture.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "frontend/src/features/chat/historique/recherche.ts": {
+  "frontend/src/features/chat/history/recherche.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -1894,67 +1894,67 @@
       "count": 1
     }
   },
-  "frontend/src/features/chat/modeles/modeles.ts": {
+  "frontend/src/features/chat/models/modeles.ts": {
     "elpis/no-silent-failure": {
       "count": 13
     }
   },
-  "frontend/src/features/chat/outils/agents.ts": {
+  "frontend/src/features/chat/tools/agents.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/outils/format.ts": {
+  "frontend/src/features/chat/tools/format.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/features/chat/outils/segments.ts": {
+  "frontend/src/features/chat/tools/segments.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "frontend/src/features/chat/outils/sortie.ts": {
+  "frontend/src/features/chat/tools/sortie.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/rendu/coloration.ts": {
+  "frontend/src/features/chat/render/coloration.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/features/chat/rendu/enrichissement.ts": {
+  "frontend/src/features/chat/render/enrichissement.ts": {
     "elpis/no-silent-failure": {
       "count": 5
     }
   },
-  "frontend/src/features/chat/rendu/fin-de-bloc.ts": {
+  "frontend/src/features/chat/render/fin-de-bloc.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/rendu/graphiques.ts": {
+  "frontend/src/features/chat/render/graphiques.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "frontend/src/features/chat/rendu/habillage-code.ts": {
+  "frontend/src/features/chat/render/habillage-code.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/chat/rendu/markdown.ts": {
+  "frontend/src/features/chat/render/markdown.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/features/chat/rendu/purification.ts": {
+  "frontend/src/features/chat/render/purification.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "frontend/src/features/chat/rendu/svg.ts": {
+  "frontend/src/features/chat/render/svg.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }

@@ -2,8 +2,8 @@
 /** frontend/test/chat/jobs/format.test.ts — libellés français : durée, déclencheurs armés, raisons d'écart. */
 import { describe, expect, it } from "vitest";
 
-import { toolIconFor } from "../../../src/features/chat/coeur/formats";
-import { texteEtape } from "../../../src/features/chat/outils/verbes";
+import { toolIconFor } from "../../../src/features/chat/core/formats";
+import { texteEtape } from "../../../src/features/chat/tools/verbes";
 import { dureeFr, issueJob, libelleArme, libelleJob } from "../../../src/features/chat/jobs/format";
 
 describe("format des tâches de fond", () => {

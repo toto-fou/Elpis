@@ -4,9 +4,9 @@ import * as marked from "marked";
 
 import { mouvementReduit } from "../../platform/mouvement";
 import { escapeHtml } from "../../utils/utils-purs";
-import { enrichirBloc } from "../chat/rendu/enrichissement";
-import { habillerBlocsCode } from "../chat/rendu/habillage-code";
-import { moteurMarkdown } from "../chat/rendu/instance";
+import { enrichirBloc } from "../chat/render/enrichissement";
+import { habillerBlocsCode } from "../chat/render/habillage-code";
+import { moteurMarkdown } from "../chat/render/instance";
 
 const CLE = /^<!--\s*aide:\s*([a-z0-9-]+)\s*-->\s*$/;
 /** Lien d'un clip du guide : seul le nom du fichier compte, le dossier est fixe côté serveur. */

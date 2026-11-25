@@ -24,7 +24,7 @@ import type {
   EntreeMessage,
   MessageAffiche,
 } from "../../../src/features/chat/message/types";
-import type { EtapeOutil } from "../../../src/features/chat/outils/types";
+import type { EtapeOutil } from "../../../src/features/chat/tools/types";
 import { CLE_CONVERSATION, CLE_FIL, CLE_PAGE } from "../../../src/features/chat/page/domaines";
 import type { DomaineConversation } from "../../../src/features/chat/page/types";
 import type { DomainePage } from "../../../src/features/chat/page/types";

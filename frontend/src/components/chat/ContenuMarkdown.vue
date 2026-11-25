@@ -3,8 +3,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, onUpdated, useTemplateRef, watch } from "vue";
 
-import { vBlocHtml } from "../../features/chat/rendu/bloc-html";
-import { planifierColoration } from "../../features/chat/rendu/coloration";
+import { vBlocHtml } from "../../features/chat/render/bloc-html";
+import { planifierColoration } from "../../features/chat/render/coloration";
 import {
   ATTRIBUT_COMPOSANT,
   annulerEnrichissement,
@@ -12,10 +12,10 @@ import {
   enrichirBloc,
   enrichirBlocs,
   planifierEnrichissement,
-} from "../../features/chat/rendu/enrichissement";
-import { listerBlocs } from "../../features/chat/rendu/flux-blocs";
-import { moteurMarkdown } from "../../features/chat/rendu/instance";
-import type { AffichageBlocs, PorteurFlux } from "../../features/chat/rendu/porteur-flux";
+} from "../../features/chat/render/enrichissement";
+import { listerBlocs } from "../../features/chat/render/flux-blocs";
+import { moteurMarkdown } from "../../features/chat/render/instance";
+import type { AffichageBlocs, PorteurFlux } from "../../features/chat/render/porteur-flux";
 import { pastilleDe, poserPastilles } from "../../features/rag/renvois";
 import type { RenvoisMessage } from "../../features/rag/renvois";
 

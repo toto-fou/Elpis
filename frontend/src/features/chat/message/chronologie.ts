@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/message/chronologie.ts — un tour en une liste ordonnée, dans l'ordre d'arrivée : réflexion, texte, étapes consécutives groupées et numérotées sur le tour, sous-agents, tâches de fond, mémoire, compression ; même liste en direct et au rechargement. */
-import type { EtapeOutil, ExecutionSousAgent } from "../outils/types.ts";
+import type { EtapeOutil, ExecutionSousAgent } from "../tools/types.ts";
 import { estEcritureMemoire } from "./effets.ts";
 import { estLancementJob } from "./taches-fond.ts";
 

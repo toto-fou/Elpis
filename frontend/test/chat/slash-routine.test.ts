@@ -3,8 +3,8 @@
 import * as Vue from "vue";
 import { describe, expect, it, vi } from "vitest";
 
-import { creerMenuSlash } from "../../src/features/chat/composeur/slash";
-import type { CtxSlash } from "../../src/features/chat/composeur/slash";
+import { creerMenuSlash } from "../../src/features/chat/composer/slash";
+import type { CtxSlash } from "../../src/features/chat/composer/slash";
 
 function monter(avecAssistant = true) {
   const ta = document.createElement("textarea");

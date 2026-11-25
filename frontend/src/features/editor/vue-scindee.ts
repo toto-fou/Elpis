@@ -2,7 +2,7 @@
 /** frontend/src/features/editor/vue-scindee.ts — vue scindée (deux éditeurs, aperçu web ou rendu Markdown/SVG à droite, diviseur), aperçu Markdown/SVG en direct et visionneuse d'image (zoom). */
 import { computed, nextTick, ref, watch } from "vue";
 
-import { purifierSvg } from "../chat/rendu/instance";
+import { purifierSvg } from "../chat/render/instance";
 import type { CtxEditeur, EtatEditeur } from "./etat";
 import type { LiensEditeur, ServicesEditeur } from "./liens";
 import { parImage, suivreGlissement } from "./redimension";

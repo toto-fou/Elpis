@@ -3,7 +3,7 @@
 //  tests/frontend/test_thinking_title.js
 //  Lancer : node tests/frontend/test_thinking_title.js
 //
-//  Cible : frontend/src/features/chat/flux/titre-reflexion.ts — le titre humain
+//  Cible : frontend/src/features/chat/stream/titre-reflexion.ts — le titre humain
 //  dérivé du raisonnement du modèle, affiché dans la barre d'état
 //  pendant qu'il réfléchit.
 //

@@ -3,12 +3,12 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerEtatChat, creerEtatFlux } from "../../../src/features/chat/coeur/etat";
-import type { CoeurChat, LiensChat } from "../../../src/features/chat/coeur/liens";
-import { creerRuns } from "../../../src/features/chat/coeur/runs";
-import { creerDefilementVirtuel } from "../../../src/features/chat/liste/defilement-virtuel";
-import type { EntreeListe, RefsDefilement } from "../../../src/features/chat/liste/defilement-virtuel";
-import type { MessageChat, RefsRacineChat } from "../../../src/features/chat/coeur/types";
+import { creerEtatChat, creerEtatFlux } from "../../../src/features/chat/core/etat";
+import type { CoeurChat, LiensChat } from "../../../src/features/chat/core/liens";
+import { creerRuns } from "../../../src/features/chat/core/runs";
+import { creerDefilementVirtuel } from "../../../src/features/chat/list/defilement-virtuel";
+import type { EntreeListe, RefsDefilement } from "../../../src/features/chat/list/defilement-virtuel";
+import type { MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
 import { json, REVEIL } from "./outils-jobs";
 
 const TEXTE = "[Automatic wake-up: background job event(s).]";

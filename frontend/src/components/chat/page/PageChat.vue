@@ -4,12 +4,12 @@
 import { computed, useTemplateRef, watch } from "vue";
 
 import { CLE_COMPOSEUR, CLE_CONVERSATION, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
-import { glisserAuPremierEnvoi } from "../../../features/chat/composeur/premier-envoi";
+import { glisserAuPremierEnvoi } from "../../../features/chat/composer/premier-envoi";
 import { utiliserEchecsJobs } from "../../../features/chat/page/echecs-jobs";
 import { accompagnerVolets } from "../../../features/common/volet";
 import MascottePerchee from "../../mascot/MascottePerchee.vue";
-import MenuMention from "../composeur/MenuMention.vue";
-import PiecesJointes from "../composeur/PiecesJointes.vue";
+import MenuMention from "../composer/MenuMention.vue";
+import PiecesJointes from "../composer/PiecesJointes.vue";
 import AlerteContexte from "./AlerteContexte.vue";
 import BarreComposeur from "./BarreComposeur.vue";
 import BoutonBas from "./BoutonBas.vue";

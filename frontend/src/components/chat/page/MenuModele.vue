@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
 
-import { resumeCharge } from "../../../features/chat/modeles/charge";
+import { resumeCharge } from "../../../features/chat/models/charge";
 import { CLE_ENTETE, CLE_MODELES, domaine } from "../../../features/chat/page/domaines";
 import { contientFocus, focusPremiere, naviguerMenu } from "../../../features/chat/page/menu-clavier";
 import {

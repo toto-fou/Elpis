@@ -12,8 +12,8 @@ import type { ModelePrompt, Prompt, PromptPartage, ReponseComptesLite } from "@e
 import type { Ref } from "vue";
 
 import { corpsJson, detailErreur, lireSchema, objet, texte } from "../../utils/lecture-json";
-import { elpisTemplates } from "../chat/composeur/templates";
-import type { AnalyseTemplate } from "../chat/composeur/templates";
+import { elpisTemplates } from "../chat/composer/templates";
+import type { AnalyseTemplate } from "../chat/composer/templates";
 import type { CtxReglages, RefsReglages, VueReglages } from "./types";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };

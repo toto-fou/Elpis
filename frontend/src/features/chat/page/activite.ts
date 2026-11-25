@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/page/activite.ts — retour à une ligne du fil : étape `shell_job` d'une tâche de fond, défilement jusqu'à la ligne avec un bref surlignage. */
 import { mouvementReduit } from "../../../platform/mouvement";
-import type { MessageChat } from "../coeur/types";
+import type { MessageChat } from "../core/types";
 
 const messagesChat = (m: readonly unknown[]): readonly MessageChat[] => m as readonly MessageChat[];
 

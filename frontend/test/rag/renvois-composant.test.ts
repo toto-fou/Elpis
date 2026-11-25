@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ContenuMarkdown from "../../src/components/chat/ContenuMarkdown.vue";
 import type { MessageMarkdown } from "../../src/components/chat/ContenuMarkdown.vue";
-import type { AffichageBlocs } from "../../src/features/chat/rendu/porteur-flux";
+import type { AffichageBlocs } from "../../src/features/chat/render/porteur-flux";
 import { poserPastilles } from "../../src/features/rag/renvois";
 import type { RenvoisMessage } from "../../src/features/rag/renvois";
 import type * as Renvois from "../../src/features/rag/renvois";

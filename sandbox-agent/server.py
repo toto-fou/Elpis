@@ -2969,8 +2969,9 @@ class _Jobs:
 
     def _superviser(self) -> None:
         """Toutes les 0,5 s : fin et déclencheurs de TOUS les jobs, puis leurs journaux, chacun dans son budget."""
-        signales: set = set()
+        signales: set = set()                            # (job, phase) already reported while still failing
         while not self._arret.wait(_JOBS_TOUR_S):
+            echecs: list = []
             with self._jv:
                 suivis = [j for j in self._jobs.values() if j.state == "running" and not j.arret]
                 if not suivis and not any(j.arret for j in self._jobs.values()):
@@ -2981,11 +2982,18 @@ class _Jobs:
                 for phase in ("evaluate", "advance"):
                     for job in suivis:
                         try:
-                            self._evaluer(job, ports) if phase == "evaluate" else self._avancer(job)
-                        except Exception as e:  # noqa: BLE001 — one failing job must not stop the others; logged once per job and phase
-                            if (job.id, phase) not in signales:
-                                signales.add((job.id, phase))
-                                _log.warning("[agent] job %s: %s failed: %s: %s", job.id, phase, type(e).__name__, e)
+                            if phase == "evaluate":
+                                self._evaluer(job, ports)
+                            else:
+                                self._avancer(job)
+                        except Exception as e:  # noqa: BLE001 — one failing job must not stop the others; reported below
+                            echecs.append((job.id, phase, e))
+                        else:
+                            signales.discard((job.id, phase))
+            for ident, phase, err in echecs:               # logged outside the jobs lock, once per failure streak
+                if (ident, phase) not in signales:
+                    signales.add((ident, phase))
+                    _log.warning("[agent] job %s: %s failed: %s: %s", ident, phase, type(err).__name__, err)
 
     def _vivant(self, job: _Job) -> bool:
         if job.proc is not None:
@@ -3760,6 +3768,7 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--lock-wait", type=float, default=10.0,
                     help="attente du verrou d'instance (s) : un agent qui s'arrête le tient encore")
     args = ap.parse_args(argv)
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     os.umask(0o022)                                      # un seul UID écrit dans /work
     if _verrou_instance(os.path.dirname(args.socket), args.lock_wait) is None:
         return 0

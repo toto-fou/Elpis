@@ -1,0 +1,29 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`composer(): boot side effects > mode admin: extensions and guards 1`] = `
+{
+  "extensions": 4,
+  "gardes": [
+    "admin",
+    "interne",
+    "loopback",
+    "service",
+    "session",
+    "staff",
+  ],
+}
+`;
+
+exports[`composer(): boot side effects > mode main: extensions and guards 1`] = `
+{
+  "extensions": 4,
+  "gardes": [
+    "admin",
+    "interne",
+    "loopback",
+    "service",
+    "session",
+    "staff",
+  ],
+}
+`;

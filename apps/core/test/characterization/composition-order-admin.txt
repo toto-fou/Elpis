@@ -1,0 +1,35 @@
+brancherGardeUrl
+brancherCoffreMcpDuCore
+installerComptesMemoire
+installerIndexSessions
+installerComptesSkills
+installerPrimitivesBureau
+installerAncres
+installerComptesBureau
+startup: sessions de navigateur des sous-agents du process précédent modes=main background
+brancherPurgeRevocations
+startup: découvertes des fournisseurs SSO background
+stop: connexions aux agents bureau
+stop: journal commun
+startup: canal interne main → admin modes=admin background
+brancherMoteurMetriques
+startup: moniteur système modes=admin
+startup: échantillonneur du process
+stop: moteur des métriques
+installerPublicationNotifications
+brancherIndexationRag
+brancherHistoriqueJournal
+brancherLlm
+brancherDiffusionLlm
+brancherBoucle
+brancherContexte
+brancherExecutions
+brancherTour
+brancherObservabilite
+brancherOutilsMcp
+brancherInvalidationOutils
+installerClientVoix
+startup: détection des capacités llama background
+startup: sonde du moteur d'inférence modes=main background
+startup: entretien quotidien modes=main background
+startup: sauvegarde distante modes=main background

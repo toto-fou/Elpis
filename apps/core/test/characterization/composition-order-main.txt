@@ -1,0 +1,49 @@
+brancherGardeUrl
+brancherCoffreMcpDuCore
+installerComptesMemoire
+installerIndexSessions
+installerComptesSkills
+installerPrimitivesBureau
+installerAncres
+installerComptesBureau
+installerMeneur
+installerPlanificateur
+startup: planificateur des routines modes=main background
+stop: planificateur des routines
+startup: pré-chauffage des outils MCP modes=main background
+startup: sessions de navigateur des sous-agents du process précédent modes=main background
+brancherPurgeRevocations
+startup: purge des révocations de session modes=main background
+startup: découvertes des fournisseurs SSO background
+stop: relais vers l'hôte d'outils
+stop: connexions aux agents bureau
+stop: journal commun
+startup: empreinte de démarrage modes=main
+brancherMoteurMetriques
+startup: échantillonneur du process
+stop: moteur des métriques
+installerPublicationNotifications
+brancherIndexationRag
+startup: indexation RAG modes=main background
+stop: indexation RAG
+brancherJobs
+startup: réveilleur des tâches de fond modes=main
+stop: réveilleur des tâches de fond
+brancherHistoriqueJournal
+brancherLlm
+brancherDiffusionLlm
+brancherBoucle
+brancherContexte
+brancherExecutions
+brancherTour
+brancherObservabilite
+brancherOutilsMcp
+brancherInvalidationOutils
+installerClientVoix
+creerServeurEnProcessus
+enregistrerFamillesEnProcessus
+stop: serveur MCP en processus
+startup: détection des capacités llama background
+startup: sonde du moteur d'inférence modes=main background
+startup: entretien quotidien modes=main background
+startup: sauvegarde distante modes=main background

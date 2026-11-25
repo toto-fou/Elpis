@@ -240,7 +240,7 @@ export async function construireHote(
     const liste = [...sources].sort();
     const empreinte = empreinteSources(RACINE, liste);
     const version = (
-      JSON.parse(readFileSync(path.join(HOTE, "package.json"), "utf-8")) as { version: string }
+      JSON.parse(readFileSync(path.join(RACINE, "package.json"), "utf-8")) as { version: string }
     ).version;
     writeFileSync(
       path.join(provisoire, "construction.json"),

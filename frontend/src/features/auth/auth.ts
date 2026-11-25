@@ -6,6 +6,7 @@ import type { Ref } from "vue";
 import { z } from "zod";
 
 import type { ClientHttp } from "../../platform/http/client";
+import { PRODUCT_VERSION } from "../../platform/version";
 import type { ApiResult } from "../../platform/http/resultat";
 import { adresseLogo } from "../communs/logo";
 import type { HttpLegacy, Toast } from "../../platform/http/legacy";
@@ -173,7 +174,7 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
       const a = data.app_info;
       ctx.appInfo.value = {
         name: ou(a.name, "Elpis"),
-        version: ou(a.version, "0.2.0"),
+        version: ou(a.version, PRODUCT_VERSION),
         teamName: ou(a.team_name, ""),
         engine: ou(a.engine, "llama.cpp"),
         description: ou(a.description, ""),

@@ -9,6 +9,7 @@ import { corpsJson, estObjet, lireSchema, listeObjets, objet, texte } from "../.
 import type { BaseAdmin } from "./etat";
 import { diffFeuilles, lireChemin, poserChemin } from "./etat";
 import { journal } from "../../platform/journal";
+import { PRODUCT_VERSION } from "../../platform/version";
 import { suivreHotePort } from "../../utils/llama-url";
 import type { ConfigAdmin } from "./types";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
@@ -144,7 +145,7 @@ function completerConfig(brut: Noeud): ConfigAdmin {
   if (!c["app_info"]) {
     c["app_info"] = {
       name: "Elpis",
-      version: "0.2.0",
+      version: PRODUCT_VERSION,
       team_name: "",
       engine: "llama.cpp",
       description: "",

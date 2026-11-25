@@ -2,6 +2,7 @@
 <!-- frontend/src/components/admin/PageGeneral.vue — pages Instance, Écran d'accueil et Vision. -->
 <script setup lang="ts">
 import { domaineAdmin } from "../../features/admin/domaine";
+import { PRODUCT_VERSION } from "../../platform/version";
 import RecadrageImage from "../communs/RecadrageImage.vue";
 import InterrupteurConsole from "./InterrupteurConsole.vue";
 
@@ -63,7 +64,7 @@ const adm = domaineAdmin();
               id="cfg-app-version"
               v-model="adm.configForm.app_info.version"
               data-field="config:app_info.version"
-              placeholder="0.2.0"
+              :placeholder="PRODUCT_VERSION"
               class="set-input max-w-[12rem]"
             />
           </div>

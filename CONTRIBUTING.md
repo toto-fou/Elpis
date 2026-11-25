@@ -68,19 +68,22 @@ the commands above on Node 24.
 <!-- REUSE-IgnoreStart -->
 - New source files: `SPDX-License-Identifier: MIT` header.
 <!-- REUSE-IgnoreEnd -->
-- Describe the change under `## Unreleased` in `CHANGELOG.md`; never change the
-  version (see "Versions and releases" below).
+- Describe the change in a small file `changes/<added|changed|fixed|removed|security>/<slug>.md`
+  (see `changes/README.md`), not in `CHANGELOG.md`; never change the version
+  (see "Versions and releases" below).
 - Sign your commits (`git commit -s`): see "Developer Certificate of Origin" below.
 
 ## Versions and releases
 
 Elpis has one version for the whole product. The root `package.json` carries
-it, and `npm run bump` copies it everywhere else: workspace packages and their
-`@elpis/*` pins, lockfiles, `pyproject.toml`, the browser service, the RAG
-extractor, the desktop agent and the interface defaults.
+it, and `npm run bump` copies it everywhere else: lockfile roots,
+`pyproject.toml`, the browser service, the RAG extractor, the desktop agent and
+the interface defaults. Internal workspace packages stay at `0.0.0` and depend
+on each other as `"@elpis/x": "*"`.
+The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages as `0.0.0`.
 
-- **Pull requests never change the version.** They add their entry under
-  `## Unreleased` in `CHANGELOG.md`.
+- **Pull requests never change the version.** They add one fragment file under
+  `changes/` (no merge conflicts on `CHANGELOG.md`).
 - **A release groups merged work.** A patch release batches compatible changes
   and fixes; it is not cut for each pull request.
 - Versions are `X.Y.Z`, with no pre-release suffix. A version exists once its
@@ -104,7 +107,7 @@ extractor, the desktop agent and the interface defaults.
 Cutting a release:
 
 ```bash
-npm run bump -- 0.1.5    # versions everywhere; "## Unreleased" becomes "## 0.1.5 — <date>"
+npm run bump -- 0.1.5    # versions everywhere; fragments of changes/ (and what is under "## Unreleased") become "## 0.1.5 — <date>"
 npm run bump -- --check  # every location agrees (also run by the CI)
 ```
 

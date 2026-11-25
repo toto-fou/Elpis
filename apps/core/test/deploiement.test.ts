@@ -164,7 +164,7 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       unknown
     >;
     const version = (
-      JSON.parse(readFileSync(path.join(RACINE, "apps", "core", "package.json"), "utf-8")) as {
+      JSON.parse(readFileSync(path.join(RACINE, "package.json"), "utf-8")) as {
         version: string;
       }
     ).version;

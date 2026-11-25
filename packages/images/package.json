@@ -1,6 +1,6 @@
 {
   "name": "@elpis/images",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,8 +10,8 @@
     "./pixels": "./src/pixels.ts"
   },
   "dependencies": {
-    "@elpis/commun": "0.2.0",
-    "@elpis/http": "0.2.0",
+    "@elpis/commun": "*",
+    "@elpis/http": "*",
     "jpeg-js": "0.4.4",
     "pngjs": "7.0.0"
   }

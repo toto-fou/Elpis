@@ -9,6 +9,7 @@ updates:
     open-pull-requests-limit: 5
     # Le runtime est Node 24 (.nvmrc) : ses types le suivent.
     ignore:
+      - dependency-name: "@elpis/*"
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
@@ -16,6 +17,8 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "@elpis/*"
   - package-ecosystem: pip
     directory: /
     schedule:

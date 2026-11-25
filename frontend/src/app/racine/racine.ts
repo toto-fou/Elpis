@@ -11,6 +11,7 @@ import { setupAdminSkins } from "../../features/admin/skins";
 import { setupAuth } from "../../features/auth/auth";
 import { GestionnaireSession } from "../../features/auth/session";
 import { setupChat } from "../../features/chat/coeur/chat";
+import { PRODUCT_VERSION } from "../../platform/version";
 import { LOGO_ELPIS } from "../../features/communs/logo";
 import type { AgentsSlash } from "../../features/chat/composeur/slash";
 import { chatEnOuverture, oublierPrecharge, precharger } from "../../features/chat/historique/ouverture";
@@ -600,7 +601,7 @@ export function creerRacine(options: OptionsRacine = {}) {
   const liveLogs = ref<unknown[]>([]);
   const appInfo = ref<Record<string, unknown>>({
     name: "Elpis",
-    version: "0.2.0",
+    version: PRODUCT_VERSION,
     teamName: "",
     engine: "llama.cpp",
     description: "",

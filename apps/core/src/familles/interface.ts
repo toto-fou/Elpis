@@ -21,6 +21,7 @@ import { servirStatique } from "../interface/statiques";
 import { resoudreUrlPublique } from "../interface/urls-publiques";
 import type { Process, RequetePublique } from "../interface/urls-publiques";
 import type { ModeApp } from "../mode";
+import { PRODUCT_VERSION } from "../version";
 import type { DefinitionRoute, Famille } from "../routes";
 import { drapeauxVoix } from "../voix/config";
 
@@ -140,7 +141,7 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
         ? vue["app_info"]
         : {
             name: "Elpis",
-            version: "0.2.0",
+            version: PRODUCT_VERSION,
             team_name: "Elpis",
             engine: "llama.cpp",
             description: "",

@@ -22,7 +22,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pyJsonDumps, strPy } from "@elpis/commun";
+import { isErrno, pyJsonDumps, strPy } from "@elpis/commun";
 
 import {
   avecVerrou,
@@ -151,8 +151,8 @@ afterEach(() => {
   definirProcessus("");
   try {
     chmodSync(p, 0o600);
-  } catch {
-    /* absent */
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
   }
   rmSync(dossier, { recursive: true, force: true });
 });

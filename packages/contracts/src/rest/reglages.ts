@@ -85,8 +85,27 @@ const reglagesEcrivables = {
   sampling_override: dictionnaire,
 };
 
+/** Keys a user may write through PUT /api/settings: the single allowlist, derived from the schema. */
+export const USER_SETTING_KEYS: ReadonlySet<string> = new Set(Object.keys(reglagesEcrivables));
+
+/** Closed-choice settings and their accepted values (a value outside the set is dropped at write time), taken from the schema enums. */
+export const SETTING_CHOICES = {
+  chat_workflow: reglagesEcrivables.chat_workflow.options,
+  context_display: reglagesEcrivables.context_display.options,
+  thinking_display: reglagesEcrivables.thinking_display.options,
+  footer_metrics: reglagesEcrivables.footer_metrics.options,
+  thread_density: reglagesEcrivables.thread_density.options,
+  editor_ui: reglagesEcrivables.editor_ui.options,
+  ui_motion: reglagesEcrivables.ui_motion.options,
+} as const;
+
 /** Corps du PUT : clés connues de la liste blanche, toutes facultatives ; le serveur ignore les autres. */
 const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
+export type UserSettings = z.infer<typeof reglagesFacultatifs>;
+/** Keys of the writable settings whose value is a boolean. */
+export type BooleanSettingKey = {
+  [K in keyof UserSettings]-?: Exclude<UserSettings[K], undefined> extends boolean ? K : never;
+}[keyof UserSettings];
 export const schemaCorpsReglages = reglagesFacultatifs.loose();
 export const schemaMascotteCatalogue = z.object({
   id: z.string(),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/app/racine/racine.ts — racine de la page (chat ou console) : état partagé, session et HTTP, montage des modules, liens entre modules, cycle de vie ; rend l'objet que les domaines injectés lisent. */
+import type { UserSettings } from "@elpis/contracts";
 import * as Vue from "vue";
 import { computed, nextTick, onMounted, onUnmounted, proxyRefs, reactive, ref, watch } from "vue";
 import type { Ref } from "vue";
@@ -108,19 +109,18 @@ export interface UtilisateurRacine {
   [cle: string]: unknown;
 }
 
-export interface ReglagesRacine {
-  enable_editor: boolean;
-  enable_preview: boolean;
-  editor_ratio: number;
+export type ReglagesRacine = Required<
+  Pick<
+    UserSettings,
+    "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt" | "enable_model_selector"
+  >
+> & {
   chat_width: number;
   assistant_name: string;
-  skin: string;
-  system_prompt: string;
   mcp_servers: unknown[];
   sandbox_path_display: string;
-  enable_model_selector: boolean;
   [cle: string]: unknown;
-}
+};
 
 export interface ConfigRacine {
   active_mcp_ids: unknown[];

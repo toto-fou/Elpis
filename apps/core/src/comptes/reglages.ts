@@ -21,7 +21,8 @@ import {
   veritePy,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
-import { PREFIXE_PERSO } from "@elpis/contracts";
+import { PREFIXE_PERSO, SETTING_CHOICES, USER_SETTING_KEYS } from "@elpis/contracts";
+import type { BooleanSettingKey } from "@elpis/contracts";
 import { config, configView, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
@@ -59,91 +60,17 @@ import { sanitizeStoredOverride } from "../llm/parametres";
 import { validateCustomAgents } from "../outils/integres/task/roster";
 import { refusMcpEnHttp } from "../secrets/mcp";
 
-export const USER_SETTINGS_ALLOWED: ReadonlySet<string> = new Set([
-  "mcp_servers",
-  "shared_mcp_visible",
-  "active_mcp_url",
-  "system_prompt",
-  "enable_editor",
-  "enable_preview",
-  "enable_mcp",
-  "enable_rag",
-  "enable_model_selector",
-  "enable_charts",
-  "sandbox_path_display",
-  "editor_ratio",
-  "editor_dark_mode",
-  "dark_mode",
-  "dark_mode_auto",
-  "auto_open_editor_on_write",
-  "editor_font_size",
-  "editor_font_family",
-  "editor_tab_size",
-  "editor_insert_spaces",
-  "editor_word_wrap",
-  "editor_minimap",
-  "editor_line_numbers",
-  "editor_edit_highlight",
-  "editor_auto_save",
-  "editor_persist_tabs",
-  "editor_follow_active",
-  "editor_ui",
-  "chat_width",
-  "sandbox_mode",
-  "network_profile_id",
-  "thinking_mode",
-  "active_mcp_ids",
-  "selected_model",
-  "ui_lang",
-  "ui_theme",
-  "skin",
-  "skin_palette",
-  "welcome_mascot",
-  "welcome_mascot_on",
-  "welcome_mascot_anime",
-  "memory_enabled",
-  "hide_thinking",
-  "agents_enabled",
-  "custom_agents",
-  "live_shell_enabled",
-  "voice_input_enabled",
-  "voice_reply_enabled",
-  "voice_reply_tools_enabled",
-  "compression_enabled",
-  "compression_threshold_pct",
-  "compression_threshold_tokens",
-  "compression_max_rounds",
-  "image_enabled",
-  "image_tool_enabled",
-  "routine_tool_enabled",
-  "image_prefs",
-  "jobs_wake",
-  "web_step_screenshots",
-  "chat_workflow",
-  "context_display",
-  "thinking_display",
-  "footer_metrics",
-  "thread_density",
-  "ui_motion",
-  "sampling_override",
-]);
+/** Keys a user may write: the contract allowlist. */
+export const USER_SETTINGS_ALLOWED: ReadonlySet<string> = USER_SETTING_KEYS;
 
 /** Seules clés que le processus admin accepte en écriture (menu « Compte et apparence » de la console). */
 export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set(["skin", "dark_mode", "dark_mode_auto"]);
 
 const SANDBOX_PROTECTED = ["sandbox_mode", "network_profile_id"] as const;
 /** Préférences d'affichage (chat, éditeur, animations) à valeurs fermées : une valeur inconnue n'est pas enregistrée. */
-export const CHOIX_AFFICHAGE: Readonly<Record<string, readonly string[]>> = {
-  chat_workflow: ["classic", "work_block", "timeline", "terminal"],
-  context_display: ["tokens", "fill", "percent", "ring"],
-  thinking_display: ["collapsed", "expanded", "hidden"],
-  footer_metrics: ["full", "essential", "hidden"],
-  thread_density: ["comfortable", "compact"],
-  editor_ui: ["skin", "classic"],
-  ui_motion: ["system", "full", "reduced"],
-};
+export const CHOIX_AFFICHAGE: Readonly<Record<string, readonly string[]>> = SETTING_CHOICES;
 /** Cases coercées en booléen strict au PUT. */
-const BOOLEENS = [
+const BOOLEENS: readonly BooleanSettingKey[] = [
   "agents_enabled",
   "dark_mode_auto",
   "live_shell_enabled",
@@ -158,7 +85,7 @@ const BOOLEENS = [
   "welcome_mascot_anime",
   "jobs_wake",
   "web_step_screenshots",
-] as const;
+];
 const MUTABLES_MCP = new Set([
   "visible",
   "auth_enc",

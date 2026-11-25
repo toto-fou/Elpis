@@ -23,6 +23,8 @@ describe("systemesDistants", () => {
     });
 
   it("montages de cette machine : seuls des types réseau sont rendus", () => {
-    expect(systemesDistants(["/"], undefined).every(([, fs]) => SYSTEMES_DISTANTS.has(fs))).toBe(true);
+    const distants = systemesDistants(["/"], undefined);
+    expect(distants).not.toBeNull();
+    expect((distants ?? []).every(([, fs]) => SYSTEMES_DISTANTS.has(fs))).toBe(true);
   });
 });

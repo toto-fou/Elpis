@@ -2710,36 +2710,6 @@
       "count": 1
     }
   },
-  "packages/fichiers/src/agent.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "packages/fichiers/src/git.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/fichiers/src/historique.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "packages/fichiers/src/regle-git.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/fichiers/src/relais-git.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "packages/fichiers/src/verrou-ecriture.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "packages/outils-mcp/src/boite.ts": {
     "elpis/no-silent-failure": {
       "count": 8

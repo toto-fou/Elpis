@@ -29,6 +29,7 @@ import {
 import type { Dict } from "@elpis/commun";
 import { config } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
+import { warnUnlessMissing } from "./trace";
 
 /** Au-delà : version notée, contenu non gardé. */
 export const MAX_FILE = 5 * 1024 * 1024;
@@ -126,7 +127,8 @@ export async function sessions(uid: number): Promise<string[]> {
   let noms: string[];
   try {
     noms = await readdir(d);
-  } catch {
+  } catch (e) {
+    warnUnlessMissing("[files] history sessions not listed", e);
     return [];
   }
   const dossiers: string[] = [];
@@ -146,7 +148,8 @@ export async function tailleDossier(p: string): Promise<number> {
   let entrees: Dirent[];
   try {
     entrees = await readdir(p, { withFileTypes: true });
-  } catch {
+  } catch (e) {
+    warnUnlessMissing("[files] history folder not measured", e);
     return 0;
   }
   for (const e of entrees) {
@@ -171,7 +174,8 @@ async function supprimerSession(uid: number, sid: string): Promise<void> {
   try {
     if ((await lstat(p)).isSymbolicLink()) return;
     await rm(p, { recursive: true, force: true });
-  } catch {
+  } catch (e) {
+    warnUnlessMissing("[files] history session not removed", e);
     return;
   }
 }
@@ -300,7 +304,8 @@ export async function getBlob(uid: number, sha: unknown): Promise<Buffer | null>
     }
     try {
       return inflateSync(await readFile(p));
-    } catch {
+    } catch (e) {
+      warnUnlessMissing("[files] history blob unreadable", e);
       return null;
     }
   }

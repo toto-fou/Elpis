@@ -39,6 +39,7 @@ import type { Dict } from "@elpis/commun";
 import { O_PATH } from "@elpis/securite";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
+import { warnNameOnly } from "./trace";
 
 /** Délais (secondes) ; réglables par les tests. */
 export const reglagesAgent = {
@@ -155,7 +156,8 @@ export function objetJson(brut: Uint8Array): Dict | null {
   try {
     const d = pyJsonLoads(texteJsonPy(brut));
     return estDict(d) ? d : null;
-  } catch {
+  } catch (e) {
+    warnNameOnly("[files] agent response is not a JSON object", e);
     return null;
   }
 }
@@ -1314,7 +1316,8 @@ export class AgentClient implements AgentBac {
     let cx: Connexion;
     try {
       cx = connexion(this.socketPath, reglagesAgent.sondeS);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof Absent)) throw e;
       return [null, false];
     }
     const signal = AbortSignal.timeout(reglagesAgent.sondeS * 1000);
@@ -1410,7 +1413,8 @@ export class AgentClient implements AgentBac {
     let cx: Connexion;
     try {
       cx = connexion(this.socketPath, reglagesAgent.sondeS);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof Absent)) throw e;
       return;
     }
     try {
@@ -1422,8 +1426,10 @@ export class AgentClient implements AgentBac {
         signal: AbortSignal.timeout(reglagesAgent.sondeS * 1000),
       });
       jeterCorps(r.body);
-    } catch {
-      // agent déjà parti ou muet
+    } catch (e) {
+      journalDe("files").debug(
+        `[files] agent shutdown request failed: ${e instanceof Error ? e.name : "error"}`,
+      );
     } finally {
       await cx.fermer();
     }

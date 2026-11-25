@@ -27,11 +27,12 @@ import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/securite";
 
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
-import { avecTicket, basicAuth, RECEIVE, UPLOAD } from "./relais-git";
+import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
 import { cleServeurGit, regleCouvre, regleDuProfil } from "./regle-git";
 import type { PorteeGit, RegleGit } from "./regle-git";
 import { amont, RelayRefused } from "./url-depot";
+import { warnNameOnly } from "./trace";
 
 export { cleServeurGit, regleCouvre, regleDuProfil };
 export type { PorteeGit, RegleGit } from "./regle-git";
@@ -162,7 +163,8 @@ export async function connectorHosts(source: SourceGit, compte: CompteRappel): P
     return new Set(
       await source.connectorHosts({ user_id: Math.trunc(compte.user_id), username: compte.username }),
     );
-  } catch {
+  } catch (e) {
+    warnNameOnly("[git] connector hosts unavailable, none allowed", e);
     return new Set();
   }
 }
@@ -215,7 +217,8 @@ export async function gardeDepot(
   if (vues === null) {
     try {
       vues = await resoudre(hote, port(p) || null);
-    } catch {
+    } catch (e) {
+      warnNameOnly("[git] host not resolved, refused", e);
       return { motif: "unresolvable_host", adresses: null };
     }
   }
@@ -260,8 +263,10 @@ export async function credential(
       compte.user_id && compte.username
         ? await source.gitCredential({ ...compte, user_id: Math.trunc(compte.user_id) }, url)
         : null;
-  } catch {
-    journalDe("git").warn(`[git] connecteur non résolu pour ${url}`);
+  } catch (e) {
+    journalDe("git").warn(
+      `[git] connecteur non résolu pour ${montrer(url)} : ${e instanceof Error ? e.name : "error"}`,
+    );
     cred = null;
   }
   if (!cred) return ["", ""];

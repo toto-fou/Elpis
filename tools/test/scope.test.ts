@@ -9,17 +9,21 @@ describe("componentOf", () => {
     ["packages/contracts/src/rest/chats.ts", "contracts:chats"],
     ["apps/core/src/familles/chats.ts", "core:routes"],
     ["apps/core/src/auth/a.ts", "core:auth"],
+    ["apps/core/test/auth/a.test.ts", "core:auth"],
+    ["apps/core/test/chats.test.ts", "core"],
+    ["apps/core/test/vecteurs/a.json", "core"],
+    ["apps/core/test/parite/a.ts", "core"],
     ["apps/toolhost/test/mcp/a.test.ts", "toolhost:mcp"],
     ["apps/core/src/main.ts", "core:infra"],
+    ["apps/core/scripts/construire.ts", "core:infra"],
     ["frontend/src/features/chat/a.ts", "web:chat"],
     ["frontend/src/components/admin/A.vue", "web:admin"],
     ["frontend/test/auth/a.test.ts", "web:auth"],
     ["frontend/vite.config.mts", "web:infra"],
     ["install.sh", "installer"],
     ["deploy/x/y.py", "installer"],
-    ["docs/a.md", "docs"],
-    ["README.md", "docs"],
     ["browser-service/src/a.ts", "browser-service"],
+    ["package.json", "root"],
   ])("%s -> %s", (path, expected) => expect(componentOf(path)).toBe(expected));
 
   it.each([
@@ -28,24 +32,70 @@ describe("componentOf", () => {
     "tools/demo/package-lock.json",
     "eslint-suppressions.json",
     ".git-blame-ignore-revs",
+    "docs/a.md",
+    "README.md",
   ])("%s is free", (path) => expect(componentOf(path)).toBeNull());
 });
 
 describe("evaluate", () => {
-  const two = ["packages/db/src/a.ts", "docs/a.md", "changes/fixed/x.md"];
+  const two = ["packages/db/src/a.ts", "packages/http/src/a.ts"];
+  const dependencies = { core: ["db", "contracts"], web: ["contracts"], toolhost: ["db"] };
 
   it("one component passes, free files do not count", () => {
-    expect(evaluate(["packages/db/src/a.ts", "package-lock.json"], []).ok).toBe(true);
+    expect(evaluate(["packages/db/src/a.ts", "package-lock.json", "docs/a.md"], []).ok).toBe(true);
   });
   it("two components fail with no public entry and no label", () => {
     const r = evaluate(two, []);
-    expect(r.components).toEqual(["db", "docs"]);
+    expect(r.components).toEqual(["db", "http"]);
+    expect(r.unexplained).toEqual(["db", "http"]);
     expect(r.ok).toBe(false);
   });
-  it("a label or a public entry makes the verdict pass", () => {
+  it("a label makes the verdict pass", () => {
     expect(evaluate(two, ["mechanical"]).ok).toBe(true);
     expect(evaluate(two, ["cross-component"]).ok).toBe(true);
-    expect(evaluate([...two, "packages/db/src/index.ts"], []).ok).toBe(true);
     expect(evaluate(two, ["other"]).ok).toBe(false);
+  });
+  it("a public entry explains itself, so one other component may remain", () => {
+    expect(evaluate([...two, "packages/db/src/index.ts"], [], { dependencies }).ok).toBe(true);
+    expect(
+      evaluate([...two, "packages/db/src/index.ts", "packages/rag/src/a.ts"], [], { dependencies }).ok,
+    ).toBe(false);
+  });
+  it("a changed public entry explains its dependents", () => {
+    const paths = [
+      "packages/db/src/index.ts",
+      "apps/core/src/auth/a.ts",
+      "apps/core/src/chats/a.ts",
+      "apps/toolhost/src/bac/a.ts",
+    ];
+    expect(evaluate(paths, [], { dependencies }).unexplained).toEqual([]);
+    expect(
+      evaluate([...paths, "packages/http/src/a.ts", "packages/rag/src/a.ts"], [], { dependencies })
+        .unexplained,
+    ).toEqual(["http", "rag"]);
+  });
+  it("contracts explain core routes and the web features only", () => {
+    const paths = [
+      "packages/contracts/src/rest/chats.ts",
+      "apps/core/src/familles/chats.ts",
+      "frontend/src/features/chat/a.ts",
+      "apps/core/src/auth/a.ts",
+    ];
+    expect(evaluate(paths, [], { dependencies }).unexplained).toEqual(["core:auth"]);
+  });
+  it("an app folder public entry explains its app", () => {
+    const paths = ["apps/core/src/auth/index.ts", "apps/core/src/chats/a.ts", "apps/toolhost/src/bac/a.ts"];
+    expect(evaluate(paths, []).unexplained).toEqual(["toolhost:bac"]);
+  });
+  it("a package.json counts only when its name or exports changed", () => {
+    const paths = ["packages/db/package.json", "packages/http/src/a.ts"];
+    expect(evaluate(paths, [], { exportsChanged: () => false }).ok).toBe(false);
+    expect(evaluate(paths, [], { exportsChanged: () => true }).ok).toBe(true);
+  });
+  it("top-level app tests are absorbed by the app folders", () => {
+    expect(evaluate(["apps/core/test/chats.test.ts", "apps/core/src/auth/a.ts"], []).components).toEqual([
+      "core:auth",
+    ]);
+    expect(evaluate(["apps/core/test/chats.test.ts"], []).components).toEqual(["core"]);
   });
 });

@@ -127,8 +127,8 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 **Language and naming**
 
 - Code identifiers, file and folder names, comments and commit messages are
-  **English**. Names follow [docs/glossary.md](docs/glossary.md). No new
-  French name; an existing one is renamed only by a dedicated rename lot.
+  **English**. One plain English word per domain
+  concept, the same everywhere. No new French name; an existing one is renamed only by a dedicated rename lot.
   Existing French names, comments and history stay until their rename lot;
   new and modified code is English.
 - Interface in **French**, formal "vous", labels of one or two words; the
@@ -203,17 +203,17 @@ enforce it, with a suppression baseline that only shrinks.
 **Components and scope**
 
 - A component is: a `packages/<x>`; a feature folder
-  `apps/{core,toolhost}/src/<feature>/` with its routes, tests and README; a
+  `apps/{core,toolhost}/src/<feature>/` with its routes and tests; a
   frontend feature (`features/<x>` + `components/<x>` + `test/<x>`); a contract
   domain `packages/contracts/src/rest/<domain>.ts`; the installer (`elpis`,
   `install.sh`, `deploy/`).
 - A change that does not alter a component's public API (its `index.ts`, its
   package `exports`, its contract schemas) touches only that component: code,
-  its tests on `devs/main`, its `changes/` fragment, its README. Touching
+  its tests on `devs/main`, its `changes/` fragment. Touching
   another component requires a changed public entry point or the pull request
   label `mechanical` or `cross-component`; `tools/scope.mts` checks it.
 - One pull request = one lot: never batch several `devs/main` lots into one
-  pull request. See [docs/adr/0003-component-rule.md](docs/adr/0003-component-rule.md).
+  pull request.
 
 **Frontend**
 

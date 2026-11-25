@@ -70,7 +70,7 @@ the commands above on Node 24.
   `packages/contracts/src/rest/<domain>.ts`, or the installer: `elpis`,
   `install.sh`, `deploy/`). A change that keeps its public API (`index.ts`,
   package `exports`, contract schemas) touches only that component: code,
-  tests, `changes/` fragment, README. Touching another component needs a
+  tests, `changes/` fragment. Touching another component needs a
   changed public entry point or the label `mechanical` or `cross-component`;
   `tools/scope.mts` checks it. See [AGENTS.md](AGENTS.md).
 - No new dependency under a strong copyleft license (GPL/AGPL) in the

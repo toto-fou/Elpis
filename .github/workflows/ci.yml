@@ -57,6 +57,22 @@ jobs:
           done
           [ "$n" -eq 5 ] || { echo "expected 5 scored units, got $n"; exit 1; }
 
+  # Non bloquant : composants touchés par la PR (tools/scope.mts), en rapport seulement.
+  perimetre:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: node tools/scope.mts --base "origin/${{ github.base_ref }}" --report-only
+        env:
+          SCOPE_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+
   # Non bloquant : npm audit remonte des failles hautes déjà connues (katex, via mermaid) ; résultat à lire dans le journal.
   audit:
     runs-on: ubuntu-24.04

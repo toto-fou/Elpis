@@ -15,3 +15,7 @@ Content: the changelog bullet, in English, starting with `- `:
 `npm run bump -- X.Y.Z` gathers the fragments into the `## X.Y.Z` section of
 `CHANGELOG.md` (grouped by type, after anything still written under
 `## Unreleased`), then deletes them. Do not edit `CHANGELOG.md` in a pull request.
+
+`npm run bump -- --check` (also run by the CI) fails on anything under `changes/`
+other than this file and `<type>/<slug>.md` fragments that start with `- ` and hold no
+heading line. Line endings are LF (`.gitattributes`).

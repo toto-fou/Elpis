@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 const FORME = /^\d+\.\d+\.\d+$/;
@@ -36,44 +36,81 @@ function paquets(): string[] {
   return sortie.split("\n").filter((f) => f.endsWith("package.json"));
 }
 
-/** Range chaque fragment sous « ### Type » dans le corps de la section : dans le sous-titre déjà présent, sinon à la fin. */
-export function assembler(
-  corps: string,
-  fragments: Partial<Record<(typeof TYPES)[number], string[]>>,
-): string {
-  let texte = corps.replace(/\s+$/, "");
-  for (const t of TYPES) {
-    const puces = fragments[t];
-    if (!puces?.length) continue;
-    const titre = `### ${t[0]!.toUpperCase()}${t.slice(1)}`;
-    const bloc = puces.join("\n");
-    const i = texte.indexOf(`\n${titre}\n`);
-    if (i < 0) {
-      texte += `\n\n${titre}\n\n${bloc}`;
-      continue;
-    }
-    const fin = texte.indexOf("\n### ", i + 1);
-    const coupe = fin < 0 ? texte.length : fin;
-    texte = `${texte.slice(0, coupe).replace(/\s+$/, "")}\n${bloc}${fin < 0 ? "" : "\n"}${texte.slice(coupe)}`;
-  }
-  return texte + "\n";
+const normalise = (s: string): string => s.replace(/\r\n/g, "\n");
+type ChangeType = (typeof TYPES)[number];
+const headingOf = (t: ChangeType): string => `### ${t[0]!.toUpperCase()}${t.slice(1)}`;
+
+/** Offset of the line `### Type` in `text` (trailing blanks allowed), -1 when absent. */
+function headingIndex(text: string, t: ChangeType): number {
+  return new RegExp(`^${headingOf(t)}[ \\t]*$`, "m").exec(text)?.index ?? -1;
 }
 
-/** Fragments `changes/<type>/*.md`, par ordre de nom ; `[]` si le dossier manque. */
-function fragmentsDisponibles(): { fichiers: string[]; parType: Record<string, string[]> } {
-  const fichiers: string[] = [];
-  const parType: Record<string, string[]> = {};
-  for (const t of TYPES) {
-    const dossier = join(RACINE, "changes", t);
-    if (!existsSync(dossier)) continue;
-    for (const f of readdirSync(dossier)
-      .filter((n) => n.endsWith(".md"))
-      .sort()) {
-      fichiers.push(join(dossier, f));
-      (parType[t] ??= []).push(lire(`changes/${t}/${f}`).trim());
+/** Puts each fragment under its `### Type` heading in the section body: in the existing heading, else in its place in the type order. */
+export function assembleChangelog(body: string, fragments: Partial<Record<ChangeType, string[]>>): string {
+  let text = body.trim() ? `\n${normalise(body).trim()}` : "";
+  for (const [n, t] of TYPES.entries()) {
+    const bullets = fragments[t];
+    if (!bullets?.length) continue;
+    const block = bullets.join("\n");
+    const i = headingIndex(text, t);
+    if (i < 0) {
+      const later = TYPES.slice(n + 1)
+        .map((u) => headingIndex(text, u))
+        .filter((k) => k >= 0)
+        .sort((x, y) => x - y)[0];
+      if (later === undefined) text += `${text ? "\n\n" : "\n"}${headingOf(t)}\n\n${block}`;
+      else text = `${text.slice(0, later)}${headingOf(t)}\n\n${block}\n\n${text.slice(later)}`;
+      continue;
+    }
+    const end = text.indexOf("\n### ", i + 1);
+    const cut = end < 0 ? text.length : end;
+    text = `${text.slice(0, cut).trimEnd()}\n${block}${end < 0 ? "" : "\n"}${text.slice(cut)}`;
+  }
+  return text + "\n";
+}
+
+/** Problems with `<root>/changes`: only README.md and `<type>/<slug>.md` files starting with "- " and holding no heading line. */
+export function fragmentProblems(root: string): string[] {
+  const out: string[] = [];
+  const dir = join(root, "changes");
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.isFile() && e.name === "README.md") continue;
+    if (!e.isDirectory() || !(TYPES as readonly string[]).includes(e.name)) {
+      out.push(`changes/${e.name}: neither README.md nor a type folder (${TYPES.join(", ")})`);
+      continue;
+    }
+    for (const f of readdirSync(join(dir, e.name), { withFileTypes: true })) {
+      const where = `changes/${e.name}/${f.name}`;
+      if (!f.isFile() || !/^[\w.-]+\.md$/.test(f.name)) out.push(`${where}: not a <slug>.md file`);
+      else {
+        const text = normalise(readFileSync(join(dir, e.name, f.name), "utf8")).trim();
+        if (!text.startsWith("- ")) out.push(`${where}: must start with "- "`);
+        else if (/^#/m.test(text)) out.push(`${where}: must not contain a heading line`);
+      }
     }
   }
-  return { fichiers, parType };
+  return out;
+}
+
+/** Fragments `changes/<type>/*.md` in name order, line endings normalised; none when the folder is missing. */
+export function availableFragments(root: string): {
+  files: string[];
+  byType: Partial<Record<ChangeType, string[]>>;
+} {
+  const files: string[] = [];
+  const byType: Partial<Record<ChangeType, string[]>> = {};
+  for (const t of TYPES) {
+    const folder = join(root, "changes", t);
+    if (!existsSync(folder)) continue;
+    for (const f of readdirSync(folder)
+      .filter((n) => n.endsWith(".md"))
+      .sort()) {
+      files.push(join(folder, f));
+      (byType[t] ??= []).push(normalise(readFileSync(join(folder, f), "utf8")).trim());
+    }
+  }
+  return { files, byType };
 }
 
 /** `a` > `b` en semver X.Y.Z. */
@@ -142,10 +179,12 @@ function verifier(): number {
   const ecarts = releve().filter(([, v]) => v !== attendue);
   for (const [ou, v] of ecarts) console.error(`${ou} : ${v ?? "introuvable"} au lieu de ${attendue}`);
   const section = new RegExp(String.raw`^## ${attendue.replaceAll(".", "\\.")} — `, "m").test(
-    lire("CHANGELOG.md"),
+    normalise(lire("CHANGELOG.md")),
   );
+  const problemes = fragmentProblems(RACINE);
+  for (const p of problemes) console.error(p);
   if (!section) console.error(`CHANGELOG.md : pas de section « ## ${attendue} — »`);
-  if (ecarts.length || !section) return 1;
+  if (ecarts.length || !section || problemes.length) return 1;
   console.log(`version ${attendue} : ${releve().length} emplacements d'accord`);
   return 0;
 }
@@ -172,25 +211,29 @@ function principal(args: string[]): number {
   }
   const i = args.indexOf("--date");
   const date = i >= 0 ? (args[i + 1] ?? "") : new Date().toISOString().slice(0, 10);
-  const journal = lire("CHANGELOG.md");
+  const problemes = fragmentProblems(RACINE);
+  if (problemes.length) {
+    for (const p of problemes) console.error(p);
+    return 2;
+  }
+  const journal = normalise(lire("CHANGELOG.md"));
   const debut = journal.indexOf("\n## Unreleased\n");
   const suite = journal.indexOf("\n## ", debut + 1);
-  const fin = suite < 0 ? journal.length : suite;
-  const corps = debut < 0 ? "" : journal.slice(debut + 15, fin);
-  const { fichiers, parType } = fragmentsDisponibles();
-  if (debut < 0 || (!/^(### |- )/m.test(corps) && !fichiers.length)) {
-    console.error("CHANGELOG.md : la section « ## Unreleased » est vide et `changes/` n'a aucun fragment");
+  const end = suite < 0 ? journal.length : suite;
+  const body = debut < 0 ? "" : journal.slice(debut + 15, end);
+  const { files, byType } = availableFragments(RACINE);
+  if (debut < 0 || (!/^(### |- )/m.test(body) && !files.length)) {
+    console.error('CHANGELOG.md: the "## Unreleased" section is empty and `changes/` has no fragment');
     return 2;
   }
   appliquer(cible);
-  const section = assembler(corps, parType).replace(/^\s+/, "\n");
+  const released = assembleChangelog(body, byType).replace(/^\s+/, "\n");
   ecrire(
     "CHANGELOG.md",
-    `${journal.slice(0, debut)}\n## Unreleased\n\n## ${cible} — ${date}\n${section}${journal.slice(fin)}`,
+    `${journal.slice(0, debut)}\n## Unreleased\n\n## ${cible} — ${date}\n${released}${journal.slice(end)}`,
   );
-  for (const f of fichiers) rmSync(f);
+  for (const f of files) rmSync(f);
   return verifier();
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  process.exitCode = principal(process.argv.slice(2));
+if (import.meta.main) process.exitCode = principal(process.argv.slice(2));

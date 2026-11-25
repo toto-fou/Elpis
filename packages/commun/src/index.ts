@@ -193,3 +193,4 @@ export {
 } from "./adresse-ip";
 export type { AdresseIp, Reseau } from "./adresse-ip";
 export { sansFormule } from "./csv";
+export { bestEffort, isErrno } from "./errors";

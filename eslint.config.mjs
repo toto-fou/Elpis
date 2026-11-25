@@ -274,6 +274,25 @@ const regleReglagesVifs = {
   },
 };
 
+/** Error rules of AGENTS.md: no silent failure (handle, report or bestEffort from @elpis/commun). */
+const MESSAGE_ERREURS =
+  "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() (AGENTS.md, error rules).";
+const CALLBACK_CATCH = 'CallExpression[callee.property.name="catch"] > ArrowFunctionExpression.arguments';
+const ERREURS = [
+  "CatchClause[body.body.length=0]",
+  `${CALLBACK_CATCH}[body.type="BlockStatement"][body.body.length=0]`,
+  `${CALLBACK_CATCH}[body.type="Literal"][body.raw="null"]`,
+  `${CALLBACK_CATCH}[body.type="Identifier"][body.name="undefined"]`,
+  `${CALLBACK_CATCH}[body.type="UnaryExpression"][body.operator="void"]`,
+  "CatchClause[body.body.length=1] > BlockStatement > ReturnStatement",
+].map((selector) => ({ selector, message: MESSAGE_ERREURS }));
+const REGLES_ERREURS = {
+  "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
+  "@typescript-eslint/only-throw-error": "error",
+  "@typescript-eslint/prefer-promise-reject-errors": "error",
+  "no-restricted-syntax": ["error", ...ERREURS],
+};
+
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
 const SCRIPTS = ["tools/*.mts", "migration-kit/*.mts", "office/elpis_office/*.mts"];
 
@@ -293,6 +312,7 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
+      ...REGLES_ERREURS,
     },
   },
   {
@@ -318,9 +338,9 @@ export default defineConfig(
   {
     files: ["apps/**/*.ts", "packages/**/*.ts"],
     ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS],
-    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons] },
+    rules: { "no-restricted-syntax": ["error", ...ERREURS, ...requeteJetons, ...ratioJetons] },
   },
-  { files: [COMPTEUR, PROFILS], rules: { "no-restricted-syntax": ["error", ...ratioJetons] } },
+  { files: [COMPTEUR, PROFILS], rules: { "no-restricted-syntax": ["error", ...ERREURS, ...ratioJetons] } },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
     plugins: { elpis: { rules: { "reglages-vifs": regleReglagesVifs } } },
@@ -330,7 +350,7 @@ export default defineConfig(
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_PRODUCTION }] },
   },
-  { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
+  { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...ERREURS, ...requeteJetons] } },
   {
     files: ["apps/core/src/**/*.ts"],
     rules: {
@@ -363,6 +383,7 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
+      ...REGLES_ERREURS,
       "vue/html-self-closing": "off",
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",

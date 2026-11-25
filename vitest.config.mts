@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** vitest.config.mts — tests TypeScript de l'espace de travail : un projet par espace de travail (apps/*, packages/*), le projet tools et le projet web (frontend/). */
+/** vitest.config.mts — TypeScript tests of the workspace: one project per workspace (apps/*, packages/*), the tools project and the web project (frontend/). */
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 

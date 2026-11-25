@@ -236,7 +236,8 @@ def _detect_installed(st: State, ctx: Ctx, backend: str, db: Dict[str, Any]) -> 
                                         timeout=20).stdout.strip():
                 en_usage = True
                 break
-    except Exception:                                           # noqa: BLE001
+    except (OSError, subprocess.SubprocessError) as e:  # docker absent or slow: no sandbox in use
+        C.log.debug("[wizard] sandbox usage probe failed: %s", e)
         en_usage = False
     st["sandbox"] = "build" if en_usage else "none"
     if C.image_officielle(st["sandbox_image"], image):

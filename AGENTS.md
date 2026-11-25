@@ -172,7 +172,7 @@ enforce it, with a suppression baseline that only shrinks.
   never swallow `BaseException` or `asyncio.CancelledError`; a deliberate broad
   `except` carries `# noqa: BLE001` and a reason.
 - Setting of a Python service: read from its environment (set by `./elpis`),
-  documented in `docs/configuration.md`.
+  documented in `docs/configuration/` (`environment-variables.md`).
 
 **Database**
 

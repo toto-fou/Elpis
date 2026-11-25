@@ -1244,7 +1244,7 @@ navigateurs_bac() {
     local src copie="$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost/ms-playwright" tmp
     src="$(_navigateurs "$1")"
     { [ -d "$src" ] && chemin_refuse "$UNIT_PREFIX-toolhost" x "$src" >/dev/null; } || return 0
-    [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { warn "PLAYWRIGHT_BROWSERS_PATH ($src) hors de portée de $UNIT_PREFIX-toolhost : navigateur des bacs indisponible tant que ce dossier n'est pas accessible aux autres comptes (docs/operations.md, « Service accounts »)."; return 0; }
+    [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { warn "PLAYWRIGHT_BROWSERS_PATH ($src) hors de portée de $UNIT_PREFIX-toolhost : navigateur des bacs indisponible tant que ce dossier n'est pas accessible aux autres comptes (docs/operations/service-accounts.md)."; return 0; }
     if [ ! -d "$copie" ] || [ "$(ls -A -- "$src")" != "$(ls -A -- "$copie")" ]; then
         tmp="$(mktemp -d "${copie%/*/*}/.$UNIT_PREFIX-ms-playwright.XXXXXX")" || return 1
         { cp -a -- "$src/." "$tmp/c" && chown -R "$UNIT_PREFIX-toolhost:$GROUPE_DONNEES" -- "$tmp/c" && chmod -R u=rwX,go=rX -- "$tmp/c" \
@@ -1271,10 +1271,10 @@ mode_des_comptes() {
 avertir_repli() {
     if [ "${SEPARE_ACQUIS:-0}" = 1 ]; then
         systemctl start "${UNIT_PREFIX}.target" >/dev/null 2>&1 || true
-        die "Un compte par service est en place, mais $1 n'est pas accessible à $UNIT_PREFIX-main (ou sa sonde a échoué) : rien n'est changé (unités et services remis tels quels). Rendez-le accessible aux autres comptes (docs/operations.md, « Service accounts ») et relancez, ou passez à un seul compte explicitement : sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install."
+        die "Un compte par service est en place, mais $1 n'est pas accessible à $UNIT_PREFIX-main (ou sa sonde a échoué) : rien n'est changé (unités et services remis tels quels). Rendez-le accessible aux autres comptes (docs/operations/service-accounts.md) et relancez, ou passez à un seul compte explicitement : sudo ELPIS_COMPTE_UNIQUE=1 ./elpis service install."
     fi
     MODE_COMPTES=repli
-    warn "Un compte par service impossible : $1 n'est pas accessible aux autres comptes. Services sous un seul compte (repli). Pour en changer : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations.md, « Service accounts »), puis sudo ./elpis service install."
+    warn "Un compte par service impossible : $1 n'est pas accessible aux autres comptes. Services sous un seul compte (repli). Pour en changer : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install."
 }
 
 # Comptes du mode séparé, sans rien changer de ce qui est déjà en place (un compte existant doit être un compte système sans shell) : groupes, comptes système de main, de la console et de l'hôte d'outils (sans shell, groupe primaire des données) et du RAG (groupe du RAG), clé et magasin du RAG à main et à la console, journaux aux trois, opérateur dans le groupe des données.
@@ -1328,7 +1328,7 @@ chemin_etat_sur() {
     ETAT_VU[$1]=0
     [ -n "$pourquoi" ] || return 0
     ETAT_VU[$1]=1
-    warn "Dossier $1 refusé ($pourquoi) : root n'y pose aucun droit et les services n'y écrivent pas (docs/operations.md, « Service accounts »)."
+    warn "Dossier $1 refusé ($pourquoi) : root n'y pose aucun droit et les services n'y écrivent pas (docs/operations/service-accounts.md)."
     return 1
 }
 
@@ -2019,7 +2019,7 @@ doctor_comptes() {
                  esac ;;
         unique) info "comptes des services : un seul compte, choisi (ELPIS_COMPTE_UNIQUE=1)" ;;
         repli) c="$(dossier_ferme "$ROOT")" && c=" : $c sans droit de traversée pour les autres comptes"
-               warn "comptes des services : un seul compte (repli$c) ; pour un compte par service : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations.md, « Service accounts »), puis sudo ./elpis service install"; bad=$((bad+1)) ;;
+               warn "comptes des services : un seul compte (repli$c) ; pour un compte par service : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install"; bad=$((bad+1)) ;;
         *) warn "comptes des services : un seul compte (unités d'avant les comptes séparés) : sudo ./elpis service install pour un compte par service"; bad=$((bad+1)) ;;
     esac
     [ "$mode" = separes ] || return 0
@@ -2115,7 +2115,7 @@ doctor_cles_systemd() {
                 ok) [ "$n" != audit.key ] || [ "${lg:-0}" -ge 32 ] || { warn "clé $n trop courte (32 octets au moins) : lignes non signées"; bad=$((bad+1)); } ;;
                 absent) warn "clé $n absente de $CLES_SYS (sudo ./elpis service install)"; bad=$((bad+1)) ;;
                 erreur) warn "clé $n : systemd-creds en échec passager (mémoire, TPM occupé ?) : relancez sudo ./elpis doctor"; bad=$((bad+1)) ;;
-                *) warn "clé $n illisible par systemd-creds (TPM ou clé de l'hôte changés ? docs/operations.md, « Platform keys »)"; bad=$((bad+1)) ;;
+                *) warn "clé $n illisible par systemd-creds (TPM ou clé de l'hôte changés ? docs/operations/platform-keys.md)"; bad=$((bad+1)) ;;
             esac
         done < <(poser_droits cle-etat "$CLES_SYS" $(cles_du_service console) 2>/dev/null)
     else
@@ -2378,7 +2378,7 @@ cmd_doctor() {
     check "familles d'outils de mcp.example.json présentes dans mcp.json" "./elpis configure" app_cmd "$PY" "$ROOT/deploy/configure.py" --verifier-familles-mcp
     local retire
     for retire in ELPIS_TOOLHOST ELPIS_APPMCP ELPIS_CLI; do
-        [ "${!retire:-}" = python ] && info "$retire=python : ignoré depuis la 0.1.0 (retour à la version Python : tag python-final, docs/operations.md), à retirer de .env"
+        [ "${!retire:-}" = python ] && info "$retire=python : ignoré depuis la 0.1.0 (retour à la version Python : tag python-final, docs/operations/rollback.md), à retirer de .env"
     done
     check "Qdrant" "./install.sh" test -x "$ROOT/rag_app/qdrant/qdrant"
     check "service navigateur (monté dans la sandbox de chaque compte)" "./install.sh" test -d "$ROOT/browser-service/node_modules"
@@ -2418,7 +2418,7 @@ cmd_doctor() {
     elif [ -f "$ROOT/config.json" ] && [ "$core_ok" -eq 1 ]; then
         local db_hint="./elpis db info pour le détail ; ./elpis db use sqlite en secours"
         if [ "$(core_cmd config base-retiree 2>/dev/null)" = oui ]; then
-            db_hint="MariaDB/MySQL n'est plus pris en charge : docs/operations.md, « Upgrading »"
+            db_hint="MariaDB/MySQL n'est plus pris en charge : docs/operations/upgrading.md"
         fi
         check "base de données joignable" "$db_hint" core_cmd db info
         check_out "base vue par le core" "./elpis db info" core_cmd migrations

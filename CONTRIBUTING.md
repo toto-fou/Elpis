@@ -30,7 +30,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 | the database | `packages/db/` (schema, migrations, dialects) |
 | the interface | `frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/racine/`; styles `frontend/css/`, images `frontend/assets/` |
 | installation, launch | `install.sh`, `elpis`, `deploy/` |
-| the operations documentation | `docs/operations.md`, `docs/configuration.md` |
+| the operations documentation | `docs/operations/<area>.md`, `docs/configuration/<area>.md` (indexes: `docs/operations.md`, `docs/configuration.md`) |
 
 Package details: [ARCHITECTURE.md](ARCHITECTURE.md); conventions and
 pitfalls: [AGENTS.md](AGENTS.md).

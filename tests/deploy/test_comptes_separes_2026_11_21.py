@@ -512,7 +512,7 @@ def test_doctor_mode_des_comptes(depot, mode, niveau, texte, bad):
     sortie = r.stdout + r.stderr
     assert any(niveau in l and texte in l for l in sortie.splitlines()), sortie
     if mode == "repli":
-        assert "/opt/elpis" in sortie and "docs/operations.md" in sortie
+        assert "/opt/elpis" in sortie and "docs/operations/service-accounts.md" in sortie
     if bad is not None:
         assert f"bad={bad}" in r.stdout
     else:

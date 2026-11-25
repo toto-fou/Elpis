@@ -786,7 +786,7 @@ def cle(args: list[str]) -> bool:
                 _dechiffrer(magasin, nom)
             except Illisible as e:
                 _dire(f"[warn ] {chemin_cle} : illisible par systemd-creds ({e}) : remettez sa copie hors de la machine à son "
-                      "emplacement d'avant (docs/operations.md, « Platform keys »), puis relancez sudo ./elpis service install.",
+                      "emplacement d'avant (docs/operations/platform-keys.md), puis relancez sudo ./elpis service install.",
                       file=sys.stderr)
                 return False
         elif genre is not None and source is None:

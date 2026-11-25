@@ -222,7 +222,7 @@ DB_RETIRE="$( { printf '%s\n' "${APP_DB_BACKEND:-}"
         conf_json 'print((conf().get("database") or {}).get("backend") or "")' 2>/dev/null
     fi; } | tr -d ' ' | tr '[:upper:]' '[:lower:]' | grep -xE 'mysql|mariadb' | head -n1)"
 if [ -n "$DB_RETIRE" ]; then
-    echo "Base « $DB_RETIRE » : MariaDB/MySQL n'est plus pris en charge. Avec la version précédente d'Elpis, quittez-le d'abord (console › Base de données › « Revenir à SQLite », ou ./elpis db transfer puis ./elpis db use vers PostgreSQL), puis relancez l'installation (docs/operations.md, « Upgrading »)." >&2
+    echo "Base « $DB_RETIRE » : MariaDB/MySQL n'est plus pris en charge. Avec la version précédente d'Elpis, quittez-le d'abord (console › Base de données › « Revenir à SQLite », ou ./elpis db transfer puis ./elpis db use vers PostgreSQL), puis relancez l'installation (docs/operations/upgrading.md)." >&2
     exit 2
 fi
 if [ -n "$OFFLINE_DIR" ]; then
@@ -1398,7 +1398,7 @@ install_caddy() {
 # par le core construit juste avant), comme ./elpis doctor. Ubuntu ≥ 23.10
 # réserve les user namespaces aux programmes qui ont un profil AppArmor : avec
 # les droits système, on en pose un pour bwrap, seulement s'il est bloqué
-# (compromis : docs/configuration.md).
+# (compromis : docs/configuration/production-mode.md).
 bwrap_ok() {
     local node="${ELPIS_NODE:-$ROOT/node/bin/node}"
     [ -x "$node" ] || node="$(command -v node || echo node)"

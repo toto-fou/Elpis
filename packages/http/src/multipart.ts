@@ -147,8 +147,9 @@ function decodageSur(s: string): string {
   for (const c of s) if (c.charCodeAt(0) > 0xff) return s;
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.from(s, "latin1"));
-  } catch {
-    return s;
+  } catch (e) {
+    if (e instanceof TypeError) return s;
+    throw e;
   }
 }
 

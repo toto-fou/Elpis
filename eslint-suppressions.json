@@ -2979,26 +2979,6 @@
       "count": 2
     }
   },
-  "packages/http/src/flux.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/http/src/journal.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/http/src/multipart.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/http/src/tls.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/images/src/pixels.ts": {
     "elpis/no-silent-failure": {
       "count": 1

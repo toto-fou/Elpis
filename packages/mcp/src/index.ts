@@ -1,49 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/index.ts — point d'entrée de @elpis/mcp : pool unique, manifeste, familles, serveurs des comptes, origines, délégation. */
-export {
-  APP_FAMILIES,
-  FAMILY_CATEGORY,
-  FAMILY_NAMES,
-  isFamilyName,
-  parseFamilies,
-  SANDBOX_FAMILIES,
-} from "./familles";
-export type { Avertir } from "./familles";
-export {
-  BUILTIN_SENTINEL,
-  builtinClientCfg,
-  builtinClientCfgs,
-  commandeStdioHote,
-  DEFAULT_TOOLHOST_NAME,
-  exportServers,
-  IDENTITY_META,
-  IDENTITY_TOKEN,
-  interpreteurPython,
-  load,
-  Manifest,
-  MANIFEST_VERSION,
-  manifestPath,
-  normalizeEntry,
-  oublierManifeste,
-  reglerEnvironnementManifeste,
-  reload,
-  resolveExternalCfg,
-  ROLE_APP,
-  ROLE_EXTERNAL,
-  ROLE_TOOLHOST,
-  schemaPath,
-  ServerEntry,
-  serviceUpstream,
-  stripMcpPath,
-  substitute,
-  toolhostEntry,
-  TYPE_HTTP,
-  TYPE_INPROCESS,
-  TYPE_SSE,
-  TYPE_STDIO,
-  validateRaw,
-} from "./manifeste";
-export type { ConfigMcp, RepliStdio } from "./manifeste";
+export * from "./familles";
+export * from "./manifeste";
 export {
   appliquerSecretsPerso,
   AUTH_MODES,
@@ -107,26 +65,10 @@ export type {
   PartieSecrete,
   RepriseHeritee,
 } from "./serveurs";
-export {
-  brancherCoffreMcp,
-  coffreMcp,
-  estVide,
-  SecretMcpIndisponible,
-  secretsVides,
-  serveurDePortee,
-} from "./coffre";
-export type {
-  ActeurMcp,
-  CacheSecretsMcp,
-  CoffreMcp,
-  ContexteSecretMcp,
-  MotifSecretMcp,
-  SecretsServeur,
-} from "./coffre";
+export * from "./coffre";
 export { localServers } from "./registre-local";
-export { allowedOrigins, originAllowed } from "./origines";
-export { DELEGATION_TOKEN_PREFIX, delegationToken, verifyDelegation } from "./delegation";
-export type { ClientDelegue } from "./delegation";
+export * from "./origines";
+export * from "./delegation";
 export {
   authFingerprint,
   CLEANUP_INTERVAL_SEC,
@@ -168,14 +110,7 @@ export {
   Verrou,
   VerrouAsyncio,
 } from "./concurrence";
-export {
-  brancherInvalidationPool,
-  invaliderMcp,
-  invaliderServeursPerso,
-  surInvalidationMcp,
-} from "./invalidation";
-export type { EvenementMcp, RappelInvalidation } from "./invalidation";
+export * from "./invalidation";
 export { brancherGardeUrl, brancherJournal, deConfiance, marquerConfiance } from "./ports";
-export { compilerSchema, erreursSchema, meilleureErreur } from "./schema-json";
-export type { Brouillon, ErreurSchema } from "./schema-json";
+export * from "./schema-json";
 export type { FabriqueJournal, GardeUrl, Journal } from "./ports";

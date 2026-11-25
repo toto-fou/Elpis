@@ -1,0 +1,1 @@
+- Browser service routes (actions, login, start, tabs, page, inspection, observation, locate): expected Playwright failures (timeout, closed page, navigation in progress) are now traced and handled by name, and any other failure is logged or raised instead of being swallowed; the trace never includes page content, selectors or URLs.

@@ -14,6 +14,7 @@ import { SCREENSHOT_DIR } from "../reglages.ts";
 import { intercepteurs } from "../requete.ts";
 import { echapperDsl } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
+import { bestEffort, tolerated } from "../best-effort.ts";
 
 /** Corps de /expect : assertion, valeur attendue (ou attr / attr_value pour attr-equals) et cible (ref ou by_*). */
 interface CorpsExpect extends Pick<
@@ -162,10 +163,10 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return res.status(400).json({ error: `Invalid regex: ${(e as Error).message}` });
               }
             } else if (assertion === "title-equals") {
-              actual = await page.title().catch(() => "");
+              actual = await page.title().catch(tolerated("observation.title", ""));
               pass = actual === value;
             } else if (assertion === "title-contains") {
-              actual = await page.title().catch(() => "");
+              actual = await page.title().catch(tolerated("observation.title", ""));
               pass = actual.includes(value);
             }
             if (pass) break;
@@ -197,42 +198,62 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
           const probe = async () => {
             switch (assertion) {
               case "visible": {
-                actual = await loc.isVisible({ timeout: POLL }).catch(() => false);
+                actual = await loc
+                  .isVisible({ timeout: POLL })
+                  .catch(tolerated("observation.isVisible", false));
                 return actual === true;
               }
               case "hidden": {
-                const c = await loc.count().catch(() => 0);
+                const c = await loc.count().catch(tolerated("observation.count", 0));
                 if (c === 0) {
                   actual = "not-present";
                   return true;
                 }
-                actual = await loc.isVisible({ timeout: POLL }).catch(() => false);
+                actual = await loc
+                  .isVisible({ timeout: POLL })
+                  .catch(tolerated("observation.isVisible", false));
                 return actual === false;
               }
               case "enabled": {
-                actual = await loc.isEnabled({ timeout: POLL }).catch(() => false);
+                actual = await loc
+                  .isEnabled({ timeout: POLL })
+                  .catch(tolerated("observation.isEnabled", false));
                 return actual === true;
               }
               case "disabled": {
-                actual = await loc.isDisabled({ timeout: POLL }).catch(() => false);
+                actual = await loc
+                  .isDisabled({ timeout: POLL })
+                  .catch(tolerated("observation.isDisabled", false));
                 return actual === true;
               }
               case "checked": {
-                actual = await loc.isChecked({ timeout: POLL }).catch(() => false);
+                actual = await loc
+                  .isChecked({ timeout: POLL })
+                  .catch(tolerated("observation.isChecked", false));
                 return actual === true;
               }
               case "unchecked": {
-                actual = await loc.isChecked({ timeout: POLL }).catch(() => false);
+                actual = await loc
+                  .isChecked({ timeout: POLL })
+                  .catch(tolerated("observation.isChecked", false));
                 return actual === false;
               }
               case "text-equals": {
-                actual = ((await loc.textContent({ timeout: POLL }).catch(() => "")) || "")
+                actual = (
+                  (await loc
+                    .textContent({ timeout: POLL })
+                    .catch(tolerated("observation.textContent", ""))) || ""
+                )
                   .replace(/\s+/g, " ")
                   .trim();
                 return actual === value.replace(/\s+/g, " ").trim();
               }
               case "text-contains": {
-                actual = ((await loc.textContent({ timeout: POLL }).catch(() => "")) || "")
+                actual = (
+                  (await loc
+                    .textContent({ timeout: POLL })
+                    .catch(tolerated("observation.textContent", ""))) || ""
+                )
                   .replace(/\s+/g, " ")
                   .trim();
                 return actual.includes(value);
@@ -249,11 +270,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return actual === value;
               }
               case "count-eq": {
-                actual = await loc.count().catch(() => 0);
+                actual = await loc.count().catch(tolerated("observation.count", 0));
                 return actual === parseInt(value, 10);
               }
               case "count-gte": {
-                actual = await loc.count().catch(() => 0);
+                actual = await loc.count().catch(tolerated("observation.count", 0));
                 return actual >= parseInt(value, 10);
               }
               case "attr-equals": {
@@ -270,12 +291,14 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                   }
                 }
                 if (!attrName) return false;
-                const got = await loc.getAttribute(attrName, { timeout: POLL }).catch(() => null);
+                const got = await loc
+                  .getAttribute(attrName, { timeout: POLL })
+                  .catch(tolerated("observation.getAttribute", null));
                 // Attribut value d'un champ mot de passe (recopié par React) : masqué, et masqué aussi si le contrôle échoue.
                 if (String(attrName).toLowerCase() === "value" && got !== null) {
                   champSecret = await loc
                     .evaluate((el: Champ) => el.type === "password", undefined, { timeout: POLL })
-                    .catch(() => true);
+                    .catch(tolerated("observation.evaluate", true));
                 }
                 actual = got;
                 return got === attrVal;
@@ -300,7 +323,9 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         const out: ResultatExpect = { pass, assertion, expected, actual, duration_ms: Date.now() - startMs };
         if (!pass) {
           // Always attach a screenshot on failed assertion — invaluable for debugging.
-          const ss = await screenshotOnFailure(page, req.sessionId, `expect_${assertion}`).catch(() => ({}));
+          const ss = await screenshotOnFailure(page, req.sessionId, `expect_${assertion}`).catch(
+            tolerated("observation.screenshotOnFailure", {}),
+          );
           Object.assign(out, ss);
           out.hint = `Expected ${assertion} ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`;
         }
@@ -325,7 +350,9 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         const fname = nomCaptureExplicite(req);
         const fpath = path.join(SCREENSHOT_DIR, fname);
         try {
-          await loc.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+          await loc
+            .scrollIntoViewIfNeeded({ timeout: 3000 })
+            .catch(tolerated("observation.scrollIntoViewIfNeeded"));
           await loc.screenshot({ path: fpath, timeout: 8000 });
         } catch (e) {
           return res.status(500).json({ error: `element_screenshot failed: ${(e as Error).message}` });
@@ -435,8 +462,8 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
               };
               try {
                 walkShadow(document, 0);
-              } catch {
-                /* the shadow roots read so far are kept */
+              } catch (e) {
+                if (!(e instanceof DOMException || e instanceof RangeError)) throw e;
               }
             }
             const _semSet = new WeakSet<Element>(_semantic);
@@ -584,16 +611,14 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
         // SoM screenshot pass + strip annotations
         let screenshot = null;
         if (mode === "som") {
-          try {
-            const fname = nomCaptureExplicite(req);
-            await page.screenshot({ path: path.join(SCREENSHOT_DIR, fname), fullPage: false });
-            screenshot = fname;
-          } catch {
-            /* som answers without its screenshot */
-          }
+          const fname = nomCaptureExplicite(req);
+          const shot = await bestEffort("observation.screenshot", () =>
+            page.screenshot({ path: path.join(SCREENSHOT_DIR, fname), fullPage: false }),
+          );
+          if (shot !== undefined) screenshot = fname;
           await page
             .evaluate(() => document.querySelectorAll(".__pw_annotation__").forEach((el) => el.remove()))
-            .catch(() => {});
+            .catch(tolerated("observation.evaluate"));
         }
 
         // since_step diff (uses smart_inspect's snapshot store for cross-tool consistency)

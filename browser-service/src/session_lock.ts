@@ -39,6 +39,11 @@ export interface ErreurVerrou extends Error {
   code: 429 | 423;
 }
 
+/** The rejection `acquireLock` produces (queue full, wait expired), as opposed to any other failure. */
+export function isLockRejection(e: unknown): e is ErreurVerrou {
+  return e instanceof Error && "code" in e && (e.code === 429 || e.code === 423);
+}
+
 /** Crée l'état de verrou d'une session. */
 export function makeLock(): Verrou {
   return { tail: Promise.resolve(), waiters: 0, held: 0 };

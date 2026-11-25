@@ -1888,67 +1888,6 @@
       "count": 3
     }
   },
-  "browser-service/src/routes/action.ts": {
-    "elpis/no-silent-failure": {
-      "count": 19
-    }
-  },
-  "browser-service/src/routes/chaine.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "browser-service/src/routes/connexion.ts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 30
-    }
-  },
-  "browser-service/src/routes/demarrage.ts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 9
-    }
-  },
-  "browser-service/src/routes/divers.ts": {
-    "elpis/no-silent-failure": {
-      "count": 13
-    }
-  },
-  "browser-service/src/routes/inspection.ts": {
-    "elpis/no-silent-failure": {
-      "count": 7
-    }
-  },
-  "browser-service/src/routes/localiser.ts": {
-    "elpis/no-silent-failure": {
-      "count": 16
-    }
-  },
-  "browser-service/src/routes/observation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 20
-    }
-  },
-  "browser-service/src/routes/onglets.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "browser-service/src/routes/page.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "browser-service/src/routes/simulations.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "browser-service/src/secret_util.ts": {
     "elpis/no-silent-failure": {
       "count": 22

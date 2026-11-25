@@ -13,6 +13,7 @@ import type { Boite } from "../page_util.ts";
 import { SCREENSHOT_DIR } from "../reglages.ts";
 import { BUDGET_GESTE_MS, intercepteurs } from "../requete.ts";
 import { compactConsole } from "../result_util.ts";
+import { bestEffort } from "../best-effort.ts";
 
 /** Requête de /smart_inspect. */
 interface QueryInspect {
@@ -100,11 +101,9 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
         const pierceShadow = req.query.pierce_shadow !== "false"; // default true
 
         if (!skipScreenshot) {
-          try {
-            await page.screenshot({ path: path.join(SCREENSHOT_DIR, `smart_${sid}.png`) });
-          } catch {
-            /* inspection goes on without its screenshot */
-          }
+          await bestEffort("inspection.screenshot", () =>
+            page.screenshot({ path: path.join(SCREENSHOT_DIR, `smart_${sid}.png`) }),
+          );
         }
 
         const collectFn = ({ level, viewportOnly, maxItems, pierceShadow, srcUnique }: ArgsCollecte) => {
@@ -227,8 +226,8 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                   const tagMatches = document.querySelectorAll(tagCandidate);
                   if (tagMatches.length === 1) return tagCandidate;
                   if (tagMatches.length <= 5) return tagCandidate;
-                } catch {
-                  /* invalid class selector: next rule */
+                } catch (e) {
+                  if (!(e instanceof DOMException && e.name === "SyntaxError")) throw e;
                 }
               }
             }
@@ -244,8 +243,8 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                   }
                 }
               }
-            } catch {
-              /* no positional path: plain tag */
+            } catch (e) {
+              if (!(e instanceof RangeError)) throw e;
             }
             // 9. Fallback : tag seul (inutilisable seul, mais le LLM a les coords center)
             return tag;
@@ -285,7 +284,8 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
           function selUnique(el: Element) {
             try {
               return unique(el, buildBestSelector(el), buildBestSelector);
-            } catch {
+            } catch (e) {
+              if (!(e instanceof DOMException)) throw e;
               return buildBestSelector(el);
             }
           }
@@ -370,7 +370,8 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                   .replace(/\s+/g, " ")
                   .trim(),
               );
-            } catch {
+            } catch (e) {
+              if (!(e instanceof DOMException)) throw e;
               return "";
             }
           }
@@ -461,8 +462,8 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
                 });
                 let n: Node | null;
                 while ((n = it.nextNode())) t += n.textContent + " ";
-              } catch {
-                /* no text preview */
+              } catch (e) {
+                if (!(e instanceof DOMException)) throw e;
               }
               return t.replace(/\s+/g, " ").trim();
             };
@@ -490,8 +491,8 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
             };
             try {
               walkShadow(document, 0);
-            } catch {
-              /* the shadow roots read so far are kept */
+            } catch (e) {
+              if (!(e instanceof DOMException || e instanceof RangeError)) throw e;
             }
           }
           const _semanticSet = new WeakSet(_semantic);

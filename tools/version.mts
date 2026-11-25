@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 /** tools/version.mts — version unique du produit : `npm run bump -- X.Y.Z` la recopie partout et coupe le CHANGELOG, `--check` vérifie que tout s'accorde, `--align` réaligne sans couper. */
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 const FORME = /^\d+\.\d+\.\d+$/;
@@ -22,6 +22,8 @@ const TEXTES: readonly (readonly [string, RegExp])[] = [
   ["frontend/src/features/auth/auth.ts", new RegExp(String.raw`ou\(a\.version, "${NOMBRE}"\)`)],
 ];
 
+const TYPES = ["added", "changed", "fixed", "removed", "security"] as const;
+
 type Paquet = { version?: string } & Record<string, unknown>;
 type Verrou = { version?: string; packages: Record<string, Paquet> };
 
@@ -32,6 +34,46 @@ const ecrire = (f: string, s: string): void => writeFileSync(join(RACINE, f), s)
 function paquets(): string[] {
   const sortie = execFileSync("git", ["ls-files", "*package.json"], { cwd: RACINE, encoding: "utf8" });
   return sortie.split("\n").filter((f) => f.endsWith("package.json"));
+}
+
+/** Range chaque fragment sous « ### Type » dans le corps de la section : dans le sous-titre déjà présent, sinon à la fin. */
+export function assembler(
+  corps: string,
+  fragments: Partial<Record<(typeof TYPES)[number], string[]>>,
+): string {
+  let texte = corps.replace(/\s+$/, "");
+  for (const t of TYPES) {
+    const puces = fragments[t];
+    if (!puces?.length) continue;
+    const titre = `### ${t[0]!.toUpperCase()}${t.slice(1)}`;
+    const bloc = puces.join("\n");
+    const i = texte.indexOf(`\n${titre}\n`);
+    if (i < 0) {
+      texte += `\n\n${titre}\n\n${bloc}`;
+      continue;
+    }
+    const fin = texte.indexOf("\n### ", i + 1);
+    const coupe = fin < 0 ? texte.length : fin;
+    texte = `${texte.slice(0, coupe).replace(/\s+$/, "")}\n${bloc}${fin < 0 ? "" : "\n"}${texte.slice(coupe)}`;
+  }
+  return texte + "\n";
+}
+
+/** Fragments `changes/<type>/*.md`, par ordre de nom ; `[]` si le dossier manque. */
+function fragmentsDisponibles(): { fichiers: string[]; parType: Record<string, string[]> } {
+  const fichiers: string[] = [];
+  const parType: Record<string, string[]> = {};
+  for (const t of TYPES) {
+    const dossier = join(RACINE, "changes", t);
+    if (!existsSync(dossier)) continue;
+    for (const f of readdirSync(dossier)
+      .filter((n) => n.endsWith(".md"))
+      .sort()) {
+      fichiers.push(join(dossier, f));
+      (parType[t] ??= []).push(lire(`changes/${t}/${f}`).trim());
+    }
+  }
+  return { fichiers, parType };
 }
 
 /** `a` > `b` en semver X.Y.Z. */
@@ -133,13 +175,22 @@ function principal(args: string[]): number {
   const journal = lire("CHANGELOG.md");
   const debut = journal.indexOf("\n## Unreleased\n");
   const suite = journal.indexOf("\n## ", debut + 1);
-  if (debut < 0 || !/^(### |- )/m.test(journal.slice(debut + 15, suite < 0 ? undefined : suite))) {
-    console.error("CHANGELOG.md : la section « ## Unreleased » est absente ou vide");
+  const fin = suite < 0 ? journal.length : suite;
+  const corps = debut < 0 ? "" : journal.slice(debut + 15, fin);
+  const { fichiers, parType } = fragmentsDisponibles();
+  if (debut < 0 || (!/^(### |- )/m.test(corps) && !fichiers.length)) {
+    console.error("CHANGELOG.md : la section « ## Unreleased » est vide et `changes/` n'a aucun fragment");
     return 2;
   }
   appliquer(cible);
-  ecrire("CHANGELOG.md", journal.replace("\n## Unreleased\n", `\n## Unreleased\n\n## ${cible} — ${date}\n`));
+  const section = assembler(corps, parType).replace(/^\s+/, "\n");
+  ecrire(
+    "CHANGELOG.md",
+    `${journal.slice(0, debut)}\n## Unreleased\n\n## ${cible} — ${date}\n${section}${journal.slice(fin)}`,
+  );
+  for (const f of fichiers) rmSync(f);
   return verifier();
 }
 
-process.exitCode = principal(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  process.exitCode = principal(process.argv.slice(2));

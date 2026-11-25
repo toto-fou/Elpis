@@ -61,7 +61,7 @@ const PATTERNS_BACS = [
       "!@elpis/browser/shared",
       "!@elpis/fichiers/shared",
       "**/packages/sandbox/**",
-      "**/packages/navigateur/**",
+      "**/packages/browser/**",
       "**/packages/fichiers/**",
     ],
     message: MESSAGE_BACS,

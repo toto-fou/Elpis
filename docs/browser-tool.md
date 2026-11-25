@@ -123,7 +123,7 @@ ignored (one info line from the tool host at start).
   `/work/.elpis-browser/` (the service's working folder); downloads land in
   `/work/downloads/<owner>/`, recorder dumps are also written to `/work/recordings/`, and returned
   paths are the real `/work` paths. Uploads still read `/work` through the sandbox agent.
-- **Routing.** `serviceNavigateur(username)` (`packages/navigateur/src/mode.ts`) is the only
+- **Routing.** `serviceNavigateur(username)` (`packages/browser/src/mode.ts`) is the only
   resolver: the account's socket and sandbox token. The `pw_*` tools, the screenshot route (chat
   images and vision models) and the AX session URL of the core use it; the socket is opened
   without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends
@@ -133,7 +133,7 @@ ignored (one info line from the tool host at start).
   sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
   sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`
   (`CONNECT` for https, absolute-form requests for http, a relay token). The relay
-  (`packages/navigateur/src/relais.ts`, one per account, in the tool host) judges each
+  (`packages/browser/src/relais.ts`, one per account, in the tool host) judges each
   destination: the account's network profile first (no network: only the sandbox loopback,
   with a clear `url_blocked` before navigation; IP allowlist: its addresses, domains and ports),
   then the browser policy (never the Elpis host, its container networks, loopback or link-local;

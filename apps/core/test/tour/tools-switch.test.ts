@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tour/tour-interrupteur-outils.test.ts — l'interrupteur `enable_mcp` coupe réellement les outils côté serveur (serveurs, catégories, sous-agents), la mémoire seule survit ; allumé, le plan historique est intact. */
+/** apps/core/test/tour/tools-switch.test.ts — the `enable_mcp` switch really cuts the tools on the server side (servers, categories, sub-agents), memory alone survives; when on, the historical plan is intact. */
 import "../moteur-environnement";
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -21,14 +21,14 @@ import { reglerExecutionPourTests } from "../../src/tour/execution";
 import { reglerJournalPourTests } from "../../src/tour/journal-run";
 
 let t: BaseDeTest;
-let dossier: string;
-let restaurer: () => void;
+let tmpDir: string;
+let restore: () => void;
 let n = 0;
 
 beforeAll(async () => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-tour-integres-"));
-  restaurer = surchargerConfig({ DB_PATH: join(dossier, "user_db", "app.db") });
-  reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false });
+  tmpDir = mkdtempSync(join(tmpdir(), "elpis-tour-switch-"));
+  restore = surchargerConfig({ DB_PATH: join(tmpDir, "user_db", "app.db") });
+  reglerJournalPourTests({ dossier: join(tmpDir, "runs"), balayage: false });
   t = ouvrirBaseDeTest("sqlite");
   await initialiserBase(t.base);
   brancherLlm(t.base);
@@ -40,10 +40,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  restaurer();
+  restore();
   reglerExecutionPourTests(null);
   await t.fermer();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(tmpDir, { recursive: true, force: true });
 });
 
 const LOCAL = {
@@ -53,49 +53,49 @@ const LOCAL = {
   filter_categories: ["fs", "shell"],
 };
 
-/** Ouvre un tour (sans le jouer) et rend ce que la préparation retient. */
-async function plan(reglages: Dict, serveurs: Dict[] = []) {
+/** Opens a turn (without playing it) and returns what the preparation keeps. */
+async function plan(settings: Dict, servers: Dict[] = []) {
   await mergeUserSettings(
     t.base,
     1,
     (r) =>
-      void Object.assign(r, { enable_mcp: true, memory_enabled: false, agents_enabled: false }, reglages),
+      void Object.assign(r, { enable_mcp: true, memory_enabled: false, agents_enabled: false }, settings),
   );
   const r = await ouvrirTour(
     { base: t.base },
     1,
     {
-      chat_id: `interrupteur${(n += 1)}`,
+      chat_id: `switch${(n += 1)}`,
       messages: [{ role: "user", content: "x" }],
-      active_mcp_servers: serveurs,
+      active_mcp_servers: servers,
     },
     null,
   );
   return r.plan;
 }
 
-describe("interrupteur enable_mcp", () => {
-  it("coupé : plus aucun serveur ni catégorie d'outils", async () => {
+describe("enable_mcp switch", () => {
+  it("off: no server and no tool category left", async () => {
     const p = await plan({ enable_mcp: false }, [LOCAL]);
     expect(p.activeMcpServers).toEqual([]);
     expect(p.uiToolCats).toEqual([]);
     expect(p.mcpOn).toBe(false);
   });
 
-  it("coupé : seule la mémoire survit, et todowrite reste refusé", async () => {
+  it("off: only memory survives, and todowrite stays denied", async () => {
     const p = await plan({ enable_mcp: false, memory_enabled: true }, [LOCAL]);
     expect(p.activeMcpServers).toHaveLength(1);
     expect(p.activeMcpServers[0]).toMatchObject({ command: "DEFAULT_LOCAL_PYTHON" });
     expect([...(p.denyTools ?? [])]).toContain("todowrite");
   });
 
-  it("coupé : les sous-agents sont retirés", async () => {
+  it("off: sub-agents are removed", async () => {
     const p = await plan({ enable_mcp: false, agents_enabled: true });
     expect(p.agentsOn).toBe(false);
     expect(p.activeMcpServers).toEqual([]);
   });
 
-  it("allumé : comportement historique intact", async () => {
+  it("on: historical behaviour intact", async () => {
     const p = await plan({}, [LOCAL]);
     expect(p.denyTools).toBeNull();
     expect(p.mcpOn).toBe(true);

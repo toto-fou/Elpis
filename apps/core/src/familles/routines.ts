@@ -50,6 +50,7 @@ import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesRoutines {
   readonly base: Base;
@@ -270,3 +271,9 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "routines",
+  routes: (ctx) => creerFamilleRoutines({ base: ctx.base, planificateur: ctx.scheduler }),
+  stopAccount: (ctx, uid) => ctx.scheduler.arreterCompte(uid),
+};

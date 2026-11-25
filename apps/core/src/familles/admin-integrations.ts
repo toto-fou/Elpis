@@ -51,6 +51,7 @@ import { ping, RagServiceError } from "../rag/client";
 import { hostFromSpec } from "../relais/hotes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs, entrees, nonFinisEnNul, py } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminIntegrations {
   readonly journal: Journal;
@@ -280,3 +281,8 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-integrations",
+  routes: (ctx) => creerFamilleAdminIntegrations({ journal: ctx.journal.child({ domaine: "admin" }) }),
+};

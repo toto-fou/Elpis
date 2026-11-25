@@ -17,12 +17,8 @@ import { invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/con
 import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/securite";
 import type { FastifyInstance } from "fastify";
 
-import {
-  brancherNettoyageNavigateursEnfants,
-  composer,
-  configurerAuditDuCore,
-  serviceDuProcess,
-} from "../src/composition";
+import { composer, configurerAuditDuCore, serviceDuProcess } from "../src/composition";
+import { brancherNettoyageNavigateursEnfants } from "../src/familles/outils";
 import { remplacerBase } from "../src/base";
 import { getChat, upsertChat } from "../src/chats/stockage";
 import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/tour/etat";

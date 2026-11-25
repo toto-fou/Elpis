@@ -78,6 +78,9 @@ import { profilReseauDesReglages } from "../relais/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { piloteBac } from "../admin/pilote-bac";
+import { brancherPurgeRevocations } from "../ops/purge-revocations";
 
 export interface DependancesAdminComptes {
   readonly base: Base;
@@ -696,3 +699,20 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-accounts",
+  wire: {
+    scheduler: (ctx) =>
+      brancherPurgeRevocations(ctx.mode, ctx.cycle, ctx.auth, ctx.journal.child({ domaine: "sessions" })),
+  },
+  routes: (ctx) =>
+    creerFamilleAdminComptes({
+      base: ctx.base,
+      auth: ctx.auth,
+      journal: ctx.journal.child({ domaine: "admin" }),
+      revoquer: (uid) => ctx.events.revoquer(uid),
+      publierSuspension: async (uid) => (await ctx.events.suspendre(uid)).propage,
+      bac: piloteBac(),
+    }),
+};

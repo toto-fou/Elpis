@@ -58,6 +58,26 @@ import type { Famille } from "../routes";
 import { refusMcpEnHttp } from "../secrets/mcp";
 import { utilisateur } from "./comptes";
 import { corpsJson, entrees, py } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { brancherGardeUrl } from "@elpis/mcp";
+import { blockRemoteUrlReason } from "@elpis/securite";
+import { brancherCoffreMcpDuCore } from "../secrets/mcp";
+import type { CycleDeVie } from "../cycle";
+import type { ModeApp } from "../mode";
+import { prechaufferOutilsMcp } from "../outils/mcp/clients";
+import { comptesMemoire } from "../memoire";
+import { outilsMemoire } from "../memoire/mcp";
+import {
+  creerServeurEnProcessus,
+  enregistrerFamillesEnProcessus,
+  oublierServeurEnProcessus,
+  serveurEnProcessus,
+  serviceEnProcessus,
+} from "../outils/mcp/en-processus";
+import { familleChart } from "../outils/mcp/famille-chart";
+import { outilsSkill } from "../outils/mcp/famille-skill";
+import { dependancesTodo } from "../outils/todo";
+import { outilsTodo } from "../outils/todo/mcp";
 
 export interface DependancesMcp {
   readonly base: Base;
@@ -410,3 +430,64 @@ export function creerFamilleMcp(dep: DependancesMcp): Famille {
     ],
   };
 }
+
+/** Pré-chauffage des outils MCP au démarrage de main seul, en arrière-plan (`prewarm_mcp_pool`) ; `MCP_PREWARM=0` le coupe. */
+export function brancherPrechauffageMcp(
+  mode: ModeApp,
+  cycle: CycleDeVie,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  if (mode !== "main" || ["0", "false", "no", ""].includes((env["MCP_PREWARM"] ?? "1").trim().toLowerCase()))
+    return;
+  cycle.auDemarrage(
+    "pré-chauffage des outils MCP",
+    async () => {
+      try {
+        await prechaufferOutilsMcp({ signal: cycle.signalArret });
+      } catch (e) {
+        if (!cycle.signalArret.aborted) throw e;
+      }
+    },
+    { modes: ["main"], arrierePlan: true },
+  );
+}
+
+export const module: CoreModule = {
+  name: "mcp",
+  wire: {
+    auth: () => {
+      brancherGardeUrl((url, schemas) => blockRemoteUrlReason(url, { allowSchemes: schemas }));
+      brancherCoffreMcpDuCore();
+    },
+    scheduler: (ctx) => brancherPrechauffageMcp(ctx.mode, ctx.cycle),
+  },
+  routes: (ctx) => creerFamilleMcp({ base: ctx.base }),
+};
+
+/** Familles du compte portées en TS (chart, memory, skill, todo) : enregistrées sur le serveur MCP en processus, qui sert les entrées `inprocess` du manifeste (défaut) ; une entrée à URL est servie par ce serveur distant. */
+export function brancherFamillesDuCompte(base: Base): void {
+  const comptes = { idUtilisateur: (nom: string) => comptesMemoire().idUtilisateur(nom) };
+  enregistrerFamillesEnProcessus([
+    familleChart(),
+    ["memory", outilsMemoire({ base, comptes })],
+    ["skill", outilsSkill()],
+    ["todo", outilsTodo(dependancesTodo(base, comptes))],
+  ]);
+}
+
+/** In-process MCP server of the account tools, created once and closed at stop; main only. */
+export const inProcess: CoreModule = {
+  name: "mcp-in-process",
+  modes: ["main"],
+  wire: {
+    jobs: (ctx) => {
+      if (serveurEnProcessus() !== null) return;
+      creerServeurEnProcessus();
+      brancherFamillesDuCompte(ctx.base);
+      ctx.cycle.alArret("serveur MCP en processus", async () => {
+        await serviceEnProcessus()?.fermer();
+        oublierServeurEnProcessus();
+      });
+    },
+  },
+};

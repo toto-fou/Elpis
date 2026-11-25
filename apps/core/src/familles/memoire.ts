@@ -49,6 +49,10 @@ import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { getUser } from "@elpis/auth";
+import { installerComptesMemoire, installerIndexSessions } from "../memoire";
+import { sessionIndexMessage } from "../memoire/sessions";
 
 export interface DependancesMemoire {
   readonly base: Base;
@@ -624,3 +628,19 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
     ],
   };
 }
+
+/** Ports de la mémoire lus dans la base du process : id du compte (gestionnaire), index plein texte des sessions. */
+export function installerPortsMemoire(base: Base): void {
+  installerComptesMemoire({ idUtilisateur: async (nom) => (await getUser(base, nom))?.id ?? null });
+  installerIndexSessions({
+    indexerMessage: async (m) => {
+      await sessionIndexMessage(base, m);
+    },
+  });
+}
+
+export const module: CoreModule = {
+  name: "memory",
+  wire: { auth: (ctx) => installerPortsMemoire(ctx.base) },
+  routes: (ctx) => creerFamilleMemoire({ base: ctx.base }),
+};

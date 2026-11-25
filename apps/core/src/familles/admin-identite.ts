@@ -47,6 +47,7 @@ import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
 import { acteurDe } from "./secrets";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminIdentite {
   readonly base: Base;
@@ -457,3 +458,14 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-identity",
+  routes: (ctx) =>
+    creerFamilleAdminIdentite({
+      base: ctx.base,
+      auth: ctx.auth,
+      journal: ctx.journal.child({ domaine: "admin" }),
+      revoquer: (uid) => ctx.events.revoquer(uid),
+    }),
+};

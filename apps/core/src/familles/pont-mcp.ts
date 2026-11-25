@@ -36,8 +36,11 @@ import type { Extension } from "../app";
 import type { Journal } from "../journal";
 import { decrire, drainOuFermeture } from "../relais/http";
 import type { Famille } from "../routes";
-import { wwwAuthenticate } from "./oauth";
+import { oauthDeps, wwwAuthenticate } from "./oauth";
 import { corpsLu, decouperCible, entetesFlux, installerCorpsBorne } from "@elpis/http";
+import { memoKey } from "../core-module";
+import type { CoreModule } from "../core-module";
+import { serviceEnProcessus } from "../outils/mcp/en-processus";
 
 export const MCP_PROXY_PREFIX = "/api/mcp-bridge";
 /** `mcp.shared.version.SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1), dans son ordre. */
@@ -505,3 +508,29 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     fermer,
   };
 }
+
+export const BRIDGE = memoKey<PontMcp>("mcp-bridge");
+
+/** Creates the bridge (it listens for the stop signal and opens an HTTP agent): last of the "jobs" stage. */
+export const wiring: CoreModule = {
+  name: "mcp-bridge-wiring",
+  wire: {
+    jobs: (ctx) =>
+      ctx.provide(
+        BRIDGE,
+        creerPontMcp({
+          jetons: ctx.auth,
+          oauth: oauthDeps(ctx),
+          journal: ctx.journal.child({ domaine: "mcp-proxy" }),
+          arret: ctx.cycle.signalArret,
+          enProcessus: () => serviceEnProcessus(),
+        }),
+      ),
+  },
+};
+
+export const module: CoreModule = {
+  name: "mcp-bridge",
+  extensions: (ctx) => [ctx.require(BRIDGE).extension],
+  routes: (ctx) => ctx.require(BRIDGE).famille,
+};

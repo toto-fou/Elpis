@@ -55,6 +55,7 @@ import { assign, countsByHost } from "../relais/placement";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { syncUserMirror } from "../skills/bibliotheque";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminExecuteurs {
   readonly base: Base;
@@ -291,3 +292,9 @@ export function creerFamilleAdminExecuteurs(dep: DependancesAdminExecuteurs): Fa
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-executors",
+  routes: (ctx) =>
+    creerFamilleAdminExecuteurs({ base: ctx.base, journal: ctx.journal.child({ domaine: "admin" }) }),
+};

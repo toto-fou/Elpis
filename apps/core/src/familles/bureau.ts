@@ -73,6 +73,16 @@ import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, premierEntete, py, reponseFichier, reponseJsonPy } from "@elpis/http";
 import type { Borne } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { getUser } from "@elpis/auth";
+import {
+  ancresDeLaBase,
+  fermerAgentsBureau,
+  installerAncres,
+  installerComptesBureau,
+  installerPrimitivesBureau,
+  PRIMITIVES_AGENT,
+} from "../bureau";
 
 const log = journal("desktop");
 /** Corps de `locate` : image de 16 Mio au plus en base64 (≈ 21,4 Mio), description et marge. */
@@ -809,3 +819,25 @@ function entierOptionnel(v: unknown): number | null {
     throw e;
   }
 }
+
+/** Ports du bureau : primitives branchées sur l'agent des postes, mémoire des ancres et comptes administrateurs lus dans la base. */
+export function installerPortsBureau(base: Base): void {
+  installerPrimitivesBureau(PRIMITIVES_AGENT);
+  installerAncres(ancresDeLaBase(base));
+  installerComptesBureau({ estAdmin: async (nom) => (await getUser(base, nom))?.is_admin === 1 });
+}
+
+export const module: CoreModule = {
+  name: "desktop",
+  modes: ["main"],
+  routes: (ctx) => creerFamilleBureau({ base: ctx.base, auth: ctx.auth }),
+};
+
+/** Desktop agent ports and connection closing, wired in every mode. */
+export const ports: CoreModule = {
+  name: "desktop-ports",
+  wire: {
+    auth: (ctx) => installerPortsBureau(ctx.base),
+    relay: (ctx) => ctx.cycle.alArret("connexions aux agents bureau", () => fermerAgentsBureau()),
+  },
+};

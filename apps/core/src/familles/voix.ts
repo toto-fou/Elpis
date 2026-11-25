@@ -35,6 +35,9 @@ import { estBruit } from "../voix/filtre";
 import { estPrononcable, pourLaVoix } from "../voix/texte";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, lireFormulaire, reponseJsonPy, valeursFormulaire } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { CLIENT_VOIX } from "../voix/client";
+import { installerClientVoix } from "../voix/ports";
 
 const log = journal("voice");
 
@@ -398,3 +401,15 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "voice",
+  modes: ["main"],
+  routes: (ctx) => creerFamilleVoix({ base: ctx.base }),
+};
+
+/** Voice client port, installed in every mode. */
+export const ports: CoreModule = {
+  name: "voice-ports",
+  wire: { jobs: () => installerClientVoix(CLIENT_VOIX) },
+};

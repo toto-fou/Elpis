@@ -14,6 +14,7 @@ import { admettreTour, ouvrirTour } from "../tour/ouverture";
 import type { DependancesOuverture } from "../tour/ouverture";
 import { utilisateur } from "./comptes";
 import { ouvrirFlux } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export { admettreTour, ouvrirTour } from "../tour/ouverture";
 export type { TourOuvert } from "../tour/ouverture";
@@ -123,3 +124,8 @@ export function creerFamilleChat(dep: DependancesChat): Famille {
   };
   return { nom: "chat", routes: [route] };
 }
+
+export const module: CoreModule = {
+  name: "chat",
+  routes: (ctx) => creerFamilleChat({ base: ctx.base, auth: ctx.auth, arret: ctx.cycle.signalArret }),
+};

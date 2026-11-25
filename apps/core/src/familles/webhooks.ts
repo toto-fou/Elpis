@@ -41,6 +41,7 @@ import type { Planificateur } from "../routines/planificateur";
 import { brancheDe, CORPS_MAX, LimiteurDebit, resumeEvenement } from "../routines/webhooks";
 import type { Famille } from "../routes";
 import { entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesWebhooks {
   readonly base: Base;
@@ -261,3 +262,8 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
     routes: [{ methode: "POST", chemin: CHEMIN, processus: ["main"], acces: "public", traiter: livrer }],
   };
 }
+
+export const module: CoreModule = {
+  name: "webhooks",
+  routes: (ctx) => creerFamilleWebhooks({ base: ctx.base, planificateur: ctx.scheduler }),
+};

@@ -16,6 +16,8 @@ import {
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { entrees, py } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { installerPublicationNotifications } from "../notifications/envoi";
 
 export interface DependancesNotifications {
   readonly base: Base;
@@ -74,3 +76,12 @@ export function creerFamilleNotifications(dep: DependancesNotifications): Famill
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "notifications",
+  wire: {
+    bus: (ctx) =>
+      installerPublicationNotifications(async (message) => void (await ctx.events.diffuserPartout(message))),
+  },
+  routes: (ctx) => creerFamilleNotifications({ base: ctx.base }),
+};

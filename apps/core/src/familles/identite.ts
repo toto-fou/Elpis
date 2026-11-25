@@ -60,6 +60,10 @@ import { RefusOidc } from "../identite/oidc/refus";
 import { lireReglagesAuth } from "../identite/reglages";
 import type { Fournisseur } from "../identite/reglages";
 import type { Famille } from "../routes";
+import type { CoreModule } from "../core-module";
+import { oidcConfigurations } from "../identite/oidc/configuration";
+import { accountsDeps } from "./comptes";
+import { piloteBac } from "../admin/pilote-bac";
 
 export interface DependancesIdentite {
   readonly auth: DependancesAuth & DependancesJetons;
@@ -580,3 +584,21 @@ export function creerFamilleIdentite(dep: DependancesIdentite): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "identity",
+  routes: (ctx) => {
+    const accounts = accountsDeps(ctx);
+    return creerFamilleIdentite({
+      auth: ctx.auth,
+      mandataires: accounts.mandataires,
+      journal: ctx.journal.child({ domaine: "identite" }),
+      configurations: oidcConfigurations(ctx),
+      demarrerHistoriqueFichiers: accounts.demarrerHistoriqueFichiers,
+      logMetric: accounts.logMetric,
+      publierSuspension: async (uid) => (await ctx.events.suspendre(uid)).propage,
+      revoquer: (uid, sid) => ctx.events.revoquer(uid, sid),
+      bac: piloteBac(),
+    });
+  },
+};

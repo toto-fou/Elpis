@@ -68,6 +68,7 @@ import type { Journal } from "../journal";
 import { cheminLisible, diffConfig } from "../journal-securite/diff-config";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminConfig {
   readonly journal: Journal;
@@ -462,3 +463,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-config",
+  routes: (ctx) => creerFamilleAdminConfig({ journal: ctx.journal.child({ domaine: "admin" }) }),
+};

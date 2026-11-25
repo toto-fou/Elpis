@@ -20,6 +20,8 @@ import { clientHttps, ErreurSortant } from "../sortant";
 import type { ClientHttps, OptionsSortant } from "../sortant";
 import { adresseDecouverte, lireMetadonnees } from "./metadonnees";
 import { RefusOidc } from "./refus";
+import { memoKey } from "../../core-module";
+import type { CoreContext } from "../../core-module";
 
 export const DUREE_DECOUVERTE_S = 3600;
 const DELAI_BIBLIOTHEQUE_S = 10;
@@ -245,4 +247,20 @@ export class FabriqueConfigurations {
       throw e;
     }
   }
+}
+
+/** Key under which a caller of the composition gives the SSO outbound client options (fake provider in tests). */
+export const SORTANT_OIDC = memoKey<OptionsSortant>("oidc-outbound-options");
+const OIDC = memoKey<FabriqueConfigurations>("oidc-configurations");
+
+/** SSO provider configurations shared by the login, console and logout routes and the discovery refresh. */
+export function oidcConfigurations(ctx: CoreContext): FabriqueConfigurations {
+  return ctx.memo(OIDC, () => {
+    const sortant = ctx.find(SORTANT_OIDC);
+    return new FabriqueConfigurations({
+      base: ctx.base,
+      maintenant: () => (ctx.auth.maintenant ? ctx.auth.maintenant() : Date.now() / 1000),
+      ...(sortant === undefined ? {} : { sortant }),
+    });
+  });
 }

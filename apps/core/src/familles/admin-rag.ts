@@ -40,6 +40,7 @@ import {
 import { serviceIndexationRag } from "../rag/service";
 import type { ServiceIndexationRag } from "../rag/service";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesFamilleAdminRag {
   readonly base: Base;
@@ -168,3 +169,8 @@ export function creerFamilleAdminRag(dependances: DependancesFamilleAdminRag): F
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-rag",
+  routes: (ctx) => creerFamilleAdminRag({ base: ctx.base }),
+};

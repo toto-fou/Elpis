@@ -9,12 +9,10 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy, texteNet } from "@elpis/commun";
+import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
-import { config } from "@elpis/config";
 import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
-import { toolhostEntry } from "@elpis/mcp";
 import { IDENTITY_HEADER, verify } from "@elpis/securite";
 import type { Identity } from "@elpis/securite";
 import type { FastifyRequest } from "fastify";
@@ -34,21 +32,10 @@ import { regleGitDuCompte, serveurPermis } from "../git/regle";
 import { importLegacyGitCredentials, saveGitCredential } from "../git/resolveur";
 import type { Journal } from "../journal";
 import { createNotification } from "../notifications/stockage";
+import { jetonServiceDuManifeste } from "../identite/service-token";
 import { resolveNetworkProfileId } from "../relais/identite";
 import type { Famille } from "../routes";
-
-function jetonDuManifeste(): string {
-  try {
-    return toolhostEntry()?.token ?? "";
-  } catch {
-    return "";
-  }
-}
-
-/** `_service_token` : jeton de l'entrée toolhost du manifeste, sinon LOCAL_MCP_TOKEN. */
-export function jetonServiceDuManifeste(): string {
-  return jetonDuManifeste() || texteNet(config.LOCAL_MCP_TOKEN);
-}
+import type { CoreModule } from "../core-module";
 
 export interface DependancesInterne {
   readonly auth: DependancesAuth & DependancesJetons;
@@ -448,3 +435,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "internal-toolhost",
+  routes: (ctx) =>
+    creerFamilleInterneToolhost({ auth: ctx.auth, journal: ctx.journal.child({ domaine: "interne" }) }),
+};

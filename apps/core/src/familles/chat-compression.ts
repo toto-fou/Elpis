@@ -47,6 +47,7 @@ import { isGenerationActive } from "../tour/etat";
 import { expandHistoryForLlm } from "../tour/historique";
 import { utilisateur } from "./comptes";
 import { corpsJson, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 const log = journal("uvicorn.error");
 
@@ -313,3 +314,8 @@ export function creerFamilleChatCompression(dep: DependancesChatCompression): Fa
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "chat-compression",
+  routes: (ctx) => creerFamilleChatCompression({ base: ctx.base }),
+};

@@ -6,6 +6,7 @@ import { fenetreJours, usageDuCompte } from "../observabilite/usage-compte";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { entrees, py } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesUsage {
   readonly base: Base;
@@ -31,3 +32,8 @@ export function creerFamilleUsage(dep: DependancesUsage): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "usage",
+  routes: (ctx) => creerFamilleUsage({ base: ctx.base }),
+};

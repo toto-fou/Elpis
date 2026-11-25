@@ -17,7 +17,8 @@ import { oublierConfigurationAudit } from "@elpis/securite";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { composer, installerPortsSkills } from "../src/composition";
+import { composer } from "../src/composition";
+import { installerPortsSkills } from "../src/familles/skills";
 import { creerFamilleSkills } from "../src/familles/skills";
 import type { DependancesSkills } from "../src/familles/skills";
 import { avecVerrouEcriture, invalidateSkillsScanCache, verrouEcriture } from "../src/skills/bibliotheque";

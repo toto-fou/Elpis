@@ -41,6 +41,7 @@ import type { ModeApp } from "../mode";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesApparence {
   readonly base: Executeur;
@@ -251,3 +252,8 @@ export function creerFamilleApparence(dep: DependancesApparence): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "appearance",
+  routes: (ctx) => creerFamilleApparence({ base: ctx.base, mode: ctx.mode }),
+};

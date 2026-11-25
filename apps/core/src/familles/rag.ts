@@ -33,6 +33,9 @@ import { collectionDeLaRequete, resoudreDependancesRag, routeRag, serviceExige }
 import { routesChatRag } from "./rag-chat";
 import type { DependancesFamilleRag, RoutesRagResolues } from "./rag-aides";
 import { routesSourcesRag } from "./rag-sources";
+import type { CoreModule } from "../core-module";
+import { brancherIndexationRag } from "../rag/service";
+import { meneur } from "../routines/meneur";
 
 export type { DependancesFamilleRag } from "./rag-aides";
 
@@ -213,3 +216,21 @@ export function creerFamilleRag(dependances: DependancesFamilleRag): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "rag",
+  modes: ["main"],
+  routes: (ctx) => creerFamilleRag({ base: ctx.base }),
+};
+
+/** Document indexing worker, wired in every mode (it decides by mode what to start). */
+export const indexing: CoreModule = {
+  name: "rag-indexing",
+  wire: {
+    bus: (ctx) =>
+      brancherIndexationRag(ctx.mode, ctx.base, ctx.cycle, {
+        diffuser: (message) => ctx.events.diffuserPartout(message),
+        meneur: ctx.mode === "main" ? meneur() : null,
+      }),
+  },
+};

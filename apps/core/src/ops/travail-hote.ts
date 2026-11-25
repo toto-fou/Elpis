@@ -8,6 +8,7 @@ import type { Dict } from "@elpis/commun";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
 
+import type { CoreModule } from "../core-module";
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
 import { ClientHttp, delais } from "../llm/client-http";
@@ -325,3 +326,11 @@ export function brancherTravailDesComptes(cycle: CycleDeVie, x: Executeur, journ
   brancherTravail(portTravailHote(x, journal));
   cycle.alArret("accès au /work des comptes", () => brancherTravail(null));
 }
+
+/** Account /work access of the sandbox hosts (backup and restore); last of the "jobs" stage, so it stops after the other features. */
+export const module: CoreModule = {
+  name: "accounts-work",
+  wire: {
+    jobs: (ctx) => brancherTravailDesComptes(ctx.cycle, ctx.base, ctx.journal.child({ domaine: "backup" })),
+  },
+};

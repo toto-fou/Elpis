@@ -18,7 +18,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { composer } from "../src/composition";
-import { creerFamilleInterneToolhost, jetonServiceDuManifeste } from "../src/familles/interne-toolhost";
+import { creerFamilleInterneToolhost } from "../src/familles/interne-toolhost";
+import { jetonServiceDuManifeste } from "../src/identite/service-token";
 import { contexteUtilisateur, createConnector } from "../src/git/connecteurs";
 import { brancherAdressesInterdites } from "../src/git/garde";
 import { ouvrirPrPourHote } from "../src/git/pr";

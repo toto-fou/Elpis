@@ -49,6 +49,7 @@ import { refusDeCle } from "../secrets/erreurs";
 import { cheminCouvre, cheminDepot } from "../secrets/portee";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 const MAX = 200;
 const CHAMPS_MODIFIABLES = ["provider_type", "host", "api_base", "label", "username"] as const;
@@ -365,3 +366,8 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "git",
+  routes: (ctx) => creerFamilleGit({ base: ctx.base }),
+};

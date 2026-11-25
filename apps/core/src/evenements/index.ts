@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/evenements/index.ts — bus d'événements en mémoire, canal interne main → admin, redémarrage nécessaire. */
+import type { CoreModule } from "../core-module";
 export { brancherEvenements, RECYCLAGE, urlMainInterne } from "./branchement";
 export type { Evenements, OptionsAdmin, OptionsMain } from "./branchement";
 export {
@@ -35,6 +36,7 @@ export {
   restartPaths,
 } from "./redemarrage";
 export type { Empreinte, SourceRedemarrage, StatutMain } from "./redemarrage";
+export { SOURCE_REDEMARRAGE } from "./restart-source";
 export { applySessionRevocation } from "./revocation";
 export type { BilanRevocation, CiblesRevocation } from "./revocation";
 export { familleEvenements, identiteDeSession, TYPES_ADMIN, TYPES_CONTROLE } from "./routes";
@@ -51,3 +53,6 @@ export {
 export type { EvenementSse } from "./sse";
 export { CLIENT_CLOSED, SystemEvents } from "./systeme";
 export type { EcrireJournal, LigneJournal, Message, OptionsListen, VerifierSession } from "./systeme";
+
+/** System events stream (`/api/system-events`); the bus itself is built by the base. */
+export const module: CoreModule = { name: "events", routes: (ctx) => ctx.events.famille };

@@ -9,6 +9,8 @@ import type { ServiceJobs } from "../jobs/service";
 import { sandboxHostFor } from "../relais/hotes";
 import type { Famille } from "../routes";
 import { compteSigne } from "./interne-toolhost";
+import type { CoreModule } from "../core-module";
+import { jobsOf } from "../core-module";
 
 export interface DependancesInterneJobs {
   readonly auth: DependancesAuth & DependancesJetons;
@@ -123,3 +125,9 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "internal-jobs",
+  modes: ["main"],
+  routes: (ctx) => creerFamilleInterneJobs({ auth: ctx.auth, service: jobsOf(ctx) }),
+};

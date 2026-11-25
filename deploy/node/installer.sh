@@ -14,10 +14,19 @@ DIST_WEB="$ROOT/frontend/dist"
 DIST_NAV="$ROOT/browser-service/dist"
 NETTOYER=()
 NPM_CHEMIN=""
-trap 'rm -rf "${NETTOYER[@]}"' EXIT
+# Échange de node_modules en cours : ANCIEN_DEPUIS (mis de côté) doit revenir en ANCIEN_VERS si l'échange est interrompu ou échoue.
+ANCIEN_DEPUIS=""; ANCIEN_VERS=""
+nettoyer() {
+    if [ -n "$ANCIEN_DEPUIS" ] && [ ! -e "$ANCIEN_VERS" ] && [ ! -L "$ANCIEN_VERS" ] && { [ -e "$ANCIEN_DEPUIS" ] || [ -L "$ANCIEN_DEPUIS" ]; }; then mv -T -- "$ANCIEN_DEPUIS" "$ANCIEN_VERS"; fi
+    rm -rf "${NETTOYER[@]}"
+}
+trap nettoyer EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 info() { printf '\033[1;34m[ node  ]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[  ok   ]\033[0m %s\n' "$*"; }
+avert() { printf '\033[1;33m[ avert ]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
 usage() { die "usage : deploy/node/installer.sh node|core|hote|bundles|web|navigateur|navigateur-modules|navigateur-shell [--offline DOSSIER] [--avec-shell] | npm DOSSIER"; }
 
@@ -244,16 +253,17 @@ installer_navigateur_modules() {
         || die "npm ci du service navigateur échoué (réseau ?) : node_modules en place inchangé."
     if [ "$AVEC_SHELL" -eq 1 ]; then
         info "Headless shell de Chromium et ffmpeg (Playwright)…"
-        ( umask 022; cd "$neuf" && PATH="$chemin" ./node_modules/.bin/playwright install --only-shell chromium ) \
+        ( umask 022; cd "$neuf" && PATH="$chemin" PLAYWRIGHT_SKIP_BROWSER_GC=1 ./node_modules/.bin/playwright install --only-shell chromium ) \
             || die "Installation de Chromium échouée (réseau ?) : node_modules en place inchangé."
     fi
-    rm -rf "$ancien"
+    # Reste d'un passage précédent : supprimé, sinon mis à l'écart ; jamais un échec définitif.
+    rm -rf "$ancien" 2>/dev/null || mv -T -- "$ancien" "$(mktemp -u "$bs/.modules-restes.XXXXXX")" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
+    ANCIEN_DEPUIS="$ancien"; ANCIEN_VERS="$bs/node_modules"
     if [ -e "$bs/node_modules" ] || [ -L "$bs/node_modules" ]; then mv -T -- "$bs/node_modules" "$ancien" || die "node_modules en place non déplacé : inchangé."; fi
-    mv -T -- "$neuf/node_modules" "$bs/node_modules" || {
-        { [ ! -e "$ancien" ] && [ ! -L "$ancien" ]; } || mv -T -- "$ancien" "$bs/node_modules" \
-            || die "Nouveaux modules non mis en place et node_modules d'avant non remis : il est dans $ancien."
-        die "Nouveaux modules non mis en place : node_modules d'avant remis."; }
-    rm -rf "$ancien"
+    mv -T -- "$neuf/node_modules" "$bs/node_modules" || die "Nouveaux modules non mis en place : node_modules d'avant remis."
+    ANCIEN_DEPUIS=""
+    # Les bacs en marche montent l'ancien dossier : ELPIS_GARDER_MODULES=1 le laisse à l'appelant (retiré après le redémarrage).
+    [ "${ELPIS_GARDER_MODULES:-0}" = 1 ] || rm -rf "$ancien" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
     ok "Modules du service navigateur installés."
 }
 

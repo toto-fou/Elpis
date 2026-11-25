@@ -5,6 +5,7 @@ import { z } from "zod";
 import { modeReflexionAgent, schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
 import { dictionnaire, entier } from "./commun";
 
+/** Every key added here becomes writable by the account through PUT /api/settings; server-owned or computed keys belong in `schemaReglages` only. */
 const reglagesEcrivables = {
   mcp_servers: z.array(dictionnaire),
   shared_mcp_visible: z.array(z.unknown()),
@@ -14,7 +15,6 @@ const reglagesEcrivables = {
   enable_preview: z.boolean(),
   enable_mcp: z.boolean(),
   enable_rag: z.boolean(),
-  enable_model_selector: z.boolean(),
   enable_charts: z.boolean(),
   editor_ratio: z.number(),
   editor_dark_mode: z.boolean(),
@@ -35,8 +35,6 @@ const reglagesEcrivables = {
   /** Éditeur : selon le skin (défaut, classique si le skin n'a pas de editeur.css) ou classique. */
   editor_ui: z.enum(["skin", "classic"]),
   chat_width: z.unknown(),
-  sandbox_mode: z.unknown(),
-  network_profile_id: z.unknown(),
   thinking_mode: z.unknown(),
   active_mcp_ids: z.array(z.string()),
   selected_model: z.unknown(),
@@ -85,8 +83,30 @@ const reglagesEcrivables = {
   sampling_override: dictionnaire,
 };
 
+/** Keys a user may write through PUT /api/settings: the single allowlist, derived from the schema. */
+export const USER_SETTING_KEYS: ReadonlySet<UserSettingKey> = new Set(
+  Object.keys(reglagesEcrivables) as UserSettingKey[],
+);
+
+/** Closed-choice settings and their accepted values (a value outside the set is dropped at write time), taken from the schema enums. */
+export const SETTING_CHOICES = {
+  chat_workflow: reglagesEcrivables.chat_workflow.options,
+  context_display: reglagesEcrivables.context_display.options,
+  thinking_display: reglagesEcrivables.thinking_display.options,
+  footer_metrics: reglagesEcrivables.footer_metrics.options,
+  thread_density: reglagesEcrivables.thread_density.options,
+  editor_ui: reglagesEcrivables.editor_ui.options,
+  ui_motion: reglagesEcrivables.ui_motion.options,
+} as const;
+
 /** Corps du PUT : clés connues de la liste blanche, toutes facultatives ; le serveur ignore les autres. */
 const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
+export type UserSettings = z.infer<typeof reglagesFacultatifs>;
+export type UserSettingKey = keyof UserSettings;
+/** Keys of the writable settings whose value is a boolean. */
+export type BooleanSettingKey = {
+  [K in keyof UserSettings]-?: Exclude<UserSettings[K], undefined> extends boolean ? K : never;
+}[keyof UserSettings];
 export const schemaCorpsReglages = reglagesFacultatifs.loose();
 export const schemaMascotteCatalogue = z.object({
   id: z.string(),
@@ -134,7 +154,6 @@ export const schemaReglages = reglagesFacultatifs
     voice_reply_tools_enabled: true,
     image_enabled: true,
     image_tool_enabled: true,
-    enable_model_selector: true,
     image_prefs: true,
   })
   .extend({
@@ -143,6 +162,10 @@ export const schemaReglages = reglagesFacultatifs
     mascottes_catalogue: z.array(schemaMascotteCatalogue),
     mascottes_on: z.boolean(),
     sandbox_path_display: z.string(),
+    /** Set by the server (configuration, network profile): a PUT carrying them is ignored. */
+    enable_model_selector: z.boolean(),
+    sandbox_mode: z.unknown().optional(),
+    network_profile_id: z.unknown().optional(),
     image_ready: z.boolean(),
     image_available: z.boolean(),
   })

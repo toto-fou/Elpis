@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/instances.ts — éditeurs Monaco de l'éditeur (principal, puis diff et panneau droit à leur premier besoin) : options issues des réglages, abonnements et observateur possédés puis libérés ensemble, préférences et thème appliqués à chaud. */
+import type { UserSettings } from "@elpis/contracts";
 import { markRaw } from "vue";
 
 import { lireChoixMouvement, mouvementReduitPour } from "../../platform/mouvement";
@@ -8,28 +9,33 @@ export interface Jetable {
   dispose(): void;
 }
 
-export interface ReglagesEditeur {
-  enable_editor?: boolean;
-  enable_preview?: boolean;
-  editor_ratio?: number;
-  editor_auto_save?: string;
-  editor_edit_highlight?: boolean;
-  editor_follow_active?: boolean;
-  editor_persist_tabs?: boolean;
-  auto_open_editor_on_write?: boolean;
+type EditorContractFields = Pick<
+  UserSettings,
+  | "enable_editor"
+  | "enable_preview"
+  | "editor_ratio"
+  | "editor_auto_save"
+  | "editor_edit_highlight"
+  | "editor_follow_active"
+  | "editor_persist_tabs"
+  | "auto_open_editor_on_write"
+  | "editor_dark_mode"
+  | "editor_insert_spaces"
+  | "editor_line_numbers"
+>;
+
+/** Editor settings: fields typed by the settings contract, plus loosely read ones that `preferencesEditeur` sanitises. */
+export type ReglagesEditeur = Partial<EditorContractFields> & {
   sandbox_path_display?: string;
-  editor_dark_mode?: boolean;
   /** Animations de l'interface choisies par le compte (`system`, `full`, `reduced`). */
   ui_motion?: unknown;
   editor_font_size?: unknown;
   editor_font_family?: unknown;
   editor_tab_size?: unknown;
-  editor_insert_spaces?: boolean;
   editor_word_wrap?: unknown;
   editor_minimap?: unknown;
-  editor_line_numbers?: boolean;
   [cle: string]: unknown;
-}
+};
 
 export interface PreferencesEditeur {
   fontSize: number;

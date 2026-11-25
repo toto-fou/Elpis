@@ -1,0 +1,7 @@
+editor_ui : "classic"
+chat_workflow : "timeline"
+context_display : "ring"
+thinking_display : "hidden"
+footer_metrics : "essential"
+thread_density : "compact"
+ui_motion : "reduced"

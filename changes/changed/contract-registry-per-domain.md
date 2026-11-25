@@ -1,0 +1,1 @@
+- Contracts: each REST domain now lists its own routes under `packages/contracts/src/rest/routes/`; the registries only assemble them (no change to any route or public export).

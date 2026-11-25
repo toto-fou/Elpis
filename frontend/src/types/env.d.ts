@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/types/env.d.ts — types des modules sans déclaration (Vite, SFC, carte vendor, DOMPurify 3.1). */
+/** frontend/src/types/env.d.ts — types des modules sans déclaration (Vite, SFC, carte vendor, index des champs de la console, DOMPurify 3.1). */
 /// <reference types="vite/client" />
 
 declare module "*.vue" {
@@ -11,6 +11,11 @@ declare module "*.vue" {
 declare module "virtual:elpis-vendor" {
   const carte: Readonly<Record<string, string>>;
   export default carte;
+}
+
+declare module "virtual:admin-fields" {
+  import type { ChampAdmin } from "../../champs-admin.mts";
+  export const CHAMPS_ADMIN: readonly Readonly<ChampAdmin>[];
 }
 
 declare module "dompurify" {

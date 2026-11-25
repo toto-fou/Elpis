@@ -1075,7 +1075,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 | `src/features/chat/` | Chat core (`coeur/`: `setupChat`, stream view `vue-flux.ts`, send, resume, stop, reattachment to runs, parts linked by `liens.ts`), exhaustive reducer on `EvenementFlux`, composer (`composeur/`: "/" menu, templates, drop), history and search, virtual scrolling, sanitized Markdown/SVG rendering (`rendu/`), tool segments, models |
 | `src/components/chat/` | Chat SFCs: column (`PageChat`), sidebar, message, windows (`modales/`) |
 | `src/features/editor/`, `src/components/editor/` | Editor: Monaco (ESM, workers), tree, tabs, split view, save (409/412/503), Git, terminal, previews, Office; `src/features/terminal/` (xterm, sessions) |
-| `src/features/admin/`, `src/components/admin/` | Console: page registry (`registre.ts`), navigation, per-page saving, Ctrl+K palette (`champs.gen.ts`, generated), pages as SFCs (`Page*.vue`) |
+| `src/features/admin/`, `src/components/admin/` | Console: page registry (`registre.ts`), navigation, per-page saving, Ctrl+K palette (`virtual:admin-fields`, built from the pages), pages as SFCs (`Page*.vue`) |
 | `src/features/reglages/`, `src/components/reglages/` | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory |
 | `src/features/{routines,studio,images,voix,mascotte,skills}/` and `src/components/` of the same name | Routines, automation Studio, image generation, voice (AudioWorklet), mascots, skills |
 | `src/utils/`, `src/modeles/` | Pure functions (JSON, ANSI, line diff, minimal edit, Office model, scenarios and automations) |

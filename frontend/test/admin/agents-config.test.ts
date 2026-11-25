@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import PageSousAgents from "../../src/components/admin/PageSousAgents.vue";
 import { GestionnaireSession } from "../../src/features/auth/session";
-import { CHAMPS_ADMIN } from "../../src/features/admin/champs.gen";
+import { CHAMPS_ADMIN } from "virtual:admin-fields";
 import { setupAdmin } from "../../src/features/admin/console";
 import { CLE_ADMIN } from "../../src/features/admin/domaine";
 import { NAV_ADMIN } from "../../src/features/admin/registre";

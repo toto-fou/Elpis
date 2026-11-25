@@ -1,0 +1,1 @@
+- Console Ctrl+K index is now built from the pages as a Vite virtual module (`virtual:admin-fields`); the generated `champs.gen.ts` file and its regeneration step are gone.

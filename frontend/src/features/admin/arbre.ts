@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/admin/arbre.ts — arbre déplié de la console (groupes et pages toujours visibles) et filtre de recherche des pages. */
-import { CHAMPS_ADMIN } from "./champs.gen";
+import { CHAMPS_ADMIN } from "virtual:admin-fields";
 import type { PageAdmin } from "./registre";
 
 export interface GroupeArbre {

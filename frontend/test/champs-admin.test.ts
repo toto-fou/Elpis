@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** frontend/test/champs-admin.test.ts — l'index Ctrl+K de la console est à jour des gabarits et cohérent avec le registre. */
+/** frontend/test/champs-admin.test.ts — l'index Ctrl+K de la console (module virtuel) vient des gabarits et reste cohérent avec le registre. */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { construire, lireIndex, rendre } from "../champs-admin.mts";
+import { CHAMPS_ADMIN } from "virtual:admin-fields";
+
+import { construire } from "../champs-admin.mts";
 import { NAV_ADMIN } from "../src/features/admin/registre";
 
 const FRONTEND = join(import.meta.dirname, "..");
@@ -13,8 +15,9 @@ const FRONTEND = join(import.meta.dirname, "..");
 describe("index des champs de la console", () => {
   const champs = construire();
 
-  it("est à jour des gabarits", () => {
-    expect(lireIndex()).toBe(rendre(champs));
+  it("le module virtuel sert les champs construits depuis les gabarits", () => {
+    expect(CHAMPS_ADMIN).toEqual(champs);
+    expect(Object.isFrozen(CHAMPS_ADMIN)).toBe(true);
   });
 
   it("vise une page du registre et un data-field réel", () => {

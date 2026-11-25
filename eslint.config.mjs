@@ -41,17 +41,15 @@ const CHEMINS_PRODUCTION = [
     message: "Les sessions s'ouvrent par @elpis/auth, jamais par son fichier interne.",
   },
 ];
-/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: the core imports these packages through their `./shared` entry only (settings, validators, texts, disk, bubblewrap probe). */
+/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside bac, navigateur and fichiers themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers, bubblewrap probe). */
 const MESSAGE_BACS =
-  "Docker and sandboxes are reserved to the toolhost: the core imports only `@elpis/<package>/shared` (add a name there if it is safe), or goes through its internal routes (/api/internal/...).";
-const CHEMINS_BACS = [
-  ...["bac", "navigateur", "fichiers"].map((name) => ({ name: `@elpis/${name}`, message: MESSAGE_BACS })),
-];
-/** Dynamic `import()` is not covered by `no-restricted-imports`: same boundary as a selector. */
-const IMPORT_DYNAMIQUE_BACS = {
-  selector: "ImportExpression[source.value=/^@elpis\\/(bac|navigateur|fichiers)(?!\\/shared$)/]",
+  "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
+const MESSAGE_TOOLHOST =
+  "The core never imports the toolhost: it calls its internal routes (/api/internal/...).";
+const CHEMINS_BACS = ["bac", "navigateur", "fichiers"].map((name) => ({
+  name: `@elpis/${name}`,
   message: MESSAGE_BACS,
-};
+}));
 const PATTERNS_BACS = [
   {
     group: [
@@ -66,6 +64,27 @@ const PATTERNS_BACS = [
       "**/packages/fichiers/**",
     ],
     message: MESSAGE_BACS,
+  },
+];
+const CHEMINS_TOOLHOST = [{ name: "@elpis/toolhost", message: MESSAGE_TOOLHOST }];
+const PATTERNS_TOOLHOST = [{ group: ["@elpis/toolhost/**", "**/toolhost/**"], message: MESSAGE_TOOLHOST }];
+/** `no-restricted-imports` does not see dynamic `import()`: the same boundaries as selectors, plus no computed specifier. */
+const IMPORT_DYNAMIQUE_CORE = [
+  {
+    selector: 'ImportExpression[source.type!="Literal"]',
+    message: "The core imports a literal module path only: a computed import() hides the boundary checks.",
+  },
+  {
+    selector: "ImportExpression[source.value=/^@elpis\\/(bac|navigateur|fichiers)(?!\\/shared$)/]",
+    message: MESSAGE_BACS,
+  },
+  {
+    selector: "ImportExpression[source.value=/(^|\\/)packages\\/(bac|navigateur|fichiers)\\//]",
+    message: MESSAGE_BACS,
+  },
+  {
+    selector: "ImportExpression[source.value=/^@elpis\\/toolhost|(^|\\/)toolhost\\//]",
+    message: MESSAGE_TOOLHOST,
   },
 ];
 /** contexte/config-contexte.ts estime aussi des tokens (`estTokens`, ratio réglable de context_config.json) : avertissement des budgets au chargement, comme le Python, pas un compteur. */
@@ -327,7 +346,7 @@ export default defineConfig(
   },
   {
     files: [COMPTEUR, PROFILS],
-    rules: { "no-restricted-syntax": ["error", ...ratioJetons, IMPORT_DYNAMIQUE_BACS] },
+    rules: { "no-restricted-syntax": ["error", ...ratioJetons, ...IMPORT_DYNAMIQUE_CORE] },
   },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
@@ -340,16 +359,29 @@ export default defineConfig(
   },
   { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
   {
+    files: ["packages/*/src/**/*.ts"],
+    ignores: ["packages/bac/src/**", "packages/navigateur/src/**", "packages/fichiers/src/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { paths: CHEMINS_BACS, patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS] },
+      ],
+    },
+  },
+  {
     files: ["apps/core/src/**/*.ts"],
     ignores: [COMPTEUR, PROFILS],
-    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons, IMPORT_DYNAMIQUE_BACS] },
+    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons, ...IMPORT_DYNAMIQUE_CORE] },
   },
   {
     files: ["apps/core/src/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
-        { paths: CHEMINS_BACS, patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS] },
+        {
+          paths: [...CHEMINS_BACS, ...CHEMINS_TOOLHOST],
+          patterns: [...CHEMINS_PRODUCTION, ...PATTERNS_BACS, ...PATTERNS_TOOLHOST],
+        },
       ],
     },
   },

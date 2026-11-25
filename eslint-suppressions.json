@@ -2799,6 +2799,11 @@
       "count": 3
     }
   },
+  "packages/bac/src/occupation.ts": {
+    "elpis/no-silent-failure": {
+      "count": 3
+    }
+  },
   "packages/bac/src/options-run.ts": {
     "elpis/no-silent-failure": {
       "count": 3
@@ -2831,7 +2836,7 @@
   },
   "packages/bac/src/usage.ts": {
     "elpis/no-silent-failure": {
-      "count": 5
+      "count": 2
     }
   },
   "packages/bac/test/durcissement.test.ts": {
@@ -3021,12 +3026,17 @@
   },
   "packages/fichiers/src/git.ts": {
     "elpis/no-silent-failure": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/fichiers/src/historique.ts": {
     "elpis/no-silent-failure": {
       "count": 4
+    }
+  },
+  "packages/fichiers/src/regle-git.ts": {
+    "elpis/no-silent-failure": {
+      "count": 1
     }
   },
   "packages/fichiers/src/relais-git.ts": {

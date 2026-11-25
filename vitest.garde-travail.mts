@@ -33,7 +33,7 @@ export const EXCEPTIONS: Readonly<
     ops: ["mkdir"],
     raison: "création de P/work avant le démarrage du conteneur",
   },
-  "packages/bac/src/usage.ts": {
+  "packages/bac/src/occupation.ts": {
     ops: ["readdir"],
     raison: "occupation (du) : noms et métadonnées, liens non suivis",
   },

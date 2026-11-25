@@ -18,16 +18,18 @@ import { createServer } from "node:net";
 import type { Server, Socket } from "node:net";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { domainToASCII } from "node:url";
 import { getCACertificates, rootCertificates } from "node:tls";
 
-import { adresseIpOuNul, hostname, journalDe, port, rstripPy, stripPy, urlsplit } from "@elpis/commun";
+import { hostname, journalDe, port, rstripPy, urlsplit } from "@elpis/commun";
 import type { UrlDecoupee } from "@elpis/commun";
 import { O_PATH } from "@elpis/securite";
 import { Agent } from "undici";
 import type { Dispatcher } from "undici";
 
 import { jeterCorps, tronquerPy } from "./agent";
+import { amont } from "./url-depot";
+
+export { amont, RelayRefused } from "./url-depot";
 
 export const UPLOAD = "git-upload-pack";
 export const RECEIVE = "git-receive-pack";
@@ -66,19 +68,7 @@ const ENTETES_REPONSE: ReadonlySet<string> = new Set([
   "pragma",
   "www-authenticate",
 ]);
-const SEGMENT_INTERDIT = /(^|\/)(\.|\.\.|%2e|%2e%2e|\.%2e|%2e\.)(\/|$)/iu;
 const O_CLOEXEC = 0o2000000;
-
-/** Opération réseau refusée avant tout transfert (URL, schéma, dépôt). */
-export class RelayRefused extends Error {
-  override readonly name = "RelayRefused";
-  readonly code: string;
-
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
 
 /** Verdict de la garde anti-SSRF : motif de refus, ou adresses validées à joindre (`null` : IP littérale ou garde sans résolution). */
 export interface VerdictDepot {
@@ -704,58 +694,6 @@ export async function arreterRelais(): Promise<void> {
   const tous = [...serveurs.values()];
   serveurs.clear();
   await Promise.all(tous.map((s) => s.fermer()));
-}
-
-/** `amont` : (`schéma://hôte[:port]`, dépôt, origine telle qu'écrite dans l'URL) d'une URL de dépôt, ou `RelayRefused`. */
-export function amont(url: string): [string, string, string] {
-  let p: UrlDecoupee;
-  let n: number | null;
-  try {
-    p = urlsplit(stripPy(url || ""));
-    n = port(p);
-  } catch {
-    throw new RelayRefused("malformed_url", "URL de dépôt mal formée");
-  }
-  if (p.scheme !== "http" && p.scheme !== "https")
-    throw new RelayRefused(
-      "scheme_not_relayed",
-      `Schéma « ${p.scheme || "?"} » : seul Git sur HTTP(S) passe par le relais.`,
-    );
-  const arobase = p.netloc.lastIndexOf("@");
-  const infos = arobase >= 0 ? p.netloc.slice(0, arobase) : null;
-  const deux = infos === null ? -1 : infos.indexOf(":");
-  const identifiants =
-    infos !== null && Boolean(deux >= 0 ? infos.slice(0, deux) || infos.slice(deux + 1) : infos);
-  const hote = hostname(p);
-  if (identifiants || !hote || p.query || p.fragment)
-    throw new RelayRefused("malformed_url", "URL de dépôt invalide (identifiants, requête ou hôte)");
-  let depot = rstripPy(p.path, "/");
-  if (depot.endsWith(".git")) depot = depot.slice(0, -4);
-  if (!depot || SEGMENT_INTERDIT.test(depot) || /[\\\0\r\n\t ]/u.test(depot))
-    throw new RelayRefused("malformed_url", "Chemin de dépôt invalide");
-  let h = hote.toLowerCase();
-  h = h.includes(":") ? `[${h}]` : h;
-  const netloc = n ? `${h}:${n}` : h;
-  const base = `${p.scheme}://${netloc}`;
-  if (!memeCible(base, hote.toLowerCase(), n || (p.scheme === "https" ? 443 : 80)))
-    throw new RelayRefused("malformed_url", "URL de dépôt invalide (identifiants, requête ou hôte)");
-  return [base, depot, `${p.scheme}://${p.netloc}/`];
-}
-
-/** undici relit `base` en WHATWG : il doit y trouver le même hôte (même IP le cas échéant) et le même port, sinon l'épinglage DNS serait contourné. */
-function memeCible(base: string, hote: string, portVoulu: number): boolean {
-  if (!URL.canParse(base)) return false;
-  const w = new URL(base);
-  const hw = w.hostname.startsWith("[") ? w.hostname.slice(1, -1) : w.hostname;
-  const a = adresseIpOuNul(hote);
-  const b = adresseIpOuNul(hw);
-  const meme =
-    a !== null || b !== null
-      ? a !== null && b !== null && a.version === b.version && a.valeur === b.valeur
-      : hw === hote ||
-        ([...hote].some((c) => c.charCodeAt(0) > 0x7f) && !/[%\s]/u.test(hote) && domainToASCII(hote) === hw);
-  const defaut = w.protocol === "https:" ? 443 : 80;
-  return meme && (w.port ? Number(w.port) : defaut) === portVoulu;
 }
 
 /** `basic_auth` : `Basic` de l'identifiant (le jeton s'il est vide) et du jeton, comme git. */

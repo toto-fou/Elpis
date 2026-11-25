@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/reseau.ts — réseau Docker des bacs en mode ouvert ou liste blanche : pont dédié, trafic entre conteneurs coupé ; les relais de l'hôte reconnaissent son pont à son nom (`br-`) ; plages refusées par les protections d'un profil ouvert. */
+import { lookup } from "node:dns/promises";
+
 import { adresseIpOuNul, comparePointsDeCode, dansReseau, reseauPy, texteIp } from "@elpis/commun";
 import type { AdresseIp, Reseau } from "@elpis/commun";
 import { adresseCritique, hostAddresses, surLaMachine } from "@elpis/securite";
@@ -112,4 +114,10 @@ export async function plagesRefusees(
     for (const p of DIFFUSIONS) plages.add(p);
   }
   return [...plages].sort(comparePointsDeCode);
+}
+
+/** Adresses IPv4 d'un nom, sans doublon et triées (forme relevée à la création du conteneur). */
+export async function resoudreIpv4(dom: string): Promise<string[]> {
+  const adresses = await lookup(dom, { family: 4, all: true });
+  return [...new Set(adresses.map((a) => a.address))].sort(comparePointsDeCode);
 }

@@ -15,10 +15,8 @@ import {
   statSync,
   unlinkSync,
 } from "node:fs";
-import { lookup } from "node:dns/promises";
 
 import {
-  comparePointsDeCode,
   decoderUtf8,
   estChiffresPy,
   fixePy,
@@ -100,6 +98,7 @@ import {
   plagesRefusees,
   RESEAU_BACS,
   RESEAU_CONFORME,
+  resoudreIpv4,
 } from "./reseau";
 import type { Avertir, ConfigBac, ProfilReseau } from "./profils";
 import { estNomMisDeCote } from "./suppression";
@@ -227,12 +226,6 @@ function etat(champs: Partial<EtatBac> & { exists: boolean; running: boolean }):
 
 function estAnnulation(e: unknown, signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true && e === signal.reason;
-}
-
-/** Adresses IPv4 d'un nom, sans doublon et triées (forme relevée à la création du conteneur). */
-export async function resoudreIpv4(dom: string): Promise<string[]> {
-  const adresses = await lookup(dom, { family: 4, all: true });
-  return [...new Set(adresses.map((a) => a.address))].sort(comparePointsDeCode);
 }
 
 /** `resolve_profile_domains` : domaines du profil en IPv4 triées (au mieux : un domaine irrésoluble est ignoré). */

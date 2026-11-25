@@ -1,22 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/src/shared.ts — `./shared` entry: browser memory, URL and session helpers the core may import (the rest drives the browser service and is reserved to the toolhost). */
+/** packages/navigateur/src/shared.ts — `./shared` entry for the core: browser memory of known sites (database reads and writes), URL and site detection, Playwright session ownership tracking and output parsing. No call to the browser service, no Docker. */
 export {
   deleteCredentials,
   deleteSite,
   deleteSitesBulk,
   detectSessionUrl,
   detectSitesFromText,
-  extractPwScreenshotUrl,
-  extractPwVisionCapture,
   getSiteStats,
   getTreeJson,
   listSitesWithStats,
   markSiteStale,
   normalizeUrl,
-  pwVerbOf,
   renderFullDomForPrompt,
   renderSiteContextual,
-  trackPwSessionOwnership,
   wipeAll,
-} from "./index";
-export type { IdentifiantSite, IdentifiantsDesSites, LireUrlSession } from "./index";
+} from "./ax";
+export type { IdentifiantSite, IdentifiantsDesSites, LireUrlSession } from "./ax";
+export { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf, trackPwSessionOwnership } from "./session";

@@ -5,7 +5,7 @@ import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
 export { bootRaw, config, racineDepot } from "./instance";
-export { CHARS_PER_TOKEN, cheminContextConfig, outilsEteints } from "./contexte";
+export * from "./contexte";
 export {
   buildIdDepuis,
   buildIdValide,
@@ -43,33 +43,7 @@ export {
   resolveRel,
 } from "./brut";
 export type { Dict, Env } from "./brut";
-export {
-  builtinLocalMcp,
-  builtinLocalMcpUrl,
-  configView,
-  dbPassword,
-  featureEnabled,
-  getDesktopTarget,
-  getDesktopTargets,
-  httpsEnabled,
-  httpsPorts,
-  invalidateConfigCache,
-  liveConfigValue,
-  marquerCompressionAJour,
-  maxRecentChats,
-  readConfigJson,
-  readLocalMcpTokenFile,
-  reinitialiserCaches,
-  reloadCompressionConfigFromDisk,
-  reloadDesktopConfigFromDisk,
-  reloadMemoryConfigFromDisk,
-  safeSandboxName,
-  sandboxImportMaxPct,
-  sessionCookieAttrs,
-  writeConfigJson,
-  writeTextAtomic,
-} from "./vivant";
-export type { AttributsCookie, PortsHttps } from "./vivant";
+export * from "./vivant";
 export { configRag, lireQuotasRag, QUOTAS_RAG_DEFAUT, QUOTAS_RAG_MAX } from "./rag";
 export type { ConfigRag, QuotasRag } from "./rag";
 
@@ -90,10 +64,4 @@ export function surchargerConfig(partiel: Partial<Reglages>): () => void {
     invalidateConfigCache();
   };
 }
-export {
-  cheminCopieConfigJson,
-  CONFIG_ILLISIBLE,
-  lireConfigDisque,
-  mettreAJourConfigJson,
-  sousVerrouConfigJson,
-} from "./config-json";
+export * from "./config-json";

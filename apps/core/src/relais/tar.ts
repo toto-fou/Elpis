@@ -3,7 +3,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import { TAR_BLOCK_SIZE, tarPadding, paxRecord, signTarHeader, finishTarArchive } from "@elpis/commun";
+import { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "@elpis/commun";
 
 import { estAscii } from "./chemins";
 

@@ -50,10 +50,6 @@ export function forgetLlmSuccess(): void {
   lastSuccessByEngine.clear();
 }
 
-export function derniereReussite(): number | null {
-  return lastLlmSuccessMono;
-}
-
 /** Un appel a-t-il abouti récemment, dans ce process, sur le serveur de la cible courante ? */
 export function engineWasAlive(): boolean {
   const ts = lastSuccessByEngine.get(currentEngineKey());

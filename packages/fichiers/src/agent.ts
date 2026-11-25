@@ -1457,8 +1457,3 @@ export function base64Strict(s: string): Buffer | null {
   if (s.length % 4 !== 0) return null;
   return Buffer.from(s, "base64");
 }
-
-/** `agent.sandbox` : le bac de l'agent. */
-export function bacDeLAgent(agent: AgentClient): BacPourAgent {
-  return agent.sandbox;
-}

@@ -185,10 +185,6 @@ export function parsePrometheusMetrics(text: string | null | undefined): Record<
   return result;
 }
 
-export function llamaBaseUrlSync(): string {
-  return racineIntegre();
-}
-
 /** Chemin `/metrics` d'après `/v1/models` : routeur → le modèle chargé (`autoload=false`), aucun → `null`. */
 export function routerMetricsPath(models: unknown): string | null {
   const data = estDict(models) ? getPy(models, "data") : null;

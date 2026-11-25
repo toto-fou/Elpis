@@ -436,20 +436,6 @@ export function localiserNom(texte: string, valeur: string, pres = 1): number {
   return depuisLigne(m, texte, pres) ?? pres;
 }
 
-/** `_outline_yaml_fallback` (sans PyYAML) : clés de premier niveau et tâches nommées. */
-export function outlineYamlRepli(texte: string): Dict[] {
-  const items: Dict[] = [];
-  const cle = motif(String.raw`^([A-Za-z_][\w-]*):`);
-  const tache = motif(String.raw`^- name:\s*['"]?(.+?)['"]?\s*$`);
-  splitlinesPy(texte).forEach((ln, k) => {
-    const c = chercher(cle, ln);
-    if (c !== null && c.debut === 0) items.push({ kind: "key", name: c.groupe(1), line: k + 1 });
-    const t = chercher(tache, ln);
-    if (t !== null && t.debut === 0) items.push({ kind: "task", name: t.groupe(1), line: k + 1 });
-  });
-  return items;
-}
-
 function typeJson(v: unknown): string {
   if (v instanceof Map) return `object (${v.size} keys)`;
   if (Array.isArray(v)) return `array (${v.length} items)`;

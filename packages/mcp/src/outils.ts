@@ -20,10 +20,5 @@ export function texte(v: unknown): string {
   return texteOu(v, "");
 }
 
-/** Valeur nulle au sens de Python (`None`) : `null` ou absente. */
-export function estNul(v: unknown): v is null | undefined {
-  return v === null || v === undefined;
-}
-
 /** `{x!r}` dans une f-string. */
 export const repr = reprPy;

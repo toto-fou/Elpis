@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 
 import { journalDe, stripPy, suffixePy } from "@elpis/commun";
 
-import { decoderRemplace, which } from "./docker";
+import { decoderRemplace, which } from "./outils-hote";
 
 const TTL_S = 600;
 let sonde: { a: number; ok: boolean; bin: string } = { a: 0, ok: false, bin: "" };

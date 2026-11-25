@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/docker.ts — CLI Docker locale (`shutil.which("docker")`, appels bornés, tués au dépassement) et noms/étiquettes des conteneurs (shared_infra/sandbox/naming.py). */
 import { spawn } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
-import path from "node:path";
+
+import { which } from "./outils-hote";
+
+export { decoderRemplace, which } from "./outils-hote";
 
 export const CONTAINER_PREFIX = "elpis-sb-";
 export const LABEL_NS = "elpis";
 const DOCKER_PAR_DEFAUT = "/usr/bin/docker";
-const DECODEUR_REMPLACE = new TextDecoder("utf-8", { ignoreBOM: true });
 
 export interface ResultatDocker {
   /** Code de sortie ; `null` si le processus a été tué (dépassement du délai) ou terminé par un signal. */
@@ -39,29 +40,9 @@ export function labelTpl(key: string, ps = false): string {
   return ps ? `{{.Label "${LABEL_NS}.${key}"}}` : `{{index .Config.Labels "${LABEL_NS}.${key}"}}`;
 }
 
-/** `shutil.which(nom)` : premier exécutable (fichier, droit d'exécution) du PATH, sinon `null`. */
-export function which(nom: string, chemins = process.env["PATH"] ?? ""): string | null {
-  for (const dossier of chemins.split(path.delimiter)) {
-    const candidat = path.join(dossier || ".", nom);
-    try {
-      if (!statSync(candidat).isFile()) continue;
-      accessSync(candidat, constants.X_OK);
-      return candidat;
-    } catch {
-      continue;
-    }
-  }
-  return null;
-}
-
 /** `shutil.which("docker") or "/usr/bin/docker"`, relu à chaque appel. */
 export function binaireDocker(): string {
   return which("docker") ?? DOCKER_PAR_DEFAUT;
-}
-
-/** `bytes.decode("utf-8", errors="replace")`. */
-export function decoderRemplace(octets: Buffer): string {
-  return DECODEUR_REMPLACE.decode(octets);
 }
 
 export interface OptionsAppelDocker {

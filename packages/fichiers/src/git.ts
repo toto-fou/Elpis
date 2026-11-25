@@ -20,15 +20,21 @@ import {
   urlsplit,
 } from "@elpis/commun";
 import type { AdresseIp, Dict, Reseau } from "@elpis/commun";
-import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac";
-import type { ProfilReseau } from "@elpis/bac";
+import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac/shared";
+import type { ProfilReseau } from "@elpis/bac/shared";
 import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/securite";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/securite";
 
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
-import { amont, avecTicket, basicAuth, RECEIVE, RelayRefused, UPLOAD } from "./relais-git";
+import { avecTicket, basicAuth, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
+import { cleServeurGit, regleCouvre, regleDuProfil } from "./regle-git";
+import type { PorteeGit, RegleGit } from "./regle-git";
+import { amont, RelayRefused } from "./url-depot";
+
+export { cleServeurGit, regleCouvre, regleDuProfil };
+export type { PorteeGit, RegleGit } from "./regle-git";
 
 /** Schémas relayés (smart HTTP) ; `git://` n'a ni authentification ni relais. */
 export const REMOTE_SCHEMES: readonly string[] = ["http", "https"];
@@ -78,48 +84,11 @@ export interface CompteRappel {
   readonly subagent?: SousAgentHote | null;
 }
 
-/** Portée d'un compte Git ou d'un serveur choisi : `hôte[:port]` que joint le relais, chemin d'organisation ou de dépôt (`""` : tout le serveur), comparé à la casse près pour un service générique (`exact`). */
-export interface PorteeGit {
-  readonly host: string;
-  readonly path: string;
-  readonly exact?: boolean;
-}
-
 /** Ce que l'hôte demande au core (`ClientRappel` : /api/internal/git/*) : il n'ouvre jamais la base ; identifiant git, hôtes et portées des comptes git, pour le compte de l'enveloppe signée seulement. */
 export interface SourceGit {
   gitCredential(compte: CompteRappel, remoteUrl: string): Promise<Dict | null>;
   connectorHosts(compte: CompteRappel): Promise<string[]>;
   connectorScopes(compte: CompteRappel): Promise<PorteeGit[]>;
-}
-
-/** Règle Git du profil réseau d'un bac : tous les dépôts, ou ceux que couvre une portée (serveurs choisis par l'administrateur, comptes Git du compte). */
-export type RegleGit =
-  | { readonly acces: "all" }
-  | { readonly acces: "servers" | "accounts"; readonly portees: readonly PorteeGit[] };
-
-/** Portée d'un serveur choisi (`hôte[:port][/chemin]`, déjà en forme). */
-function porteeServeur(serveur: string): PorteeGit {
-  const barre = serveur.indexOf("/");
-  return barre < 0
-    ? { host: serveur, path: "" }
-    : { host: serveur.slice(0, barre), path: serveur.slice(barre + 1), exact: true };
-}
-
-/** Règle Git d'un profil ; « comptes » : portées des comptes Git du compte, lues par `porteesDesComptes` (aucune en cas de panne). */
-export async function regleDuProfil(
-  profil: Pick<ProfilReseau, "git_access" | "git_servers">,
-  porteesDesComptes: () => Promise<readonly PorteeGit[]>,
-): Promise<RegleGit> {
-  if (profil.git_access === "all") return { acces: "all" };
-  if (profil.git_access === "servers")
-    return { acces: "servers", portees: profil.git_servers.map(porteeServeur) };
-  let portees: readonly PorteeGit[];
-  try {
-    portees = await porteesDesComptes();
-  } catch {
-    portees = [];
-  }
-  return { acces: "accounts", portees };
 }
 
 /** Portées des comptes Git du compte signé, demandées au core ; sans compte : aucune. */
@@ -131,39 +100,6 @@ export function porteesDuCompte(
     compte.user_id && compte.username
       ? source.connectorScopes({ user_id: Math.trunc(compte.user_id), username: compte.username })
       : [];
-}
-
-const SEGMENT_SIMPLE = /^[A-Za-z0-9._~-]+$/u;
-
-/** `hôte[:port]` d'un serveur Git, sans la casse et sans le port par défaut du schéma (443 en HTTPS, 80 en HTTP ; sans schéma, l'un ou l'autre). */
-export function cleServeurGit(cle: string, schema?: "http" | "https"): string {
-  const t = cle.toLowerCase();
-  const m = /^(.+):(443|80)$/u.exec(t);
-  if (m === null) return t;
-  return schema === undefined || schema === (m[2] === "443" ? "https" : "http") ? (m[1] ?? t) : t;
-}
-
-/** Le dépôt `url` est couvert par la règle : même `hôte[:port]` que joint le relais (port par défaut du schéma écrit ou non), et, pour une portée à chemin, un chemin de segments simples égal au sien ou en dessous (frontière de segment ; sans la casse, sauf portée `exact`). */
-export function regleCouvre(regle: RegleGit, url: string): boolean {
-  if (regle.acces === "all") return true;
-  let base: string;
-  let depot: string;
-  try {
-    [base, depot] = amont(url);
-  } catch {
-    return false;
-  }
-  const schema = base.startsWith("https://") ? "https" : "http";
-  const hote = cleServeurGit(base.slice(schema.length + 3), schema);
-  const chemin = depot.replace(/^\/+/u, "");
-  const simple = chemin.split("/").every((x) => SEGMENT_SIMPLE.test(x) && x !== "." && x !== "..");
-  return regle.portees.some((p) => {
-    if (cleServeurGit(p.host, schema) !== hote) return false;
-    if (p.path === "") return true;
-    if (!simple) return false;
-    const [portee, lu] = p.exact ? [p.path, chemin] : [p.path.toLowerCase(), chemin.toLowerCase()];
-    return lu === portee || lu.startsWith(`${portee}/`);
-  });
 }
 
 /** Protections du profil réseau appliquées par le relais Git : réseau local, machine, métadonnées du cloud ; `permis` : `hôte[:port]` qui échappent aux deux premières (serveurs choisis par l'administrateur). */

@@ -47,6 +47,7 @@ export {
   valeurPourCorps,
 } from "./relais";
 export type { IdentifiantsRelais, JugeRelais, LiaisonRelais, VerdictRelais } from "./relais";
+export { urlCouranteDeSession } from "./url-session";
 export {
   AX_INJECT_MIN_SIGNAL,
   cheminInerte,
@@ -56,7 +57,6 @@ export {
   deleteSite,
   deleteSitesBulk,
   detectSessionUrl,
-  urlCouranteDeSession,
   detectSitesFromText,
   getSiteStats,
   getTreeJson,

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/branchements.ts — ports du contexte posés au démarrage : profil réseau du compte, mémoire AX des sites, compte et index des sessions du compresseur. */
 import { getUser, getUserSettings } from "@elpis/auth";
-import { chargerConfigBac, profilParId } from "@elpis/bac";
+import { chargerConfigBac, profilParId } from "@elpis/bac/shared";
 import { estDict } from "@elpis/commun";
 import type { Base, Executeur } from "@elpis/db";
-import { detectSessionUrl, detectSitesFromText, normalizeUrl, renderSiteContextual } from "@elpis/navigateur";
-import type { LireUrlSession } from "@elpis/navigateur";
+import {
+  detectSessionUrl,
+  detectSitesFromText,
+  normalizeUrl,
+  renderSiteContextual,
+} from "@elpis/navigateur/shared";
+import type { LireUrlSession } from "@elpis/navigateur/shared";
 
 import { appelerHote } from "../admin/pilote-bac";
 import { sessionIndexMessages } from "../memoire/sessions";

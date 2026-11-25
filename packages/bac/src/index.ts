@@ -32,7 +32,6 @@ export {
   reglagesBac,
   resolveNetworkProfileIdReglages,
   resolveProfileDomains,
-  resoudreIpv4,
   RUN_SPEC,
   sandboxAdminConfigDepuis,
   UserSandbox,
@@ -96,6 +95,7 @@ export {
   releveHote,
   RESEAU_BACS,
   RESEAU_CONFORME,
+  resoudreIpv4,
 } from "./reseau";
 export { argsRunPermis, reglagesSources, verifierMontages } from "./options-run";
 export {

@@ -22,7 +22,7 @@ import {
   veritePy,
 } from "@elpis/commun";
 import type { AdresseIp, Reseau } from "@elpis/commun";
-import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac";
+import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac/shared";
 import { liveConfigValue } from "@elpis/config";
 import { hostAddresses } from "@elpis/securite";
 import type { HoteMachine, Resolveur } from "@elpis/securite";

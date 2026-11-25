@@ -303,7 +303,7 @@ short, a change must never:
   agent, browser service, relays) from the core (main, console, CLI): only
   the tool host does it, the core calls its internal routes
   (`/api/internal/…`); lint rule `no-restricted-imports` on `apps/core/src`
-  (`PERMIS_BACS` in `eslint.config.mjs`) and
+  (the core may import only `@elpis/{bac,navigateur,fichiers}/shared`, see `eslint.config.mjs`) and
   `apps/core/test/architecture-bacs.test.ts`.
 
 ## Git and pull requests

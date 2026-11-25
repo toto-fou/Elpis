@@ -28,7 +28,6 @@ export const schemaReponseEssaiImages = schemaEtatCleImages.extend({
   defaults: dictionnaire.optional(),
   warnings: z.array(z.string()).optional(),
 });
-export type ReponseEssaiImages = z.infer<typeof schemaReponseEssaiImages>;
 export const schemaReponseModelesImages = z.object({
   ok: z.boolean(),
   models: z.array(z.unknown()),

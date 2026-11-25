@@ -30,15 +30,6 @@ const ERROR_CODES: readonly string[] = [
   "cancelled",
   "too_large",
 ];
-/** Champs du message assistant qui portent des images (live et rechargement). */
-export const MESSAGE_FIELDS = [
-  "generated_images",
-  "tool_images",
-  "revised_prompt",
-  "image_meta",
-  "image_error",
-] as const;
-
 /** Légende persistée : le fil la montre sous l'image, le modèle la lit aux tours suivants à la place de l'image. */
 export function caption(prompt: string, n: number): string {
   let p = splitPy(prompt || "").join(" ");
@@ -140,9 +131,4 @@ export function copyFields(src: Dict, dst: Dict): void {
   if (meta) dst["image_meta"] = meta;
   const err = sanitizeError(src["image_error"]);
   if (err) dst["image_error"] = err;
-}
-
-/** Un tour est « image » parce que le DERNIER message user porte `image_request`. */
-export function isImageRequest(message: unknown): boolean {
-  return estDict(message) && estDict(message["image_request"]);
 }

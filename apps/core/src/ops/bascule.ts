@@ -101,11 +101,6 @@ export function lireDrapeau(): Dict | null {
   }
 }
 
-export function publishedGeneration(): number {
-  const d = lireDrapeau() ?? {};
-  return veritePy(get(d, "published")) ? entier(get(d, "generation")) : 0;
-}
-
 /** Vrai pour un process d'une génération antérieure à une bascule en cours (tâche vivante) ou publiée ; un drapeau orphelin n'est plus écouté. */
 export function maintenanceActive(): boolean {
   const d = lireDrapeau();

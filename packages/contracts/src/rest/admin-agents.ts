@@ -91,8 +91,6 @@ export const schemaReponseReglagesAgents = z.object({
     background_timeout_s: z.tuple([entier, entier]),
   }),
 });
-export type ReponseReglagesAgents = z.infer<typeof schemaReponseReglagesAgents>;
-
 /** Corps du `POST` : toute clé absente garde sa valeur ; type ou mode inconnu, non-booléen, plafonds par tour ou budget de réflexion hors bornes : 400. */
 export const schemaCorpsReglagesAgents = z.object({
   agents: z.object({

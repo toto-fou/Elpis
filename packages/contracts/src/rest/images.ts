@@ -40,8 +40,6 @@ export const schemaReponseEtatImages = z.union([
     stored: entier,
   }),
 ]);
-export type ReponseEtatImages = z.infer<typeof schemaReponseEtatImages>;
-
 export const schemaImageGeneree = z.object({
   id: z.string(),
   url: z.string(),

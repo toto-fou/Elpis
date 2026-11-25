@@ -33,7 +33,6 @@ export const schemaReponseStatutGit = z.union([
     truncated: z.boolean(),
   }),
 ]);
-export type StatutGitBac = Extract<z.infer<typeof schemaReponseStatutGit>, { is_repo: true }>;
 export const schemaReponseBranchesGit = z.object({
   current: z.string(),
   local: z.array(z.string()),

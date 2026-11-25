@@ -25,7 +25,6 @@ const log = journal("llm_retry");
 export const SLEEP_SLICE_S = 0.2;
 export const SUCCESS_MEMORY_S = 3600.0;
 
-let lastLlmSuccessMono: number | null = null;
 export const lastSuccessByEngine = new Map<string, number>();
 
 function currentEngineKey(): string {
@@ -38,18 +37,12 @@ function currentEngineKey(): string {
 
 /** Après chaque appel LLM abouti : arme l'attente de redémarrage sur les erreurs de connexion suivantes. */
 export function noteLlmSuccess(): void {
-  lastLlmSuccessMono = monotonic();
-  lastSuccessByEngine.set(currentEngineKey(), lastLlmSuccessMono);
+  lastSuccessByEngine.set(currentEngineKey(), monotonic());
 }
 
 /** Oublie l'historique des succès (isolation des tests). */
 export function forgetLlmSuccess(): void {
-  lastLlmSuccessMono = null;
   lastSuccessByEngine.clear();
-}
-
-export function derniereReussite(): number | null {
-  return lastLlmSuccessMono;
 }
 
 /** Un appel a-t-il abouti récemment, dans ce process, sur le serveur de la cible courante ? */

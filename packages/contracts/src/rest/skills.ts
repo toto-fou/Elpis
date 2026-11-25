@@ -5,8 +5,6 @@ import { z } from "zod";
 import { dictionnaire, entier } from "./commun";
 
 export const schemaPorteeSkill = z.enum(["user", "learned", "global"]);
-export type PorteeSkill = z.infer<typeof schemaPorteeSkill>;
-
 export const schemaResumeSkill = z.object({
   name: z.string(),
   description: z.string(),

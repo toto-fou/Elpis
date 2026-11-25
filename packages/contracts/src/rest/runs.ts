@@ -91,8 +91,6 @@ export const schemaEtapeChronologie = z.discriminatedUnion("type", [
   schemaEtapeOutil,
   schemaEtapeFille,
 ]);
-export type EtapeChronologie = z.infer<typeof schemaEtapeChronologie>;
-
 export const schemaChronologie = z.object({
   run: schemaExecution,
   events: z.array(schemaEtapeChronologie),
@@ -105,8 +103,6 @@ export const schemaExportExecution = schemaChronologie.extend({
   format: z.literal("elpis-run/1"),
   children_timelines: z.array(schemaChronologie),
 });
-export type ExportExecution = z.infer<typeof schemaExportExecution>;
-
 /** Champs de reprise présents seulement quand un run tient le chat (`resumable: true`). */
 export const schemaEtatGeneration = z.object({
   generation_running: z.boolean(),
@@ -119,8 +115,6 @@ export const schemaEtatGeneration = z.object({
   engine_key: z.string().optional(),
   image_request: dictionnaire.optional(),
 });
-export type EtatGeneration = z.infer<typeof schemaEtatGeneration>;
-
 export const schemaReponseRunsActifs = z.object({ chat_ids: z.array(z.string()) });
 
 export const schemaCorpsAnnulation = z.object({ chat_id: z.string().optional() });

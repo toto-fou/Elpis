@@ -60,22 +60,6 @@ export function avaler<T>(tag: string, fn: () => T, niveau: "debug" | "warn" = "
   }
 }
 
-/** `swallow` autour d'un traitement asynchrone. */
-export async function avalerAsync<T>(
-  tag: string,
-  fn: () => Promise<T>,
-  niveau: "debug" | "warn" = "debug",
-): Promise<T | undefined> {
-  try {
-    return await fn();
-  } catch (e) {
-    if (estErreurAnnulation(e)) throw e;
-    record(tag, e);
-    journaliser(tag, e, niveau);
-    return undefined;
-  }
-}
-
 /** `snapshot` : palmarès des tags déclenchés, du plus fréquent au moins fréquent (compteurs du process, en mémoire). */
 export function snapshot(limit: number | null = null): ({ tag: string } & Compte)[] {
   const lignes = [...comptes].map(([tag, c]) => ({ tag, ...c }));

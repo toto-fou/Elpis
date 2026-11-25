@@ -14,8 +14,6 @@ export const schemaReponseConfigCompte = z.object({
   session_keys: z.array(z.string()),
   config: dictionnaire,
 });
-export type ReponseConfigCompte = z.infer<typeof schemaReponseConfigCompte>;
-
 export const schemaCorpsConfigCompte = z.object({ config: dictionnaire });
 export const schemaReponseEcritureConfig = z.object({ ok: z.literal(true), path: z.string() });
 

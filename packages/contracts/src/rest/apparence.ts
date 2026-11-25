@@ -12,8 +12,6 @@ export const schemaPaletteSkin = z.object({
   desc: z.string().optional(),
   sw: z.array(z.string()),
 });
-export type PaletteSkin = z.infer<typeof schemaPaletteSkin>;
-
 /** `css_url` n'existe que pour un skin de plugin ; `brand` et `mascot` seulement s'ils sont définis. */
 export const schemaSkin = z.object({
   id: z.string(),
@@ -38,8 +36,6 @@ export const schemaReponseSkins = z.object({
   default: z.string(),
   mascottes: z.array(schemaMascotteCatalogue),
 });
-export type ReponseSkins = z.infer<typeof schemaReponseSkins>;
-
 const schemaJetonsPerso = z.record(z.string(), z.string());
 
 /** Corps de `POST /api/skins/perso` et `/verifier` : un `skin.json` de jetons seuls (`overwrite` ignoré par `/verifier`). */

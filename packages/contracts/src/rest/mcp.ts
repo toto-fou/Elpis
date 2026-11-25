@@ -19,7 +19,6 @@ export const schemaCategorieOutils = z.looseObject({
   default_on: z.boolean(),
   tools: z.array(schemaOutilCategorie),
 });
-export type CategorieOutils = z.infer<typeof schemaCategorieOutils>;
 export const schemaReponseCategoriesMcp = z.object({
   ok: z.literal(true),
   categories: z.array(schemaCategorieOutils),
@@ -95,4 +94,3 @@ export const schemaReponseTestMcp = z.union([
   z.object({ ok: z.literal(true), tools: z.array(z.string()), ms: entier }),
   z.object({ ok: z.literal(false), error: z.string() }),
 ]);
-export type ReponseTestMcp = z.infer<typeof schemaReponseTestMcp>;

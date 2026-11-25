@@ -27,8 +27,6 @@ export const schemaCorpsReglagesJournal = z
     forwarding_expected: z.boolean(),
   })
   .partial();
-export type CorpsReglagesJournal = z.infer<typeof schemaCorpsReglagesJournal>;
-
 const issue = z.enum(["success", "failure", "unknown"]);
 
 export const schemaEvenementJournal = z.object({

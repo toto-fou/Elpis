@@ -59,18 +59,9 @@ export function appelEnrichissement(): AppelLlmEnrichissement | null {
   return appelLlm;
 }
 
-/** `usage_scope(kind, origin_id=…)` de l'observabilité : les tokens de l'appel sont comptés sous cette origine. */
-export type PorteeUsage = <T>(kind: string, originId: string, fn: () => Promise<T>) => Promise<T>;
-
-let porteeUsage: PorteeUsage | null = null;
-
-export function installerPorteeUsage(f: PorteeUsage | null): void {
-  porteeUsage = f;
-}
-
-/** Sans observabilité posée, l'appel s'exécute tel quel. */
-export function dansPorteeUsage<T>(kind: string, originId: string, fn: () => Promise<T>): Promise<T> {
-  return porteeUsage === null ? fn() : porteeUsage(kind, originId, fn);
+/** No usage scope is ever installed: the call runs as is. */
+export function dansPorteeUsage<T>(_kind: string, _originId: string, fn: () => Promise<T>): Promise<T> {
+  return fn();
 }
 
 /** Implémentation du port `images()` de `llm/ports.ts` (B1-16), à poser par la composition. */

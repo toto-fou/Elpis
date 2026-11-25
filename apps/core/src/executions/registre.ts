@@ -274,10 +274,6 @@ export function currentRun(): Execution | null {
   return courante.getStore() ?? null;
 }
 
-export function currentRunId(): string {
-  return currentRun()?.id ?? "";
-}
-
 /** Colonnes REAL d'une table du schéma : rendues en flottants Python (`1.0`). */
 function colonnesReelles(table: string): ReadonlySet<string> {
   return new Set(

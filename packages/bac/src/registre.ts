@@ -107,11 +107,15 @@ export async function profilReseauEffectif(
   const enveloppe = resolveNetworkProfileId(uid);
   if (enveloppe) return enveloppe;
   if (rappel?.actif) {
+    let echec = false;
     const d = await rappel.identityForUsername(current()?.username || username).catch((e: unknown) => {
-      warnThrottled("[sandbox] account identity unreadable, user network profile used", e);
+      warnThrottled("[sandbox] account identity unreadable, restrictive network profile used", e);
+      echec = true;
       return null;
     });
     if (d?.network_profile_id) return d.network_profile_id;
+    // An admin imposition not carried by the envelope may only live in main: never fall back broader than it.
+    if (echec && resolveForcedNetworkProfileId(uid) === null) return "isolated";
   }
   return userNetworkProfileId(uid);
 }

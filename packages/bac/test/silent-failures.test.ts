@@ -6,11 +6,13 @@ import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/commun";
 import { surchargerConfig } from "@elpis/config";
+import { avecIdentite, brancherComptes, creerIdentite } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { warnUnlessAbsent } from "../src/absence";
 import { entreePermise, lireEntree } from "../src/durcissement";
 import { domainesEpingles } from "../src/profils";
+import { profilReseauEffectif } from "../src/registre";
 import { seuilsDisque, DEFAUTS_DISQUE } from "../src/seuils-disque";
 import { supprimerDossierBac } from "../src/suppression";
 import { lireMarqueur } from "../src/travail";
@@ -92,5 +94,31 @@ describe("supprimerDossierBac", () => {
     expect(error).toEqual(expect.any(String));
     mkdirSync(path.join(tmp, "ok"));
     expect(await supprimerDossierBac(path.join(tmp, "ok"))).toEqual([true, null]);
+  });
+});
+
+describe("effective network profile", () => {
+  const echec = { actif: true, identityForUsername: () => Promise.reject(new Error("core unreachable")) };
+  afterEach(() => brancherComptes(null));
+
+  it("a failed identity lookup never widens the network: isolated, and logged", async () => {
+    brancherComptes({
+      getUsernameById: async () => null,
+      getUserIdByUsername: async () => null,
+      getNetworkProfileId: async () => "open",
+    });
+    expect(await profilReseauEffectif(4242, "alice", echec)).toBe("isolated");
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("when the envelope says no imposition, the user's own profile is kept", async () => {
+    brancherComptes({
+      getUsernameById: async () => null,
+      getUserIdByUsername: async () => null,
+      getNetworkProfileId: async () => "open",
+    });
+    const identite = creerIdentite({ user_id: 4243, username: "bob", forced_network_profile_id: "" });
+    const profil = await avecIdentite(identite, () => profilReseauEffectif(4243, "bob", echec));
+    expect(profil).toBe("open");
   });
 });

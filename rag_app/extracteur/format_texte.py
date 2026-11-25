@@ -41,7 +41,7 @@ def detecter_encodage(echantillon: bytes) -> str:
         meilleur = from_bytes(echantillon).best()
         if meilleur is not None and meilleur.encoding:
             return "cp1252" if meilleur.encoding.startswith(_LATINS) else meilleur.encoding
-    except Exception:  # noqa: BLE001, S110
+    except Exception:  # noqa: BLE001, S110 — optional detection
         pass
     return "cp1252"
 

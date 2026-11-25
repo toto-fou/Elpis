@@ -2977,7 +2977,7 @@ class _Jobs:
                 for job in suivis:
                     try:
                         self._evaluer(job, ports)
-                    except Exception:  # noqa: BLE001, S112
+                    except Exception:  # noqa: BLE001, S112 — one failing job does not stop the others
                         continue
                 for job in suivis:
                     try:

@@ -14,8 +14,10 @@ import {
 } from "node:fs";
 
 import {
+  bestEffort,
   copieProfondePy,
   ErreurPython,
+  isErrno,
   intPy,
   maxPy,
   minPy,
@@ -35,12 +37,14 @@ import {
   estErreurSysteme,
   gelerProfond,
   getPy,
+  isExpectedReadError,
   lireTextePy,
   ouPy,
   pyJoin,
   pyParent,
   pyPath,
   readJsonFile,
+  withFallback,
 } from "./brut";
 import type { Dict } from "./brut";
 import { config } from "./instance";
@@ -117,16 +121,18 @@ export function readConfigJson(): Dict {
 
 /** Valeur lue sur disque à l'appel (`"a.b.c"`) ; un objet ou une liste est rendu en copie. */
 export function liveConfigValue(chemin: string, defaut: unknown = null): unknown {
-  try {
-    let noeud: unknown = configView();
-    for (const partie of chemin.split(".")) {
-      if (!estDict(noeud) || !Object.hasOwn(noeud, partie)) return defaut;
-      noeud = noeud[partie];
-    }
-    return estDict(noeud) || Array.isArray(noeud) ? copieProfondePy(noeud) : noeud;
-  } catch {
-    return defaut;
-  }
+  return withFallback(
+    "[config] live config value",
+    () => {
+      let noeud: unknown = configView();
+      for (const partie of chemin.split(".")) {
+        if (!estDict(noeud) || !Object.hasOwn(noeud, partie)) return defaut;
+        noeud = noeud[partie];
+      }
+      return estDict(noeud) || Array.isArray(noeud) ? copieProfondePy(noeud) : noeud;
+    },
+    defaut,
+  );
 }
 
 /** Attributs du cookie de session, source unique du middleware et de la déconnexion ; une section non-dict lève. */
@@ -165,35 +171,38 @@ export function maxRecentChats(): number {
 
 /** `features.<nom>` de config.json, relu à chaque appel ; seul `false` éteint. */
 export function featureEnabled(nom: string, defaut = true): boolean {
-  try {
-    const fonctions = ouPy(getPy(configView(), "features"), {});
-    return getPy(fonctions, nom, defaut) !== false;
-  } catch {
-    return defaut;
-  }
+  return withFallback(
+    "[config] feature flag",
+    () => getPy(ouPy(getPy(configView(), "features"), {}), nom, defaut) !== false,
+    defaut,
+  );
 }
 
 export function httpsEnabled(): boolean {
-  try {
-    const securite = ouPy(getPy(configView(), "security"), {});
-    return veritePy(getPy(ouPy(getPy(securite, "https"), {}), "enabled", false));
-  } catch {
-    return false;
-  }
+  return withFallback(
+    "[config] https flag",
+    () => {
+      const securite = ouPy(getPy(configView(), "security"), {});
+      return veritePy(getPy(ouPy(getPy(securite, "https"), {}), "enabled", false));
+    },
+    false,
+  );
 }
 
 /** Ports du frontal Caddy ; une seule valeur illisible ramène les deux défauts. */
 export function httpsPorts(): PortsHttps {
-  try {
-    const securite = ouPy(getPy(configView(), "security"), {});
-    const https = ouPy(getPy(securite, "https"), {});
-    return {
-      main: intPy(getPy(https, "main_port", 443)),
-      admin: intPy(getPy(https, "admin_port", 8443)),
-    };
-  } catch {
-    return { main: 443, admin: 8443 };
-  }
+  return withFallback(
+    "[config] https ports",
+    () => {
+      const securite = ouPy(getPy(configView(), "security"), {});
+      const https = ouPy(getPy(securite, "https"), {});
+      return {
+        main: intPy(getPy(https, "main_port", 443)),
+        admin: intPy(getPy(https, "admin_port", 8443)),
+      };
+    },
+    { main: 443, admin: 8443 },
+  );
 }
 
 /** `app.sandbox_import_max_pct`, relu à chaud, borné à [1, 100] ; un infini lève comme `int()` (OverflowError). */
@@ -264,11 +273,11 @@ function creerTemporaire(dossier: string, prefixe: string, suffixe: string): { f
 }
 
 function supprimerSiPossible(chemin: string): void {
-  try {
-    unlinkSync(chemin);
-  } catch {
-    return;
-  }
+  bestEffort(
+    "[config] remove temporary file",
+    () => unlinkSync(chemin),
+    (e) => isErrno(e, "ENOENT"),
+  );
 }
 
 /** Écriture atomique : temporaire unique du même dossier, vidé sur disque, mode du fichier repris (0644 s'il est neuf), renommé. */
@@ -375,11 +384,7 @@ export function reloadDesktopConfigFromDisk(force = false): boolean {
 /** Copie des cibles desktop, fraîches du disque par défaut. */
 export function getDesktopTargets(recharger = true): CibleDesktop[] {
   if (recharger) {
-    try {
-      reloadDesktopConfigFromDisk();
-    } catch {
-      return [...config.DESKTOP_TARGETS];
-    }
+    bestEffort("[config] desktop targets reload", () => reloadDesktopConfigFromDisk(), isExpectedReadError);
   }
   return [...config.DESKTOP_TARGETS];
 }
@@ -450,13 +455,8 @@ export function reloadCompressionConfigFromDisk(force = false): boolean {
 
 /** Après une écriture de `llm.compression` par ce process : son repère suit le fichier (pas de relecture inutile). */
 export function marquerCompressionAJour(): void {
-  let mtime: number | null;
-  try {
-    mtime = mtimeConfig();
-  } catch {
-    return;
-  }
-  if (mtime !== null) derniersRechargements.compression = mtime;
+  const mtime = bestEffort("[config] config mtime", mtimeConfig, isExpectedReadError);
+  if (mtime !== null && mtime !== undefined) derniersRechargements.compression = mtime;
 }
 
 /** Resynchronise MEMORY_ENABLED, MEMORY_MD_CHAR_LIMIT et USER_MD_CHAR_LIMIT ; vrai si relu. */

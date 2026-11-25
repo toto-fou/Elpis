@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 
 import {
+  bestEffort,
   bitsInterdits,
   comparePointsDeCode,
   groupeDonnees,
@@ -37,6 +38,8 @@ import {
   deepGet,
   ecrireTout,
   envVrai,
+  isExpectedReadError,
+  withFallback,
   estDict,
   estErreurSysteme,
   getPy,
@@ -284,21 +287,16 @@ export function normaliserUrlCompression(url: string): string {
 
 /** `_read_local_mcp_token_file` : première ligne du fichier de jeton, `""` s'il manque ou se lit mal. */
 export function lireJetonLocal(fichier: string): string {
-  try {
-    if (statSync(fichier).isFile()) return stripPy(premiereLignePy(lireTextePy(fichier)));
-  } catch {
-    return "";
-  }
-  return "";
+  return withFallback(
+    "[config] read local token file",
+    () => (statSync(fichier).isFile() ? stripPy(premiereLignePy(lireTextePy(fichier))) : ""),
+    "",
+  );
 }
 
 /** Dossier non vide ? (un dossier vide ou absent n'a rien à préserver) */
 function dossierNonVide(chemin: string): boolean {
-  try {
-    return readdirSync(chemin).length > 0;
-  } catch {
-    return false;
-  }
+  return withFallback("[config] list data folder", () => readdirSync(chemin).length > 0, false);
 }
 
 /** Défaut d'un dossier de données : celui du Python, sauf instance déplacée (base, lien non suivi, hors `<racine>/user_db`) où il suit le dossier de la base ; un ancien dossier garni sans voisin est gardé. */
@@ -313,19 +311,15 @@ function defautDonnees(dbBrut: string, racine: string, nom: string, defautPython
 
 /** Comme Python : un dossier impossible à créer n'empêche pas le démarrage. */
 function creerDossierTolerant(chemin: string): void {
-  try {
-    mkdirSync(chemin, { recursive: true });
-  } catch {
-    return;
-  }
+  bestEffort(
+    "[config] create data folder",
+    () => mkdirSync(chemin, { recursive: true }),
+    isExpectedReadError,
+  );
 }
 
 function chargerPrompt(chemin: string): string {
-  try {
-    return lireTextePy(chemin);
-  } catch {
-    return "";
-  }
+  return withFallback("[config] read prompt file", () => lireTextePy(chemin), "");
 }
 
 function avertirSecretFaible(secret: string, source: string): void {

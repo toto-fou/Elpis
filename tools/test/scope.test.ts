@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** tools/test/scope.test.ts — correspondance chemin → composant et verdict de tools/scope.mts. */
+/** tools/test/scope.test.ts — path to component mapping and verdict of tools/scope.mts. */
 import { describe, expect, it } from "vitest";
-import { composant, evaluer } from "../scope.mts";
+import { componentOf, evaluate } from "../scope.mts";
 
-describe("composant", () => {
+describe("componentOf", () => {
   it.each([
     ["packages/db/src/x.ts", "db"],
     ["packages/contracts/src/rest/chats.ts", "contracts:chats"],
@@ -20,7 +20,7 @@ describe("composant", () => {
     ["docs/a.md", "docs"],
     ["README.md", "docs"],
     ["browser-service/src/a.ts", "browser-service"],
-  ])("%s -> %s", (chemin, attendu) => expect(composant(chemin)).toBe(attendu));
+  ])("%s -> %s", (path, expected) => expect(componentOf(path)).toBe(expected));
 
   it.each([
     "changes/fixed/a.md",
@@ -28,24 +28,24 @@ describe("composant", () => {
     "tools/demo/package-lock.json",
     "eslint-suppressions.json",
     ".git-blame-ignore-revs",
-  ])("%s est libre", (chemin) => expect(composant(chemin)).toBeNull());
+  ])("%s is free", (path) => expect(componentOf(path)).toBeNull());
 });
 
-describe("evaluer", () => {
-  const deux = ["packages/db/src/a.ts", "docs/a.md", "changes/fixed/x.md"];
+describe("evaluate", () => {
+  const two = ["packages/db/src/a.ts", "docs/a.md", "changes/fixed/x.md"];
 
-  it("un seul composant passe, les fichiers libres ne comptent pas", () => {
-    expect(evaluer(["packages/db/src/a.ts", "package-lock.json"], []).ok).toBe(true);
+  it("one component passes, free files do not count", () => {
+    expect(evaluate(["packages/db/src/a.ts", "package-lock.json"], []).ok).toBe(true);
   });
-  it("deux composants échouent sans entrée publique ni étiquette", () => {
-    const r = evaluer(deux, []);
-    expect(r.composants).toEqual(["db", "docs"]);
+  it("two components fail with no public entry and no label", () => {
+    const r = evaluate(two, []);
+    expect(r.components).toEqual(["db", "docs"]);
     expect(r.ok).toBe(false);
   });
-  it("une étiquette ou une entrée publique rend le verdict bon", () => {
-    expect(evaluer(deux, ["mechanical"]).ok).toBe(true);
-    expect(evaluer(deux, ["cross-component"]).ok).toBe(true);
-    expect(evaluer([...deux, "packages/db/src/index.ts"], []).ok).toBe(true);
-    expect(evaluer(deux, ["autre"]).ok).toBe(false);
+  it("a label or a public entry makes the verdict pass", () => {
+    expect(evaluate(two, ["mechanical"]).ok).toBe(true);
+    expect(evaluate(two, ["cross-component"]).ok).toBe(true);
+    expect(evaluate([...two, "packages/db/src/index.ts"], []).ok).toBe(true);
+    expect(evaluate(two, ["other"]).ok).toBe(false);
   });
 });

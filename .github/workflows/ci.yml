@@ -57,8 +57,8 @@ jobs:
           done
           [ "$n" -eq 5 ] || { echo "expected 5 scored units, got $n"; exit 1; }
 
-  # Non bloquant : composants touchés par la PR (tools/scope.mts), en rapport seulement.
-  perimetre:
+  # Non-blocking: components touched by the pull request (tools/scope.mts), report only.
+  scope:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -1,24 +1,24 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/scope.mts — composants touchés par une branche : sort en échec si plusieurs, sans point d'entrée public ni étiquette ; `--base <réf>` (défaut origin/main), `--report-only`. */
+/** tools/scope.mts — components touched by a branch: fails when several are touched with no public entry point changed and no label; `--base <ref>` (default origin/main), `--report-only`. */
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
-/** Chemins sans composant (générés, listes de suivi). */
-const LIBRES = [
+/** Paths that belong to no component (generated or tracking files). */
+const FREE = [
   /^changes\//,
   /(^|\/)package-lock\.json$/,
   /^eslint-suppressions\.json$/,
   /^\.git-blame-ignore-revs$/,
 ];
-/** Points d'entrée publics : changer l'un d'eux est une décision de contrat, pas un accident. */
-const PUBLICS = [
+/** Public entry points: changing one is a contract decision, not an accident. */
+const PUBLIC_ENTRIES = [
   /^packages\/[^/]+\/(src\/index\.ts|package\.json)$/,
   /^apps\/[^/]+\/src\/[^/]+\/index\.ts$/,
   /^packages\/contracts\/src\//,
 ];
-/** Première règle qui correspond ; le résultat est le composant. */
-const REGLES: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
+/** First matching rule wins; its result is the component. */
+const RULES: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
   [/^packages\/contracts\/src\/rest\/([^/.]+)\.ts$/, (m) => `contracts:${m[1]}`],
   [/^packages\/([^/]+)\//, (m) => m[1]!],
   [/^apps\/core\/src\/familles\//, () => "core:routes"],
@@ -31,38 +31,38 @@ const REGLES: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
   [/^([^/]+)\//, (m) => m[1]!],
 ];
 
-/** Composant d'un chemin, `null` s'il est libre. */
-export function composant(chemin: string): string | null {
-  if (LIBRES.some((r) => r.test(chemin))) return null;
-  for (const [r, nom] of REGLES) {
-    const m = r.exec(chemin);
-    if (m) return nom(m);
+/** Component of a path, `null` when the path is free. */
+export function componentOf(path: string): string | null {
+  if (FREE.some((r) => r.test(path))) return null;
+  for (const [r, name] of RULES) {
+    const m = r.exec(path);
+    if (m) return name(m);
   }
-  return "racine";
+  return "root";
 }
 
-/** Composants touchés et verdict : plusieurs composants exigent un point d'entrée public changé ou une étiquette. */
-export function evaluer(chemins: readonly string[], etiquettes: readonly string[]) {
-  const composants = [...new Set(chemins.map(composant).filter((c): c is string => c !== null))].sort();
-  const publicChange = chemins.some((c) => PUBLICS.some((r) => r.test(c)));
-  const etiquete = etiquettes.some((e) => e === "mechanical" || e === "cross-component");
-  return { composants, publicChange, etiquete, ok: composants.length <= 1 || publicChange || etiquete };
+/** Touched components and verdict: several components need a changed public entry point or a label. */
+export function evaluate(paths: readonly string[], labels: readonly string[]) {
+  const components = [...new Set(paths.map(componentOf).filter((c): c is string => c !== null))].sort();
+  const publicChanged = paths.some((c) => PUBLIC_ENTRIES.some((r) => r.test(c)));
+  const labelled = labels.some((e) => e === "mechanical" || e === "cross-component");
+  return { components, publicChanged, labelled, ok: components.length <= 1 || publicChanged || labelled };
 }
 
-function principal(args: string[]): number {
+function main(args: string[]): number {
   const base = args.includes("--base") ? args[args.indexOf("--base") + 1]! : "origin/main";
-  const chemins = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { encoding: "utf8" })
+  const paths = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { encoding: "utf8" })
     .split("\n")
     .filter(Boolean);
-  const etiquettes = (process.env["SCOPE_LABELS"] ?? "").split(/[\s,]+/).filter(Boolean);
-  const r = evaluer(chemins, etiquettes);
-  console.log(`composants (${r.composants.length}) : ${r.composants.join(", ") || "aucun"}`);
+  const labels = (process.env["SCOPE_LABELS"] ?? "").split(/[\s,]+/).filter(Boolean);
+  const r = evaluate(paths, labels);
+  console.log(`components (${r.components.length}): ${r.components.join(", ") || "none"}`);
   if (r.ok) return 0;
   console.error(
-    "plusieurs composants sans point d'entrée public modifié : ajouter l'étiquette `mechanical` ou `cross-component`, ou scinder la PR",
+    "several components touched with no public entry point changed: add the `mechanical` or `cross-component` label, or split the pull request",
   );
   return args.includes("--report-only") ? 0 : 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  process.exitCode = principal(process.argv.slice(2));
+  process.exitCode = main(process.argv.slice(2));

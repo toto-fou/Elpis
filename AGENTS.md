@@ -86,7 +86,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 
 <!-- REUSE-IgnoreStart -->
 - **Code**: header `// SPDX-License-Identifier: MIT` then `/** path — role */`;
-  comments kept to a minimum: at most one line per function, in French,
+  comments kept to a minimum: at most one line per function, in English,
   with no audit trail (the long why goes in the commit message or `docs/`);
   ESM, strict TypeScript, erasable syntax only (no `enum` or `namespace`),
   `import type` for types; no floating promises (lint).
@@ -124,13 +124,37 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 
 ## Conventions
 
-**Language and interface**
+**Language and naming**
 
+- Code identifiers, file and folder names, comments and commit messages are
+  **English**. One plain English word per domain
+  concept, the same everywhere. No new French name; an existing one is renamed only by a dedicated rename lot.
+  Existing French names, comments and history stay until their rename lot;
+  new and modified code is English.
 - Interface in **French**, formal "vous", labels of one or two words; the
   detail goes in `title`, the placeholder text or the documentation.
 - **No emoji** in the interface (✓ ✗ ⚠ tolerated); Phosphor icons.
 - System prompts (`system_prompts/*.md`) are in **English**, with no emoji,
   within their character budgets.
+
+**Error handling: zero silent failure**
+
+Every `catch`, `.catch` and `except` does exactly one of:
+
+- **Handle**: narrow to an expected, named error (`isErrno(e, "ENOENT")`), act,
+  rethrow everything else.
+- **Report**: log with context `[domain] action: cause`, then rethrow with
+  `cause` or return a typed failure the caller must handle.
+- **Best effort**: cleanup or a non-essential side effect, through
+  `bestEffort(label, fn)` from `@elpis/commun`, which logs.
+- **Show**: a generic message to the user ("demandez à votre administrateur");
+  the detail goes to the server log and `./elpis doctor`.
+
+Forbidden: an empty `catch` (a comment alone counts as empty),
+`.catch(() => {})`, `.catch(() => null)`, `.catch(() => undefined)`, a
+fallback without narrowing and trace, `except: pass`, `|| true` or
+`2>/dev/null` in a script without a reason on the same line. ESLint and ruff
+enforce it, with a suppression baseline that only shrinks.
 
 **Python code** (remaining: RAG, Office engine, desktop-agent, sandbox agent, deploy)
 
@@ -138,14 +162,15 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 - New source file: first line `# SPDX-License-Identifier: MIT`,
   then a one-line header docstring "path — role".
 <!-- REUSE-IgnoreEnd -->
-- Comments in French, in the present tense, at most one line per function: the
+- Comments in English, in the present tense, at most one line per function: the
   rule, its reason. No audit trail in the code (date of finding, batch
   identifier, story of the old behavior): history goes in the commit
   message.
 - `from __future__ import annotations`; logging via
   `logging.getLogger("uvicorn.error")`, messages prefixed `[domain]`.
-- Errors: never a silent `except Exception: pass`; never swallow `BaseException`
-  or `asyncio.CancelledError`; a deliberate broad `except` carries `# noqa: BLE001`.
+- Errors: the rules of "Error handling" above apply (never `except: pass`);
+  never swallow `BaseException` or `asyncio.CancelledError`; a deliberate broad
+  `except` carries `# noqa: BLE001` and a reason.
 - Setting of a Python service: read from its environment (set by `./elpis`),
   documented in `docs/configuration.md`.
 
@@ -174,6 +199,21 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
   registered blocks) and one SFC `frontend/src/components/admin/Page*.vue`; a
   `config.json` field carries `data-field="config:path"` and is sent by
   `PATCH /api/admin/config` with its page's save bar.
+
+**Components and scope**
+
+- A component is: a `packages/<x>`; a feature folder
+  `apps/{core,toolhost}/src/<feature>/` with its routes and tests; a
+  frontend feature (`features/<x>` + `components/<x>` + `test/<x>`); a contract
+  domain `packages/contracts/src/rest/<domain>.ts`; the installer (`elpis`,
+  `install.sh`, `deploy/`).
+- A change that does not alter a component's public API (its `index.ts`, its
+  package `exports`, its contract schemas) touches only that component: code,
+  its tests on `devs/main`, its `changes/` fragment. Touching
+  another component requires a changed public entry point or the pull request
+  label `mechanical` or `cross-component`; `tools/scope.mts` checks it.
+- One pull request = one lot: never batch several `devs/main` lots into one
+  pull request.
 
 **Frontend**
 
@@ -272,9 +312,9 @@ short, a change must never:
 
 ## Git and pull requests
 
-- One pull request = one topic; describe the before and after.
-- Commit messages in French, subject `Domaine : résumé` (space before the
-  colon: `Base :`, `Chat :`, `Sandbox :`, `Docs :`…), body in bullets.
+- One pull request = one lot (one topic); describe the before and after.
+- Commit messages in English, subject `Area: summary` (`Db: …`, `Chat: …`,
+  `Sandbox: …`, `Docs: …`), body in short bullets saying why.
 - Never version: `venv/`, `node/`, `node_modules/`, `config.json*`,
   `.env`, `mcp.json`, `user_*/` (database, RAG store, session
   secrets, tokens, database password), `logs/`, `dist/`, archives.

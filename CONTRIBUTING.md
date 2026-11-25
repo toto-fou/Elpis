@@ -58,10 +58,21 @@ the commands above on Node 24.
 
 - Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`.
 - Formatting: `npm run format` (Prettier).
+- Errors: no silent failure; every `catch` / `except` handles, reports, is
+  best effort through `bestEffort`, or shows a generic message (rules in
+  [AGENTS.md](AGENTS.md), "Error handling"). Lint enforces them.
 - After adding Tailwind utility classes:
   `node tools/generate_tailwind_css.mts`.
-- One pull request = one topic; describe the before/after behavior and what
-  you tried by hand.
+- One pull request = one lot: never batch several `devs/main` lots into one.
+  Describe the before/after behavior and what you tried by hand.
+- Stay inside one component (a `packages/<x>`, a feature folder of
+  `apps/{core,toolhost}/src/`, a frontend feature, a contract domain
+  `packages/contracts/src/rest/<domain>.ts`, or the installer: `elpis`,
+  `install.sh`, `deploy/`). A change that keeps its public API (`index.ts`,
+  package `exports`, contract schemas) touches only that component: code,
+  tests, `changes/` fragment. Touching another component needs a
+  changed public entry point or the label `mechanical` or `cross-component`;
+  `tools/scope.mts` checks it. See [AGENTS.md](AGENTS.md).
 - No new dependency under a strong copyleft license (GPL/AGPL) in the
   core: it must stay optional (see `requirements-agpl-optional.txt`).
   Every shipped dependency is listed in `THIRD_PARTY_NOTICES.md`.

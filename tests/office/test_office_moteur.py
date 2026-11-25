@@ -1382,3 +1382,45 @@ def test_refus_repeated_call_is_isolated_per_session():
     other = _refus("u:c2", call, {"ok": False, "message": "m"})
     assert "repeated" not in other
     assert _refus(None, call, {"ok": False}) == {"ok": False}
+
+
+# ── Zero silent failure: error paths ────────────────────────────────────────
+def test_unreadable_docx_is_reported_as_bad_file_with_cause(sb, monkeypatch):
+    from elpis_office import word
+    sb.run("docx_create", path="r.docx", content="abc")
+
+    def boom(*_a, **_k):
+        raise KeyError("word/document.xml")
+    monkeypatch.setattr(word.docx, "Document", boom)
+    with pytest.raises(OfficeError) as e:
+        word._ouvrir(sb.env(), "r.docx")
+    assert e.value.code == "bad_file" and isinstance(e.value.__cause__, KeyError)
+    assert executer("docx_read", {"path": "r.docx"}, sb.env())["error"] == "bad_file"
+
+
+def test_unreadable_pptx_is_reported_as_bad_file_with_cause(sb, monkeypatch):
+    from elpis_office import powerpoint
+    sb.run("pptx_create", path="d.pptx", slides=[{"layout": "title", "title": "A"}])
+
+    def boom(*_a, **_k):
+        raise KeyError("ppt/presentation.xml")
+    monkeypatch.setattr(powerpoint, "Presentation", boom)
+    r = executer("pptx_read", {"path": "d.pptx"}, sb.env())
+    assert r["error"] == "bad_file" and "could not be opened" in r["message"]
+
+
+def test_alt_text_failure_is_logged_not_swallowed(monkeypatch, caplog):
+    from types import SimpleNamespace
+
+    from elpis_office._pptx.render import elements
+
+    def boom(shape, text):
+        raise AttributeError("no cNvPr")
+    monkeypatch.setattr(elements.shape_ooxml, "set_alt_text", boom)
+    shape = SimpleNamespace(name="")
+    el = SimpleNamespace(frame=None, name="", alt_text="d")
+    monkeypatch.setattr(elements, "resolve_frame", lambda *a: None)
+    monkeypatch.setitem(elements._RENDERERS, SimpleNamespace, lambda *a: shape)
+    with caplog.at_level("WARNING", logger="uvicorn.error"):
+        assert elements.render_element(None, None, el, None) is shape
+    assert "alt text not set" in caplog.text

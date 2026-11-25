@@ -8,6 +8,7 @@ there. Keeping the two apart is what lets ``pptx_build`` and the granular
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Sequence
@@ -32,6 +33,8 @@ from ..ooxml.util import (
 from . import images as image_io, spec as S
 from .layout import Frame, Geometry, cm, fit_font_size
 from .theme import Theme
+
+logger = logging.getLogger("uvicorn.error")
 
 SHAPE_TYPES: dict[str, MSO_SHAPE] = {
     "rect": MSO_SHAPE.RECTANGLE,
@@ -1237,8 +1240,8 @@ def render_element(ctx: RenderContext, slide, element, default_frame: Frame):
     if element.alt_text and shape is not None:
         try:
             shape_ooxml.set_alt_text(shape, element.alt_text)
-        except Exception:  # noqa: BLE001, S110  # pragma: no cover — a few shape kinds have no cNvPr
-            pass
+        except (AttributeError, TypeError) as e:  # a few shape kinds expose no cNvPr; the shape is still drawn
+            logger.warning("[office] alt text not set on %s %r: %s", type(shape).__name__, element.name, e)
     return shape
 
 

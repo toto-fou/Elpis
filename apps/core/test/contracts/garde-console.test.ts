@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/garde-console.test.ts — les GET de la console qui écrivent une trace refusent (403) une requête inter-site ou sans l'en-tête de la console, avant tout travail et toute trace. */
+/** apps/core/test/contracts/garde-console.test.ts — les GET de la console qui écrivent une trace refusent (403) une requête inter-site ou sans l'en-tête de la console, avant tout travail et toute trace. */
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

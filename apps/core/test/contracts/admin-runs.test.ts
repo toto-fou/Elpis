@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-runs.test.ts — contrats des exécutions de la console (liste, agrégat par compte, chronologie, export) rejoués contre le core TS réel en process admin. */
+/** apps/core/test/contracts/admin-runs.test.ts — contrats des exécutions de la console (liste, agrégat par compte, chronologie, export) rejoués contre le core TS réel en process admin. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST } from "../../src";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore, verifierReponse } from "./aides";
 import type { CoreDeTest } from "./aides";
 

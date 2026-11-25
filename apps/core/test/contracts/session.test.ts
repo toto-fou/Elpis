@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/session.test.ts — contrats de session et de comptes rejoués contre le core TS réel. */
+/** apps/core/test/contracts/session.test.ts — contrats de session et de comptes rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseMoi } from "../../src";
+import { CONTRATS_REST, schemaReponseMoi } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

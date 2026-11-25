@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-comptes.test.ts — contrats de la console (comptes, groupes, accès LLM, bac, accès délivrés, clients OAuth) rejoués contre le core TS réel en process admin. */
+/** apps/core/test/contracts/admin-comptes.test.ts — contrats de la console (comptes, groupes, accès LLM, bac, accès délivrés, clients OAuth) rejoués contre le core TS réel en process admin. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseComptesConsole } from "../../src";
+import { CONTRATS_REST, schemaReponseComptesConsole } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

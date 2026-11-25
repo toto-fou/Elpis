@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/bureau.test.ts — contrats du Studio (machines, cible active, écrans) rejoués contre le core TS réel sans agent de bureau : les réponses d'un agent connecté sont vérifiées sur des exemples. */
+/** apps/core/test/contracts/bureau.test.ts — contrats du Studio (machines, cible active, écrans) rejoués contre le core TS réel sans agent de bureau : les réponses d'un agent connecté sont vérifiées sur des exemples. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -13,7 +13,7 @@ import {
   schemaReponseLancementBureau,
   schemaReponseLectureBureau,
   schemaReponseLocaliserBureau,
-} from "../../src";
+} from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

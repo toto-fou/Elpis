@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/skills.test.ts — contrats des skills (inventaire, lecture, écriture, promotion, import zip et dossier) rejoués contre le core TS réel. */
+/** apps/core/test/contracts/skills.test.ts — contrats des skills (inventaire, lecture, écriture, promotion, import zip et dossier) rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaConflitImportSkills } from "../../src";
+import { CONTRATS_REST, schemaConflitImportSkills } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore, verifierReponse } from "./aides";
 import type { CoreDeTest } from "./aides";
 

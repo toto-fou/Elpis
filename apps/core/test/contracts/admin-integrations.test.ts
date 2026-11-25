@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-integrations.test.ts — contrats de la console pour le RAG, la voix, les prompts système et le manifeste MCP rejoués contre le core TS réel en process admin (aucune écriture de prompt réussie : les fichiers sont ceux du dépôt). */
+/** apps/core/test/contracts/admin-integrations.test.ts — contrats de la console pour le RAG, la voix, les prompts système et le manifeste MCP rejoués contre le core TS réel en process admin (aucune écriture de prompt réussie : les fichiers sont ceux du dépôt). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseEcriturePromptSysteme } from "../../src";
+import { CONTRATS_REST, schemaReponseEcriturePromptSysteme } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

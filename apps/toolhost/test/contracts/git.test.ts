@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/toolhost/git.test.ts — contrats des routes git du bac rejoués contre l'hôte d'outils réel : agent Python sans conteneur, vrai git, amont `git http-backend` joint par une adresse du réseau local. */
+/** apps/toolhost/test/contracts/git.test.ts — contrats des routes git du bac rejoués contre l'hôte d'outils réel : agent Python sans conteneur, vrai git, amont `git http-backend` joint par une adresse du réseau local. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import type { AddressInfo, Server } from "node:net";
@@ -9,10 +9,10 @@ import path from "node:path";
 import { AgentClient, arreterRelais, oublierAnciensVus } from "@elpis/fichiers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { dossierTemporaire } from "../../../../apps/toolhost/test/aides";
-import { BacTest, PYTHON } from "../../../fichiers/test/aides";
-import { demarrerAmont, git, JETON } from "../../../fichiers/test/amont-git";
-import type { Amont } from "../../../fichiers/test/amont-git";
+import { dossierTemporaire } from "../aides";
+import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
+import { demarrerAmont, git, JETON } from "../../../../packages/fichiers/test/amont-git";
+import type { Amont } from "../../../../packages/fichiers/test/amont-git";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
 

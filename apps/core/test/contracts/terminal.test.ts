@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/terminal.test.ts — WebSocket du terminal : trames de la vraie boucle du toolhost (PTY et socket factices) décodées par le contrat, contrôles du client compris par le serveur. */
+/** apps/core/test/contracts/terminal.test.ts — WebSocket du terminal : trames de la vraie boucle du toolhost (PTY et socket factices) décodées par le contrat, contrôles du client compris par le serveur. */
 import { describe, expect, it } from "vitest";
 
-import { Terminal, Terminaux } from "../../../../apps/toolhost/src/terminal/pty";
-import { boucleWs, tamponner } from "../../../../apps/toolhost/src/terminal/ws";
-import { journalMuet } from "../../../../apps/toolhost/test/aides";
-import { attendre, FausseSocket, FauxPty } from "../../../../apps/toolhost/test/terminal-aides";
+import { Terminal, Terminaux } from "../../../toolhost/src/terminal/pty";
+import { boucleWs, tamponner } from "../../../toolhost/src/terminal/ws";
+import { journalMuet } from "../../../toolhost/test/aides";
+import { attendre, FausseSocket, FauxPty } from "../../../toolhost/test/terminal-aides";
 import {
   decoderTrameTerminal,
   encoderControleTerminal,
   FERMETURES_TERMINAL,
   schemaTrameTerminalServeur,
-} from "../../src";
+} from "@elpis/contracts";
 
 function demarrer(): { pty: FauxPty; socket: FausseSocket; boucle: Promise<void> } {
   const pty = new FauxPty();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/toolhost/terminal.test.ts — contrats des routes du terminal du bac rejoués contre l'hôte d'outils réel (vrai PTY, faux docker) : frappe, taille, arrêt, sessions nommées. */
+/** apps/toolhost/test/contracts/terminal.test.ts — contrats des routes du terminal du bac rejoués contre l'hôte d'outils réel (vrai PTY, faux docker) : frappe, taille, arrêt, sessions nommées. */
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,8 +10,8 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { configTest } from "../../../../apps/toolhost/test/aides";
-import { creerFauxDockerTerminal } from "../../../../apps/toolhost/test/terminal-aides";
+import { configTest } from "../aides";
+import { creerFauxDockerTerminal } from "../terminal-aides";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
 

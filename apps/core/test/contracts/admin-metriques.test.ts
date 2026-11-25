@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-metriques.test.ts — contrats de la supervision (tableau de bord, jeton de collecte, purge, rapport quotidien, observabilité) rejoués contre le core TS réel en process admin ; l'export CSV et la collecte Prometheus, qui ne sont pas du JSON, sont vérifiés à part. */
+/** apps/core/test/contracts/admin-metriques.test.ts — contrats de la supervision (tableau de bord, jeton de collecte, purge, rapport quotidien, observabilité) rejoués contre le core TS réel en process admin ; l'export CSV et la collecte Prometheus, qui ne sont pas du JSON, sont vérifiés à part. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -8,7 +8,7 @@ import {
   schemaReponseJetonScrape,
   schemaReponsePurgeMetriques,
   schemaReponseStatsDynamique,
-} from "../../src";
+} from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

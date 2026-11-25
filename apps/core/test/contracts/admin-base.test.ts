@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-base.test.ts — contrats de la console pour la base de données rejoués contre le core TS réel en process admin (SQLite ; la bascule effective n'est pas lancée). */
+/** apps/core/test/contracts/admin-base.test.ts — contrats de la console pour la base de données rejoués contre le core TS réel en process admin (SQLite ; la bascule effective n'est pas lancée). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseEnregistrementBase } from "../../src";
+import { CONTRATS_REST, schemaReponseEnregistrementBase } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

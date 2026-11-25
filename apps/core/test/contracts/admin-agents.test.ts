@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-agents.test.ts — contrats de la console pour les sous-agents (lecture seule et réflexion par type, budget de réflexion, sous-agents simultanés) rejoués contre le core TS réel en process admin : défauts, écriture partielle, bornes, refus, relecture à chaud. */
+/** apps/core/test/contracts/admin-agents.test.ts — contrats de la console pour les sous-agents (lecture seule et réflexion par type, budget de réflexion, sous-agents simultanés) rejoués contre le core TS réel en process admin : défauts, écriture partielle, bornes, refus, relecture à chaud. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, DEFAUTS_REGLAGES_AGENTS } from "../../src";
+import { CONTRATS_REST, DEFAUTS_REGLAGES_AGENTS } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

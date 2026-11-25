@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/toolhost/aides.ts — appels à l'hôte d'outils réel (enveloppe signée) et vérification des réponses contre le registre `CONTRATS_REST_TOOLHOST`. */
+/** apps/toolhost/test/contracts/aides.ts — appels à l'hôte d'outils réel (enveloppe signée) et vérification des réponses contre le registre `CONTRATS_REST_TOOLHOST`. */
 import { expect } from "vitest";
 
-import { CONTRATS_REST_TOOLHOST, contratToolhostDe, schemaErreurApi } from "../../src";
-import type { ContratToolhost } from "../../src";
-import { entetes, hoteTest } from "../../../../apps/toolhost/test/aides";
-import type { HoteTest } from "../../../../apps/toolhost/test/aides";
+import { CONTRATS_REST_TOOLHOST, contratToolhostDe, schemaErreurApi } from "@elpis/contracts";
+import type { ContratToolhost } from "@elpis/contracts";
+import { entetes, hoteTest } from "../aides";
+import type { HoteTest } from "../aides";
 
 export function cleToolhost(r: ContratToolhost): string {
   return `${r.methode} ${r.chemin}`;

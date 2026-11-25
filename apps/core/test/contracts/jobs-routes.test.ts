@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/jobs-routes.test.ts — contrats des tâches de fond rejoués contre le core TS réel : `/api/jobs`, arrêt, « Ne pas me réveiller », saisie, `wake_disabled` d'une conversation, défaut du compte `jobs_wake`, section `jobs` de la console. */
+/** apps/core/test/contracts/jobs-routes.test.ts — contrats des tâches de fond rejoués contre le core TS réel : `/api/jobs`, arrêt, « Ne pas me réveiller », saisie, `wake_disabled` d'une conversation, défaut du compte `jobs_wake`, section `jobs` de la console. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, DEFAUTS_REGLAGES_JOBS, schemaReponseJobs, schemaReponseNouveauChat } from "../../src";
-import { DEFAUTS_JOBS } from "../../../../apps/core/src/jobs/reglages";
+import {
+  CONTRATS_REST,
+  DEFAUTS_REGLAGES_JOBS,
+  schemaReponseJobs,
+  schemaReponseNouveauChat,
+} from "@elpis/contracts";
+import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

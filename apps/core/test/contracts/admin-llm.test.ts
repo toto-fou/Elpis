@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-llm.test.ts — contrats des connecteurs partagés, du mode d'ordonnancement et du trafic LLM de la console, rejoués contre le core TS réel en process admin. */
+/** apps/core/test/contracts/admin-llm.test.ts — contrats des connecteurs partagés, du mode d'ordonnancement et du trafic LLM de la console, rejoués contre le core TS réel en process admin. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { configurerChiffrement } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { FauxServeur } from "../../../../apps/core/test/llm/faux-serveur";
-import { CONTRATS_REST } from "../../src";
+import { FauxServeur } from "../llm/faux-serveur";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

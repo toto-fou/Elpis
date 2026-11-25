@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/notifications.test.ts — contrats du centre de notifications et des skins, rejoués contre le core TS réel. */
+/** apps/core/test/contracts/notifications.test.ts — contrats du centre de notifications et des skins, rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createNotification } from "../../../../apps/core/src/notifications/stockage";
-import { CONTRATS_REST } from "../../src";
+import { createNotification } from "../../src/notifications/stockage";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

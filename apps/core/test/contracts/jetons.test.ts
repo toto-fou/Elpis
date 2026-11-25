@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/jetons.test.ts — contrats des jetons d'accès aux outils (liste, création, régénération, révocation, schéma de famille) rejoués contre le core TS réel. */
+/** apps/core/test/contracts/jetons.test.ts — contrats des jetons d'accès aux outils (liste, création, régénération, révocation, schéma de famille) rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseJetonCree, schemaReponseSchemaFamille } from "../../src";
+import { CONTRATS_REST, schemaReponseJetonCree, schemaReponseSchemaFamille } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

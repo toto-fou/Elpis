@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/usage.test.ts — contrat de l'usage du compte (`/api/usage/me`) rejoué contre le core TS réel. */
+/** apps/core/test/contracts/usage.test.ts — contrat de l'usage du compte (`/api/usage/me`) rejoué contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseUsageMoi } from "../../src";
+import { CONTRATS_REST, schemaReponseUsageMoi } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

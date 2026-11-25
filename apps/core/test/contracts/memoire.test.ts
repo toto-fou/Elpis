@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/memoire.test.ts — contrats de la mémoire long terme (état, écriture, audit, annulation, effacement) rejoués contre le core TS réel. */
+/** apps/core/test/contracts/memoire.test.ts — contrats de la mémoire long terme (état, écriture, audit, annulation, effacement) rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseEtatMemoire } from "../../src";
+import { CONTRATS_REST, schemaReponseEtatMemoire } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

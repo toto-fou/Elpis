@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/reglages.test.ts — contrats des réglages du compte, des avatars, des modèles de sous-agents et de l'aide, rejoués contre le core TS réel. */
+/** apps/core/test/contracts/reglages.test.ts — contrats des réglages du compte, des avatars, des modèles de sous-agents et de l'aide, rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReglages } from "../../src";
+import { CONTRATS_REST, schemaReglages } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore, PNG } from "./aides";
 import type { CoreDeTest } from "./aides";
 

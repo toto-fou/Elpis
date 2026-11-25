@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/prompts.test.ts — contrats des prompts enregistrés, partagés et des modèles à raccourci, rejoués contre le core TS réel. */
+/** apps/core/test/contracts/prompts.test.ts — contrats des prompts enregistrés, partagés et des modèles à raccourci, rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST } from "../../src";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

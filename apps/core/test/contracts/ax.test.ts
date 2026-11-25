@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/ax.test.ts — contrats de la mémoire AX des sites rejoués contre le core TS réel, base remplie à la main ; identifiants d'un site lus dans le coffre du compte (une ancienne ligne `ax_credentials` n'est plus montrée, seulement purgée). */
+/** apps/core/test/contracts/ax.test.ts — contrats de la mémoire AX des sites rejoués contre le core TS réel, base remplie à la main ; identifiants d'un site lus dans le coffre du compte (une ancienne ligne `ax_credentials` n'est plus montrée, seulement purgée). */
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { configurerCoffre } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerSecret } from "../../../../apps/core/src/secrets/stockage";
-import { CONTRATS_REST } from "../../src";
+import { creerSecret } from "../../src/secrets/stockage";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

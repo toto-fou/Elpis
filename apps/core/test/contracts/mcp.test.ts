@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/mcp.test.ts — contrats des serveurs MCP du panneau (dossiers, catégories, manifeste, bibliothèque partagée, test) rejoués contre le core TS réel et un faux serveur MCP. */
+/** apps/core/test/contracts/mcp.test.ts — contrats des serveurs MCP du panneau (dossiers, catégories, manifeste, bibliothèque partagée, test) rejoués contre le core TS réel et un faux serveur MCP. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,10 +9,10 @@ import { oublierManifeste } from "@elpis/mcp";
 import { configurerChiffrement } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ingestTools, reinitialiserRegistre } from "../../../../apps/core/src/outils/categories";
-import { demarrerFauxServeur } from "../../../../apps/core/test/outils/mcp/faux-serveur";
-import type { FauxServeur } from "../../../../apps/core/test/outils/mcp/faux-serveur";
-import { CONTRATS_REST, schemaReponseTestMcp } from "../../src";
+import { ingestTools, reinitialiserRegistre } from "../../src/outils/categories";
+import { demarrerFauxServeur } from "../outils/mcp/faux-serveur";
+import type { FauxServeur } from "../outils/mcp/faux-serveur";
+import { CONTRATS_REST, schemaReponseTestMcp } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

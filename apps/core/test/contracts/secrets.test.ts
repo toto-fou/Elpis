@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/secrets.test.ts — contrats du coffre « Secrets » contre le core réel : routes du compte (CRUD, rotation, vérification, isolation entre comptes), secrets tenus par un connecteur (suppression refusée, rotation MCP refusée), secrets attachés à une conversation, secrets d'instance de la console (admin seul), jamais de valeur ni de chiffré en réponse, compte supprimé avec ses secrets. */
+/** apps/core/test/contracts/secrets.test.ts — contrats du coffre « Secrets » contre le core réel : routes du compte (CRUD, rotation, vérification, isolation entre comptes), secrets tenus par un connecteur (suppression refusée, rotation MCP refusée), secrets attachés à une conversation, secrets d'instance de la console (admin seul), jamais de valeur ni de chiffré en réponse, compte supprimé avec ses secrets. */
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,11 +8,11 @@ import { join } from "node:path";
 import { configurerCoffre } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { upsertChat } from "../../../../apps/core/src/chats/stockage";
-import { deleteUserFull } from "../../../../apps/core/src/comptes/suppression";
-import { creerSecret, supprimerSecret } from "../../../../apps/core/src/secrets/stockage";
-import { CONTRATS_REST } from "../../src";
-import type { Secret } from "../../src";
+import { upsertChat } from "../../src/chats/stockage";
+import { deleteUserFull } from "../../src/comptes/suppression";
+import { creerSecret, supprimerSecret } from "../../src/secrets/stockage";
+import { CONTRATS_REST } from "@elpis/contracts";
+import type { Secret } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

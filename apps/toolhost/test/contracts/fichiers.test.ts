@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/toolhost/fichiers.test.ts — contrats des routes de fichiers du bac rejoués contre l'hôte d'outils réel servi par l'agent Python du bac (sans conteneur) : arbre, quota, recherche, état disque, écritures, envois, remplacement, historique, archives. */
+/** apps/toolhost/test/contracts/fichiers.test.ts — contrats des routes de fichiers du bac rejoués contre l'hôte d'outils réel servi par l'agent Python du bac (sans conteneur) : arbre, quota, recherche, état disque, écritures, envois, remplacement, historique, archives. */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -15,11 +15,11 @@ import { interpreteurPython } from "@elpis/mcp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
 
-import { schemaDetailRefusEnregistrement } from "../../src";
-import { attendreTachesOffice } from "../../../../apps/toolhost/src/office/apercu";
-import { arreterFilsCalcul } from "../../../../apps/toolhost/src/fichiers/calcul-execution";
-import { configTest, dossierTemporaire } from "../../../../apps/toolhost/test/aides";
-import { BacTest, PYTHON } from "../../../fichiers/test/aides";
+import { schemaDetailRefusEnregistrement } from "@elpis/contracts";
+import { attendreTachesOffice } from "../../src/office/apercu";
+import { arreterFilsCalcul } from "../../src/fichiers/calcul-execution";
+import { configTest, dossierTemporaire } from "../aides";
+import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/config.test.ts — contrats de la configuration du compte et de la configuration publique, rejoués contre le core TS réel. */
+/** apps/core/test/contracts/config.test.ts — contrats de la configuration du compte et de la configuration publique, rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseConfigCompte } from "../../src";
+import { CONTRATS_REST, schemaReponseConfigCompte } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

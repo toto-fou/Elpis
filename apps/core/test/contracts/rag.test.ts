@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/rag.test.ts — contrats REST du RAG intégré rejoués contre le core TS réel (composition main) : chaque route du domaine `rag` est interrogée et sa réponse, succès ou erreur, respecte le contrat. */
+/** apps/core/test/contracts/rag.test.ts — contrats REST du RAG intégré rejoués contre le core TS réel (composition main) : chaque route du domaine `rag` est interrogée et sa réponse, succès ou erreur, respecte le contrat. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseEtatRag } from "../../src";
+import { CONTRATS_REST, schemaReponseEtatRag } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

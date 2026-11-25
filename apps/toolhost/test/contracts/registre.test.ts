@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/toolhost/registre.test.ts — registre des contrats de l'hôte d'outils : chaque route sous contrat est montée par l'hôte, résolution des chemins. */
+/** apps/toolhost/test/contracts/registre.test.ts — registre des contrats de l'hôte d'outils : chaque route sous contrat est montée par l'hôte, résolution des chemins. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST_TOOLHOST, contratToolhostDe } from "../../src";
-import { configTest, hoteTest } from "../../../../apps/toolhost/test/aides";
-import type { HoteTest } from "../../../../apps/toolhost/test/aides";
+import { CONTRATS_REST_TOOLHOST, contratToolhostDe } from "@elpis/contracts";
+import { configTest, hoteTest } from "../aides";
+import type { HoteTest } from "../aides";
 import { cleToolhost } from "./aides";
 
 let h: HoteTest;

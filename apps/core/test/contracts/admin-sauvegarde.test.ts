@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-sauvegarde.test.ts — contrats de la console pour la sauvegarde distante et la restauration rejoués contre le core TS réel en process admin (aucune clé ni restauration réussie : elles écriraient dans l'instance). */
+/** apps/core/test/contracts/admin-sauvegarde.test.ts — contrats de la console pour la sauvegarde distante et la restauration rejoués contre le core TS réel en process admin (aucune clé ni restauration réussie : elles écriraient dans l'instance). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseRestauration } from "../../src";
+import { CONTRATS_REST, schemaReponseRestauration } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/bac/test/reseau-vue.test.ts — la vue réseau de la console (frontend/src/features/admin/reseau-vue.ts) suit @elpis/bac et le script de démarrage : constantes, plages refusées, sandbox durcie, règles posées égales ligne à ligne à celles que sandbox-agent/demarrage.sh passe à de faux iptables, résolveurs (`--dns`) et noms épinglés (`--add-host`) du vrai `buildRunArgs`, pour des profils édités, enregistrés (`profilsAssainis`) puis relus comme le serveur. */
+/** apps/core/test/administration-reseau-vue.test.ts — la vue réseau de la console (frontend/src/features/admin/reseau-vue.ts) suit @elpis/bac et le script de démarrage : constantes, plages refusées, sandbox durcie, règles posées égales ligne à ligne à celles que sandbox-agent/demarrage.sh passe à de faux iptables, résolveurs (`--dns`) et noms épinglés (`--add-host`) du vrai `buildRunArgs`, pour des profils édités, enregistrés (`profilsAssainis`) puis relus comme le serveur. */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ import type { AdresseIp } from "@elpis/commun";
 import type { HoteMachine } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { profilsAssainis } from "../../../apps/core/src/administration/executeurs";
+import { profilsAssainis } from "../src/administration/executeurs";
 import * as vue from "../../../frontend/src/features/admin/reseau-vue";
 import type { ContexteVue, ProfilVu } from "../../../frontend/src/features/admin/reseau-vue";
 import {
@@ -21,9 +21,9 @@ import {
   RESEAU_BACS,
   sandboxAdminConfigDepuis,
   UserSandbox,
-} from "../src/index";
-import { DNS_DE_GARDE } from "../src/reseau";
-import { dossierTemporaire, FauxCli } from "./aides";
+} from "@elpis/bac";
+import { DNS_DE_GARDE } from "../../../packages/bac/src/reseau";
+import { dossierTemporaire, FauxCli } from "../../../packages/bac/test/aides";
 
 const SCRIPT = new URL("../../../sandbox-agent/demarrage.sh", import.meta.url);
 

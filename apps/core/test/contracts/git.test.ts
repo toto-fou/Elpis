@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/git.test.ts — contrats des connecteurs git du compte (liste, analyse d'URL, création, mise à jour, suppression, test, dépôts) rejoués contre le core TS réel ; les appels sortants sont refusés par la garde SSRF (hôte en boucle locale). */
+/** apps/core/test/contracts/git.test.ts — contrats des connecteurs git du compte (liste, analyse d'URL, création, mise à jour, suppression, test, dépôts) rejoués contre le core TS réel ; les appels sortants sont refusés par la garde SSRF (hôte en boucle locale). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseConnecteursGit } from "../../src";
+import { CONTRATS_REST, schemaReponseConnecteursGit } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

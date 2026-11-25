@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/aides.ts — core TS réel (composition main, SQLite de test, vraie connexion) et vérification des réponses contre le registre des contrats. */
+/** apps/core/test/contracts/aides.ts — core TS réel (composition main, SQLite de test, vraie connexion) et vérification des réponses contre le registre des contrats. */
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,16 +16,16 @@ import { configurerCoffre } from "@elpis/securite";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { expect } from "vitest";
 
-import { remplacerBase } from "../../../../apps/core/src/base";
-import { composer } from "../../../../apps/core/src/composition";
-import type { Composition } from "../../../../apps/core/src/composition";
-import { installerCrochetJournal } from "../../../../apps/core/src/journal";
-import { invalidateSkillsScanCache } from "../../../../apps/core/src/skills/bibliotheque";
-import { installerRelaisModeles } from "../../../../apps/core/src/llm/cache-modeles";
-import { installerDiffusion } from "../../../../apps/core/src/llm/ports";
-import { appTest, journalMuet } from "../../../../apps/core/test/aides";
-import { contratDe, schemaErreurApi, schemaErreurBureau } from "../../src";
-import type { ContratRoute } from "../../src";
+import { remplacerBase } from "../../src/base";
+import { composer } from "../../src/composition";
+import type { Composition } from "../../src/composition";
+import { installerCrochetJournal } from "../../src/journal";
+import { invalidateSkillsScanCache } from "../../src/skills/bibliotheque";
+import { installerRelaisModeles } from "../../src/llm/cache-modeles";
+import { installerDiffusion } from "../../src/llm/ports";
+import { appTest, journalMuet } from "../aides";
+import { contratDe, schemaErreurApi, schemaErreurBureau } from "@elpis/contracts";
+import type { ContratRoute } from "@elpis/contracts";
 
 export interface CoreDeTest {
   readonly app: FastifyInstance;

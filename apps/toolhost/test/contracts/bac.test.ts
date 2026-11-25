@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/toolhost/bac.test.ts — contrats du cycle de vie du bac et des instantanés rejoués contre l'hôte d'outils réel (faux docker, faux agent) ; jeton d'aperçu servi par le core. */
+/** apps/toolhost/test/contracts/bac.test.ts — contrats du cycle de vie du bac et des instantanés rejoués contre l'hôte d'outils réel (faux docker, faux agent) ; jeton d'aperçu servi par le core. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -12,8 +12,8 @@ import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { oublierCachesMe } from "../../../../apps/toolhost/src/bac/routes-me";
-import { dossierTemporaire, SVC } from "../../../../apps/toolhost/test/aides";
+import { oublierCachesMe } from "../../src/bac/routes-me";
+import { dossierTemporaire, SVC } from "../aides";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";
 

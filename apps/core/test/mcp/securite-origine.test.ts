@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/test/securite-origine.test.ts — l'en-tête `Origin` se normalise sans retour arrière et une valeur démesurée est refusée d'emblée. */
-import "./environnement";
-
+/** apps/core/test/mcp/securite-origine.test.ts — l'en-tête `Origin` se normalise sans retour arrière et une valeur démesurée est refusée d'emblée. */
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { stripPy } from "@elpis/commun";
 
-import { familleNette } from "../../../apps/core/src/familles/pont-mcp";
-import { originAllowed } from "../src";
+import { familleNette } from "../../src/familles/pont-mcp";
+import { originAllowed } from "@elpis/mcp";
 
 const AUTORISEE = "https://app.example:8443";
 

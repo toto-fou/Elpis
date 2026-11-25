@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/llm.test.ts — contrats des connecteurs LLM du compte, du catalogue, de la santé et de la file, rejoués contre le core TS réel et de faux serveurs de modèles. */
+/** apps/core/test/contracts/llm.test.ts — contrats des connecteurs LLM du compte, du catalogue, de la santé et de la file, rejoués contre le core TS réel et de faux serveurs de modèles. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { configurerChiffrement } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { createConnector } from "../../../../apps/core/src/llm/connecteurs";
-import { FauxServeur } from "../../../../apps/core/test/llm/faux-serveur";
-import { CONTRATS_REST, schemaParametresEffectifs, schemaReponseFileLlm } from "../../src";
+import { createConnector } from "../../src/llm/connecteurs";
+import { FauxServeur } from "../llm/faux-serveur";
+import { CONTRATS_REST, schemaParametresEffectifs, schemaReponseFileLlm } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

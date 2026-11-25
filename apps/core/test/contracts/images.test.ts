@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/images.test.ts — contrats des images générées (état, galerie, suppression) et de la voix (état, transcription) rejoués contre le core TS réel ; sans moteur d'images ni de dictée, la transcription réussie est vérifiée sur des exemples. */
+/** apps/core/test/contracts/images.test.ts — contrats des images générées (état, galerie, suppression) et de la voix (état, transcription) rejoués contre le core TS réel ; sans moteur d'images ni de dictée, la transcription réussie est vérifiée sur des exemples. */
 import { writeFileSync } from "node:fs";
 
 import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseEtatImages, schemaReponseTranscription } from "../../src";
+import { CONTRATS_REST, schemaReponseEtatImages, schemaReponseTranscription } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

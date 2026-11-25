@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/registre.test.ts — registre des contrats REST : routes montées par main, résolution des chemins, réponses enregistrées des vecteurs du core. */
+/** apps/core/test/contracts/registre.test.ts — registre des contrats REST : routes montées par main, résolution des chemins, réponses enregistrées des vecteurs du core. */
 import { readFileSync } from "node:fs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, contratDe, schemasJson } from "../../src";
+import { CONTRATS_REST, contratDe, schemasJson } from "@elpis/contracts";
 import { cle, demarrerCore, verifierReponse } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -14,9 +14,7 @@ interface Reponse {
 }
 
 function vecteurs<T>(nom: string): T {
-  return JSON.parse(
-    readFileSync(new URL(`../../../../apps/core/test/vecteurs/${nom}.json`, import.meta.url), "utf-8"),
-  ) as T;
+  return JSON.parse(readFileSync(new URL(`../vecteurs/${nom}.json`, import.meta.url), "utf-8")) as T;
 }
 
 let core: CoreDeTest;

@@ -10,8 +10,8 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";
 import type { LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerCompte, demarrerCore } from "../../../packages/contracts/test/core/aides";
-import type { CoreDeTest } from "../../../packages/contracts/test/core/aides";
+import { creerCompte, demarrerCore } from "./contracts/aides";
+import type { CoreDeTest } from "./contracts/aides";
 import { lignesAuditRecentes } from "./aides";
 
 const compteurs = vi.hoisted(() => ({ refus: 0, verifications: 0 }));

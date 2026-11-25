@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-config.test.ts — contrats de la console (configuration d'instance, compression, vue d'ensemble, journaux) rejoués contre le core TS réel en process admin. */
+/** apps/core/test/contracts/admin-config.test.ts — contrats de la console (configuration d'instance, compression, vue d'ensemble, journaux) rejoués contre le core TS réel en process admin. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +7,7 @@ import {
   schemaConflitConfig,
   schemaReponseVueEnsemble,
   schemaRefusPossedeConfig,
-} from "../../src";
+} from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

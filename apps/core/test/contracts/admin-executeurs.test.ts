@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-executeurs.test.ts — contrats de la console pour les exécuteurs, les conteneurs et les hôtes d'outils rejoués contre le core TS réel en process admin (sans Docker : les chemins qui l'exigent sont vérifiés sur des exemples). */
+/** apps/core/test/contracts/admin-executeurs.test.ts — contrats de la console pour les exécuteurs, les conteneurs et les hôtes d'outils rejoués contre le core TS réel en process admin (sans Docker : les chemins qui l'exigent sont vérifiés sur des exemples). */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,12 +14,12 @@ import {
   schemaReponseExecuteurs,
   schemaReponseHotesOutils,
   schemaReponseSanteDocker,
-} from "../../src";
-import { oublierHotes } from "../../../../apps/core/src/relais/hotes";
-import { journalMuet } from "../../../../apps/core/test/aides";
-import { creerAppToolhost } from "../../../../apps/toolhost/src/app";
-import { routesConsole } from "../../../../apps/toolhost/src/bac/console";
-import { configParDefaut } from "../../../../apps/toolhost/src/config";
+} from "@elpis/contracts";
+import { oublierHotes } from "../../src/relais/hotes";
+import { journalMuet } from "../aides";
+import { creerAppToolhost } from "../../../toolhost/src/app";
+import { routesConsole } from "../../../toolhost/src/bac/console";
+import { configParDefaut } from "../../../toolhost/src/config";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

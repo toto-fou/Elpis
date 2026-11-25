@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/chats-runs.test.ts — contrats des conversations, des exécutions et du pilotage d'un tour rejoués contre le core TS réel. */
+/** apps/core/test/contracts/chats-runs.test.ts — contrats des conversations, des exécutions et du pilotage d'un tour rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaExportExecution, schemaReponseNouveauChat } from "../../src";
+import { CONTRATS_REST, schemaExportExecution, schemaReponseNouveauChat } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore, verifierReponse } from "./aides";
 import type { CoreDeTest } from "./aides";
 

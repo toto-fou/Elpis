@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/systeme.test.ts — flux SSE `/api/system-events` du core TS réel : chaque trame reçue décodée par le contrat. */
+/** apps/core/test/contracts/systeme.test.ts — flux SSE `/api/system-events` du core TS réel : chaque trame reçue décodée par le contrat. */
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { redemarrerApp } from "../../../../apps/core/src/admin/securite";
-import { RECYCLAGE } from "../../../../apps/core/src/evenements/branchement";
-import { logRecordToEvent } from "../../../../apps/core/src/evenements/journal-staff";
-import { AnalyseurSse } from "../../../../apps/core/src/evenements/sse";
-import { refreshModelCache } from "../../../../apps/core/src/llm/cache-modeles";
-import { pousserNotification } from "../../../../apps/core/src/notifications/envoi";
-import { journalMuet } from "../../../../apps/core/test/aides";
-import { decoderEvenementSysteme, schemaEvenementSysteme } from "../../src";
-import type { EvenementSysteme } from "../../src";
+import { redemarrerApp } from "../../src/admin/securite";
+import { RECYCLAGE } from "../../src/evenements/branchement";
+import { logRecordToEvent } from "../../src/evenements/journal-staff";
+import { AnalyseurSse } from "../../src/evenements/sse";
+import { refreshModelCache } from "../../src/llm/cache-modeles";
+import { pousserNotification } from "../../src/notifications/envoi";
+import { journalMuet } from "../aides";
+import { decoderEvenementSysteme, schemaEvenementSysteme } from "@elpis/contracts";
+import type { EvenementSysteme } from "@elpis/contracts";
 import { creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -124,9 +124,9 @@ describe("contrat du SSE système (core réel)", () => {
   });
 
   it("lignes du journal relayées au staff, vecteurs du core compris", () => {
-    const v = JSON.parse(
-      readFileSync(new URL("../../../../apps/core/test/vecteurs/evenements.json", import.meta.url), "utf-8"),
-    ) as { journal: { rec: Record<string, unknown>; attendu: unknown }[] };
+    const v = JSON.parse(readFileSync(new URL("../vecteurs/evenements.json", import.meta.url), "utf-8")) as {
+      journal: { rec: Record<string, unknown>; attendu: unknown }[];
+    };
     let n = 0;
     for (const { rec, attendu } of v.journal) {
       if (attendu === null) continue;

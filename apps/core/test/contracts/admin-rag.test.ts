@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-rag.test.ts — contrats REST de la console du RAG rejoués contre le core TS réel en processus admin (vraie garde : un compte ordinaire et un modérateur sont refusés) ; chaque route du domaine rag-admin est interrogée. */
+/** apps/core/test/contracts/admin-rag.test.ts — contrats REST de la console du RAG rejoués contre le core TS réel en processus admin (vraie garde : un compte ordinaire et un modérateur sont refusés) ; chaque route du domaine rag-admin est interrogée. */
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST } from "../../src";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

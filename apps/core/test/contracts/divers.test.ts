@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/divers.test.ts — contrats de l'extraction de texte et du webhook de routine rejoués contre le core TS réel. */
+/** apps/core/test/contracts/divers.test.ts — contrats de l'extraction de texte et du webhook de routine rejoués contre le core TS réel. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST } from "../../src";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore, verifierReponse } from "./aides";
 import type { CoreDeTest } from "./aides";
 

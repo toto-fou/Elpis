@@ -7,8 +7,8 @@ import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST } from "../../../packages/contracts/src";
-import { cle, creerCompte, demarrerCore } from "../../../packages/contracts/test/core/aides";
-import type { CoreDeTest } from "../../../packages/contracts/test/core/aides";
+import { cle, creerCompte, demarrerCore } from "./contracts/aides";
+import type { CoreDeTest } from "./contracts/aides";
 import { dossierCompte } from "../src/apparence/comptes-perso";
 import { deleteUserFull } from "../src/comptes/suppression";
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/core/admin-images.test.ts — contrats de la console pour le moteur d'images (test, modèles, clé scellée) rejoués contre le core TS réel et un faux service. */
+/** apps/core/test/contracts/admin-images.test.ts — contrats de la console pour le moteur d'images (test, modèles, clé scellée) rejoués contre le core TS réel et un faux service. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { configurerChiffrement } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { FauxServeur } from "../../../../apps/core/test/llm/faux-serveur";
-import { CONTRATS_REST } from "../../src";
+import { FauxServeur } from "../llm/faux-serveur";
+import { CONTRATS_REST } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 

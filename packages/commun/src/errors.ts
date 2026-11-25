@@ -26,7 +26,7 @@ export function redactMessage(text: string): string {
 
 /** Loggable description of an error (name, code, redacted message); never throws. */
 function describeError(e: unknown): string {
-  let text = "unprintable error";
+  let text: string;
   try {
     if (e instanceof Error) {
       const code = "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
@@ -61,7 +61,7 @@ export function bestEffort<T>(
 ): T | undefined | Promise<T | undefined> {
   const report = (e: unknown): undefined => {
     if (estErreurAnnulation(e)) throw e;
-    let isExpected = false;
+    let isExpected: boolean;
     try {
       isExpected = expected(e);
     } catch {

@@ -277,6 +277,9 @@ export function backoffDelay(attempt: number, options: { base?: number; cap?: nu
 
 export const RETRY_AFTER_CAP_S = 60.0;
 
+/** HTTP-dates are GMT (RFC 7231), asctime has no zone: without one, read the date as UTC, not local time. */
+const HAS_ZONE = /(?:GMT|UTC?|Z|[+-]\d{4})\s*$/i;
+
 /** Délai d'un `Retry-After` (secondes ou date HTTP) ou `retry-after-ms`, borné à `RETRY_AFTER_CAP_S` ; `null` sans en-tête lisible. */
 export function retryAfterSeconds(
   e: unknown,
@@ -296,7 +299,7 @@ export function retryAfterSeconds(
   try {
     secondes = floatPy(brut);
   } catch {
-    const quand = Date.parse(brut);
+    const quand = Date.parse(HAS_ZONE.test(brut) ? brut : `${brut} GMT`);
     if (Number.isNaN(quand)) return null;
     secondes = quand / 1000 - maintenant();
   }

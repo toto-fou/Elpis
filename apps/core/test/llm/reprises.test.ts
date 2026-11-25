@@ -147,11 +147,29 @@ describe("vecteurs Python", () => {
       m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": raw }), () => epoch);
     expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 10)).toBe(10);
     expect(delay("Sunday, 06-Nov-94 08:49:37 GMT", 784111777 - 7)).toBe(7);
-    expect(delay("Sun Nov  6 08:49:37 1994", Date.parse("Sun Nov  6 08:49:37 1994") / 1000 - 3)).toBe(3); // no zone: local time
+    expect(delay("Sun Nov  6 08:49:37 1994", 784111777 - 3)).toBe(3);
     expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 500)).toBe(60);
     expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 + 500)).toBe(0);
     expect(delay("not a date", 0)).toBeNull();
     expect(delay("", 0)).toBeNull();
+  });
+
+  it("zone-less HTTP-dates (asctime) are read as UTC whatever the host time zone", () => {
+    const previous = process.env["TZ"];
+    try {
+      for (const tz of ["Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
+        process.env["TZ"] = tz;
+        const raw = "Sun Nov  6 08:49:37 1994";
+        const delay = m.reprises.retryAfterSeconds(
+          erreurHttp(429, "", { "retry-after": raw }),
+          () => 784111777 - 5,
+        );
+        expect(delay, tz).toBe(5);
+      }
+    } finally {
+      if (previous === undefined) delete process.env["TZ"];
+      else process.env["TZ"] = previous;
+    }
   });
 
   it("backoff à gigue complète : plafond min(cap, base·2^tentative)", () => {

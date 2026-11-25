@@ -3,7 +3,8 @@
 import { brancherJournal, journalStderr } from "@elpis/commun";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { unicodeTwinWarning } from "../src/boite";
+import { brancherSurchargesErreurs, err, Heartbeat, unicodeTwinWarning } from "../src/boite";
+import type { ContexteAppel } from "../src/contexte";
 import { warnUnlessAbsent } from "../src/absence";
 import { decoderCurseur } from "../src/serveur";
 
@@ -52,5 +53,35 @@ describe("filesystem probes", () => {
 describe("cursor decoding", () => {
   it("an invalid cursor is still a protocol error", () => {
     expect(() => decoderCurseur("!!!!")).toThrow();
+  });
+});
+
+describe("tool envelopes keep their shape", () => {
+  it("a throwing error-text override is logged and the original text is kept", () => {
+    brancherSurchargesErreurs(() => {
+      throw new Error("override broken");
+    });
+    try {
+      expect(err("bad_input", "original text")).toMatchObject({
+        ok: false,
+        error: "bad_input",
+        message: "original text",
+      });
+      expect(warnings.some((w) => w.includes("override"))).toBe(true);
+    } finally {
+      brancherSurchargesErreurs(null);
+    }
+  });
+
+  it("a rejected heartbeat notification is logged and counted as sent", async () => {
+    const ctx = {
+      meta: null,
+      log: () => Promise.reject(new Error("stream closed")),
+    } as unknown as ContexteAppel;
+    const battement = new Heartbeat(ctx, { intervalS: 1 });
+    battement.tick();
+    await new Promise((ok) => setImmediate(ok));
+    expect(battement.ticks).toBe(1);
+    expect(warnings.some((w) => w.includes("heartbeat"))).toBe(true);
   });
 });

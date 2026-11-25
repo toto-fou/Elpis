@@ -2,7 +2,7 @@
 /** packages/db/src/base.ts — contrat commun des bases : exécution, transactions réentrantes par contexte async, points de sauvegarde. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, FlottantPy } from "@elpis/commun";
+import { ErreurPython, FlottantPy, warnThrottled } from "@elpis/commun";
 
 import type { Dialecte } from "./dialecte";
 import { ErreurProgrammation } from "./erreurs";
@@ -257,7 +257,10 @@ export abstract class BaseCommune implements Base {
       (await c.verrou.prendre(this.delaiMs, EN_COURS))();
     } catch (e) {
       c.actif = false;
-      await this.terminer(session, false).catch(() => undefined); // l'erreur d'origine prime sur celle du rollback
+      // l'erreur d'origine prime sur celle du rollback, qui reste tracée
+      await this.terminer(session, false).catch((r: unknown) =>
+        warnThrottled("db: rollback of a failed transaction", r),
+      );
       throw e;
     }
     c.actif = false;
@@ -305,8 +308,9 @@ export abstract class BaseCommune implements Base {
         try {
           await parent.session.executer(`ROLLBACK TO SAVEPOINT ${nom}`, [], "run");
           await parent.session.executer(`RELEASE SAVEPOINT ${nom}`, [], "run");
-        } catch {
+        } catch (r) {
           // l'erreur d'origine prime ; la transaction parente échouera à sa validation
+          warnThrottled("db: rollback to savepoint failed", r);
         }
         throw e;
       }
@@ -321,8 +325,8 @@ function lancerSuites(suites: readonly (() => void)[]): void {
   for (const suite of suites) {
     try {
       suite();
-    } catch {
-      /* déjà validée */
+    } catch (e) {
+      warnThrottled("db: after-commit callback failed (transaction already committed)", e);
     }
   }
 }

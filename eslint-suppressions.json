@@ -2424,56 +2424,6 @@
       "count": 1
     }
   },
-  "packages/db/src/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/db/src/coffre-llm-images.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/db/src/demarrage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/db/src/init.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/db/src/postgres.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/db/src/schema/model.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/db/test/contrat.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/db/test/postgres.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/db/test/rag.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/db/test/sqlite.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/rag/src/reseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2

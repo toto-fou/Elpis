@@ -3,7 +3,7 @@
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { bitsInterdits, groupeDonnees, modePartage } from "@elpis/commun";
+import { bestEffort, bitsInterdits, groupeDonnees, modePartage } from "@elpis/commun";
 
 import type { Base, Executeur, StatsPool } from "./base";
 import { ErreurBase } from "./erreurs";
@@ -333,5 +333,6 @@ export async function compacterApresMigrations(base: Base, tables: readonly stri
 
 /** `wal_checkpoint` : compacte le journal WAL (SQLite seulement), une fois au démarrage parmi les processus. */
 export async function walCheckpoint(base: Base): Promise<void> {
-  if (base.dialecte === "sqlite") await base.exec("PRAGMA wal_checkpoint(TRUNCATE)").catch(() => undefined);
+  if (base.dialecte === "sqlite")
+    await bestEffort("db: WAL checkpoint", async () => base.exec("PRAGMA wal_checkpoint(TRUNCATE)"));
 }

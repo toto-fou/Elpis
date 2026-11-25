@@ -187,7 +187,8 @@ export function ouvrirSceauImages(
   let d: unknown;
   try {
     d = JSON.parse(lue.clair);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return illisible;
   }
   if (d === null || typeof d !== "object" || Array.isArray(d)) return illisible;

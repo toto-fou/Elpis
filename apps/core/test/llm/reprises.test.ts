@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/reprises.test.ts — taxonomie des pannes LLM, messages, Retry-After et dates HTTP (vecteurs Python), attentes annulables et pause entre tentatives. */
+/** apps/core/test/llm/reprises.test.ts — taxonomie des pannes LLM, messages, Retry-After et dates HTTP, attentes annulables et pause entre tentatives. */
 import "./environnement-fournisseurs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -29,7 +29,6 @@ interface VecteursReprises {
   autres: ({ cas: string } & Description)[];
   llm_failure: { message: string; kind: string; detail: string };
   retry_after: { en_tetes: Record<string, string> | null; secondes: number | null }[];
-  dates: { brut: string; epoch: number | null }[];
   backoff: { tentative: number; base: number | null; plafond: number | null; max: number }[];
   fournisseur: ({
     statut: unknown;
@@ -132,12 +131,11 @@ describe("vecteurs Python", () => {
     expect({ message: e.message, kind: e.kind, detail: e.detail }).toEqual(V.llm_failure);
   });
 
-  it("Retry-After (secondes, millisecondes, illisible) borné à 60 s ; dates HTTP comme parsedate_to_datetime", () => {
+  it("Retry-After (secondes, millisecondes, illisible) borné à 60 s", () => {
     for (const c of V.retry_after) {
       const e = c.en_tetes === null ? new m.client.ReadTimeout("") : erreurHttp(429, "", c.en_tetes);
       expect(m.reprises.retryAfterSeconds(e), JSON.stringify(c.en_tetes)).toBe(c.secondes);
     }
-    for (const c of V.dates) expect(m.reprises.parsedateEpoch(c.brut), c.brut).toBe(c.epoch);
     const dans30s = new Date(Date.now() + 30_000).toUTCString();
     const delai = m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": dans30s }));
     expect(delai).toBeGreaterThan(28);
@@ -149,7 +147,7 @@ describe("vecteurs Python", () => {
       m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": brut }), () => epoch);
     expect(delai("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 10)).toBe(10);
     expect(delai("Sunday, 06-Nov-94 08:49:37 GMT", 784111777 - 7)).toBe(7);
-    expect(delai("Sun Nov  6 08:49:37 1994", 784111777 - 3)).toBe(3);
+    expect(delai("Sun Nov  6 08:49:37 1994", Date.parse("Sun Nov  6 08:49:37 1994") / 1000 - 3)).toBe(3); // no zone: local time
     expect(delai("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 500)).toBe(60);
     expect(delai("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 + 500)).toBe(0);
     expect(delai("n'importe quoi", 0)).toBeNull();

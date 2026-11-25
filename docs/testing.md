@@ -3,15 +3,15 @@
 The development test kit lives on the `devs/main` branch. `main` and the
 releases ship without it.
 
-| Path | Runner |
-|---|---|
-| `apps/*/test/`, `packages/*/test/` | Vitest, project `core` (Node) |
-| `frontend/test/` | Vitest, project `web` (happy-dom), `frontend/vitest.config.mts` |
-| `browser-service/test/` | `node --test` (TypeScript run by Node's type stripping) |
-| `tests/` | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
-| `tests/goldens/`, `migration-kit/` | stream goldens, route inventory and frozen-vector notes read by the tests |
-| `tests/perf/`, `tests/load/`, `tests/frontend/*-verify.mjs` | benchmarks and Playwright harnesses, run by hand |
-| `tests/frontend/clips/` | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips)) |
+| Path                                                        | Runner                                                                                                                  |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `apps/*/test/`, `packages/*/test/`                          | Vitest, project `core` (Node)                                                                                           |
+| `frontend/test/`                                            | Vitest, project `web` (happy-dom), `frontend/vitest.config.mts`                                                         |
+| `browser-service/test/`                                     | `node --test` (TypeScript run by Node's type stripping)                                                                 |
+| `tests/`                                                    | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
+| `tests/goldens/`, `migration-kit/`                          | stream goldens, route inventory and frozen-vector notes read by the tests                                               |
+| `tests/perf/`, `tests/load/`, `tests/frontend/*-verify.mjs` | benchmarks and Playwright harnesses, run by hand                                                                        |
+| `tests/frontend/clips/`                                     | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips))                              |
 
 `npm run typecheck` and `npm run lint` cover the test files too.
 `tests/frontend/app-fluidity-verify.mjs` measures every gesture of both pages against the real core (latency to the painted answer, long tasks, slow frames, layout shifts, profile of the slowest); its header lists the options.
@@ -50,14 +50,14 @@ head -c 32 /dev/urandom | base64 > "$ELPIS_VAULT_KEY_PATH"
 ## Vitest
 
 ```bash
-npx vitest run                                    # both projects
-npx vitest run --project core apps/core/test      # core
-npx vitest run --project core apps/toolhost/test  # tool host
-npx vitest run --project core packages            # shared packages
+npx vitest run                                    # all projects
+npx vitest run --project core                     # core only (apps/core)
+npx vitest run --project toolhost                 # tool host only
+npx vitest run --project commun --project db      # shared packages, one --project per package
 npx vitest run --project web                      # frontend
 ```
 
-`vitest.config.mts` declares the projects; `vitest.mise-en-place.mts` points
+`vitest.config.mts` declares one project per workspace folder (apps/_, packages/_; the project name is the folder name) plus `web`; `vitest.mise-en-place.mts` points
 the MCP directory, temporary files and journal of a run to a temporary
 folder; `vitest.garde-travail.mts` fails any test where host code touches a
 sandbox `/work`.

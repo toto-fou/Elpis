@@ -396,7 +396,13 @@ function lireChiffre(enc: unknown, scheme: unknown, lire: LecteurFernet, h: Heri
 }
 
 /** Paires d'un chiffré d'avant le coffre ; illisible ou mal formé : `null`. */
-function pairesChiffrees(enc: unknown, scheme: unknown, lire: LecteurFernet, h: Heritage): Paire[] | null {
+function pairesChiffrees(
+  enc: unknown,
+  scheme: unknown,
+  lire: LecteurFernet,
+  h: Heritage,
+  contexte: { nom: string; kind: string },
+): Paire[] | null {
   const t = lireChiffre(enc, scheme, lire, h);
   if (t === null) return null;
   if (!t) return [];
@@ -404,8 +410,11 @@ function pairesChiffrees(enc: unknown, scheme: unknown, lire: LecteurFernet, h: 
   try {
     data = parseJsonPy(t);
   } catch (e) {
-    if (e instanceof SyntaxError || e instanceof ErreurLecturePy) return null;
-    throw e;
+    if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
+    journalDe("MCP_SERVERS").warn(
+      `legacy encrypted ${contexte.kind} of server '${contexte.nom}' is not valid JSON: ${e.name}`,
+    );
+    return null;
   }
   return Array.isArray(data) ? pairesBrutes(data) : null;
 }
@@ -446,7 +455,10 @@ export function secretsHerites(src: Dict, lire: LecteurFernet = lireFernet): Her
   }
   const scheme = veritePy(src["extra_scheme"]) ? src["extra_scheme"] : "plain";
   for (const kind of ["headers", "env"] as const) {
-    const lues = pairesChiffrees(src[`${kind}_enc`], scheme, lire, h);
+    const lues = pairesChiffrees(src[`${kind}_enc`], scheme, lire, h, {
+      nom: typeof src["name"] === "string" ? src["name"] : "?",
+      kind,
+    });
     if (lues === null) h.illisibles.push(kind);
     h.valeur[kind] = lues !== null && lues.length > 0 ? lues : pairesEnClair(src[kind], kind);
   }

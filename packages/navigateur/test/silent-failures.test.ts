@@ -8,10 +8,17 @@ import { brancherJournal, journalStderr } from "@elpis/commun";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { origineExacte } from "../src/ax";
-import { corpsJson, refusSessionDAutrui } from "../src/client";
+import { corpsJson } from "../src/client";
 import { jetonDuBac } from "../src/mode";
-import { extractPwScreenshotUrl, extractPwVisionCapture } from "../src/session";
-import { warnNameOnly } from "../src/trace";
+import {
+  extractPwScreenshotUrl,
+  extractPwVisionCapture,
+  getPwSessionOwner,
+  registerPwSessionOwner,
+  trackPwSessionOwnership,
+  unregisterPwSessionOwner,
+} from "../src/session";
+import { traceStreamAbort, warnNameOnly } from "../src/trace";
 
 let tmp = "";
 let warnings: string[] = [];
@@ -69,9 +76,36 @@ describe("response and url parsing", () => {
   });
 });
 
-describe("session ownership", () => {
-  it("an unknown session is still refused when the owner lookup fails", async () => {
-    const refus = await refusSessionDAutrui("sid-unknown", "alice");
-    expect(refus).not.toBeNull();
+describe("session owner files", () => {
+  const SID = "FULLSESSIONID1234567890";
+
+  it("fs failures never carry the full session id", async () => {
+    process.env["PW_OWNERS_DIR"] = tmp;
+    mkdirSync(path.join(tmp, `${SID}.owner`));
+    expect(await getPwSessionOwner(SID)).toBeNull();
+    await registerPwSessionOwner(SID, "alice");
+    await unregisterPwSessionOwner(SID);
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings.join("\n")).not.toContain(SID);
+    delete process.env["PW_OWNERS_DIR"];
+  });
+
+  it("a pw_session result that is not JSON is traced and tracks nothing", async () => {
+    await trackPwSessionOwnership("pw_session", { action: "start" }, "{not json", "alice");
+    expect(warnings).toHaveLength(1);
+  });
+});
+
+describe("stream aborts", () => {
+  it("a client that went away is quiet; any other stream failure warns by class", () => {
+    traceStreamAbort("[test] abort-a", Object.assign(new Error("reset"), { code: "ECONNRESET" }));
+    traceStreamAbort(
+      "[test] abort-b",
+      Object.assign(new Error("closed"), { code: "ERR_STREAM_PREMATURE_CLOSE" }),
+    );
+    expect(warnings).toEqual([]);
+    traceStreamAbort("[test] abort-c", new Error("other secret=SECRET123"));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).not.toContain("SECRET123");
   });
 });

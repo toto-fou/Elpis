@@ -23,7 +23,7 @@ import path from "node:path";
 import { connect as connexionTls } from "node:tls";
 import { gzipSync } from "node:zlib";
 
-import { isErrno } from "@elpis/commun";
+import { brancherJournal, isErrno, journalStderr } from "@elpis/commun";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { chargerAutorite, Feuilles } from "../src/autorite";
@@ -349,6 +349,30 @@ describe("relais des secrets (socket unix réel)", () => {
     expect(r.statut).toBe(403);
     expect(r.corps).toContain("interdit.example is not allowed");
     expect((await tunnel("interdit.example:443")).ligne).toMatch(/^HTTP\/1\.1 403/u);
+  });
+
+  it("liaison dont la résolution échoue : requête relayée sans substitution, panne tracée sans son texte", async () => {
+    const avertis: string[] = [];
+    brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => avertis.push(a.join(" ")) }));
+    try {
+      const origine = `http://panne.test:${port(http)}`;
+      relais.lier(
+        liaison({
+          id: "p1",
+          origines: [origine],
+          substitut: SUB,
+          resoudre: () => Promise.reject(new Error("vault down password=SECRET123")),
+        }),
+      );
+      relais.armer("p1", 10_000);
+      const r = await viaRelais(`${origine}/session`, { methode: "POST", corps: `p=${SUB}` });
+      expect(r.statut).toBeGreaterThan(0);
+      expect(recus.at(-1)?.corps).not.toContain(SECRET);
+      expect(avertis.length).toBeGreaterThan(0);
+      expect(avertis.join("\n")).not.toContain("SECRET123");
+    } finally {
+      brancherJournal(null);
+    }
   });
 
   it("substitution : dans la fenêtre, vers l'origine du secret, corps de POST seulement ; réponse purgée ; refus comptés ailleurs", async () => {

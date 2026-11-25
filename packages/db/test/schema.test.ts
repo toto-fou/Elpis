@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/test/schema.test.ts — DDL rendered by the TS code per dialect and fresh-database objects, pinned by file snapshots. */
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -9,6 +10,7 @@ import {
   createTableSql,
   pgFtsDocument,
   TABLES,
+  type Table,
 } from "../src/schema";
 import { ouvrirBaseDeTest } from "../src/test";
 
@@ -16,6 +18,21 @@ describe("DDL snapshots", () => {
   it("table list: 51 tables, unique names", () => {
     expect(TABLES).toHaveLength(51);
     expect(new Set(TABLES.map((t) => t.name)).size).toBe(51);
+  });
+
+  it("every table exported by a domain file is in TABLES, exactly once", async () => {
+    const dir = new URL("../src/schema/", import.meta.url);
+    const files = readdirSync(dir).filter(
+      (f) => f.endsWith(".ts") && !["index.ts", "model.ts", "tables.ts"].includes(f),
+    );
+    const exported: Table[] = [];
+    for (const f of files) {
+      const mod = (await import(/* @vite-ignore */ new URL(f, dir).href)) as Record<string, Table>;
+      exported.push(...Object.values(mod));
+    }
+    expect(files.length).toBeGreaterThan(5);
+    expect(exported.map((t) => t.name).sort()).toEqual(TABLES.map((t) => t.name).sort());
+    expect(exported.every((t) => TABLES.includes(t))).toBe(true);
   });
 
   it.each(["sqlite", "postgres"] as const)("%s", async (d) => {

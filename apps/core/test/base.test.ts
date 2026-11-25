@@ -6,9 +6,16 @@ import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { invalidateConfigCache, retiredBackendMessage, surchargerConfig } from "@elpis/config";
-import { ErreurOperation } from "@elpis/db";
+import { ErreurOperation, MIGRATIONS_TS } from "@elpis/db";
 
-import { base, creerGardeGeneration, demarrerBase, reglagesBase, remplacerBase } from "../src/base";
+import {
+  base,
+  creerGardeGeneration,
+  demarrerBase,
+  MIGRATIONS_DU_CORE,
+  reglagesBase,
+  remplacerBase,
+} from "../src/base";
 
 const dossier = mkdtempSync(join(tmpdir(), "elpis-base-"));
 const restaurations: (() => void)[] = [];
@@ -107,5 +114,11 @@ describe("initialisation au démarrage", () => {
     remplacerBase(undefined);
     const second = await demarrerBase("admin");
     expect(second.neuve).toBe(false);
+  });
+});
+
+describe("migration registry", () => {
+  it("MIGRATIONS_DU_CORE implements every name of MIGRATIONS_TS, exactly once", () => {
+    expect(MIGRATIONS_DU_CORE.map((m) => m.name).sort()).toEqual([...MIGRATIONS_TS].sort());
   });
 });

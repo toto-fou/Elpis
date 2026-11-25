@@ -3,10 +3,10 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
 
-import BoutonAssistant from "../communs/BoutonAssistant.vue";
-import TransitionMenu from "../communs/TransitionMenu.vue";
-import { domaineReglages } from "../../features/reglages/domaine";
-import { sectionCourante } from "../../features/reglages/sections";
+import BoutonAssistant from "../common/BoutonAssistant.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
+import { domaineReglages } from "../../features/settings/domaine";
+import { sectionCourante } from "../../features/settings/sections";
 import { PORTEES_DE_PARTIE, partieDePortee } from "../../features/skills/arbre";
 import type { PartieSkills } from "../../features/skills/arbre";
 import { domaineSkills } from "../../features/skills/domaine";

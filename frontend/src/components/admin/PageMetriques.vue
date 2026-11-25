@@ -4,7 +4,7 @@
 import { domaineAdmin } from "../../features/admin/domaine";
 import ChoixPeriode from "./ChoixPeriode.vue";
 import EtatActualisation from "./EtatActualisation.vue";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const adm = domaineAdmin();
 </script>

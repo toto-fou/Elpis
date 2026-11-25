@@ -5,7 +5,7 @@ import { computed } from "vue";
 
 import MenuActions from "./MenuActions.vue";
 import { domaineEditeur } from "../../features/editor/domaine";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = domaineEditeur();
 const duSkin = computed(() => ed.interfaceEditeur === "skin");

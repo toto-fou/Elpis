@@ -12,7 +12,7 @@ import {
   EVT_SKIN_CORRECTION,
   EVT_SKINS_PERSO,
   fermerApercuSkin,
-} from "../../../src/features/reglages/skins-perso";
+} from "../../../src/features/settings/skins-perso";
 import { json } from "../../aides";
 
 const BLOC = '{"id":"mon-style","label":"Mon style","tokens":{"light":{"--accent":"#123456"}}}';

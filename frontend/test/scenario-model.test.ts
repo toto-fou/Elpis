@@ -3,8 +3,8 @@
 import { strict as assert } from "node:assert";
 import { it } from "vitest";
 
-import * as M from "../src/modeles/scenario-model";
-import type { ElementUi } from "../src/modeles/scenario-model";
+import * as M from "../src/models/scenario-model";
+import type { ElementUi } from "../src/models/scenario-model";
 
 const ELS: ElementUi[] = [
   {

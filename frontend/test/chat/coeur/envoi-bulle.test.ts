@@ -12,7 +12,7 @@ import { bulleAssistant } from "../../../src/features/chat/coeur/generation";
 import type { CtxChat, MessageChat, RefsRacineChat } from "../../../src/features/chat/coeur/types";
 import type { ContexteMessage, MessageAffiche } from "../../../src/features/chat/message/types";
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
-import { CLE_PREFERENCES_CHAT, DEROULES } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT, DEROULES } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 
 type Ev = Record<string, unknown>;

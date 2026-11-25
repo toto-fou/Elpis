@@ -7,7 +7,7 @@ import { domaineStudio } from "../../features/studio/domaine";
 import CadreSurvolStudio from "./CadreSurvolStudio.vue";
 import InspecteurStudio from "./InspecteurStudio.vue";
 import MenuContexteStudio from "./MenuContexteStudio.vue";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const sd = domaineStudio();
 const avance = computed(() => sd.studioExpert);

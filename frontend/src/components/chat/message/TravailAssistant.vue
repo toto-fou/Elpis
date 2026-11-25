@@ -4,9 +4,9 @@
 import { computed } from "vue";
 
 import { CLE_FIL, domaine } from "../../../features/chat/page/domaines";
-import { preferencesChat } from "../../../features/reglages/affichage-chat";
+import { preferencesChat } from "../../../features/settings/affichage-chat";
 
-import LibelleVivant from "../../communs/LibelleVivant.vue";
+import LibelleVivant from "../../common/LibelleVivant.vue";
 import ContenuMarkdown from "../ContenuMarkdown.vue";
 import NarrationVivante from "../NarrationVivante.vue";
 import GroupeOutils from "../outils/GroupeOutils.vue";

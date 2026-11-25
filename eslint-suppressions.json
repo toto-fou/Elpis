@@ -1599,22 +1599,22 @@
       "count": 1
     }
   },
-  "frontend/src/app/racine/chrome.ts": {
+  "frontend/src/app/root/chrome.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/app/racine/notifications.ts": {
+  "frontend/src/app/root/notifications.ts": {
     "elpis/no-silent-failure": {
       "count": 8
     }
   },
-  "frontend/src/app/racine/racine.ts": {
+  "frontend/src/app/root/racine.ts": {
     "elpis/no-silent-failure": {
       "count": 8
     }
   },
-  "frontend/src/app/racine/session-onglet.ts": {
+  "frontend/src/app/root/session-onglet.ts": {
     "elpis/no-silent-failure": {
       "count": 8
     }
@@ -1959,7 +1959,7 @@
       "count": 1
     }
   },
-  "frontend/src/features/communs/volet.ts": {
+  "frontend/src/features/common/volet.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -2109,7 +2109,7 @@
       "count": 4
     }
   },
-  "frontend/src/features/mascotte/accueil.ts": {
+  "frontend/src/features/mascot/accueil.ts": {
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 2
     }
@@ -2129,77 +2129,77 @@
       "count": 1
     }
   },
-  "frontend/src/features/reglages/affichage-chat.ts": {
+  "frontend/src/features/settings/affichage-chat.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/reglages/agents.ts": {
+  "frontend/src/features/settings/agents.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/reglages/aide-rendu.ts": {
+  "frontend/src/features/settings/aide-rendu.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/reglages/apparence.ts": {
+  "frontend/src/features/settings/apparence.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/features/reglages/archives.ts": {
+  "frontend/src/features/settings/archives.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "frontend/src/features/reglages/connexions.ts": {
+  "frontend/src/features/settings/connexions.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/reglages/echantillonnage.ts": {
+  "frontend/src/features/settings/echantillonnage.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/features/reglages/habillage.ts": {
+  "frontend/src/features/settings/habillage.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "frontend/src/features/reglages/mcp.ts": {
+  "frontend/src/features/settings/mcp.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "frontend/src/features/reglages/memoire.ts": {
+  "frontend/src/features/settings/memoire.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/reglages/modale.ts": {
+  "frontend/src/features/settings/modale.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "frontend/src/features/reglages/persistance.ts": {
+  "frontend/src/features/settings/persistance.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "frontend/src/features/reglages/preferences.ts": {
+  "frontend/src/features/settings/preferences.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "frontend/src/features/reglages/prompts.ts": {
+  "frontend/src/features/settings/prompts.ts": {
     "elpis/no-silent-failure": {
       "count": 12
     }
   },
-  "frontend/src/features/reglages/skins-perso.ts": {
+  "frontend/src/features/settings/skins-perso.ts": {
     "elpis/no-silent-failure": {
       "count": 6
     }
@@ -2269,7 +2269,7 @@
       "count": 3
     }
   },
-  "frontend/src/modeles/scenario-model.ts": {
+  "frontend/src/models/scenario-model.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -2329,7 +2329,7 @@
       "count": 1
     }
   },
-  "frontend/test/reglages/habillage.test.ts": {
+  "frontend/test/settings/habillage.test.ts": {
     "no-restricted-imports": {
       "count": 1
     }

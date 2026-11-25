@@ -10,7 +10,7 @@ import {
   ONGLETS_FICHE,
   rangeeDuFormulaire,
 } from "../../src/features/agents/page";
-import type { RangeeAgent } from "../../src/features/reglages/agents";
+import type { RangeeAgent } from "../../src/features/settings/agents";
 
 const etats = (b: ReturnType<typeof bandeCapacites>): string[] => b.cases.map((c) => `${c.cle}:${c.etat}`);
 

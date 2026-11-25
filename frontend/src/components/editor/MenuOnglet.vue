@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/editor/MenuOnglet.vue — menu contextuel d'un onglet de l'éditeur (clic droit, Maj+F10) : chaque entrée émet son action, le parent ferme le menu comme avant. -->
 <script setup lang="ts">
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const props = defineProps<{
   ouvert: boolean;

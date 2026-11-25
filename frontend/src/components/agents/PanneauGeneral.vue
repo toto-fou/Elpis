@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { useId } from "vue";
 
-import { domaineReglages } from "../../features/reglages/domaine";
+import { domaineReglages } from "../../features/settings/domaine";
 
 const rg = domaineReglages();
 const uid = useId();

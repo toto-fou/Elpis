@@ -2,7 +2,7 @@
 <!-- frontend/src/components/editor/BarreExplorateur.vue — actions de l'explorateur : nouveau fichier ou dossier, import, fichiers cachés, localiser, tout replier, actualiser. -->
 <script setup lang="ts">
 import { domaineEditeur } from "../../features/editor/domaine";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = domaineEditeur();
 </script>

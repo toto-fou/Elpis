@@ -11,7 +11,7 @@ import { creerCarteFichiers } from "../../../src/features/chat/message/fichiers-
 import type { ContexteListe, MessageAffiche } from "../../../src/features/chat/message/types";
 import { CLE_FIL, CLE_LISTE } from "../../../src/features/chat/page/domaines";
 import { creerPorteur, synchroniserPorteur } from "../../../src/features/chat/rendu/porteur-flux";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 
 let app: App | null = null;

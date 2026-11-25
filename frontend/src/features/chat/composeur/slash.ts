@@ -3,7 +3,7 @@
 import type * as Vue from "vue";
 import type { ComputedRef, Ref } from "vue";
 
-import { ANCIENS_ONGLETS } from "../../reglages/rail.ts";
+import { ANCIENS_ONGLETS } from "../../settings/rail.ts";
 import type { JobsSlash } from "../jobs/jobs.ts";
 import { listeServeur } from "./liste-serveur.ts";
 import type { ResultatCommande, TemplatesChat } from "./templates.ts";

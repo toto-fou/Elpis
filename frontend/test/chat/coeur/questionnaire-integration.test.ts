@@ -3,8 +3,8 @@
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerClavier } from "../../../src/app/racine/clavier";
-import type { EtatClavier } from "../../../src/app/racine/clavier";
+import { creerClavier } from "../../../src/app/root/clavier";
+import type { EtatClavier } from "../../../src/app/root/clavier";
 import { GestionnaireSession } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/coeur/chat";
 import type { ModulesChat } from "../../../src/features/chat/coeur/chat";

@@ -2,7 +2,7 @@
 <!-- frontend/src/components/editor/MenuCode.vue — menu contextuel du code : complétion et actions IA, édition, navigation, chat. -->
 <script setup lang="ts">
 import { domaineEditeur } from "../../features/editor/domaine";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = domaineEditeur();
 const ACTIONS_IA = [

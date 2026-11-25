@@ -5,7 +5,7 @@ import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CLE_FIL, CLE_LISTE } from "../../../src/features/chat/page/domaines";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 import ListeMessages from "../../../src/components/chat/liste/ListeMessages.vue";
 import MessageChat from "../../../src/components/chat/message/MessageChat.vue";

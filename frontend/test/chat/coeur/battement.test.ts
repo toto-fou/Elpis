@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import ContenuMarkdown from "../../../src/components/chat/ContenuMarkdown.vue";
 import TexteFlux from "../../../src/components/chat/TexteFlux.vue";
-import { creerDefilementChat } from "../../../src/app/racine/defilement";
+import { creerDefilementChat } from "../../../src/app/root/defilement";
 import { GestionnaireSession } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/coeur/chat";
 import type { ModulesChat } from "../../../src/features/chat/coeur/chat";

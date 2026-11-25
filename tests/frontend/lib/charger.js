@@ -90,7 +90,7 @@ function globalsPortes(mode, surcharges) {
         setupChatSearch: require('../../../frontend/src/features/chat/historique/recherche.ts').creerRechercheChat,
         setupChatHistory: (vue, refs, ctx, deps) => require('../../../frontend/src/features/chat/historique/historique.ts').creerHistoriqueChat(vue, refs, ctx, deps, null),
         setupChatVoice: (vue, refs, ctx) => require('../../../frontend/src/features/voix/voix.ts').creerVoix(refs, ctx),
-        setupChatSampling: (vue, refs, ctx) => require('../../../frontend/src/features/reglages/echantillonnage.ts').setupEchantillonnage(vue, refs, Object.assign({ stockage: surcharges && surcharges.localStorage }, ctx)),
+        setupChatSampling: (vue, refs, ctx) => require('../../../frontend/src/features/settings/echantillonnage.ts').setupEchantillonnage(vue, refs, Object.assign({ stockage: surcharges && surcharges.localStorage }, ctx)),
         setupChatImage: (vue, refs, ctx) => require('../../../frontend/src/features/images/images.ts').creerImages(apiImagesInerte(), refs, ctx),
         ElpisEnrichissement: g.apiEnrichissement(),
     });

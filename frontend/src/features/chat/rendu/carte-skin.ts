@@ -13,8 +13,8 @@ import {
   ouvrirApercuSkin,
   pastillesSkin,
   verifierSkin,
-} from "../../reglages/skins-perso.ts";
-import type { ResultatVerification } from "../../reglages/skins-perso.ts";
+} from "../../settings/skins-perso.ts";
+import type { ResultatVerification } from "../../settings/skins-perso.ts";
 
 const CACHE_MAX = 50;
 // Une vérification par contenu de bloc : les re-rendus du chat ne rappellent pas le serveur.

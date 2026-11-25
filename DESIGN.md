@@ -3,7 +3,7 @@
 Elpis's visual system: tokens, themes, typography, components and rules.
 The intentions (audience, tone, principles) are in [PRODUCT.md](PRODUCT.md); this
 document describes how the interface applies them, based on the code
-(`frontend/css/style.css`, `frontend/css/skins/`, `frontend/src/features/reglages/apparence.ts`).
+(`frontend/css/style.css`, `frontend/css/skins/`, `frontend/src/features/settings/apparence.ts`).
 
 ## At a glance
 
@@ -48,7 +48,7 @@ grays on a light surface (≥ 4.5:1). On the dark rail, use
 
 ## Themes and dark mode
 
-Three classes on `<body>`, set by `frontend/src/features/reglages/habillage.ts`:
+Three classes on `<body>`, set by `frontend/src/features/settings/habillage.ts`:
 
 | Class | Role |
 |---|---|

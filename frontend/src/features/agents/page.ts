@@ -3,8 +3,8 @@
 import { capacitesAgent } from "@elpis/contracts";
 import type { CleCapaciteAgent } from "@elpis/contracts";
 
-import { categoriesEffectives, typeReglable } from "../reglages/agents";
-import type { FormulaireAgent, RangeeAgent } from "../reglages/agents";
+import { categoriesEffectives, typeReglable } from "../settings/agents";
+import type { FormulaireAgent, RangeeAgent } from "../settings/agents";
 
 /** Case de la bande : `oui` accordée, `non` absente, `verrou` retirée par la lecture seule (remplace Modifier). */
 export type EtatCase = "oui" | "non" | "verrou";

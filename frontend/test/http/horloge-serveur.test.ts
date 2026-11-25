@@ -3,7 +3,7 @@
 import type { ResumeJob } from "@elpis/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { notifTimeAgo } from "../../src/app/racine/notifications";
+import { notifTimeAgo } from "../../src/app/root/notifications";
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { dureeJob } from "../../src/features/chat/jobs/format";
 import { ClientHttp } from "../../src/platform/http/client";

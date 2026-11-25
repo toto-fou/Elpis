@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, defineComponent, h, nextTick, reactive } from "vue";
 import type { App, Component } from "vue";
 
-import OngletSecrets from "../../src/components/reglages/onglets/OngletSecrets.vue";
+import OngletSecrets from "../../src/components/settings/onglets/OngletSecrets.vue";
 import TableSecrets from "../../src/components/secrets/TableSecrets.vue";
-import { CLE_REGLAGES } from "../../src/features/reglages/domaine";
-import type { DomaineReglages } from "../../src/features/reglages/domaine";
+import { CLE_REGLAGES } from "../../src/features/settings/domaine";
+import type { DomaineReglages } from "../../src/features/settings/domaine";
 import { creerGestionSecrets, fournirSecrets } from "../../src/features/secrets/gestion";
 import type { PorteeCoffre } from "../../src/features/secrets/api";
 import { fauxServeur, json, secret } from "./aides";

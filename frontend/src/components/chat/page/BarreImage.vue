@@ -2,7 +2,7 @@
 <!-- frontend/src/components/chat/page/BarreImage.vue — barre du mode Images : format, taille, nombre, enrichir, graine, bibliothèque, options avancées. -->
 <script setup lang="ts">
 import { CLE_IMAGE, domaine } from "../../../features/chat/page/domaines";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const img = domaine(CLE_IMAGE);
 

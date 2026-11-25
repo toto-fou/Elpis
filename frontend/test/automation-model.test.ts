@@ -4,9 +4,9 @@ import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { it } from "vitest";
 
-import * as M from "../src/modeles/automation-model";
-import * as S from "../src/modeles/scenario-model";
-import type { Ancre, ArgsAction, Attente } from "../src/modeles/scenario-model";
+import * as M from "../src/models/automation-model";
+import * as S from "../src/models/scenario-model";
+import type { Ancre, ArgsAction, Attente } from "../src/models/scenario-model";
 
 const NOW = new Date(2026, 8, 12, 14, 3);
 const lines = (script: M.ScriptAuto) => M.automationToPython(script, NOW).split("\n");

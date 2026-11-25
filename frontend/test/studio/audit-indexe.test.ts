@@ -2,8 +2,8 @@
 /** frontend/test/studio/audit-indexe.test.ts — audit d'accessibilité, chemins, voisins et ancres lus dans l'index : sorties identiques aux parcours linéaires sur des arbres tirés au hasard. */
 import { describe, expect, it } from "vitest";
 
-import * as M from "../../src/modeles/scenario-model";
-import type { ElementUi } from "../../src/modeles/scenario-model";
+import * as M from "../../src/models/scenario-model";
+import type { ElementUi } from "../../src/models/scenario-model";
 import * as R from "./scenario-reference";
 
 const ROLES = ["window", "pane", "group", "button", "Button", "text", "edit", "link", "list", "listitem"];

@@ -13,7 +13,7 @@ import { CLE_MODALES } from "../../../src/features/chat/modales/domaine";
 import type { DomaineModalesChat } from "../../../src/features/chat/modales/domaine";
 import type { EtapeOutil } from "../../../src/features/chat/outils/types";
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 
 let app: App | null = null;

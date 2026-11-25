@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/routines/PageRoutines.vue — page des routines : en-tête (retour, actions), liste, vue lecture ou formulaire. -->
 <script setup lang="ts">
-import BoutonAssistant from "../communs/BoutonAssistant.vue";
+import BoutonAssistant from "../common/BoutonAssistant.vue";
 import FormulaireRoutine from "./FormulaireRoutine.vue";
 import ListeRoutines from "./ListeRoutines.vue";
 import VueRoutine from "./VueRoutine.vue";

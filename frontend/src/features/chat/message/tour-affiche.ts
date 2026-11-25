@@ -4,7 +4,7 @@ import { computed, inject, onUnmounted, ref, watch } from "vue";
 
 import type { ResumeJob } from "@elpis/contracts";
 
-import { preferencesChat } from "../../reglages/affichage-chat.ts";
+import { preferencesChat } from "../../settings/affichage-chat.ts";
 import { CLE_MODALES } from "../modales/domaine.ts";
 import { avecJobFond } from "../outils/agents.ts";
 import { fmtCompression, fmtDuree } from "../outils/format.ts";

@@ -3,7 +3,7 @@
 //  tests/frontend/test_sampling.js
 //  Lancer : node tests/frontend/test_sampling.js
 //
-//  Cible : frontend/src/features/reglages/echantillonnage.ts — le panneau « Paramètres
+//  Cible : frontend/src/features/settings/echantillonnage.ts — le panneau « Paramètres
 //  avancés », c'est-à-dire ce qui finit DANS LE PAYLOAD D'INFÉRENCE.
 //
 //  POURQUOI CE TEST

@@ -13,7 +13,7 @@ const { bouchon } = vi.hoisted(() => ({
     return { default: defineComponent({ name: nom, render: () => h("div", { "data-bouchon": nom }) }) };
   },
 }));
-vi.mock("../../../src/components/mascotte/MascottePerchee.vue", () => bouchon("MascottePerchee"));
+vi.mock("../../../src/components/mascot/MascottePerchee.vue", () => bouchon("MascottePerchee"));
 vi.mock("../../../src/components/voix/BoutonMicro.vue", () => bouchon("BoutonMicro"));
 vi.mock("../../../src/components/chat/composeur/MenuMention.vue", () => bouchon("MenuMention"));
 vi.mock("../../../src/components/chat/composeur/PiecesJointes.vue", () => bouchon("PiecesJointes"));

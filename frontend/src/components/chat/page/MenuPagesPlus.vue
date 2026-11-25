@@ -13,7 +13,7 @@ import {
   placerPlus,
 } from "../../../features/chat/page/menu-pages-plus";
 import type { PagePlus } from "../../../features/chat/page/menu-pages-plus";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const props = defineProps<{ compact: boolean }>();
 const b = domaine(CLE_BARRE);

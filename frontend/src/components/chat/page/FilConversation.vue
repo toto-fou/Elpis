@@ -5,7 +5,7 @@ import { useTemplateRef } from "vue";
 
 import { CLE_CONVERSATION, domaine } from "../../../features/chat/page/domaines";
 import { publierElement } from "../../../features/chat/page/element";
-import { accompagnerVolets } from "../../../features/communs/volet";
+import { accompagnerVolets } from "../../../features/common/volet";
 import ListeMessages from "../liste/ListeMessages.vue";
 import AccueilChat from "./AccueilChat.vue";
 import RechercheMessages from "./RechercheMessages.vue";

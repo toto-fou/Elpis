@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import ElementArbre from "./ElementArbre.vue";
 import { domaineEditeur } from "../../features/editor/domaine";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = domaineEditeur();
 </script>

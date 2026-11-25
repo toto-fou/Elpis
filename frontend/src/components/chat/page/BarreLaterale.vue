@@ -3,8 +3,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { LOGO_ELPIS } from "../../../features/communs/logo";
-import { useVolet } from "../../../features/communs/volet";
+import { LOGO_ELPIS } from "../../../features/common/logo";
+import { useVolet } from "../../../features/common/volet";
 import { CLE_BARRE, domaine } from "../../../features/chat/page/domaines";
 import { vFondu } from "../../../features/chat/page/fondu-defilement";
 import { appuiLigne, oublierPrecharge } from "../../../features/chat/historique/ouverture";

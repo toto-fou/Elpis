@@ -6,8 +6,8 @@ import {
   parsePathSeg,
   realName,
   volatileId,
-} from "../../src/modeles/scenario-model";
-import type { Ancre, Audit, AuditLigne, ElementUi, SegmentChemin } from "../../src/modeles/scenario-model";
+} from "../../src/models/scenario-model";
+import type { Ancre, Audit, AuditLigne, ElementUi, SegmentChemin } from "../../src/models/scenario-model";
 
 type Elements = readonly (ElementUi | null | undefined)[] | null | undefined;
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import JaugeContexte from "../../../src/components/chat/page/JaugeContexte.vue";
 import { SEUIL_CONTEXTE } from "../../../src/features/chat/page/puces";
-import type { AffichageContexte } from "../../../src/features/reglages/affichage-chat";
+import type { AffichageContexte } from "../../../src/features/settings/affichage-chat";
 
 let app: App | null = null;
 afterEach(() => {

@@ -12,8 +12,8 @@ import {
   tacheSuivante,
   titreVise,
   trouverSection,
-} from "../../../features/reglages/aide-rendu";
-import type { SectionAide, SectionMontee } from "../../../features/reglages/aide-rendu";
+} from "../../../features/settings/aide-rendu";
+import type { SectionAide, SectionMontee } from "../../../features/settings/aide-rendu";
 
 const m = domaineModales();
 const defilement = ref<HTMLElement | null>(null);

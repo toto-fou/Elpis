@@ -16,7 +16,7 @@ import {
 } from "../../../features/chat/jobs/format";
 import type { IssueJob } from "../../../features/chat/jobs/format";
 import type { PorteeJobs } from "../../../features/chat/jobs/jobs";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const props = defineProps<{
   jobs: readonly ResumeJob[];

@@ -10,8 +10,8 @@ import type { ContexteMessage, MessageAffiche } from "../../../src/features/chat
 import type { EtapeOutil } from "../../../src/features/chat/outils/types";
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
 import { configurerEnrichissement } from "../../../src/features/chat/rendu/enrichissement";
-import { CLE_PREFERENCES_CHAT, DEROULES } from "../../../src/features/reglages/affichage-chat";
-import type { Deroule, PreferencesChat } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT, DEROULES } from "../../../src/features/settings/affichage-chat";
+import type { Deroule, PreferencesChat } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 
 let app: App | null = null;

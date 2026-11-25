@@ -5,8 +5,8 @@ import { computed } from "vue";
 
 import { CLE_MODELES, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
 import { compteTaches, puceContexte } from "../../../features/chat/page/puces";
-import { preferencesChat } from "../../../features/reglages/affichage-chat";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import { preferencesChat } from "../../../features/settings/affichage-chat";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 import BarreImage from "./BarreImage.vue";
 import ContexteJetons from "./ContexteJetons.vue";
 import JaugeContexte from "./JaugeContexte.vue";

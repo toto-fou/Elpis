@@ -11,7 +11,7 @@ import {
   mentionIconClass,
 } from "../../../features/chat/composeur/composeur";
 import type { FichierMention } from "../../../features/chat/composeur/composeur";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const props = defineProps<{
   ouvert: boolean;

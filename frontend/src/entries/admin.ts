@@ -10,7 +10,7 @@ import { createApp } from "vue";
 import carteVendor from "virtual:elpis-vendor";
 
 import { installerPageConsole } from "../app/page";
-import AppConsole from "../components/racine/AppConsole.vue";
+import AppConsole from "../components/root/AppConsole.vue";
 import { definirUrlWorklet } from "../features/voix/micro";
 import urlWorklet from "../features/voix/worklet?worker&url";
 import { definirCarteVendor } from "../platform/vendor";

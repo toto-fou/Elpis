@@ -5,7 +5,7 @@ import { onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 
 import { deplacerOnglet, partiesLibelle } from "../../features/editor/onglets";
 import type { MetaFichier, OngletEditeur } from "../../features/editor/onglets";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const props = defineProps<{
   visible: boolean;

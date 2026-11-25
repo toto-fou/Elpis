@@ -28,7 +28,7 @@ import type {
   CtxEchantillonnage,
   RefsEchantillonnage,
   SurfaceEchantillonnage,
-} from "../../reglages/echantillonnage";
+} from "../../settings/echantillonnage";
 import type { CtxVoix, RefsVoix, SurfaceVoix } from "../../voix/voix";
 import type { DepsHistorique, RefsHistorique } from "../historique/historique";
 import { creerRechercheChat } from "../historique/recherche";

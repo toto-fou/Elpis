@@ -12,7 +12,7 @@ import type { Ref } from "vue";
 
 import type { ClientHttp } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/resultat";
-import { avecFeuilles } from "../reglages/habillage";
+import { avecFeuilles } from "../settings/habillage";
 
 export interface JetonSkin {
   k: string;

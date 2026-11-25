@@ -8,10 +8,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import PageAgents from "../../src/components/agents/PageAgents.vue";
 import { GestionnaireSession } from "../../src/features/auth/session";
-import { CLE_REGLAGES } from "../../src/features/reglages/domaine";
-import type { DomaineReglages } from "../../src/features/reglages/domaine";
-import { setupReglages } from "../../src/features/reglages/reglages";
-import type { AgentPerso, CtxReglages, RefsReglages, ReglagesApp } from "../../src/features/reglages/types";
+import { CLE_REGLAGES } from "../../src/features/settings/domaine";
+import type { DomaineReglages } from "../../src/features/settings/domaine";
+import { setupReglages } from "../../src/features/settings/reglages";
+import type { AgentPerso, CtxReglages, RefsReglages, ReglagesApp } from "../../src/features/settings/types";
 import { ClientHttp } from "../../src/platform/http/client";
 import { json } from "../aides";
 
@@ -463,7 +463,7 @@ describe("Paramètres : l'ancien onglet Agents", () => {
     await R.openSettingsTab("agents");
     expect(pagesOuvertes).toEqual([1]);
     expect(R.showSettingsModal.value).toBe(false);
-    const { GROUPES_RAIL } = await import("../../src/features/reglages/rail");
+    const { GROUPES_RAIL } = await import("../../src/features/settings/rail");
     expect(GROUPES_RAIL.flatMap((g) => g.entrees).some((e) => e.id === "agents")).toBe(false);
   });
 

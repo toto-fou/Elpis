@@ -15,7 +15,7 @@ import {
   usages,
 } from "../../features/secrets/presentation";
 import PanneauSecret from "./PanneauSecret.vue";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const g = domaineSecrets();
 const racine = ref<HTMLElement | null>(null);

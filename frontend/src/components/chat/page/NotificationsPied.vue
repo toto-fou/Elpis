@@ -2,7 +2,7 @@
 <!-- frontend/src/components/chat/page/NotificationsPied.vue — cloche du pied du volet et son panneau : notifications groupées par date, lu et non lu, suppression, pagination. -->
 <script setup lang="ts">
 import { CLE_BARRE, domaine } from "../../../features/chat/page/domaines";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const b = domaine(CLE_BARRE);
 </script>

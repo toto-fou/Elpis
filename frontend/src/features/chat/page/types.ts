@@ -6,7 +6,7 @@ import type { SurfaceChat } from "../coeur/chat";
 import type { PieceJointe } from "../composeur/composeur";
 import type { CacheConversation } from "../coeur/formats";
 import type { CollectionActiveChat } from "../../rag/collections-chat";
-import type { DonneesParametres, SurchargeEchantillonnage } from "../../reglages/echantillonnage";
+import type { DonneesParametres, SurchargeEchantillonnage } from "../../settings/echantillonnage";
 
 export interface ReglagesPage {
   enable_model_selector?: boolean;

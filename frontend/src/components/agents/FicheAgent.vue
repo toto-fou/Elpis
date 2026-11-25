@@ -5,8 +5,8 @@ import { computed, ref, useTemplateRef } from "vue";
 
 import { bandeDeFormulaire, ONGLETS_FICHE, rangeeDuFormulaire } from "../../features/agents/page";
 import type { OngletFiche } from "../../features/agents/page";
-import { socleAgentPersonnel } from "../../features/reglages/agents";
-import { domaineReglages } from "../../features/reglages/domaine";
+import { socleAgentPersonnel } from "../../features/settings/agents";
+import { domaineReglages } from "../../features/settings/domaine";
 import BandeCapacites from "./BandeCapacites.vue";
 import PanneauDroits from "./PanneauDroits.vue";
 import PanneauGeneral from "./PanneauGeneral.vue";

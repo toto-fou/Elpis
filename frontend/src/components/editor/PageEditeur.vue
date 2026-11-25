@@ -12,7 +12,7 @@ import MenuOnglet from "./MenuOnglet.vue";
 import OuvertureRapide from "./OuvertureRapide.vue";
 import PanneauTerminal from "./PanneauTerminal.vue";
 import ZoneEdition from "./ZoneEdition.vue";
-import { useVolet } from "../../features/communs/volet";
+import { useVolet } from "../../features/common/volet";
 import { explorateurSuperpose, suivreLargeur } from "../../features/editor/couches";
 import { domaineEditeur } from "../../features/editor/domaine";
 

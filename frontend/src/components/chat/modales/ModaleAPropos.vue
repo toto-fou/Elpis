@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/chat/modales/ModaleAPropos.vue — fenêtre « À propos » : nom, logo, version, équipe et moteur de l'instance. -->
 <script setup lang="ts">
-import { LOGO_ELPIS } from "../../../features/communs/logo";
+import { LOGO_ELPIS } from "../../../features/common/logo";
 import { domaineModales } from "../../../features/chat/modales/domaine";
 
 const m = domaineModales();

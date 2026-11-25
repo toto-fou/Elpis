@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import OngletSkills from "../../src/components/skills/OngletSkills.vue";
 import { GestionnaireSession } from "../../src/features/auth/session";
-import { CLE_REGLAGES } from "../../src/features/reglages/domaine";
-import type { DomaineReglages } from "../../src/features/reglages/domaine";
+import { CLE_REGLAGES } from "../../src/features/settings/domaine";
+import type { DomaineReglages } from "../../src/features/settings/domaine";
 import { creerApiSkills } from "../../src/features/skills/api";
 import { CLE_SKILLS } from "../../src/features/skills/domaine";
 import type { DomaineSkills } from "../../src/features/skills/domaine";

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import CapturesWeb from "../../../src/components/chat/message/CapturesWeb.vue";
 import type { ContexteMessage, MessageAffiche } from "../../../src/features/chat/message/types";
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 
 let app: App | null = null;

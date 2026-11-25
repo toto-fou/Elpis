@@ -143,7 +143,7 @@ afterEach(() => {
 
 describe("surface", () => {
   it("les clés lues par la racine sur le chat (m.chat.x et ses alias) existent", () => {
-    const dossier = path.join(RACINE, "frontend/src/app/racine");
+    const dossier = path.join(RACINE, "frontend/src/app/root");
     const lues = new Set<string>();
     for (const f of fs.readdirSync(dossier).filter((n) => n.endsWith(".ts"))) {
       const src = fs.readFileSync(path.join(dossier, f), "utf8");

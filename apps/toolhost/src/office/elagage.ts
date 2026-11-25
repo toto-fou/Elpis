@@ -4,7 +4,7 @@ import { lstat, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { estErreurPython, intPy, warnThrottled } from "@elpis/common";
-import { inodesVerrouilles, JOUR_S, retirerVerrousLibres } from "@elpis/verrous";
+import { inodesVerrouilles, JOUR_S, retirerVerrousLibres } from "@elpis/locks";
 
 import { cacheRoot } from "./apercu";
 import { cfg, dossierVerrous } from "./conversion";

@@ -38,7 +38,7 @@ import {
 } from "./sauvegarde";
 import type { Portee } from "./sauvegarde";
 import { ecrireSous, ErreurCheminBac } from "@elpis/security";
-import { avecVerrou, cheminVerrou } from "@elpis/verrous";
+import { avecVerrou, cheminVerrou } from "@elpis/locks";
 import { LecteurZip } from "./zip-disque";
 
 export interface DossiersRestauration {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/src/index.ts — point d'entrée de @elpis/verrous : protocole de fichier elpis.verrou.v1.1 partagé avec les services Python. */
+/** packages/locks/src/index.ts — point d'entrée de @elpis/locks : protocole de fichier elpis.verrou.v1.1 partagé avec les services Python. */
 export {
   avecVerrou,
   avecVerrouSync,

@@ -54,7 +54,7 @@ import {
   writeTextAtomic,
 } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { VerrouFichier } from "@elpis/verrous";
+import { VerrouFichier } from "@elpis/locks";
 
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";

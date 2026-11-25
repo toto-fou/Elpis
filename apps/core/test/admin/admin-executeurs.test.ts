@@ -38,7 +38,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { oublierConfigurationAudit } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
-import { avecVerrou } from "@elpis/verrous";
+import { avecVerrou } from "@elpis/locks";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

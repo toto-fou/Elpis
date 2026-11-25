@@ -15,7 +15,7 @@
     "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/security": "*",
-    "@elpis/verrous": "*",
+    "@elpis/locks": "*",
     "undici": "8.12.4"
   }
 }

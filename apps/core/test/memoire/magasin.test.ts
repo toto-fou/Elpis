@@ -21,7 +21,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { ErreurPython, strPy } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import { VerrouFichier } from "@elpis/verrous";
+import { VerrouFichier } from "@elpis/locks";
 
 import {
   buildDefaultManager,

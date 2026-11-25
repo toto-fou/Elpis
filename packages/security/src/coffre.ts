@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 
-import { avecVerrouSync } from "@elpis/verrous";
+import { avecVerrouSync } from "@elpis/locks";
 
 import { identifiantCle } from "./audit";
 import { fsyncDirectory } from "./fsync-directory";

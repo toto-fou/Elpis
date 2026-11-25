@@ -3,7 +3,7 @@
 import { arreterBacsPerimes, balayerPartsOrphelines } from "@elpis/sandbox";
 import { dormirMs, estErreurAnnulation } from "@elpis/common";
 import { locksBase } from "@elpis/fichiers";
-import { balayerVerrousPerimes } from "@elpis/verrous";
+import { balayerVerrousPerimes } from "@elpis/locks";
 
 import type { Journal } from "../journal";
 import { elaguerCacheOffice } from "../office/elagage";

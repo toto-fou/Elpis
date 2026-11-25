@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { pythonDisponible, tenirParAutreProcessus } from "@elpis/verrous/test";
+import { pythonDisponible, tenirParAutreProcessus } from "@elpis/locks/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { cheminVerrouMeneur, detenteurFlock, Meneur } from "../../src/routines/meneur";

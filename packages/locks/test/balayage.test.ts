@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/test/balayage.test.ts — fichiers-verrous `flock` périmés : table `/proc/locks` lue, verrous libres de plus de 24 h retirés, jamais un verrou tenu. */
+/** packages/locks/test/balayage.test.ts — fichiers-verrous `flock` périmés : table `/proc/locks` lue, verrous libres de plus de 24 h retirés, jamais un verrou tenu. */
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import {

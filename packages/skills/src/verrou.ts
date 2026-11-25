@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { lowerPy, stripPy } from "@elpis/common";
 import { journal } from "@elpis/http";
 import { Verrou } from "@elpis/mcp";
-import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
+import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 import { pyJoin, pyPath } from "./chemins";
 

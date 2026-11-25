@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/src/ports.ts — ce que le paquet attend de son hôte : le journal (stderr tant que le core n'a pas branché le sien). */
+/** packages/locks/src/ports.ts — ce que le paquet attend de son hôte : le journal (stderr tant que le core n'a pas branché le sien). */
 
 /** Sous-ensemble du `Journal` du core (`warn` = WARNING de Python). */
 export interface Journal {

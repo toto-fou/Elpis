@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/src/battement.ts — battement des prises longues : un fil dédié rafraîchit le mtime toutes les P/3, même quand la boucle principale est occupée. */
+/** packages/locks/src/battement.ts — battement des prises longues : un fil dédié rafraîchit le mtime toutes les P/3, même quand la boucle principale est occupée. */
 import { Worker } from "node:worker_threads";
 
 import { journalDe } from "./ports";

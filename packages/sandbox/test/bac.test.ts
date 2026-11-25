@@ -15,7 +15,7 @@ import type { Readable } from "node:stream";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import { VerrouFichier } from "@elpis/verrous";
+import { VerrouFichier } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

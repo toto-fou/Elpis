@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { surchargerConfig } from "@elpis/config";
 import { durcirDroits } from "@elpis/db";
 import { arreterAudit, auditEvent, configureAudit, ouvrirDossierSous } from "@elpis/security";
-import { VerrouFichier } from "@elpis/verrous";
+import { VerrouFichier } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chartsDir, saveChartConfig } from "../src/graphiques/moteur/cache";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/test/failure-paths.test.ts — lock-table reads and lock-content decoding: refusals stay refusals, unexpected failures are traced. */
+/** packages/locks/test/failure-paths.test.ts — lock-table reads and lock-content decoding: refusals stay refusals, unexpected failures are traced. */
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

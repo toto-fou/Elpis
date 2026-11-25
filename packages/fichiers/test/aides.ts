@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { BacPourAgent, EtatBac, ProfilReseau } from "@elpis/sandbox";
-import { pythonDisponible } from "@elpis/verrous/test";
+import { pythonDisponible } from "@elpis/locks/test";
 
 export const RACINE = path.resolve(import.meta.dirname, "../../..");
 

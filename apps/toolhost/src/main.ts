@@ -16,7 +16,7 @@ import {
   defaultAuditKeyPath,
   demarrerAudit,
 } from "@elpis/security";
-import { brancherJournal as brancherJournalVerrous, definirProcessus } from "@elpis/verrous";
+import { brancherJournal as brancherJournalVerrous, definirProcessus } from "@elpis/locks";
 import { rechargerConfig } from "@elpis/config";
 
 import { creerAppToolhost } from "./app";

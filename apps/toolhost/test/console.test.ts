@@ -16,7 +16,7 @@ import { creerFauxDocker } from "@elpis/sandbox/test";
 import type { FauxDocker } from "@elpis/sandbox/test";
 import { surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
-import { avecVerrou } from "@elpis/verrous";
+import { avecVerrou } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { delaisDocker } from "../src/bac/console";

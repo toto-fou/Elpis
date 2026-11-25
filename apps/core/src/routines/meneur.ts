@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 
-import { nomProcessus, VerrouFichier } from "@elpis/verrous";
+import { nomProcessus, VerrouFichier } from "@elpis/locks";
 
 import { journal } from "../journal";
 import { cheminExecution } from "../llm/acces-moteurs";

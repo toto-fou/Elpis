@@ -10,7 +10,7 @@ import {
   encryptionKeyPath,
   reglagesCoffreDeLEnvironnement,
 } from "@elpis/security";
-import { brancherJournal as brancherJournalVerrous } from "@elpis/verrous";
+import { brancherJournal as brancherJournalVerrous } from "@elpis/locks";
 
 import { journal } from "./journal";
 

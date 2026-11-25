@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 
 import { journalDe } from "@elpis/common";
 import { config, pyJoin } from "@elpis/config";
-import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
+import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 /** `_LIFECYCLE_VERROU_DELAI_S` et `_LIFECYCLE_PEREMPTION_S` (ms), réglables par les tests. */
 export const reglagesCycle = { delaiMs: 120_000, peremptionMs: 120_000 };

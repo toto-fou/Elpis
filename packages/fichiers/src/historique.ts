@@ -28,7 +28,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
-import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
+import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 import { warnUnlessMissing } from "./trace";
 
 /** Au-delà : version notée, contenu non gardé. */

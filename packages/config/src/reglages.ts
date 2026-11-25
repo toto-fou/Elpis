@@ -28,7 +28,7 @@ import {
   stripPy,
   veritePy,
 } from "@elpis/common";
-import { avecVerrouSync } from "@elpis/verrous";
+import { avecVerrouSync } from "@elpis/locks";
 
 import {
   asBool,

@@ -7,9 +7,9 @@ import { setTimeout as dormir } from "node:timers/promises";
 
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { demarrerBase, initialiserBase, MIGRATIONS_PYTHON, ouvrirBase, tableNames } from "@elpis/db";
-import { VerrouFichier } from "@elpis/verrous";
-import { tenirParAutreProcessus } from "@elpis/verrous/test";
-import type { DetenteurExterne } from "@elpis/verrous/test";
+import { VerrouFichier } from "@elpis/locks";
+import { tenirParAutreProcessus } from "@elpis/locks/test";
+import type { DetenteurExterne } from "@elpis/locks/test";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { baseHote, fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";

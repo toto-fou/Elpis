@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 
 import { ErreurJsonPy, estDict, estErreurValeur, existePy, lireTextePy, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { avecVerrou, cheminVerrou } from "@elpis/verrous";
+import { avecVerrou, cheminVerrou } from "@elpis/locks";
 
 import { config } from "./instance";
 import { writeConfigJson } from "./vivant";

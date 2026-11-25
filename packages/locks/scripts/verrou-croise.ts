@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/scripts/verrou-croise.ts — détenteur de test elpis.verrou.v1.1 dans un autre processus Node : N prises, un incrément sous chacune. */
+/** packages/locks/scripts/verrou-croise.ts — détenteur de test elpis.verrou.v1.1 dans un autre processus Node : N prises, un incrément sous chacune. */
 import { readFileSync, writeFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as dormir } from "node:timers/promises";

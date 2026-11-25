@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/src/es.ts — opérations de fichier du protocole, écrites une fois en générateurs et exécutées en asynchrone (boucle libre) ou en synchrone (code d'initialisation). */
+/** packages/locks/src/es.ts — opérations de fichier du protocole, écrites une fois en générateurs et exécutées en asynchrone (boucle libre) ou en synchrone (code d'initialisation). */
 import {
   close,
   closeSync,

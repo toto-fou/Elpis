@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/test/verrou.test.ts — protocole elpis.verrou.v1.1 : exclusion, péremption, reprise, rendu, battement, annulation (tests de shared_infra/runtime/verrou_fichier.py portés). */
+/** packages/locks/test/verrou.test.ts — protocole elpis.verrou.v1.1 : exclusion, péremption, reprise, rendu, battement, annulation (tests de shared_infra/runtime/verrou_fichier.py portés). */
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,

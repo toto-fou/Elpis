@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/src/balayage.ts — fichiers-verrous `flock` périmés (shared_infra/ops/maintenance.py `_sweep_stale_lock_files`) : retirés après 24 h quand plus personne ne les tient, d'après `/proc/locks`. */
+/** packages/locks/src/balayage.ts — fichiers-verrous `flock` périmés (shared_infra/ops/maintenance.py `_sweep_stale_lock_files`) : retirés après 24 h quand plus personne ne les tient, d'après `/proc/locks`. */
 import { lstat, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 

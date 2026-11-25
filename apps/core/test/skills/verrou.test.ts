@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { VerrouFichier } from "@elpis/verrous";
+import { VerrouFichier } from "@elpis/locks";
 
 import { cheminVerrouSkills, VERROU_DELAI_S, VerrouEcritureSkills } from "../../src/skills/verrou";
 import { poserEnv } from "./arbre";

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { load, oublierManifeste } from "@elpis/mcp";
-import { tenirParAutreProcessus } from "@elpis/verrous/test";
+import { tenirParAutreProcessus } from "@elpis/locks/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resoudreClientMcp } from "../../../src/outils/mcp/clients";

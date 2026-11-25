@@ -23,7 +23,7 @@ import {
 } from "@elpis/common";
 import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
-import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
+import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 import { CTX } from "../contexte/config-contexte";
 import { journal } from "../journal";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/src/verrou.ts — verrou inter-processus elpis.verrou.v1.1 (O_EXCL, péremption, reprise sous R.lock.reprise), commun avec shared_infra/runtime/verrou_fichier.py. */
+/** packages/locks/src/verrou.ts — verrou inter-processus elpis.verrou.v1.1 (O_EXCL, péremption, reprise sous R.lock.reprise), commun avec shared_infra/runtime/verrou_fichier.py. */
 import { randomBytes } from "node:crypto";
 import { constants, readFileSync, readlinkSync } from "node:fs";
 import { hostname } from "node:os";
@@ -111,7 +111,7 @@ function decrire(e: unknown): string {
 /** Les registres de prises sont par fil : un fil de travail jugerait périmées les prises du fil principal (règle 2). */
 function exigerFilPrincipal(): void {
   if (!isMainThread)
-    throw new Error("@elpis/verrous : verrous de fichiers réservés au fil principal du processus");
+    throw new Error("@elpis/locks : verrous de fichiers réservés au fil principal du processus");
 }
 
 export function definirProcessus(nom: string | null | undefined): void {
@@ -648,7 +648,7 @@ export class VerrouFichier {
 
   /** Prise SYNCHRONE (attente bloquante), réservée au code synchrone d'initialisation : secret de session, clé de chiffrement. */
   acquerirSync(): void {
-    if (this.battement) throw new Error("@elpis/verrous : le battement exige la prise asynchrone");
+    if (this.battement) throw new Error("@elpis/locks : le battement exige la prise asynchrone");
     const debut = performance.now();
     let attente = ATTENTE_MIN_MS;
     let signale = false;

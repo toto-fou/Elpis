@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/test/distants.test.ts — dossiers sur un système de fichiers réseau (fs-local du doctor) : vecteurs de systemes_distants rejoués. */
+/** packages/locks/test/distants.test.ts — dossiers sur un système de fichiers réseau (fs-local du doctor) : vecteurs de systemes_distants rejoués. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";

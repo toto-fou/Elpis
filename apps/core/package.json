@@ -29,7 +29,7 @@
     "@elpis/rag": "*",
     "@elpis/security": "*",
     "@elpis/skills": "*",
-    "@elpis/verrous": "*",
+    "@elpis/locks": "*",
     "@fastify/multipart": "10.1.9",
     "@fastify/send": "4.2.0",
     "@fastify/websocket": "11.3.7",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/verrous/src/test.ts — aides des tests : un autre processus Node (scripts/verrou-croise.ts) qui tient un verrou elpis.verrou.v1.1, et le Python du système. */
+/** packages/locks/src/test.ts — aides des tests : un autre processus Node (scripts/verrou-croise.ts) qui tient un verrou elpis.verrou.v1.1, et le Python du système. */
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";

@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { ErreurPython, intPy, isErrno, journalDe, reprPy, veritePy, warnThrottled } from "@elpis/common";
 import type { FabriqueJournal } from "@elpis/common";
 import { config, configView, DB_BACKENDS_RETIRED, dbPassword, retiredBackendMessage } from "@elpis/config";
-import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
+import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 import type { Base } from "./base";
 import { ErreurOperation } from "./erreurs";

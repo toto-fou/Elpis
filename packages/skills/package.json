@@ -18,6 +18,6 @@
     "@elpis/http": "*",
     "@elpis/mcp": "*",
     "@elpis/mcp-tools": "*",
-    "@elpis/verrous": "*"
+    "@elpis/locks": "*"
   }
 }

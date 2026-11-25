@@ -17,7 +17,7 @@ import {
   lowerPy,
   splitlinesPy,
 } from "@elpis/common";
-import { avecVerrou } from "@elpis/verrous";
+import { avecVerrou } from "@elpis/locks";
 import type { Dict } from "@elpis/common";
 
 import { exigerUtf8, lireTextePy } from "./magasin";

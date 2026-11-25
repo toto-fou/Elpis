@@ -13,7 +13,7 @@ import {
 import path from "node:path";
 
 import { config } from "@elpis/config";
-import { tenirParAutreProcessus } from "@elpis/verrous/test";
+import { tenirParAutreProcessus } from "@elpis/locks/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

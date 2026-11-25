@@ -16,7 +16,7 @@ import {
 
 import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { pyJoin } from "@elpis/config";
-import { VerrouFichier } from "@elpis/verrous";
+import { VerrouFichier } from "@elpis/locks";
 
 import { warnUnlessAbsent } from "./absence";
 

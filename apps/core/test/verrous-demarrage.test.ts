@@ -8,8 +8,8 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { calculerReglages, invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/config";
 import { loadOrCreateKey } from "@elpis/security";
-import { tenirParAutreProcessus } from "@elpis/verrous/test";
-import type { DetenteurExterne } from "@elpis/verrous/test";
+import { tenirParAutreProcessus } from "@elpis/locks/test";
+import type { DetenteurExterne } from "@elpis/locks/test";
 
 import { base, demarrerBase, nettoyerAuDemarrage, remplacerBase } from "../src/base";
 

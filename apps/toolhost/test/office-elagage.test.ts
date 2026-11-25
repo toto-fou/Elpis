@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { inodesVerrouilles } from "@elpis/verrous";
+import { inodesVerrouilles } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { elaguerCacheOffice } from "../src/office/elagage";

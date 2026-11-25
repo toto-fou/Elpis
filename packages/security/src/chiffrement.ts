@@ -14,7 +14,7 @@ import {
 import { dirname, isAbsolute } from "node:path";
 
 import { ErreurPython, stripPy } from "@elpis/common";
-import { avecVerrouSync } from "@elpis/verrous";
+import { avecVerrouSync } from "@elpis/locks";
 
 import { ErreurBase64, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
 import { fsyncDirectory } from "./fsync-directory";

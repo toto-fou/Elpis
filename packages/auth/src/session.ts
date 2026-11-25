@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/session.ts — session de requête (lue / modifiée comme `Session` de Starlette) et portes de validité de deps.py. */
-import { ErreurPython, bestEffort, floatPy, intPy, journalDe, veritePy } from "@elpis/commun";
+import { ErreurPython, bestEffort, warnThrottled, floatPy, intPy, journalDe, veritePy } from "@elpis/commun";
 import { estTableAbsente } from "@elpis/db";
 
 import { lire, sousObjet } from "./dict";
@@ -150,9 +150,7 @@ export async function validerSession(
     if (minCompte > 0 && loginTs < minCompte) return refus();
     if (dep.sessionAdmise && !(await dep.sessionAdmise(session.get("_auth"), ligne))) return refus();
   } catch (e) {
-    journalDe("auth").warn(
-      `session validation: account lookup failed, session refused: ${e instanceof Error ? e.name : "error"}`,
-    );
+    warnThrottled("[auth] session validation: account lookup failed, session refused", e, journalDe("auth"));
     return refus();
   }
   const sid = session.get("_sid");
@@ -160,7 +158,14 @@ export async function validerSession(
     try {
       if (await dep.revoquee(String(sid))) return refus();
     } catch (e) {
-      if (!estTableAbsente(e)) return refus();
+      if (!estTableAbsente(e)) {
+        warnThrottled(
+          "[auth] session validation: revocation lookup failed, session refused",
+          e,
+          journalDe("auth"),
+        );
+        return refus();
+      }
     }
   }
   if (inactivite > 0) {

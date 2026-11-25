@@ -204,7 +204,7 @@ export async function construireHote(
       entryPoints: {
         main: path.join(HOTE, "src", "main.ts"),
         pixels: path.join(RACINE, "packages", "images", "src", "pixels.ts"),
-        "calcul-fil": path.join(HOTE, "src", "fichiers", "calcul-fil.ts"),
+        "calcul-fil": path.join(HOTE, "src", "files", "calcul-fil.ts"),
       },
       outdir: provisoire,
       outExtension: { ".js": ".mjs" },

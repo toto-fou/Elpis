@@ -33,6 +33,7 @@ let hookFailureReported = false;
 /** Un seul crochet par process, le dernier posé (`SSELogHandler` sur le logger racine) ; `null` le retire. */
 export function installerCrochetJournal(crochet: CrochetJournal | null): void {
   crochetJournal = crochet;
+  hookFailureReported = false;
 }
 
 /** Copie au mieux, comme un handler de logging Python : un crochet en échec n'empêche jamais la ligne d'être écrite. */
@@ -77,9 +78,12 @@ function texte(valeur: unknown): string {
   if (typeof valeur === "string") return valeur;
   try {
     return JSON.stringify(valeur);
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    return String(valeur);
+  } catch {
+    try {
+      return String(valeur);
+    } catch (e) {
+      return `[unserializable ${e instanceof Error ? e.name : "value"}]`;
+    }
   }
 }
 

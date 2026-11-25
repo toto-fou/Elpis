@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/travail.ts — /work d'un compte lu et écrit pour la sauvegarde et la restauration du core : entrées de l'agent en trames, bac arrêté démarré le temps de la lecture, écriture d'un fichier. */
+/** apps/toolhost/src/files/travail.ts — /work d'un compte lu et écrit pour la sauvegarde et la restauration du core : entrées de l'agent en trames, bac arrêté démarré le temps de la lecture, écriture d'un fichier. */
 import { lstatSync } from "node:fs";
 import { Readable } from "node:stream";
 

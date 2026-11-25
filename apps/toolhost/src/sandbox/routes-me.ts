@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/bac/routes-me.ts — `/api/sandbox/me` (sandbox/routes_lifecycle.py) : état du bac du compte, choix du profil réseau (imposition lue dans l'enveloppe), redémarrage, destruction. */
+/** apps/toolhost/src/sandbox/routes-me.ts — `/api/sandbox/me` (sandbox/routes_lifecycle.py) : état du bac du compte, choix du profil réseau (imposition lue dans l'enveloppe), redémarrage, destruction. */
 import {
   appelDocker,
   bacDuCompte,

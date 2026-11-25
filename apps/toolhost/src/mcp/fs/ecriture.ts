@@ -10,7 +10,7 @@ import { asList, err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools"
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
-import { SessionCalcul } from "../../fichiers/calcul-execution";
+import { SessionCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import {
   actuel,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/routes.ts — routes de fichiers de l'éditeur (sandbox/routes_files.py), hors `pv` et `preview-token` (B2-05, jeton créé par main). */
+/** apps/toolhost/src/files/routes.ts — routes de fichiers de l'éditeur (sandbox/routes_files.py), hors `pv` et `preview-token` (B2-05, jeton créé par main). */
 import type { DefinitionRoute } from "../app";
 import { routesArchives } from "./archives";
 import { routesTravail } from "./travail";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/remplacement.ts — remplacement multi-fichiers de l'éditeur (routes_files.py `_replace_*`, `_remplacement*`) : `re.subn` de Python (expression traduite, gabarit `_parser.parse_template`, correspondances vides de `_sre`), lignes, échantillons. */
+/** apps/toolhost/src/files/remplacement.ts — remplacement multi-fichiers de l'éditeur (routes_files.py `_replace_*`, `_remplacement*`) : `re.subn` de Python (expression traduite, gabarit `_parser.parse_template`, correspondances vides de `_sre`), lignes, échantillons. */
 import {
   compilerReGroupes,
   ErreurPyRe,

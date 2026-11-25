@@ -23,7 +23,7 @@ import { asList, getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
-import { SessionCalcul } from "../../fichiers/calcul-execution";
+import { SessionCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import { errAgentLien, HASH_MAX, mime, relDe, sha256, statEntree, strErreur } from "./acces";
 import { decoderPy } from "./codecs";

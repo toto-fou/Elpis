@@ -6,7 +6,7 @@ import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
 
-import { avecFilCalcul } from "../../fichiers/calcul-execution";
+import { avecFilCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import { avecVerrou, dansDossierGit, entreeChangee, modeEcrit, noterEcriture } from "../fs/acces";
 import { verifierRegexSure } from "../fs/edition";

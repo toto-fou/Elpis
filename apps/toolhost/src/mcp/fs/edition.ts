@@ -24,7 +24,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/mcp-tools";
 
-import type { SessionCalcul } from "../../fichiers/calcul-execution";
+import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
 import { redactedCause } from "../../redacted-cause";
 

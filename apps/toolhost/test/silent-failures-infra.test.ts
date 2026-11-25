@@ -8,8 +8,8 @@ import { brancherJournal, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "@e
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chargerConfig, lireFichierJeton } from "../src/config";
-import { RAPPEL_ABSENT } from "../src/fichiers/commun";
-import { bornee, espaceLibre, quotaOctetsImport, remplissageVolume } from "../src/fichiers/quota";
+import { RAPPEL_ABSENT } from "../src/files/commun";
+import { bornee, espaceLibre, quotaOctetsImport, remplissageVolume } from "../src/files/quota";
 import { isJsonParseError } from "../src/json-error";
 import { countPdfPages, readLogTail } from "../src/office/conversion";
 import { fallbackUnlessAbsent, warnUnlessAbsent } from "../src/redacted-cause";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/bac/instantanes.ts — instantanés du `/work` d'un compte (sandbox/routes_snapshots.py) : archive produite et extraite par l'agent du conteneur, progression en NDJSON, rétention, marqueur de restauration interrompue. */
+/** apps/toolhost/src/sandbox/instantanes.ts — instantanés du `/work` d'un compte (sandbox/routes_snapshots.py) : archive produite et extraite par l'agent du conteneur, progression en NDJSON, rétention, marqueur de restauration interrompue. */
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   closeSync,

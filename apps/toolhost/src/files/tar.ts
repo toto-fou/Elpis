@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/tar.ts — lecture en flux d'une archive tar, gzip ou non (`tarfile.open(mode="r:*")` pour le miroir des skills) : en-têtes ustar, GNU et pax, membres contenus extraits sous un dossier. */
+/** apps/toolhost/src/files/tar.ts — lecture en flux d'une archive tar, gzip ou non (`tarfile.open(mode="r:*")` pour le miroir des skills) : en-têtes ustar, GNU et pax, membres contenus extraits sous un dossier. */
 import { createWriteStream, mkdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";

@@ -8,8 +8,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import path from "node:path";
 
 import type { DefinitionRoute } from "../app";
-import { reponseJson, uidDe } from "../fichiers/commun";
-import type { ContexteFichiers } from "../fichiers/commun";
+import { reponseJson, uidDe } from "../files/commun";
+import type { ContexteFichiers } from "../files/commun";
 import { KEY_RE, kindOf, pdfFile, prepare, refusAgent, sheetChunk, wantSheet } from "./apercu";
 import { ErreurOffice } from "./conversion";
 

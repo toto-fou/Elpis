@@ -28,8 +28,8 @@ import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { nomDossierInstantanes } from "../src/bac/instantanes";
-import { oublierCachesMe } from "../src/bac/routes-me";
+import { nomDossierInstantanes } from "../src/sandbox/instantanes";
+import { oublierCachesMe } from "../src/sandbox/routes-me";
 import { fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";
 import { dossierTemporaire, hoteTest, journalMuet, SVC } from "./aides";
 import type { HoteTest } from "./aides";

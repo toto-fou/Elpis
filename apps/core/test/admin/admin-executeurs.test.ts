@@ -55,7 +55,7 @@ import { composer } from "../../src/composition";
 import { creerFamilleAdminExecuteurs } from "../../src/familles/admin-executeurs";
 import { oublierHotes } from "../../src/relais/hotes";
 import { creerAppToolhost } from "../../../toolhost/src/app";
-import { delaisDocker, routesConsole } from "../../../toolhost/src/bac/console";
+import { delaisDocker, routesConsole } from "../../../toolhost/src/sandbox/console";
 import { configParDefaut } from "../../../toolhost/src/config";
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";

@@ -6,8 +6,8 @@ import { err, getUsername } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
 
-import type { RappelFichiers } from "../fichiers/commun";
-import { alerteRemplissage, bornee, refusRemplissage } from "../fichiers/quota";
+import type { RappelFichiers } from "../files/commun";
+import { alerteRemplissage, bornee, refusRemplissage } from "../files/quota";
 import { warnThrottled } from "@elpis/common";
 import { redactedCause } from "../redacted-cause";
 

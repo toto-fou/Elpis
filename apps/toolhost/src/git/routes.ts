@@ -39,8 +39,8 @@ import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../fichiers/commun";
-import type { ContexteFichiers } from "../fichiers/commun";
+import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../files/commun";
+import type { ContexteFichiers } from "../files/commun";
 import { redactedCause } from "../redacted-cause";
 
 /** `_SORTIE` : sortie gardée d'une commande git (diff, show…) ; modifiable par les tests. */

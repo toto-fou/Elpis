@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
+/** apps/toolhost/src/files/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
 import { bacDuCompte } from "@elpis/sandbox";
 import { comparePointsDeCode, ErreurPython, getPy, intPy, lowerPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -11,7 +11,7 @@ import { BAC_DU_COMPTE } from "../apercu-fichiers";
 import type { BacDuCompte } from "../apercu-fichiers";
 import type { Journal } from "../journal";
 
-export { uidDe } from "../bac/routes-me";
+export { uidDe } from "../sandbox/routes-me";
 export { mtimeS, relEditeur, statUn } from "../reponse-agent";
 export { reponseJson } from "../socle";
 

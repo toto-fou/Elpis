@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/archives.ts — miroir des skills poussé par main et export / import de `/work` (routes_files.py `/skills-mirror`, `/export`, `/import`) : archive extraite sous le dossier du compte, ou produite et extraite par l'agent du conteneur. */
+/** apps/toolhost/src/files/archives.ts — miroir des skills poussé par main et export / import de `/work` (routes_files.py `/skills-mirror`, `/export`, `/import`) : archive extraite sous le dossier du compte, ou produite et extraite par l'agent du conteneur. */
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
@@ -13,7 +13,7 @@ import { invalidateSkillsScanCache } from "@elpis/skills";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { creerSnapshot } from "../bac/instantanes";
+import { creerSnapshot } from "../sandbox/instantanes";
 import { ouvrirArchive, relayer } from "./aides";
 import { parAgent, reponseJson, uidDe } from "./commun";
 import type { ContexteFichiers } from "./commun";

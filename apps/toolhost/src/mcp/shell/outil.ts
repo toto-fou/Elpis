@@ -36,7 +36,7 @@ import {
   userIdFor,
 } from "@elpis/security";
 
-import { alerteRemplissage, refusRemplissage } from "../../fichiers/quota";
+import { alerteRemplissage, refusRemplissage } from "../../files/quota";
 import { plancherDebord } from "./budget";
 import { strErreurAnglais } from "../anglais";
 import { executerDetache } from "./jobs/detache";

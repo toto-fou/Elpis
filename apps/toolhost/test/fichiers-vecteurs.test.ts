@@ -7,18 +7,18 @@ import path from "node:path";
 import { HttpError, pyJsonDumps } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
-import { arbre } from "../src/fichiers/commun";
-import { conflictDetail, fmtOctets, saveConflict, uploadTmpRel } from "../src/fichiers/ecriture";
-import type { Etat } from "../src/fichiers/aides";
-import { apercuRecherche, nomDe, suffixeDe } from "../src/fichiers/lecture";
+import { arbre } from "../src/files/commun";
+import { conflictDetail, fmtOctets, saveConflict, uploadTmpRel } from "../src/files/ecriture";
+import type { Etat } from "../src/files/aides";
+import { apercuRecherche, nomDe, suffixeDe } from "../src/files/lecture";
 import {
   dansLeChamp,
   posix,
   preparerRemplaceur,
   remplacement,
   remplacerDansTexte,
-} from "../src/fichiers/remplacement";
-import { ArchiveTropGrosse, ErreurTar, extraireTarBorne } from "../src/fichiers/tar";
+} from "../src/files/remplacement";
+import { ArchiveTropGrosse, ErreurTar, extraireTarBorne } from "../src/files/tar";
 
 type Dict = Record<string, unknown>;
 const V = JSON.parse(readFileSync(new URL("./vecteurs/fichiers.json", import.meta.url), "utf-8")) as Record<

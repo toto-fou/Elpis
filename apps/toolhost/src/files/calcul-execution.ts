@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/calcul-execution.ts — remplacements, texte des .docx et motifs des outils calculés dans un thread propre à chaque requête (calcul-fil.ts), tué à l'échéance sans toucher aux autres ; sur place si le thread ne peut pas démarrer, sauf les motifs (refusés). */
+/** apps/toolhost/src/files/calcul-execution.ts — remplacements, texte des .docx et motifs des outils calculés dans un thread propre à chaque requête (calcul-fil.ts), tué à l'échéance sans toucher aux autres ; sur place si le thread ne peut pas démarrer, sauf les motifs (refusés). */
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";

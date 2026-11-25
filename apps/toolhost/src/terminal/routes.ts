@@ -24,7 +24,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type WebSocket from "ws";
 
 import type { DefinitionRoute, Famille } from "../app";
-import { uidDe } from "../bac/routes-me";
+import { uidDe } from "../sandbox/routes-me";
 import type { Journal } from "../journal";
 import { introuvable } from "../porte";
 import { reponseJson } from "../socle";

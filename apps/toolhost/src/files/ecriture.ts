@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/ecriture.ts — routes d'écriture de l'éditeur (routes_files.py) : envois (multiple, par morceaux, pré-contrôle), sauvegarde avec précondition, suppression, vidage, dossier, renommage, copie ; quota, verrous et historique de session. */
+/** apps/toolhost/src/files/ecriture.ts — routes d'écriture de l'éditeur (routes_files.py) : envois (multiple, par morceaux, pré-contrôle), sauvegarde avec précondition, suppression, vidage, dossier, renommage, copie ; quota, verrous et historique de session. */
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 

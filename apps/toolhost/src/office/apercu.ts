@@ -39,7 +39,7 @@ import { config } from "@elpis/config";
 import type { AgentClient } from "@elpis/fichiers";
 import { ErreurCheminBac, lexicalRel } from "@elpis/security";
 
-import { OFFICE_KINDS } from "../fichiers/types";
+import { OFFICE_KINDS } from "../files/types";
 import { ArchiveOffice } from "./archive";
 import {
   acquireFirst,

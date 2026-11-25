@@ -24,7 +24,7 @@ import type { ContexteAppel, DefinitionOutil, Golden, ParametrePython } from "@e
 import goldenBrut from "./desktop/desktop-raw.golden.json" with { type: "json" };
 import goldenDesktop from "./desktop/desktop.golden.json" with { type: "json" };
 
-import { avecFilCalcul } from "../fichiers/calcul-execution";
+import { avecFilCalcul } from "../files/calcul-execution";
 import type { Journal } from "../journal";
 import type { ClientRappel, CompteSigne } from "../rappel";
 import type { FabriqueNative } from "./natives";

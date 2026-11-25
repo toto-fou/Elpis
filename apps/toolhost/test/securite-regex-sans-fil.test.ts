@@ -14,7 +14,7 @@ vi.mock("node:fs", async (original) => {
   };
 });
 
-const { avecFilCalcul, REGEX_SANS_FIL } = await import("../src/fichiers/calcul-execution");
+const { avecFilCalcul, REGEX_SANS_FIL } = await import("../src/files/calcul-execution");
 
 describe("thread de calcul absent", () => {
   it("motif refusé avec une ValueError lue par le modèle, sans recherche sur place", async () => {

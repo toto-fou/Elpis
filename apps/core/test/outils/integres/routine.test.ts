@@ -12,7 +12,7 @@ import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { OUTILS_JAMAIS_SOUS_AGENT, outilPermisSousAgent } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { installerPortsSkills } from "../../../src/composition";
+import { installerPortsSkills } from "../../../src/familles/skills";
 import { ingestTools, reinitialiserRegistre, toolsDeniedFor } from "../../../src/outils/categories";
 import { setPolicy } from "../../../src/llm/acces-moteurs";
 import { deniedForRoutine } from "../../../src/routines/planificateur";

@@ -14,7 +14,7 @@ import type { FastifyInstance } from "fastify";
 import { configurerCoffre } from "@elpis/securite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { installerPortsSkills } from "../../src/composition";
+import { installerPortsSkills } from "../../src/familles/skills";
 import { creerFamilleRoutines, filtreWebhook } from "../../src/familles/routines";
 import { validerHistorique } from "../../src/routines/validation";
 import { brancherLlm } from "../../src/llm/branchement";

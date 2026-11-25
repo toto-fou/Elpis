@@ -23,7 +23,7 @@ export const CHEMINS_GOLDENS: Readonly<Record<string, string>> = {
   browser: "apps/toolhost/src/mcp/browser/browser.golden.json",
   skill_run: "apps/toolhost/src/mcp/skill-run/skill-run.golden.json",
   desktop: "apps/toolhost/src/mcp/desktop/desktop.golden.json",
-  "desktop-brut": "apps/toolhost/src/mcp/desktop/desktop-raw.golden.json",
+  "desktop-raw": "apps/toolhost/src/mcp/desktop/desktop-raw.golden.json",
 };
 
 export function lireGolden(famille: string): Golden {

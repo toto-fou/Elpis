@@ -81,9 +81,7 @@ export const module: CoreModule = {
   name: "notifications",
   wire: {
     bus: (ctx) =>
-      installerPublicationNotifications(
-        async (message) => void (await ctx.evenements.diffuserPartout(message)),
-      ),
+      installerPublicationNotifications(async (message) => void (await ctx.events.diffuserPartout(message))),
   },
   routes: (ctx) => creerFamilleNotifications({ base: ctx.base }),
 };

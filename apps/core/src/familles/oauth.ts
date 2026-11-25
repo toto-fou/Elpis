@@ -25,6 +25,7 @@ import {
   revokeToken,
   SCOPE_PREFIX,
   scopesSupported,
+  lireFraicheurs,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesAuth, DependancesOAuth, PolitiqueOAuth } from "@elpis/auth";
 import {
@@ -64,8 +65,8 @@ import {
   installerCorpsBorne,
   reponseJsonPy,
 } from "@elpis/http";
-import type { CoreModule } from "../core-module";
-import { oauthDeps } from "./shared-dependencies";
+import { memoKey } from "../core-module";
+import type { CoreContext, CoreModule } from "../core-module";
 
 export interface DependancesFamilleOAuth {
   readonly auth: DependancesAuth;
@@ -791,6 +792,20 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
       },
     ],
   };
+}
+
+const OAUTH = memoKey<DependancesOAuth>("oauth-dependencies");
+
+/** OAuth dependencies shared by the authorization server routes and the MCP bridge. */
+export function oauthDeps(ctx: CoreContext): DependancesOAuth {
+  return ctx.memo(OAUTH, () => ({
+    base: ctx.base,
+    config: () => ctx.auth.config(),
+    fraicheursFournisseurs: async () => lireFraicheurs(ctx.auth),
+    localReserveAuxAdmins: ctx.isLocalLoginAdminsOnly,
+    avertir: (message, erreur) => ctx.journal.child({ domaine: "comptes" }).warn({ err: erreur }, message),
+    maintenant: () => (ctx.auth.maintenant ? ctx.auth.maintenant() : Date.now() / 1000),
+  }));
 }
 
 export const module: CoreModule = {

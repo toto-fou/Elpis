@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/evenements/source-redemarrage.ts — settings read at boot and current view of config.json: the "restart needed" source of main. */
+/** apps/core/src/evenements/restart-source.ts — settings read at boot and current view of config.json: the "restart needed" source of main. */
 import { bootRaw, config, configView, HOT_RELOAD_PATHS, HOT_RELOAD_PREFIXES } from "@elpis/config";
 
 import type { SourceRedemarrage } from "./redemarrage";

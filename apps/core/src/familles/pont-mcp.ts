@@ -36,12 +36,10 @@ import type { Extension } from "../app";
 import type { Journal } from "../journal";
 import { decrire, drainOuFermeture } from "../relais/http";
 import type { Famille } from "../routes";
-import { wwwAuthenticate } from "./oauth";
+import { oauthDeps, wwwAuthenticate } from "./oauth";
 import { corpsLu, decouperCible, entetesFlux, installerCorpsBorne } from "@elpis/http";
-import type { CoreModule } from "../core-module";
-import type { CoreContext } from "../core-module";
 import { memoKey } from "../core-module";
-import { oauthDeps } from "./shared-dependencies";
+import type { CoreModule } from "../core-module";
 import { serviceEnProcessus } from "../outils/mcp/en-processus";
 
 export const MCP_PROXY_PREFIX = "/api/mcp-bridge";
@@ -511,23 +509,28 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
   };
 }
 
-const BRIDGE = memoKey<PontMcp>("mcp-bridge");
+export const BRIDGE = memoKey<PontMcp>("mcp-bridge");
 
-/** The bridge is both an extension and a route family: one instance per composition. */
-function bridge(ctx: CoreContext): PontMcp {
-  return ctx.memo(BRIDGE, () =>
-    creerPontMcp({
-      jetons: ctx.auth,
-      oauth: oauthDeps(ctx),
-      journal: ctx.journal.child({ domaine: "mcp-proxy" }),
-      arret: ctx.cycle.signalArret,
-      enProcessus: () => serviceEnProcessus(),
-    }),
-  );
-}
+/** Creates the bridge (it listens for the stop signal and opens an HTTP agent): last of the "jobs" stage. */
+export const wiring: CoreModule = {
+  name: "mcp-bridge-wiring",
+  wire: {
+    jobs: (ctx) =>
+      ctx.provide(
+        BRIDGE,
+        creerPontMcp({
+          jetons: ctx.auth,
+          oauth: oauthDeps(ctx),
+          journal: ctx.journal.child({ domaine: "mcp-proxy" }),
+          arret: ctx.cycle.signalArret,
+          enProcessus: () => serviceEnProcessus(),
+        }),
+      ),
+  },
+};
 
 export const module: CoreModule = {
   name: "mcp-bridge",
-  extensions: (ctx) => [bridge(ctx).extension],
-  routes: (ctx) => bridge(ctx).famille,
+  extensions: (ctx) => [ctx.require(BRIDGE).extension],
+  routes: (ctx) => ctx.require(BRIDGE).famille,
 };

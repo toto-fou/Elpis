@@ -25,7 +25,6 @@ import { module as chat } from "./familles/chat";
 import { module as chats } from "./familles/chats";
 import { module as accounts } from "./familles/comptes";
 import { module as config } from "./familles/config";
-import { module as events } from "./familles/evenements";
 import { module as executions } from "./familles/executions";
 import { module as operations } from "./familles/exploitation";
 import { module as git } from "./familles/git";
@@ -36,7 +35,7 @@ import { module as internalJobs } from "./familles/interne-jobs";
 import { module as internalToolhost } from "./familles/interne-toolhost";
 import { module as jobs } from "./familles/jobs";
 import { module as tokens } from "./familles/jetons";
-import { module as llm } from "./familles/llm";
+import { module as llm, probe as llmProbe } from "./familles/llm";
 import { inProcess as mcpInProcess, module as mcp } from "./familles/mcp";
 import { module as memory } from "./familles/memoire";
 import { engine as metricsEngine, module as metrics } from "./familles/metriques";
@@ -44,16 +43,18 @@ import { module as notifications } from "./familles/notifications";
 import { module as oauth } from "./familles/oauth";
 import { module as openapi } from "./familles/openapi";
 import { module as tools } from "./familles/outils";
-import { module as mcpBridge } from "./familles/pont-mcp";
+import { module as mcpBridge, wiring as mcpBridgeWiring } from "./familles/pont-mcp";
 import { module as prompts } from "./familles/prompts";
 import { indexing as ragIndexing, module as rag } from "./familles/rag";
-import { module as relay } from "./familles/relais";
 import { module as routines } from "./familles/routines";
 import { module as secrets } from "./familles/secrets";
 import { module as skills } from "./familles/skills";
 import { module as usage } from "./familles/usage";
 import { module as voice, ports as voicePorts } from "./familles/voix";
 import { module as webhooks } from "./familles/webhooks";
+import { module as relay } from "./relais";
+import { module as accountsWork } from "./ops/travail-hote";
+import { module as events } from "./evenements";
 import { module as journalFeed } from "./observabilite/journal-feed";
 
 /** The order is the mount order of the route families and, within each boot stage, the wiring order: wire-only modules sit where their stage needs them. */
@@ -67,14 +68,14 @@ export const CORE_MODULES: readonly CoreModule[] = [
   openapi,
   chats,
   prompts,
-  journalFeed,
+  journalFeed, // wire-only, "jobs" stage: before the LLM and engine ports that log
   llm,
   mcp,
   memory,
   ax,
   skills,
   events,
-  metricsEngine,
+  metricsEngine, // wire-only, "bus" stage: before the notifications and RAG indexing
   relay,
   notifications,
   appearance,
@@ -83,17 +84,20 @@ export const CORE_MODULES: readonly CoreModule[] = [
   chatControl,
   images,
   adminImages,
-  chatEngine,
+  chatEngine, // wire-only, "jobs" stage: after the LLM ports, before the tools
   chat,
   chatCompression,
   voice,
-  ragIndexing,
+  ragIndexing, // wire-only, "bus" stage: after the notifications
   rag,
-  desktopPorts,
+  desktopPorts, // wire-only: "auth" stage after the skills ports, "relay" stage before the LLM probe
+  llmProbe, // wire-only, "relay" stage: after the desktop agents stop registration
   desktop,
   tools,
-  voicePorts,
-  mcpInProcess,
+  voicePorts, // wire-only, "jobs" stage: after the tools
+  mcpInProcess, // wire-only, "jobs" stage: after the voice port
+  mcpBridgeWiring, // wire-only, "jobs" stage: last but one, after the in-process server it reaches
+  accountsWork, // wire-only, "jobs" stage: last, so its stop registration comes after every other feature
   config,
   internalToolhost,
   internalJobs,

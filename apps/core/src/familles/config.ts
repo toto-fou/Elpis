@@ -212,5 +212,5 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
 
 export const module: CoreModule = {
   name: "config",
-  routes: (ctx) => creerFamilleConfig({ auth: ctx.auth, racine: ctx.racine }),
+  routes: (ctx) => creerFamilleConfig({ auth: ctx.auth, racine: ctx.root }),
 };

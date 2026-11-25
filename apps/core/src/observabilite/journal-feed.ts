@@ -9,7 +9,7 @@ export const module: CoreModule = {
   wire: {
     jobs: (ctx) =>
       brancherHistoriqueJournal((niveau, message, date) =>
-        ctx.evenements.systemEvents.noterLigneJournal(niveau, message, date),
+        ctx.events.systemEvents.noterLigneJournal(niveau, message, date),
       ),
   },
 };

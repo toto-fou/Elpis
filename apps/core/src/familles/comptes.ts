@@ -29,6 +29,7 @@ import {
   updateUserAvatar,
   validerSession,
   verifyUser,
+  mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
 import { decoderUtf8Py, HttpError, intPy, stripPy, strPy, veritePy } from "@elpis/commun";
@@ -81,8 +82,11 @@ import {
   valeursFormulaire,
 } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
-import type { CoreModule } from "../core-module";
-import { accountsDeps, oidcConfigurations } from "./shared-dependencies";
+import { memoKey } from "../core-module";
+import type { CoreContext, CoreModule } from "../core-module";
+import { oidcConfigurations } from "../identite/oidc/configuration";
+import { getCategories } from "../outils/categories";
+import { ouvrirSessionHistorique } from "../relais/services";
 import { adresseDeFinDeSession } from "../identite/oidc/deconnexion";
 
 export interface DependancesComptes {
@@ -739,6 +743,26 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
       },
     ],
   };
+}
+
+const ACCOUNTS = memoKey<DependancesComptes>("accounts-dependencies");
+
+/** Dependencies shared by the account, token, identity and SSO families (one instance per composition). */
+export function accountsDeps(ctx: CoreContext): DependancesComptes {
+  return ctx.memo(ACCOUNTS, () => {
+    const relayJournal = ctx.journal.child({ domaine: "sandbox-relay" });
+    return {
+      auth: ctx.auth,
+      racine: ctx.root,
+      mandataires: mandatairesDuJournal(),
+      journal: ctx.journal.child({ domaine: "comptes" }),
+      mode: ctx.mode,
+      libellesCategories: () =>
+        Object.fromEntries(getCategories(true).map((c) => [c.name, c.label || c.name])),
+      demarrerHistoriqueFichiers: async (uid) =>
+        void (await ouvrirSessionHistorique(uid, { journal: relayJournal })),
+    };
+  });
 }
 
 export const module: CoreModule = {

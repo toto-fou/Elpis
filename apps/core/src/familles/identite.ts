@@ -61,7 +61,8 @@ import { lireReglagesAuth } from "../identite/reglages";
 import type { Fournisseur } from "../identite/reglages";
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
-import { accountsDeps, oidcConfigurations } from "./shared-dependencies";
+import { oidcConfigurations } from "../identite/oidc/configuration";
+import { accountsDeps } from "./comptes";
 import { piloteBac } from "../admin/pilote-bac";
 
 export interface DependancesIdentite {
@@ -595,8 +596,8 @@ export const module: CoreModule = {
       configurations: oidcConfigurations(ctx),
       demarrerHistoriqueFichiers: accounts.demarrerHistoriqueFichiers,
       logMetric: accounts.logMetric,
-      publierSuspension: async (uid) => (await ctx.evenements.suspendre(uid)).propage,
-      revoquer: (uid, sid) => ctx.evenements.revoquer(uid, sid),
+      publierSuspension: async (uid) => (await ctx.events.suspendre(uid)).propage,
+      revoquer: (uid, sid) => ctx.events.revoquer(uid, sid),
       bac: piloteBac(),
     });
   },

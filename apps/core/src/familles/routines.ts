@@ -274,5 +274,6 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
 
 export const module: CoreModule = {
   name: "routines",
-  routes: (ctx) => creerFamilleRoutines({ base: ctx.base, planificateur: ctx.planificateur }),
+  routes: (ctx) => creerFamilleRoutines({ base: ctx.base, planificateur: ctx.scheduler }),
+  stopAccount: (ctx, uid) => ctx.scheduler.arreterCompte(uid),
 };

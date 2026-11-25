@@ -5,7 +5,9 @@ import { brancherContexte } from "./contexte/branchements";
 import type { CoreModule } from "./core-module";
 import { brancherExecutions } from "./executions/branchements";
 import { brancherObservabilite } from "./observabilite/branchements";
+import { arreterToursDuCompte } from "./tour/etat";
 import { brancherTour } from "./tour/branchements";
+import { jobsTour } from "./tour/ports-jobs";
 
 export const module: CoreModule = {
   name: "chat-engine",
@@ -17,5 +19,9 @@ export const module: CoreModule = {
       brancherTour();
       brancherObservabilite(ctx.base);
     },
+  },
+  stopAccount: (_ctx, uid) => {
+    jobsTour()?.oublierCompte(uid);
+    return arreterToursDuCompte(uid);
   },
 };

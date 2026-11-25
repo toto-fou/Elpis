@@ -229,7 +229,7 @@ export const indexing: CoreModule = {
   wire: {
     bus: (ctx) =>
       brancherIndexationRag(ctx.mode, ctx.base, ctx.cycle, {
-        diffuser: (message) => ctx.evenements.diffuserPartout(message),
+        diffuser: (message) => ctx.events.diffuserPartout(message),
         meneur: ctx.mode === "main" ? meneur() : null,
       }),
   },

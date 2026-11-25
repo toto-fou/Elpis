@@ -36,11 +36,15 @@ import {
   filterSharedConnectors,
 } from "../llm/acces-moteurs";
 import {
+  arreterSondeModeles,
   CURRENT_LOADED_MODELS,
   ensureModelPoller,
   modelCache,
+  peutVoirModeles,
+  rafraichirModeles,
   refreshModelCache,
   refreshModelsEverywhere,
+  surOuvertureFlux,
 } from "../llm/cache-modeles";
 import {
   champsDeCreation,
@@ -82,7 +86,6 @@ import { acteurDe } from "./secrets";
 import { corpsJson, entrees, ouvrirFlux, parametreRequete, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { brancherDiffusionLlm, brancherLlm } from "../llm/branchement";
-import { arreterSondeModeles } from "../llm/cache-modeles";
 
 export interface DependancesLlm {
   readonly base: Base;
@@ -1069,12 +1072,15 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
 
 export const module: CoreModule = {
   name: "llm",
+  busHooks: () => ({
+    canSeeModels: peutVoirModeles,
+    onStreamOpen: surOuvertureFlux,
+    onModelsRefresh: rafraichirModeles,
+  }),
   wire: {
-    relay: (ctx) =>
-      ctx.cycle.signalArret.addEventListener("abort", () => arreterSondeModeles(), { once: true }),
     jobs: (ctx) => {
       brancherLlm(ctx.base);
-      brancherDiffusionLlm({ systemEvents: ctx.evenements.systemEvents, versMain: ctx.evenements.versMain });
+      brancherDiffusionLlm({ systemEvents: ctx.events.systemEvents, versMain: ctx.events.versMain });
     },
   },
   routes: (ctx) =>
@@ -1084,4 +1090,13 @@ export const module: CoreModule = {
       journal: ctx.journal.child({ domaine: "llm" }),
       arret: ctx.cycle.signalArret,
     }),
+};
+
+/** Stops the model probe with the process: after the desktop agents are registered to stop, before the bus. */
+export const probe: CoreModule = {
+  name: "llm-probe",
+  wire: {
+    relay: (ctx) =>
+      ctx.cycle.signalArret.addEventListener("abort", () => arreterSondeModeles(), { once: true }),
+  },
 };

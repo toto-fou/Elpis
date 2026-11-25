@@ -309,7 +309,7 @@
   },
   "apps/core/src/familles/interne-toolhost.ts": {
     "elpis/no-silent-failure": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/familles/jetons.ts": {

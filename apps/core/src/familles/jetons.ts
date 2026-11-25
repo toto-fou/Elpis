@@ -16,7 +16,7 @@ import { utilisateur } from "./comptes";
 import type { DependancesComptes } from "./comptes";
 import { corpsJson, entrees, py } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { accountsDeps } from "./shared-dependencies";
+import { accountsDeps } from "./comptes";
 
 /** Famille d'outils → catégorie portée par ses outils (`mcp/families.py`, FAMILY_CATEGORY). */
 const CATEGORIE_DE_FAMILLE: Readonly<Record<string, string>> = {

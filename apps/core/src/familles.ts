@@ -14,5 +14,5 @@ export function famillesParDefaut(mode: ModeApp, methodes?: MethodesConnexion): 
 
 export const module: CoreModule = {
   name: "default-routes",
-  routes: (ctx) => famillesParDefaut(ctx.mode, async () => methodesPubliques(await ctx.fournisseursActifs())),
+  routes: (ctx) => famillesParDefaut(ctx.mode, async () => methodesPubliques(await ctx.activeProviders())),
 };

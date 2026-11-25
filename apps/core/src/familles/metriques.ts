@@ -718,20 +718,27 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
 
 const ENGINE = memoKey<MoteurMetriques>("metrics-engine");
 
-/** The metrics engine is wired on the bus and read again by the metrics and operations routes. */
+/** The metrics engine wired on the bus, read by the metrics and operations routes. */
 export function metricsEngine(ctx: CoreContext): MoteurMetriques {
-  return ctx.memo(ENGINE, () =>
-    brancherMoteurMetriques({
-      mode: ctx.mode,
-      base: ctx.base,
-      cycle: ctx.cycle,
-      evenements: ctx.evenements,
-      journal: ctx.journal.child({ domaine: "metrics" }),
-    }),
-  );
+  return ctx.require(ENGINE);
 }
 
-export const engine: CoreModule = { name: "metrics-engine", wire: { bus: (ctx) => void metricsEngine(ctx) } };
+export const engine: CoreModule = {
+  name: "metrics-engine",
+  wire: {
+    bus: (ctx) =>
+      ctx.provide(
+        ENGINE,
+        brancherMoteurMetriques({
+          mode: ctx.mode,
+          base: ctx.base,
+          cycle: ctx.cycle,
+          evenements: ctx.events,
+          journal: ctx.journal.child({ domaine: "metrics" }),
+        }),
+      ),
+  },
+};
 
 export const module: CoreModule = {
   name: "metrics",

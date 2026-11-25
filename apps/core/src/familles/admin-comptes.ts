@@ -711,8 +711,8 @@ export const module: CoreModule = {
       base: ctx.base,
       auth: ctx.auth,
       journal: ctx.journal.child({ domaine: "admin" }),
-      revoquer: (uid) => ctx.evenements.revoquer(uid),
-      publierSuspension: async (uid) => (await ctx.evenements.suspendre(uid)).propage,
+      revoquer: (uid) => ctx.events.revoquer(uid),
+      publierSuspension: async (uid) => (await ctx.events.suspendre(uid)).propage,
       bac: piloteBac(),
     }),
 };

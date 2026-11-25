@@ -12,7 +12,6 @@ import { cheminJournalCommun } from "./evenements";
 import { journal } from "./journal";
 import { resoudreModeApp } from "./mode";
 import { configurerJournalProcess, ecrivainDuProcess } from "./observabilite/journal-acces";
-import { brancherTravailDesComptes } from "./ops/travail-hote";
 import { configurerSecuriteDuCore } from "./securite";
 
 const GRACE_APRES_FORCAGE_MS = 5_000;
@@ -33,7 +32,6 @@ async function principal(): Promise<void> {
   configurerSecuriteDuCore();
   await demarrerBase(mode);
   const composition = await composer(mode, base(), log, undefined, undefined, { cycle });
-  brancherTravailDesComptes(cycle, base(), journal("backup"));
   // Journal de sécurité : début et fin d'écriture de ce process (un écrivain sans fin s'est arrêté brutalement).
   demarrerAudit();
   cycle.alArret("journal de sécurité", arreterAudit);

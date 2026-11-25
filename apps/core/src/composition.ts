@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/composition.ts — socle d'un process du core : authentification, gardes, cycle de vie, bus d'événements, relais, tâches de fond et planificateur ; les modules de `modules.ts` y branchent leurs ports et leurs routes. */
+/** apps/core/src/composition.ts — base of a core process: authentication, guards, lifecycle, event bus, relay, jobs and scheduler; the modules of `modules.ts` wire their ports and routes onto it. */
 import {
   creerGardes,
   dependancesParDefaut,
@@ -13,10 +13,19 @@ import type { Base } from "@elpis/db";
 import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/securite";
 
 import type { Extension } from "./app";
-import { moduleExtensions, moduleRoutes, WIRE_STAGES, wireModules } from "./core-module";
+import {
+  moduleBusHooks,
+  moduleExtensions,
+  moduleRoutes,
+  stopAccountEverywhere,
+  validateModules,
+  WIRE_STAGES,
+  wireModules,
+} from "./core-module";
 import type { CoreContext, MemoKey, OptionsComposition, WireStage } from "./core-module";
+import { SORTANT_OIDC } from "./identite/oidc/configuration";
 import { CycleDeVie } from "./cycle";
-import { jetonServiceDuManifeste } from "./familles/interne-toolhost";
+import { jetonServiceDuManifeste } from "./identite/service-token";
 import { fraicheursDe, lecteurActifs } from "./identite/fraicheur";
 import { lireReglagesAuth } from "./identite/reglages";
 import { sessionAdmise } from "./identite/session";
@@ -27,22 +36,19 @@ import {
   SOURCE_REDEMARRAGE,
 } from "./evenements";
 import type { Evenements } from "./evenements";
+import type { BusHooks } from "./core-module";
 import { brancherJobs } from "./jobs/branchements";
 import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
 import { installerRefusGeneriques, signalerRefusAuth } from "./journal-securite/auditer";
-import { peutVoirModeles, rafraichirModeles, surOuvertureFlux } from "./llm/cache-modeles";
 import type { ModeApp } from "./mode";
 import { ecrivainDuProcess, journalAcces } from "./observabilite/journal-acces";
 import { installerMaintenance } from "./ops/bascule";
-import { annulerEnFondDuCompte } from "./outils/integres/task/fond";
 import { creerRelais } from "./relais";
 import type { Relais } from "./relais";
 import type { Famille, Gardes } from "./routes";
 import { installerMeneur, Meneur } from "./routines/meneur";
-import { installerPlanificateur, Planificateur, planificateurDuProcess } from "./routines/planificateur";
-import { arreterToursDuCompte } from "./tour/etat";
-import { jobsTour } from "./tour/ports-jobs";
+import { installerPlanificateur, Planificateur } from "./routines/planificateur";
 import { CORE_MODULES } from "./modules";
 
 export type { OptionsComposition } from "./core-module";
@@ -86,6 +92,8 @@ function brancherBus(
   journal: Journal,
   racine: string,
   relais: Relais | undefined,
+  hooks: BusHooks,
+  arreterExecutions: (uid: number) => number,
 ): Evenements {
   const cheminJournal = cheminJournalCommun(racine);
   let ecrireJournal = ecrivainDuProcess(cheminJournal);
@@ -100,28 +108,18 @@ function brancherBus(
     journal: journal.child({ domaine: "evenements" }),
     cheminJournal,
     ecrireJournal,
-    peutVoirModeles,
+    ...(hooks.canSeeModels === undefined ? {} : { peutVoirModeles: hooks.canSeeModels }),
   };
   if (mode === "admin") return brancherEvenements({ ...commun, mode });
   return brancherEvenements({
     ...commun,
     mode,
-    surOuvertureFlux,
+    ...(hooks.onStreamOpen === undefined ? {} : { surOuvertureFlux: hooks.onStreamOpen }),
     redemarrage: SOURCE_REDEMARRAGE,
     fermerTerminaux: (uid, sid) => relais?.fermerTerminauxDuCompte(uid, sid) ?? 0,
-    arreterExecutions: (uid) => arreterExecutionsDuCompte(uid),
-    rafraichirModeles,
+    arreterExecutions,
+    ...(hooks.onModelsRefresh === undefined ? {} : { rafraichirModeles: hooks.onModelsRefresh }),
   });
-}
-
-/** Coupe tout ce que le compte fait dans ce process (tours, runs de routine, sous-agents en fond) et oublie ses réveils en attente ; nombre d'exécutions coupées. */
-function arreterExecutionsDuCompte(uid: number): number {
-  jobsTour()?.oublierCompte(uid);
-  return (
-    arreterToursDuCompte(uid) +
-    (planificateurDuProcess()?.arreterCompte(uid) ?? 0) +
-    annulerEnFondDuCompte(uid)
-  );
 }
 
 /** Planificateur des routines : dans main seul, leader unique entre process (verrou rendu dès l'annonce de l'arrêt), démarré au cycle, runs drainés à l'arrêt. */
@@ -150,12 +148,67 @@ export function brancherPlanificateur(
   return planificateur;
 }
 
-/** Build state of the base, read by the context getters: a late field read before its stage is a wiring defect. */
+type EagerContext = Pick<
+  CoreContext,
+  "mode" | "base" | "journal" | "root" | "auth" | "cycle" | "isLocalLoginAdminsOnly" | "activeProviders"
+>;
+
+/** The context of one composition and the slots the base fills as its boot advances. */
+function creerContexte(eager: EagerContext): {
+  ctx: CoreContext;
+  built: { scheduler?: Planificateur; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null };
+  reach: (stage: WireStage) => void;
+} {
+  let reached = -1;
+  const reach = (stage: WireStage): void => {
+    reached = WIRE_STAGES.indexOf(stage);
+  };
+  const built: { scheduler?: Planificateur; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null } =
+    {};
+  const memoised = new Map<symbol, unknown>();
+  const provided = new Map<symbol, unknown>();
+  const ctx: CoreContext = {
+    ...eager,
+    get scheduler() {
+      return built.scheduler ?? notReached("scheduler", "scheduler");
+    },
+    get relay() {
+      return reached >= WIRE_STAGES.indexOf("relay") ? built.relay : notReached("relay", "relay");
+    },
+    get events() {
+      return built.events ?? notReached("events", "bus");
+    },
+    get jobs() {
+      return built.jobs === undefined ? notReached("jobs", "jobs") : built.jobs;
+    },
+    memo<T>(key: MemoKey<T>, make: () => T): T {
+      if (memoised.has(key.id)) return memoised.get(key.id) as T;
+      const value = make();
+      memoised.set(key.id, value);
+      return value;
+    },
+    provide<T>(key: MemoKey<T>, value: T): void {
+      if (provided.has(key.id)) throw new Error(`context object '${key.id.description}' is provided twice`);
+      provided.set(key.id, value);
+    },
+    require<T>(key: MemoKey<T>): T {
+      if (!provided.has(key.id))
+        throw new Error(`context object '${key.id.description}' is read before it is provided`);
+      return provided.get(key.id) as T;
+    },
+    find<T>(key: MemoKey<T>): T | undefined {
+      return provided.get(key.id) as T | undefined;
+    },
+  };
+  return { ctx, built, reach };
+}
+
+/** A late context field read before its stage is a wiring defect. */
 function notReached(field: string, stage: WireStage): never {
   throw new Error(`context field '${field}' is read before the '${stage}' stage`);
 }
 
-/** Ce que `creerApp` monte pour ce mode ; les modules de `modules.ts` y ajoutent leurs ports, extensions et familles. */
+/** What `creerApp` mounts for this mode: the base, then the ports, extensions and route families of the modules. */
 export async function composer(
   mode: ModeApp,
   base: Base,
@@ -178,50 +231,22 @@ export async function composer(
     ...dep,
   };
   const cycle = options.cycle ?? new CycleDeVie(journal.child({ domaine: "cycle" }));
-  let reached = -1;
-  const reach = (stage: WireStage): void => {
-    reached = WIRE_STAGES.indexOf(stage);
-  };
-  const isReached = (stage: WireStage): boolean => reached >= WIRE_STAGES.indexOf(stage);
-  const built: {
-    planificateur?: Planificateur;
-    relais?: Relais;
-    evenements?: Evenements;
-    jobs?: ServiceJobs | null;
-  } = {};
-  const memoised = new Map<symbol, unknown>();
-  const ctx: CoreContext = {
+  const modules = options.modules ?? CORE_MODULES;
+  validateModules(modules);
+  const { ctx, built, reach } = creerContexte({
     mode,
     base,
     journal,
-    racine,
+    root: racine,
     auth,
     cycle,
-    options,
-    localReserveAuxAdmins,
-    fournisseursActifs,
-    get planificateur() {
-      return built.planificateur ?? notReached("planificateur", "scheduler");
-    },
-    get relais() {
-      return isReached("relay") ? built.relais : notReached("relais", "relay");
-    },
-    get evenements() {
-      return built.evenements ?? notReached("evenements", "bus");
-    },
-    get jobs() {
-      return built.jobs === undefined ? notReached("jobs", "jobs") : built.jobs;
-    },
-    memo<T>(key: MemoKey<T>, make: () => T): T {
-      if (memoised.has(key.id)) return memoised.get(key.id) as T;
-      const value = make();
-      memoised.set(key.id, value);
-      return value;
-    },
-  };
+    isLocalLoginAdminsOnly: localReserveAuxAdmins,
+    activeProviders: fournisseursActifs,
+  });
+  if (options.sortantOidc !== undefined) ctx.provide(SORTANT_OIDC, options.sortantOidc);
   reach("auth");
-  await wireModules(CORE_MODULES, ctx, "auth");
-  built.planificateur = brancherPlanificateur(
+  wireModules(modules, ctx, "auth");
+  built.scheduler = brancherPlanificateur(
     mode,
     base,
     cycle,
@@ -229,7 +254,7 @@ export async function composer(
     localReserveAuxAdmins,
   );
   reach("scheduler");
-  await wireModules(CORE_MODULES, ctx, "scheduler");
+  wireModules(modules, ctx, "scheduler");
   const relais =
     mode === "main"
       ? creerRelais({
@@ -239,15 +264,17 @@ export async function composer(
         })
       : undefined;
   if (relais !== undefined) {
-    built.relais = relais;
+    built.relay = relais;
     cycle.alArret("relais vers l'hôte d'outils", () => relais.fermer());
   }
   reach("relay");
-  await wireModules(CORE_MODULES, ctx, "relay");
-  const bus = brancherBus(mode, cycle, auth, journal, racine, relais);
-  built.evenements = bus;
+  wireModules(modules, ctx, "relay");
+  const bus = brancherBus(mode, cycle, auth, journal, racine, relais, moduleBusHooks(modules, ctx), (uid) =>
+    stopAccountEverywhere(modules, ctx, uid),
+  );
+  built.events = bus;
   reach("bus");
-  await wireModules(CORE_MODULES, ctx, "bus");
+  wireModules(modules, ctx, "bus");
   built.jobs =
     mode === "main"
       ? brancherJobs(base, cycle, (m) => bus.diffuserPartout(m), {
@@ -255,7 +282,7 @@ export async function composer(
         })
       : null;
   reach("jobs");
-  await wireModules(CORE_MODULES, ctx, "jobs");
+  wireModules(modules, ctx, "jobs");
   return {
     extensions: [
       ...(ecrivainDuProcess() === null
@@ -264,10 +291,10 @@ export async function composer(
       (app) => installerMaintenance(app),
       (app) => installerAuth(app, auth),
       (app) => installerRefusGeneriques(app),
-      ...moduleExtensions(CORE_MODULES, ctx),
+      ...moduleExtensions(modules, ctx),
     ],
     gardes: creerGardes(auth),
-    familles: moduleRoutes(CORE_MODULES, ctx),
+    familles: moduleRoutes(modules, ctx),
     evenements: bus,
   };
 }

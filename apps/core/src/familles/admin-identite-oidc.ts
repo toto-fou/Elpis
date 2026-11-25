@@ -24,7 +24,8 @@ import type { OptionsSortant } from "../identite/sortant";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille } from "../routes";
 import type { CoreModule } from "../core-module";
-import { accountsDeps, oidcConfigurations } from "./shared-dependencies";
+import { SORTANT_OIDC, oidcConfigurations } from "../identite/oidc/configuration";
+import { accountsDeps } from "./comptes";
 import { maintenirDecouvertesChaudes } from "../identite/oidc/rechauffement";
 
 export interface DependancesAdminIdentiteOidc {
@@ -173,6 +174,6 @@ export const module: CoreModule = {
       mandataires: accountsDeps(ctx).mandataires,
       journal: ctx.journal.child({ domaine: "admin" }),
       configurations: oidcConfigurations(ctx),
-      ...(ctx.options.sortantOidc === undefined ? {} : { sortant: ctx.options.sortantOidc }),
+      ...(ctx.find(SORTANT_OIDC) === undefined ? {} : { sortant: ctx.find(SORTANT_OIDC) }),
     }),
 };

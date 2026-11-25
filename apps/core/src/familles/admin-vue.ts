@@ -185,7 +185,7 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
 /** Vue d'ensemble de la console : sondes et faits réels, réglages en attente lus auprès de main. */
 function adminOverview(ctx: CoreContext): DependancesAdminVue {
   const journal = ctx.journal.child({ domaine: "admin" });
-  const { base, auth, evenements } = ctx;
+  const { base, auth, events: evenements } = ctx;
   const maintenant = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
   const enAttente = async (): Promise<string[]> =>
     evenements.empreinte
@@ -196,7 +196,7 @@ function adminOverview(ctx: CoreContext): DependancesAdminVue {
   return {
     base,
     journal,
-    racine: ctx.racine,
+    racine: ctx.root,
     sondes: sondesParDefaut({ base, journal }),
     faits: {
       ...faitsParDefaut({ base, journal, maintenant, enAttente }),

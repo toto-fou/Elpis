@@ -265,5 +265,5 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
 
 export const module: CoreModule = {
   name: "webhooks",
-  routes: (ctx) => creerFamilleWebhooks({ base: ctx.base, planificateur: ctx.planificateur }),
+  routes: (ctx) => creerFamilleWebhooks({ base: ctx.base, planificateur: ctx.scheduler }),
 };

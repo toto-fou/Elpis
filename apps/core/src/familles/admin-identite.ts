@@ -466,6 +466,6 @@ export const module: CoreModule = {
       base: ctx.base,
       auth: ctx.auth,
       journal: ctx.journal.child({ domaine: "admin" }),
-      revoquer: (uid) => ctx.evenements.revoquer(uid),
+      revoquer: (uid) => ctx.events.revoquer(uid),
     }),
 };

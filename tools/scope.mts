@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** tools/scope.mts — components touched by a branch: fails when several stay unexplained by a public entry point change or a label; `--base <ref>` (default origin/main), `--head <ref>` (default HEAD), `--report-only`; labels come from env SCOPE_LABELS (JSON array). */
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 
 /** Paths that belong to no component (generated, tracking, documentation and root Markdown files). */
 const FREE = [
@@ -83,13 +84,18 @@ export function evaluate(paths: readonly string[], labels: readonly string[], ct
 
 const git = (...args: string[]): string =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 26 });
-const json = (rev: string, path: string): Record<string, unknown> | null => {
+/** JSON file at `rev`; `null` only when the file does not exist there, any other git error is thrown. */
+export function jsonAt(rev: string, path: string, run = git): Record<string, unknown> | null {
+  let text: string;
   try {
-    return JSON.parse(git("show", `${rev}:${path}`)) as Record<string, unknown>;
-  } catch {
-    return null;
+    text = run("show", `${rev}:${path}`);
+  } catch (e) {
+    const stderr = String((e as { stderr?: unknown }).stderr ?? "");
+    if (/does not exist in|exists on disk, but not in/.test(stderr)) return null;
+    throw e;
   }
-};
+  return JSON.parse(text) as Record<string, unknown>;
+}
 
 /** Workspace dependencies read at `head`, by owner name. */
 function workspaceDependencies(head: string): Record<string, string[]> {
@@ -98,7 +104,7 @@ function workspaceDependencies(head: string): Record<string, string[]> {
     .filter((f) => /^(?:(?:packages|apps)\/[^/]+|frontend)\/package\.json$/.test(f));
   const out: Record<string, string[]> = {};
   for (const f of files) {
-    const p = json(head, f) ?? {};
+    const p = jsonAt(head, f) ?? {};
     const name = (id: string): string => (id === "@elpis/web" ? "web" : id.replace("@elpis/", ""));
     out[name(String(p["name"]))] = Object.keys({
       ...(p["dependencies"] as object),
@@ -120,7 +126,7 @@ function main(args: string[]): number {
       .filter(Boolean);
     const labels = JSON.parse(process.env["SCOPE_LABELS"] || "[]") as string[];
     const exportsChanged = (path: string): boolean => {
-      const [before, after] = [json(base, path), json(head, path)];
+      const [before, after] = [jsonAt(base, path), jsonAt(head, path)];
       return (
         !before ||
         !after ||
@@ -140,4 +146,6 @@ function main(args: string[]): number {
   }
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+// `import.meta.main` exists from Node 24.2 on: compare the file with the script otherwise.
+if (import.meta.main ?? import.meta.filename === realpathSync(process.argv[1]!))
+  process.exitCode = main(process.argv.slice(2));

@@ -1,0 +1,1 @@
+[{ "from": "packages/commun", "to": "packages/common", "rename": ["@elpis/commun", "@elpis/common"] }]

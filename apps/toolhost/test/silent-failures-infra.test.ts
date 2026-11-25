@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { brancherJournal } from "@elpis/commun";
+import { brancherJournal, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "@elpis/commun";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { lireFichierJeton } from "../src/config";
+import { chargerConfig, lireFichierJeton } from "../src/config";
 import { RAPPEL_ABSENT } from "../src/fichiers/commun";
 import { bornee, espaceLibre, quotaOctetsImport, remplissageVolume } from "../src/fichiers/quota";
 import { isJsonParseError } from "../src/json-error";
@@ -36,7 +36,8 @@ const absent = (): string => path.join(racine, "missing");
 
 describe("warnUnlessAbsent", () => {
   it("stays quiet for ENOENT and traces anything else without the message", () => {
-    warnUnlessAbsent("t: absent", Object.assign(new Error("open /home/x"), { code: "ENOENT" }));
+    for (const code of ["ENOENT", "ENOTDIR", "ELOOP"])
+      warnUnlessAbsent("t: absent", Object.assign(new Error("open /home/x"), { code }));
     expect(warn).not.toHaveBeenCalled();
     warnUnlessAbsent("t: denied", Object.assign(new Error("open /home/other/x"), { code: "EACCES" }));
     expect(logged()).toContain("t: denied");
@@ -63,15 +64,58 @@ describe("isJsonParseError", () => {
   });
 });
 
+describe("hostile JSON bodies", () => {
+  const corps: [string, Uint8Array][] = [
+    ["duplicate keys", Buffer.from('{"a":1,"a":2}')],
+    ["NaN", Buffer.from("NaN")],
+    ["empty", Buffer.from("")],
+    ["truncated", Buffer.from('{"a":')],
+    ["BOM", Buffer.from('\ufeff{"a":1}')],
+    ["invalid UTF-8", Uint8Array.from([0x7b, 0xff, 0xfe, 0x7d])],
+    ["deep arrays", Buffer.from("[".repeat(200_000))],
+    ["deep objects", Buffer.from('{"a":'.repeat(100_000))],
+    ["huge integer", Buffer.from("9".repeat(6000))],
+    ["huge exponent", Buffer.from("1e99999999")],
+    ["lone surrogate", Buffer.from('"\\ud800"')],
+    ["NUL bytes", Buffer.from("\u0000\u0000")],
+  ];
+  it.each(corps)("%s: parsed or rejected as a JSON failure, never another error", (_nom, octets) => {
+    for (const lire of [() => pyJsonLoadsOctets(octets), () => pyJsonLoads(texteJsonPy(octets))]) {
+      try {
+        lire();
+      } catch (e) {
+        expect(isJsonParseError(e), String(e)).toBe(true);
+      }
+    }
+  });
+});
+
 describe("config token file", () => {
   it("returns an empty token quietly when absent", () => {
     expect(lireFichierJeton(absent())).toBe("");
     expect(warn).not.toHaveBeenCalled();
   });
-  it("traces an unreadable token file and never logs its path", () => {
-    expect(lireFichierJeton(racine)).toBe("");
-    expect(logged()).toContain("config: reading a token file");
-    expect(logged()).not.toContain(racine);
+  it("refuses to start on a present but unreadable token file", () => {
+    expect(() => lireFichierJeton(racine)).toThrow(/refusing to start/u);
+    const f = path.join(racine, "token");
+    writeFileSync(f, "secret-token\n");
+    expect(lireFichierJeton(f)).toBe("secret-token");
+  });
+  it("chargerConfig refuses to start when the token file is unreadable, and when the manifest is", () => {
+    const toolhost = path.join(racine, "toolhost.json");
+    writeFileSync(toolhost, JSON.stringify({ token_file: racine }));
+    expect(() => chargerConfig(toolhost, {})).toThrow(/refusing to start/u);
+    const manifest = path.join(racine, "mcp.json");
+    writeFileSync(manifest, "{ not json");
+    writeFileSync(toolhost, "{}");
+    const avant = process.env["APP_MCP_MANIFEST"];
+    process.env["APP_MCP_MANIFEST"] = manifest;
+    try {
+      expect(() => chargerConfig(toolhost, {})).toThrow(/manifest.*refusing to start/su);
+    } finally {
+      if (avant === undefined) delete process.env["APP_MCP_MANIFEST"];
+      else process.env["APP_MCP_MANIFEST"] = avant;
+    }
   });
 });
 

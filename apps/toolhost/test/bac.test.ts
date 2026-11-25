@@ -375,6 +375,24 @@ describe("/api/internal/sandbox/restore et /discard (bac mis de côté sous l'ho
     expect(existsSync(dossier)).toBe(false);
   });
 
+  it.skipIf(process.getuid?.() === 0)(
+    "discard refusé par le système : 502 générique, sans chemin de l'hôte, cause au journal",
+    async () => {
+      await garnir();
+      await requete("POST", "/api/internal/sandbox/set-aside", { stamp: 4321 }, FAUX);
+      const sb = path.join(tmp, "sb");
+      chmodSync(sb, 0o500);
+      try {
+        const r = await requete("POST", "/api/internal/sandbox/discard", { stamp: 4321 }, FAUX);
+        expect(r.statusCode).toBe(502);
+        expect(r.body).not.toContain(tmp);
+        expect(r.body).toContain("Demandez à votre administrateur");
+      } finally {
+        chmodSync(sb, 0o700);
+      }
+    },
+  );
+
   it("nom de compte commençant par _ : jamais mis de côté, instantanés des autres comptes intacts", async () => {
     mkdirSync(path.join(tmp, "sb", "_snapshots", "autre"), { recursive: true });
     const r = await requete(

@@ -82,7 +82,8 @@ type CorpsErreur = { error?: unknown; code?: unknown; status?: unknown };
 export function hostOf(url: unknown): string {
   try {
     return new URL(String(url)).host;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return "";
   }
 }
@@ -353,7 +354,8 @@ export function noeudsAria(yaml: unknown): NoeudAria[] {
     let name = m[2] || "";
     try {
       name = JSON.parse(`"${name}"`) as string;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       /* nom gardé tel quel */
     }
     const cle = `${m[1]}\u0000${name}`;
@@ -462,7 +464,8 @@ export function longueurJsonPy(valeur: unknown): number {
   let j: string;
   try {
     j = (JSON.stringify(valeur) as string | undefined) ?? "null";
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return Infinity;
   }
   let n = j.length,

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { noteFailure } from "./best-effort.ts";
 // browser-service/src/tab_util.ts — onglets d'une session : annonce des onglets ouverts ou fermés par la page, rappel de l'onglet actif (pur, sans Playwright).
 
 /** Ce que les fonctions lisent d'un onglet (Page de Playwright). */
@@ -33,7 +34,8 @@ export interface AnnonceOnglets {
 export function urlOnglet(page: OngletUrl): string {
   try {
     return page.url();
-  } catch {
+  } catch (e) {
+    noteFailure("tab_util.urlOnglet", e);
     return "";
   }
 }

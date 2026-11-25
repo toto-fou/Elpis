@@ -19,6 +19,7 @@ import { BASELINE_DIR, SCREENSHOT_DIR } from "../reglages.ts";
 import { intercepteurs, repondreErreur } from "../requete.ts";
 import { bornerValeur, couperTexte, longueurJsonPy, summarizeNetwork } from "../result_util.ts";
 import { safeOwner, sous } from "../session_util.ts";
+import { bestEffort, handleExpected, tolerated } from "../best-effort.ts";
 
 // ======================== VISUAL REGRESSION (in-browser canvas diff) ========================
 // Compare la page (ou un élément) à un baseline "golden". Premier passage (ou
@@ -182,7 +183,7 @@ async function zonesMasquees(page: Page, selector: string | null, masques: strin
             .filter((b) => b.w > 1 && b.h > 1),
         origine,
       )
-      .catch(() => []);
+      .catch(tolerated("page.evaluateAll", []));
     if (boites.length) rects.push(...boites);
     else absents.push(m);
   }
@@ -901,8 +902,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           await frame.waitForSelector(selector, { state, timeout: Math.min(timeout, 5000) });
           found = true;
           break;
-        } catch {
-          /* not in this frame within 5 s: next one */
+        } catch (e) {
+          handleExpected("page.waitForSelector", e);
         }
       }
       if (!found) await page.waitForSelector(selector, { state, timeout });
@@ -930,12 +931,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
           )
         : null;
       const out = summarizeNetwork(networkLog, { last, filter: filter || "", types: typeSet });
-      let pageUrl = "";
-      try {
-        pageUrl = page.url();
-      } catch {
-        /* page closed */
-      }
+      const pageUrl = bestEffort("page.url", () => page.url()) ?? "";
       res.json({ ...out, page_url: pageUrl });
     } catch (e) {
       res.status(500).json({ error: (e as Error).message });
@@ -968,7 +964,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
             let table: HTMLElement | null;
             try {
               table = document.querySelector<HTMLElement>(sel);
-            } catch {
+            } catch (e) {
+              if (!(e instanceof DOMException && e.name === "SyntaxError")) throw e;
               return { error: `Invalid selector "${sel}".` };
             }
             if (!table) return { error: `No element matches "${sel}".` };
@@ -1132,7 +1129,7 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
               undefined,
               { timeout: 3000 },
             )
-            .catch(() => "");
+            .catch(tolerated("page.evaluate", ""));
         }
         // Le texte d'une <iframe> n'apparaît JAMAIS dans celui du document
         // parent : sur une appli encadrée, extract_text rendait la coquille et
@@ -1151,8 +1148,8 @@ export function registerPageRoutes(app: Application, ctx: ServiceContext) {
                 parts.push(`\n[iframe ${f.url()}]\n` + clean(ft));
                 read++;
               }
-            } catch {
-              /* frame detached meanwhile */
+            } catch (e) {
+              handleExpected("page.frameText", e);
             }
           }
           if (shadowText) parts.push(shadowText);

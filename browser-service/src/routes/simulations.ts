@@ -5,6 +5,7 @@ import type { Application, Request, Response } from "express";
 import type { ServiceContext, Session, Simulation } from "../contexte.ts";
 import { compilerMotif } from "../motif.ts";
 import { intercepteurs } from "../requete.ts";
+import { handleExpected, tolerated } from "../best-effort.ts";
 
 /** Corps de /mock/add, chaque champ vérifié par mockValide. */
 interface CorpsMockAjout {
@@ -50,7 +51,7 @@ async function ensureMockHandler(session: Session) {
   session._mocks = session._mocks || [];
   // Use context.route so it covers all pages in the session (incl. new tabs).
   await context.route("**/*", async (route, request) => {
-    if (session._mocksSuspendus) return route.fallback().catch(() => {});
+    if (session._mocksSuspendus) return route.fallback().catch(tolerated("simulations.fallback"));
     const url = request.url();
     const method = request.method();
     const mocks = session._mocks || [];
@@ -77,8 +78,8 @@ async function ensureMockHandler(session: Session) {
     // Aucun mock : on passe la main (la garde des destinations décide).
     try {
       await route.fallback();
-    } catch {
-      /* route already handled or page gone */
+    } catch (e) {
+      handleExpected("simulations.fallback", e);
     }
   });
   session._mockHandlerRegistered = true;

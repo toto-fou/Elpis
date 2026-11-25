@@ -28,6 +28,7 @@ import {
 } from "../secret_util.ts";
 import type { DescriptionChamp, ErreurSecret, Poignee } from "../secret_util.ts";
 import { closeSession } from "../sessions.ts";
+import { tolerated } from "../best-effort.ts";
 
 /** Champ de connexion. */
 type Champ = "username" | "password";
@@ -95,7 +96,7 @@ interface BilanRemplacement {
 }
 
 /** État réseau d'une connexion, partagé par la garde réseau et la surveillance de l'issue. */
-interface EtatGarde {
+export interface EtatGarde {
   navigue: boolean;
   enVol: number;
   repondu: number;
@@ -174,7 +175,7 @@ async function candidatsLogin(
 }
 
 async function libererLogin(p: PrepLogin | null) {
-  if (p) for (const h of p.handles) await h.dispose().catch(() => {});
+  if (p) for (const h of p.handles) await h.dispose().catch(tolerated("connexion.dispose"));
 }
 
 // Champs (cibles ou détectés), formulaires, bouton et origine contrôlés sans valeur ; `valeurs` (login) limite la détection aux champs à remplir.
@@ -278,7 +279,7 @@ async function idPrincipal(page: Page) {
     const { frameTree } = await cdp.send("Page.getFrameTree");
     return `${frameTree.frame.id}:${frameTree.frame.loaderId}`;
   } finally {
-    await cdp.detach().catch(() => {});
+    await cdp.detach().catch(tolerated("connexion.detach"));
   }
 }
 
@@ -300,7 +301,7 @@ async function remplacerDocuments(
     } catch {
       cible = null;
     }
-    const neuf = await avecDelai(s.context.newPage(), borne()).catch(() => null);
+    const neuf = await avecDelai(s.context.newPage(), borne()).catch(tolerated("connexion.avecDelai", null));
     if (neuf) {
       brancherOnglet(s, neuf);
       const i = s.tabs.indexOf(vieux);
@@ -320,13 +321,20 @@ async function remplacerDocuments(
       continue;
     }
     bilan.remplacees++;
-    if (cible) await avecDelai(neuf.goto(cible, { waitUntil: "commit" }), borne()).catch(() => {});
+    if (cible)
+      await avecDelai(neuf.goto(cible, { waitUntil: "commit" }), borne()).catch(
+        tolerated("connexion.avecDelai"),
+      );
     await avecDelai(
       s.context
         .newCDPSession(neuf)
-        .then((cdp) => cdp.send("Page.resetNavigationHistory").finally(() => cdp.detach().catch(() => {}))),
+        .then((cdp) =>
+          cdp
+            .send("Page.resetNavigationHistory")
+            .finally(() => cdp.detach().catch(tolerated("connexion.detach"))),
+        ),
       borne(),
-    ).catch(() => {});
+    ).catch(tolerated("connexion.avecDelai"));
   }
   if (!s.tabs.some((t) => !t.isClosed())) {
     try {
@@ -345,7 +353,11 @@ async function remplacerDocuments(
 async function motDePasseVisible(page: Page, origineSecret: string | null) {
   for (const f of page.frames()) {
     if (f.isDetached() || origineDe(f.url()) !== origineSecret) continue;
-    if ((await avecDelai(f.locator(MDP_VISIBLE).filter({ visible: true }).count(), 1000).catch(() => 0)) > 0)
+    if (
+      (await avecDelai(f.locator(MDP_VISIBLE).filter({ visible: true }).count(), 1000).catch(
+        tolerated("connexion.avecDelai", 0),
+      )) > 0
+    )
       return true;
   }
   return false;
@@ -365,7 +377,7 @@ async function messagePage(page: Page, formes: string[]) {
         .slice(0, 3),
     ),
     1500,
-  ).catch(() => []);
+  ).catch(tolerated("connexion.avecDelai", []));
   return purgerTexte(textes.join(" | "), formes).substring(0, 300);
 }
 
@@ -384,7 +396,9 @@ async function issueConnexion(page: Page, p: PrepLogin, suivi: SuiviIssue): Prom
     }
     if (
       p.cw &&
-      (await avecDelai(p.cw.candidats.filter({ visible: true }).count(), lim()).catch(() => 0)) > 0
+      (await avecDelai(p.cw.candidats.filter({ visible: true }).count(), lim()).catch(
+        tolerated("connexion.avecDelai", 0),
+      )) > 0
     ) {
       issue = "wait_for";
       break;
@@ -397,7 +411,7 @@ async function issueConnexion(page: Page, p: PrepLogin, suivi: SuiviIssue): Prom
         ),
       })),
       lim(),
-    ).catch((e: Error | null) => ({ parti: !(e && e.name === "TimeoutError"), invalide: false }));
+    ).catch((e: unknown) => ({ parti: !(e instanceof Error && e.name === "TimeoutError"), invalide: false }));
     if (vu.parti) {
       issue = "field_gone";
       break;
@@ -408,62 +422,73 @@ async function issueConnexion(page: Page, p: PrepLogin, suivi: SuiviIssue): Prom
     }
     if (!etat.enVol && ((etat.repondu && Date.now() - etat.repondu > 3000) || Date.now() >= finReaction))
       break;
-    await page.waitForTimeout(150).catch(() => {});
+    await page.waitForTimeout(150).catch(tolerated("connexion.waitForTimeout"));
   }
   for (const t = Math.min(fin, Date.now() + 1000); issue === "field_gone" && !etat.navigue && Date.now() < t;)
-    await page.waitForTimeout(100).catch(() => {});
+    await page.waitForTimeout(100).catch(tolerated("connexion.waitForTimeout"));
   if (issue === "field_gone" && etat.navigue) issue = "navigated";
   if (issue === "navigated" || issue === "field_gone")
     await page
       .waitForLoadState("domcontentloaded", { timeout: Math.max(300, Math.min(3000, fin - Date.now())) })
-      .catch(() => {});
+      .catch(tolerated("connexion.waitForLoadState"));
   if (issue === "no_change" || issue === "form_invalid" || issue === "wait_for" || nouvelles.length)
     return issue;
   const limite = p.cw ? fin : Math.min(fin, Date.now() + 1500);
   let depuis = 0;
   while (Date.now() < limite) {
-    if (p.cw && (await avecDelai(p.cw.candidats.filter({ visible: true }).count(), lim()).catch(() => 0)) > 0)
+    if (
+      p.cw &&
+      (await avecDelai(p.cw.candidats.filter({ visible: true }).count(), lim()).catch(
+        tolerated("connexion.avecDelai", 0),
+      )) > 0
+    )
       return "wait_for";
     if (avecSecret && (await motDePasseVisible(page, origineSecret))) {
       depuis ||= Date.now();
       if (Date.now() - depuis >= 1000) return "login_form_shown_again";
     } else depuis = 0;
-    await page.waitForTimeout(150).catch(() => {});
+    await page.waitForTimeout(150).catch(tolerated("connexion.waitForTimeout"));
   }
   return p.cw ? "wait_for_missing" : issue;
 }
 
 // Garde réseau de /login : aucun script de service worker enregistré ; pendant la saisie, toute requête vers une autre origine est coupée ; ensuite, une requête qui porte le mot de passe (adresse, corps, en-têtes) ne part qu'en POST vers son origine, sans suivre un 307/308 ailleurs.
-function gardeReseau(formes: string[], origineSecret: string | null, etat: EtatGarde) {
+export function gardeReseau(
+  formes: string[],
+  origineSecret: string | null,
+  etat: EtatGarde,
+  refus: (url: string) => Promise<string | null> = refusUrl,
+) {
   return async (route: Route) => {
     const rq = route.request();
-    if (rq.headers()["service-worker"] === "script") return route.abort("blockedbyclient").catch(() => {});
+    if (rq.headers()["service-worker"] === "script")
+      return route.abort("blockedbyclient").catch(tolerated("connexion.abort"));
     const avecSecret = requetePorteSecret(rq.url(), chargeRequete(rq), formes);
     if (etat.saisie && origineDe(rq.url()) !== origineSecret) {
       if (avecSecret) etat.bloquees++;
       else etat.coupees++;
-      return route.abort("blockedbyclient").catch(() => {});
+      return route.abort("blockedbyclient").catch(tolerated("connexion.abort"));
     }
-    if (!avecSecret) return route.fallback().catch(() => {});
+    if (!avecSecret) return route.fallback().catch(tolerated("connexion.fallback"));
     const bloquer = (raison: string) => {
       etat.bloquees++;
-      return route.abort(raison).catch(() => {});
+      return route.abort(raison).catch(tolerated("connexion.abort"));
     };
     if (
       rq.method() !== "POST" ||
       origineDe(rq.url()) !== origineSecret ||
-      (await refusUrl(rq.url()).catch(() => "refus"))
+      (await refus(rq.url()).catch(tolerated("connexion.refusUrl", "refus")))
     )
       return bloquer("blockedbyclient");
     etat.enVol++;
     // La requête suit le chemin du navigateur jusqu'au relais de l'hôte, qui seul remplace le substitut par la valeur.
     rq.response()
-      .catch(() => null)
+      .catch(tolerated("connexion.response", null))
       .finally(() => {
         etat.enVol--;
         etat.repondu = Date.now();
       });
-    return route.fallback().catch(() => {});
+    return route.fallback().catch(tolerated("connexion.fallback"));
   };
 }
 
@@ -559,10 +584,10 @@ async function isolerConnexion(
         422,
       );
   } finally {
-    await cdp.detach().catch(() => {});
+    await cdp.detach().catch(tolerated("connexion.detach"));
   }
   await Promise.race([
-    page.waitForLoadState("networkidle").catch(() => {}),
+    page.waitForLoadState("networkidle").catch(tolerated("connexion.waitForLoadState")),
     page.waitForTimeout(Math.max(0, Math.min(3000, fin - Date.now() - 20000))),
   ]);
 }
@@ -654,7 +679,7 @@ export function registerLoginRoutes(app: Application, ctx: ServiceContext) {
           try {
             p = await avecDelai(prep, Math.max(500, fin - Date.now()));
           } catch (e) {
-            prep.then(libererLogin, () => {});
+            prep.then(libererLogin, tolerated("connexion.preparerLogin"));
             throw e;
           }
           if (p.origine !== origineSecret)
@@ -692,9 +717,11 @@ export function registerLoginRoutes(app: Application, ctx: ServiceContext) {
               });
             }
             const observe = p.champs.password || p.champs.username!;
-            const avantId = await avecDelai(idPrincipal(page), 2000).catch(() => "");
+            const avantId = await avecDelai(idPrincipal(page), 2000).catch(
+              tolerated("connexion.avecDelai", ""),
+            );
             const t = Math.max(500, Math.min(p.timeout, fin - Date.now()));
-            if (etat.saisie) await page.waitForTimeout(150).catch(() => {});
+            if (etat.saisie) await page.waitForTimeout(150).catch(tolerated("connexion.waitForTimeout"));
             phaseSaisie(false);
             if (p.submit) await p.submit.click({ timeout: t, noWaitAfter: true });
             else await observe.press("Enter", { timeout: t, noWaitAfter: true });
@@ -727,7 +754,7 @@ export function registerLoginRoutes(app: Application, ctx: ServiceContext) {
           message = await messagePage(s.page, formes);
           for (const h of Object.values(p.champs)) await viderChamp(h);
         }
-        await libererLogin(p).catch(() => {});
+        await libererLogin(p).catch(tolerated("connexion.libererLogin"));
         if (avecSecret && saisies.size) {
           try {
             post = await remplacerDocuments(
@@ -746,13 +773,11 @@ export function registerLoginRoutes(app: Application, ctx: ServiceContext) {
             await avecDelai(
               closeSession(ctx, req.sessionId!, "login_echec_ferme", { lockHeld: true }),
               FERMETURE_MS,
-            ).catch(() => {});
+            ).catch(tolerated("connexion.avecDelai"));
         }
       } finally {
         for (const retour of defaire.reverse())
-          await Promise.resolve()
-            .then(retour)
-            .catch(() => {});
+          await Promise.resolve().then(retour).catch(tolerated("connexion.then"));
         s._connexionEnCours = false;
       }
       let url = "",
@@ -760,7 +785,7 @@ export function registerLoginRoutes(app: Application, ctx: ServiceContext) {
       if (!post.sessionFermee) {
         try {
           url = s.page.url();
-          titre = await avecDelai(s.page.title(), 1500).catch(() => "");
+          titre = await avecDelai(s.page.title(), 1500).catch(tolerated("connexion.avecDelai", ""));
         } catch {
           url = "";
         }

@@ -8,6 +8,7 @@ import { humanMouseMove } from "./interaction.ts";
 import { locatorFromParams, smartResolveLocator } from "./localisateur.ts";
 import { erreurCodee } from "./requete.ts";
 import type { ParamsCible } from "./result_util.ts";
+import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Fichier d'un upload prêt pour setInputFiles. */
 export interface FichierUpload {
@@ -153,9 +154,11 @@ export async function selectOptionSmart(
         })),
       };
     })
-    .catch(() => null);
+    .catch(tolerated("gestes.evaluate", null));
   if (lu === null) {
-    const tag = await locator.evaluate((el) => el.tagName.toLowerCase()).catch(() => "?");
+    const tag = await locator
+      .evaluate((el) => el.tagName.toLowerCase())
+      .catch(tolerated("gestes.evaluate", "?"));
     const e: Error & { notASelect?: boolean; code?: string } = new Error(
       `select: <${tag}> is not a native <select>. For a custom dropdown ` +
         `(div/ul/role=listbox) use action="pick", which opens it and clicks the option.`,
@@ -256,7 +259,8 @@ export async function urlApresEchec(page: Page, avant: string): Promise<string> 
     let url: string;
     try {
       url = page.url();
-    } catch {
+    } catch (e) {
+      noteFailure("gestes.urlApresEchec", e);
       return avant;
     }
     if (url !== avant || Date.now() >= fin) return url;
@@ -266,12 +270,19 @@ export async function urlApresEchec(page: Page, avant: string): Promise<string> 
 
 // Retour à la page d'avant un goto en échec, une fois chargée la page d'erreur du navigateur : URL finale de l'onglet.
 export async function revenirApresEchec(page: Page, urlErreur: string, echeance: number): Promise<string> {
-  await page.waitForLoadState("load", { timeout: 1000 }).catch(() => {});
+  await page.waitForLoadState("load", { timeout: 1000 }).catch(tolerated("gestes.waitForLoadState"));
   const delai = Math.max(1000, Math.min(15000, echeance - Date.now()));
-  await page
-    .goBack({ waitUntil: "domcontentloaded", timeout: delai })
-    .catch((e: Error) => console.warn(`[goto] retour après l'échec : ${String(e.message).split("\n")[0]}`));
+  await page.goBack({ waitUntil: "domcontentloaded", timeout: delai }).catch(tolerated("gestes.goBack"));
   return urlApresEchec(page, urlErreur);
+}
+
+/** A requested `wait_after` that did not hold; the action itself had already been performed. */
+export class WaitAfterError extends Error {
+  override name = "WaitAfterError";
+  constructor(waited: string, cause: unknown) {
+    const why = cause instanceof Error ? (cause.message.split("\n")[0] ?? "") : "unknown failure";
+    super(`wait_after "${waited}" failed after the action was performed: ${why}`, { cause });
+  }
 }
 
 export async function postActionWait(
@@ -281,15 +292,20 @@ export async function postActionWait(
   if (!wait_after) return;
   if (typeof wait_after === "number") await page.waitForTimeout(wait_after);
   else if (wait_after === "network")
-    await Promise.race([page.waitForLoadState("networkidle").catch(() => {}), page.waitForTimeout(6000)]);
+    await Promise.race([
+      page.waitForLoadState("networkidle").catch(tolerated("gestes.waitForLoadState")),
+      page.waitForTimeout(6000),
+    ]);
   else if (typeof wait_after === "string" && wait_after.startsWith("selector:")) {
     const sel = wait_after.replace("selector:", "");
-    await page.waitForSelector(sel, { state: "visible", timeout: 12000 }).catch(() => {});
+    await page
+      .waitForSelector(sel, { state: "visible", timeout: 12000 })
+      .catch((e: unknown) => Promise.reject(new WaitAfterError(wait_after, e)));
   } else if (typeof wait_after === "string" && wait_after.startsWith("text:")) {
     const txt = wait_after.replace("text:", "");
     await page
       .waitForFunction((t) => document.body.textContent.includes(t), txt, { timeout: 12000 })
-      .catch(() => {});
+      .catch((e: unknown) => Promise.reject(new WaitAfterError(wait_after, e)));
   }
 }
 
@@ -309,7 +325,7 @@ async function readExpanded(locator: Locator): Promise<boolean | null> {
       if (/(^|\s)[\w-]*(closed|collapsed)[\w-]*(\s|$)/i.test(cls)) return false;
       return null;
     })
-    .catch(() => null);
+    .catch(tolerated("gestes.evaluate", null));
 }
 export async function expandTreeItem(
   page: Page,
@@ -329,7 +345,7 @@ export async function expandTreeItem(
             'img, svg, [class*="Image"], [class*="image"], [class*="toggle"], [class*="Toggle"], [class*="caret"], [class*="expand"], [class*="arrow"], [class*="twist"]',
           )
           .first();
-        if ((await tg.count().catch(() => 0)) === 0) throw new Error("no toggle child");
+        if ((await tg.count().catch(tolerated("gestes.count", 0))) === 0) throw new Error("no toggle child");
         await tg.click({ timeout: t });
       },
     ],
@@ -371,7 +387,9 @@ export async function expandTreeItem(
 // un DataTransfer partagé (pages qui écoutent dragstart/drop sans suivre la
 // souris). Sans destination : décalage en pixels.
 async function html5DragDrop(srcLoc: Locator, dstLoc: Locator): Promise<boolean> {
-  const dstHandle = await dstLoc.elementHandle({ timeout: 2000 }).catch(() => null);
+  const dstHandle = await dstLoc
+    .elementHandle({ timeout: 2000 })
+    .catch(tolerated("gestes.elementHandle", null));
   if (!dstHandle) return false;
   return srcLoc
     .evaluate((src, dst) => {
@@ -385,7 +403,7 @@ async function html5DragDrop(srcLoc: Locator, dstLoc: Locator): Promise<boolean>
       fire(src, "dragend");
       return true;
     }, dstHandle)
-    .catch(() => false);
+    .catch(tolerated("gestes.evaluate", false));
 }
 export async function performDrag(
   ctx: ServiceContext,
@@ -406,15 +424,17 @@ export async function performDrag(
     dstVia = "official";
   }
   if (!dstLoc && target_selector) {
-    const r = await smartResolveLocator(page, target_selector).catch(() => null);
+    const r = await smartResolveLocator(page, target_selector).catch(
+      tolerated("gestes.smartResolveLocator", null),
+    );
     if (r && r.locator) {
       dstLoc = r.locator;
       dstVia = `smart:${r.strategy || "selector"}`;
     }
   }
   if (dstLoc) {
-    const sb = await srcLoc.boundingBox().catch(() => null);
-    const db = await dstLoc.boundingBox().catch(() => null);
+    const sb = await srcLoc.boundingBox().catch(tolerated("gestes.boundingBox", null));
+    const db = await dstLoc.boundingBox().catch(tolerated("gestes.boundingBox", null));
     if (human && sb && db) {
       await humanMouseMove(page, 960, 540, sb.x + sb.width / 2, sb.y + sb.height / 2);
       await page.mouse.down();

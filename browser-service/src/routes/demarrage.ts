@@ -28,7 +28,7 @@ import {
 } from "../reglages.ts";
 import { sansAnsi } from "../result_util.ts";
 import { origineDe } from "../secret_util.ts";
-import { acquireLock, makeLock } from "../session_lock.ts";
+import { acquireLock, isLockRejection, makeLock } from "../session_lock.ts";
 import type { ErreurVerrou, Liberer } from "../session_lock.ts";
 import { planSessionSlot, resolveStateFile, safeDownloadName, safeOwner } from "../session_util.ts";
 import type { EtatIntrouvable, PlanPlace } from "../session_util.ts";
@@ -41,6 +41,7 @@ import {
   ensureBrowser,
   findLiveSessionByOwner,
 } from "../sessions.ts";
+import { bestEffort, tolerated } from "../best-effort.ts";
 
 /** Corps de /start. */
 interface CorpsDemarrage {
@@ -146,12 +147,7 @@ const LIMITES_SESSIONS: Record<Limite, () => string> = {
 function descriptionEviction(ctx: ServiceContext, sid: string, limite: Limite, now: number) {
   const { sessions } = ctx;
   const s: Partial<Session> = sessions.get(sid) || {};
-  let url = "";
-  try {
-    url = s.page?.url?.() || "";
-  } catch {
-    /* page fermée */
-  }
+  const url = bestEffort("demarrage.pageUrl", () => s.page?.url?.() || "") ?? "";
   return {
     session_id: sid,
     url: url.substring(0, 120),
@@ -289,7 +285,8 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
           if (PW_MUTEX && s._lock) {
             try {
               _reuseRelease = await acquireLock(s._lock, { waitMs: LOCK_WAIT_MS, maxWaiters: LOCK_MAX_W });
-            } catch {
+            } catch (e) {
+              if (!isLockRejection(e)) throw e;
               return res.status(423).json({ error: "Session occupée — réessaie.", retryable: true });
             }
           }
@@ -305,7 +302,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
               try {
                 const resp = await reusePage.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
                 await Promise.race([
-                  reusePage.waitForLoadState("networkidle").catch(() => {}),
+                  reusePage.waitForLoadState("networkidle").catch(tolerated("demarrage.waitForLoadState")),
                   reusePage.waitForTimeout(3000),
                 ]);
                 nav = await detailsNavigation(resp, url, reusePage.url());
@@ -316,7 +313,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
               s.tabs.push(reusePage);
               s.page = reusePage;
               tabIndex = s.tabs.length - 1;
-              await reusePage.bringToFront().catch(() => {});
+              await reusePage.bringToFront().catch(tolerated("demarrage.bringToFront"));
             }
             console.log(
               `[START] Réutilisation session ${existingSid.substring(0, 8)}… (owner=${owner}, tabs=${s.tabs.length})`,
@@ -328,7 +325,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
               tab_index: tabIndex,
               total_tabs: s.tabs.length,
               url: s.page.url(),
-              title: await s.page.title().catch(() => ""),
+              title: await s.page.title().catch(tolerated("demarrage.title", "")),
               ...nav,
               ...indiceAuthDemarrage(nav),
               note:
@@ -390,7 +387,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
           (route) =>
             route
               .fallback({ headers: { ...route.request().headers(), [ENTETE_LIAISON]: liaison.cle } })
-              .catch(() => {}),
+              .catch(tolerated("demarrage.fallback")),
         );
       }
 
@@ -434,10 +431,10 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
             await download.saveAs(chemin);
             reserve = "";
             return { file, path: chemin, size: fs.statSync(chemin).size };
-          })().catch((e: Error) => {
+          })().catch((e: unknown) => {
             // Nom réservé d'un téléchargement qui échoue : rendu.
             if (reserve) fs.rmSync(reserve, { force: true });
-            return { file: nom, error: sansAnsi(e.message).split("\n")[0] };
+            return { file: nom, error: sansAnsi(e instanceof Error ? e.message : String(e)).split("\n")[0] };
           });
           const s = sessions.get(sessionId);
           if (s) {
@@ -463,7 +460,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         now,
       });
       if (slot.refuse) {
-        await context.close().catch(() => {});
+        await context.close().catch(tolerated("demarrage.close"));
         if (slot.cause === "protegees") return res.status(503).json(refusSessionsProtegees(ctx, slot));
         return res.status(503).json({
           error: `Browser session quota reached for this account (${MAX_SESSIONS_PER_GROUP} sessions, sub-agents included).`,
@@ -501,7 +498,10 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
       let nav: NavDemarrage = {};
       try {
         const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-        await Promise.race([page.waitForLoadState("networkidle").catch(() => {}), page.waitForTimeout(3000)]);
+        await Promise.race([
+          page.waitForLoadState("networkidle").catch(tolerated("demarrage.waitForLoadState")),
+          page.waitForTimeout(3000),
+        ]);
         nav = await detailsNavigation(resp, url, page.url());
       } catch (e) {
         nav = { nav_warning: cleanNavError((e as Error).message) };
@@ -516,7 +516,7 @@ export function registerStartRoutes(app: Application, ctx: ServiceContext) {
         status: "started",
         session_id: sessionId,
         url: page.url(),
-        title: await page.title().catch(() => ""),
+        title: await page.title().catch(tolerated("demarrage.title", "")),
         ...nav,
         ...(evincees.length ? { evicted_sessions: evincees, warning: avisEviction(evincees) } : {}),
         ...indiceAuthDemarrage(nav),

@@ -35,6 +35,7 @@ import type { ErreurCodee } from "../requete.ts";
 import { codeErreur, describeLocator, sansAnsi } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
 import { messageRefus } from "../url_guard.ts";
+import { tolerated } from "../best-effort.ts";
 
 /** Étape de /chain : geste (`type`, ou `action`), cible (`ref`, `by_*`, `selector` de repli) et options du geste. */
 interface EtapeChaine {
@@ -305,7 +306,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
 
               case "type": {
                 const { locator } = await resolveChainTarget(act);
-                await locator.click({ timeout: 3000 }).catch(() => {});
+                await locator.click({ timeout: 3000 });
                 await locator.pressSequentially(act.text || act.value || "", { delay: act.delay || 50 });
                 result = { success: true, action: "type" };
                 break;
@@ -395,7 +396,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
                 if (_motif) throw new Error(messageRefus(act.url, _motif));
                 await page.goto(act.url!, { waitUntil: "domcontentloaded", timeout: 30000 });
                 await Promise.race([
-                  page.waitForLoadState("networkidle").catch(() => {}),
+                  page.waitForLoadState("networkidle").catch(tolerated("chaine.waitForLoadState")),
                   page.waitForTimeout(2000),
                 ]);
                 result = { success: true, action: "goto", url: page.url() };
@@ -468,7 +469,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
                   ((saisie || act.ref) && req.session!._recorder?.recording
                     ? await resolveChainTarget(act).then(
                         (r) => r.locator,
-                        () => null,
+                        tolerated("chaine.resolveChainTarget", null),
                       )
                     : null),
               );
@@ -492,7 +493,9 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
             const inconnue = failResult.code === "unknown_action";
             const probe = inconnue ? "" : act.selector || act.by_name || act.by_text || act.by_label || "";
             if (probe) {
-              failResult.alternatives = await findAlternatives(page, probe).catch(() => []);
+              failResult.alternatives = await findAlternatives(page, probe).catch(
+                tolerated("chaine.findAlternatives", []),
+              );
             }
             // Rien sous ce texte : les cibles aux noms proches (ou du même rôle) de l'instantané ARIA.
             if (failResult.code === "element_not_found" && !(failResult.alternatives || []).length) {
@@ -506,7 +509,9 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
                 by_alt: act.by_alt,
                 by_title: act.by_title,
               };
-              failResult.alternatives = await suggestionsCible(page, byParams, act.selector).catch(() => []);
+              failResult.alternatives = await suggestionsCible(page, byParams, act.selector).catch(
+                tolerated("chaine.suggestionsCible", []),
+              );
             }
 
             // Feature 4: Screenshot on failure

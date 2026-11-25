@@ -19,6 +19,7 @@ import {
 import type { NoeudDecrit, ParamsLocalisateur } from "../localisateur.ts";
 import { decrireElement } from "../recorder_util.ts";
 import { intercepteurs, repondreErreur } from "../requete.ts";
+import { handleExpected, tolerated } from "../best-effort.ts";
 
 /** Corps de /locator : les critères by_*, le nombre de correspondances, visibles seulement, iframes fouillées aussi. */
 interface CorpsLocator extends ParamsLocalisateur {
@@ -90,7 +91,7 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           const c = await resoudreCible(scope, params);
           if (!c) continue;
           const loc = c.loc;
-          const count = c.nth === null ? c.n : await loc.count().catch(() => 0);
+          const count = c.nth === null ? c.n : await loc.count().catch(tolerated("localiser.count", 0));
           if (count === 0) continue;
           total += count;
           if (!nameMatch && (c.nameMatch === "substring" || c.partial! > c.n)) nameMatch = c.nameMatch;
@@ -104,11 +105,15 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
             if (matches.length >= max) break;
             const item = loc.nth(i);
             try {
-              const visible = await item.isVisible({ timeout: 200 }).catch(() => false);
+              const visible = await item
+                .isVisible({ timeout: 200 })
+                .catch(tolerated("localiser.isVisible", false));
               const cache = visible_only && !visible;
               if (cache && (matches.length > 0 || caches.length >= max)) continue;
 
-              const info = await item.evaluate(decrireNoeud, { xpath: true }).catch(() => null);
+              const info = await item
+                .evaluate(decrireNoeud, { xpath: true })
+                .catch(tolerated("localiser.evaluate", null));
 
               if (!info) continue;
               // getByRole a trouvé l'élément par CE rôle : c'est son rôle effectif.
@@ -118,12 +123,12 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
               (cache ? caches : matches).push({
                 ...info,
                 visible,
-                enabled: await item.isEnabled().catch(() => true),
+                enabled: await item.isEnabled().catch(tolerated("localiser.isEnabled", true)),
                 ref: count > 1 ? `${baseRef}#${i}` : baseRef,
                 ...(frameInfo ? { frame: frameInfo } : {}),
               });
-            } catch {
-              /* ignore individual failures */
+            } catch (e) {
+              handleExpected("localiser.item", e);
             }
           }
         }
@@ -167,7 +172,9 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
         const { selector, option_text, option_value, search_text } = req.body;
 
         const { locator } = await resoudreRepli(page, selector);
-        const tag = await locator.evaluate((el) => el.tagName.toLowerCase()).catch(() => "");
+        const tag = await locator
+          .evaluate((el) => el.tagName.toLowerCase())
+          .catch(tolerated("localiser.evaluate", ""));
 
         // Cas 1 : select natif (même choix que select, l'option retenue est rendue)
         if (tag === "select") {
@@ -192,7 +199,9 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
         }
 
         // Cas 2 : combobox/input avec datalist
-        const inputType = await locator.evaluate((el) => el.getAttribute("type") || "").catch(() => "");
+        const inputType = await locator
+          .evaluate((el) => el.getAttribute("type") || "")
+          .catch(tolerated("localiser.evaluate", ""));
         if (tag === "input" && inputType !== "hidden") {
           await locator.fill(search_text || option_text || option_value || "");
           await page.waitForTimeout(400);
@@ -205,11 +214,13 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
           ];
           for (const s of suggestions) {
             const sl = page.locator(s).first();
-            if ((await sl.count().catch(() => 0)) > 0) {
-              const label = (await sl.innerText({ timeout: 1000 }).catch(() => "")).trim();
+            if ((await sl.count().catch(tolerated("localiser.count", 0))) > 0) {
+              const label = (
+                await sl.innerText({ timeout: 1000 }).catch(tolerated("localiser.innerText", ""))
+              ).trim();
               const optionDecrite = await sl
                 .evaluate(decrireElement, null, { timeout: 1000 })
-                .catch(() => null);
+                .catch(tolerated("localiser.evaluate", null));
               await sl.click();
               await recordEvent(
                 req.session,
@@ -224,7 +235,9 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
                 },
                 locator,
               );
-              const valeur = await locator.inputValue({ timeout: 1000 }).catch(() => null);
+              const valeur = await locator
+                .inputValue({ timeout: 1000 })
+                .catch(tolerated("localiser.inputValue", null));
               return res.json({
                 status: "success",
                 type: "input-autocomplete",
@@ -233,7 +246,9 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
             }
           }
           await page.keyboard.press("Enter");
-          const valeur = await locator.inputValue({ timeout: 1000 }).catch(() => null);
+          const valeur = await locator
+            .inputValue({ timeout: 1000 })
+            .catch(tolerated("localiser.inputValue", null));
           await recordEvent(
             req.session,
             {
@@ -250,7 +265,9 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
 
         // Cas 3 : dropdown custom (div/button) ; le déclencheur est décrit avant que la liste ne s'ouvre
         const declencheur = req.session!._recorder?.recording
-          ? await locator.evaluate(decrireElement, null, { timeout: 1000 }).catch(() => null)
+          ? await locator
+              .evaluate(decrireElement, null, { timeout: 1000 })
+              .catch(tolerated("localiser.evaluate", null))
           : null;
         await smartClick(page, selector);
         await page.waitForTimeout(350);
@@ -271,12 +288,14 @@ export function registerLocatorRoutes(app: Application, ctx: ServiceContext) {
         for (const s of optionSelectors) {
           const optLoc = page.locator(s).first();
           if (
-            (await optLoc.count().catch(() => 0)) > 0 &&
-            (await optLoc.isVisible({ timeout: 500 }).catch(() => false))
+            (await optLoc.count().catch(tolerated("localiser.count", 0))) > 0 &&
+            (await optLoc.isVisible({ timeout: 500 }).catch(tolerated("localiser.isVisible", false)))
           ) {
             const label = (await optLoc.innerText({ timeout: 1000 }).catch(() => optionText)).trim();
             const optionDecrite = req.session!._recorder?.recording
-              ? await optLoc.evaluate(decrireElement, null, { timeout: 1000 }).catch(() => null)
+              ? await optLoc
+                  .evaluate(decrireElement, null, { timeout: 1000 })
+                  .catch(tolerated("localiser.evaluate", null))
               : null;
             await optLoc.click();
             await recordEvent(

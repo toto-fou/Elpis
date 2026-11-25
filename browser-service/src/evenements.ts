@@ -11,6 +11,7 @@ import type { Appel } from "./requete.ts";
 import { hostOf } from "./result_util.ts";
 import { chargeRequete, purgerTexte, requetePorteSecret } from "./secret_util.ts";
 import { joindreOnglets, urlOnglet } from "./tab_util.ts";
+import { noteFailure, tolerated } from "./best-effort.ts";
 
 // ── Dialogues natifs (alert / confirm / prompt) ───────────────────────
 //
@@ -66,7 +67,8 @@ export function attachDialogHandler(page: Page, dialogState: EtatDialogues): voi
       if (action === "dismiss") await dialog.dismiss();
       else if (type === "prompt") await dialog.accept(input);
       else await dialog.accept();
-    } catch {
+    } catch (e) {
+      noteFailure("evenements.attachDialogHandler", e);
       /* dialog already handled */
     }
   });
@@ -100,7 +102,8 @@ export function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], netwo
   const pageHost = (): string => {
     try {
       return hostOf(page.url());
-    } catch {
+    } catch (e) {
+      noteFailure("evenements.pageHost", e);
       return "";
     }
   };
@@ -113,7 +116,8 @@ export function attachPageLoggers(page: Page, consoleLogs: LigneConsole[], netwo
     try {
       if (rtype === "document" && req.isNavigationRequest() && req.frame() === page.mainFrame())
         sameOrigin = true;
-    } catch {
+    } catch (e) {
+      noteFailure("evenements.entry", e);
       /* frame detached */
     }
     return { url: url.substring(0, 300), type: rtype, host, same_origin: sameOrigin };
@@ -271,12 +275,13 @@ export async function detailsNavigation(
   const d: DetailsNavigation = {};
   try {
     d.http_status = resp.status();
-  } catch {
+  } catch (e) {
+    noteFailure("evenements.detailsNavigation", e);
     /* réponse détachée */
   }
   const fin = finalUrl(cible, arrivee);
   if (fin) d.final_url = fin;
-  const tls = tlsWarning(await resp.securityDetails().catch(() => null));
+  const tls = tlsWarning(await resp.securityDetails().catch(tolerated("evenements.securityDetails", null)));
   if (tls) d.tls_warning = tls;
   return d;
 }

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** browser-service/src/main.ts — point d'entrée du service navigateur (`node dist/main.mjs`), lancé par l'hôte d'outils dans le bac d'un compte : socket Unix et jeton d'appel exigés, relais filtrant, routes enregistrées dans leur ordre historique. */
 import express from "express";
+import type { NextFunction, Request, Response } from "express";
 import rateLimit from "express-rate-limit";
 import fs from "fs";
 import path from "path";
 
+import { ignoreErrno, safeDetail } from "./best-effort.ts";
 import { creerContexte } from "./contexte.ts";
 import { demarrerRelais } from "./proxy_guard.ts";
 import { BASE_DIR, creerDossiers, TRACE_DIR, VIDEO_DIR } from "./reglages.ts";
@@ -148,7 +150,7 @@ process.on("uncaughtException", (e) => {
 // une attente Playwright) est journalisée : elle ne doit ni passer inaperçue
 // ni arrêter le service pour toutes les sessions.
 process.on("unhandledRejection", (raison) => {
-  console.error("[UNHANDLED]", raison && (raison as Error).stack ? (raison as Error).stack : raison);
+  console.error(`[UNHANDLED] ${raison instanceof Error ? raison.name : "non-error"}: ${safeDetail(raison)}`);
 });
 
 // Routes, dans l'ordre historique de leur enregistrement.
@@ -166,10 +168,21 @@ registerObserveRoutes(app, ctx);
 registerMockRoutes(app, ctx);
 registerRecorderRoutes(app, ctx);
 
+// Last resort for a route that throws: a JSON error with no stack and no message (the log has the error name and a sanitized detail).
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  console.error(`[ROUTE] ${err instanceof Error ? err.name : "non-error"}: ${safeDetail(err)}`);
+  if (res.headersSent) {
+    res.destroy();
+    return;
+  }
+  res.status(500).json({ error: "The browser service failed on this call.", code: "browser_error" });
+});
+
 // Socket unix du bac (/run/elpis/browser.sock), joint par l'hôte d'outils avec le jeton du bac.
 try {
   fs.unlinkSync(LISTEN_SOCKET);
-} catch {
+} catch (e) {
+  ignoreErrno("main.unlinkSocket", e, "ENOENT");
   /* absent */
 }
 app.listen(LISTEN_SOCKET, () => {

@@ -6,6 +6,7 @@ import type { GesteEnregistre, Session } from "./contexte.ts";
 import { isLikelyText } from "./localisateur.ts";
 import { decrireElement, masquerScript, masquerSecret, masquerUrl, selecteurCadre } from "./recorder_util.ts";
 import type { AttributsChamp } from "./recorder_util.ts";
+import { noteFailure, tolerated } from "./best-effort.ts";
 
 // ════════════════════════════════════════════════════════════════════
 // RECORDER — capture session actions, replay as Playwright/Cypress/etc.
@@ -34,7 +35,7 @@ async function attributsDuChamp(locator: Locator | null): Promise<AttributsChamp
       null,
       { timeout: 1000 },
     )
-    .catch(() => ({}));
+    .catch(tolerated("enregistrement.evaluate", {}));
 }
 
 // Cadres d'un geste, de la page vers celui de l'élément : sélecteur de chaque <iframe> dans son parent ; [] dans la page (cible = Frame, Locator ou la page elle-même).
@@ -43,20 +44,23 @@ export async function cheminCadres(cible: Frame | Locator | Page | null | undefi
   if (cible && typeof (cible as Page).mainFrame === "function") return [];
   if (cible && typeof (cible as Frame).parentFrame === "function") cadre = cible as Frame;
   else if (cible) {
-    const h = await (cible as Locator).elementHandle({ timeout: 1000 }).catch(() => null);
+    const h = await (cible as Locator)
+      .elementHandle({ timeout: 1000 })
+      .catch(tolerated("enregistrement.elementHandle", null));
     if (!h) return [];
-    cadre = await h.ownerFrame().catch(() => null);
-    await h.dispose().catch(() => {});
+    cadre = await h.ownerFrame().catch(tolerated("enregistrement.ownerFrame", null));
+    await h.dispose().catch(tolerated("enregistrement.dispose"));
   }
   const chemin: string[] = [];
   try {
     while (cadre && cadre.parentFrame()) {
       const el = await cadre.frameElement();
       chemin.unshift(await el.evaluate(selecteurCadre));
-      await el.dispose().catch(() => {});
+      await el.dispose().catch(tolerated("enregistrement.dispose"));
       cadre = cadre.parentFrame();
     }
-  } catch {
+  } catch (e) {
+    noteFailure("enregistrement.cheminCadres", e);
     return [];
   }
   return chemin;
@@ -80,7 +84,9 @@ export async function recordEvent(
     ((evt.ref && !evt.selector) || parTexte) &&
     !Object.values(evt.locator || {}).some(Boolean)
   ) {
-    const l = await locator.evaluate(decrireElement, null, { timeout: 1000 }).catch(() => null);
+    const l = await locator
+      .evaluate(decrireElement, null, { timeout: 1000 })
+      .catch(tolerated("enregistrement.evaluate", null));
     if (l) evt = { ...evt, locator: l };
   }
   if (evt.action === "fill" || evt.action === "type")

@@ -8,6 +8,7 @@ import { annoncerOnglets } from "./evenements.ts";
 import { GESTES_NAVIGANTS, champsNavigation, suivreNavigation } from "./geste_util.ts";
 import { LOCK_MAX_W, LOCK_WAIT_MS, PW_MUTEX } from "./reglages.ts";
 import { codeErreur } from "./result_util.ts";
+import { tolerated } from "./best-effort.ts";
 import { acquireLock, makeLock } from "./session_lock.ts";
 import type { ErreurVerrou, Liberer } from "./session_lock.ts";
 import { ownerFromRequest, ownerMatches, pingPage } from "./session_util.ts";
@@ -144,12 +145,9 @@ export function suiviTelechargements(req: Appel, res: Response, next: NextFuncti
         Promise.race([d.fini, delai]).then((f) => f || { file: d.nom, status: "in_progress" }),
       ),
     )
-      .then(
-        (fichiers) => {
-          (corps as { downloads?: unknown[] }).downloads = fichiers;
-        },
-        () => {},
-      )
+      .then((fichiers) => {
+        (corps as { downloads?: unknown[] }).downloads = fichiers;
+      }, tolerated("requete.downloads"))
       .finally(() => {
         try {
           envoyer(corps);
@@ -171,13 +169,10 @@ export function suiviNavigationGeste(req: Appel, res: Response, next: NextFuncti
   const envoyer = res.json.bind(res);
   res.json = (corps?: unknown): Response => {
     fin({ limite: (req.recuA || Date.now()) + BUDGET_GESTE_MS })
-      .then(
-        (nav) => {
-          if (nav && res.statusCode < 400 && corps && typeof corps === "object" && !Array.isArray(corps))
-            Object.assign(corps, champsNavigation(nav));
-        },
-        () => {},
-      )
+      .then((nav) => {
+        if (nav && res.statusCode < 400 && corps && typeof corps === "object" && !Array.isArray(corps))
+          Object.assign(corps, champsNavigation(nav));
+      }, tolerated("requete.navigationFields"))
       .finally(() => {
         try {
           envoyer(corps);

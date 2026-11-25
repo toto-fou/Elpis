@@ -13,6 +13,7 @@ import { classifyNavOutcome } from "../nav_util.ts";
 import { DOWNLOAD_DIR } from "../reglages.ts";
 import { intercepteurs } from "../requete.ts";
 import { etatOnglets } from "../tab_util.ts";
+import { tolerated } from "../best-effort.ts";
 
 /** Corps de /new_tab. */
 interface CorpsNouvelOnglet {
@@ -63,7 +64,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
           // cf. /action : pas d'attente réseau si la nav a échoué (frame stuck).
           if (!navError) {
             await Promise.race([
-              newPage.waitForLoadState("networkidle").catch(() => {}),
+              newPage.waitForLoadState("networkidle").catch(tolerated("onglets.waitForLoadState")),
               newPage.waitForTimeout(3000),
             ]);
           }
@@ -95,14 +96,14 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
         const index = req.session!.tabs.length - 1;
         if (basculer) {
           req.session!.page = newPage;
-          await newPage.bringToFront().catch(() => {});
+          await newPage.bringToFront();
         }
         const etat = etatOnglets(req.session!.tabs, req.session!.page);
         res.json({
           status: "success",
           tab_index: index,
           url: newPage.url(),
-          title: await newPage.title().catch(() => ""),
+          title: await newPage.title().catch(tolerated("onglets.title", "")),
           ...etat,
           switched: !!basculer,
           ...nav,
@@ -138,7 +139,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
           status: "success",
           tab_index,
           url: req.session!.page.url(),
-          title: await req.session!.page.title().catch(() => ""),
+          title: await req.session!.page.title().catch(tolerated("onglets.title", "")),
           ...etatOnglets(req.session!.tabs, req.session!.page),
         });
       } catch (e) {
@@ -167,7 +168,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
         cible.__elpisFermeParService = true;
         await cible.close();
         retirerOnglet(s, cible);
-        await s.page.bringToFront().catch(() => {});
+        await s.page.bringToFront();
         res.json({ status: "closed", remaining_tabs: s.tabs.length, ...etatOnglets(s.tabs, s.page) });
       } catch (e) {
         res.status(500).json({ error: (e as Error).message });
@@ -184,7 +185,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
           tabs.push({
             index: i,
             url: p.url(),
-            title: await p.title().catch(() => ""),
+            title: await p.title().catch(tolerated("onglets.title", "")),
             active: p === req.session!.page,
           });
         } catch {

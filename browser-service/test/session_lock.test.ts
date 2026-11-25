@@ -3,7 +3,7 @@
 // Sans Playwright ni serveur : le verrou est un module pur.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeLock, acquireLock } from "../src/session_lock.ts";
+import { makeLock, acquireLock, isLockRejection } from "../src/session_lock.ts";
 import type { ErreurVerrou } from "../src/session_lock.ts";
 
 const tick = () => new Promise((r) => setImmediate(r));
@@ -105,4 +105,17 @@ test("scénario closeSession : maxWaiters contournable (Infinity)", async () => 
   const pClose = acquireLock(lock, { waitMs: 5000, maxWaiters: Infinity });
   r1();
   (await pClose)();
+});
+
+test("isLockRejection: recognises the queue-full and wait-expired rejections, not other failures", async () => {
+  const lock = makeLock();
+  const held = await acquireLock(lock);
+  const full = await acquireLock(lock, { maxWaiters: 0 }).catch((e: unknown) => e);
+  assert.equal(isLockRejection(full), true);
+  const expired = await acquireLock(lock, { waitMs: 10 }).catch((e: unknown) => e);
+  assert.equal(isLockRejection(expired), true);
+  held();
+  assert.equal(isLockRejection(new TypeError("other")), false);
+  assert.equal(isLockRejection(Object.assign(new Error("x"), { code: "ENOENT" })), false);
+  assert.equal(isLockRejection("423"), false);
 });

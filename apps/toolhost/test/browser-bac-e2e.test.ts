@@ -30,7 +30,7 @@ import {
 } from "@elpis/navigateur";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
-import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

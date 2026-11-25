@@ -14,7 +14,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { oublierManifeste } from "@elpis/mcp";
-import { oublierConfigurationAudit } from "@elpis/securite";
+import { oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

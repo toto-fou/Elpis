@@ -17,7 +17,7 @@ import { createUser } from "@elpis/auth";
 import { reglagesBac, resetUserSandboxCache } from "@elpis/bac";
 import { creerFauxDocker } from "@elpis/bac/test";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/securite";
+import { oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { oublierHotes } from "../src/relais/hotes";

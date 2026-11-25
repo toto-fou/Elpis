@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import { avecIdentite, brancherComptes, creerIdentite } from "@elpis/securite";
+import { avecIdentite, brancherComptes, creerIdentite } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { warnUnlessAbsent } from "../src/absence";

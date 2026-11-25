@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/delegation.ts — jeton de délégation `dlg_` du relais MCP : enveloppe HMAC signée avec le jeton de service, jamais le jeton du client. */
 import { intPy, strPy, stripPy, veritePy } from "@elpis/common";
-import { DELEGATION_AUDIENCE, signClaims, verifyClaims } from "@elpis/securite";
+import { DELEGATION_AUDIENCE, signClaims, verifyClaims } from "@elpis/security";
 
 import { iterer, lire } from "./outils";
 

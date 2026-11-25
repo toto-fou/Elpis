@@ -15,7 +15,7 @@ import {
 import { estDict, HttpError, pyJsonLoadsOctets, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/navigateur";
-import { auditEvent, usernameFor } from "@elpis/securite";
+import { auditEvent, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

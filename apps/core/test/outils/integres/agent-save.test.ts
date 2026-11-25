@@ -8,7 +8,7 @@ import { getUserSettings, mergeUserSettings } from "@elpis/auth";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { OUTILS_JAMAIS_SOUS_AGENT, OUTILS_SANS_RESTAURATION } from "@elpis/securite";
+import { OUTILS_JAMAIS_SOUS_AGENT, OUTILS_SANS_RESTAURATION } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ingestTools, reinitialiserRegistre } from "../../../src/outils/categories";

@@ -2899,7 +2899,7 @@ export const EXIGENCES: readonly Exigence[] = [
     null,
     [
       [
-        "packages/securite/test/mots-de-passe.test.ts",
+        "packages/security/test/mots-de-passe.test.ts",
         "ont la forme de Python (sel de 16 octets, jeton personnel de 30 octets)",
       ],
       ["apps/core/test/conformite/securite-oidc-client.test.ts", "ANSSI-PA-080 R11 et R15"],
@@ -2985,7 +2985,7 @@ export const EXIGENCES: readonly Exigence[] = [
   ]),
   ex("ANSSI-PG-078", "R13", "Protéger les données d'authentification stockées par le vérifieur", true, null, [
     [
-      "packages/securite/test/mots-de-passe.test.ts",
+      "packages/security/test/mots-de-passe.test.ts",
       "forme, empreinte de PBKDF2-HMAC-SHA256 (600 000 itérations, 32 octets), à jour ; vérifié avec le sel qu'il porte",
     ],
     [
@@ -3077,7 +3077,7 @@ export const EXIGENCES: readonly Exigence[] = [
   ),
   ex("ANSSI-PG-078", "R28", "Utiliser un sel aléatoire long", true, null, [
     [
-      "packages/securite/test/mots-de-passe.test.ts",
+      "packages/security/test/mots-de-passe.test.ts",
       "ont la forme de Python (sel de 16 octets, jeton personnel de 30 octets)",
     ],
   ]),
@@ -3089,7 +3089,7 @@ export const EXIGENCES: readonly Exigence[] = [
     null,
     [
       [
-        "packages/securite/test/mots-de-passe.test.ts",
+        "packages/security/test/mots-de-passe.test.ts",
         "forme, empreinte de PBKDF2-HMAC-SHA256 (600 000 itérations, 32 octets), à jour ; vérifié avec le sel qu'il porte",
       ],
       [

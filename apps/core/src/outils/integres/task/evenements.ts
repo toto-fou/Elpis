@@ -13,7 +13,7 @@ import {
   texteOu,
   veritePy,
 } from "@elpis/common";
-import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/securite";
+import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { resultIsToolFailure } from "../../../boucle/contrat-resultat";

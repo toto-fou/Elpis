@@ -16,8 +16,8 @@ import {
   veritePy,
 } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
-import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/securite";
-import type { Identity } from "@elpis/securite";
+import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
+import type { Identity } from "@elpis/security";
 
 import { base } from "../base";
 import { journal } from "../journal";

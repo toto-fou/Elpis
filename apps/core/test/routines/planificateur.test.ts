@@ -11,7 +11,7 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { brancherGardeUrl, oublierVerdictsUrl } from "@elpis/mcp";
-import { configurerCoffre } from "@elpis/securite";
+import { configurerCoffre } from "@elpis/security";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

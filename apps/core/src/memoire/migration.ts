@@ -5,8 +5,8 @@ import { closeSync, fstatSync, readFileSync } from "node:fs";
 import { mkdir, rename, stat, utimes, writeFile } from "node:fs/promises";
 
 import { config } from "@elpis/config";
-import { ErreurCheminBac, ouvrirFeuille, parcourirSous, supprimerEntreeSous } from "@elpis/securite";
-import type { DossierParcouru } from "@elpis/securite";
+import { ErreurCheminBac, ouvrirFeuille, parcourirSous, supprimerEntreeSous } from "@elpis/security";
+import type { DossierParcouru } from "@elpis/security";
 
 import { journal } from "../journal";
 import { cheminPy, LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR, safeUsername } from "./portee";

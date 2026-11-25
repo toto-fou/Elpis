@@ -2,8 +2,8 @@
 /** apps/core/test/outils/integres/capacites-agent.test.ts — `capacitesAgent` (panneau Agents) rend ce que `outilPermisSousAgent` autorise réellement, pour chaque type réglable et chaque lecture seule. */
 import { capacitesAgent } from "@elpis/contracts";
 import type { CleCapaciteAgent } from "@elpis/contracts";
-import { outilPermisSousAgent, TYPES_AGENTS_REGLABLES } from "@elpis/securite";
-import type { SousAgent } from "@elpis/securite";
+import { outilPermisSousAgent, TYPES_AGENTS_REGLABLES } from "@elpis/security";
+import type { SousAgent } from "@elpis/security";
 import { describe, expect, it } from "vitest";
 
 const TOUTES = ["fs", "shell", "git", "browser"];

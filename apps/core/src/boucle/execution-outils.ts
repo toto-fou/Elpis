@@ -12,7 +12,7 @@ import {
   strPy,
   utf8Remplace,
 } from "@elpis/common";
-import type { SousAgent } from "@elpis/securite";
+import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";

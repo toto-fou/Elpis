@@ -2,7 +2,7 @@
 /** apps/core/src/evenements/branchement.ts — bus, routes et tâches du cycle de vie d'un process (main ou admin). */
 import type { DependancesAuth } from "@elpis/auth";
 import { dormirMs } from "@elpis/common";
-import { jetonInterne } from "@elpis/securite";
+import { jetonInterne } from "@elpis/security";
 
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";

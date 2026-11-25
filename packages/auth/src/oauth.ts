@@ -36,8 +36,8 @@ import {
 } from "@elpis/common";
 import type { Dict, UrlDecoupee } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
-import { blockRemoteUrlReason, egauxEnTempsConstant } from "@elpis/securite";
-import type { Resolveur } from "@elpis/securite";
+import { blockRemoteUrlReason, egauxEnTempsConstant } from "@elpis/security";
+import type { Resolveur } from "@elpis/security";
 
 import { valeur } from "./dict";
 import {

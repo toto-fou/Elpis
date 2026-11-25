@@ -27,7 +27,7 @@
     "@elpis/navigateur": "*",
     "@elpis/outils-mcp": "*",
     "@elpis/rag": "*",
-    "@elpis/securite": "*",
+    "@elpis/security": "*",
     "@elpis/skills": "*",
     "@elpis/verrous": "*",
     "@fastify/multipart": "10.1.9",

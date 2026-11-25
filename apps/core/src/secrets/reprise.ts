@@ -38,8 +38,8 @@ import {
   EncryptionUnavailable,
   InvalidToken,
   kidDe,
-} from "@elpis/securite";
-import type { CleCoffre } from "@elpis/securite";
+} from "@elpis/security";
+import type { CleCoffre } from "@elpis/security";
 
 import { retirerCleHeritee } from "../images/config";
 import type { Journal } from "../journal";

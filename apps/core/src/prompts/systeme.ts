@@ -5,7 +5,7 @@ import { readdir, stat } from "node:fs/promises";
 import { comparePointsDeCode, strPy, stripPy, longueurPy, lowerPy, prefixePy, rstripPy } from "@elpis/common";
 import { config, racineDepot } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { CTX } from "../contexte/config-contexte";
 import { journal } from "../journal";

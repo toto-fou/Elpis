@@ -5,8 +5,8 @@ import {
   neutraliserMarqueursTour,
   SHELL_SOUS_AGENT_DELAI_DEFAUT_S,
   SHELL_SOUS_AGENT_DELAI_MAX_S,
-} from "@elpis/securite";
-import type { SousAgent } from "@elpis/securite";
+} from "@elpis/security";
+import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { neutraliserBalisesHarnais } from "../../../contexte/elagage";

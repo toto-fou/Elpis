@@ -23,7 +23,7 @@ import {
   verifyAccessToken,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
-import { configureAudit, configurerCoffre, oublierConfigurationAudit } from "@elpis/securite";
+import { configureAudit, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

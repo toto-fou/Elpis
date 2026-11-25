@@ -42,7 +42,7 @@ import {
 import type { AgentClient, ContenuHistorique } from "@elpis/fichiers";
 import { entrees, lireFormulaire, py } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
-import { resolveUsername } from "@elpis/securite";
+import { resolveUsername } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

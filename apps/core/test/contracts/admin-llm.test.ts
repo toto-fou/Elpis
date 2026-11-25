@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { configurerChiffrement } from "@elpis/securite";
+import { configurerChiffrement } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { FauxServeur } from "../llm/faux-serveur";

@@ -9,7 +9,7 @@ import path from "node:path";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { schemaBilanTache } from "@elpis/contracts";
 import type { ConfigMcp } from "@elpis/mcp";
-import type { SousAgent } from "@elpis/securite";
+import type { SousAgent } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Dict } from "@elpis/common";
 

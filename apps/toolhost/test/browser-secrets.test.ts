@@ -12,8 +12,8 @@ import { chargerAutorite, RelaisNavigateur } from "@elpis/navigateur";
 import type { Autorite } from "@elpis/navigateur";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import type { ConnexionEnMemoire, JetonAcces } from "@elpis/outils-mcp";
-import { IDENTITY_HEADER, verify } from "@elpis/securite";
-import type { Identity } from "@elpis/securite";
+import { IDENTITY_HEADER, verify } from "@elpis/security";
+import type { Identity } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "../../../packages/outils-mcp/test/aides";

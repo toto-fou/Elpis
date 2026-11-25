@@ -15,7 +15,7 @@ import { resetUserSandboxCache } from "@elpis/bac";
 import { creerFauxDocker } from "@elpis/bac/test";
 import type { FauxDocker } from "@elpis/bac/test";
 import { surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/securite";
+import { oublierConfigurationAudit } from "@elpis/security";
 import { avecVerrou } from "@elpis/verrous";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

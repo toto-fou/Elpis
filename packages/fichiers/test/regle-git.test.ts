@@ -7,7 +7,7 @@ import { configBacDepuis, profilParId } from "@elpis/bac";
 import type { ProfilReseau } from "@elpis/bac";
 import { adresseIpOuNul, reseauPy } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
-import type { HoteMachine } from "@elpis/securite";
+import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentClient } from "../src/agent";

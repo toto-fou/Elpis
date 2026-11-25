@@ -9,7 +9,7 @@ import {
   configurerCoffre,
   encryptionKeyPath,
   reglagesCoffreDeLEnvironnement,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { brancherJournal as brancherJournalVerrous } from "@elpis/verrous";
 
 import { journal } from "./journal";

@@ -22,7 +22,7 @@ import { connect as connexionTls, getCACertificates, TLSSocket } from "node:tls"
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 import { isErrno } from "@elpis/common";
-import { O_PATH } from "@elpis/securite";
+import { O_PATH } from "@elpis/security";
 
 import { Feuilles } from "./autorite";
 import { traceStreamAbort, warnNameOnly } from "./trace";

@@ -2,7 +2,7 @@
 /** apps/core/src/contexte/etat-compression.ts — état persisté de la compression (porteur du résumé, ligne META, tours couverts). */
 import { intPy, maxPy, minPy, stripPy, strPy, veritePy, estDict, lire } from "@elpis/common";
 import { config } from "@elpis/config";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { parseLedgerLines, renderArtifactLedger } from "./compression/serialiseur";

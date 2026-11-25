@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import { estDict, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { masquerArgv, masquerCommandeShell } from "@elpis/securite";
+import { masquerArgv, masquerCommandeShell } from "@elpis/security";
 
 import { estSecretMasque, MASQUE_SECRET, SECRETS_MASQUES, sameValue } from "../admin/config";
 

@@ -2,8 +2,8 @@
 /** apps/core/src/outils/integres/task/controles.ts — appels du harnais de `task` à l'hôte d'outils du compte, hors boucle : santé du navigateur avant un agent `web`, navigateur privé de l'enfant fermé en fin de run (et au démarrage, ceux du process précédent, par le service de chaque bac), rapport complet sauvé dans le bac, branche relue en fin de run. */
 import { estDict, jsonLoads, prefixePy, strPy } from "@elpis/common";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
-import { sousAgentEnDict } from "@elpis/securite";
-import type { SousAgent } from "@elpis/securite";
+import { sousAgentEnDict } from "@elpis/security";
+import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { appelerHote } from "../../../admin/pilote-bac";

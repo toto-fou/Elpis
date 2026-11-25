@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { config, invalidateConfigCache } from "@elpis/config";
-import type * as Securite from "@elpis/securite";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import type * as Securite from "@elpis/security";
+import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -16,7 +16,7 @@ import { lignesAuditRecentes } from "./aides";
 
 const compteurs = vi.hoisted(() => ({ refus: 0, verifications: 0 }));
 
-vi.mock("@elpis/securite", async (original) => {
+vi.mock("@elpis/security", async (original) => {
   const reel = await original<typeof Securite>();
   return {
     ...reel,

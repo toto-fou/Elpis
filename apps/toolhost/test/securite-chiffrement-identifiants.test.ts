@@ -10,7 +10,7 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
-import { configurerChiffrement, encrypt } from "@elpis/securite";
+import { configurerChiffrement, encrypt } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "../../../packages/outils-mcp/test/aides";

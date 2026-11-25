@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/main.ts — point d'entrée d'un process du core (`APP_MODE`, écoute sur `BIND`, arrêt gracieux 300 s). */
 import { config, configView, racineDepot } from "@elpis/config";
-import { arreterAudit, demarrerAudit, viderRafalesAudit } from "@elpis/securite";
+import { arreterAudit, demarrerAudit, viderRafalesAudit } from "@elpis/security";
 
 import { creerApp } from "./app";
 import { base, demarrerBase } from "./base";

@@ -21,7 +21,7 @@ import { readConfigJson } from "@elpis/config";
 import { castFloat, greatest, nullsFirst } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { Verrou } from "@elpis/mcp";
-import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
 
 import { warnNameOnly } from "./trace";
 

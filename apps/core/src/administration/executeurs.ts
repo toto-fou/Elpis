@@ -48,8 +48,8 @@ import {
   seuilsDisqueDepuis,
 } from "@elpis/bac/shared";
 import type { ProfilReseau } from "@elpis/bac/shared";
-import { hostAddressesRecent } from "@elpis/securite";
-import type { HoteMachine } from "@elpis/securite";
+import { hostAddressesRecent } from "@elpis/security";
+import type { HoteMachine } from "@elpis/security";
 
 import { assainirReglagesJobs, reglagesJobsDepuis } from "../jobs/reglages";
 import { appelerConsole } from "./hote-console";

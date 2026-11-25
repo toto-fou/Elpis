@@ -13,8 +13,8 @@ import {
   IDENTITY_HEADER,
   texteBorne,
   verify,
-} from "@elpis/securite";
-import type { Identity } from "@elpis/securite";
+} from "@elpis/security";
+import type { Identity } from "@elpis/security";
 import type { FastifyInstance, FastifyReply, FastifyRequest, HookHandlerDoneFunction } from "fastify";
 
 declare module "fastify" {

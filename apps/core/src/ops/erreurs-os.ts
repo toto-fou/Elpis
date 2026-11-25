@@ -2,7 +2,7 @@
 /** apps/core/src/ops/erreurs-os.ts — `type(e).__name__` et `str(e)` de Python pour une erreur système de Node, dans les messages des sauvegardes. */
 import { ErreurPython, ErreurZip, reprPy } from "@elpis/common";
 
-import { ErreurCheminBac } from "@elpis/securite";
+import { ErreurCheminBac } from "@elpis/security";
 
 const ERRNO: Readonly<Record<string, readonly [number, string]>> = {
   EPERM: [1, "Operation not permitted"],

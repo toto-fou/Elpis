@@ -38,8 +38,8 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import { config, configView, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
-import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/securite";
-import type { HoteMachine } from "@elpis/securite";
+import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/security";
+import type { HoteMachine } from "@elpis/security";
 
 import { debugClass, warnClass, warnUnlessAbsent } from "./absence";
 import { erreurAgent, estErreurAgent, fabriqueAgent } from "./agent";

@@ -3,8 +3,8 @@
 import { strPy, veritePy, estDict, iterPy, lire } from "@elpis/common";
 import { BUILTIN_SENTINEL, builtinClientCfgs, raisonAnnulation, sharedId } from "@elpis/mcp";
 import type { ConfigMcp, OutilMcp, PoolMcp } from "@elpis/mcp";
-import { outilPermisSousAgent } from "@elpis/securite";
-import type { SousAgent } from "@elpis/securite";
+import { outilPermisSousAgent } from "@elpis/security";
+import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../contexte/config-contexte";

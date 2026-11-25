@@ -13,7 +13,7 @@ import {
 } from "@elpis/bac";
 import { ErreurPython, HttpError, intPy, isErrno, stripPy, warnThrottled } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
-import { usernameFor } from "@elpis/securite";
+import { usernameFor } from "@elpis/security";
 import { writeSync } from "node:fs";
 import { createRequire } from "node:module";
 

@@ -5,7 +5,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { IMPORT_GARDE } from "@elpis/fichiers";
-import { IDENTITY_HEADER, verify } from "@elpis/securite";
+import { IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ClientRappel } from "../src/rappel";

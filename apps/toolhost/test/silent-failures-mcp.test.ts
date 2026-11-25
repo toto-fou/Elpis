@@ -8,7 +8,7 @@ import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ userIdFor: vi.fn(), currentSession: vi.fn() }));
-vi.mock("@elpis/securite", async (orig) => ({
+vi.mock("@elpis/security", async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   userIdFor: mocks.userIdFor,
 }));

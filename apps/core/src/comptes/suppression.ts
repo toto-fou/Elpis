@@ -5,7 +5,7 @@ import { groupeDonnees, pyJoin } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
-import { supprimerEntreeSous } from "@elpis/securite";
+import { supprimerEntreeSous } from "@elpis/security";
 
 import { purgerPersoCompte } from "../apparence/comptes-perso";
 import { purgerCacheGraphique } from "../graphiques/incrustation";

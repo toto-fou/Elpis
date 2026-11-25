@@ -25,7 +25,7 @@
     "@elpis/mcp": "*",
     "@elpis/navigateur": "*",
     "@elpis/outils-mcp": "*",
-    "@elpis/securite": "*",
+    "@elpis/security": "*",
     "@elpis/skills": "*",
     "@elpis/verrous": "*",
     "@modelcontextprotocol/sdk": "1.32.2",

@@ -38,7 +38,7 @@ import {
   IDENTITY_HEADER,
   oublierConfigurationAudit,
   sign,
-} from "@elpis/securite";
+} from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

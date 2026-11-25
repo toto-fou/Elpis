@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerCompte, demarrerCore } from "./aides";

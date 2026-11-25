@@ -9,7 +9,7 @@ import { py } from "@elpis/http";
 import { err, getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
 import goldenOffice from "./office.golden.json" with { type: "json" };
-import { userIdFor } from "@elpis/securite";
+import { userIdFor } from "@elpis/security";
 
 import type { Journal } from "../../journal";
 import { convertBytes } from "../../office/apercu";

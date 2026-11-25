@@ -15,7 +15,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { AgentClient, importLegacyCredentials, oublierAnciensVus } from "@elpis/fichiers";
 import { oublierManifeste } from "@elpis/mcp";
-import { configurerCoffre } from "@elpis/securite";
+import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

@@ -6,7 +6,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
-import { avecIdentite, creerIdentite, forgetAll, remember } from "@elpis/securite";
+import { avecIdentite, creerIdentite, forgetAll, remember } from "@elpis/security";
 
 import { saveUserSkill, syncUserMirror, userSandboxRoot, userSkillsDir } from "../../src/skills/bibliotheque";
 import { pousserMiroir, uidDuMagasin } from "../../src/skills/miroir-distant";

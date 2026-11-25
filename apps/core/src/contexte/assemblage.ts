@@ -12,7 +12,7 @@ import {
   lire,
 } from "@elpis/common";
 import { config } from "@elpis/config";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";

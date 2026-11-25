@@ -9,7 +9,7 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { normaliserPortee } from "../../src/secrets/portee";

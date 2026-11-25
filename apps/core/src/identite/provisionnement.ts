@@ -3,7 +3,7 @@
 import { createExternalUser, ErreurNomUtilisateur, getUsernameById } from "@elpis/auth";
 import type { RaisonRefusCompte } from "@elpis/contracts";
 import { ErreurIntegrite } from "@elpis/db";
-import { auditEvent } from "@elpis/securite";
+import { auditEvent } from "@elpis/security";
 
 import { couperAcces, poserReactivation, poserSuspension } from "../comptes/etat";
 import type { DependancesEtat } from "../comptes/etat";

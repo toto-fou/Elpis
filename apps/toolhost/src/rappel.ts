@@ -4,8 +4,8 @@ import { estDict, getPy, intPy, pyJsonLoads, rstripPy, strPy, veritePy, warnThro
 import type { Dict } from "@elpis/common";
 import { IMPORT_GARDE } from "@elpis/fichiers";
 import type { PorteeGit } from "@elpis/fichiers";
-import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/securite";
-import type { SousAgentHote } from "@elpis/securite";
+import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/security";
+import type { SousAgentHote } from "@elpis/security";
 import { request } from "undici";
 import type { Dispatcher } from "undici";
 

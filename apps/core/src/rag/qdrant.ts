@@ -6,7 +6,7 @@ import { rstripPy } from "@elpis/common";
 import { configRag } from "@elpis/config";
 import { ClientQdrant, ErreurRag } from "@elpis/rag";
 import type { Distance, InfoCollection, OptionsQdrant, PointAEcrire } from "@elpis/rag";
-import { ouvrirDossierSous } from "@elpis/securite";
+import { ouvrirDossierSous } from "@elpis/security";
 
 import { journal } from "../journal";
 import {

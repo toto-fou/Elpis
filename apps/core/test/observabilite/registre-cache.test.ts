@@ -14,7 +14,7 @@ import { MetricsRegistry } from "../../src/observabilite/registre";
 import { appTest } from "../aides";
 
 const audit = vi.hoisted(() => vi.fn());
-vi.mock("@elpis/securite", async (orig) => ({ ...(await orig<object>()), auditEvent: audit }));
+vi.mock("@elpis/security", async (orig) => ({ ...(await orig<object>()), auditEvent: audit }));
 
 function contexte(garder: boolean): ContexteMetriques {
   return {

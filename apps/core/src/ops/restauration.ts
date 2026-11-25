@@ -37,7 +37,7 @@ import {
   WORK_SUBDIR,
 } from "./sauvegarde";
 import type { Portee } from "./sauvegarde";
-import { ecrireSous, ErreurCheminBac } from "@elpis/securite";
+import { ecrireSous, ErreurCheminBac } from "@elpis/security";
 import { avecVerrou, cheminVerrou } from "@elpis/verrous";
 import { LecteurZip } from "./zip-disque";
 

@@ -28,7 +28,7 @@ import type { SecureContext } from "node:tls";
 
 import { groupeDonnees, journalDe, warnThrottled } from "@elpis/common";
 import { config, pyJoin } from "@elpis/config";
-import { viaFd } from "@elpis/securite";
+import { viaFd } from "@elpis/security";
 
 // ── DER ──────────────────────────────────────────────────────────────
 

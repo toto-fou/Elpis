@@ -6,7 +6,7 @@ import { createUser } from "@elpis/auth";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerCoffre } from "@elpis/securite";
+import { configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ErreurSecret } from "../../src/secrets/erreurs";

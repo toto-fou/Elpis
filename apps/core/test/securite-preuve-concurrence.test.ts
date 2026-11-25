@@ -9,7 +9,7 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, reglagesPgDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LightMyRequestResponse } from "fastify";
 

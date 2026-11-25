@@ -8,7 +8,7 @@ export type GardeUrl = (url: string, allowSchemes: readonly string[]) => Promise
 
 let gardeUrl: GardeUrl | null = null;
 
-/** Garde SSRF des URL de serveurs perso (`@elpis/securite`, `ssrf.ts`) ; tant qu'elle manque, les URL des serveurs perso des non-admins sont refusées. */
+/** Garde SSRF des URL de serveurs perso (`@elpis/security`, `ssrf.ts`) ; tant qu'elle manque, les URL des serveurs perso des non-admins sont refusées. */
 export function brancherGardeUrl(g: GardeUrl | null): void {
   gardeUrl = g;
 }

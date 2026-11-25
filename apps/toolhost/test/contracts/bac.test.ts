@@ -9,7 +9,7 @@ import { creerFauxDocker } from "@elpis/bac/test";
 import type { FauxDocker } from "@elpis/bac/test";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/securite";
+import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { oublierCachesMe } from "../../src/bac/routes-me";

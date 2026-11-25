@@ -5,8 +5,8 @@ import { createHash, createHmac } from "node:crypto";
 import { estDict } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
-import { cleCoffre } from "@elpis/securite";
-import type { CleCoffre } from "@elpis/securite";
+import { cleCoffre } from "@elpis/security";
+import type { CleCoffre } from "@elpis/security";
 
 import { journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";

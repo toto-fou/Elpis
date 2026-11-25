@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { Journal } from "@elpis/http";
-import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/securite";
+import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";

@@ -37,7 +37,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { AgentClient } from "@elpis/fichiers";
-import { ErreurCheminBac, lexicalRel } from "@elpis/securite";
+import { ErreurCheminBac, lexicalRel } from "@elpis/security";
 
 import { OFFICE_KINDS } from "../fichiers/types";
 import { ArchiveOffice } from "./archive";

@@ -8,7 +8,7 @@ import {
   verifyUser,
 } from "@elpis/auth";
 import type { Executeur } from "@elpis/db";
-import { auditEvent, empreinteIdentifiant, tokenHex } from "@elpis/securite";
+import { auditEvent, empreinteIdentifiant, tokenHex } from "@elpis/security";
 
 import { ancreIdentite } from "./ancre";
 import { dernierAdminLocal } from "./etat";

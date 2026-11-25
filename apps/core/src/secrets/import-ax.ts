@@ -4,7 +4,7 @@ import { nomCanonique } from "@elpis/auth";
 import type { IssueImportAx, LigneAx, ResultatImportAx } from "@elpis/contracts";
 import { hasTable, supprimerSansTrace } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { cleFernetPresente, decryptStrict, estJetonFernet, InvalidToken } from "@elpis/securite";
+import { cleFernetPresente, decryptStrict, estJetonFernet, InvalidToken } from "@elpis/security";
 
 import { ErreurSecret } from "./erreurs";
 import { normaliserPortee, origines, validerIdentifiant } from "./portee";

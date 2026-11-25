@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { config } from "@elpis/config";
 import { oublierManifeste } from "@elpis/mcp";
-import { configurerChiffrement } from "@elpis/securite";
+import { configurerChiffrement } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ingestTools, reinitialiserRegistre } from "../../src/outils/categories";

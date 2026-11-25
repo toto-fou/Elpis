@@ -24,8 +24,8 @@ import { AgentError, RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel, GitResult, SourceGit } from "@elpis/fichiers";
 import { err, ok } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { current, lireSousAgent, userIdFor } from "@elpis/securite";
-import type { SousAgentHote } from "@elpis/securite";
+import { current, lireSousAgent, userIdFor } from "@elpis/security";
+import type { SousAgentHote } from "@elpis/security";
 
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";

@@ -13,7 +13,7 @@
     "@elpis/config": "*",
     "@elpis/http": "*",
     "@elpis/mcp": "*",
-    "@elpis/securite": "*",
+    "@elpis/security": "*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "fastify": "5.12.8",
     "zod": "4.6.7"

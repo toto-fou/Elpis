@@ -5,7 +5,7 @@ import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } 
 import { NOMS_HOTE } from "@elpis/bac";
 import { isErrno, warnThrottled } from "@elpis/common";
 import { config, pyJoin, racineDepot, safeSandboxName } from "@elpis/config";
-import { O_PATH } from "@elpis/securite";
+import { O_PATH } from "@elpis/security";
 import { Agent, request } from "undici";
 
 import { warnNameOnly } from "./trace";

@@ -6,7 +6,7 @@ import { getPy, guessTypePy, HttpError, lowerPy, stripPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, parAgent } from "@elpis/fichiers";
 import { cheminDecode } from "@elpis/http";
-import { stripWorkPrefix, usernameFor } from "@elpis/securite";
+import { stripWorkPrefix, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";

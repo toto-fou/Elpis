@@ -24,7 +24,7 @@ import {
   CleCoffreIndisponible,
   dechiffrerSecret,
   SecretIndechiffrable,
-} from "@elpis/securite";
+} from "@elpis/security";
 
 import { journal } from "../journal";
 import { cleDeChiffrement } from "../secrets/stockage";

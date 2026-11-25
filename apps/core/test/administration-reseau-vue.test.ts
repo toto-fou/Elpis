@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { adresseIpOuNul } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
-import type { HoteMachine } from "@elpis/securite";
+import type { HoteMachine } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { profilsAssainis } from "../src/administration/executeurs";

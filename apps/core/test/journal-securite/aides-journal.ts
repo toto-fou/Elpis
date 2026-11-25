@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { configureAudit, oublierConfigurationAudit, viderRafalesAudit } from "@elpis/securite";
+import { configureAudit, oublierConfigurationAudit, viderRafalesAudit } from "@elpis/security";
 
 export interface LigneJournal {
   action: string;

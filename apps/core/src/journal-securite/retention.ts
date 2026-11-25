@@ -4,7 +4,7 @@ import { readdir, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { lireConfigDisque } from "@elpis/config";
-import { auditEvent, etatEcritureAudit, FICHIER_AUDIT } from "@elpis/securite";
+import { auditEvent, etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
 
 import type { Journal } from "../journal";
 import { detecterCentralisation } from "./centralisation";

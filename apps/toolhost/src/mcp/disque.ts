@@ -4,7 +4,7 @@ import { racineTravail } from "@elpis/bac";
 import type { Dict } from "@elpis/common";
 import { err, getUsername } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { userIdFor } from "@elpis/securite";
+import { userIdFor } from "@elpis/security";
 
 import type { RappelFichiers } from "../fichiers/commun";
 import { alerteRemplissage, bornee, refusRemplissage } from "../fichiers/quota";

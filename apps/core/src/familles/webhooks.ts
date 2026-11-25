@@ -27,7 +27,7 @@ import {
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { compteSuspendu, ligneUtilisateur } from "@elpis/auth";
-import { egauxEnTempsConstant } from "@elpis/securite";
+import { egauxEnTempsConstant } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { journal } from "../journal";

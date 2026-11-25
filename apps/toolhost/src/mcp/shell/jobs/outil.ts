@@ -20,7 +20,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { err, getUsername, readMetaField } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/securite";
+import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 
 import type { CompteSigne } from "../../../rappel";
 import { strErreurAnglais } from "../../anglais";

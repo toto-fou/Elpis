@@ -16,8 +16,8 @@ import {
 import type { Dict } from "@elpis/common";
 import type { CodeErreurSecret } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import type { auditEvent } from "@elpis/securite";
-import type { Resolveur } from "@elpis/securite";
+import type { auditEvent } from "@elpis/security";
+import type { Resolveur } from "@elpis/security";
 import { cleServeurGit } from "@elpis/fichiers/shared";
 import type { FastifyRequest } from "fastify";
 

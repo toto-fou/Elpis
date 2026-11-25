@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { configurerCoffre } from "@elpis/securite";
+import { configurerCoffre } from "@elpis/security";
 
 import { defautsFournisseur } from "../../src/identite/reglages";
 

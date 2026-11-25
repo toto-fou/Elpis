@@ -36,7 +36,7 @@ import {
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { O_PATH } from "@elpis/securite";
+import { O_PATH } from "@elpis/security";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
 import { warnNameOnly } from "./trace";

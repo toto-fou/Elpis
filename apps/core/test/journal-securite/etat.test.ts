@@ -5,7 +5,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { auditEvent, configureAudit, demarrerAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { auditEvent, configureAudit, demarrerAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const appelsHorloge = vi.hoisted(() => ({ n: 0 }));

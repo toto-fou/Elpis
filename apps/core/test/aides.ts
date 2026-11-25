@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 
-import { etatEcritureAudit } from "@elpis/securite";
+import { etatEcritureAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 
 import { creerApp } from "../src/app";

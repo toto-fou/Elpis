@@ -14,7 +14,7 @@
   "dependencies": {
     "@elpis/common": "*",
     "@elpis/config": "*",
-    "@elpis/securite": "*",
+    "@elpis/security": "*",
     "@elpis/verrous": "*"
   }
 }

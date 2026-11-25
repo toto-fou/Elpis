@@ -2,7 +2,7 @@
 /** apps/core/test/rag/injection.test.ts — passages et noms d'autrui rendus inertes face aux gabarits de chat : chevrons et jetons de rôle entre crochets, dans les résultats d'outils comme dans `<rag_context>`. */
 import { describe, expect, it } from "vitest";
 
-import { neutraliserJetonsRole } from "@elpis/securite";
+import { neutraliserJetonsRole } from "@elpis/security";
 
 import { applyPersistedState } from "../../src/contexte/etat-compression";
 import { annonceVisibleRag, blocContexteRag, echapperRag } from "../../src/rag/chat";

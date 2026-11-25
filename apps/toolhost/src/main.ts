@@ -15,7 +15,7 @@ import {
   auditCleRequise,
   defaultAuditKeyPath,
   demarrerAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { brancherJournal as brancherJournalVerrous, definirProcessus } from "@elpis/verrous";
 import { rechargerConfig } from "@elpis/config";
 

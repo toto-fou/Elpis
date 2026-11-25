@@ -6,7 +6,7 @@ import { cleAdresse, cleAdresseExacte, compteSuspendu, dureeMaxSession, ipDuClie
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
 import { estDict, HttpError } from "@elpis/common";
 import type { ResultatEssaiBlanc } from "@elpis/contracts";
-import { auditEvent } from "@elpis/securite";
+import { auditEvent } from "@elpis/security";
 import { corpsJson, corpsLu, entete, parametreChemin } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

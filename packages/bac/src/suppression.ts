@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { bestEffort, isErrno, journalDe, messageErreurOs, reprPy } from "@elpis/common";
 import { pyJoin } from "@elpis/config";
-import { supprimerArbreSous } from "@elpis/securite";
+import { supprimerArbreSous } from "@elpis/security";
 
 import { warnUnlessAbsent } from "./absence";
 import { WORK_SUBDIR } from "./travail";

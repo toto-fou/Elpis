@@ -7,8 +7,8 @@ import { isIP } from "node:net";
 import { join } from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { FICHIER_AUDIT, issueParDefaut, JOUR_AUDIT } from "@elpis/securite";
-import type { IssueAudit } from "@elpis/securite";
+import { FICHIER_AUDIT, issueParDefaut, JOUR_AUDIT } from "@elpis/security";
+import type { IssueAudit } from "@elpis/security";
 import type { EvenementJournal, PageJournal as PageJournalContrat } from "@elpis/contracts";
 
 const BLOC = 64 * 1024;

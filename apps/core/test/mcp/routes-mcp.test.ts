@@ -36,7 +36,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { appliquerSecretsPerso, mergePersonalMcp, oublierManifeste, surInvalidationMcp } from "@elpis/mcp";
 import type { EvenementMcp } from "@elpis/mcp";
-import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/securite";
+import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 

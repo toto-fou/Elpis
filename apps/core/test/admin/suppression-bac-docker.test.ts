@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { getUserSandbox, reglagesBac, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/bac";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/securite";
+import { oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { oublierHotes } from "../../src/relais/hotes";

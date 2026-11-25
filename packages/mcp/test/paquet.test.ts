@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import type { Base, Ligne } from "@elpis/db";
-import { configurerChiffrement } from "@elpis/securite";
+import { configurerChiffrement } from "@elpis/security";
 
 import {
   allowedOrigins,

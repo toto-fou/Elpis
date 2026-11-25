@@ -8,7 +8,7 @@ import {
   resolveNetworkProfileId,
   usernameFor,
   userNetworkProfileId,
-} from "@elpis/securite";
+} from "@elpis/security";
 
 import type { AgentBac } from "./agent";
 import { DockerCli } from "./cli";

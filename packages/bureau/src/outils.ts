@@ -28,7 +28,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { journal } from "@elpis/http";
-import { tokenUrlsafe } from "@elpis/securite";
+import { tokenUrlsafe } from "@elpis/security";
 
 import { agentReq, noTargetErr, ok, resolveTarget } from "./agent";
 import type { Cible } from "./agent";

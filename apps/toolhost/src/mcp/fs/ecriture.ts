@@ -8,7 +8,7 @@ import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "@elpis/fichiers";
 import { asList, err, estContenuElide, getUsername, ok } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+import { toContainer } from "@elpis/security";
 
 import { SessionCalcul } from "../../fichiers/calcul-execution";
 import { Espace } from "../espace";

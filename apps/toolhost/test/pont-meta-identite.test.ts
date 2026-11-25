@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { getChatId, getUsername } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { current } from "@elpis/securite";
+import { current } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { buildCallMeta } from "../../core/src/boucle/dispatch-outils";

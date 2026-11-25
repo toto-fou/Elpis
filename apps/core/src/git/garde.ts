@@ -4,8 +4,8 @@ import { lookup } from "node:dns/promises";
 
 import { adresseIpOuNul, hostname, port, texteIp, urlsplit } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
-import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/securite";
-import type { HoteMachine, Resolveur } from "@elpis/securite";
+import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
+import type { HoteMachine, Resolveur } from "@elpis/security";
 
 let interdite: (ip: AdresseIp) => boolean = adresseCritique;
 

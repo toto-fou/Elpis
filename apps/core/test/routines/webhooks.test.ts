@@ -10,7 +10,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
-import { configurerCoffre } from "@elpis/securite";
+import { configurerCoffre } from "@elpis/security";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleWebhooks } from "../../src/familles/webhooks";

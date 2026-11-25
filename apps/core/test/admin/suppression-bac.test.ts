@@ -17,7 +17,7 @@ import { getUserSandbox, reglagesBac, resetUserSandboxCache, WORK_SUBDIR } from 
 import { creerFauxDocker } from "@elpis/bac/test";
 import type { FauxDocker } from "@elpis/bac/test";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
-import { oublierConfigurationAudit } from "@elpis/securite";
+import { oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { oublierHotes } from "../../src/relais/hotes";

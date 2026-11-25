@@ -13,7 +13,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl } from "@elpis/mcp";
-import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 

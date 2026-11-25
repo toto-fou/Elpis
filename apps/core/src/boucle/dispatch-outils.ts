@@ -26,8 +26,8 @@ import {
   veritePy,
 } from "@elpis/common";
 import type { ConfigMcp } from "@elpis/mcp";
-import { REFUS_TACHE_SOUS_AGENT, restaurerArgsOutil, sousAgentEnDict } from "@elpis/securite";
-import type { SousAgent } from "@elpis/securite";
+import { REFUS_TACHE_SOUS_AGENT, restaurerArgsOutil, sousAgentEnDict } from "@elpis/security";
+import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../contexte/config-contexte";

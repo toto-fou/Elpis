@@ -11,7 +11,7 @@ import {
   relUnder,
   stripWorkPrefix,
   toContainer,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {

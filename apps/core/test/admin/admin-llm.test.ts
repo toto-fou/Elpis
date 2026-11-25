@@ -15,7 +15,7 @@ import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/securite";
+import { configurerChiffrement, configurerCoffre, oublierConfigurationAudit } from "@elpis/security";
 import { avecVerrou, cheminVerrou } from "@elpis/verrous";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

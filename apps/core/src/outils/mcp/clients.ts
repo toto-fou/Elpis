@@ -55,8 +55,8 @@ import {
   sharedId,
 } from "@elpis/mcp";
 import type { ClientMcp, ConfigMcp, OptionsAppelClient, OutilMcp, SurJournal } from "@elpis/mcp";
-import { blockRemoteUrlReason } from "@elpis/securite";
-import type { Resolveur } from "@elpis/securite";
+import { blockRemoteUrlReason } from "@elpis/security";
+import type { Resolveur } from "@elpis/security";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport, SseError } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";

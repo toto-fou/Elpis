@@ -11,7 +11,7 @@ import {
   stripPy,
   texteOu,
 } from "@elpis/common";
-import type { SessionNavigateur } from "@elpis/securite";
+import type { SessionNavigateur } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { emit } from "../../../boucle/evenements";

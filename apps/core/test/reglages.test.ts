@@ -24,7 +24,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { Valeur } from "@elpis/db";
 import { resolvePersonal, surInvalidationMcp } from "@elpis/mcp";
 import type { EvenementMcp } from "@elpis/mcp";
-import { configurerChiffrement, configurerCoffre, decrypt, oublierConfigurationAudit } from "@elpis/securite";
+import { configurerChiffrement, configurerCoffre, decrypt, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

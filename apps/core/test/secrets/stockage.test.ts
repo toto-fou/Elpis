@@ -14,7 +14,7 @@ import {
   configureAudit,
   lireCleCoffre,
   oublierConfigurationAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { rechiffrerCoffre, secretsParCle } from "../../src/secrets/cle";

@@ -17,7 +17,7 @@ import {
   encrypt,
   Fernet,
   oublierConfigurationAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Journal, journal } from "../../src/journal";

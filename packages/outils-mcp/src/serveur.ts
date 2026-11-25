@@ -23,8 +23,8 @@ import {
 import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur } from "@elpis/mcp";
-import { avecIdentite, creerIdentite, fromMeta, restaurerArgsOutil } from "@elpis/securite";
-import type { Identity } from "@elpis/securite";
+import { avecIdentite, creerIdentite, fromMeta, restaurerArgsOutil } from "@elpis/security";
+import type { Identity } from "@elpis/security";
 import { Protocol } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type { RequestHandlerExtra } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";

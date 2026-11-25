@@ -27,7 +27,7 @@ import {
 } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { unquote } from "@elpis/outils-mcp";
-import { lexicalRel, toContainer } from "@elpis/securite";
+import { lexicalRel, toContainer } from "@elpis/security";
 
 import { agentEnAnglais } from "../anglais";
 import type { Espace } from "../espace";

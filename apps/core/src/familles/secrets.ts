@@ -11,7 +11,7 @@ import {
   schemaCorpsSecretsChat,
 } from "@elpis/contracts";
 import { HttpError } from "@elpis/common";
-import type { Identity } from "@elpis/securite";
+import type { Identity } from "@elpis/security";
 import type { Base } from "@elpis/db";
 import { corpsJson } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";

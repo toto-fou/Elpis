@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/concurrence.ts — runs du compte suivis pour le drapeau `concurrent` du bilan : sous-agents et boucles de premier niveau. */
-import type { SousAgent } from "@elpis/securite";
+import type { SousAgent } from "@elpis/security";
 
 import { BORNES_DELAI_FOND } from "./reglages";
 

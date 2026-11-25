@@ -22,8 +22,8 @@ import {
 import type { AdresseIp, Dict, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac/shared";
 import type { ProfilReseau } from "@elpis/bac/shared";
-import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/securite";
-import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/securite";
+import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
+import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";

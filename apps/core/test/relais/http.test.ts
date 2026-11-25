@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { surchargerConfig } from "@elpis/config";
-import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/securite";
+import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { checkPreviewToken, makePreviewToken } from "../../src/relais/apercu";

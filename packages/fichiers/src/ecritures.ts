@@ -4,7 +4,7 @@ import { getPy, HttpError, intPy, journalDe, stripPy, veritePy } from "@elpis/co
 import type { Dict } from "@elpis/common";
 import { estErreurAgent } from "@elpis/bac";
 import type { ErreurAgent } from "@elpis/bac";
-import { stripWorkPrefix } from "@elpis/securite";
+import { stripWorkPrefix } from "@elpis/security";
 
 import type { AgentClient } from "./agent";
 

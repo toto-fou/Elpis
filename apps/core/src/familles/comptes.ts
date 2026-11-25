@@ -47,7 +47,7 @@ import {
   texteBorne,
   tokenUrlsafe,
   viaFd,
-} from "@elpis/securite";
+} from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import {

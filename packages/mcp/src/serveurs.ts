@@ -3,7 +3,7 @@
 import { ErreurLecturePy, ErreurPython, intPy, strPy, stripPy, veritePy } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
-import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/securite";
+import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/security";
 
 import { coffreMcp, estVide, SecretMcpIndisponible, secretsVides, serveurDePortee } from "./coffre";
 import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } from "./coffre";

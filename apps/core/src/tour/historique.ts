@@ -16,7 +16,7 @@ import {
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { clipResumeThinking, RESUME_AFTER_THINK_INSTRUCTION } from "../boucle/reprise-raisonnement";
 import { AppelsParId, mergeUserSuffix, pruneKey, userSuffixSig } from "../contexte/elagage";

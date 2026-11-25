@@ -22,7 +22,7 @@ import {
   UNKNOWN,
 } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
-import { userIdFor } from "@elpis/securite";
+import { userIdFor } from "@elpis/security";
 
 import { Espace } from "./espace";
 import { typeAffiche } from "./fs/acces";

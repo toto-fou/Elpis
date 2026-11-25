@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/securite";
+import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

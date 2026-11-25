@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { tokenDigest } from "@elpis/securite";
+import { tokenDigest } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {

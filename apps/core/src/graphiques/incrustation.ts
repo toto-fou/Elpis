@@ -21,7 +21,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { pyPath } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { supprimerEntreeSous } from "@elpis/securite";
+import { supprimerEntreeSous } from "@elpis/security";
 
 import { getChat } from "../chats/stockage";
 import { journal } from "../journal";

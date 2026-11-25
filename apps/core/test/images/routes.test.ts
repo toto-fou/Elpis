@@ -24,7 +24,7 @@ import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre, decrypt } from "@elpis/securite";
+import { configurerChiffrement, configurerCoffre, decrypt } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { remplacerBase } from "../../src/base";

@@ -3,7 +3,7 @@
 import { join } from "node:path";
 
 import { sansFormule } from "@elpis/common";
-import { FICHIER_AUDIT } from "@elpis/securite";
+import { FICHIER_AUDIT } from "@elpis/security";
 
 import {
   entreeDepuis,

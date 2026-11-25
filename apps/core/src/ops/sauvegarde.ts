@@ -33,7 +33,7 @@ import {
   lireDossierBrut,
   ouvrirFeuille,
   parcourirSous,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { transferer } from "./transfert";
 import { EcrivainZip, ZIP64_LIMIT } from "./zip-disque";
 import type { DateHeureZip } from "@elpis/common";

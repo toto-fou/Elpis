@@ -10,7 +10,7 @@ import {
   stripPy,
   texteOu,
 } from "@elpis/common";
-import { masquerSecretsTexte } from "@elpis/securite";
+import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import type { OptionsRun } from "../../../boucle/orchestrateur";

@@ -23,7 +23,7 @@ import { readConfigJson, sousVerrouConfigJson, writeConfigJson } from "@elpis/co
 import { lireConfigPourEcrire } from "../admin/aides";
 import { localDatetime, walCheckpoint } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
-import { etatEcritureAudit } from "@elpis/securite";
+import { etatEcritureAudit } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";

@@ -49,7 +49,7 @@ import {
 import { httpsEnabled, httpsPorts } from "@elpis/config";
 import { isFamilyName } from "@elpis/mcp";
 import type { Dict } from "@elpis/common";
-import { auditRafale, signClaims, texteBorne, urlsafeB64Decode, verifyClaims } from "@elpis/securite";
+import { auditRafale, signClaims, texteBorne, urlsafeB64Decode, verifyClaims } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { urlDeBase } from "../comptes/aides";

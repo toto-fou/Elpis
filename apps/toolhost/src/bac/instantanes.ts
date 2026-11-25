@@ -48,7 +48,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { config, configView, pyJoin, realpathPy } from "@elpis/config";
 import { entrees, ouvrirFlux, py } from "@elpis/http";
-import { usernameFor } from "@elpis/securite";
+import { usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

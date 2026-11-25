@@ -8,7 +8,7 @@ import { py } from "@elpis/http";
 import { getUsername, outilDuGolden } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
 import goldenGit from "./git.golden.json" with { type: "json" };
-import { lireSousAgent } from "@elpis/securite";
+import { lireSousAgent } from "@elpis/security";
 
 import { brancherRappelProfil, Espace } from "../espace";
 import { gitAction } from "./action";

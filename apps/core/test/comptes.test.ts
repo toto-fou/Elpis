@@ -22,7 +22,7 @@ import { decoderUtf8Py, HttpError, messageErreurOs } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { hachageAJour, oublierConfigurationAudit, viderRafalesAudit, verifyPassword } from "@elpis/securite";
+import { hachageAJour, oublierConfigurationAudit, viderRafalesAudit, verifyPassword } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 

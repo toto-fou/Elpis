@@ -19,7 +19,7 @@ import {
 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { ouvrirFlux } from "@elpis/http";
-import { avecIdentite } from "@elpis/securite";
+import { avecIdentite } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type WebSocket from "ws";
 

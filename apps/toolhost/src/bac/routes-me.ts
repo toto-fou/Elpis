@@ -40,7 +40,7 @@ import {
   resolveForcedNetworkProfileId,
   resolveNetworkProfileId,
   usernameFor,
-} from "@elpis/securite";
+} from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

@@ -12,8 +12,8 @@ import {
   dechiffrerSecret,
   kidCoffre,
   kidDe,
-} from "@elpis/securite";
-import type { CleCoffre, IssueAudit } from "@elpis/securite";
+} from "@elpis/security";
+import type { CleCoffre, IssueAudit } from "@elpis/security";
 
 import { ErreurSecret, refusDeCle } from "./erreurs";
 import {

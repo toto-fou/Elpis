@@ -14,7 +14,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { nomDeriveCoffre } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
-import { urlNonAmbigue } from "@elpis/securite";
+import { urlNonAmbigue } from "@elpis/security";
 
 import { ErreurSecret } from "../secrets/erreurs";
 import { cheminCouvre, cheminExact, hoteExact, porteeGit, validerIdentifiant } from "../secrets/portee";

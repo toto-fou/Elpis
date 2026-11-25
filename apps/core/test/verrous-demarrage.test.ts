@@ -7,7 +7,7 @@ import { setTimeout as dormir } from "node:timers/promises";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { calculerReglages, invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/config";
-import { loadOrCreateKey } from "@elpis/securite";
+import { loadOrCreateKey } from "@elpis/security";
 import { tenirParAutreProcessus } from "@elpis/verrous/test";
 import type { DetenteurExterne } from "@elpis/verrous/test";
 

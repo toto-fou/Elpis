@@ -4,7 +4,7 @@ import { createHash, createHmac } from "node:crypto";
 
 import { ErreurPython, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
-import { egauxEnTempsConstant } from "@elpis/securite";
+import { egauxEnTempsConstant } from "@elpis/security";
 
 import { utilisateur } from "../familles/comptes";
 import type { Famille } from "../routes";

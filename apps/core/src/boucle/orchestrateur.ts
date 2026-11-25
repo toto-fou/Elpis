@@ -21,8 +21,8 @@ import type { Slot } from "../llm/ordonnanceur";
 import { reflexionDuTourRendue } from "../llm/parametres";
 import { verifyLlmAvailability } from "../llm/sante";
 import { journal } from "../journal";
-import { neutraliserMarqueursTour } from "@elpis/securite";
-import type { SousAgent } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
+import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { collectMcpTools } from "../outils/catalogue";

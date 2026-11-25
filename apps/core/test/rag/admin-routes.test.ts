@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { schemaReponseCollectionsAdminRag, schemaReponseEtatAdminRag } from "@elpis/contracts";
 import type { CollectionAdminRag } from "@elpis/contracts";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { ecrireReglages } from "../../src/comptes/reglages";

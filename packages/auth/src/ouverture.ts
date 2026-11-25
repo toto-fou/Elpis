@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/ouverture.ts — l'unique écriture de l'identité d'un compte dans une session. */
 import { veritePy } from "@elpis/common";
-import { tokenUrlsafe } from "@elpis/securite";
+import { tokenUrlsafe } from "@elpis/security";
 
 import { ECRIRE_IDENTITE } from "./session";
 import type { Session } from "./session";

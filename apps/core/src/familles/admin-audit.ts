@@ -7,7 +7,7 @@ import { estInterSite } from "@elpis/auth";
 import { estDict, FlottantPy, HttpError, poserCle } from "@elpis/common";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 import { corpsJsonValeurs, entrees, py } from "@elpis/http";
-import { cleAuditCourante, etatEcritureAudit, JOUR_AUDIT, verifierJournalAudit } from "@elpis/securite";
+import { cleAuditCourante, etatEcritureAudit, JOUR_AUDIT, verifierJournalAudit } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { lireConfigPourEcrire } from "../admin/aides";

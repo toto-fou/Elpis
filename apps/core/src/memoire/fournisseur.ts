@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memoire/fournisseur.ts — fournisseurs de mémoire (interface et fournisseur intégré Markdown au bloc figé par tour), port de _provider.py et _builtin_provider.py. */
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { storeFor } from "./portee";
 

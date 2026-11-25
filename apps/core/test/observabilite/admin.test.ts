@@ -12,7 +12,7 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, viderCacheDecalage } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configureAudit, oublierConfigurationAudit, viderRafalesAudit } from "@elpis/securite";
+import { configureAudit, oublierConfigurationAudit, viderRafalesAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

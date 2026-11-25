@@ -46,7 +46,7 @@ import {
   sharedId,
   signalerServeurIgnore,
 } from "@elpis/mcp";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { extractThinking } from "../boucle/chat-commun";
 import { runChatMultiMcp } from "../boucle/orchestrateur";

@@ -10,7 +10,7 @@ import {
   strPy,
   stripPy,
 } from "@elpis/common";
-import { neutraliserMarqueursTour } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import type { LlamaChatFn } from "../contexte/compresseur";

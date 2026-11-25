@@ -19,7 +19,7 @@ import {
   configureAudit,
   fromMeta,
   oublierConfigurationAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

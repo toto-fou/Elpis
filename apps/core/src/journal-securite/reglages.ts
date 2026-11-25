@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { estDict, FlottantPy, HttpError, modePartage, veritePy } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
-import { texteBorne } from "@elpis/securite";
+import { texteBorne } from "@elpis/security";
 
 export const RETENTION_DEFAUT = 365;
 export const RETENTION_MIN = 180;

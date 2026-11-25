@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import type { Base } from "@elpis/db";
-import { chiffrerSecret, dechiffrerSecret } from "@elpis/securite";
+import { chiffrerSecret, dechiffrerSecret } from "@elpis/security";
 
 import type { Appartenance, ProfilIdentite } from "../provisionnement";
 import { DUREE_FLUX_S, empreinte, empreinteAdresses } from "./flux";

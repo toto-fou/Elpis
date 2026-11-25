@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { aadWebhookRoutine, initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { cleCoffre, configurerCoffre, dechiffrerSecret } from "@elpis/securite";
-import type { CleCoffre } from "@elpis/securite";
+import { cleCoffre, configurerCoffre, dechiffrerSecret } from "@elpis/security";
+import type { CleCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

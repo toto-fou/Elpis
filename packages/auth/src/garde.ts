@@ -5,7 +5,7 @@ import { HttpError, bestEffort, intPy, stripPy, veritePy } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
-import { egauxEnTempsConstant, jetonInterne } from "@elpis/securite";
+import { egauxEnTempsConstant, jetonInterne } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { COLONNES_IDENTITE, JOINTURE_IDENTITE } from "./etat-compte";

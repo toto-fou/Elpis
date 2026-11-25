@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { cleCoffre, configurerCoffre } from "@elpis/securite";
+import { cleCoffre, configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { enregistrerSecret, enregistrerTestReussi, testReussiCourant } from "../src/identite/fournisseurs";

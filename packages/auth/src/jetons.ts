@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/jetons.ts — jetons personnels (accounts/tokens.py) : outils `ept_`, vision `evt_` ; seule l'empreinte est gardée. */
 import type { Base, Executeur } from "@elpis/db";
-import { tokenDigest, tokenUrlsafe } from "@elpis/securite";
+import { tokenDigest, tokenUrlsafe } from "@elpis/security";
 
 import {
   ErreurPython,

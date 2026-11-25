@@ -33,7 +33,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { config, pyJoin, safeSandboxName } from "@elpis/config";
 import { py, entrees } from "@elpis/http";
-import { auditEvent, usernameFor } from "@elpis/securite";
+import { auditEvent, usernameFor } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

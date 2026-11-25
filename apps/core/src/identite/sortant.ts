@@ -14,7 +14,7 @@ import {
   rechercheEpinglee,
 } from "@elpis/http";
 import type { JugeHote } from "@elpis/http";
-import type { Resolveur } from "@elpis/securite";
+import type { Resolveur } from "@elpis/security";
 
 import { gardeGit } from "../git/garde";
 

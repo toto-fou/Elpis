@@ -10,7 +10,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { configurerChiffrement, encrypt, IDENTITY_HEADER, verify } from "@elpis/securite";
+import { configurerChiffrement, encrypt, IDENTITY_HEADER, verify } from "@elpis/security";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { boucleRepriseAx, reprendreIdentifiantsAx } from "../src/import-ax";

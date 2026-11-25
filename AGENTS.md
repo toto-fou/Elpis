@@ -297,7 +297,7 @@ short, a change must never:
   `chmod` on a path would follow links that the container can
   place at any time. The only exceptions (creation of `P/work`,
   usage, last activity, account deletion) go through the
-  descriptor-based primitives of `@elpis/securite` (`confinement.ts`). See
+  descriptor-based primitives of `@elpis/security` (`confinement.ts`). See
   also [docs/sandbox-gateway.md](docs/sandbox-gateway.md);
 - run the `docker` client or reach a sandbox container or its sockets (file
   agent, browser service, relays) from the core (main, console, CLI): only

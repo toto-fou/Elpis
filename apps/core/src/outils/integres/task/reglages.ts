@@ -3,7 +3,7 @@
 import { estDict, getPy, HttpError, intPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
-import { TYPE_AGENT_PERSONNALISE, TYPES_AGENTS_LIVRES, TYPES_AGENTS_REGLABLES } from "@elpis/securite";
+import { TYPE_AGENT_PERSONNALISE, TYPES_AGENTS_LIVRES, TYPES_AGENTS_REGLABLES } from "@elpis/security";
 
 import { LLAMA_THINKING_BUDGET_TOKENS } from "../../../llm/constantes";
 

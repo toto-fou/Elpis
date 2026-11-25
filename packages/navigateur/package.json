@@ -16,7 +16,7 @@
     "@elpis/db": "*",
     "@elpis/mcp": "*",
     "@elpis/outils-mcp": "*",
-    "@elpis/securite": "*",
+    "@elpis/security": "*",
     "undici": "8.12.4"
   }
 }

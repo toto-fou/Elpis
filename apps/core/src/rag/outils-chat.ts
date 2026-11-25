@@ -13,7 +13,7 @@ import type {
   FiltreRag,
   PassageTrouve,
 } from "@elpis/rag";
-import { neutraliserJetonsRole } from "@elpis/securite";
+import { neutraliserJetonsRole } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";

@@ -19,7 +19,7 @@ import {
   readMetaField,
 } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { auditCodeExec, masquerArgv, toContainer } from "@elpis/securite";
+import { auditCodeExec, masquerArgv, toContainer } from "@elpis/security";
 
 import { strErreurAnglais } from "../anglais";
 import { redactedCause } from "../../redacted-cause";

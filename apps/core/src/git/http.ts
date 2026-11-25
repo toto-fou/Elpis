@@ -23,8 +23,8 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
-import { cibleNonAmbigue } from "@elpis/securite";
-import type { Resolveur } from "@elpis/securite";
+import { cibleNonAmbigue } from "@elpis/security";
+import type { Resolveur } from "@elpis/security";
 
 import { gardeGit } from "./garde";
 

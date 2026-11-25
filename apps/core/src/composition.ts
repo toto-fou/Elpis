@@ -10,7 +10,7 @@ import {
 import type { DependancesAuth, DependancesJetons, Fraicheurs } from "@elpis/auth";
 import { racineDepot } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/securite";
+import { auditCleRequise, configureAudit, defaultAuditDir, defaultAuditKeyPath } from "@elpis/security";
 
 import type { Extension } from "./app";
 import {

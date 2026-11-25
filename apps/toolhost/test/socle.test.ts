@@ -4,7 +4,7 @@ import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { configBacDepuis, fabriqueAgent, profilParId } from "@elpis/bac";
-import { IDENTITY_HEADER, current } from "@elpis/securite";
+import { IDENTITY_HEADER, current } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Famille } from "../src/app";

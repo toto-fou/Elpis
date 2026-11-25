@@ -1,0 +1,1 @@
+[{ "from": "packages/securite", "to": "packages/security", "rename": ["@elpis/securite", "@elpis/security"] }]

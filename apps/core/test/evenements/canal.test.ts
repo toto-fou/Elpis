@@ -2,7 +2,7 @@
 /** apps/core/test/evenements/canal.test.ts — canal interne main → admin : tampon, reprise, format, jeton interne, et bout en bout avec de vraies sessions. */
 import type { AddressInfo } from "node:net";
 
-import { jetonInterne } from "@elpis/securite";
+import { jetonInterne } from "@elpis/security";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";

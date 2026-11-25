@@ -12,7 +12,7 @@ import {
   demarrerAudit,
   oublierConfigurationAudit,
   verifierJournalAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { EtatCentralisation } from "../../src/journal-securite/centralisation";

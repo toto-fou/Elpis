@@ -5,7 +5,7 @@ import { setTimeout as attendre } from "node:timers/promises";
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+import { toContainer } from "@elpis/security";
 
 import {
   agentJobs,

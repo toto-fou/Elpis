@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/test/interne.test.ts — garde `interne` du canal main ↔ admin : boucle locale ET jeton interne, jamais celui du toolhost. */
 import { HttpError } from "@elpis/common";
-import { jetonInterne } from "@elpis/securite";
+import { jetonInterne } from "@elpis/security";
 import Fastify, { LogController } from "fastify";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";

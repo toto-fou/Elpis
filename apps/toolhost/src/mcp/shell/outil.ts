@@ -34,7 +34,7 @@ import {
   SHELL_SOUS_AGENT_DELAI_MAX_S,
   toContainer,
   userIdFor,
-} from "@elpis/securite";
+} from "@elpis/security";
 
 import { alerteRemplissage, refusRemplissage } from "../../fichiers/quota";
 import { plancherDebord } from "./budget";

@@ -13,7 +13,7 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerCoffre, creerIdentite, IDENTITY_HEADER, sign, tokenDigest } from "@elpis/securite";
+import { configurerCoffre, creerIdentite, IDENTITY_HEADER, sign, tokenDigest } from "@elpis/security";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

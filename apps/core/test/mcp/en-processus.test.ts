@@ -14,7 +14,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { load, oublierManifeste } from "@elpis/mcp";
 import { ok } from "@elpis/outils-mcp";
 import type { DefinitionOutil } from "@elpis/outils-mcp";
-import { current, tokenDigest } from "@elpis/securite";
+import { current, tokenDigest } from "@elpis/security";
 import { py } from "@elpis/http";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

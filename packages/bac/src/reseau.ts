@@ -4,8 +4,8 @@ import { lookup } from "node:dns/promises";
 
 import { adresseIpOuNul, comparePointsDeCode, dansReseau, reseauPy, texteIp } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
-import { adresseCritique, hostAddresses, surLaMachine } from "@elpis/securite";
-import type { HoteMachine } from "@elpis/securite";
+import { adresseCritique, hostAddresses, surLaMachine } from "@elpis/security";
+import type { HoteMachine } from "@elpis/security";
 
 /** Réseau Docker des bacs : un pont à part, sans trafic entre conteneurs (ICC). */
 export const RESEAU_BACS = "elpis-sandbox";

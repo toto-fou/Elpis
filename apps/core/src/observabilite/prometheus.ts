@@ -3,7 +3,7 @@
 import { arrondiPy, intPy, prefixePy, reprFlottant, stripPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
-import { egauxEnTempsConstant } from "@elpis/securite";
+import { egauxEnTempsConstant } from "@elpis/security";
 
 import { lastHeartbeatAt } from "./echantillonneur";
 import type { Echantillons } from "./echantillonneur";

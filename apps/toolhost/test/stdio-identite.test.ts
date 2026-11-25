@@ -11,7 +11,7 @@ import { PassThrough } from "node:stream";
 import type { Dict } from "@elpis/common";
 import { getUsername } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { current } from "@elpis/securite";
+import { current } from "@elpis/security";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

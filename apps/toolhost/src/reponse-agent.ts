@@ -19,7 +19,7 @@ import type { Dict } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
 import { premierEntete } from "@elpis/http";
-import { ErreurCheminBac, lexicalRel } from "@elpis/securite";
+import { ErreurCheminBac, lexicalRel } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const MILLIARD = 1_000_000_000n;

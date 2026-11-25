@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
 import { brancherJournal as brancherJournalMcp } from "@elpis/mcp";
-import { brancherJournal, decrypt, encrypt } from "@elpis/securite";
+import { brancherJournal, decrypt, encrypt } from "@elpis/security";
 
 import { configurerSecuriteDuCore } from "../src/securite";
 
@@ -43,7 +43,7 @@ describe("chiffrement du core", () => {
 });
 
 describe("journal des paquets", () => {
-  it("un seul branchement : celui de @elpis/securite sert aussi @elpis/mcp", () => {
+  it("un seul branchement : celui de @elpis/security sert aussi @elpis/mcp", () => {
     expect(brancherJournalMcp).toBe(brancherJournal);
   });
 });

@@ -36,7 +36,7 @@ import {
   encrypt,
   Fernet,
   oublierConfigurationAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ecrireReglages } from "../../src/comptes/reglages";

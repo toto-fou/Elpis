@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { adresseIpOuNul, reseauPy } from "@elpis/common";
 import type { AdresseIp, Dict, Reseau } from "@elpis/common";
-import type { HoteMachine } from "@elpis/securite";
+import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AgentClient } from "../src/agent";

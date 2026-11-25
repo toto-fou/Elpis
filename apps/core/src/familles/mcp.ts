@@ -60,7 +60,7 @@ import { utilisateur } from "./comptes";
 import { corpsJson, entrees, py } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { brancherGardeUrl } from "@elpis/mcp";
-import { blockRemoteUrlReason } from "@elpis/securite";
+import { blockRemoteUrlReason } from "@elpis/security";
 import { brancherCoffreMcpDuCore } from "../secrets/mcp";
 import type { CycleDeVie } from "../cycle";
 import type { ModeApp } from "../mode";

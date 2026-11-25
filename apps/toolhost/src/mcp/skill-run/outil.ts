@@ -27,7 +27,7 @@ import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
 import goldenSkillRun from "./skill-run.golden.json" with { type: "json" };
 import { fichierSousSkill, pyJoin, resoudre, resoudreSkill, suffixeDe } from "@elpis/skills";
 import type { SkillSpec } from "@elpis/skills";
-import { userIdFor } from "@elpis/securite";
+import { userIdFor } from "@elpis/security";
 
 import { uidFor, WorkChanges } from "../changements";
 import { brancherRappelProfil } from "../espace";

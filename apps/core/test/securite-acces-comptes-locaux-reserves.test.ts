@@ -15,7 +15,7 @@ import {
   verifyAccessToken,
 } from "@elpis/auth";
 import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
-import { configurerCoffre } from "@elpis/securite";
+import { configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleWebhooks } from "../src/familles/webhooks";

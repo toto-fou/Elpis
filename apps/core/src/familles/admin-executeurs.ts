@@ -23,8 +23,8 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { hostAddresses } from "@elpis/securite";
-import type { HoteMachine } from "@elpis/securite";
+import { hostAddresses } from "@elpis/security";
+import type { HoteMachine } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { lireConfigJson, modifierConfigJson } from "../administration/config-sous-verrou";

@@ -35,7 +35,7 @@ import {
 } from "@elpis/fichiers";
 import type { AgentClient, GitResult } from "@elpis/fichiers";
 import { parametreRequete } from "@elpis/http";
-import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/securite";
+import { ErreurCheminBac, lexicalRel, resolveUsername } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

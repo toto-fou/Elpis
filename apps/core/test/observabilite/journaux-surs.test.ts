@@ -6,7 +6,7 @@ import { sansFormule } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { Journal } from "@elpis/http";
-import { masquerArgv } from "@elpis/securite";
+import { masquerArgv } from "@elpis/security";
 import { describe, expect, it } from "vitest";
 
 import { exporterCsv, ligneCsvPy } from "../../src/familles/metriques";

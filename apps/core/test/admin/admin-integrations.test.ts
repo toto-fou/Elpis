@@ -30,7 +30,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { oublierManifeste, reglerEnvironnementManifeste, surInvalidationMcp } from "@elpis/mcp";
 import type { EvenementMcp } from "@elpis/mcp";
-import { IDENTITY_HEADER, oublierConfigurationAudit } from "@elpis/securite";
+import { IDENTITY_HEADER, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -11,7 +11,7 @@ import type { DependancesAuth } from "@elpis/auth";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { jetonInterne } from "@elpis/securite";
+import { jetonInterne } from "@elpis/security";
 import Fastify, { LogController } from "fastify";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 

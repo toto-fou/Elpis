@@ -4,7 +4,7 @@ import { estErreurAgent } from "@elpis/bac";
 import { guessTypePy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { errPw } from "@elpis/navigateur";
-import { toContainer } from "@elpis/securite";
+import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";
 import { relDe } from "../fs/acces";

@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { ErreurPython } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
-import { identityToDict } from "@elpis/securite";
+import { identityToDict } from "@elpis/security";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

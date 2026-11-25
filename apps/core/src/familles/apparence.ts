@@ -7,7 +7,7 @@ import { ligneUtilisateur } from "@elpis/auth";
 import { encoderUtf8Py, HttpError } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { corpsJson } from "@elpis/http";
-import { ouvrirDossierSous, ouvrirFeuille } from "@elpis/securite";
+import { ouvrirDossierSous, ouvrirFeuille } from "@elpis/security";
 import type { Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

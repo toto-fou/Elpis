@@ -9,7 +9,7 @@ import {
   schemaReponseConfigPublique,
   schemaReponseDepartOidc,
 } from "@elpis/contracts";
-import { dechiffrerSecret } from "@elpis/securite";
+import { dechiffrerSecret } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { enregistrerSecret, enregistrerTestReussi } from "../src/identite/fournisseurs";

@@ -13,7 +13,7 @@ import { FlottantPy, pyJsonLoads } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { initialiserBase, semerCleImages } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
-import { configurerChiffrement, configurerCoffre } from "@elpis/securite";
+import { configurerChiffrement, configurerCoffre } from "@elpis/security";
 
 import {
   dataUrl,

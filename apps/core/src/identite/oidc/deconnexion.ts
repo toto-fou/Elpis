@@ -6,7 +6,7 @@ import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 
 import { revoquerSid } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
-import { dechiffrerSecret } from "@elpis/securite";
+import { dechiffrerSecret } from "@elpis/security";
 
 import { fournisseursActifs } from "../fournisseurs";
 import { lireReglagesAuth } from "../reglages";

@@ -3,8 +3,8 @@
 import { ErreurPython, getPy, prefixePy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
-import { GIT_REMOTE_SCHEMES } from "@elpis/securite";
-import type { Resolveur } from "@elpis/securite";
+import { GIT_REMOTE_SCHEMES } from "@elpis/security";
+import type { Resolveur } from "@elpis/security";
 
 import { resolveGitCredential } from "./connecteurs";
 import type { ContexteGit, IdentifiantGit } from "./connecteurs";

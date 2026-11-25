@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { auditEvent, configureAudit, oublierConfigurationAudit, verifierJournalAudit } from "@elpis/securite";
+import { auditEvent, configureAudit, oublierConfigurationAudit, verifierJournalAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { exporterJournal } from "../../src/journal-securite/export";

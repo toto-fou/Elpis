@@ -15,7 +15,7 @@ import { initialiserBase } from "@elpis/db";
 import { amont } from "@elpis/fichiers";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

@@ -2,8 +2,8 @@
 /** apps/core/src/secrets/cle.ts — clé du coffre vue des commandes d'exploitation : secrets comptés par clé (`kid`), rechiffrement des secrets d'une ancienne clé vers la clé courante ; les secrets de webhook des routines, chiffrés sur place par la même clé, suivent. */
 import { aadWebhookRoutine, estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
-import { chiffrerSecret, dechiffrerSecret, kidDe } from "@elpis/securite";
-import type { CleCoffre } from "@elpis/securite";
+import { chiffrerSecret, dechiffrerSecret, kidDe } from "@elpis/security";
+import type { CleCoffre } from "@elpis/security";
 
 import { contexteSecretTeste, hmacAvecCle, nomSecret } from "../identite/fournisseurs";
 import { estGenre } from "./portee";

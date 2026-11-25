@@ -13,8 +13,8 @@ import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy } from 
 import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
-import { IDENTITY_HEADER, verify } from "@elpis/securite";
-import type { Identity } from "@elpis/securite";
+import { IDENTITY_HEADER, verify } from "@elpis/security";
+import type { Identity } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { ancresDeLaBase, obsKey } from "../bureau";

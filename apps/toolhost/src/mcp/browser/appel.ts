@@ -14,8 +14,8 @@ import {
 } from "@elpis/navigateur";
 import { getUsername, readMetaField } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { current, lireSousAgent } from "@elpis/securite";
-import type { SousAgentHote } from "@elpis/securite";
+import { current, lireSousAgent } from "@elpis/security";
+import type { SousAgentHote } from "@elpis/security";
 
 import type { Journal } from "../../journal";
 import { bacDuCompteOutil } from "../espace";

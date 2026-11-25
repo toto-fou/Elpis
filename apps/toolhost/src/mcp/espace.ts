@@ -14,7 +14,7 @@ import {
 } from "@elpis/fichiers";
 import type { AgentClient, AgentListing, AgentRead, GitResult, OptionsReseau } from "@elpis/fichiers";
 import { foldConfusable, twinMessage } from "@elpis/outils-mcp";
-import { userIdFor } from "@elpis/securite";
+import { userIdFor } from "@elpis/security";
 
 type DonneesEcrites = Parameters<AgentClient["write"]>[1];
 

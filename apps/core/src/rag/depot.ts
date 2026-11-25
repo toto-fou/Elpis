@@ -6,7 +6,7 @@ import { open } from "node:fs/promises";
 
 import { configRag } from "@elpis/config";
 import type { Base } from "@elpis/db";
-import { stripWorkPrefix, supprimerArbreSous } from "@elpis/securite";
+import { stripWorkPrefix, supprimerArbreSous } from "@elpis/security";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 

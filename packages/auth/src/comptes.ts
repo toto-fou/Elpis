@@ -3,7 +3,7 @@
 import { ErreurLecturePy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
-import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/securite";
+import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
 
 import type { LigneUtilisateur } from "./session";
 

@@ -8,7 +8,7 @@ import { basename, join } from "node:path";
 import { rstripPy } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { EtatJournal as EtatJournalContrat } from "@elpis/contracts";
-import { etatEcritureAudit, FICHIER_AUDIT } from "@elpis/securite";
+import { etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
 
 import { detecterCentralisation, lireFichierBorne } from "./centralisation";
 import { ouvrirFichierJournal } from "./recherche";

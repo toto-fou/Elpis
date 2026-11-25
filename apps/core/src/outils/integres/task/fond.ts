@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/fond.ts — sous-agents lancés en fond par ce process : registre, inscription parmi les jobs, progression, fin inscrite, arrêt ciblé. */
 import { longueurPy, prefixePy, pyJsonDumps } from "@elpis/common";
-import { masquerSecretsTexte } from "@elpis/securite";
+import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../boucle/evenements";

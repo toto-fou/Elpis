@@ -31,7 +31,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { UrlDecoupee } from "@elpis/common";
-import { O_PATH } from "@elpis/securite";
+import { O_PATH } from "@elpis/security";
 import { Agent } from "undici";
 import type { Dispatcher } from "undici";
 

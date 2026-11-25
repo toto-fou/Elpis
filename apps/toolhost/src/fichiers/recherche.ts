@@ -16,7 +16,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { agentHttp, sha256Bytes } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
-import { stripWorkPrefix } from "@elpis/securite";
+import { stripWorkPrefix } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

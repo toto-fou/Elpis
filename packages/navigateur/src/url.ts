@@ -24,8 +24,8 @@ import {
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac/shared";
 import { liveConfigValue } from "@elpis/config";
-import { hostAddresses } from "@elpis/securite";
-import type { HoteMachine, Resolveur } from "@elpis/securite";
+import { hostAddresses } from "@elpis/security";
+import type { HoteMachine, Resolveur } from "@elpis/security";
 
 import { warnNameOnly } from "./trace";
 
@@ -46,7 +46,7 @@ const reseaux = (l: readonly string[]): Reseau[] =>
 const METADONNEES_PROFIL = reseaux(PLAGES_METADONNEES);
 const LOCAUX_PROFIL = reseaux(PLAGES_LOCALES);
 
-/** Adresses de l'hôte et sous-réseaux de ses interfaces de conteneurs (relevé de `@elpis/securite`). */
+/** Adresses de l'hôte et sous-réseaux de ses interfaces de conteneurs (relevé de `@elpis/security`). */
 export type HoteNavigateur = HoteMachine;
 export { hostAddresses };
 

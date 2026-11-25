@@ -14,7 +14,7 @@ import {
   configurerCoffre,
   configureAudit,
   oublierConfigurationAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { deleteUserFull } from "../../src/comptes/suppression";

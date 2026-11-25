@@ -7,7 +7,7 @@ import path from "node:path";
 import { adresseIpOuNul, brancherJournal, journalStderr, reseauPy } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import type { HoteMachine } from "@elpis/securite";
+import type { HoteMachine } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

@@ -4,7 +4,7 @@ import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { auditEvent, configureAudit, FICHIER_AUDIT, oublierConfigurationAudit } from "@elpis/securite";
+import { auditEvent, configureAudit, FICHIER_AUDIT, oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { exporterJournal } from "../../src/journal-securite/export";

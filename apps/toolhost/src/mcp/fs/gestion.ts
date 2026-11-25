@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/common";
 import type { TOO_BIG } from "@elpis/fichiers";
 import { getUsername, ok } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
-import { toContainer } from "@elpis/securite";
+import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";
 import {

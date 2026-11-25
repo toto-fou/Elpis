@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/config";
-import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/securite";
+import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 
 import { composer, configurerAuditDuCore, serviceDuProcess } from "../src/composition";

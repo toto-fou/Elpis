@@ -2,8 +2,8 @@
 /** apps/core/src/journal-securite/auditer.ts — journal de sécurité d'une requête : compte et IP du client (X-Forwarded-For lu de droite à gauche, mandataires de confiance sautés), refus répétés agrégés par source et route, lectures d'un admin dédupliquées à part. */
 import { ipDuClient } from "@elpis/auth";
 import type { MotifRefus } from "@elpis/auth";
-import { auditEvent, auditLecture, auditRafale, texteBorne } from "@elpis/securite";
-import type { IssueAudit } from "@elpis/securite";
+import { auditEvent, auditLecture, auditRafale, texteBorne } from "@elpis/security";
+import type { IssueAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 const SANS_ROUTE = "(no route)";

@@ -8,7 +8,7 @@ import { analyserMandataires, creerGardes, installerAuth, ipDuClient, signerSess
 import type { DependancesAuth } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { MANDATAIRES_DE_CONFIANCE } from "@elpis/http";
-import { configureAudit, oublierConfigurationAudit, texteBorne, viderRafalesAudit } from "@elpis/securite";
+import { configureAudit, oublierConfigurationAudit, texteBorne, viderRafalesAudit } from "@elpis/security";
 import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

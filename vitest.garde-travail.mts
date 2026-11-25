@@ -19,7 +19,7 @@ const ICI = fileURLToPath(import.meta.url);
 const ANCRAGES = [RACINE, tmpdir()];
 
 /** Primitives par descripteurs (aucun lien suivi) : l'accès est imputé à leur appelant. */
-export const PRIMITIVES: ReadonlySet<string> = new Set(["packages/securite/src/confinement.ts"]);
+export const PRIMITIVES: ReadonlySet<string> = new Set(["packages/security/src/confinement.ts"]);
 
 /** Exceptions de l'hôte, comme le Python (L4.6) : source → opérations permises et raison. */
 export const EXCEPTIONS: Readonly<

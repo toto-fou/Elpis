@@ -13,7 +13,7 @@ import {
 } from "@elpis/bac";
 import { surchargerConfig } from "@elpis/config";
 import { AgentClient, fileEntry } from "@elpis/fichiers";
-import { avecIdentite, creerIdentite } from "@elpis/securite";
+import { avecIdentite, creerIdentite } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

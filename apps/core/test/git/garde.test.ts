@@ -5,7 +5,7 @@ import type { AdresseIp, Reseau } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { gardeGit, reglagesGardeGit } from "../../src/git/garde";
-import { adresseCritique } from "@elpis/securite";
+import { adresseCritique } from "@elpis/security";
 
 const resolveur =
   (adresses: string[], appels: string[] = []) =>

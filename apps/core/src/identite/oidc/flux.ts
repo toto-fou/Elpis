@@ -4,7 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { cleAdresse, cleAdresseExacte, valeurCookie } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
-import { chiffrerSecret, compareDigest } from "@elpis/securite";
+import { chiffrerSecret, compareDigest } from "@elpis/security";
 
 export const DUREE_FLUX_S = 600;
 export const FLUX_PAR_ADRESSE_MAX = 20;

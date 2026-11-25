@@ -13,7 +13,7 @@ import {
 } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { schemaReponseComptesConsole, schemaReponseDernierEssai } from "@elpis/contracts";
-import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";
+import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

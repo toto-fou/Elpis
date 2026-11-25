@@ -13,7 +13,7 @@
     "@elpis/config": "*",
     "@elpis/db": "*",
     "@elpis/http": "*",
-    "@elpis/securite": "*",
+    "@elpis/security": "*",
     "undici": "8.12.4"
   }
 }

@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 
 import { stripPy } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
-import { egauxEnTempsConstant } from "@elpis/securite";
+import { egauxEnTempsConstant } from "@elpis/security";
 
 const CONTEXTE = "elpis.session.v1.";
 

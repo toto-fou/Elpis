@@ -3,7 +3,7 @@
 import { leverMinSession } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
-import { auditEvent } from "@elpis/securite";
+import { auditEvent } from "@elpis/security";
 
 import type { Journal } from "../journal";
 import { invaliderAccesRag } from "../rag/acces";

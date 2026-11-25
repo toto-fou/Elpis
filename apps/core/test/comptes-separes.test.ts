@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { surchargerConfig } from "@elpis/config";
 import { durcirDroits } from "@elpis/db";
-import { arreterAudit, auditEvent, configureAudit, ouvrirDossierSous } from "@elpis/securite";
+import { arreterAudit, auditEvent, configureAudit, ouvrirDossierSous } from "@elpis/security";
 import { VerrouFichier } from "@elpis/verrous";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

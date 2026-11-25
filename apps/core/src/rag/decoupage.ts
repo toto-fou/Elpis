@@ -26,7 +26,7 @@ import {
   estimerJetons,
 } from "@elpis/rag";
 import type { Bloc, ParamsDecoupage, Passage, Redecoupe } from "@elpis/rag";
-import { ecrireSous, ouvrirFeuille } from "@elpis/securite";
+import { ecrireSous, ouvrirFeuille } from "@elpis/security";
 
 import { ErreurRouteRag } from "./http";
 import {

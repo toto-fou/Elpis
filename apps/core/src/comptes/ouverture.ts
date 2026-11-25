@@ -4,7 +4,7 @@ import { compteSuspendu, ligneSession, methodeDuCompte, ouvrirSession, revoquerS
 import type { MethodeConnexion, Session } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
-import { auditLogin } from "@elpis/securite";
+import { auditLogin } from "@elpis/security";
 
 /** Refus d'ouvrir la session d'un compte suspendu : le même 401 qu'un mauvais mot de passe. */
 export class ConnexionRefusee extends HttpError {

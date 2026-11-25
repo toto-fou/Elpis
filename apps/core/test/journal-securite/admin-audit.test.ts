@@ -14,7 +14,7 @@ import {
   configureAudit,
   oublierConfigurationAudit,
   viderRafalesAudit,
-} from "@elpis/securite";
+} from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 

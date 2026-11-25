@@ -4,7 +4,7 @@ import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { errPw } from "@elpis/navigateur";
 import { getAccessToken } from "@elpis/outils-mcp";
-import { current } from "@elpis/securite";
+import { current } from "@elpis/security";
 
 import type { IdentifiantsRelais } from "@elpis/navigateur";
 

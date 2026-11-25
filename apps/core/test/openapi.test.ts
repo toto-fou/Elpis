@@ -17,7 +17,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { DelaiDepasse, McpFileSaturee, oublierManifeste } from "@elpis/mcp";
 import type { ConfigMcp } from "@elpis/mcp";
-import { tokenDigest } from "@elpis/securite";
+import { tokenDigest } from "@elpis/security";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";

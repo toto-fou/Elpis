@@ -10,7 +10,7 @@ import type { ErreurAgent } from "@elpis/bac";
 import { intPy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { MAX_FILE } from "@elpis/fichiers";
-import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/securite";
+import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 
 import type { Journal } from "../../journal";
 import type { convertBytes } from "../../office/apercu";

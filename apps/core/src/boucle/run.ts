@@ -10,8 +10,8 @@ import { journal } from "../journal";
 import { resultIsToolFailure } from "./contrat-resultat";
 import type { SurEvenement } from "./evenements";
 import type { ConfigMcp } from "@elpis/mcp";
-import { neutraliserMarqueursTour } from "@elpis/securite";
-import type { SousAgent } from "@elpis/securite";
+import { neutraliserMarqueursTour } from "@elpis/security";
+import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 import type { OutilIntegre } from "../outils/catalogue";
 

@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Base } from "@elpis/db";
-import { configurerChiffrement, encrypt, Fernet } from "@elpis/securite";
+import { configurerChiffrement, encrypt, Fernet } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {

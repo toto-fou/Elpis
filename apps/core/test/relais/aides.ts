@@ -13,8 +13,8 @@ import type { DependancesAuth } from "@elpis/auth";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { IDENTITY_HEADER, verify } from "@elpis/securite";
-import type { Identity } from "@elpis/securite";
+import { IDENTITY_HEADER, verify } from "@elpis/security";
+import type { Identity } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import WebSocket, { WebSocketServer } from "ws";
 

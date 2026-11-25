@@ -11,7 +11,7 @@ import {
   WORK_SUBDIR,
 } from "@elpis/bac/shared";
 import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
-import { supprimerEntreeSous } from "@elpis/securite";
+import { supprimerEntreeSous } from "@elpis/security";
 
 import { safeUsername } from "../memoire/portee";
 import type { SandboxHost } from "../relais/hotes";

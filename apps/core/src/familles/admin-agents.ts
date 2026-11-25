@@ -2,7 +2,7 @@
 /** apps/core/src/familles/admin-agents.ts — `/api/admin/agents` (propre au TS) : lecture seule et réflexion des sous-agents par type, budget de réflexion et plafonds par tour, section `agents` de config.json. */
 import { estDict, getPy, poserCle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { TYPES_AGENTS_REGLABLES } from "@elpis/securite";
+import { TYPES_AGENTS_REGLABLES } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { lireConfigJson, modifierConfigJson } from "../administration/config-sous-verrou";

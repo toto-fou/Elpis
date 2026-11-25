@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
-import { floatPy, getPy, intPy, maxPy, minPy, strPy, stripPy, veritePy } from "@elpis/commun";
+import {
+  estDict,
+  floatPy,
+  getPy,
+  intPy,
+  maxPy,
+  minPy,
+  prefixePy,
+  splitPy,
+  strPy,
+  stripPy,
+  veritePy,
+} from "@elpis/commun";
 import { config, parseJsonPy } from "@elpis/config";
 
 import { journal } from "../journal";

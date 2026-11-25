@@ -99,7 +99,7 @@ describe("transactions", () => {
           await base.run("INSERT INTO t(nom) VALUES ('dedans')");
           throw new Error("annule dedans");
         })
-        .catch(() => undefined);
+        .catch((e: unknown) => expect((e as Error).message).toBe("annule dedans"));
       expect(await base.get("SELECT COUNT(*) AS n FROM t")).toEqual({ n: 1 });
     });
     expect(await base.all("SELECT nom FROM t")).toEqual([{ nom: "dehors" }]);

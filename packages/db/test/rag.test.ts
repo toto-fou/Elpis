@@ -43,7 +43,8 @@ describe.each(MOTEURS)("%s", (moteur) => {
     try {
       await t.base.transaction(async () => f());
       return false;
-    } catch {
+    } catch (e) {
+      expect(e).toBeInstanceOf(Error);
       return true;
     }
   }

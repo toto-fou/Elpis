@@ -49,7 +49,7 @@ describe.each(MOTEURS)("%s", (moteur) => {
           await tx.run("INSERT INTO k(nom) VALUES ('int')");
           throw new Error("annulé");
         })
-        .catch(() => undefined);
+        .catch((e: unknown) => expect((e as Error).message).toBe("annulé"));
     });
     expect(await t.base.all("SELECT nom FROM k WHERE nom IN ('ext', 'int') ORDER BY nom")).toEqual([
       { nom: "ext" },

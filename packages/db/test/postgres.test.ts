@@ -65,7 +65,7 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL", () => {
       await base.run("INSERT INTO c(nom, n) VALUES ('s', 1)");
       await base
         .transaction(async () => base.run("INSERT INTO c(nom, n) VALUES ('s', 2)"))
-        .catch(() => undefined);
+        .catch((e: unknown) => expect(e).toBeInstanceOf(Error));
       await base.run("UPDATE c SET n = 3 WHERE nom = 's'");
     });
     expect(await base.get("SELECT n FROM c WHERE nom = 's'")).toEqual({ n: 3 });
@@ -75,7 +75,7 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL", () => {
     await expect(
       base.transaction(async () => {
         await base.run("INSERT INTO c(nom, n) VALUES ('perdu', 1)");
-        await base.run("SELECT * FROM absente").catch(() => undefined);
+        await base.run("SELECT * FROM absente").catch((e: unknown) => expect(estTableAbsente(e)).toBe(true));
       }),
     ).rejects.toThrow(/annulée par le serveur/u);
     expect(await base.get("SELECT COUNT(*) AS n FROM c WHERE nom = 'perdu'")).toEqual({ n: 0 });
@@ -121,7 +121,9 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL", () => {
     };
     await Promise.all([
       base.transaction(async () => {
-        await base.ecriture(async () => Promise.reject(new Error("annulée"))).catch(() => undefined);
+        await base
+          .ecriture(async () => Promise.reject(new Error("annulée")))
+          .catch((e: unknown) => expect((e as Error).message).toBe("annulée"));
         await base.ecriture(async () => incrementer(base));
       }),
       attendre(5).then(() => autre.ecriture(async () => incrementer(autre))),

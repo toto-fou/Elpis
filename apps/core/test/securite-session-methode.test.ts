@@ -16,8 +16,8 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { creerCompte, demarrerCore } from "../../../packages/contracts/test/core/aides";
-import type { CoreDeTest } from "../../../packages/contracts/test/core/aides";
+import { creerCompte, demarrerCore } from "./contracts/aides";
+import type { CoreDeTest } from "./contracts/aides";
 import { sessionAdmise } from "../src/identite/session";
 import { configDeTest, oidcValide } from "./identite/aides";
 import type { ConfigDeTest } from "./identite/aides";

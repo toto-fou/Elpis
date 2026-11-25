@@ -6,8 +6,8 @@ import { mergeUserSettings } from "@elpis/auth";
 import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerCompte, demarrerCore } from "../../../packages/contracts/test/core/aides";
-import type { CoreDeTest } from "../../../packages/contracts/test/core/aides";
+import { creerCompte, demarrerCore } from "./contracts/aides";
+import type { CoreDeTest } from "./contracts/aides";
 import {
   aliasDe,
   defaultSkin,

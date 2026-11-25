@@ -15,6 +15,7 @@ npm ci                                    # Node ≥ 24 (.nvmrc)
 npm run verifier                          # typage, lint, format, build web, Vitest, rejeu des goldens
 npx vitest run <chemins>                  # tests ciblés (apps/core, apps/toolhost, packages, frontend)
 npx vitest run --project web <chemins>    # frontend seul (happy-dom)
+npx vitest run --project core             # un projet par dossier d'apps/ et packages/ : « core » = apps/core seul
 node tests/frontend/reel/run-all.mjs      # parcours réels : core TS réel + Chromium, ports libres
 ```
 

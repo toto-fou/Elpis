@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: MIT
+// browser-service/test/best-effort.test.ts — expected Playwright failures are narrowed and traced, anything else is warned, never silent.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bestEffort, handleExpected, isExpectedBrowserError, tolerated } from "../src/best-effort.ts";
+
+function named(name: string, message: string): Error {
+  const e = new Error(message);
+  e.name = name;
+  return e;
+}
+
+// Captures console.warn/debug for the duration of fn.
+async function capture(fn: () => Promise<void> | void): Promise<{ warn: string[]; debug: string[] }> {
+  const warn: string[] = [];
+  const debug: string[] = [];
+  const w = console.warn;
+  const d = console.debug;
+  console.warn = (...a: unknown[]) => void warn.push(a.join(" "));
+  console.debug = (...a: unknown[]) => void debug.push(a.join(" "));
+  const before = process.env.ELPIS_BROWSER_DEBUG;
+  process.env.ELPIS_BROWSER_DEBUG = "1";
+  try {
+    await fn();
+  } finally {
+    console.warn = w;
+    console.debug = d;
+    if (before === undefined) delete process.env.ELPIS_BROWSER_DEBUG;
+    else process.env.ELPIS_BROWSER_DEBUG = before;
+  }
+  return { warn, debug };
+}
+
+test("isExpectedBrowserError: timeout, closed target, destroyed context, aborted navigation are expected; anything else is not", () => {
+  assert.equal(isExpectedBrowserError(named("TimeoutError", "Timeout 3000ms exceeded")), true);
+  assert.equal(isExpectedBrowserError(named("TargetClosedError", "x")), true);
+  assert.equal(isExpectedBrowserError(new Error("Target page, context or browser has been closed")), true);
+  assert.equal(
+    isExpectedBrowserError(
+      new Error("Execution context was destroyed, most likely because of a navigation."),
+    ),
+    true,
+  );
+  assert.equal(isExpectedBrowserError(new Error("Frame was detached")), true);
+  assert.equal(isExpectedBrowserError(new TypeError("x is not a function")), false);
+  assert.equal(isExpectedBrowserError("Timeout"), false);
+  assert.equal(isExpectedBrowserError(null), false);
+});
+
+test("tolerated: expected failure gives the fallback and a debug trace, unexpected gives the fallback and a warning; the message (page content, URLs) is never logged", async () => {
+  const out = await capture(async () => {
+    const a = await Promise.reject(
+      named("TimeoutError", "locator('#secret-field') https://x.test/?token=abc"),
+    ).catch(tolerated("t.expected", 7));
+    assert.equal(a, 7);
+    const b = await Promise.reject(new TypeError("boom https://x.test/?token=abc")).catch(
+      tolerated("t.unexpected", "fb"),
+    );
+    assert.equal(b, "fb");
+  });
+  assert.deepEqual(out.debug, ["[browser] t.expected: TimeoutError (expected)"]);
+  assert.deepEqual(out.warn, ["[browser] t.unexpected: unexpected TypeError"]);
+});
+
+test("bestEffort: the value on success, undefined plus a trace on failure, sync and async", async () => {
+  const out = await capture(async () => {
+    assert.equal(await bestEffort("b.ok", () => Promise.resolve(3)), 3);
+    assert.equal(await bestEffort("b.async", () => Promise.reject(new RangeError("no"))), undefined);
+    assert.equal(
+      bestEffort("b.sync", () => {
+        throw named("TargetClosedError", "gone");
+      }),
+      undefined,
+    );
+  });
+  assert.equal(out.warn.length, 1);
+  assert.match(out.warn[0]!, /b\.async: unexpected RangeError/u);
+  assert.deepEqual(out.debug, ["[browser] b.sync: TargetClosedError (expected)"]);
+});
+
+test("tolerated: the same unexpected failure is warned once per minute", async () => {
+  const out = await capture(async () => {
+    for (let i = 0; i < 3; i++) await Promise.reject(new RangeError("n")).catch(tolerated("t.throttle"));
+  });
+  assert.equal(out.warn.length, 1);
+});
+
+test("handleExpected: an expected failure is traced and swallowed, anything else is rethrown as is", async () => {
+  const boom = new TypeError("not expected");
+  const out = await capture(() => {
+    handleExpected("h.expected", named("TimeoutError", "Timeout 5000ms exceeded"));
+    assert.throws(
+      () => handleExpected("h.unexpected", boom),
+      (e) => e === boom,
+    );
+  });
+  assert.deepEqual(out.debug, ["[browser] h.expected: TimeoutError (expected)"]);
+  assert.deepEqual(out.warn, []);
+});

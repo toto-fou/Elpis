@@ -2,6 +2,7 @@
 /** packages/commun/src/mimetypes.ts — `mimetypes` de CPython 3.13 : tables par défaut, fichiers `mime.types` du système lus comme `init()`, `guess_type`. */
 import { readFileSync, statSync } from "node:fs";
 
+import { bestEffort, isErrno } from "./errors";
 import { lowerPy, splitPy } from "./python";
 import { urlparse } from "./url";
 
@@ -76,11 +77,13 @@ export class TypesMime {
 }
 
 function estFichier(chemin: string): boolean {
-  try {
-    return statSync(chemin).isFile();
-  } catch {
-    return false;
-  }
+  return (
+    bestEffort(
+      "mimetypes: stat of a type table",
+      () => statSync(chemin).isFile(),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR") || isErrno(e, "EACCES"),
+    ) ?? false
+  );
 }
 
 let systeme: TypesMime | undefined;

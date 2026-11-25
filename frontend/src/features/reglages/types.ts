@@ -57,7 +57,7 @@ export interface PreferencesImage {
 }
 
 /** Account settings fields that the page narrows beyond the contract (the contract keeps them loose: dictionaries or unknown). */
-interface ChampsAffines {
+interface NarrowedFields {
   image_prefs?: PreferencesImage;
   custom_agents?: AgentPerso[];
   shared_mcp_visible?: string[];
@@ -65,11 +65,12 @@ interface ChampsAffines {
   chat_width?: number;
 }
 
-/** Document `/api/settings` tel que la page le tient : types du contrat des réglages, valeurs calculées par le serveur, clés inconnues conservées. */
-export type ReglagesApp = Omit<UserSettings, keyof ChampsAffines> &
-  ChampsAffines & {
+/** The `/api/settings` document as the page holds it: contract types, server-computed values, unknown keys kept. */
+export type ReglagesApp = Omit<UserSettings, keyof NarrowedFields> &
+  NarrowedFields & {
     assistant_name?: string;
     sandbox_path_display?: string;
+    enable_model_selector?: boolean;
     [cle: string]: unknown;
   };
 

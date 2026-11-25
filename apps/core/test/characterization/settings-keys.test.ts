@@ -2,10 +2,12 @@
 /** apps/core/test/characterization/settings-keys.test.ts — freezes which keys and value shapes PUT /api/settings accepts and GET /api/settings returns; any difference is a behaviour change to justify. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { getUserSettings } from "@elpis/auth";
 import { creerCompte, demarrerCore } from "../contracts/aides";
 import type { CoreDeTest } from "../contracts/aides";
+import { USER_SETTINGS_ALLOWED } from "../../src/comptes/reglages";
 
-// One probe value per writable key, deliberately not always of the declared type (1 for a boolean, a string for a number).
+// One probe value per key a client may send (the writable ones plus the server-owned ones), deliberately not always of the declared type (1 for a boolean, a string for a number).
 const SAMPLES: Record<string, unknown> = {
   mcp_servers: [],
   shared_mcp_visible: [],
@@ -73,6 +75,9 @@ const SAMPLES: Record<string, unknown> = {
   ui_motion: "reduced",
   sampling_override: {},
 };
+// Keys the server computes or owns: a PUT carrying them is accepted and ignored, never stored.
+const SERVER_OWNED = ["sandbox_mode", "network_profile_id", "enable_model_selector"];
+const WRITABLE = Object.keys(SAMPLES).filter((k) => !SERVER_OWNED.includes(k));
 // Closed-choice keys also get a value outside their set: it must be dropped, not stored.
 const BAD_CHOICES = [
   "editor_ui",
@@ -85,19 +90,24 @@ const BAD_CHOICES = [
 ];
 
 let core: CoreDeTest;
-let cookie = "";
+let adminCookie = "";
+let userCookie = "";
+let userId = 0;
 
 beforeAll(async () => {
   core = await demarrerCore();
   await creerCompte(core.base, "root", "mdp-de-root-1", 1);
-  cookie = await core.connecter("root", "mdp-de-root-1");
+  adminCookie = await core.connecter("root", "mdp-de-root-1");
+  userId = await creerCompte(core.base, "plain", "mdp-de-plain-1");
+  userCookie = await core.connecter("plain", "mdp-de-plain-1");
 });
 afterAll(async () => {
   await core.fermer();
 });
 
 // Raw requests: the contract-checking helper would reject the deliberately odd shapes.
-async function brut(
+async function rawRequest(
+  cookie: string,
   method: "GET" | "PUT",
   payload?: object,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -109,16 +119,20 @@ async function brut(
   });
   return { status: r.statusCode, body: JSON.parse(r.body) as Record<string, unknown> };
 }
-async function lire(): Promise<Record<string, unknown>> {
-  return (await brut("GET")).body;
+async function readSettings(cookie: string): Promise<Record<string, unknown>> {
+  return (await rawRequest(cookie, "GET")).body;
 }
 
 describe("PUT/GET /api/settings key allowlist", () => {
-  it("each writable key is accepted and comes back as the frozen shape", async () => {
+  it("the allowlist is exactly the frozen list of writable keys", () => {
+    expect([...USER_SETTINGS_ALLOWED].sort()).toEqual([...WRITABLE].sort());
+  });
+
+  it("each key a client may send is accepted and comes back as the frozen shape", async () => {
     const out: string[] = [];
     for (const [key, sample] of Object.entries(SAMPLES)) {
-      const r = await brut("PUT", { [key]: sample });
-      const got = (await lire())[key];
+      const r = await rawRequest(adminCookie, "PUT", { [key]: sample });
+      const got = (await readSettings(adminCookie))[key];
       out.push(
         `${key} <- ${JSON.stringify(sample)} : put=${r.status}:${JSON.stringify(r.body)} get=${JSON.stringify(got)}`,
       );
@@ -126,27 +140,46 @@ describe("PUT/GET /api/settings key allowlist", () => {
     await expect(`${out.join("\n")}\n`).toMatchFileSnapshot("./settings-keys.txt");
   });
 
-  it("closed-choice keys drop a value outside their set", async () => {
+  it("closed-choice keys keep their value when sent one outside their set", async () => {
     const out: string[] = [];
     for (const key of BAD_CHOICES) {
-      await brut("PUT", { [key]: "__nope__" });
-      const apres = await lire();
-      out.push(`${key} : ${JSON.stringify(apres[key] ?? null)}`);
+      await rawRequest(adminCookie, "PUT", { [key]: SAMPLES[key] });
+      await rawRequest(adminCookie, "PUT", { [key]: "__nope__" });
+      const after = await readSettings(adminCookie);
+      expect(after[key]).toBe(SAMPLES[key]);
+      out.push(`${key} : ${JSON.stringify(after[key] ?? null)}`);
     }
     await expect(`${out.join("\n")}\n`).toMatchFileSnapshot("./settings-bad-choices.txt");
   });
 
-  it("unknown keys and the computed sandbox_path_display are not taken from the client", async () => {
-    await brut("PUT", {
+  it("server-owned and unknown keys are never stored for a regular account", async () => {
+    const put = await rawRequest(userCookie, "PUT", {
+      dark_mode: true,
       unknown_key: 1,
       assistant_name: "X",
       image_ready: true,
+      rag_quota: 1,
       sandbox_path_display: "/evil",
+      sandbox_mode: "docker",
+      network_profile_id: "x",
+      enable_model_selector: true,
     });
-    const apres = await lire();
-    expect(apres).not.toHaveProperty("unknown_key");
-    expect(apres["assistant_name"]).toBe("Elpis");
-    expect(apres["sandbox_path_display"]).not.toBe("/evil");
-    expect(typeof apres["sandbox_path_display"]).toBe("string");
+    expect(put.status).toBe(200);
+    const stored = await getUserSettings(core.base, userId);
+    expect(stored["dark_mode"]).toBe(true);
+    for (const key of [
+      "unknown_key",
+      "assistant_name",
+      "image_ready",
+      "rag_quota",
+      "sandbox_path_display",
+      "sandbox_mode",
+      "network_profile_id",
+      "enable_model_selector",
+    ])
+      expect(stored, key).not.toHaveProperty(key);
+    const read = await readSettings(userCookie);
+    expect(read["assistant_name"]).toBe("Elpis");
+    expect(read["sandbox_path_display"]).not.toBe("/evil");
   });
 });

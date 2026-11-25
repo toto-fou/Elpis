@@ -110,12 +110,10 @@ export interface UtilisateurRacine {
 }
 
 export type ReglagesRacine = Required<
-  Pick<
-    UserSettings,
-    "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt" | "enable_model_selector"
-  >
+  Pick<UserSettings, "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt">
 > & {
   chat_width: number;
+  enable_model_selector: boolean;
   assistant_name: string;
   mcp_servers: unknown[];
   sandbox_path_display: string;

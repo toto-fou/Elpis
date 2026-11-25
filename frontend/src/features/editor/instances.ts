@@ -9,7 +9,7 @@ export interface Jetable {
   dispose(): void;
 }
 
-type ReglagesEditeurTypes = Pick<
+type EditorContractFields = Pick<
   UserSettings,
   | "enable_editor"
   | "enable_preview"
@@ -25,7 +25,7 @@ type ReglagesEditeurTypes = Pick<
 >;
 
 /** Editor settings: fields typed by the settings contract, plus loosely read ones that `preferencesEditeur` sanitises. */
-export type ReglagesEditeur = Partial<ReglagesEditeurTypes> & {
+export type ReglagesEditeur = Partial<EditorContractFields> & {
   sandbox_path_display?: string;
   /** Animations de l'interface choisies par le compte (`system`, `full`, `reduced`). */
   ui_motion?: unknown;

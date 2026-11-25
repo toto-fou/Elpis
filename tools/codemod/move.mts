@@ -75,9 +75,14 @@ function git(root: string, ...args: string[]): string {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 }
 
+/** The codemod's own sources, tables and fixtures: never rewritten (their old paths are data). */
+const SELF = /^tools\/(codemod\/|test\/codemod\.test\.ts$)/;
+
 function listFiles(root: string): string[] {
   const out = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard");
-  return out.split("\0").filter((p) => p && existsSync(join(root, p)) && !p.startsWith("node_modules/"));
+  return out
+    .split("\0")
+    .filter((p) => p && existsSync(join(root, p)) && !p.startsWith("node_modules/") && !SELF.test(p));
 }
 
 const MARKER = "codemod-move-pending.json";

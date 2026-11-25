@@ -1,0 +1,111 @@
+/* =========================================================================
+   DIFF ROWS : Une ligne par fichier modifié, layout 2 niveaux.
+
+     [icône]  filename.ext                                    [⬇ Download]
+              +X -Y · path/to/dir
+
+   Comportement (piloté par le composant de diff du chat) :
+     * settings.enable_editor === true  -> ligne entière cliquable, ouvre
+                                          la diff Monaco plein écran
+     * settings.enable_editor === false -> ligne non cliquable (curseur
+                                          par défaut)
+
+   Bouton Download : visible dans tous les modes, libellé textuel.
+   Bouton zip discret en bas si >= 2 fichiers (tous modes).
+
+   Convention : palette slate/white. Couleurs +/- (emerald/rose) UNIQUEMENT
+   sur les chiffres de stats. La carte est silencieuse, le contenu parle.
+   ========================================================================= */
+
+.diff-rows {
+    /* Animation d'apparition douce ; cohérent avec le reste du chat. */
+    animation: diffCardIn 180ms ease-out both;
+}
+
+@keyframes diffCardIn {
+    from { opacity: 0; transform: translateY(2px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Conteneur d'un fichier. Bordure discrète, coins arrondis, fond blanc :
+   ressemble aux items d'une liste de changements VS Code/Cline. */
+.diff-file-block {
+    border: 1px solid #e2e8f0;          /* slate-200 */
+    border-radius: 0.5rem;              /* rounded-lg */
+    background: #ffffff;
+    overflow: hidden;
+}
+
+/* ================================================================
+ *  ENCART D'ERREUR  (.elpis-error-*)  — cf. chat.html isError
+ * ----------------------------------------------------------------
+ *  Piloté par les tokens SÉMANTIQUES ``--danger-*`` (au lieu du rouge
+ *  Tailwind cru bg-red-* et text-red-*, qui n'était ni bridgé en sombre ni
+ *  décliné par skin → encart désaligné). La partie NEUTRE (fond du
+ *  bouton) reprend ``--surface`` générique → elle suit
+ *  automatiquement chaque skin ; seul l'ACCENT danger vient des tokens
+ *  ``--danger-*`` (redéfinis en sombre et par les skins sombres).
+ * ================================================================ */
+.elpis-error-card {
+    background-color: var(--danger-surface);
+    border: 1px solid var(--danger-border);
+}
+.elpis-error-title  { color: var(--danger-strong); }
+.elpis-error-btn {
+    background-color: var(--surface);
+    color: var(--danger-text);
+    border: 1px solid var(--danger-border);
+}
+.elpis-error-btn:hover { background-color: var(--danger-surface); }
+
+/* La ligne fichier : flex, alignement top (le bouton Download s'aligne
+   avec la PREMIÈRE ligne nom du fichier, pas centré entre les 2 lignes
+   -- ça paraît plus propre quand le dossier est long et wrappe). */
+.diff-row-flat {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    transition: background-color 120ms ease-out;
+}
+
+/* Mode éditeur activé : la ligne entière est cliquable -> ouvre Monaco. */
+.diff-row-flat--clickable {
+    cursor: pointer;
+}
+.diff-row-flat--clickable:hover {
+    background-color: #f8fafc;          /* slate-50 */
+}
+
+/* Bouton Download : style outline doux. On veut qu'il soit clairement
+   identifiable comme bouton (donc bordure + libellé) sans dominer la
+   carte (pas de couleur primaire, pas de remplissage). */
+.diff-download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #475569;                    /* slate-600 */
+    background: #ffffff;
+    border: 1px solid #e2e8f0;         /* slate-200 */
+    border-radius: 6px;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+    cursor: pointer;
+    line-height: 1;
+}
+.diff-download-btn:hover {
+    background: #f1f5f9;                /* slate-100 */
+    border-color: #cbd5e1;              /* slate-300 */
+    color: #1e293b;                     /* slate-800 */
+}
+.diff-download-btn:active {
+    background: #e2e8f0;                /* slate-200 -- feedback bref */
+}
+
+/* Mouvement réduit : l'entrée se fait en fondu seul. */
+@media (prefers-reduced-motion: reduce) {
+    .diff-rows { animation: fadeIn 150ms ease-out; }
+}
+

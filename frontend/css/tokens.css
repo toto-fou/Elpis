@@ -1,0 +1,290 @@
+/* SPDX-License-Identifier: MIT */
+/* frontend/css/style.css — jetons, thèmes et composants de l'interface */
+
+/* ================================================================
+ *  DESIGN TOKENS  (moteur de skins)
+ * ================================================================
+ *  Toute l'app se thématise via ces variables CSS. Le THÈME PAR
+ *  DÉFAUT est défini ici :
+ *    - ``:root``               → valeurs du mode CLAIR (natives Tailwind,
+ *                                SAUF --text-400/500 recalibrés WCAG AA —
+ *                                cf. note sur la rampe de texte).
+ *    - ``body.elpis-app-dark`` → valeurs du mode SOMBRE (= les anciennes
+ *                                surcharges hardcodées, déplacées ici).
+ *
+ *  TROIS classes body pilotent le rendu (posées par features/reglages/apparence.ts) :
+ *    - ``elpis-skin-<id>``     → le skin choisi (fichier css/skins/<id>/skin.css) ;
+ *    - ``elpis-app-dark``      → le TOGGLE mode sombre (bloc de tokens
+ *                                neutres ci-dessous + blocs sombres des skins) ;
+ *    - ``elpis-dark-surface``  → MARQUEUR « la surface de base est sombre » :
+ *                                posé si mode sombre ON **ou** skin à base
+ *                                sombre (``darkBase``, ex. Émeraude). TOUS les
+ *                                remaps utilitaires claire-sur-sombre de ce
+ *                                fichier sont gated dessus (et non plus sur le
+ *                                toggle) → Émeraude-clair les reçoit aussi.
+ *
+ *  Un SKIN = un fichier ``css/skins/<id>/skin.css`` qui REDÉFINIT ces
+ *  variables sous ``body.elpis-skin-<id>`` (+ ``.elpis-app-dark`` pour
+ *  sa variante sombre). Spécificités : ``body.elpis-app-dark`` (0,2,0)
+ *  bat ``:root`` ; le skin (0,2,0, chargé après) bat ``:root`` ; le skin
+ *  sombre (0,3,0) bat le sombre par défaut. Skin et mode sombre se
+ *  composent donc orthogonalement.
+ *
+ *  Chaque token = UNE paire {clair-natif, sombre} distincte, pour
+ *  garantir la parité au pixel du thème par défaut tout en laissant un
+ *  skin recolorer les deux modes en une passe.
+ * ================================================================ */
+:root {
+    /* Rayons — échelle dérivée d'un rayon de base (un skin peut le pousser). */
+    --radius:    0.5rem;
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+
+    /* Mouvement — durées et courbes des transitions nommées et des volets coulissants. */
+    --duree-courte:  150ms;                  /* sortie des menus, détail d'outil */
+    --duree:         200ms;                  /* entrée des menus, fenêtres, toasts, fondus, barre de chargement */
+    --duree-longue:  260ms;                  /* volets coulissants */
+    --duree-image:   16ms;                   /* une image à 60 Hz : avance des menus, visibles dès leur première image */
+    --courbe-fondu:  ease-out;               /* opacité et petits décalages */
+    --courbe-entree: cubic-bezier(0.2, 0.8, 0.2, 1);   /* entrée des menus, fenêtres, toasts, barre d'enregistrement */
+    --courbe-volet:  cubic-bezier(0.4, 0, 0.2, 1);     /* volets coulissants */
+
+    /* Fond de page */
+    --app-bg: #f1f5f9;                       /* body (slate-100) */
+
+    /* Surfaces (background-color) — rampe du plus clair au plus foncé */
+    --surface:   #ffffff;                    /* bg-white  → cartes/panneaux */
+    --surface-2: #f8fafc;                    /* bg-slate-50 */
+    --surface-3: #f1f5f9;                    /* bg-slate-100 → muted / hover */
+    --surface-4: #e2e8f0;                    /* bg-slate-200 → accent */
+    --surface-5: #cbd5e1;                    /* bg-slate-300 */
+
+    /* Bordures */
+    --border:            #e2e8f0;            /* border-slate-200 / inputs */
+    --border-soft:       #f1f5f9;            /* border-slate-100 / divide-100 */
+    --table-cell-border: #e2e8f0;
+
+    /* Rampe de texte.
+       ⚠ 400/500 divergent des natifs Tailwind (slate-400 #94a3b8 = 2.56:1 sur
+       blanc) : calibrés WCAG AA — 400 ≥ 4.5:1 sur --surface, 500 un cran plus
+       sombre pour préserver l'échelon. La hiérarchie fine se joue par taille
+       et graisse, pas par des gris plus clairs (charte n°2). */
+    --text-900: #0f172a;                     /* text-slate-900 */
+    --text-800: #1e293b;                     /* text-slate-800 */
+    --text-700: #334155;                     /* text-slate-700 */
+    --text-600: #475569;                     /* text-slate-600 */
+    --text-500: #5b6a80;                     /* ex-slate-500, assombri (5.5:1) */
+    --text-400: #64748b;                     /* = slate-500 natif (4.76:1) */
+    --text-max: #0f172a;                     /* emphase hover (→ #fff en sombre) */
+
+    /* Prose (rendu markdown des messages) */
+    --prose-body:       #334155;
+    --prose-heading:    #0f172a;
+    --prose-strong:     #0f172a;
+    --prose-link:       #2563eb;
+    --prose-link-hover: #2563eb;
+
+    /* Code inline (simples backticks) */
+    --code-inline-bg:     #f1f5f9;
+    --code-inline-fg:     #ef4444;
+    --code-inline-border: #e2e8f0;
+
+    /* ── Bloc de code (fences) ────────────────────────────────────────────
+       Le bloc reste SOMBRE dans les DEUX modes : le seul thème highlight.js
+       vendorisé est github-dark (frontend/vendor/github-dark.min.css), chargé
+       sans condition. C'est une décision produit — mais le bloc doit alors se
+       lire comme UNE surface.
+
+       Cadre, en-tête et zone de code partagent un même gris : trois gris
+       empilés dessineraient une bordure parasite entre le texte et le bloc. Les valeurs ci-dessous sont la palette
+       github-dark COMPLÈTE, celle pour laquelle les couleurs de coloration
+       syntaxique sont calibrées ; l'en-tête n'est qu'un relief de la même
+       famille. Un skin peut redéfinir ces cinq tokens. */
+    --code-bg:         #0d1117;   /* fond du bloc ET de la zone de code */
+    --code-fg:         #c9d1d9;   /* = .hljs color */
+    --code-border:     #30363d;
+    --code-header-bg:  #161b22;   /* relief, MÊME famille que --code-bg */
+    --code-header-fg:  #8b949e;
+
+    /* Danger / erreur — tokens SÉMANTIQUES (l'encart d'erreur les utilise au
+       lieu du rouge Tailwind cru, non adapté aux skins ni au sombre). Famille
+       CLAIRE : texte rouge foncé sur fond clair teinté. Les skins sombres et
+       le mode sombre redéfinissent ces tokens (famille CLAIRE-sur-sombre). */
+    --danger-surface:     rgba(239, 68, 68, 0.06);   /* teinte de fond de carte */
+    --danger-border:      #fecaca;                    /* red-200 */
+    --danger-border-soft: #fee2e2;                    /* red-100 (bloc détail) */
+    --danger-text:        #dc2626;                    /* red-600 (texte/bouton) */
+    --danger-strong:      #b91c1c;                    /* red-700 (titre) */
+    --danger-icon-bg:     #fee2e2;                    /* red-100 (avatar) */
+    --danger-icon-fg:     #ef4444;                    /* red-500 (icône avatar) */
+
+    /* Scrollbars */
+    --scrollbar-thumb:        #cbd5e1;
+    --scrollbar-thumb-hover:  #94a3b8;
+    --scrollbar-thumb-custom: #cbd5e1;
+
+    /* ── Familles SÉMANTIQUES ──────────────────
+       Même doctrine que --danger-* : valeur CLAIRE ici == couleur Tailwind
+       native (parité pixel en Ardoise clair), variante claire-sur-sombre
+       dans le bloc ``body.elpis-dark-surface`` plus bas, overrides par
+       skin dans frontend/css/skins/<id>/skin.css. Le bridge (plus bas) re-mappe
+       les utilitaires Tailwind correspondants sur ces tokens → un skin
+       règle ~25 valeurs au lieu d'énumérer 60+ sélecteurs.
+       NB : pas de famille --info-* — le bleu EST l'accent (l'« info »
+       roule sur --accent-*) ; un skin qui veut les séparer ajoutera la
+       famille le jour venu. */
+
+    /* Accent (bleu Ardoise) — actions primaires, sélection, focus */
+    --accent:             #2563eb;           /* blue-600 (fonds pleins) */
+    --accent-strong:      #1d4ed8;           /* blue-700 (hover) */
+    --accent-500:         #3b82f6;
+    --accent-400:         #60a5fa;
+    --accent-300:         #93c5fd;
+    --accent-fg:          #ffffff;           /* texte posé sur fond accent */
+    --accent-text:        #2563eb;           /* text-blue-600 */
+    --accent-text-strong: #1d4ed8;           /* text-blue-700 */
+    --accent-surface:     #eff6ff;           /* bg-blue-50 */
+    --accent-surface-2:   #dbeafe;           /* bg-blue-100 */
+    --accent-border:      #bfdbfe;           /* border-blue-200 */
+    --accent-ring:        #3b82f6;           /* rings / focus */
+
+    /* OK / succès (emerald ; green-* fusionné dessus, dérive d'un cran
+       assumée) — états ON, statuts réussis, bouton Admin */
+    --ok:             #047857;               /* emerald-700 : 5,5:1 sous du blanc */
+    --ok-strong:      #065f46;               /* emerald-800 (hover) */
+    --ok-soft:        #10b981;               /* emerald-500 */
+    --ok-400:         #34d399;               /* emerald-400 (stable 2 modes) */
+    --ok-text:        #047857;
+    --ok-text-strong: #065f46;
+    --ok-surface:     #ecfdf5;               /* bg-emerald-50 */
+    --ok-surface-2:   #d1fae5;               /* bg-emerald-100 */
+    --ok-border:      #a7f3d0;               /* border-emerald-200 */
+    --ok-fg:          #ffffff;
+
+    /* Warn / attention (amber) — badge « learned », statuts en attente */
+    --warn:             #b45309;             /* amber-700 : 5,0:1 sous du blanc */
+    --warn-soft:        #f59e0b;             /* amber-500 */
+    --warn-text:        #b45309;
+    --warn-text-strong: #92400e;             /* amber-800 */
+    --warn-surface:     #fffbeb;             /* bg-amber-50 */
+    --warn-surface-2:   #fef3c7;             /* bg-amber-100 */
+    --warn-border:      #fde68a;             /* border-amber-200 */
+
+    /* Rôle admin (violet) — badge/ligne de rôle UNIQUEMENT (pas de bridge
+       violet global : le violet sert aussi à d'autres sémantiques, ex.
+       actions secret.* de l'observabilité). */
+    --role-admin-text:    #9333ea;           /* purple-600 */
+    --role-admin-surface: #faf5ff;           /* purple-50 */
+    --role-admin-border:  #e9d5ff;           /* purple-200 */
+
+    /* Rampe texte : cran « décor » (chevrons, séparateurs) — bridgé sur
+       text-slate-300. */
+    --text-300: #94a3b8;                     /* slate-400 natif */
+
+    /* Rail latéral (sidebar chat + console admin) — sombre en Ardoise dans
+       les DEUX modes ; chaque skin le re-teinte en redéfinissant ces ~12
+       valeurs (fini les piles de sélecteurs rail par skin).
+       NB : --rail-bg doit rester une COULEUR (offset d'anneau de focus,
+       badges ring-*) — un rail en dégradé passe par une règle skin dédiée
+       (cf. pingouins). */
+    --rail-bg:           #0f172a;            /* fond du rail (slate-900) */
+    --rail-bg-2:         #0b1120;            /* pied / bandeaux denses */
+    --rail-border:       #1e293b;            /* ex border-slate-800 */
+    --rail-text:         #cbd5e1;            /* texte courant (slate-300) */
+    --rail-text-strong:  #ffffff;
+    --rail-muted:        #94a3b8;            /* icônes/labels discrets — slate-400
+                                                NATIF : la rampe AA --text-400 est
+                                                calibrée pour surfaces claires et
+                                                tombait à ~3,7:1 sur le rail sombre */
+    --rail-hover:        rgba(255, 255, 255, 0.10);
+    --rail-chip:         rgba(255, 255, 255, 0.08);
+    --rail-active-bg:    rgba(37, 99, 235, 0.20);   /* item actif (ex bg-blue-600/20) */
+    --rail-input-bg:     rgba(255, 255, 255, 0.06);
+    --rail-input-border: rgba(255, 255, 255, 0.10);
+    --rail-ok:           #34d399;            /* privilège admin (emerald-400) */
+    --rail-ok-strong:    #6ee7b7;
+
+    /* Toasts — surface inversée STABLE deux modes (un toast flotte
+       au-dessus de tout, il ne suit pas la surface locale). */
+    --toast-bg:       #1e293b;               /* slate-800 */
+    --toast-fg:       #ffffff;
+    --toast-error-bg: #dc2626;               /* red-600 */
+    --toast-error-fg: #ffffff;
+
+    /* Surlignage des occurrences de recherche (marks) */
+    --hl-bg: #fef08a;                        /* yellow-200 */
+    --hl-fg: #713f12;                        /* yellow-900 */
+}
+
+body.elpis-app-dark {
+    --app-bg: #1e1e1e;
+    --surface:   #1e1e1e;
+    --surface-2: #252526;
+    --surface-3: #2a2a2b;
+    --surface-4: #3c3c3c;
+    --surface-5: #4a4a4b;
+    --border:            rgba(255, 255, 255, 0.10);
+    --border-soft:       rgba(255, 255, 255, 0.05);
+    --table-cell-border: rgba(255, 255, 255, 0.08);
+    --text-900: #f8fafc;
+    --text-800: #f1f5f9;
+    --text-700: #e2e8f0;
+    --text-600: #cbd5e1;
+    --text-500: #cbd5e1;                     /* bump WCAG volontaire (cf. note historique) */
+    --text-400: #94a3b8;
+    --text-max: #ffffff;
+    --prose-body:       #e2e8f0;
+    --prose-heading:    #f8fafc;
+    --prose-strong:     #ffffff;
+    --prose-link:       #60a5fa;
+    --prose-link-hover: #93c5fd;
+    --code-inline-bg:     #2a2a2b;
+    --code-inline-fg:     #f472b6;
+    --code-inline-border: rgba(255, 255, 255, 0.08);
+    /* Danger — famille CLAIRE-SUR-SOMBRE (texte rouge clair, teintes translucides
+       qui se posent sur n'importe quelle surface sombre). */
+    --danger-surface:     rgba(248, 113, 113, 0.10);
+    --danger-border:      rgba(248, 113, 113, 0.32);
+    --danger-border-soft: rgba(248, 113, 113, 0.18);
+    --danger-text:        #fca5a5;                    /* red-300 (WCAG sur sombre) */
+    --danger-strong:      #fecaca;                    /* red-200 */
+    --danger-icon-bg:     rgba(248, 113, 113, 0.15);
+    --danger-icon-fg:     #f87171;                    /* red-400 */
+    --scrollbar-thumb:        rgba(255, 255, 255, 0.15);
+    --scrollbar-thumb-hover:  rgba(255, 255, 255, 0.25);
+    --scrollbar-thumb-custom: rgba(255, 255, 255, 0.12);
+}
+
+/* ── Familles sémantiques : valeurs CLAIRE-SUR-SOMBRE ────────────────────
+   Portées par ``elpis-dark-surface`` : classe MARQUEUR posée par
+   apparence.ts quand (mode sombre ON) OU (skin à base sombre, flag
+   ``darkBase`` dans APP_SKINS — ex. Émeraude). Distincte de
+   ``elpis-app-dark`` (le toggle) pour qu'Émeraude-clair reçoive ces
+   valeurs SANS hériter du bloc de tokens neutres du mode sombre
+   ci-dessus. */
+body.elpis-dark-surface {
+    --accent-text:        #60a5fa;
+    --accent-text-strong: #93c5fd;
+    --accent-surface:     rgba(59, 130, 246, 0.15);
+    --accent-surface-2:   rgba(59, 130, 246, 0.18);
+    --accent-border:      rgba(59, 130, 246, 0.40);
+    --ok-text:        #34d399;
+    --ok-text-strong: #6ee7b7;
+    --ok-surface:     rgba(16, 185, 129, 0.15);
+    --ok-surface-2:   rgba(16, 185, 129, 0.18);
+    --ok-border:      rgba(16, 185, 129, 0.40);
+    --warn-text:        #fbbf24;
+    --warn-text-strong: #fcd34d;
+    --warn-surface:     rgba(245, 158, 11, 0.15);
+    --warn-surface-2:   rgba(245, 158, 11, 0.18);
+    --warn-border:      rgba(245, 158, 11, 0.40);
+    --role-admin-text:    #d8b4fe;
+    --role-admin-surface: rgba(168, 85, 247, 0.15);
+    --role-admin-border:  rgba(168, 85, 247, 0.40);
+    --text-300: #64748b;
+    --hl-bg: rgba(234, 179, 8, 0.30);
+    --hl-fg: #fde047;
+}
+

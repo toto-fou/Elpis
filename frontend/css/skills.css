@@ -1,0 +1,72 @@
+/* ================================================================
+ *  COMPOSANTS PAGE SKILLS  (.skl-*)
+ * ================================================================
+ *  Même règle que .set-* : la GÉOMÉTRIE et les couleurs NEUTRES passent
+ *  par les tokens (skins + mode sombre gratuits) ; les couleurs d'ACCENT
+ *  (primaire bleu) restent des utilitaires Tailwind sur le markup
+ *  (``bg-blue-600 text-white hover:bg-blue-700``) pour que les skins
+ *  continuent de les remapper.
+ * ================================================================ */
+
+/* Bouton h-8 (convention header Studio) — base neutre, tous les états. */
+.skl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;              /* gap-1.5 */
+    height: 2rem;               /* h-8 */
+    padding: 0 0.75rem;         /* px-3 */
+    font-size: 0.75rem;         /* text-xs */
+    font-weight: 500;
+    border-radius: var(--radius-md);
+    white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.skl-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 35%, transparent); }
+.skl-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* Variante icône seule (carré 32px) — évite le bras de fer de spécificité
+   avec les utilitaires w-8/px-0 injectés par le CDN runtime. */
+.skl-btn--icon { width: 2rem; padding: 0; }
+.skl-btn--secondary { background: var(--surface-3); color: var(--text-700); }
+.skl-btn--secondary:hover:not(:disabled) { background: var(--surface-4); }
+.skl-btn--ghost { background: transparent; color: var(--text-500); }
+.skl-btn--ghost:hover:not(:disabled) { background: var(--surface-3); color: var(--text-700); }
+/* Danger — même recette que .elpis-error-btn (tokens --danger-*). */
+.skl-btn--danger {
+    background: var(--surface);
+    color: var(--danger-text);
+    border: 1px solid var(--danger-border);
+}
+.skl-btn--danger:hover:not(:disabled) { background: var(--danger-surface); }
+
+/* Badge de portée (perso/global) — neutre ; learned = ambre, la SEULE couleur
+   de statut méritée ici (« en attente de promotion »). */
+.skl-badge {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-3);
+    color: var(--text-600);
+}
+.skl-badge--learned { background: var(--warn-surface-2); color: var(--warn-text-strong); }
+
+/* Squelette de chargement — STATIQUE (registre calme, reduced-motion-proof). */
+.skl-skeleton { background: var(--surface-3); border-radius: var(--radius-sm); }
+
+/* Encart markdown du détail : neutralise les marges de bord du contenu rendu
+   (h1 first-child garde sinon son margin-top de 1.5em DANS l'encart). Scopé
+   .skl-md pour ne pas toucher au rendu des messages du chat. */
+.skl-md > :first-child { margin-top: 0; }
+.skl-md > :last-child  { margin-bottom: 0; }
+
+/* Rangée du menu Importer — hover ET focus clavier (l'input file est en
+   sr-only DANS la rangée : :focus-within éclaire la ligne au Tab). */
+.skl-menu-item { transition: background-color .15s ease; }
+.skl-menu-item:hover,
+.skl-menu-item:focus-within { background: var(--surface-3); }
+

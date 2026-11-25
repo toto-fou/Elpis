@@ -445,7 +445,7 @@ by the [secrets vault](#secrets-vault); the old plain `webhook_secret` stays emp
   generated images (rows and files).
 - **Secrets encrypted at rest**: the API keys of LLM connectors and of the image engine, the tokens
   of Git accounts and the secrets of MCP servers (personal and shared) in the
-  [secrets vault](#secrets-vault) (AES-256-GCM); Fernet (`@elpis/securite`) is only read to move
+  [secrets vault](#secrets-vault) (AES-256-GCM); Fernet (`@elpis/security`) is only read to move
   the former values in. The functions
   exposed to routes never return the secret — only `has_key` /
   `has_auth`. Only the host-side resolvers read the decrypted value. Website logins and HTTP
@@ -1385,7 +1385,7 @@ slots of the turn), `lancement.ts` (`handleTask`: refusals, frame, registration)
 `echeances.ts`, `conclusion.ts` (final report, envelopes), `bilan.ts` and `statut.ts`, `concurrence.ts`,
 `fond.ts` and `canal.ts` (background children, `task_status`, `task_wait`, `task_send`), `registre.ts`,
 `reprise.ts` and `magasin-reprise.ts`, `controles.ts` (calls to the tool host), `reglages.ts` (`agents`
-section of config.json); `packages/securite/src/sous-agent.ts` (tool profiles per type). The loop
+section of config.json); `packages/security/src/sous-agent.ts` (tool profiles per type). The loop
 now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a `task` coming from a child.
 
 - **Definition of `task`**: eight parameters, `description`, `prompt`, `subagent_type`, `task_id`,
@@ -1626,7 +1626,7 @@ sequenceDiagram
 - **Data, not instructions**: the text of passages, names and
   descriptions is neutralized before reaching the model (angle brackets, role
   tokens in square brackets like `[INST]`, through `neutraliserJetonsRole` of
-  `@elpis/securite`, shared source with the other tool results, see
+  `@elpis/security`, shared source with the other tool results, see
   "Inert turn markers"); passages from another account carry the name
   of their author.
 - **Sources**: `rag_sources` is sent as soon as a tool has numbered passages;
@@ -2159,7 +2159,7 @@ write-only: no route returns it, except the internal resolution for the tool hos
 
 | Part | Where | Role |
 |---|---|---|
-| Encryption | `packages/securite/src/coffre.ts` | `chiffrerSecret(clair, aad)` → `v1.<kid>.<nonce>.<ciphertext+tag>` (AES-256-GCM, random 96-bit nonce, 128-bit tag, base64url); `dechiffrerSecret(enc, aad)` throws `SecretIndechiffrable` (format, unknown `kid`, altered data or another AAD) and never returns `""`; `chargerCleCoffre()`, `cleCoffre()`, `kidCoffre()`, `etatCleCoffre()` |
+| Encryption | `packages/security/src/coffre.ts` | `chiffrerSecret(clair, aad)` → `v1.<kid>.<nonce>.<ciphertext+tag>` (AES-256-GCM, random 96-bit nonce, 128-bit tag, base64url); `dechiffrerSecret(enc, aad)` throws `SecretIndechiffrable` (format, unknown `kid`, altered data or another AAD) and never returns `""`; `chargerCleCoffre()`, `cleCoffre()`, `kidCoffre()`, `etatCleCoffre()` |
 | Store | `apps/core/src/secrets/` | `creerSecret`, `modifierSecret`, `rotation`, `verifierSecret`, `supprimerSecret`, `listerSecrets` (metadata only), `lireSecretPourUsage`; `rechiffrerCoffre` for `rekey` |
 | Routes | `apps/core/src/familles/secrets.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
 | Commands | `apps/core/src/exploitation/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
@@ -2379,7 +2379,7 @@ an old `kid`, routine webhook secrets included ([operations.md](operations/vault
 `main` and `admin` delete `ELPIS_VAULT_KEY` and `ELPIS_VAULT_KEY_PATH` from their environment
 once read. The other units get `UnsetEnvironment=` for both and `InaccessiblePaths=` for
 `/etc/elpis/vault.key` and the fallback, and `./elpis start` runs them without the variables. The
-Fernet encryption (`packages/securite/src/chiffrement.ts`) is only read, without ever creating a
+Fernet encryption (`packages/security/src/chiffrement.ts`) is only read, without ever creating a
 key, to move the former values into the vault (migrations and startup catch-ups).
 
 ### Git accounts
@@ -2449,7 +2449,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
   whose token is still `unverified` (imported from the sandbox file: its type and API base come
   from the agent). Push and pull never save it).
 
-- **Anti-SSRF** (`packages/securite/src/ssrf.ts`, `apps/core/src/git/garde.ts`)
+- **Anti-SSRF** (`packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts`)
   on remote URLs.
 - Authentication is added by the host's Git relay
   (`packages/fichiers/src/relais-git.ts`) — no credential enters the
@@ -2516,15 +2516,15 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
 | **Sessions** | `packages/config/src/vivant.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
 | **Anti-fixation** | `apps/core/src/familles/comptes.ts` | Session cleared before the account is associated |
-| **Audit** | `packages/securite/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |
-| **Encryption at rest** | `packages/securite/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
-| **Secrets vault** | `packages/securite/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](#secrets-vault) |
+| **Audit** | `packages/security/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |
+| **Encryption at rest** | `packages/security/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
+| **Secrets vault** | `packages/security/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](#secrets-vault) |
 | **Security headers** | `packages/http/src/entetes.ts` | `nosniff`, `Referrer-Policy`, `frame-ancestors` set if absent, errors included |
 | **Page CSP** | `apps/core/src/interface/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/familles/interface.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
-| **Anti-SSRF** | `packages/securite/src/ssrf.ts`, `apps/core/src/git/garde.ts` | Remote Git URLs, AX diagnostics |
+| **Anti-SSRF** | `packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts` | Remote Git URLs, AX diagnostics |
 | **Bounded bodies** | `packages/http/src/app.ts` (`limiteCorps` per route) | An upload beyond its route's limit is refused |
 | **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/fichiers/`); links resolved by the container agent | Single chokepoint |
-| **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/securite/src/identite.ts`). `/mcp*` requires the Bearer |
+| **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/security/src/identite.ts`). `/mcp*` requires the Bearer |
 | **Shell boundary** | Docker container | The sandbox **is** the boundary; no application policy |
 
 > ⚠ **Unauthenticated desktop agent.** `desktop-agent` has no authentication

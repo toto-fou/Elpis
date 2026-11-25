@@ -39,7 +39,7 @@ Host exceptions, none of which reads file contents:
 
 The parts of `P` that belong to the host (skills mirror, memory, snapshot
 store — outside the mount) are walked with descriptors, without following
-links (`packages/securite/src/confinement.ts`).
+links (`packages/security/src/confinement.ts`).
 
 ## The agent
 

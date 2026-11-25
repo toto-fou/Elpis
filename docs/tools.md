@@ -49,7 +49,7 @@ tokens once the template is rendered: a document could close the tool's
 turn and open a `system` one. `prepareToolResultForModel`
 (`contexte/elagage.ts`), the single point before the emission cap, passes every
 result through `neutraliserMarqueursTour` (`packages/common/src/marqueurs-tour.ts`,
-re-exported by `@elpis/securite`; dependency-free, the interface reuses its
+re-exported by `@elpis/security`; dependency-free, the interface reuses its
 restoration): a zero-width U+2060 word joiner after the first character of the
 marker (`<` U+2060 `|im_end|>`), nothing else. The list is **closed, covering
 the common families**: ChatML and derivatives, Harmony, Llama 2/3/4, Mistral, Phi, Cohere, DeepSeek,

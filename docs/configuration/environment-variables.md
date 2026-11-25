@@ -335,7 +335,7 @@ scripts, ``pw_wait``, ``desktop_wait``); the client consumes it without an event
 ``apps/toolhost/dist/main.mjs``) = the MCP service + the sandbox API (``/api/sandbox/*``, git, lifecycle, snapshots),
 the terminal (``/api/terminal/*``, ``/ws/terminal*``) and the assets (screenshots,
 frames) on ONE port, behind the service token and a signed identity
-envelope (``X-Elpis-Identity``, ``packages/securite/src/identite.ts``). Local mode:
+envelope (``X-Elpis-Identity``, ``packages/security/src/identite.ts``). Local mode:
 ``./elpis start`` launches it on loopback, the app serves its routers directly
 (no relay). Remote mode: ``mcp.json › sandboxHosts.<id>.url`` off loopback
 (or ``relay: true``) → the core relay (``apps/core/src/relais/``) relays these

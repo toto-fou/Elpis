@@ -94,7 +94,7 @@
   },
   "apps/core/src/boucle/ports.ts": {
     "elpis/no-silent-failure": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/boucle/run.ts": {
@@ -1058,6 +1058,11 @@
       "count": 2
     }
   },
+  "apps/core/test/administration-reseau-vue.test.ts": {
+    "no-restricted-imports": {
+      "count": 4
+    }
+  },
   "apps/core/test/aides-session.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -1068,19 +1073,9 @@
       "count": 1
     }
   },
-  "apps/core/test/apparence-deux-mondes.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "apps/core/test/apparence-palettes.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
   "apps/core/test/apparence-perso-routes.test.ts": {
     "no-restricted-imports": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/test/apparence.test.ts": {
@@ -1131,6 +1126,16 @@
   "apps/core/test/conformite/oidc-produits.test.ts": {
     "elpis/no-silent-failure": {
       "count": 2
+    }
+  },
+  "apps/core/test/contracts/admin-executeurs.test.ts": {
+    "no-restricted-imports": {
+      "count": 3
+    }
+  },
+  "apps/core/test/contracts/terminal.test.ts": {
+    "no-restricted-imports": {
+      "count": 4
     }
   },
   "apps/core/test/deploiement.test.ts": {
@@ -1303,11 +1308,6 @@
       "count": 1
     }
   },
-  "apps/core/test/securite-connexion-locale.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
   "apps/core/test/securite-oidc-deconnexion.test.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -1319,11 +1319,6 @@
   "apps/core/test/securite-oidc.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
-    }
-  },
-  "apps/core/test/securite-session-methode.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
     }
   },
   "apps/core/test/skills/verrou.test.ts": {
@@ -1597,6 +1592,16 @@
   "apps/toolhost/test/browser.test.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "apps/toolhost/test/contracts/fichiers.test.ts": {
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/contracts/git.test.ts": {
+    "no-restricted-imports": {
+      "count": 3
     }
   },
   "apps/toolhost/test/deploiement.test.ts": {
@@ -2854,11 +2859,6 @@
       "count": 1
     }
   },
-  "packages/bac/test/reseau-vue.test.ts": {
-    "no-restricted-imports": {
-      "count": 3
-    }
-  },
   "packages/bureau/src/agent.ts": {
     "elpis/no-silent-failure": {
       "count": 4
@@ -2962,96 +2962,6 @@
   "packages/contracts/src/terminal.ts": {
     "elpis/no-silent-failure": {
       "count": 1
-    }
-  },
-  "packages/contracts/test/core/admin-executeurs.test.ts": {
-    "no-restricted-imports": {
-      "count": 5
-    }
-  },
-  "packages/contracts/test/core/admin-images.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/contracts/test/core/admin-llm.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/contracts/test/core/aides.ts": {
-    "no-restricted-imports": {
-      "count": 8
-    }
-  },
-  "packages/contracts/test/core/ax.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/contracts/test/core/jobs-routes.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/contracts/test/core/llm.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "packages/contracts/test/core/mcp.test.ts": {
-    "no-restricted-imports": {
-      "count": 3
-    }
-  },
-  "packages/contracts/test/core/notifications.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
-  "packages/contracts/test/core/secrets.test.ts": {
-    "no-restricted-imports": {
-      "count": 3
-    }
-  },
-  "packages/contracts/test/core/systeme.test.ts": {
-    "no-restricted-imports": {
-      "count": 7
-    }
-  },
-  "packages/contracts/test/core/terminal.test.ts": {
-    "no-restricted-imports": {
-      "count": 4
-    }
-  },
-  "packages/contracts/test/toolhost/aides.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "packages/contracts/test/toolhost/bac.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "packages/contracts/test/toolhost/fichiers.test.ts": {
-    "no-restricted-imports": {
-      "count": 4
-    }
-  },
-  "packages/contracts/test/toolhost/git.test.ts": {
-    "no-restricted-imports": {
-      "count": 4
-    }
-  },
-  "packages/contracts/test/toolhost/registre.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
-    }
-  },
-  "packages/contracts/test/toolhost/terminal.test.ts": {
-    "no-restricted-imports": {
-      "count": 2
     }
   },
   "packages/db/src/base.ts": {
@@ -3181,11 +3091,6 @@
   },
   "packages/mcp/test/pool.test.ts": {
     "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/mcp/test/securite-origine.test.ts": {
-    "no-restricted-imports": {
       "count": 1
     }
   },

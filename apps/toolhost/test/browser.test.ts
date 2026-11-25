@@ -9,7 +9,7 @@ import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/navigateur";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import type { ConnexionEnMemoire } from "@elpis/outils-mcp";
-import goldenBrowser from "@elpis/outils-mcp/goldens/browser.json" with { type: "json" };
+import goldenBrowser from "../src/mcp/browser/browser.golden.json" with { type: "json" };
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ClientBrut } from "../../../packages/outils-mcp/test/aides";

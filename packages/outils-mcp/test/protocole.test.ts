@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/test/protocole.test.ts — scénarios protocolaires enregistrés sur local_mcp_server.py (vecteurs) rejoués sur le service TS (le Python d'origine est retiré). */
-import { readdirSync } from "node:fs";
-
 import { validerPy } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
 import { FAMILY_NAMES } from "@elpis/mcp";
@@ -12,7 +10,7 @@ import { construireTable, VerificateurJetons } from "../src/jetons";
 import { ServeurOutils } from "../src/serveur";
 import type { Etape } from "./differentiel";
 import { demarrerTs, ecarts, rejouer } from "./differentiel";
-import { famillesTodoMemory, lireGolden, SIGNATURES_REELLES } from "./familles-test";
+import { CHEMINS_GOLDENS, famillesTodoMemory, lireGolden, SIGNATURES_REELLES } from "./familles-test";
 import { lireVecteurs } from "./vecteurs";
 
 const V = lireVecteurs<{
@@ -42,12 +40,11 @@ function serveurTs(): { serveur: ServeurOutils; verificateur: VerificateurJetons
 }
 
 /** Goldens d'outils publiés seulement sur réglage (desktop_screenshot et desktop_inspect : DESKTOP_EXPOSE_RAW_TOOLS). */
-const BRUTS = ["desktop-brut.json"];
+const BRUTS = ["desktop-brut"];
 
 describe("goldens tools/list des familles", () => {
   it("un golden par famille, outils nommés une fois, définitions publiées complètes", () => {
-    const fichiers = readdirSync(new URL("../goldens/", import.meta.url)).sort();
-    expect(fichiers).toEqual([...FAMILY_NAMES.map((f) => `${f}.json`), ...BRUTS].sort());
+    expect(Object.keys(CHEMINS_GOLDENS).sort()).toEqual([...FAMILY_NAMES, ...BRUTS].sort());
     const vus = new Set<string>();
     for (const f of FAMILY_NAMES) {
       const g = lireGolden(f);

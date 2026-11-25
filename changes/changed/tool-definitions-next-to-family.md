@@ -1,0 +1,1 @@
+- Tool definitions (the frozen tools/list JSON files) now live next to the code that serves each family, and `@elpis/outils-mcp/goldens/*` is no longer exported.

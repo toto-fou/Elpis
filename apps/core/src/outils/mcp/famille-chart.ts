@@ -29,7 +29,7 @@ import type {
   FamilleAEnregistrer,
   Golden,
 } from "@elpis/outils-mcp";
-import golden from "@elpis/outils-mcp/goldens/chart.json" with { type: "json" };
+import golden from "./chart.golden.json" with { type: "json" };
 
 import {
   chartResource,

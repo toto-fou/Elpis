@@ -23,7 +23,7 @@ import { config, realpathPy, safeSandboxName } from "@elpis/config";
 import { py } from "@elpis/http";
 import { asList, asStr, getUsername, outilDuGolden, readMetaField } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenSkillRun from "@elpis/outils-mcp/goldens/skill_run.json" with { type: "json" };
+import goldenSkillRun from "./skill-run.golden.json" with { type: "json" };
 import { fichierSousSkill, pyJoin, resoudre, resoudreSkill, suffixeDe } from "@elpis/skills";
 import type { SkillSpec } from "@elpis/skills";
 import { userIdFor } from "@elpis/securite";

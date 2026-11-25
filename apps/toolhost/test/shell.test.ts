@@ -31,7 +31,7 @@ import type { Dict } from "@elpis/commun";
 import { AgentClient, AgentError, fileEntry, startSession } from "@elpis/fichiers";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/outils-mcp";
 import type { ContexteAppel, Golden } from "@elpis/outils-mcp";
-import goldenShell from "@elpis/outils-mcp/goldens/shell.json" with { type: "json" };
+import goldenShell from "../src/mcp/shell/shell.golden.json" with { type: "json" };
 import { avecIdentite, creerIdentite, oublierConfigurationAudit, userIdFor } from "@elpis/securite";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";

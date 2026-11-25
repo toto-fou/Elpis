@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/outils/office-sans-graphiques.test.ts — outils Office sans mention des graphiques `!id` quand aucun `chart_*` n'est offert. */
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 import type { Dict } from "@elpis/commun";
 
-import golden from "@elpis/outils-mcp/goldens/office.json" with { type: "json" };
-
 import { retirerGraphiquesOffice } from "../../src/outils/office-sans-graphiques";
+
+/** Office tool definitions as the toolhost serves them (the file lives next to that family). */
+const golden = JSON.parse(
+  readFileSync(new URL("../../../toolhost/src/mcp/office/office.golden.json", import.meta.url), "utf-8"),
+) as { outils: Dict[] };
 
 const OFFICE: Dict[] = (golden.outils as Dict[]).map((o) => ({
   type: "function",

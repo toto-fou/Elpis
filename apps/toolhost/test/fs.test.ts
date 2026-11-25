@@ -17,7 +17,7 @@ import { compilerSchema, meilleureErreur } from "@elpis/mcp";
 import { AgentClient, AgentError, fileEntry } from "@elpis/fichiers";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/outils-mcp";
 import type { Golden } from "@elpis/outils-mcp";
-import goldenFs from "@elpis/outils-mcp/goldens/fs.json" with { type: "json" };
+import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

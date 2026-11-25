@@ -4,7 +4,7 @@ import { estDict, strPy } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { getUsername, outilDuGolden, signatureDuGolden } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenBrowser from "@elpis/outils-mcp/goldens/browser.json" with { type: "json" };
+import goldenBrowser from "./browser.golden.json" with { type: "json" };
 
 import { baseHote } from "../../base-hote";
 import type { Journal } from "../../journal";

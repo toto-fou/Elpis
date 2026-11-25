@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { config } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
 import { py } from "@elpis/http";
-import golden from "@elpis/outils-mcp/goldens/memory.json" with { type: "json" };
+import golden from "./memory.golden.json" with { type: "json" };
 import { getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";
 import type { DefinitionOutil, Golden } from "@elpis/outils-mcp";
 

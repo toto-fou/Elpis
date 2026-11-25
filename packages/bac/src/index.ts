@@ -1,29 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/index.ts — point d'entrée de @elpis/bac : bac à sable partagé par le core, l'hôte d'outils et les familles d'outils. */
-export { definirFabriqueAgent, erreurAgent, estErreurAgent, fabriqueAgent, PANNES_AGENT } from "./agent";
-export type {
-  AgentBac,
-  ArchiveAgent,
-  BacPourAgent,
-  DonneesEnvoi,
-  ErreurAgent,
-  EtatBac,
-  FabriqueAgent,
-  OptionsArchive,
-  OptionsExtraction,
-} from "./agent";
+export * from "./agent";
 export * as bwrap from "./bwrap";
-export { CaptureBornee, execCaptureMaxBytes } from "./capture";
-export {
-  ensureImageLoaded,
-  getImageLoadState,
-  imageStateDict,
-  reglagesChargement,
-  resetImageLoadState,
-} from "./chargeur-image";
-export type { ImageLoadState, ImageLoadStatus } from "./chargeur-image";
-export { codeRetour, DockerCli, ErreurLancement } from "./cli";
-export type { CliDocker, OptionsAppel, ProcessusDocker, ReponseDocker } from "./cli";
+export * from "./capture";
+export * from "./chargeur-image";
+export * from "./cli";
 export {
   CAPABILITIES,
   ExecError,
@@ -44,22 +25,10 @@ export type {
   OptionsUserSandbox,
   ResolveurDomaines,
 } from "./conteneur";
-export { reglagesCycle, sousVerrouDeCycle, verrouDeCycle } from "./cycle";
+export * from "./cycle";
 export { arreterReadinessCache, getReadinessCache, ReadinessCache } from "./disponibilite";
-export {
-  appelDocker,
-  binaireDocker,
-  CONTAINER_PREFIX,
-  containerName,
-  decoderRemplace,
-  label,
-  labelFilter,
-  LABEL_NS,
-  labelTpl,
-  which,
-} from "./docker";
-export type { OptionsAppelDocker, ResultatDocker } from "./docker";
-export { candidateTarPaths, configuredImage, DEFAULT_IMAGE, findImageArchive } from "./image";
+export * from "./docker";
+export * from "./image";
 export {
   AGENT_MOUNT,
   AGENT_RUN_DIR,
@@ -97,17 +66,8 @@ export {
   RESEAU_CONFORME,
   resoudreIpv4,
 } from "./reseau";
-export { argsRunPermis, reglagesSources, verifierMontages } from "./options-run";
-export {
-  estNomMisDeCote,
-  messageSuppression,
-  mettreBacDeCote,
-  nomMisDeCote,
-  remettreBacMisDeCote,
-  supprimerBacMisDeCote,
-  supprimerDossierBac,
-  supprimerInstantanesDuNom,
-} from "./suppression";
+export * from "./options-run";
+export * from "./suppression";
 export {
   ACCES_GIT,
   chargerConfigBac,
@@ -130,43 +90,9 @@ export {
   signalerUneFois,
 } from "./profils";
 export type { AccesGit, Avertir, ConfigBac, ProfilReseau } from "./profils";
-export {
-  agentFor,
-  bacDeLOutil,
-  bacDuCompte,
-  ensureContainerRunning,
-  forgetPreviewIp,
-  getUserSandbox,
-  ipConteneurApercu,
-  mib,
-  previewContainerIp,
-  profilDuBac,
-  profilReseauEffectif,
-  profilRetenu,
-  racineTravail,
-  resetUserSandboxCache,
-  retenirChoixProfil,
-  runningContainerStats,
-} from "./registre";
-export type { IpConteneurApercu, PortProfilRappel } from "./registre";
-export {
-  assainirSeuilsDisque,
-  BORNES_DISQUE,
-  DEFAUTS_DISQUE,
-  seuilsDisque,
-  seuilsDisqueDepuis,
-} from "./seuils-disque";
-export type { SeuilsDisque } from "./seuils-disque";
-export {
-  arreterBacsPerimes,
-  balayerPartsOrphelines,
-  bumpSandboxUsage,
-  invalidateSandboxUsage,
-  oublierOccupations,
-  sandboxUsageBytes,
-  tailleBac,
-  UPLOAD_TMP_SUFFIX,
-} from "./usage";
+export * from "./registre";
+export * from "./seuils-disque";
+export * from "./usage";
 export {
   ensureWorkSubdir,
   MODES_MARKER,

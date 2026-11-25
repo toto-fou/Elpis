@@ -9,7 +9,7 @@ export default defineConfig({
       {
         test: {
           name: "core",
-          include: ["apps/*/test/**/*.test.ts", "packages/*/test/**/*.test.ts"],
+          include: ["apps/*/test/**/*.test.ts", "packages/*/test/**/*.test.ts", "tools/test/**/*.test.ts"],
           environment: "node",
           globalSetup: ["./vitest.mise-en-place.mts"],
           setupFiles: ["./vitest.garde-travail.mts"],

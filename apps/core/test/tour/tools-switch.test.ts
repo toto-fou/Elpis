@@ -59,7 +59,11 @@ async function plan(settings: Dict, servers: Dict[] = []) {
     t.base,
     1,
     (r) =>
-      void Object.assign(r, { enable_mcp: true, memory_enabled: false, agents_enabled: false }, settings),
+      void Object.assign(
+        r,
+        { enable_mcp: true, memory_enabled: false, agents_enabled: false, mcp_servers: [] },
+        settings,
+      ),
   );
   const r = await ouvrirTour(
     { base: t.base },
@@ -74,6 +78,8 @@ async function plan(settings: Dict, servers: Dict[] = []) {
   return r.plan;
 }
 
+const EXTERNAL = { id: "srv", name: "docx", type: "sse", url: "http://10.0.0.5:8080/sse", visible: true };
+
 describe("enable_mcp switch", () => {
   it("off: no server and no tool category left", async () => {
     const p = await plan({ enable_mcp: false }, [LOCAL]);
@@ -85,7 +91,10 @@ describe("enable_mcp switch", () => {
   it("off: only memory survives, and todowrite stays denied", async () => {
     const p = await plan({ enable_mcp: false, memory_enabled: true }, [LOCAL]);
     expect(p.activeMcpServers).toHaveLength(1);
-    expect(p.activeMcpServers[0]).toMatchObject({ command: "DEFAULT_LOCAL_PYTHON" });
+    expect(p.activeMcpServers[0]).toMatchObject({
+      command: "DEFAULT_LOCAL_PYTHON",
+      filter_categories: [],
+    });
     expect([...(p.denyTools ?? [])]).toContain("todowrite");
   });
 
@@ -105,5 +114,18 @@ describe("enable_mcp switch", () => {
       filter_categories: ["fs", "shell"],
     });
     expect(p.uiToolCats).toEqual(["fs", "shell"]);
+  });
+
+  it("on with an external server alone: the built-in tools are appended with hidden categories only", async () => {
+    await t.base.run("UPDATE users SET is_admin=1 WHERE id=1");
+    const p = await plan({ mcp_servers: [EXTERNAL] }, [{ id: "srv" }]);
+    expect(p.activeMcpServers.map((s) => s["name"])).toEqual(["docx", "elpis-tools"]);
+    expect(p.activeMcpServers[1]).toMatchObject({ command: "DEFAULT_LOCAL_PYTHON", filter_categories: [] });
+  });
+
+  it("off with an external server: nothing is kept", async () => {
+    await t.base.run("UPDATE users SET is_admin=1 WHERE id=1");
+    const p = await plan({ enable_mcp: false, mcp_servers: [EXTERNAL] }, [{ id: "srv" }]);
+    expect(p.activeMcpServers).toEqual([]);
   });
 });

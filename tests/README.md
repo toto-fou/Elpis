@@ -44,9 +44,8 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
 
 - Toujours le **pytest du venv** : sans `pytest-xdist`, l'option `-n auto` de
   `pytest.ini` échoue. `LLAMA_IP=127.0.0.1 LLAMA_PORT=1` : aucun moteur LLM.
-- Des tests Python lisent les fichiers du front et du déploiement
-  (`tests/frontend/*.py`, `tests/deploy/test_install_bootstrap_contract.py`,
-  `test_tailwind_arbitrary_utilities.py`, `test_transitions_declarees.py`…) :
+- Des tests Python lisent les fichiers du déploiement
+  (`tests/deploy/test_install_bootstrap_contract.py`…) :
   `TMPDIR` court (`mkdir -p /tmp/elpis-v && TMPDIR=/tmp/elpis-v …`),
   sinon « AF_UNIX path too long ».
 - `tests/conftest.py` isole la suite de l'instance : `APP_CONFIG_PATH` vise un

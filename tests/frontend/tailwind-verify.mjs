@@ -30,7 +30,7 @@ const PROPS = [
     // voyait pas. `animation-name` reste comparable sous reducedMotion (la
     // préférence n'annule que la DURÉE, et des deux côtés). Le filet
     // exhaustif, indépendant des états ouverts, est le test statique
-    // tests/deploy/test_tailwind_arbitrary_utilities.py.
+    // frontend/test/css/arbitrary-utilities.test.ts.
     'animation-name',
 ];
 

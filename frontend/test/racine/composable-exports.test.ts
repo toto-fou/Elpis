@@ -23,7 +23,7 @@ const COMPOSABLES = [
 // Pre-existing collision, never read flat (the root reaches it by name): add nothing without the same proof.
 const TOLERATED_COLLISIONS = new Set(["resetOnLogout"]);
 
-const KEY = /(?:^|[\s,{])([A-Za-z_$][\w$]*)\s*(?:,|:|\})/g;
+const KEY = /(?:^|[\s,{])([\p{L}_$][\p{L}\p{N}_$]*)\s*(?:,|:|\})/gu;
 
 /** Keys of the file's last `return { … };`: the composable's public surface. */
 function exported(path: string): Set<string> {

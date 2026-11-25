@@ -14,11 +14,6 @@ const TEXTES: readonly (readonly [string, RegExp])[] = [
   ["pyproject.toml", new RegExp(String.raw`^version = "${NOMBRE}"$`, "m")],
   ["rag_app/app.py", new RegExp(String.raw`^VERSION = "${NOMBRE}"$`, "m")],
   ["desktop-agent/elpis_auto/session.py", new RegExp(String.raw`^__version__ = "${NOMBRE}"$`, "m")],
-  ["apps/core/src/familles/interface.ts", new RegExp(String.raw`version: "${NOMBRE}"`)],
-  ["frontend/src/app/racine/racine.ts", new RegExp(String.raw`version: "${NOMBRE}"`)],
-  ["frontend/src/features/admin/config.ts", new RegExp(String.raw`version: "${NOMBRE}"`)],
-  ["frontend/src/components/admin/PageGeneral.vue", new RegExp(String.raw`placeholder="${NOMBRE}"`)],
-  ["frontend/src/features/auth/auth.ts", new RegExp(String.raw`ou\(a\.version, "${NOMBRE}"\)`)],
 ];
 
 const TYPES = ["added", "changed", "fixed", "removed", "security"] as const;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/vite.config.mts — build des entrées (chat, console, diagnostic de démarrage) dans frontend/dist, manifeste lu par apps/core/src/interface/pages.ts. */
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import vue from "@vitejs/plugin-vue";
@@ -9,6 +10,9 @@ import { precompression } from "./precompression.mts";
 import { vendorElpis } from "./vendor.config.mts";
 
 const ICI = fileURLToPath(new URL(".", import.meta.url));
+const VERSION = (
+  JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }
+).version;
 
 export default defineConfig({
   root: ICI,
@@ -20,6 +24,7 @@ export default defineConfig({
     alias: [{ find: /^vue$/, replacement: "vue/dist/vue.runtime.esm-bundler.js" }],
   },
   define: {
+    __PRODUCT_VERSION__: JSON.stringify(VERSION),
     __VUE_OPTIONS_API__: "true",
     __VUE_PROD_DEVTOOLS__: "false",
     __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: "false",

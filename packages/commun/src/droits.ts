@@ -39,7 +39,7 @@ function gidDansAnnuaire(nom: string): number | null {
   const texte = bestEffort(
     "rights: read of /etc/group",
     () => readFileSync("/etc/group", "utf8"),
-    (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES"),
+    (e) => isErrno(e, "ENOENT"),
   );
   if (texte === undefined) return null;
   for (const ligne of texte.split("\n")) {

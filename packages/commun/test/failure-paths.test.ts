@@ -1,14 +1,39 @@
 // SPDX-License-Identifier: MIT
-/** packages/commun/test/failure-paths.test.ts — fingerprint and type-table fallbacks keep their value and are traced. */
+/** packages/commun/test/failure-paths.test.ts — fingerprint, group directory and MIME table fallbacks keep their value and are traced. */
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type * as FsModule from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const fsFaults = vi.hoisted(() => ({ code: "" as string }));
+
+vi.mock("node:fs", async (original) => {
+  const real = await original<typeof FsModule>();
+  const fault = (file: unknown): void => {
+    if (fsFaults.code !== "" && (file === "/etc/group" || String(file).startsWith("/etc/mime"))) {
+      throw Object.assign(new Error("injected"), { code: fsFaults.code });
+    }
+  };
+  return {
+    ...real,
+    readFileSync: ((file: Parameters<typeof real.readFileSync>[0], ...rest: unknown[]) => {
+      fault(file);
+      return (real.readFileSync as (...a: unknown[]) => unknown)(file, ...rest);
+    }) as typeof real.readFileSync,
+    statSync: ((file: Parameters<typeof real.statSync>[0], ...rest: unknown[]) => {
+      fault(file);
+      return (real.statSync as (...a: unknown[]) => unknown)(file, ...rest);
+    }) as typeof real.statSync,
+  };
+});
+
+import { gidGroupeCle } from "../src/droits";
 import { empreinteSources } from "../src/empreinte";
 import { brancherJournal } from "../src/journal";
+import { guessTypePy } from "../src/mimetypes";
 
 let dir: string;
 let lines: string[];
@@ -30,6 +55,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  fsFaults.code = "";
+  vi.unstubAllEnvs();
   brancherJournal(null);
   rmSync(dir, { recursive: true, force: true });
 });
@@ -57,5 +84,29 @@ describe("empreinteSources", () => {
     mkdirSync(path.join(dir, "folder"));
     expect(empreinteSources(dir, ["folder"])).toBe(expected([["folder", "absent"]]));
     expect(lines.map((l) => l.split(" ")[0])).toEqual(["WARNING"]);
+  });
+});
+
+describe("group directory (/etc/group)", () => {
+  it("no /etc/group: the group is unknown (null), debug trace only", () => {
+    vi.stubEnv("ELPIS_GROUPE_CLE", "elpis-test-group-a");
+    fsFaults.code = "ENOENT";
+    expect(gidGroupeCle()).toBeNull();
+    expect(lines.map((l) => l.split(" ")[0])).toEqual(["DEBUG"]);
+  });
+
+  it("unreadable /etc/group (EACCES): the group is unknown (null) and a warning is logged", () => {
+    vi.stubEnv("ELPIS_GROUPE_CLE", "elpis-test-group-b");
+    fsFaults.code = "EACCES";
+    expect(gidGroupeCle()).toBeNull();
+    expect(lines.map((l) => l.split(" ")[0])).toEqual(["WARNING"]);
+  });
+});
+
+describe("MIME type tables", () => {
+  it("a system table failing with an I/O error is skipped with a warning; the built-in types still answer", () => {
+    fsFaults.code = "EIO";
+    expect(guessTypePy("file.html")[0]).toBe("text/html");
+    expect(lines.some((l) => l.startsWith("WARNING"))).toBe(true);
   });
 });

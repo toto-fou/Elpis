@@ -91,7 +91,7 @@ relay, core) runs only with `ELPIS_TEST_SANDBOX_BROWSER=1` (Docker, image
 ## Help clips
 
 The clips of the user guide (`docs/media/aide/*.webm`, one per feature, shown by
-the help window, served by `GET /api/help/media/{name}.webm` with byte ranges supported) are recorded, not edited by hand. Each one is a scenario of
+the help window) are recorded, not edited by hand. Each one is a scenario of
 `tests/frontend/clips/scenes/*.mjs` played by Playwright against a throwaway
 instance of the real core with the scripted model (`tests/frontend/lib/core-reel.mjs`),
 captured frame by frame and encoded by `ffmpeg` (VP9, 960×600, 12 fps, no audio).

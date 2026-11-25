@@ -238,3 +238,7 @@ Accepted formats: pdf, docx, pptx, xlsx, html, md, txt, csv, json, yaml.
 - `GET /api/admin/executors/status` also reports the tool hosts declared on other machines
   (`remote_toolhosts`) and the machine addresses refused by the host protection.
 - Remote backup scheduling lives in main (`apps/core/src/ops/sauvegarde-distante.ts`).
+
+## Help
+
+`GET /api/help/media/{name}.webm` serves the user guide's clips (`docs/media/aide/`) with byte ranges supported.

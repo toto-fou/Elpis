@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/mcp/securite-origine.test.ts — l'en-tête `Origin` se normalise sans retour arrière et une valeur démesurée est refusée d'emblée. */
-import { beforeAll, describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { stripPy } from "@elpis/commun";
 
@@ -9,7 +13,17 @@ import { originAllowed } from "@elpis/mcp";
 
 const AUTORISEE = "https://app.example:8443";
 
+const DOSSIER = mkdtempSync(path.join(process.env["VITEST_ELPIS_TMP"] || tmpdir(), "elpis-origine-"));
+afterAll(() => rmSync(DOSSIER, { recursive: true, force: true }));
+
 beforeAll(() => {
+  for (const nom of Object.keys(process.env)) {
+    if (/^(APP_|LLAMA_|MCP_|LOCAL_MCP_|ELPIS_|RAG_)/.test(nom)) delete process.env[nom];
+  }
+  mkdirSync(path.join(DOSSIER, "db"), { recursive: true });
+  writeFileSync(path.join(DOSSIER, "config.json"), "{}");
+  process.env["APP_CONFIG_PATH"] = path.join(DOSSIER, "config.json");
+  process.env["APP_DB_PATH"] = path.join(DOSSIER, "db", "app.db");
   process.env["LOCAL_MCP_ALLOWED_ORIGINS"] = `${AUTORISEE}/, http://lan.example:*`;
 });
 

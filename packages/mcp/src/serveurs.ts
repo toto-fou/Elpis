@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/serveurs.ts — serveurs MCP des comptes : bibliothèque partagée (admin, en base) et serveurs perso ; leurs secrets (jeton, en-têtes, variables) forment un secret du coffre par serveur, relu à chaque connexion, jamais renvoyé au navigateur ; reprise des anciens champs (Fernet, clair). */
-import { ErreurPython, intPy, strPy, stripPy, veritePy } from "@elpis/commun";
+import { ErreurLecturePy, ErreurPython, intPy, strPy, stripPy, veritePy } from "@elpis/commun";
 import { parseJsonPy } from "@elpis/config";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/securite";
@@ -396,14 +396,24 @@ function lireChiffre(enc: unknown, scheme: unknown, lire: LecteurFernet, h: Heri
 }
 
 /** Paires d'un chiffré d'avant le coffre ; illisible ou mal formé : `null`. */
-function pairesChiffrees(enc: unknown, scheme: unknown, lire: LecteurFernet, h: Heritage): Paire[] | null {
+function pairesChiffrees(
+  enc: unknown,
+  scheme: unknown,
+  lire: LecteurFernet,
+  h: Heritage,
+  contexte: { nom: string; kind: string },
+): Paire[] | null {
   const t = lireChiffre(enc, scheme, lire, h);
   if (t === null) return null;
   if (!t) return [];
   let data: unknown;
   try {
     data = parseJsonPy(t);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
+    journalDe("MCP_SERVERS").warn(
+      `legacy encrypted ${contexte.kind} of server '${contexte.nom}' is not valid JSON: ${e.name}`,
+    );
     return null;
   }
   return Array.isArray(data) ? pairesBrutes(data) : null;
@@ -445,7 +455,10 @@ export function secretsHerites(src: Dict, lire: LecteurFernet = lireFernet): Her
   }
   const scheme = veritePy(src["extra_scheme"]) ? src["extra_scheme"] : "plain";
   for (const kind of ["headers", "env"] as const) {
-    const lues = pairesChiffrees(src[`${kind}_enc`], scheme, lire, h);
+    const lues = pairesChiffrees(src[`${kind}_enc`], scheme, lire, h, {
+      nom: typeof src["name"] === "string" ? src["name"] : "?",
+      kind,
+    });
     if (lues === null) h.illisibles.push(kind);
     h.valeur[kind] = lues !== null && lues.length > 0 ? lues : pairesEnClair(src[kind], kind);
   }

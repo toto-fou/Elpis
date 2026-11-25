@@ -698,8 +698,8 @@ export class PoolMcp {
     } catch (e) {
       try {
         await client.fermer();
-      } catch {
-        // fermeture best-effort d'une connexion avortée
+      } catch (e2) {
+        log().debug(`Erreur fermeture connexion avortée: ${messageErreur(e2)}`);
       }
       if (signal?.aborted) throw raisonAnnulation(signal);
       const raison = e instanceof DelaiDepasse ? "" : messageErreur(e);
@@ -788,7 +788,11 @@ export class PoolMcp {
     this.pool.delete(key);
     const fermeture = this.drainerEtFermer(entree);
     this.fermetures.add(fermeture);
-    void fermeture.finally(() => this.fermetures.delete(fermeture)).catch(() => undefined);
+    void fermeture
+      .finally(() => this.fermetures.delete(fermeture))
+      .catch((e: unknown) => {
+        log().debug(`Erreur fermeture détachée: ${messageErreur(e)}`);
+      });
     await course(fermeture, signal);
   }
 

@@ -513,7 +513,8 @@ describe("fermeture, drainage et nettoyage", () => {
     const p = pool({ drainageS: 0.03 });
     const c = new FauxClient();
     c.comportement = () => new Promise(() => undefined);
-    void p.callTool(CFG, "lire", {}, { resolveClient: () => c }).catch(() => undefined);
+    const rejections: unknown[] = [];
+    void p.callTool(CFG, "lire", {}, { resolveClient: () => c }).catch((e: unknown) => rejections.push(e));
     await attendre(5);
     const t0 = performance.now();
     await p.invalidate(CFG);

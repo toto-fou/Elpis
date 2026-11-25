@@ -2979,36 +2979,6 @@
       "count": 2
     }
   },
-  "packages/mcp/src/concurrence.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/mcp/src/manifeste.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/mcp/src/origines.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/mcp/src/pool.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/mcp/src/serveurs.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/mcp/test/pool.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/navigateur/src/autorite.ts": {
     "elpis/no-silent-failure": {
       "count": 1

@@ -26,12 +26,8 @@ function enListe(v: unknown): string[] {
 /** Origines autorisées : `mcp.allowed_origins` et `app.cors_origins` (relus à chaud) + `LOCAL_MCP_ALLOWED_ORIGINS`. */
 export function allowedOrigins(): Set<string> {
   const out = new Set<string>();
-  try {
-    for (const o of enListe(liveConfigValue("mcp.allowed_origins", []))) out.add(normaliser(o));
-    for (const o of enListe(liveConfigValue("app.cors_origins", []))) out.add(normaliser(o));
-  } catch {
-    // config illisible : seules les origines de l'environnement comptent
-  }
+  for (const o of enListe(liveConfigValue("mcp.allowed_origins", []))) out.add(normaliser(o));
+  for (const o of enListe(liveConfigValue("app.cors_origins", []))) out.add(normaliser(o));
   for (const o of enListe(process.env["LOCAL_MCP_ALLOWED_ORIGINS"] ?? "")) out.add(normaliser(o));
   out.delete("");
   out.delete("null");

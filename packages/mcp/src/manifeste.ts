@@ -688,6 +688,7 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
 
 // ── Validation (JSON Schema, tolérante) ──────────────────────────────────────
 
+const schemasEnEchec = new Set<string>();
 const schemas = new Map<string, { schema: unknown; valider: ValidateFunction | null }>();
 
 export function schemaPath(): string {
@@ -712,7 +713,13 @@ export function validateRaw(raw: unknown): string[] {
       const schema = parseJsonPy(lireTexteUtf8(sp));
       entree = { schema, valider: compilerSchema(schema, "2020-12") };
       schemas.set(sp, entree);
-    } catch {
+    } catch (e) {
+      if (!schemasEnEchec.has(sp)) {
+        schemasEnEchec.add(sp);
+        journalDe("MCP_MANIFEST").warn(
+          `manifest schema ${sp} unusable, validation skipped: ${e instanceof Error ? e.name : "error"}`,
+        );
+      }
       return errors;
     }
   }
@@ -985,6 +992,7 @@ export function oublierManifeste(): void {
   cache = null;
   cleCache = "";
   schemas.clear();
+  schemasEnEchec.clear();
 }
 
 // ── Raccourcis ─────────────────────────────────────────────────────────────

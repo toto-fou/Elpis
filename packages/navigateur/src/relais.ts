@@ -25,7 +25,7 @@ import { isErrno } from "@elpis/commun";
 import { O_PATH } from "@elpis/securite";
 
 import { Feuilles } from "./autorite";
-import { warnNameOnly } from "./trace";
+import { traceStreamAbort, warnNameOnly } from "./trace";
 import type { Autorite } from "./autorite";
 
 /** Verdict de l'hôte sur une destination : adresse à joindre (jamais résolue de nouveau) et toutes les adresses jugées, ou motif de refus en anglais, celui que lit le modèle (`journal` : texte du journal de l'hôte s'il diffère). */
@@ -1052,7 +1052,7 @@ export class RelaisNavigateur {
     if (liees.length === 0) {
       res.writeHead(r.statusCode ?? 502, r.statusMessage, sortie);
       await pipeline(r, res).catch((e: unknown) => {
-        warnNameOnly("[browser-relay] response stream aborted", e);
+        traceStreamAbort("[browser-relay] response stream aborted", e);
         res.destroy();
       });
       return;
@@ -1073,7 +1073,7 @@ export class RelaisNavigateur {
     res.writeHead(r.statusCode ?? 502, r.statusMessage, sortie);
     if (formes.length) etapes.push(new Purgeur(formes, par));
     await (pipeline as (...f: unknown[]) => Promise<void>)(r, ...etapes, res).catch((e: unknown) => {
-      warnNameOnly("[browser-relay] scrubbed response stream aborted", e);
+      traceStreamAbort("[browser-relay] scrubbed response stream aborted", e);
       res.destroy();
     });
   }

@@ -209,7 +209,8 @@ export async function refusSessionDAutrui(sessionId: unknown, username: string):
   let proprio: string | null;
   try {
     proprio = await getPwSessionOwner(strPy(sessionId));
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] session owner lookup failed, session refused", e);
     proprio = null;
   }
   if (proprio !== null && proprio === username) return null;

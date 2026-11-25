@@ -9,8 +9,7 @@ import type { Base, Executeur, StatsPool } from "./base";
 import { ErreurBase } from "./erreurs";
 import { MigrationDifferee, MIGRATIONS_TS } from "./migration";
 import type { ContexteMigration, Migration, NotesMigration, PortsMigration } from "./migration";
-import { createAll, hasTable, isFresh, schemaIncomplet } from "./schema";
-import { BASELINE_COVERS, MIGRATIONS_PYTHON } from "./schema.gen";
+import { BASELINE_COVERS, createAll, hasTable, isFresh, MIGRATIONS_PYTHON, schemaIncomplet } from "./schema";
 
 export class ErreurBaseNonAJour extends ErreurBase {
   override name = "ErreurBaseNonAJour";

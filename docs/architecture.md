@@ -322,7 +322,7 @@ position.
 | `base.ts`, `ouvrir.ts` | common contract (execution, transactions reentrant per async context, savepoints); opening according to settings |
 | `sqlite.ts` | better-sqlite3: free reads, serialized writes and transactions, other processes' lock awaited without blocking |
 | `postgres.ts`, `sql.ts` | pg: bounded pool, `?` → `$n`, values and errors reread as in SQLite |
-| `schema.ts`, `schema.gen.ts` | declarative reference schema (tables, indexes, foreign keys), rendered for each engine; full text |
+| `schema/model.ts`, `schema/<domain>.ts` | declarative reference schema (tables, indexes, foreign keys), rendered for each engine; full text |
 | `dialecte.ts` | what differs between engines: write start, inserted identifier, case-insensitive `LIKE`, local dates, JSON… |
 | `init.ts`, `demarrage.ts`, `migration.ts` | schema creation and migrations under lock (`schema_migrations` table, registry `MIGRATIONS_TS`, implementations passed by `main`), permissions, cleanup at startup |
 | `erreurs.ts` | errors classified like those of `sqlite3` (integrity, operation, data…) |

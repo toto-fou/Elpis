@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/db/src/schema.ts — modèle déclaratif des tables et rendu de leur DDL par dialecte (port de shared_infra/db/_schema.py). */
-import type { Base, Executeur } from "./base";
-import type { Dialecte } from "./dialecte";
-import { ErreurBase } from "./erreurs";
-import { FTS_SQLITE, TABLES } from "./schema.gen";
+/** packages/db/src/schema/model.ts — modèle déclaratif des tables et rendu de leur DDL par dialecte (port de shared_infra/db/_schema.py). */
+import type { Base, Executeur } from "../base";
+import type { Dialecte } from "../dialecte";
+import { ErreurBase } from "../erreurs";
+import { FTS_SQLITE, TABLES } from "./tables";
 
 export class ErreurSchema extends ErreurBase {
   override name = "ErreurSchema";

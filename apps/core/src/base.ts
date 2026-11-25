@@ -5,11 +5,7 @@ import {
   compacterApresMigrations,
   creerGardeGeneration,
   demarrerBase as demarrerBaseCommune,
-  MIGRATION_COFFRE_GIT,
-  MIGRATION_COFFRE_LLM_IMAGES,
-  MIGRATION_CONNEXION_ENTREPRISE,
-  MIGRATION_PORTEE_GIT,
-  MIGRATION_RETRAIT_REMOTE_CODE,
+  MIGRATIONS_DB,
   nettoyerSousVerrou,
   prendreVerrouSchema,
   walCheckpoint,
@@ -24,14 +20,7 @@ import { MIGRATION_MCP, reprendreMcpAuDemarrage } from "./secrets/migration-mcp"
 import { portsMigrationsDuCore, reprendreAuDemarrage, retirerCleImagesParLaConsole } from "./secrets/reprise";
 
 /** Implémentations des migrations du registre (`MIGRATIONS_TS` de @elpis/db) que main applique avec les ports du core ; admin, l'hôte d'outils et les commandes les lui laissent. */
-export const MIGRATIONS_DU_CORE: readonly Migration[] = [
-  MIGRATION_COFFRE_GIT,
-  MIGRATION_COFFRE_LLM_IMAGES,
-  MIGRATION_MCP,
-  MIGRATION_PORTEE_GIT,
-  MIGRATION_RETRAIT_REMOTE_CODE,
-  MIGRATION_CONNEXION_ENTREPRISE,
-];
+export const MIGRATIONS_DU_CORE: readonly Migration[] = [...MIGRATIONS_DB, MIGRATION_MCP];
 
 export { creerGardeGeneration, generationPubliee, reglagesBase } from "@elpis/db";
 

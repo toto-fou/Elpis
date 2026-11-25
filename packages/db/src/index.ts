@@ -21,6 +21,7 @@ export * from "./erreurs";
 export { firstWord, qmarkVersDollar, splitStatements } from "./sql";
 export {
   addMissingColumns,
+  BASELINE_COVERS,
   createAll,
   createIndexSql,
   createTableSql,
@@ -30,13 +31,14 @@ export {
   pgFtsDocument,
   hasTable,
   isFresh,
+  MIGRATIONS_PYTHON,
   q,
   tableColumns,
   tableNames,
   tableParNom,
+  TABLES,
 } from "./schema";
 export type { Col, Fk, Index, RapportFts, RapportSchema, Table, TypeCol } from "./schema";
-export { BASELINE_COVERS, MIGRATIONS_PYTHON, TABLES } from "./schema.gen";
 export {
   avecEffacementSur,
   compacterApresMigrations,
@@ -81,3 +83,4 @@ export { aadWebhookRoutine, MIGRATION_COFFRE_GIT, nomDeriveCoffre } from "./coff
 export { MIGRATION_PORTEE_GIT } from "./portee-git";
 export { MIGRATION_CONNEXION_ENTREPRISE } from "./connexion-entreprise";
 export { MIGRATION_RETRAIT_REMOTE_CODE, TABLES_REMOTE_CODE } from "./retrait-remote-code";
+export { MIGRATIONS_DB } from "./migrations-db";

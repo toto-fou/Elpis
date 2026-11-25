@@ -178,7 +178,7 @@ enforce it, with a suppression baseline that only shrinks.
 
 - **Portable** SQL for SQLite / PostgreSQL: go through
   `packages/db/src/dialecte.ts` for anything that differs.
-- Schema: `packages/db/src/schema.ts` (tables in `schema.gen.ts`); a new
+- Schema: `packages/db/src/schema/` (one file per domain, `model.ts` for the types and DDL rendering); a new
   table or column = a migration added to `MIGRATIONS_TS`
   (`packages/db/src/migration.ts`); no DDL outside `packages/db` (only
   exception: the database transfer, `apps/core/src/ops/transfert.ts`).

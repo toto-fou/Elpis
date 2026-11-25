@@ -16,9 +16,8 @@ import {
   initialiserBase,
   registreMigrations,
 } from "../src/init";
-import { tableNames } from "../src/schema";
 import { MIGRATIONS_TS } from "../src/migration";
-import { BASELINE_COVERS, MIGRATIONS_PYTHON } from "../src/schema.gen";
+import { BASELINE_COVERS, MIGRATIONS_PYTHON, tableNames } from "../src/schema";
 import { ouvrirBaseDeTest, PG_DE_TEST, reglagesPgDeTest } from "../src/test";
 import type { BaseDeTest } from "../src/test";
 

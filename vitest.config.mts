@@ -15,6 +15,8 @@ const WORKSPACES = ["apps", "packages"].flatMap((root) =>
 export default defineConfig({
   test: {
     maxWorkers: 2,
+    // A missing snapshot file fails the test; only `-u` writes one (vitest 5 would otherwise write it silently outside CI).
+    update: "none",
     globalSetup: ["./vitest.mise-en-place.mts"],
     setupFiles: ["./vitest.garde-travail.mts"],
     testTimeout: 20_000,

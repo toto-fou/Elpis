@@ -2744,46 +2744,6 @@
       "count": 1
     }
   },
-  "packages/auth/src/cookie.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/auth/src/etat-compte.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/auth/src/garde.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/auth/src/jetons.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/auth/src/oauth.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "packages/auth/src/revocations.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/auth/src/session.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "packages/auth/test/interne.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/bac/src/conteneur.ts": {
     "elpis/no-silent-failure": {
       "count": 12

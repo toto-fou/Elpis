@@ -3,7 +3,16 @@
 import type { Base, Executeur } from "@elpis/db";
 import { tokenDigest, tokenUrlsafe } from "@elpis/securite";
 
-import { arrondiEntierPy, comparePointsDeCode, intPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  arrondiEntierPy,
+  bestEffort,
+  comparePointsDeCode,
+  intPy,
+  stripPy,
+  strPy,
+  veritePy,
+} from "@elpis/commun";
 
 import { valeur } from "./dict";
 import { accesPerimeDe, COLONNES_IDENTITE, compteSuspendu, JOINTURE_IDENTITE } from "./etat-compte";
@@ -72,8 +81,9 @@ function entierBorne(v: unknown, defaut: number, bas: number, haut: number): num
   let n: number;
   try {
     n = intPy(v);
-  } catch {
-    return defaut;
+  } catch (e) {
+    if (e instanceof ErreurPython) return defaut;
+    throw e;
   }
   return Math.max(bas, Math.min(haut, n));
 }
@@ -275,7 +285,9 @@ export async function toucherJeton(dep: DependancesJetons, id: number, connu: nu
   if (t - Math.max(Number(connu ?? 0), touches.get(id) ?? 0) < TOUCHER_TOUTES_S) return;
   touches.set(id, t);
   if (touches.size > 4096) touches.clear();
-  await dep.base.run("UPDATE tool_tokens SET last_used_at=? WHERE id=?", [t, id]).catch(() => undefined);
+  await bestEffort("[auth] tool token last_used_at touch", () =>
+    dep.base.run("UPDATE tool_tokens SET last_used_at=? WHERE id=?", [t, id]),
+  );
 }
 
 /** Jeton en clair → titulaire, ou null (inconnu, expiré, compte supprimé ou suspendu, type non demandé ou désactivé). */

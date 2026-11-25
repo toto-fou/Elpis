@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/etat-compte.ts — état d'un compte : suspendu dès que `suspended_at` est non nul et différent de 0 (valeur illisible comprise). */
+import { bestEffort } from "@elpis/commun";
 
 const ZERO_TEXTE = /^0(\.0+)?$/u;
 
@@ -32,20 +33,17 @@ export const JOINTURE_IDENTITE = "LEFT JOIN user_identities i ON i.user_id = u.i
 
 /** Fraîcheurs des fournisseurs actifs ; une panne ou l'absence de la dépendance rend une table vide (comptes externes périmés). */
 export async function lireFraicheurs(dep: PorteFraicheur): Promise<Fraicheurs> {
-  try {
-    return (await dep.fraicheursFournisseurs?.()) ?? new Map();
-  } catch {
-    return new Map();
-  }
+  return (
+    (await bestEffort("[auth] provider freshness read", async () => dep.fraicheursFournisseurs?.())) ??
+    new Map()
+  );
 }
 
 /** Mode local « administrateurs seulement » lu auprès de la dépendance ; faux sans elle. */
 export function localReserveDe(dep: PorteFraicheur): boolean {
-  try {
-    return dep.localReserveAuxAdmins?.() === true;
-  } catch {
-    return false;
-  }
+  return (
+    bestEffort("[auth] local admin-only mode read", () => dep.localReserveAuxAdmins?.() === true) ?? false
+  );
 }
 
 /** Vrai si un accès sans session interactive est refusé faute de vérification récente : compte externe dont l'identité n'a pas été vue depuis la fraîcheur de son fournisseur (fournisseur inconnu, éteint ou inactif : périmé tout de suite) ; un compte local n'est concerné que s'il n'est pas administrateur en mode local réservé aux administrateurs. */

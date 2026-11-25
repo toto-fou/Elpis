@@ -206,6 +206,14 @@ describe("vecteurs Python", () => {
     expect(rows).toEqual([]);
   });
 
+  it("non-ASCII digits are not HTTP-dates (they cannot even travel in a header, so the parser is called directly)", () => {
+    for (const raw of [
+      "Wed, 21 Oct \u0662\u0660\u0661\u0665 07:28:00 GMT",
+      "Wed, \u06621 Oct 2015 07:28:00 GMT",
+    ])
+      expect(m.reprises.parseHttpDate(raw, 0), raw).toBeNull();
+  });
+
   it("zone-less HTTP-dates (asctime) are read as GMT whatever the host time zone", () => {
     const previous = process.env["TZ"];
     try {

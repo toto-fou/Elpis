@@ -129,6 +129,8 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 - Code identifiers, file and folder names, comments and commit messages are
   **English**. Names follow [docs/glossary.md](docs/glossary.md). No new
   French name; an existing one is renamed only by a dedicated rename lot.
+  Existing French names, comments and history stay until their rename lot;
+  new and modified code is English.
 - Interface in **French**, formal "vous", labels of one or two words; the
   detail goes in `title`, the placeholder text or the documentation.
 - **No emoji** in the interface (✓ ✗ ⚠ tolerated); Phosphor icons.

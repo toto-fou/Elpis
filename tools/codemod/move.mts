@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 /** tools/codemod/move.mts — temporary: `git mv` a table of paths, then rewrite every specifier, package name, header path and path string that pointed at them; leftovers are reported. Usage: `node tools/codemod/move.mts [--root <dir>] <table.json>`. */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 
 /** One entry of a rename table; `rename` forces a package name change, otherwise it is inferred from packages/<name>. */
@@ -80,31 +80,38 @@ function listFiles(root: string): string[] {
   return out.split("\0").filter((p) => p && existsSync(join(root, p)) && !p.startsWith("node_modules/"));
 }
 
-/** Moves the entries not yet applied; an entry whose source is gone and target present counts as already done. */
-function performMoves(root: string, moves: readonly Move[]): { applied: Move[]; skipped: Move[] } {
-  const applied: Move[] = [];
-  const skipped: Move[] = [];
+const MARKER = "codemod-move-pending.json";
+
+function markerPath(root: string): string {
+  return join(root, git(root, "rev-parse", "--git-dir").trim(), MARKER);
+}
+
+/** Checks the whole table against a virtual copy of the tree (chained entries included) before anything moves. */
+function planMoves(files: readonly string[], moves: readonly Move[]): { todo: Move[]; done: Move[] } {
+  let tree = [...files];
+  const todo: Move[] = [];
+  const done: Move[] = [];
   for (const m of moves) {
-    const hasFrom = existsSync(join(root, m.from));
-    const hasTo = existsSync(join(root, m.to));
-    if (!hasFrom && hasTo) skipped.push(m);
+    const hasFrom = tree.some((f) => isUnder(f, m.from));
+    const hasTo = tree.some((f) => isUnder(f, m.to));
+    if (!hasFrom && hasTo) done.push(m);
     else if (hasFrom && !hasTo) {
-      mkdirSync(dirname(join(root, m.to)), { recursive: true });
-      git(root, "mv", m.from, m.to);
-      applied.push(m);
+      tree = tree.map((f) => (isUnder(f, m.from) ? m.to + f.slice(m.from.length) : f));
+      todo.push(m);
     } else
       throw new Error(`cannot move ${m.from} -> ${m.to}: ${hasFrom ? "target exists" : "source missing"}`);
   }
-  return { applied, skipped };
+  return { todo, done };
 }
 
-/** Old and new location of a path, for the entries applied by this run. */
+/** Old and new location of a path: the applied entries are folded in table order, so chained entries compose. */
 function pathMaps(applied: readonly Move[]): { toNew: (p: string) => string; toOld: (p: string) => string } {
-  const map = (p: string, a: "from" | "to", b: "from" | "to"): string => {
-    const hit = applied.filter((m) => isUnder(p, m[a])).sort((x, y) => y[a].length - x[a].length)[0];
-    return hit ? hit[b] + p.slice(hit[a].length) : p;
+  const step = (p: string, m: Move, a: "from" | "to", b: "from" | "to"): string =>
+    isUnder(p, m[a]) ? m[b] + p.slice(m[a].length) : p;
+  return {
+    toNew: (p) => applied.reduce((acc, m) => step(acc, m, "from", "to"), p),
+    toOld: (p) => applied.reduceRight((acc, m) => step(acc, m, "to", "from"), p),
   };
-  return { toNew: (p) => map(p, "from", "to"), toOld: (p) => map(p, "to", "from") };
 }
 
 interface Resolved {
@@ -183,8 +190,14 @@ function rewriteGlob(ctx: FileCtx, glob: string): string | null {
   const head = star < 0 ? body : body.slice(0, star);
   const dir = star < 0 ? body.replace(/\/$/, "") : head.slice(0, Math.max(head.lastIndexOf("/"), 0));
   if (!dir.startsWith(".")) return null;
-  const next = rewriteTarget(ctx, dir, true);
-  return next ? neg + next + body.slice(dir.length) : null;
+  let next = rewriteTarget(ctx, dir, true);
+  let kept = dir;
+  // A negated or literal glob can name a file that does not exist: fall back to its folder.
+  if (!next && star < 0 && dir.includes("/")) {
+    kept = posix.dirname(dir);
+    next = rewriteTarget(ctx, kept, true);
+  }
+  return next ? neg + next + body.slice(kept.length) : null;
 }
 
 function rewriteSpecifiers(text: string, ctx: FileCtx, json: boolean): { text: string; count: number } {
@@ -215,16 +228,21 @@ function rewriteSpecifiers(text: string, ctx: FileCtx, json: boolean): { text: s
   return { text: out, count };
 }
 
-function packageRenames(root: string, applied: readonly Move[]): [string, string][] {
+function packageRenames(
+  root: string,
+  applied: readonly Move[],
+  toNew: (p: string) => string,
+): [string, string][] {
   const out: [string, string][] = [];
   for (const m of applied) {
     if (m.rename) {
       out.push([...m.rename]);
       continue;
     }
-    if (!/^packages\/[^/]+$/.test(m.from) || !existsSync(join(root, m.to, "package.json"))) continue;
-    const name = (JSON.parse(readFileSync(join(root, m.to, "package.json"), "utf8")) as { name?: string })
-      .name;
+    if (!/^packages\/[^/]+$/.test(m.from) || !existsSync(join(root, toNew(m.to), "package.json"))) continue;
+    const name = (
+      JSON.parse(readFileSync(join(root, toNew(m.to), "package.json"), "utf8")) as { name?: string }
+    ).name;
     const oldName = `@elpis/${posix.basename(m.from)}`;
     if (name === oldName && posix.basename(m.to) !== posix.basename(m.from))
       out.push([oldName, `@elpis/${posix.basename(m.to)}`]);
@@ -250,6 +268,22 @@ function replaceMany(
   return { text: out, count };
 }
 
+/** Replaces whole root-relative paths, one pair after the other in table order, so chained entries compose. */
+function replaceSequence(
+  text: string,
+  pairs: readonly [string, string][],
+  lead = "(?<![\\w@./-])",
+): { text: string; count: number } {
+  let count = 0;
+  let out = text;
+  for (const [from, to] of pairs) {
+    const r = replaceMany(out, [[from, to]], lead, "(?![\\w-])");
+    out = r.text;
+    count += r.count;
+  }
+  return { text: out, count };
+}
+
 function rewriteHeader(text: string, oldFile: string, file: string): { text: string; changed: boolean } {
   const lines = text.split("\n");
   const re = new RegExp(`^(\\s*(?:/\\*\\*|#|//|<!--)\\s*)${escapeRe(oldFile)}( — )`);
@@ -262,23 +296,42 @@ function rewriteHeader(text: string, oldFile: string, file: string): { text: str
   return { text, changed: false };
 }
 
+/** Relative-looking tokens (`./x`, `../a/b`) in any text: quoted, in `url()`, `@import`, `src=`, links, templates. */
+const REL_TOKEN = /(?<![\w@.\/-])(\.{1,2}(?:\/[^\s"'`()<>,;{}|*?\]\[]*)+)/g;
+
+function existsAnyForm(root: string, p: string): boolean {
+  return [p, ...EXTRA_SUFFIXES.map((x) => p + x), ...EXTRA_SUFFIXES.map((x) => `${p}/index${x}`)].some((c) =>
+    existsSync(join(root, c)),
+  );
+}
+
 function leftoverScan(
   root: string,
   files: readonly string[],
   applied: readonly Move[],
   names: [string, string][],
+  maps: { toNew: (p: string) => string; toOld: (p: string) => string },
 ): Leftover[] {
   const found: Leftover[] = [];
-  const full = applied.map((m) => new RegExp(`(?<![\\w@./-])${escapeRe(m.from)}(?![\\w-])`));
+  const multi = applied.filter((m) => m.from.includes("/"));
+  const full = multi.map((m) => new RegExp(`(?<![\\w@-])${escapeRe(m.from)}(?![\\w-])`));
+  const joined = multi.map(
+    (m) =>
+      new RegExp(
+        m.from
+          .split("/")
+          .map((x) => `["'\`]${escapeRe(x)}["'\`]`)
+          .join("\\s*,\\s*"),
+      ),
+  );
   const segs = applied.map((m) => {
     const base = escapeRe(posix.basename(m.from));
     return new RegExp(`(?:/${base}(?![\\w-])|(?<![\\w@.-])${base}/)`);
   });
   const oldNames = names.map(([a]) => new RegExp(`(?<![\\w@/.-])${escapeRe(a)}(?![\\w-])`));
+  const intoOld = (p: string): boolean => applied.some((m) => isUnder(p, m.from));
   for (const file of files) {
     if (file.startsWith("tools/codemod/") || file === "package-lock.json") continue;
-    const ext = posix.extname(file);
-    if (!TEXT.has(ext) && !CONFIG_LIKE.test(file)) continue;
     let text: string;
     try {
       text = readFileSync(join(root, file), "utf8");
@@ -286,24 +339,57 @@ function leftoverScan(
       throw new Error(`leftover scan cannot read ${file}`, { cause: e });
     }
     if (text.includes("\0")) continue;
+    const newDir = posix.dirname(file);
+    const oldDir = posix.dirname(maps.toOld(file));
     text.split("\n").forEach((line, i) => {
       const add = (reason: string): void => {
         found.push({ file, line: i + 1, text: line.trim().slice(0, 160), reason });
       };
       if (full.some((re) => re.test(line))) add("old path");
+      else if (joined.some((re) => re.test(line))) add("old path as separate segments");
       else if (oldNames.some((re) => re.test(line))) add("old package name");
       else if (CONFIG_LIKE.test(file) && segs.some((re) => re.test(line)))
         add("old folder name as a path segment");
+      else {
+        for (const [, token] of line.matchAll(REL_TOKEN)) {
+          const clean = token!.replace(/[?#].*$/, "").replace(/\/+$/, "");
+          const here = posix.normalize(posix.join(newDir, clean));
+          if (here.startsWith("..") || existsAnyForm(root, here)) continue;
+          const there = posix.normalize(posix.join(oldDir, clean));
+          if (
+            intoOld(here) ||
+            (!there.startsWith("..") && (intoOld(there) || existsAnyForm(root, maps.toNew(there))))
+          ) {
+            add(`stale relative path ${token}`);
+            break;
+          }
+        }
+      }
     });
   }
   return found;
 }
 
+export interface MoveOptions {
+  /** Test hook: called after the `git mv` calls and before any rewrite (simulates a crash). */
+  readonly beforeRewrite?: () => void;
+}
+
 /** Applies the table in `root` (a git repository) and returns what was touched and what a human must still check. */
-export function applyMoves(root: string, tableInput: unknown): MoveReport {
+export function applyMoves(root: string, tableInput: unknown, options: MoveOptions = {}): MoveReport {
   const moves = validate(tableInput);
-  const { applied, skipped } = performMoves(root, moves);
-  if (!applied.length)
+  const marker = markerPath(root);
+  const pending = existsSync(marker);
+  if (pending) {
+    const saved = readFileSync(marker, "utf8");
+    if (saved !== JSON.stringify(moves))
+      throw new Error(`an interrupted run of another table is recorded in ${marker}: finish or delete it`);
+  }
+  const plan = planMoves(listFiles(root), moves);
+  // After an interrupted run, every entry is still to be rewritten; the moves already made are skipped.
+  const applied = pending ? moves : plan.todo;
+  const skipped = pending ? [] : plan.done;
+  if (!applied.length) {
     return {
       applied,
       skipped,
@@ -314,10 +400,26 @@ export function applyMoves(root: string, tableInput: unknown): MoveReport {
       pathStrings: 0,
       leftovers: [],
     };
+  }
+  if (!pending) writeFileSync(marker, JSON.stringify(moves));
+  for (const m of applied) {
+    if (existsSync(join(root, m.from)) && !existsSync(join(root, m.to))) {
+      mkdirSync(dirname(join(root, m.to)), { recursive: true });
+      git(root, "mv", m.from, m.to);
+    }
+  }
+  options.beforeRewrite?.();
+  const report = rewriteAll(root, applied, skipped);
+  rmSync(marker);
+  return report;
+}
+
+function rewriteAll(root: string, applied: readonly Move[], skipped: readonly Move[]): MoveReport {
   const { toNew, toOld } = pathMaps(applied);
-  const names = packageRenames(root, applied);
+  const names = packageRenames(root, applied, toNew);
   const files = listFiles(root);
-  const touched = new Set<string>();
+  const pathPairs = applied.filter((m) => m.from.includes("/"));
+  const pending = new Map<string, string>();
   let specifiers = 0;
   let packageNames = 0;
   let headers = 0;
@@ -325,8 +427,7 @@ export function applyMoves(root: string, tableInput: unknown): MoveReport {
   for (const file of files) {
     const ext = posix.extname(file);
     if (!TEXT.has(ext) && !CONFIG_LIKE.test(file)) continue;
-    const abs = join(root, file);
-    const original = readFileSync(abs, "utf8");
+    const original = readFileSync(join(root, file), "utf8");
     if (original.includes("\0")) continue;
     let text = original;
     const oldFile = toOld(file);
@@ -337,7 +438,7 @@ export function applyMoves(root: string, tableInput: unknown): MoveReport {
       specifiers += r.count;
     }
     if (!NO_PATH_REWRITE.test(file)) {
-      const p = replaceMany(text, names, "(?<![\\w@/.-])", "(?![\\w-])");
+      const p = replaceSequence(text, names, "(?<![\\w@/.-])");
       text = p.text;
       packageNames += p.count;
     }
@@ -347,25 +448,21 @@ export function applyMoves(root: string, tableInput: unknown): MoveReport {
       if (h.changed) headers++;
     }
     if (!NO_PATH_REWRITE.test(file)) {
-      const s = replaceMany(
+      const s = replaceSequence(
         text,
-        applied.map((m) => [m.from, m.to] as [string, string]),
-        "(?<![\\w@./-])",
-        "(?![\\w-])",
+        pathPairs.map((m) => [m.from, m.to] as [string, string]),
       );
       text = s.text;
       pathStrings += s.count;
     }
-    if (text !== original) {
-      writeFileSync(abs, text);
-      touched.add(file);
-    }
+    if (text !== original) pending.set(file, text);
   }
-  const leftovers = leftoverScan(root, listFiles(root), applied, names);
+  for (const [file, text] of pending) writeFileSync(join(root, file), text);
+  const leftovers = leftoverScan(root, listFiles(root), applied, names, { toNew, toOld });
   return {
     applied,
     skipped,
-    touched: [...touched].sort(),
+    touched: [...pending.keys()].sort(),
     specifiers,
     packageNames,
     headers,

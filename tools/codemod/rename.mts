@@ -24,6 +24,8 @@ export interface RenameReport {
   readonly skipped: Rename[];
   readonly refused: { rename: Rename; reason: string }[];
   readonly manual: string[];
+  readonly notes: string[];
+  readonly strings: string[];
 }
 
 const IDENT = /^[A-Za-z_$][\w$]*$/;
@@ -56,58 +58,82 @@ function listVue(root: string): string[] {
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Whole-word replacement inside one expression or script text; `.name`, `name:` object keys and shorthand uses are not touched and counted as manual. */
-function replaceWord(
-  code: string,
-  name: string,
-  to: string,
-): { code: string; count: number; manual: number } {
+const wordRe = (name: string): RegExp => new RegExp(`(?<![\\w$.])${escapeRe(name)}(?![\\w$])`, "g");
+
+/** The innermost unclosed bracket before `offset` ("${" for a template placeholder), or "" at top level. */
+function enclosing(code: string, offset: number): string {
+  let depth = 0;
+  for (let i = offset - 1; i >= 0; i--) {
+    const c = code[i]!;
+    if (c === ")" || c === "]" || c === "}") depth++;
+    else if (c === "(" || c === "[" || c === "{") {
+      if (depth === 0) return c === "{" && code[i - 1] === "$" ? "${" : c;
+      depth--;
+    }
+  }
+  return "";
+}
+
+interface WordResult {
+  readonly code: string;
+  readonly count: number;
+  readonly blocked: string[];
+  readonly members: number;
+}
+
+/** Whole-word replacement in one script or expression text; an object key or a shorthand use is blocked, never guessed. */
+function replaceWord(code: string, name: string, to: string): WordResult {
   let count = 0;
-  let manual = 0;
-  const re = new RegExp(`(?<![\\w$.])${escapeRe(name)}(?![\\w$])`, "g");
-  const out = code.replace(re, (all, offset: number) => {
+  const blocked: string[] = [];
+  const out = code.replace(wordRe(name), (all, offset: number) => {
     const before = code.slice(0, offset).trimEnd().slice(-1);
-    const after = code.slice(offset + all.length).trimStart()[0] ?? "";
-    const key = (before === "{" || before === ",") && after === ":";
-    const shorthand = (before === "{" || before === ",") && (after === "," || after === "}");
+    const after = code.slice(offset + all.length).trimStart();
+    const inObject = enclosing(code, offset) === "{";
+    const key = inObject && before !== "?" && /^\??:/.test(after);
+    const shorthand = inObject && (before === "{" || before === ",") && /^[,}]/.test(after);
     if (key || shorthand) {
-      manual++;
+      blocked.push(key ? `key ${name}:` : `shorthand or destructuring { ${name} }`);
       return all;
     }
     count++;
     return to;
   });
-  return { code: out, count, manual };
+  const members = (code.match(new RegExp(`\\.${escapeRe(name)}(?![\\w$])`, "g")) ?? []).length;
+  return { code: out, count, blocked, members };
 }
 
-/** Renames in the script blocks and the template expressions of one .vue source. */
+const IMPORT_LIST = /(\bimport\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{)([^}]*)(\}\s*from\s*["'])([^"']+)(["'])/g;
+
+/** Renames in the script blocks and the template expressions of one .vue source; nothing is written when any use is blocked. */
 export function renameInVue(
   source: string,
   name: string,
   to: string,
-): { text: string; count: number; manual: number } {
+): { text: string; count: number; blocked: string[]; members: number } {
   let count = 0;
-  let manual = 0;
+  let members = 0;
+  const blocked: string[] = [];
   const apply = (code: string): string => {
     const r = replaceWord(code, name, to);
     count += r.count;
-    manual += r.manual;
+    members += r.members;
+    blocked.push(...r.blocked);
     return r.code;
   };
-  // Import lists are renamed apart: a name there is a binding, never a shorthand key; `name as x` keeps its alias.
-  const IMPORT_LIST = /(\bimport\s+(?:type\s+)?(?:[\w$]+\s*,\s*)?\{)([^}]*)(\}\s*from\s*["'][^"']+["'])/g;
-  const applyScript = (body: string): string => {
-    const parts = body.split(IMPORT_LIST);
-    return parts
+  const aliasSafe = new RegExp(`(?<![\\w$.])(?<!\\bas\\s+)${escapeRe(name)}(?![\\w$])`, "g");
+  const applyScript = (body: string): string =>
+    body
+      .split(IMPORT_LIST)
       .map((part, i) => {
-        if (i % 4 !== 2) return i % 4 === 0 ? apply(part) : part;
-        return part.replace(new RegExp(`(?<![\\w$.])${escapeRe(name)}(?![\\w$])`, "g"), () => {
+        const slot = i % 6;
+        if (slot === 0) return apply(part);
+        if (slot !== 2) return part;
+        return part.replace(aliasSafe, () => {
           count++;
           return to;
         });
       })
       .join("");
-  };
   let text = source.replace(
     /(<script\b[^>]*>)([\s\S]*?)(<\/script>)/g,
     (_a, o: string, body: string, c: string) => `${o}${applyScript(body)}${c}`,
@@ -115,121 +141,207 @@ export function renameInVue(
   text = text.replace(
     /(<template\b[^>]*>)([\s\S]*)(<\/template>)/,
     (_a, o: string, body: string, c: string) => {
-      const withMustaches = body.replace(/\{\{([\s\S]*?)\}\}/g, (_m, e: string) => `{{${apply(e)}}}`);
-      const withAttrs = withMustaches.replace(
+      const mustaches = body.replace(/\{\{([\s\S]*?)\}\}/g, (_m, e: string) => `{{${apply(e)}}}`);
+      const attrs = mustaches.replace(
         /(\s(?::|@|v-)[\w:.[\]-]*=")([^"]*)(")/g,
-        (_m, p: string, e: string, q: string) => `${p}${apply(e)}${q}`,
+        (_m, p: string, e: string, q: string) => {
+          if (/^\s(?:v-slot|#)/.test(p) && wordRe(name).test(e)) {
+            blocked.push(`slot scope ${p.trim()}`);
+            return `${p}${e}${q}`;
+          }
+          return `${p}${apply(e)}${q}`;
+        },
       );
-      return `${o}${withAttrs}${c}`;
+      const slots = attrs.replace(/(\s#[\w:.[\]-]*=")([^"]*)(")/g, (all, _p: string, e: string) => {
+        if (wordRe(name).test(e)) blocked.push("slot scope destructuring");
+        return all;
+      });
+      return `${o}${slots}${c}`;
     },
   );
-  return { text, count, manual };
+  return blocked.length ? { text: source, count: 0, blocked, members } : { text, count, blocked, members };
 }
 
-/** True when the script imports `name` by that very name (an aliased import keeps its uses untouched). */
-function vueImports(source: string, name: string): boolean {
-  const re = new RegExp(
-    `import\\s+(?:type\\s+)?[^;]*?\\{[^}]*(?<![\\w$])${escapeRe(name)}(?![\\w$])(?!\\s+as\\b)[^}]*\\}`,
-  );
-  return re.test(source);
+/** True when the script imports `name` by that very name from a module that is one of `modules` (the declaring file or a re-export). */
+function vueImports(
+  ts: typeof TS,
+  options: TS.CompilerOptions,
+  vueFile: string,
+  source: string,
+  name: string,
+  modules: ReadonlySet<string>,
+): boolean {
+  const real = (f: string): string => ts.sys.realpath?.(f) ?? f;
+  for (const m of source.matchAll(IMPORT_LIST)) {
+    if (!new RegExp(`(?<![\\w$.])(?<!\\bas\\s+)${escapeRe(name)}(?![\\w$])(?!\\s+as\\b)`).test(m[2]!))
+      continue;
+    const resolved = ts.resolveModuleName(m[4]!, vueFile, options, ts.sys).resolvedModule?.resolvedFileName;
+    if (resolved && modules.has(real(resolved))) return true;
+  }
+  return false;
 }
 
-/** Applies the renames in `root`, through the language service of `project` (default tsconfig.json). */
+interface Planned {
+  readonly rename: Rename;
+  readonly locations: number;
+  readonly files: Record<string, number>;
+  readonly vue: Record<string, number>;
+}
+
+/** Applies the renames in `root`, through the language service of `project` (default tsconfig.json); all edits are computed in memory and written at the end. */
 export function applyRenames(root: string, tableInput: unknown, project = "tsconfig.json"): RenameReport {
   const ts = loadTypeScript();
   const table = validate(tableInput);
+  if (
+    execFileSync("git", ["-C", root, "status", "--porcelain", "--untracked-files=no"], {
+      encoding: "utf8",
+    }).trim()
+  )
+    throw new Error("the working tree has uncommitted changes: commit or stash them first");
   const cfgPath = resolve(root, project);
   const parsed = ts.parseJsonConfigFileContent(
     ts.readConfigFile(cfgPath, ts.sys.readFile).config,
     ts.sys,
     dirname(cfgPath),
   );
+  const overlay = new Map<string, string>();
   const versions = new Map<string, number>();
+  const read = (f: string): string => overlay.get(f) ?? readFileSync(f, "utf8");
   const host: TS.LanguageServiceHost = {
     getCompilationSettings: () => parsed.options,
     getScriptFileNames: () => parsed.fileNames,
     getScriptVersion: (f) => String(versions.get(f) ?? 0),
-    getScriptSnapshot: (f) =>
-      existsSync(f) ? ts.ScriptSnapshot.fromString(readFileSync(f, "utf8")) : undefined,
+    getScriptSnapshot: (f) => (existsSync(f) ? ts.ScriptSnapshot.fromString(read(f)) : undefined),
     getCurrentDirectory: () => root,
     getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
     fileExists: ts.sys.fileExists,
-    readFile: ts.sys.readFile,
+    readFile: (f) => (overlay.has(f) ? overlay.get(f) : ts.sys.readFile(f)),
     readDirectory: ts.sys.readDirectory,
     directoryExists: ts.sys.directoryExists,
     getDirectories: ts.sys.getDirectories,
   };
   const service = ts.createLanguageService(host, ts.createDocumentRegistry());
-  const report: RenameReport = { done: [], skipped: [], refused: [], manual: [] };
-  const done = report.done as RenameReport["done"][number][];
+  const done: Planned[] = [];
+  const skipped: Rename[] = [];
+  const refused: { rename: Rename; reason: string }[] = [];
+  const manual: string[] = [];
+  const notes: string[] = [];
   const vueFiles = listVue(root);
 
-  for (const rename of table) {
-    const abs = resolve(root, rename.file);
-    const decl = findDeclaration(ts, service, abs, rename);
-    if (decl === "already") {
-      report.skipped.push(rename);
-      continue;
-    }
-    const program = service.getProgram()!;
-    const checker = program.getTypeChecker();
-    const locations = service.findRenameLocations(abs, decl.getStart(), false, false, {
-      providePrefixAndSuffixTextForRename: true,
-    });
-    if (!locations?.length) throw new Error(`${rename.file}: ${rename.name} cannot be renamed`);
-    const outside = locations.filter((l) => !isInRepo(root, l.fileName));
-    if (outside.length)
-      throw new Error(`${rename.name}: locations outside the repository (${outside[0]!.fileName})`);
-    const clash = findClash(ts, program, checker, locations, decl, rename.to);
-    if (clash) {
-      (report.refused as { rename: Rename; reason: string }[]).push({ rename, reason: clash });
-      continue;
-    }
-    const files: Record<string, number> = {};
-    const byFile = new Map<string, TS.RenameLocation[]>();
-    for (const l of locations) byFile.set(l.fileName, [...(byFile.get(l.fileName) ?? []), l]);
-    for (const [file, locs] of byFile) {
-      let text = readFileSync(file, "utf8");
-      for (const l of [...locs].sort((a, b) => b.textSpan.start - a.textSpan.start)) {
-        const old = text.slice(l.textSpan.start, l.textSpan.start + l.textSpan.length);
-        if (old !== rename.name)
-          throw new Error(
-            `${relative(root, file)}: expected ${rename.name} at ${l.textSpan.start}, found ${old}`,
-          );
-        text =
-          text.slice(0, l.textSpan.start) +
-          (l.prefixText ?? "") +
-          rename.to +
-          (l.suffixText ?? "") +
-          text.slice(l.textSpan.start + l.textSpan.length);
+  try {
+    for (const rename of table) {
+      const abs = resolve(root, rename.file);
+      const decl = findDeclaration(ts, service, abs, rename);
+      if (decl === "already") {
+        skipped.push(rename);
+        continue;
       }
-      writeFileSync(file, text);
-      versions.set(file, (versions.get(file) ?? 0) + 1);
-      files[relative(root, file)] = locs.length;
+      const program = service.getProgram()!;
+      const locations = service.findRenameLocations(abs, decl.getStart(), false, false, {
+        providePrefixAndSuffixTextForRename: true,
+      });
+      if (!locations?.length) throw new Error(`${rename.file}: ${rename.name} cannot be renamed`);
+      const outside = locations.filter((l) => !isInRepo(root, l.fileName));
+      if (outside.length)
+        throw new Error(`${rename.name}: locations outside the repository (${outside[0]!.fileName})`);
+      const clash = findClash(ts, program, program.getTypeChecker(), locations, decl, rename.to);
+      if (clash) {
+        refused.push({ rename, reason: clash });
+        continue;
+      }
+      const byFile = new Map<string, TS.RenameLocation[]>();
+      for (const l of locations) byFile.set(l.fileName, [...(byFile.get(l.fileName) ?? []), l]);
+      const edits = new Map<string, string>();
+      const files: Record<string, number> = {};
+      for (const [file, locs] of byFile) {
+        let text = read(file);
+        for (const l of [...locs].sort((x, y) => y.textSpan.start - x.textSpan.start)) {
+          const old = text.slice(l.textSpan.start, l.textSpan.start + l.textSpan.length);
+          if (old !== rename.name)
+            throw new Error(
+              `${relative(root, file)}: expected ${rename.name} at ${l.textSpan.start}, found ${old}`,
+            );
+          if (l.prefixText?.includes(" as ") || l.suffixText?.includes(" as "))
+            notes.push(
+              `${relative(root, file)}: the old name stays as an external alias (\`as ${rename.name}\`)`,
+            );
+          text =
+            text.slice(0, l.textSpan.start) +
+            (l.prefixText ?? "") +
+            rename.to +
+            (l.suffixText ?? "") +
+            text.slice(l.textSpan.start + l.textSpan.length);
+        }
+        edits.set(file, text);
+        files[relative(root, file)] = locs.length;
+      }
+      const modules = new Set([abs, ...byFile.keys()].map((f) => ts.sys.realpath?.(f) ?? f));
+      const vue: Record<string, number> = {};
+      const vueEdits = new Map<string, string>();
+      let vueClash: string | null = null;
+      for (const v of vueFiles) {
+        const source = read(join(root, v));
+        if (!vueImports(ts, parsed.options, join(root, v), source, rename.name, modules)) continue;
+        if (wordRe(rename.to).test(source)) {
+          vueClash = `${rename.to} already appears in ${v}`;
+          break;
+        }
+        const r = renameInVue(source, rename.name, rename.to);
+        for (const b of r.blocked)
+          manual.push(`${v}: not renamed, ${b} (${rename.name} -> ${rename.to}): fix by hand`);
+        if (r.members)
+          manual.push(`${v}: ${r.members} \`.${rename.name}\` member access left as is (namespace import?)`);
+        if (r.text !== source) vueEdits.set(join(root, v), r.text);
+        vue[v] = r.count;
+      }
+      if (vueClash) {
+        refused.push({ rename, reason: vueClash });
+        continue;
+      }
+      for (const [file, text] of [...edits, ...vueEdits]) {
+        overlay.set(file, text);
+        versions.set(file, (versions.get(file) ?? 0) + 1);
+      }
+      done.push({
+        rename,
+        locations: locations.length + Object.values(vue).reduce((x, y) => x + y, 0),
+        files,
+        vue,
+      });
     }
-    const vue: Record<string, number> = {};
-    for (const v of vueFiles) {
-      const source = readFileSync(join(root, v), "utf8");
-      if (!vueImports(source, rename.name)) continue;
-      if (new RegExp(`(?<![\\w$.])${escapeRe(rename.to)}(?![\\w$])`).test(source))
-        throw new Error(
-          `${v}: ${rename.to} already appears (the .vue file was not written, the .ts files were)`,
-        );
-      const r = renameInVue(source, rename.name, rename.to);
-      if (r.manual)
-        report.manual.push(`${v}: ${r.manual} key or shorthand use(s) of ${rename.name} to fix by hand`);
-      if (r.text !== source) writeFileSync(join(root, v), r.text);
-      vue[v] = r.count;
-    }
-    done.push({
-      rename,
-      locations: locations.length + Object.values(vue).reduce((a, b) => a + b, 0),
-      files,
-      vue,
-    });
+  } finally {
+    service.dispose();
   }
-  service.dispose();
-  return report;
+  for (const [file, text] of overlay) writeFileSync(file, text);
+  const strings = done.flatMap((d) => stringReferences(root, d.rename.name));
+  return { done, skipped, refused, manual, notes, strings };
+}
+
+/** Quoted occurrences of the old name left in tracked text: logs, keys, registries, tests. */
+function stringReferences(root: string, name: string): string[] {
+  try {
+    const out = execFileSync(
+      "git",
+      [
+        "-C",
+        root,
+        "grep",
+        "-n",
+        "-E",
+        `["'\`]${escapeRe(name)}["'\`]`,
+        "--",
+        "*.ts",
+        "*.mts",
+        "*.vue",
+        "*.json",
+      ],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    );
+    return out.split("\n").filter(Boolean).slice(0, 50);
+  } catch (e) {
+    if ((e as { status?: number }).status === 1) return [];
+    throw new Error(`grep of string references to ${name} failed`, { cause: e });
+  }
 }
 
 function isInRepo(root: string, file: string): boolean {
@@ -334,6 +446,8 @@ function main(args: string[]): number {
     for (const s of r.skipped) console.log(`already applied: ${s.name} -> ${s.to} (${s.file})`);
     for (const x of r.refused) console.log(`REFUSED ${x.rename.name} -> ${x.rename.to}: ${x.reason}`);
     for (const m of r.manual) console.log(`MANUAL ${m}`);
+    for (const n of r.notes) console.log(`NOTE ${n}`);
+    for (const x of r.strings) console.log(`STRING ${x}`);
     return r.refused.length ? 1 : 0;
   } catch (e) {
     console.error(`rename failed: ${e instanceof Error ? e.message : String(e)}`);

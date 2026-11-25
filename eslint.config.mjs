@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import js from "@eslint/js";
 import { defineConfig } from "eslint/config";
+import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 
@@ -274,6 +275,64 @@ const regleReglagesVifs = {
   },
 };
 
+/** Silent failures (own rule id, so baseline counts stay apart from the invariant selectors). */
+const MESSAGE_ERREURS =
+  "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() from @elpis/commun (AGENTS.md › Error handling: zero silent failure).";
+const FONCTION = "/^(ArrowFunctionExpression|FunctionExpression)$/";
+const CONSTANTES_EXPRESSION = (a) => [
+  `[${a}.type="Literal"]`,
+  `[${a}.type="Identifier"][${a}.name="undefined"]`,
+  `[${a}.type="UnaryExpression"][${a}.operator="void"][${a}.argument.type="Literal"]`,
+  `[${a}.type="ArrayExpression"][${a}.elements.length=0]`,
+  `[${a}.type="ObjectExpression"][${a}.properties.length=0]`,
+];
+/** Handler at `arguments.<i>` of `.catch(h)` or `.then(ok, h)` that does nothing or returns a constant. */
+const gestionnairesMuets = (appel, i) => {
+  const h = `arguments.${i}`;
+  const base = `${appel}[${h}.type=${FONCTION}]`;
+  return [
+    `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=0]`,
+    ...CONSTANTES_EXPRESSION(`${h}.body`).map((c) => `${base}${c}`),
+    `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"][${h}.body.body.0.argument=null]`,
+    ...CONSTANTES_EXPRESSION(`${h}.body.body.0.argument`).map(
+      (c) =>
+        `${base}[${h}.body.type="BlockStatement"][${h}.body.body.length=1][${h}.body.body.0.type="ReturnStatement"]${c}`,
+    ),
+    `${appel}[${h}.type="Identifier"][${h}.name=/^(noop|ignore|ignored)$/i]`,
+  ];
+};
+const ERREURS = [
+  "CatchClause[body.body.length=0]",
+  "CatchClause[param=null][body.body.length=1] > BlockStatement > ReturnStatement",
+  ...gestionnairesMuets('CallExpression[callee.property.name="catch"]', 0),
+  ...gestionnairesMuets('CallExpression[callee.property.name="then"][arguments.length=2]', 1),
+].map((selector) => ({ selector, message: MESSAGE_ERREURS }));
+const regleErreurs = builtinRules.get("no-restricted-syntax");
+const PLUGIN_ELPIS = { rules: { "reglages-vifs": regleReglagesVifs, "no-silent-failure": regleErreurs } };
+const REGLES_ERREURS = {
+  "elpis/no-silent-failure": ["error", ...ERREURS],
+  "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
+  "@typescript-eslint/only-throw-error": "error",
+  "@typescript-eslint/prefer-promise-reject-errors": [
+    "error",
+    { allowThrowingAny: true, allowThrowingUnknown: true },
+  ],
+};
+
+/** Test files import their own workspace (relative) or others through @elpis/<x> and @elpis/<x>/test only. */
+const ESPACES = ["apps", "packages"].flatMap((d) =>
+  readdirSync(new URL(`${d}/`, import.meta.url), { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name),
+);
+const CHEMINS_TESTS = [
+  {
+    regex: `^(\\.\\./)+((apps|packages|frontend|browser-service)/|(${ESPACES.join("|")})/(src|test)/)`,
+    message:
+      "A test imports its own workspace or another one through @elpis/<x> or @elpis/<x>/test, never a relative path into another workspace.",
+  },
+];
+
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
 const SCRIPTS = ["tools/*.mts", "migration-kit/*.mts", "office/elpis_office/*.mts"];
 
@@ -282,6 +341,7 @@ export default defineConfig(
   {
     files: ["apps/**/*.ts", "packages/**/*.ts", "browser-service/**/*.ts", ...SCRIPTS],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
+    plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
@@ -293,11 +353,16 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
+      ...REGLES_ERREURS,
     },
   },
   {
     files: TESTS,
     rules: { "no-console": "off" },
+  },
+  {
+    files: [...TESTS, "frontend/test/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_TESTS }] },
   },
   /** Service navigateur : la console est son journal (service.log du bac) ; scripts d'outillage : leur sortie. */
   { files: ["browser-service/src/**/*.ts", ...SCRIPTS], rules: { "no-console": "off" } },
@@ -323,7 +388,7 @@ export default defineConfig(
   { files: [COMPTEUR, PROFILS], rules: { "no-restricted-syntax": ["error", ...ratioJetons] } },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
-    plugins: { elpis: { rules: { "reglages-vifs": regleReglagesVifs } } },
+    plugins: { elpis: PLUGIN_ELPIS },
     rules: { "elpis/reglages-vifs": "error" },
   },
   {
@@ -347,6 +412,7 @@ export default defineConfig(
       ...tseslint.configs.recommended,
       ...pluginVue.configs["flat/recommended"],
     ],
+    plugins: { elpis: PLUGIN_ELPIS },
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,
@@ -363,6 +429,7 @@ export default defineConfig(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
+      ...REGLES_ERREURS,
       "vue/html-self-closing": "off",
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",

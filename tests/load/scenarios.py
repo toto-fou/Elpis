@@ -386,7 +386,7 @@ async def mixte(inst: Instance, *, utilisateurs: int = 16, duree: float = 30.0) 
                 async for _ in r.aiter_lines():
                     if stop_sse.is_set():
                         break
-        except BaseException:                              # noqa: BLE001
+        except BaseException:  # noqa: BLE001, S110
             pass
         finally:
             await cl.aclose()

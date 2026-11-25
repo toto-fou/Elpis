@@ -47,7 +47,7 @@ tests. Before opening one, run:
 npm ci
 npm ci --prefix browser-service   # the browser service's own dependencies
 npm run typecheck   # tsc and vue-tsc
-npm run lint        # ESLint
+npm run lint        # ESLint (fixing a violation listed in eslint-suppressions.json requires npm run lint:prune)
 npm run build       # core, tool host, browser service and frontend
 ```
 

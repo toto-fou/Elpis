@@ -2977,12 +2977,12 @@ class _Jobs:
                 for job in suivis:
                     try:
                         self._evaluer(job, ports)
-                    except Exception:                    # noqa: BLE001 — un job en panne n'arrête pas les autres
+                    except Exception:  # noqa: BLE001, S112
                         continue
                 for job in suivis:
                     try:
                         self._avancer(job)
-                    except Exception:                    # noqa: BLE001
+                    except Exception:  # noqa: BLE001, S112
                         continue
 
     def _vivant(self, job: _Job) -> bool:

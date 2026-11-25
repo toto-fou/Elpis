@@ -154,7 +154,7 @@ def _tableaux(page: Any, ox: float, oy: float) -> list[TableauPdf]:
     for t in trouves:
         try:
             donnees = t.extract(x_tolerance=1.0, x_tolerance_ratio=0.15)
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S112
             continue
         lignes = [[nettoyer(" ".join(str(c or "").split())) for c in rang] for rang in donnees]
         lignes = [r for r in lignes if any(r)]

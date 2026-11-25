@@ -63,7 +63,7 @@ async def canary_probe(client, stop_evt):
         t0 = time.perf_counter()
         try:
             await client.get(CANARY)
-        except Exception:
+        except Exception:  # noqa: S110
             pass
         lats.append((time.perf_counter() - t0) * 1000)
         await asyncio.sleep(0.05)

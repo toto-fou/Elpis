@@ -319,6 +319,20 @@ const REGLES_ERREURS = {
   ],
 };
 
+/** Test files import their own workspace (relative) or others through @elpis/<x> and @elpis/<x>/test only. */
+const ESPACES = ["apps", "packages"].flatMap((d) =>
+  readdirSync(new URL(`${d}/`, import.meta.url), { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name),
+);
+const CHEMINS_TESTS = [
+  {
+    regex: `^(\\.\\./)+((apps|packages|frontend|browser-service)/|(${ESPACES.join("|")})/(src|test)/)`,
+    message:
+      "A test imports its own workspace or another one through @elpis/<x> or @elpis/<x>/test, never a relative path into another workspace.",
+  },
+];
+
 /** Scripts d'outillage en TypeScript, lancés tels quels par Node. */
 const SCRIPTS = ["tools/*.mts", "migration-kit/*.mts", "office/elpis_office/*.mts"];
 
@@ -345,6 +359,10 @@ export default defineConfig(
   {
     files: TESTS,
     rules: { "no-console": "off" },
+  },
+  {
+    files: [...TESTS, "frontend/test/**/*.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_TESTS }] },
   },
   /** Service navigateur : la console est son journal (service.log du bac) ; scripts d'outillage : leur sortie. */
   { files: ["browser-service/src/**/*.ts", ...SCRIPTS], rules: { "no-console": "off" } },

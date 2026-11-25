@@ -2,7 +2,15 @@
 // browser-service/test/best-effort.test.ts — expected Playwright failures are narrowed and traced, anything else is warned, never silent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bestEffort, handleExpected, isExpectedBrowserError, tolerated } from "../src/best-effort.ts";
+import {
+  bestEffort,
+  handleExpected,
+  ignoreErrno,
+  isErrno,
+  isExpectedBrowserError,
+  noteFailure,
+  tolerated,
+} from "../src/best-effort.ts";
 
 function named(name: string, message: string): Error {
   const e = new Error(message);
@@ -96,4 +104,34 @@ test("handleExpected: an expected failure is traced and swallowed, anything else
   });
   assert.deepEqual(out.debug, ["[browser] h.expected: TimeoutError (expected)"]);
   assert.deepEqual(out.warn, []);
+});
+
+test("noteFailure: expected failures at debug, others as a throttled warning, never a throw", async () => {
+  const out = await capture(() => {
+    noteFailure("n.expected", new Error("Frame was detached"));
+    noteFailure("n.unexpected", new RangeError("x"));
+    noteFailure("n.unexpected", new RangeError("x"));
+  });
+  assert.deepEqual(out.debug, ["[browser] n.expected: Error (expected)"]);
+  assert.deepEqual(out.warn, ["[browser] n.unexpected: unexpected RangeError"]);
+});
+
+test("ignoreErrno: only the named errno codes are expected, any other failure is warned", async () => {
+  const gone = Object.assign(new Error("ENOENT: no such file, unlink '/secret/path'"), { code: "ENOENT" });
+  const denied = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+  const out = await capture(() => {
+    ignoreErrno("f.gone", gone, "ENOENT");
+    ignoreErrno("f.denied", denied, "ENOENT");
+    ignoreErrno("f.plain", new Error("no code"), "ENOENT");
+  });
+  assert.deepEqual(out.debug, ["[browser] f.gone: Error (expected)"]);
+  assert.deepEqual(out.warn, ["[browser] f.denied: unexpected Error", "[browser] f.plain: unexpected Error"]);
+});
+
+test("isErrno: matches on the code of any object, including errors thrown from another vm realm", () => {
+  assert.equal(isErrno(Object.assign(new Error("x"), { code: "ENOENT" }), "ENOENT"), true);
+  assert.equal(isErrno({ code: "ENOENT" }, "ENOENT"), true);
+  assert.equal(isErrno(Object.assign(new Error("x"), { code: "EACCES" }), "ENOENT"), false);
+  assert.equal(isErrno(null, "ENOENT"), false);
+  assert.equal(isErrno("ENOENT", "ENOENT"), false);
 });

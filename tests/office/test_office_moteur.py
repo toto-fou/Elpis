@@ -16,9 +16,15 @@ from docx.shared import Pt, RGBColor
 from pptx import Presentation
 
 from elpis_office import executer, graphiques as G, paquet
-from elpis_office._chart import run_chart
 from elpis_office._chart.normalise import Notes
 from elpis_office.commun import Ecrit, Env, OfficeError, chemin_sortie
+
+_OPTIONS = json.loads((Path(__file__).with_name("chart_options.json")).read_text(encoding="utf-8"))
+
+
+def run_chart(args):
+    """Option ECharts figée pour un appel chart_<type> connu."""
+    return {"ok": True}, _OPTIONS[json.dumps(args, sort_keys=True)], None
 
 
 # ── Espace local et graphiques stockés ──────────────────────────────────────

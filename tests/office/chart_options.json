@@ -1,0 +1,1558 @@
+{
+ "{\"data\": [{\"c\": 1, \"d\": 2, \"e\": 3, \"s\": \"A\"}], \"type\": \"radar\"}": {
+  "_elpis": {
+   "kind": "radar",
+   "table": {
+    "columns": [
+     "s",
+     "c",
+     "d",
+     "e"
+    ],
+    "rows": [
+     [
+      "A",
+      1,
+      2,
+      3
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "radar": {
+   "axisLine": {
+    "lineStyle": {
+     "color": "@grid"
+    }
+   },
+   "axisName": {
+    "color": "@ink2",
+    "fontSize": 12
+   },
+   "center": [
+    "50%",
+    "57%"
+   ],
+   "indicator": [
+    {
+     "max": 3,
+     "name": "c"
+    },
+    {
+     "max": 3,
+     "name": "d"
+    },
+    {
+     "max": 3,
+     "name": "e"
+    }
+   ],
+   "radius": "62%",
+   "splitArea": {
+    "show": false
+   },
+   "splitLine": {
+    "lineStyle": {
+     "color": "@grid"
+    }
+   },
+   "splitNumber": 4
+  },
+  "series": [
+   {
+    "data": [
+     {
+      "areaStyle": {
+       "opacity": 0.12
+      },
+      "lineStyle": {
+       "width": 2
+      },
+      "name": "A",
+      "value": [
+       1.0,
+       2.0,
+       3.0
+      ]
+     }
+    ],
+    "emphasis": {
+     "focus": "self"
+    },
+    "symbolSize": 5,
+    "type": "radar"
+   }
+  ],
+  "tooltip": {
+   "trigger": "item"
+  }
+ },
+ "{\"data\": [{\"d\\u00e9but\": \"2026-01-01\", \"fin\": \"2026-01-09\", \"t\": \"x\"}], \"type\": \"gantt\"}": {
+  "_elpis": {
+   "height": 260,
+   "kind": "gantt",
+   "table": {
+    "columns": [
+     "t",
+     "début",
+     "fin"
+    ],
+    "rows": [
+     [
+      "x",
+      "2026-01-01",
+      "2026-01-09"
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 12,
+   "left": 12,
+   "right": 20,
+   "top": 58
+  },
+  "series": [
+   {
+    "barGap": "-100%",
+    "data": [
+     1767222000000
+    ],
+    "emphasis": {
+     "disabled": true
+    },
+    "itemStyle": {
+     "color": "transparent"
+    },
+    "name": "_base",
+    "silent": true,
+    "stack": "g",
+    "tooltip": {
+     "show": false
+    },
+    "type": "bar"
+   },
+   {
+    "barGap": "-100%",
+    "barMaxWidth": 18,
+    "data": [
+     {
+      "tooltip": {
+       "formatter": "x<br/>1 janv. → 9 janv. (9 j)"
+      },
+      "value": 777600000
+     }
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderRadius": 4
+    },
+    "name": "Tâches",
+    "stack": "g",
+    "type": "bar"
+   }
+  ],
+  "tooltip": {
+   "trigger": "item"
+  },
+  "xAxis": {
+   "_date": true,
+   "axisLabel": {
+    "hideOverlap": true
+   },
+   "axisLine": {
+    "show": false
+   },
+   "axisTick": {
+    "show": false
+   },
+   "max": 1768086000000,
+   "min": 1767135600000,
+   "position": "top",
+   "splitLine": {
+    "show": true
+   },
+   "splitNumber": 6,
+   "type": "value"
+  },
+  "yAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "data": [
+    "x"
+   ],
+   "inverse": true,
+   "type": "category"
+  }
+ },
+ "{\"data\": [{\"k\": \"a\", \"v\": 1}, {\"k\": \"b\", \"v\": 3}], \"type\": \"pie\"}": {
+  "_elpis": {
+   "kind": "pie",
+   "table": {
+    "columns": [
+     "k",
+     "v"
+    ],
+    "rows": [
+     [
+      "a",
+      1
+     ],
+     [
+      "b",
+      3
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "series": [
+   {
+    "_lbl": {
+     "pct": true
+    },
+    "avoidLabelOverlap": true,
+    "center": [
+     "50%",
+     "56%"
+    ],
+    "data": [
+     {
+      "name": "b",
+      "value": 3.0
+     },
+     {
+      "name": "a",
+      "value": 1.0
+     }
+    ],
+    "emphasis": {
+     "scale": true,
+     "scaleSize": 4
+    },
+    "itemStyle": {
+     "borderColor": "@surface",
+     "borderRadius": 0,
+     "borderWidth": 2
+    },
+    "label": {
+     "color": "@ink2",
+     "fontSize": 11,
+     "formatter": "{b}\n{d} %",
+     "lineHeight": 15
+    },
+    "labelLine": {
+     "length": 8,
+     "length2": 10
+    },
+    "name": "v",
+    "radius": [
+     "0%",
+     "68%"
+    ],
+    "type": "pie"
+   }
+  ],
+  "tooltip": {
+   "trigger": "item"
+  }
+ },
+ "{\"data\": [{\"label\": \"CA\", \"previous\": 16.4, \"value\": 18.4}], \"type\": \"kpi\"}": {
+  "_elpis": {
+   "kind": "kpi",
+   "kpi": [
+    {
+     "delta": "+12,2 %",
+     "label": "CA",
+     "ref": "vs 16,4",
+     "sign": "up",
+     "value": "18,4"
+    }
+   ],
+   "render": "kpi",
+   "table": {
+    "columns": [
+     "label",
+     "value",
+     "previous"
+    ],
+    "rows": [
+     [
+      "CA",
+      18.4,
+      16.4
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut"
+ },
+ "{\"data\": [{\"label\": \"Tickets\", \"previous\": 1190, \"value\": 1284}], \"type\": \"kpi\"}": {
+  "_elpis": {
+   "kind": "kpi",
+   "kpi": [
+    {
+     "delta": "+7,9 %",
+     "label": "Tickets",
+     "ref": "vs 1 190",
+     "sign": "up",
+     "value": "1 284"
+    }
+   ],
+   "render": "kpi",
+   "table": {
+    "columns": [
+     "label",
+     "value",
+     "previous"
+    ],
+    "rows": [
+     [
+      "Tickets",
+      1284,
+      1190
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut"
+ },
+ "{\"data\": [{\"m\": \"a\", \"p\": 1, \"q\": 2}, {\"m\": \"b\", \"p\": 2, \"q\": 1}], \"stack\": \"stacked\", \"type\": \"area\"}": {
+  "_elpis": {
+   "kind": "area",
+   "table": {
+    "columns": [
+     "m",
+     "p",
+     "q"
+    ],
+    "rows": [
+     [
+      "a",
+      1,
+      2
+     ],
+     [
+      "b",
+      2,
+      1
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 60
+  },
+  "legend": {
+   "icon": "roundRect",
+   "itemHeight": 8,
+   "itemWidth": 12,
+   "left": "center",
+   "top": 4,
+   "type": "scroll"
+  },
+  "series": [
+   {
+    "areaStyle": {
+     "opacity": 0.85
+    },
+    "connectNulls": false,
+    "data": [
+     1.0,
+     2.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "lineStyle": {
+     "width": 1
+    },
+    "name": "p",
+    "showSymbol": false,
+    "smooth": false,
+    "stack": "total",
+    "symbolSize": 7,
+    "type": "line"
+   },
+   {
+    "areaStyle": {
+     "opacity": 0.85
+    },
+    "connectNulls": false,
+    "data": [
+     2.0,
+     1.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "lineStyle": {
+     "width": 1
+    },
+    "name": "q",
+    "showSymbol": false,
+    "smooth": false,
+    "stack": "total",
+    "symbolSize": 7,
+    "type": "line"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "line"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": false,
+   "data": [
+    "a",
+    "b"
+   ],
+   "name": "m",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"m\": \"a\", \"v\": 1}, {\"m\": \"b\", \"v\": 2}], \"smooth\": true, \"type\": \"line\"}": {
+  "_elpis": {
+   "kind": "line",
+   "table": {
+    "columns": [
+     "m",
+     "v"
+    ],
+    "rows": [
+     [
+      "a",
+      1
+     ],
+     [
+      "b",
+      2
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "connectNulls": false,
+    "data": [
+     1.0,
+     2.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "lineStyle": {
+     "width": 2
+    },
+    "name": "v",
+    "showSymbol": true,
+    "smooth": false,
+    "symbolSize": 7,
+    "type": "line"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "line"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": false,
+   "data": [
+    "a",
+    "b"
+   ],
+   "name": "m",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "v",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"m\": \"a\", \"v\": 1}, {\"m\": \"b\", \"v\": 2}], \"type\": \"area\"}": {
+  "_elpis": {
+   "kind": "area",
+   "table": {
+    "columns": [
+     "m",
+     "v"
+    ],
+    "rows": [
+     [
+      "a",
+      1
+     ],
+     [
+      "b",
+      2
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "areaStyle": {
+     "opacity": 0.16
+    },
+    "connectNulls": false,
+    "data": [
+     1.0,
+     2.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "lineStyle": {
+     "width": 2
+    },
+    "name": "v",
+    "showSymbol": true,
+    "smooth": false,
+    "symbolSize": 7,
+    "type": "line"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "line"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": false,
+   "data": [
+    "a",
+    "b"
+   ],
+   "name": "m",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "v",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"m\": \"jan\", \"v\": 1}, {\"m\": \"f\\u00e9v\", \"v\": 2}], \"type\": \"line\"}": {
+  "_elpis": {
+   "kind": "line",
+   "table": {
+    "columns": [
+     "m",
+     "v"
+    ],
+    "rows": [
+     [
+      "jan",
+      1
+     ],
+     [
+      "fév",
+      2
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "connectNulls": false,
+    "data": [
+     1.0,
+     2.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "lineStyle": {
+     "width": 2
+    },
+    "name": "v",
+    "showSymbol": true,
+    "smooth": false,
+    "symbolSize": 7,
+    "type": "line"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "line"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": false,
+   "data": [
+    "jan",
+    "fév"
+   ],
+   "name": "m",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "v",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"mesure\": \"Latence\", \"valeur\": 8}], \"type\": \"table\"}": {
+  "_elpis": {
+   "kind": "table",
+   "render": "table",
+   "table": {
+    "columns": [
+     "mesure",
+     "valeur"
+    ],
+    "rows": [
+     [
+      "Latence",
+      8
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut"
+ },
+ "{\"data\": [{\"n\": 3, \"os\": \"Win\"}, {\"n\": 1, \"os\": \"Mac\"}], \"type\": \"donut\"}": {
+  "_elpis": {
+   "kind": "donut",
+   "table": {
+    "columns": [
+     "os",
+     "n"
+    ],
+    "rows": [
+     [
+      "Win",
+      3
+     ],
+     [
+      "Mac",
+      1
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "graphic": [
+   {
+    "left": "center",
+    "style": {
+     "fill": "@ink",
+     "fontSize": 20,
+     "fontWeight": 600,
+     "text": "4",
+     "textAlign": "center"
+    },
+    "top": "51%",
+    "type": "text"
+   }
+  ],
+  "series": [
+   {
+    "_lbl": {
+     "pct": true
+    },
+    "avoidLabelOverlap": true,
+    "center": [
+     "50%",
+     "56%"
+    ],
+    "data": [
+     {
+      "name": "Win",
+      "value": 3.0
+     },
+     {
+      "name": "Mac",
+      "value": 1.0
+     }
+    ],
+    "emphasis": {
+     "scale": true,
+     "scaleSize": 4
+    },
+    "itemStyle": {
+     "borderColor": "@surface",
+     "borderRadius": 4,
+     "borderWidth": 2
+    },
+    "label": {
+     "color": "@ink2",
+     "fontSize": 11,
+     "formatter": "{b}\n{d} %",
+     "lineHeight": 15
+    },
+    "labelLine": {
+     "length": 8,
+     "length2": 10
+    },
+    "name": "n",
+    "radius": [
+     "44%",
+     "68%"
+    ],
+    "type": "pie"
+   }
+  ],
+  "tooltip": {
+   "trigger": "item"
+  }
+ },
+ "{\"data\": [{\"p\": 1, \"q\": 3, \"x\": \"A\"}, {\"p\": 2, \"q\": 2, \"x\": \"B\"}], \"horizontal\": true, \"stack\": \"percent\", \"type\": \"bar\"}": {
+  "_elpis": {
+   "kind": "bar",
+   "table": {
+    "columns": [
+     "x",
+     "p",
+     "q"
+    ],
+    "rows": [
+     [
+      "A",
+      1,
+      3
+     ],
+     [
+      "B",
+      2,
+      2
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": "%"
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 60
+  },
+  "legend": {
+   "icon": "roundRect",
+   "itemHeight": 8,
+   "itemWidth": 12,
+   "left": "center",
+   "top": 4,
+   "type": "scroll"
+  },
+  "series": [
+   {
+    "barMaxWidth": 44,
+    "data": [
+     25.0,
+     50.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderColor": "@surface",
+     "borderRadius": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "borderWidth": 1
+    },
+    "name": "p",
+    "stack": "total",
+    "type": "bar"
+   },
+   {
+    "barMaxWidth": 44,
+    "data": [
+     75.0,
+     50.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderColor": "@surface",
+     "borderRadius": [
+      0,
+      4,
+      4,
+      0
+     ],
+     "borderWidth": 1
+    },
+    "name": "q",
+    "stack": "total",
+    "type": "bar"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "shadow"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "_fmt": true,
+   "max": 100,
+   "type": "value"
+  },
+  "yAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": true,
+   "data": [
+    "A",
+    "B"
+   ],
+   "inverse": true,
+   "name": "",
+   "type": "category"
+  }
+ },
+ "{\"data\": [{\"s\": 5, \"x\": 1, \"y\": 2}, {\"s\": 9, \"x\": 2, \"y\": 3}], \"size\": \"s\", \"type\": \"bubble\"}": {
+  "_elpis": {
+   "axes": [
+    "x",
+    "y",
+    "s"
+   ],
+   "kind": "bubble",
+   "table": {
+    "columns": [
+     "x",
+     "y",
+     "s"
+    ],
+    "rows": [
+     [
+      1,
+      2,
+      5
+     ],
+     [
+      2,
+      3,
+      9
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 40,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "data": [
+     {
+      "symbolSize": 37.8,
+      "value": [
+       1.0,
+       2.0,
+       5.0
+      ]
+     },
+     {
+      "symbolSize": 48.0,
+      "value": [
+       2.0,
+       3.0,
+       9.0
+      ]
+     }
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderColor": "@surface",
+     "borderWidth": 1,
+     "opacity": 0.6
+    },
+    "name": "y",
+    "symbolSize": 9,
+    "type": "scatter"
+   }
+  ],
+  "tooltip": {
+   "trigger": "item"
+  },
+  "xAxis": {
+   "_fmt": true,
+   "name": "x",
+   "nameGap": 26,
+   "nameLocation": "middle",
+   "scale": true,
+   "splitLine": {
+    "show": true
+   },
+   "type": "value"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "y",
+   "scale": true,
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"source\": \"A\", \"target\": \"B\", \"value\": 3}], \"type\": \"sankey\"}": {
+  "_elpis": {
+   "kind": "sankey",
+   "table": {
+    "columns": [
+     "source",
+     "target",
+     "value"
+    ],
+    "rows": [
+     [
+      "A",
+      "B",
+      3
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "series": [
+   {
+    "bottom": 16,
+    "data": [
+     {
+      "name": "A"
+     },
+     {
+      "name": "B"
+     }
+    ],
+    "draggable": true,
+    "emphasis": {
+     "focus": "adjacency"
+    },
+    "itemStyle": {
+     "borderRadius": 2,
+     "borderWidth": 0
+    },
+    "label": {
+     "color": "@ink",
+     "fontSize": 12
+    },
+    "layoutIterations": 64,
+    "left": 8,
+    "lineStyle": {
+     "color": "gradient",
+     "curveness": 0.5,
+     "opacity": 0.32
+    },
+    "links": [
+     {
+      "source": "A",
+      "target": "B",
+      "value": 3.0
+     }
+    ],
+    "nodeGap": 12,
+    "nodeWidth": 14,
+    "right": 110,
+    "top": 16,
+    "type": "sankey"
+   }
+  ],
+  "tooltip": {
+   "trigger": "item"
+  }
+ },
+ "{\"data\": [{\"t\": \"T1\", \"v\": 12}, {\"t\": \"T2\", \"v\": 15}], \"type\": \"bar\", \"unit\": \"k\\u20ac\"}": {
+  "_elpis": {
+   "kind": "bar",
+   "table": {
+    "columns": [
+     "t",
+     "v"
+    ],
+    "rows": [
+     [
+      "T1",
+      12
+     ],
+     [
+      "T2",
+      15
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": "k€"
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "barMaxWidth": 44,
+    "data": [
+     12.0,
+     15.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderRadius": [
+      4,
+      4,
+      0,
+      0
+     ]
+    },
+    "name": "v",
+    "type": "bar"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "shadow"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": true,
+   "data": [
+    "T1",
+    "T2"
+   ],
+   "name": "t",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "v",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"t\": \"T1\", \"v\": 12}, {\"t\": \"T2\", \"v\": 15}], \"type\": \"bar\"}": {
+  "_elpis": {
+   "kind": "bar",
+   "table": {
+    "columns": [
+     "t",
+     "v"
+    ],
+    "rows": [
+     [
+      "T1",
+      12
+     ],
+     [
+      "T2",
+      15
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "barMaxWidth": 44,
+    "data": [
+     12.0,
+     15.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderRadius": [
+      4,
+      4,
+      0,
+      0
+     ]
+    },
+    "name": "v",
+    "type": "bar"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "shadow"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": true,
+   "data": [
+    "T1",
+    "T2"
+   ],
+   "name": "t",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "v",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"t\": \"a\", \"v\": 1}, {\"t\": \"b\", \"v\": 2}], \"type\": \"bar\"}": {
+  "_elpis": {
+   "kind": "bar",
+   "table": {
+    "columns": [
+     "t",
+     "v"
+    ],
+    "rows": [
+     [
+      "a",
+      1
+     ],
+     [
+      "b",
+      2
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "barMaxWidth": 44,
+    "data": [
+     1.0,
+     2.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderRadius": [
+      4,
+      4,
+      0,
+      0
+     ]
+    },
+    "name": "v",
+    "type": "bar"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "shadow"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": true,
+   "data": [
+    "a",
+    "b"
+   ],
+   "name": "t",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "v",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"t\": \"a\", \"v\": 1}], \"type\": \"bar\"}": {
+  "_elpis": {
+   "kind": "bar",
+   "table": {
+    "columns": [
+     "t",
+     "v"
+    ],
+    "rows": [
+     [
+      "a",
+      1
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 28,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "barMaxWidth": 44,
+    "data": [
+     1.0
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderRadius": [
+      4,
+      4,
+      0,
+      0
+     ]
+    },
+    "name": "v",
+    "type": "bar"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "shadow"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisTick": {
+    "show": false
+   },
+   "boundaryGap": true,
+   "data": [
+    "a"
+   ],
+   "name": "t",
+   "type": "category"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "v",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"v\": 1}, {\"v\": 2}, {\"v\": 2}, {\"v\": 3}, {\"v\": 3}, {\"v\": 3}, {\"v\": 4}, {\"v\": 5}, {\"v\": 6}, {\"v\": 7}, {\"v\": 8}, {\"v\": 9}], \"type\": \"histogram\"}": {
+  "_elpis": {
+   "kind": "histogram",
+   "table": {
+    "columns": [
+     "v"
+    ],
+    "rows": [
+     [
+      1
+     ],
+     [
+      2
+     ],
+     [
+      2
+     ],
+     [
+      3
+     ],
+     [
+      3
+     ],
+     [
+      3
+     ],
+     [
+      4
+     ],
+     [
+      5
+     ],
+     [
+      6
+     ],
+     [
+      7
+     ],
+     [
+      8
+     ],
+     [
+      9
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 44,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "barCategoryGap": "4%",
+    "barGap": "0%",
+    "data": [
+     1,
+     5,
+     2,
+     2,
+     2
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderRadius": [
+      3,
+      3,
+      0,
+      0
+     ]
+    },
+    "name": "v",
+    "type": "bar"
+   }
+  ],
+  "tooltip": {
+   "axisPointer": {
+    "type": "shadow"
+   },
+   "trigger": "axis"
+  },
+  "xAxis": {
+   "axisLabel": {
+    "hideOverlap": true
+   },
+   "axisTick": {
+    "show": false
+   },
+   "data": [
+    "0 – 2",
+    "2 – 4",
+    "4 – 6",
+    "6 – 8",
+    "8 – 10"
+   ],
+   "name": "v",
+   "nameGap": 28,
+   "nameLocation": "middle",
+   "type": "category"
+  },
+  "yAxis": {
+   "minInterval": 1,
+   "name": "effectif",
+   "type": "value"
+  }
+ },
+ "{\"data\": [{\"x\": 1, \"y\": 2}, {\"x\": 2, \"y\": 3}], \"type\": \"scatter\"}": {
+  "_elpis": {
+   "axes": [
+    "x",
+    "y"
+   ],
+   "kind": "scatter",
+   "table": {
+    "columns": [
+     "x",
+     "y"
+    ],
+    "rows": [
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ]
+    ],
+    "truncated": false
+   },
+   "unit": ""
+  },
+  "animationDuration": 500,
+  "animationEasing": "cubicOut",
+  "grid": {
+   "bottom": 40,
+   "left": 12,
+   "right": 20,
+   "top": 34
+  },
+  "series": [
+   {
+    "data": [
+     {
+      "value": [
+       1.0,
+       2.0
+      ]
+     },
+     {
+      "value": [
+       2.0,
+       3.0
+      ]
+     }
+    ],
+    "emphasis": {
+     "focus": "series"
+    },
+    "itemStyle": {
+     "borderColor": "@surface",
+     "borderWidth": 1,
+     "opacity": 0.8
+    },
+    "name": "y",
+    "symbolSize": 9,
+    "type": "scatter"
+   }
+  ],
+  "tooltip": {
+   "trigger": "item"
+  },
+  "xAxis": {
+   "_fmt": true,
+   "name": "x",
+   "nameGap": 26,
+   "nameLocation": "middle",
+   "scale": true,
+   "splitLine": {
+    "show": true
+   },
+   "type": "value"
+  },
+  "yAxis": {
+   "_fmt": true,
+   "name": "y",
+   "scale": true,
+   "type": "value"
+  }
+ }
+}

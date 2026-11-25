@@ -3,16 +3,20 @@
 import { lstat, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
+import { bestEffort, isErrno, warnThrottled } from "@elpis/commun";
+
 export const JOUR_S = 86_400;
+
+const ABSENT = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR") || isErrno(e, "EACCES");
 
 /** Numéros d'inode portant un `flock` en ce moment (`/proc/locks`, détenteurs en attente compris) ; `null` si la table est illisible. */
 export async function inodesVerrouilles(source = "/proc/locks"): Promise<Set<string> | null> {
-  let texte: string;
-  try {
-    texte = await readFile(source, "utf8");
-  } catch {
-    return null;
-  }
+  const texte = await bestEffort(
+    "locks: read of the kernel lock table",
+    async () => readFile(source, "utf8"),
+    ABSENT,
+  );
+  if (texte === undefined) return null;
   const inodes = new Set<string>();
   for (const ligne of texte.split("\n")) {
     const m = /^\d+:\s+(?:->\s+)?FLOCK\s+\S+\s+\S+\s+\d+\s+[0-9a-f]+:[0-9a-f]+:(\d+)\s/u.exec(ligne);
@@ -29,12 +33,8 @@ export async function retirerVerrousLibres(
   maintenant: number,
   garder: (nom: string) => boolean = () => true,
 ): Promise<number> {
-  let noms: string[];
-  try {
-    noms = await readdir(dossier);
-  } catch {
-    return 0;
-  }
+  const noms = await bestEffort("locks: listing of the lock directory", async () => readdir(dossier), ABSENT);
+  if (noms === undefined) return 0;
   let retires = 0;
   const limite = maintenant - maxAgeS;
   for (const nom of noms) {
@@ -47,8 +47,9 @@ export async function retirerVerrousLibres(
       if (encore.ino !== st.ino || Number(encore.mtimeMs) / 1000 > limite) continue;
       await unlink(fichier);
       retires += 1;
-    } catch {
-      continue;
+    } catch (e) {
+      // un fichier retiré par un autre balayage entre-temps n'est pas une anomalie
+      if (!isErrno(e, "ENOENT")) warnThrottled("locks: stale lock file not removed", e);
     }
   }
   return retires;

@@ -2,7 +2,15 @@
 /** packages/verrous/src/distants.ts — dossiers de données sur un système de fichiers réseau, où O_EXCL et les verrous ne tiennent pas (verrou_fichier.systemes_distants, `./elpis doctor`). */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, realpathPy, rstripPy, splitlinesPy, splitPy } from "@elpis/commun";
+import {
+  bestEffort,
+  comparePointsDeCode,
+  isErrno,
+  realpathPy,
+  rstripPy,
+  splitlinesPy,
+  splitPy,
+} from "@elpis/commun";
 
 export const SYSTEMES_DISTANTS: ReadonlySet<string> = new Set([
   "nfs",
@@ -35,12 +43,14 @@ function decoderMontage(champ: string): string {
 
 /** `systemes_distants` : `[chemin, type]` des chemins sur un système réseau ou contenant un montage réseau, triés. */
 export function systemesDistants(chemins: readonly string[], montagesTexte?: string): [string, string][] {
-  let texte: string;
-  try {
-    texte = montagesTexte ?? readFileSync("/proc/self/mounts", "utf-8");
-  } catch {
-    return [];
-  }
+  const texte =
+    montagesTexte ??
+    bestEffort(
+      "locks: read of the mount table",
+      () => readFileSync("/proc/self/mounts", "utf-8"),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES"),
+    );
+  if (texte === undefined) return [];
   const points = splitlinesPy(texte)
     .map((ligne) => splitPy(ligne))
     .filter((m) => m.length > 2)

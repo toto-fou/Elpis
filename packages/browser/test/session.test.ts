@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/session.test.ts — sessions Playwright : vecteurs Python (propriétaire, verbes, captures, suivi, pose par l'outil) et fichiers compagnons. */
+/** packages/browser/test/session.test.ts — sessions Playwright : vecteurs Python (propriétaire, verbes, captures, suivi, pose par l'outil) et fichiers compagnons. */
 import {
   chmodSync,
   existsSync,

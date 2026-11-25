@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
+/** packages/browser/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
 import {
   BLANC_PY,
   comparePointsDeCode,

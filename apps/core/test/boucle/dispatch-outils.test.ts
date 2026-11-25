@@ -9,7 +9,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pyJsonDumps } from "@elpis/common";
-import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/navigateur";
+import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/browser";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 

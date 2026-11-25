@@ -8,7 +8,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 
 import type { Dict } from "@elpis/common";
-import type { ServiceNavigateur } from "@elpis/navigateur";
+import type { ServiceNavigateur } from "@elpis/browser";
 
 import { injectionsNavigateurBac } from "../src/mcp/browser/bac";
 

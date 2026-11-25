@@ -58,7 +58,7 @@ export function erreurSecret(
 
 // ── Formes du mot de passe et purge ─────────────────────────────────────
 
-/** Formes sous lesquelles une valeur peut revenir : brute, URL et formulaire (%xx en majuscules et en minuscules, tout octet encodé), HTML (entités nommées, décimales et hexadécimales, texte et attribut sérialisés), JSON (`\/`, `\uXXXX` des non-ASCII, des caractères HTML, des deux ou de tous), base64 (trois variantes), hexadécimal ; même liste que formesValeur du relais (packages/navigateur/src/relais.ts). */
+/** Formes sous lesquelles une valeur peut revenir : brute, URL et formulaire (%xx en majuscules et en minuscules, tout octet encodé), HTML (entités nommées, décimales et hexadécimales, texte et attribut sérialisés), JSON (`\/`, `\uXXXX` des non-ASCII, des caractères HTML, des deux ou de tous), base64 (trois variantes), hexadécimal ; même liste que formesValeur du relais (packages/browser/src/relais.ts). */
 export function formesSecret(v: unknown): string[] {
   if (typeof v !== "string" || v.length < LONGUEUR_MIN_PURGE) return [];
   const octets = Buffer.from(v, "utf8");

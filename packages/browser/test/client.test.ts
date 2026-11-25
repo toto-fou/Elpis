@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/client.test.ts — client du service navigateur : vecteurs Python (fonctions pures, points d'entrée), transport contre un faux service sur un socket unix, propriétaire imposé. */
+/** packages/browser/test/client.test.ts — client du service navigateur : vecteurs Python (fonctions pures, points d'entrée), transport contre un faux service sur un socket unix, propriétaire imposé. */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";

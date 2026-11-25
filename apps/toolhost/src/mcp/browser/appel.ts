@@ -11,7 +11,7 @@ import {
   pwOwnerEnfant,
   rappelOnglet,
   refusSessionDAutrui,
-} from "@elpis/navigateur";
+} from "@elpis/browser";
 import { getUsername, readMetaField } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { current, lireSousAgent } from "@elpis/security";

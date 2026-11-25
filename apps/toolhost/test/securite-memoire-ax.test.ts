@@ -7,7 +7,7 @@ import path from "node:path";
 import type { Dict } from "@elpis/common";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { recordAction } from "@elpis/navigateur";
+import { recordAction } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

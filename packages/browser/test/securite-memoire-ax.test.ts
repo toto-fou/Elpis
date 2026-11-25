@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/securite-memoire-ax.test.ts — rendu de la mémoire AX pour le modèle : lignes écrites par un autre compte ou une page réduites à une donnée courte et inerte, sélecteurs toujours recopiables. */
+/** packages/browser/test/securite-memoire-ax.test.ts — rendu de la mémoire AX pour le modèle : lignes écrites par un autre compte ou une page réduites à une donnée courte et inerte, sélecteurs toujours recopiables. */
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configurerChiffrement } from "@elpis/security";

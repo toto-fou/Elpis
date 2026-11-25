@@ -242,7 +242,7 @@ client's token never leaves the relay. The account-bound families
 exposes the same tools over plain HTTP. The **browser** (`browser-service/`)
 runs inside each account's sandbox: its local filtering relay (`proxy_guard.js`)
 reaches the sandbox loopback directly and sends everything else to the account's
-secret relay in the tool host (`packages/navigateur/src/relais.ts`).
+secret relay in the tool host (`packages/browser/src/relais.ts`).
 
 ## Invariants
 

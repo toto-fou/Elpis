@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/silent-failures.test.ts — failures that used to vanish are traced without secrets and keep their fail-closed result. */
+/** packages/browser/test/silent-failures.test.ts — failures that used to vanish are traced without secrets and keep their fail-closed result. */
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

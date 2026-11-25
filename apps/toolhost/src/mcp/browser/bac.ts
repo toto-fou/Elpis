@@ -38,8 +38,8 @@ import {
   RelaisNavigateur,
   requeteService,
   serviceNavigateur,
-} from "@elpis/navigateur";
-import type { Autorite, JugeRelais, LiaisonRelais, ServiceNavigateur } from "@elpis/navigateur";
+} from "@elpis/browser";
+import type { Autorite, JugeRelais, LiaisonRelais, ServiceNavigateur } from "@elpis/browser";
 
 import { bacDuCompteOutil } from "../espace";
 import { redactedCause } from "../../redacted-cause";

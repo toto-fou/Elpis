@@ -3,7 +3,7 @@
 import { estErreurAgent } from "@elpis/sandbox";
 import { guessTypePy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { errPw } from "@elpis/navigateur";
+import { errPw } from "@elpis/browser";
 import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";

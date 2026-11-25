@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/src/autorite.ts — autorité de l'instance pour le relais des secrets du navigateur (ECDSA P-256, node:crypto seul) : clé 0600 hors des bacs, certificats feuilles par hôte signés à la demande ; DER écrit à la main (X.509 v3 minimal). */
+/** packages/browser/src/autorite.ts — autorité de l'instance pour le relais des secrets du navigateur (ECDSA P-256, node:crypto seul) : clé 0600 hors des bacs, certificats feuilles par hôte signés à la demande ; DER écrit à la main (X.509 v3 minimal). */
 import {
   createHash,
   createPrivateKey,

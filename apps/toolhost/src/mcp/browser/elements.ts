@@ -16,7 +16,7 @@ import {
   parseTargetDsl,
   recordAction,
   waitPayload,
-} from "@elpis/navigateur";
+} from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { ouChamps, ouvrirAppel, rappelOngletActif, refusUrlAppel, urlApres } from "./appel";

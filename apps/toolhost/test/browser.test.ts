@@ -6,7 +6,7 @@ import path from "node:path";
 
 import type { Dict } from "@elpis/common";
 import { compilerSchema, meilleureErreur } from "@elpis/mcp";
-import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/navigateur";
+import { getPwSessionOwner, jugeRelaisBac, pwOwner } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import goldenBrowser from "../src/mcp/browser/browser.golden.json" with { type: "json" };

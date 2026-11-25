@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/ax-actions.test.ts — mémoire AX écrite par les outils pw_* : scénarios du vrai Python (horloge fixée) rejoués sur SQLite et PostgreSQL, résultats et tables comparés. */
+/** packages/browser/test/ax-actions.test.ts — mémoire AX écrite par les outils pw_* : scénarios du vrai Python (horloge fixée) rejoués sur SQLite et PostgreSQL, résultats et tables comparés. */
 import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";

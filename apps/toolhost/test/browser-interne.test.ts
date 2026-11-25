@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { surchargerConfig } from "@elpis/config";
-import { cheminsNavigateurBac } from "@elpis/navigateur";
+import { cheminsNavigateurBac } from "@elpis/browser";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { entetes, hoteTest } from "./aides";

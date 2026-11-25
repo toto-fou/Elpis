@@ -38,7 +38,7 @@ import {
   serviceNavigateur,
   siteSignal,
   urlCouranteDeSession,
-} from "@elpis/navigateur";
+} from "@elpis/browser";
 import { sessionIndexMessages } from "../../src/memoire/sessions";
 import { lireVecteurs } from "../vecteurs-moteur";
 

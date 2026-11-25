@@ -18,8 +18,8 @@ import {
   normalizeUrl,
   renderFullDomForPrompt,
   wipeAll,
-} from "@elpis/navigateur/shared";
-import type { IdentifiantSite, IdentifiantsDesSites } from "@elpis/navigateur/shared";
+} from "@elpis/browser/shared";
+import type { IdentifiantSite, IdentifiantsDesSites } from "@elpis/browser/shared";
 import type { Famille } from "../routes";
 import { genreAttachable } from "../secrets/attache";
 import { origines } from "../secrets/portee";

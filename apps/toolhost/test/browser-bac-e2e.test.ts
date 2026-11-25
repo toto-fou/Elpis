@@ -27,7 +27,7 @@ import {
   Feuilles,
   jugeRelaisBac,
   reponseDigest,
-} from "@elpis/navigateur";
+} from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire } from "@elpis/mcp-tools";
 import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@elpis/security";

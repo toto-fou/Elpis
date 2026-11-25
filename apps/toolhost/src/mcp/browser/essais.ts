@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/browser/essais.ts — outils d'essai d'IHM : `pw_mock`, `pw_recorder`, `pw_observe`, `pw_a11y`, `pw_visual`. */
 import { reprPy, stripPy, veritePy, versFlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { dslToSelector, errPw, first } from "@elpis/navigateur";
+import { dslToSelector, errPw, first } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { borne, ouvrirAppel } from "./appel";

@@ -9,8 +9,8 @@ import {
   detectSitesFromText,
   normalizeUrl,
   renderSiteContextual,
-} from "@elpis/navigateur/shared";
-import type { LireUrlSession } from "@elpis/navigateur/shared";
+} from "@elpis/browser/shared";
+import type { LireUrlSession } from "@elpis/browser/shared";
 
 import { appelerHote } from "../admin/pilote-bac";
 import { sessionIndexMessages } from "../memoire/sessions";

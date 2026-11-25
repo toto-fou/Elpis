@@ -414,7 +414,7 @@ export function ressemblance(a: unknown, b: unknown): number {
   return Math.max(mots, 1 - _distance(x, y) / Math.max(x.length, y.length));
 }
 
-// `|` qui séparerait deux clés du DSL des cibles (packages/navigateur, parseTargetDsl) : non échappé, suivi d'une clé connue et de `=`.
+// `|` qui séparerait deux clés du DSL des cibles (packages/browser, parseTargetDsl) : non échappé, suivi d'une clé connue et de `=`.
 const SEPARATEUR_DSL =
   /(?<!\\)\|(?=\s*(?:role|name|text|label|placeholder|test_id|css|xpath|ref|alt|title|nth)\s*=)/gi;
 

@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import type { Dict } from "@elpis/common";
-import { chargerAutorite, RelaisNavigateur } from "@elpis/navigateur";
-import type { Autorite } from "@elpis/navigateur";
+import { chargerAutorite, RelaisNavigateur } from "@elpis/browser";
+import type { Autorite } from "@elpis/browser";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import type { ConnexionEnMemoire, JetonAcces } from "@elpis/mcp-tools";
 import { IDENTITY_HEADER, verify } from "@elpis/security";

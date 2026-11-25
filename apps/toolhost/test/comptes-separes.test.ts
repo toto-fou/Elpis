@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { racinePrivee } from "@elpis/sandbox";
 import { prendreVerrouEcriture } from "@elpis/fichiers";
-import { getPwSessionOwner, pwOwnerPath, registerPwSessionOwner } from "@elpis/navigateur";
+import { getPwSessionOwner, pwOwnerPath, registerPwSessionOwner } from "@elpis/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { poserCertificat } from "../src/mcp/browser/bac";

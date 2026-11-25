@@ -4,7 +4,7 @@ import { setTimeout as attendre } from "node:timers/promises";
 
 import { prendreVerrouSchema, supprimerSansTrace } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { verrouAx } from "@elpis/navigateur";
+import { verrouAx } from "@elpis/browser";
 
 import type { Journal } from "./journal";
 import type { ClientRappel, LigneAxRemise } from "./rappel";

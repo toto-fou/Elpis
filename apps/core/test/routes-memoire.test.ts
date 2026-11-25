@@ -28,7 +28,7 @@ import {
   normalizeUrl,
   renderFullDomForPrompt,
   renderSelector,
-} from "@elpis/navigateur";
+} from "@elpis/browser";
 import {
   comptesMemoire,
   indexSessions,

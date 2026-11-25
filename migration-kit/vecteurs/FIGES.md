@@ -119,7 +119,7 @@ réglages d'opencode et défaut `expose_opencode` retirés avec Remote code), `p
 | `mcp_panneau` | `apps/core/test/vecteurs/mcp-panneau.json` |
 | `mcp_paquet` | `packages/mcp/test/vecteurs/mcp-paquet.json` |
 | `moteur_fournisseurs` | `apps/core/test/vecteurs/moteur-fournisseurs.json` |
-| `navigateur` | `packages/navigateur/test/vecteurs/navigateur.json` |
+| `navigateur` | `packages/browser/test/vecteurs/navigateur.json` |
 | `observabilite_admin` | `apps/core/test/vecteurs/observabilite-admin.json` |
 | `observabilite_metriques` | `apps/core/test/vecteurs/observabilite-metriques.json` |
 | `observabilite_usage` | `apps/core/test/vecteurs/observabilite-usage.json` |

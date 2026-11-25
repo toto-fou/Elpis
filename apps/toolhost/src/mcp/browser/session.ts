@@ -14,7 +14,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { randomBytes } from "node:crypto";
 
-import { errPw, origineExacte, pwOwner, recordPwSessionOwner } from "@elpis/navigateur";
+import { errPw, origineExacte, pwOwner, recordPwSessionOwner } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import type { SecretApplicable } from "../../rappel";

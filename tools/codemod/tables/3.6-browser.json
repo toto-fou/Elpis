@@ -1,0 +1,7 @@
+[
+  {
+    "from": "packages/navigateur",
+    "to": "packages/browser",
+    "rename": ["@elpis/navigateur", "@elpis/browser"]
+  }
+]

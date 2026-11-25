@@ -33,8 +33,8 @@ const FORBIDDEN_LEAVES = [
   "packages/sandbox/src/conteneur.ts",
   "packages/sandbox/src/disponibilite.ts",
   "packages/sandbox/src/chargeur-image.ts",
-  "packages/navigateur/src/index.ts",
-  "packages/navigateur/src/mode.ts",
+  "packages/browser/src/index.ts",
+  "packages/browser/src/mode.ts",
   "packages/fichiers/src/index.ts",
   "packages/fichiers/src/relais-git.ts",
   "packages/fichiers/src/agent.ts",
@@ -155,7 +155,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
   it("le motif des imports dynamiques voit les formes de contournement, pas un autre paquet", () => {
     const formes = [
       'await import("@elpis/sandbox")',
-      "await import(`@elpis/navigateur`)",
+      "await import(`@elpis/browser`)",
       "require('@elpis/fichiers/agent')",
       'import("@elpis/bacs")',
       'import("../../../packages/sandbox/src/cli")',
@@ -164,7 +164,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
     ].join("\n");
     expect([...formes.matchAll(DYNAMIQUE)].map((m) => m[0])).toEqual([
       'import("@elpis/sandbox")',
-      "import(`@elpis/navigateur`)",
+      "import(`@elpis/browser`)",
       "require('@elpis/fichiers/agent')",
       'import("../../../packages/sandbox/src/cli")',
       'import("../toolhost/src/x")',

@@ -6,7 +6,7 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { recordAction, renderSiteContextual } from "@elpis/navigateur";
+import { recordAction, renderSiteContextual } from "@elpis/browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { assembleOperationalContext, buildAxMemoryBlock } from "../../src/contexte/assemblage";

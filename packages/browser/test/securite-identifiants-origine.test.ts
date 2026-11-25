@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/securite-identifiants-origine.test.ts — identifiants de sites après le coffre « Secrets » : statistiques des sites tirées des identifiants donnés par l'appelant (jamais d'`ax_credentials`), aucun indice au prompt, alias et réduction d'IP de la mémoire AX, purges des anciennes lignes. */
+/** packages/browser/test/securite-identifiants-origine.test.ts — identifiants de sites après le coffre « Secrets » : statistiques des sites tirées des identifiants donnés par l'appelant (jamais d'`ax_credentials`), aucun indice au prompt, alias et réduction d'IP de la mémoire AX, purges des anciennes lignes. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

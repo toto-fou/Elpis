@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/silent-failures-owner.test.ts — a failing session-owner lookup is traced and the session is refused. */
+/** packages/browser/test/silent-failures-owner.test.ts — a failing session-owner lookup is traced and the session is refused. */
 import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

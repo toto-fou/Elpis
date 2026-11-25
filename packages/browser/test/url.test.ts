@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/url.test.ts — politique du navigateur jugée par le relais d'un bac au profil ouvert : adresses réservées, machine d'Elpis et ses réseaux de conteneurs, liste blanche du réseau local relue à chaud, interfaces de l'hôte ; motifs vus par le modèle sans le profil, celui-ci au journal seul. */
+/** packages/browser/test/url.test.ts — politique du navigateur jugée par le relais d'un bac au profil ouvert : adresses réservées, machine d'Elpis et ses réseaux de conteneurs, liste blanche du réseau local relue à chaud, interfaces de l'hôte ; motifs vus par le modèle sans le profil, celui-ci au journal seul. */
 import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 

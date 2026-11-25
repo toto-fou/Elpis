@@ -22,7 +22,7 @@ import {
   sandboxAdminConfigDepuis,
   UserSandbox,
 } from "@elpis/sandbox";
-import { chargerAutorite, RelaisNavigateur, reglagesAutorite } from "@elpis/navigateur";
+import { chargerAutorite, RelaisNavigateur, reglagesAutorite } from "@elpis/browser";
 
 import { FauxCli } from "../../../packages/sandbox/test/aides";
 import type { Regle } from "../../../packages/sandbox/test/aides";

@@ -9,7 +9,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
-import { chargerAutorite, cheminsNavigateurBac } from "@elpis/navigateur";
+import { chargerAutorite, cheminsNavigateurBac } from "@elpis/browser";
 
 const dossier = mkdtempSync(path.join(tmpdir(), "nav-jetons-"));
 const lancements: { service: string; relais: string }[] = [];

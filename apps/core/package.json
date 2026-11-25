@@ -24,7 +24,7 @@
     "@elpis/http": "*",
     "@elpis/images": "*",
     "@elpis/mcp": "*",
-    "@elpis/navigateur": "*",
+    "@elpis/browser": "*",
     "@elpis/mcp-tools": "*",
     "@elpis/rag": "*",
     "@elpis/security": "*",

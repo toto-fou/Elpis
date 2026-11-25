@@ -16,7 +16,7 @@ import {
   roleInerte,
   searchNodes,
   selecteurInerte,
-} from "@elpis/navigateur";
+} from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { borne } from "./appel";

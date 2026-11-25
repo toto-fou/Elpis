@@ -4,8 +4,8 @@ import { randomBytes } from "node:crypto";
 
 import { estDict, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { buildLocatorPayload, errPw } from "@elpis/navigateur";
-import type { ClientNavigateur } from "@elpis/navigateur";
+import { buildLocatorPayload, errPw } from "@elpis/browser";
+import type { ClientNavigateur } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import type { SecretApplicable } from "../../rappel";

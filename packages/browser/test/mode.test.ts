@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/test/mode.test.ts — résolveur du service navigateur d'un compte : socket et jeton de son bac, services des bacs au jeton posé ; requête par le socket, refus d'un lien posé à sa place. */
+/** packages/browser/test/mode.test.ts — résolveur du service navigateur d'un compte : socket et jeton de son bac, services des bacs au jeton posé ; requête par le socket, refus d'un lien posé à sa place. */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";

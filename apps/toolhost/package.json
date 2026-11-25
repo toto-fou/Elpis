@@ -23,7 +23,7 @@
     "@elpis/http": "*",
     "@elpis/images": "*",
     "@elpis/mcp": "*",
-    "@elpis/navigateur": "*",
+    "@elpis/browser": "*",
     "@elpis/mcp-tools": "*",
     "@elpis/security": "*",
     "@elpis/skills": "*",

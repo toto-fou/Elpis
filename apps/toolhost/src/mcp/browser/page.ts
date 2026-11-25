@@ -15,8 +15,8 @@ import {
   mergeValue,
   recordInspection,
   screenshotResult,
-} from "@elpis/navigateur";
-import type { ClientNavigateur } from "@elpis/navigateur";
+} from "@elpis/browser";
+import type { ClientNavigateur } from "@elpis/browser";
 import { Heartbeat } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 

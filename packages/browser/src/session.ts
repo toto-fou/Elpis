@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/src/session.ts — sessions Playwright : propriétaire transmis au service navigateur, propriété des sessions (mémoire et fichiers compagnons), captures du fil. */
+/** packages/browser/src/session.ts — sessions Playwright : propriétaire transmis au service navigateur, propriété des sessions (mémoire et fichiers compagnons), captures du fil. */
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 

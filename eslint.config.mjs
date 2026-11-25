@@ -54,11 +54,11 @@ const PATTERNS_BACS = [
   {
     group: [
       "@elpis/sandbox/**",
-      "@elpis/navigateur/**",
+      "@elpis/browser/**",
       "@elpis/fichiers/**",
       "!@elpis/sandbox/shared",
       "!@elpis/sandbox/probe",
-      "!@elpis/navigateur/shared",
+      "!@elpis/browser/shared",
       "!@elpis/fichiers/shared",
       "**/packages/sandbox/**",
       "**/packages/navigateur/**",
@@ -362,7 +362,7 @@ export default defineConfig(
   { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
   {
     files: ["packages/*/src/**/*.ts"],
-    ignores: ["packages/sandbox/src/**", "packages/navigateur/src/**", "packages/fichiers/src/**"],
+    ignores: ["packages/sandbox/src/**", "packages/browser/src/**", "packages/fichiers/src/**"],
     rules: {
       "no-restricted-imports": [
         "error",

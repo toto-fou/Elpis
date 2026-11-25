@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/navigateur/src/url-session.ts — URL courante d'une session Playwright, demandée au service navigateur du bac (appel réseau, hors de l'entrée `./shared`). */
+/** packages/browser/src/url-session.ts — URL courante d'une session Playwright, demandée au service navigateur du bac (appel réseau, hors de l'entrée `./shared`). */
 import { estDict, pyJsonLoads, veritePy } from "@elpis/common";
 
 import { requeteService } from "./mode";

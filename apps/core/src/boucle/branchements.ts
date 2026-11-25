@@ -7,7 +7,7 @@ import {
   extractPwVisionCapture,
   pwVerbOf,
   trackPwSessionOwnership,
-} from "@elpis/navigateur/shared";
+} from "@elpis/browser/shared";
 
 import { desktopFramePath, extractDesktopFrame, registerDesktopFrameOwner } from "../bureau";
 import { getChatTodos } from "../chats/stockage";

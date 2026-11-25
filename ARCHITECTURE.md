@@ -96,16 +96,16 @@ A chat turn, from the request to the last event:
 - **Chat**: `turn/` (admission, preparation, execution, NDJSON pump,
   persistence, a turn's history), `loop/` (agent loop: tool
   dispatch, calls written in text, stream tags, result contract),
-  `chats/` (storage, prompts, templates).
+  `chat/` (storage, prompts, templates).
 - **LLM**: `llm/` (providers, per-request target, parameters, health,
   capabilities, `scheduler/`), `context/` (budget, pruning, assembly,
   compression).
 - **Tools**: `tools/` (catalog, categories, MCP, OpenAPI, built-in
-  tools), `relais/` (to the tool host), `memoire/`, `skills/`,
-  `graphiques/`, `images/`, `rag/`, `voix/`.
+  tools), `relay/` (to the tool host), `memory/`, `skills/`,
+  `charts/`, `images/`, `rag/`, `voice/`.
 - **Operations**: `admin/` and `administration/` (console), `ops/`
   (backups, database switchover, maintenance, restart), `observabilite/`,
-  `evenements/`, `routines/`, `executions/`, `notifications/`, `interface/`
+  `events/`, `routines/`, `executions/`, `notifications/`, `interface/`
   (pages, static files).
 - `packages/`: packages shared with the tool host (`contracts` for the stream
   events, `db` for the schema and engines, `http` for the Fastify

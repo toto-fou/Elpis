@@ -338,7 +338,7 @@ frames) on ONE port, behind the service token and a signed identity
 envelope (``X-Elpis-Identity``, ``packages/security/src/identite.ts``). Local mode:
 ``./elpis start`` launches it on loopback, the app serves its routers directly
 (no relay). Remote mode: ``mcp.json › sandboxHosts.<id>.url`` off loopback
-(or ``relay: true``) → the core relay (``apps/core/src/relais/``) relays these
+(or ``relay: true``) → the core relay (``apps/core/src/relay/``) relays these
 paths as they are to the host (HTTP + WebSocket), builds the envelope from the
 session (never from a browser header), pushes the skills mirror
 (``POST /api/sandbox/skills-mirror``), brings back screenshots/frames for vision and

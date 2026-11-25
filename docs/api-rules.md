@@ -30,7 +30,7 @@ that provider's sessions.
 **Cap on active conversations** — `app.max_recent_chats` (default `100`,
 admin field "Recent conversations", overridable with `APP_MAX_RECENT_CHATS`)
 limits the `archived=0` list **and** the number of search results. It is not
-only a display cap: `enforceRecentChatsCap` (`apps/core/src/chats/stockage.ts`)
+only a display cap: `enforceRecentChatsCap` (`apps/core/src/chat/stockage.ts`)
 **DELETES** conversations beyond it, oldest first, on every
 creation / (un)archive / end of turn. Lowering this setting therefore destroys
 conversations — archiving is the only way to take a chat out of the count

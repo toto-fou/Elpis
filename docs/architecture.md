@@ -460,14 +460,14 @@ by the [secrets vault](#secrets-vault); the old plain `webhook_secret` stays emp
 main is **a single process**: running turns, conversation presence locks,
 cancellations and the system event bus
 live in memory (`apps/core/src/turn/etat.ts`,
-`apps/core/src/evenements/`). Between processes (main, admin, tool host),
+`apps/core/src/events/`). Between processes (main, admin, tool host),
 shared state goes through one of these channels, never through a
 module variable:
 
 | Channel | Module | What it solves |
 |---|---|---|
 | **Database** | `packages/db` | Any state that must outlive the process (chats, routines, revoked sessions, subagent resume) |
-| **Internal main → admin channel** | `apps/core/src/evenements/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
+| **Internal main → admin channel** | `apps/core/src/events/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
 | **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
 | **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`tour/journal-run.ts`), shared JSONL journal (`evenements/journal-commun.ts`), tool category cache (`outils/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
 
@@ -1942,7 +1942,7 @@ table is rendered by the application. The `elpis:skins-perso` events (list reloa
 
 ## Long-term memory
 
-`apps/core/src/memoire/` — a
+`apps/core/src/memory/` — a
 `MarkdownStore` is a file view over a list
 of **entries** separated by `§` (alone on its line). Two stores:
 `MEMORY.md` (environment/projects) and `USER.md` (profile).
@@ -2109,7 +2109,7 @@ described in `deploy/voice/`.
 exactly the format whisper expects, so no transcoding server-side. Splitting the
 response into sentences also lives in the browser:
 it works on a stream that is still being generated. The server cleans up the
-markdown of each chunk (`apps/core/src/voix/texte.ts`) and filters whisper
+markdown of each chunk (`apps/core/src/voice/texte.ts`) and filters whisper
 hallucinations (`voix/filtre.ts`) — two runtime guarantees that hold
 for any caller.
 

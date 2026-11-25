@@ -194,7 +194,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
 
 - **`chart`** — one tool per chart type (`chart_<type>`, 30 including
   `chart_table`), served by main. The model supplies rows;
-  `apps/core/src/graphiques/moteur/` reads them
+  `apps/core/src/charts/moteur/` reads them
   tolerantly (case, synonyms, numbers as text), builds an Apache
   ECharts option as pure JSON and returns an `!id`; rendered by
   `frontend/src/features/chat/rendu/graphiques.ts` (ECharts, loaded at the first

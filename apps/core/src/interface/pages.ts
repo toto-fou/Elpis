@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { reprPy } from "@elpis/commun";
 import { buildIdDepuis, configView } from "@elpis/config";
 
+import { sourcesServies, statServi } from "./feuille-css";
 import { empreinteFichier } from "./statiques";
 
 /** Manifeste du build Vite (`npm run build -w @elpis/web`), relatif à `frontend/`. */
@@ -214,7 +215,7 @@ export class Pages {
   /** Version d'un fichier de `frontend/` : celle que `/static/` sert en cache immuable ; le BUILD_ID s'il manque. */
   empreinte(rel: string): string {
     try {
-      return empreinteFichier(statSync(join(this.frontend, rel)));
+      return empreinteFichier(statServi(this.frontend, rel));
     } catch {
       return this.buildId;
     }
@@ -235,7 +236,7 @@ export class Pages {
     const texte = contenu
       .replace(STATIQUE, (tout, a: string, chemin: string, rel: string, v: string | undefined, b: string) => {
         if (v === undefined && !rel.startsWith("vendor/")) return tout;
-        lus.push(join(this.frontend, rel));
+        lus.push(...sourcesServies(this.frontend, rel).map((f) => join(this.frontend, f)));
         return `${a}${chemin}?v=${echapperHtml(this.empreinte(rel))}${b}`;
       })
       .replace(HABILLAGE, () => `<script>${SCRIPT_HABILLAGE}</script>`);

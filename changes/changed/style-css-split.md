@@ -1,1 +1,2 @@
 - Front-end stylesheet `style.css` is split into area files (`tokens.css`, `rail.css`, `console.css`, …) loaded by `@import`, with the cascade order unchanged.
+- Front-end stylesheet is served as one fingerprinted, immutable file again: the core expands the `@import` parts of `style.css` in memory.

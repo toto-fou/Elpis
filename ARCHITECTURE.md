@@ -144,8 +144,8 @@ container (`/opt/elpis/agent`) and started on demand by the host
   admin, reglages, routines, studio, images, voix, mascotte, skills),
   `src/components/<domain>/` (SFCs), `src/utils/`, `src/modeles/`; network
   contracts validated by `@elpis/contracts` (Zod). Console: registry
-  `features/admin/registre.ts`, Ctrl+K index `features/admin/champs.gen.ts`
-  (**generated** by `frontend/champs-admin.mts`).
+  `features/admin/registre.ts`, Ctrl+K index = Vite virtual module `virtual:admin-fields`
+  (built from the pages by `frontend/champs-admin.mts`, nothing committed).
 - Roots `src/components/racine/{App,AppConsole}.vue` on `src/app/racine/`
   (shared state, session, module mounting, keyboard, notifications);
   `index.html` and `admin.html` are shells. The build embeds the Vue

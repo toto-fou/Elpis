@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** frontend/champs-admin.mts — index des champs de la console (Ctrl+K), généré depuis les gabarits `components/admin/Page*.vue`. */
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+/** frontend/champs-admin.mts — index des champs de la console (Ctrl+K), construit depuis les gabarits `components/admin/Page*.vue` et servi par le module virtuel `virtual:admin-fields`. */
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import type { Plugin } from "vite";
 
 export interface ChampAdmin {
   page: string;
@@ -31,7 +33,8 @@ interface Cadre {
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const SOURCES = join(ICI, "src", "components", "admin");
-const SORTIE = join(ICI, "src", "features", "admin", "champs.gen.ts");
+const MODULE = "virtual:admin-fields";
+const RESOLVED = "\0" + MODULE;
 
 const VIDES = new Set([
   "area",
@@ -70,6 +73,8 @@ function compacter(s: string): string {
 class Indexeur {
   pile: Cadre[] = [];
   champs: ChampAdmin[] = [];
+  /** `data-field` values that could not be indexed (no page or no label resolved). */
+  dropped: string[] = [];
   private rangeeLue: Rangee | null = null;
   private rangLu = -1;
   private morceaux: string[] = [];
@@ -116,6 +121,8 @@ class Indexeur {
           hint: (row?.hint || (a.get("title") ?? "")).trim(),
           control: sansSuffixeLibelle((a.get("aria-label") ?? "").trim(), label),
         });
+      } else {
+        this.dropped.push(`${df} (${page ? "no label" : "no page"})`);
       }
     }
     if (!VIDES.has(tag)) this.pile.push(cadre);
@@ -196,6 +203,9 @@ export function construire(dossier: string = SOURCES): ChampAdmin[] {
     const texte = readFileSync(join(dossier, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
     const ix = new Indexeur();
     ix.alimenter(texte);
+    if (ix.dropped.length > 0) {
+      throw new Error(`${f}: data-field not indexed in the console index: ${ix.dropped.join(", ")}`);
+    }
     for (const fd of ix.champs) {
       const cle = JSON.stringify([fd.page, fd.store, fd.path]);
       if (vus.has(cle)) continue;
@@ -211,50 +221,27 @@ export function construire(dossier: string = SOURCES): ChampAdmin[] {
   return champs;
 }
 
-function ligne(f: ChampAdmin): string {
-  const j = JSON.stringify;
-  return `    {"control": ${j(f.control)}, "hint": ${j(f.hint)}, "label": ${j(f.label)}, "page": ${j(f.page)}, "path": ${j(f.path)}, "store": ${j(f.store)}}`;
-}
-
-export function rendre(champs: ChampAdmin[]): string {
-  return (
-    // REUSE-IgnoreStart
-    "// SPDX-License-Identifier: MIT\n" +
-    // REUSE-IgnoreEnd
-    "/** frontend/src/features/admin/champs.gen.ts — GÉNÉRÉ par frontend/champs-admin.mts (node frontend/champs-admin.mts ; test : frontend/test/champs-admin.test.ts) : index des réglages de la recherche Ctrl+K, page, bloc:chemin et libellé. */\n" +
-    "\n" +
-    "export interface ChampAdmin {\n" +
-    "  control: string;\n" +
-    "  hint: string;\n" +
-    "  label: string;\n" +
-    "  page: string;\n" +
-    "  path: string;\n" +
-    "  store: string;\n" +
-    "}\n" +
-    "\n" +
-    "export const CHAMPS_ADMIN: readonly ChampAdmin[] = Object.freeze([\n" +
-    champs.map(ligne).join(",\n") +
-    "\n]);\n"
-  );
-}
-
-export function lireIndex(): string {
-  return readFileSync(SORTIE, "utf8");
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const sortie = rendre(construire());
-  if (process.argv.includes("--check")) {
-    if (lireIndex() !== sortie) {
-      process.stderr.write(
-        "frontend/src/features/admin/champs.gen.ts n'est plus à jour : node frontend/champs-admin.mts\n",
-      );
-      process.exit(1);
-    }
-  } else {
-    writeFileSync(SORTIE, sortie, "utf8");
-    process.stdout.write(
-      `écrit frontend/src/features/admin/champs.gen.ts : ${sortie.split("\n    {").length - 1} champs\n`,
-    );
-  }
+/** `virtual:admin-fields`: the Ctrl+K index, rebuilt from the pages on every build, dev server and test run. */
+export function adminFieldsPlugin(): Plugin {
+  return {
+    name: "elpis-admin-fields",
+    resolveId: (id) => (id === MODULE ? RESOLVED : null),
+    configureServer(server) {
+      // A page added or removed while the dev server runs changes the index: invalidate the module and reload.
+      const touched = (file: string): void => {
+        if (dirname(file) !== SOURCES || !/^Page.*\.vue$/.test(basename(file))) return;
+        const module = server.moduleGraph.getModuleById(RESOLVED);
+        if (module) server.moduleGraph.invalidateModule(module);
+        server.ws.send({ type: "full-reload" });
+      };
+      server.watcher.on("add", touched).on("unlink", touched);
+    },
+    load(id) {
+      if (id !== RESOLVED) return null;
+      for (const f of readdirSync(SOURCES).filter((n) => /^Page.*\.vue$/.test(n))) {
+        this.addWatchFile(join(SOURCES, f));
+      }
+      return `export const CHAMPS_ADMIN = Object.freeze(${JSON.stringify(construire())});\n`;
+    },
+  };
 }

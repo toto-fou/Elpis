@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 
 import { mouvementReduit } from "../../platform/mouvement";
 import { fuzzyMatch } from "../../utils/utils-purs";
-import { CHAMPS_ADMIN } from "./champs.gen";
+import { CHAMPS_ADMIN } from "virtual:admin-fields";
 import type { BaseAdmin } from "./etat";
 import type { SurfaceNavigation } from "./navigation";
 

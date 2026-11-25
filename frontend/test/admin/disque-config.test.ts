@@ -12,7 +12,7 @@ import { GestionnaireSession } from "../../src/features/auth/session";
 import { setupAdmin } from "../../src/features/admin/console";
 import { DISQUE_PAR_DEFAUT } from "../../src/features/admin/etat";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
-import { CHAMPS_ADMIN } from "../../src/features/admin/champs.gen";
+import { CHAMPS_ADMIN } from "virtual:admin-fields";
 import { ClientHttp } from "../../src/platform/http/client";
 import { json } from "../aides";
 

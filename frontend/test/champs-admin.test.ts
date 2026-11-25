@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** frontend/test/champs-admin.test.ts — l'index Ctrl+K de la console est à jour des gabarits et cohérent avec le registre. */
-import { readFileSync, readdirSync } from "node:fs";
+/** frontend/test/champs-admin.test.ts — l'index Ctrl+K de la console (module virtuel) vient des gabarits et reste cohérent avec le registre. */
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { construire, lireIndex, rendre } from "../champs-admin.mts";
+import { CHAMPS_ADMIN } from "virtual:admin-fields";
+
+import { construire } from "../champs-admin.mts";
 import { NAV_ADMIN } from "../src/features/admin/registre";
 
 const FRONTEND = join(import.meta.dirname, "..");
@@ -13,8 +16,39 @@ const FRONTEND = join(import.meta.dirname, "..");
 describe("index des champs de la console", () => {
   const champs = construire();
 
-  it("est à jour des gabarits", () => {
-    expect(lireIndex()).toBe(rendre(champs));
+  it("le module virtuel sert les champs construits depuis les gabarits", () => {
+    expect(CHAMPS_ADMIN).toEqual(champs);
+    expect(Object.isFrozen(CHAMPS_ADMIN)).toBe(true);
+  });
+
+  it("indexes every data-field of the pages (duplicates of a file aside), none dropped", () => {
+    const dir = join(FRONTEND, "src", "components", "admin");
+    let expected = 0;
+    for (const f of readdirSync(dir).filter((n) => /^Page.*\.vue$/.test(n))) {
+      const text = readFileSync(join(dir, f), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+      expected += new Set([...text.matchAll(/data-field="([^"]+:[^"]*)"/g)].map((m) => m[1])).size;
+    }
+    expect(expected).toBeGreaterThan(0);
+    expect(champs.length).toBe(expected);
+  });
+
+  it("throws, naming the file and the field, when a data-field has no resolvable page or label", () => {
+    const dir = mkdtempSync(join(tmpdir(), "elpis-fields-"));
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "PageX.vue"),
+        `<template><div v-if="adm.adminTab === 'x'"><div class="adm-row"><span class="adm-row__label">Name</span><input data-field="config:a.b" aria-label="Name"></div></div><input data-field="config:orphan.field" aria-label="Orphan"></template>`,
+      );
+      expect(() => construire(dir)).toThrow(/PageX\.vue.*config:orphan\.field.*no page/);
+      writeFileSync(
+        join(dir, "PageX.vue"),
+        `<template><div v-if="adm.adminTab === 'x'"><input data-field="config:nolabel.field"></div></template>`,
+      );
+      expect(() => construire(dir)).toThrow(/PageX\.vue.*config:nolabel\.field.*no label/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("vise une page du registre et un data-field réel", () => {
@@ -24,7 +58,6 @@ describe("index des champs de la console", () => {
       .filter((f) => /^Page.*\.vue$/.test(f))
       .map((f) => readFileSync(join(dossier, f), "utf8"))
       .join("");
-    expect(champs.length).toBeGreaterThan(80);
     for (const c of champs) {
       expect(pages.has(c.page), c.path).toBe(true);
       expect(gabarits).toContain(`data-field="${c.store}:${c.path}"`);

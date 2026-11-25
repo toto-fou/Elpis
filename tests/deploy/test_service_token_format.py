@@ -48,3 +48,15 @@ def test_configure_token_has_documented_format(conf, tmp_path):
 def test_droits_token_has_documented_format():
     text = _load("droits").GENRES["jeton"]().decode("ascii")
     assert TOKEN_FORMAT.fullmatch(text.strip()) and _accepted_by_readers(text)
+
+
+def test_old_token_kept_then_replaced_with_force(conf, tmp_path):
+    db = tmp_path / "user_db"
+    old = "A" * 43
+    for name in (".local_mcp_token", ".rag_service_token"):
+        (db / name).write_text(old + "\n", encoding="utf-8")
+    conf.step_secrets({}, False)
+    assert (db / ".local_mcp_token").read_text(encoding="utf-8").strip() == old
+    conf.step_secrets({}, True)
+    for name in (".local_mcp_token", ".rag_service_token"):
+        assert TOKEN_FORMAT.fullmatch((db / name).read_text(encoding="utf-8").strip())

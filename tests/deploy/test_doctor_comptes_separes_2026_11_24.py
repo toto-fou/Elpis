@@ -67,7 +67,9 @@ def test_navigateurs_de_l_hote_d_outils(depot, tmp_path):
     pw = tmp_path / "toolhost/ms-playwright"
     shell = pw / "chromium_headless_shell-1/chrome-headless-shell-linux64/chrome-headless-shell"
     shell.parent.mkdir(parents=True)
-    shell.write_text("", encoding="utf-8")
+    shell.write_text("#!/bin/sh\n", encoding="utf-8")
+    shell.chmod(0o755)
+    (pw / "chromium_headless_shell-1/INSTALLATION_COMPLETE").write_text("", encoding="utf-8")
     corps = (CHECK + 'mode_installe() { echo separes; }; conf_json() { echo 200; }\n'
              f'systemctl() {{ [ "$1 $2 $3" = "show -p Environment" ] && echo "A=1 PLAYWRIGHT_BROWSERS_PATH={pw}"; }}\n'
              'doctor_navigateur_bac')

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/test/protocole.test.ts — scénarios protocolaires enregistrés sur local_mcp_server.py (vecteurs) rejoués sur le service TS (le Python d'origine est retiré). */
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 
 import { validerPy } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
@@ -12,7 +12,7 @@ import { construireTable, VerificateurJetons } from "../src/jetons";
 import { ServeurOutils } from "../src/serveur";
 import type { Etape } from "./differentiel";
 import { demarrerTs, ecarts, rejouer } from "./differentiel";
-import { famillesTodoMemory, lireGolden, SIGNATURES_REELLES } from "./familles-test";
+import { CHEMINS_GOLDENS, famillesTodoMemory, lireGolden, SIGNATURES_REELLES } from "./familles-test";
 import { lireVecteurs } from "./vecteurs";
 
 const V = lireVecteurs<{
@@ -42,12 +42,18 @@ function serveurTs(): { serveur: ServeurOutils; verificateur: VerificateurJetons
 }
 
 /** Goldens d'outils publiés seulement sur réglage (desktop_screenshot et desktop_inspect : DESKTOP_EXPOSE_RAW_TOOLS). */
-const BRUTS = ["desktop-brut.json"];
+const BRUTS = ["desktop-raw"];
 
 describe("goldens tools/list des familles", () => {
   it("un golden par famille, outils nommés une fois, définitions publiées complètes", () => {
-    const fichiers = readdirSync(new URL("../goldens/", import.meta.url)).sort();
-    expect(fichiers).toEqual([...FAMILY_NAMES.map((f) => `${f}.json`), ...BRUTS].sort());
+    expect(Object.keys(CHEMINS_GOLDENS).sort()).toEqual([...FAMILY_NAMES, ...BRUTS].sort());
+    const racine = new URL("../../../", import.meta.url);
+    for (const chemin of Object.values(CHEMINS_GOLDENS))
+      expect(existsSync(new URL(chemin, racine)), chemin).toBe(true);
+    const presents = readdirSync(new URL("apps/", racine), { recursive: true, encoding: "utf8" })
+      .filter((f) => /^[^/]+\/src\/.*\.golden\.json$/u.test(f))
+      .map((f) => `apps/${f}`);
+    expect(presents.sort()).toEqual(Object.values(CHEMINS_GOLDENS).sort());
     const vus = new Set<string>();
     for (const f of FAMILY_NAMES) {
       const g = lireGolden(f);

@@ -13,9 +13,9 @@ import { configTest, hoteTest, SVC } from "./aides";
 
 const golden = (nom: string): Dict[] =>
   (
-    JSON.parse(
-      readFileSync(new URL(`../../../packages/outils-mcp/goldens/${nom}.json`, import.meta.url), "utf-8"),
-    ) as { outils: Dict[] }
+    JSON.parse(readFileSync(new URL(`../src/mcp/desktop/${nom}.golden.json`, import.meta.url), "utf-8")) as {
+      outils: Dict[];
+    }
   ).outils;
 
 const ouverts: (() => Promise<void> | void)[] = [];
@@ -51,7 +51,7 @@ describe("famille desktop servie par l'hôte", () => {
 
   it("DESKTOP_EXPOSE_RAW_TOOLS : desktop_screenshot et desktop_inspect en plus, comme le Python", async () => {
     const c = await desktop({ DESKTOP_EXPOSE_RAW_TOOLS: true });
-    expect((await c.listTools()).tools).toEqual([...golden("desktop"), ...golden("desktop-brut")]);
+    expect((await c.listTools()).tools).toEqual([...golden("desktop"), ...golden("desktop-raw")]);
   });
 
   it("DESKTOP_DISABLE_SHELL : desktop_shell ni listé ni appelable", async () => {

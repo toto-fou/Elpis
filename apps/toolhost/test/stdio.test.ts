@@ -110,7 +110,18 @@ function lancer(
 const nomsDuGolden = (famille: string): string[] =>
   (
     JSON.parse(
-      readFileSync(path.join(RACINE, "packages", "outils-mcp", "goldens", `${famille}.json`), "utf-8"),
+      readFileSync(
+        path.join(
+          RACINE,
+          "apps",
+          "toolhost",
+          "src",
+          "mcp",
+          famille.replace("_", "-"),
+          `${famille.replace("_", "-")}.golden.json`,
+        ),
+        "utf-8",
+      ),
     ) as { outils: { name: string }[] }
   ).outils.map((o) => o.name);
 

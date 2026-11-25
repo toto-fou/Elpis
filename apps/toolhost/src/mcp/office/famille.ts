@@ -8,7 +8,7 @@ import { racineDepot } from "@elpis/config";
 import { py } from "@elpis/http";
 import { err, getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenOffice from "@elpis/outils-mcp/goldens/office.json" with { type: "json" };
+import goldenOffice from "./office.golden.json" with { type: "json" };
 import { userIdFor } from "@elpis/securite";
 
 import type { Journal } from "../../journal";

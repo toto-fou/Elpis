@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/git-secrets.test.ts — recherche de secrets du diff indexé (harnais B-06) : familles de motifs, valeurs d'exemple écartées, binaires ignorés, aperçu masqué ; secrets factices assemblés à l'exécution. */
 import type { Golden } from "@elpis/outils-mcp";
-import goldenGit from "@elpis/outils-mcp/goldens/git.json" with { type: "json" };
+import goldenGit from "../src/mcp/git/git.golden.json" with { type: "json" };
 import { describe, expect, it } from "vitest";
 
 import { cheminDiff, masquer, secretsDuDiff } from "../src/mcp/git/secrets";

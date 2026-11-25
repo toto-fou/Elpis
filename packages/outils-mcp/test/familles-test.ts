@@ -10,8 +10,26 @@ import { outilDuGolden } from "../src/goldens";
 import type { Golden } from "../src/goldens";
 import type { DefinitionOutil } from "../src/serveur";
 
+/** Where each family's frozen tools/list now lives, next to the code that serves it (relative to the repository root). */
+export const CHEMINS_GOLDENS: Readonly<Record<string, string>> = {
+  todo: "apps/core/src/outils/todo/todo.golden.json",
+  memory: "apps/core/src/memoire/memory.golden.json",
+  skill: "apps/core/src/outils/mcp/skill.golden.json",
+  chart: "apps/core/src/outils/mcp/chart.golden.json",
+  fs: "apps/toolhost/src/mcp/fs/fs.golden.json",
+  git: "apps/toolhost/src/mcp/git/git.golden.json",
+  shell: "apps/toolhost/src/mcp/shell/shell.golden.json",
+  office: "apps/toolhost/src/mcp/office/office.golden.json",
+  browser: "apps/toolhost/src/mcp/browser/browser.golden.json",
+  skill_run: "apps/toolhost/src/mcp/skill-run/skill-run.golden.json",
+  desktop: "apps/toolhost/src/mcp/desktop/desktop.golden.json",
+  "desktop-raw": "apps/toolhost/src/mcp/desktop/desktop-raw.golden.json",
+};
+
 export function lireGolden(famille: string): Golden {
-  return JSON.parse(readFileSync(new URL(`../goldens/${famille}.json`, import.meta.url), "utf-8")) as Golden;
+  const chemin = CHEMINS_GOLDENS[famille];
+  if (chemin === undefined) throw new Error(`no golden for family: ${famille}`);
+  return JSON.parse(readFileSync(new URL(`../../../${chemin}`, import.meta.url), "utf-8")) as Golden;
 }
 
 const todoItem = avant(

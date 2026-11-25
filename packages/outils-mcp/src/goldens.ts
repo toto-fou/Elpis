@@ -14,7 +14,7 @@ export interface ParametrePython {
   readonly defaut?: unknown;
 }
 
-/** Fichier `packages/outils-mcp/goldens/<famille>.json`. */
+/** Content of a `<family>.golden.json` file, kept next to the code that serves the family. */
 export interface Golden {
   readonly source: string;
   readonly famille: string;

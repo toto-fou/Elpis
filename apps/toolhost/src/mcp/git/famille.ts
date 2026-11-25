@@ -7,7 +7,7 @@ import type { CompteRappel, SourceGit } from "@elpis/fichiers";
 import { py } from "@elpis/http";
 import { getUsername, outilDuGolden } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenGit from "@elpis/outils-mcp/goldens/git.json" with { type: "json" };
+import goldenGit from "./git.golden.json" with { type: "json" };
 import { lireSousAgent } from "@elpis/securite";
 
 import { brancherRappelProfil, Espace } from "../espace";

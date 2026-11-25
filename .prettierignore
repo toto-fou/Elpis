@@ -4,5 +4,6 @@
 **/*.gen.ts
 # Goldens : copiés à l'octet de tests/goldens (Python), jamais reformatés.
 **/goldens/
+**/*.golden.json
 # Textes envoyés au modèle : octets gardés tels quels.
 packages/config/context_config.json

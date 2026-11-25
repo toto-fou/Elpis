@@ -21,8 +21,8 @@ import type { SchemaPy } from "@elpis/http";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";
 import { err, getUsername, Heartbeat, outilDuGolden } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden, ParametrePython } from "@elpis/outils-mcp";
-import goldenBrut from "@elpis/outils-mcp/goldens/desktop-brut.json" with { type: "json" };
-import goldenDesktop from "@elpis/outils-mcp/goldens/desktop.json" with { type: "json" };
+import goldenBrut from "./desktop/desktop-raw.golden.json" with { type: "json" };
+import goldenDesktop from "./desktop/desktop.golden.json" with { type: "json" };
 
 import { avecFilCalcul } from "../fichiers/calcul-execution";
 import type { Journal } from "../journal";

@@ -18,7 +18,7 @@ import { FlottantPy, pyJsonLoads } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { ServeurOutils } from "@elpis/outils-mcp";
 import type { ContexteAppel, JetonAcces } from "@elpis/outils-mcp";
-import golden from "@elpis/outils-mcp/goldens/chart.json" with { type: "json" };
+import golden from "../../src/outils/mcp/chart.golden.json" with { type: "json" };
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { demarrerTs, rejouer } from "../../../../packages/outils-mcp/test/differentiel";

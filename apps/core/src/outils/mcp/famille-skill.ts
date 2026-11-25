@@ -2,7 +2,7 @@
 /** apps/core/src/outils/mcp/famille-skill.ts — famille `skill` servie en processus (llm_core/tools/skill_tools.py, register_library) : définitions figées par le golden, signatures pydantic, corps de skills/outils.ts. */
 import { getUsername, outilDuGolden, readMetaField, tokenIdentity } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenSkill from "@elpis/outils-mcp/goldens/skill.json" with { type: "json" };
+import goldenSkill from "./skill.golden.json" with { type: "json" };
 import { py } from "@elpis/http";
 import type { Dict } from "@elpis/commun";
 

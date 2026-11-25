@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/commun";
 import { py } from "@elpis/http";
 import { outilDuGolden } from "@elpis/outils-mcp";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
-import goldenFs from "@elpis/outils-mcp/goldens/fs.json" with { type: "json" };
+import goldenFs from "./fs.golden.json" with { type: "json" };
 
 import { gardeDisque, politiqueFs, sousGardeDisque } from "../disque";
 import type { GardeDisque } from "../disque";

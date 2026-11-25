@@ -10,7 +10,7 @@ TypeScript (`apps/toolhost/src/mcp/<family>/`, on the MCP server in
 by the host). The account-bound families
 (`chart`, `memory`, `skill`, `todo`) are served in-process by
 main. The published tool definitions (name, description, schema) are
-frozen in `packages/outils-mcp/goldens/<family>.json`, read at runtime.
+frozen in `<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`), read at runtime.
 Each tool carries its category (`meta.category`): the category → tools
 mapping travels **in the protocol** and the core reads it directly
 from `tools/list`.
@@ -116,7 +116,7 @@ element identifier) are never rendered as text in a prompt. Limit: call
 arguments that the model itself wrote and that come back in the history
 sent to the engine stay as it emitted them.
 **Catalog.** The published tool definitions (name, description, schema, annotations) are
-`packages/outils-mcp/goldens/<family>.json`, the single list of the ~55 tools. Not in that list,
+the `<family>.golden.json` files next to each family's code, the single list of the ~55 tools. Not in that list,
 because the core builds them **per turn**: `task` (subagents), `ask_user` (questionnaire above the
 input bar; refused to subagents), `routine_save` (routine created paused, `routine_tool_enabled`
 setting), `agent_save` (personal agent saved disabled), and `rag_search`, `rag_read`,
@@ -240,11 +240,11 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   `apps/toolhost/src/mcp/<family>/`, on the toolbox in
   `packages/outils-mcp/src/boite.ts` (`ok` / `err` envelopes, cuts,
   input tolerance); its published definition (name, description, schema,
-  annotations) is added to `packages/outils-mcp/goldens/<family>.json`. An
+  annotations) is added to the family's `<family>.golden.json`. An
   account-bound family is plugged into the core
   (`apps/core/src/outils/mcp/en-processus.ts`).
 - **Office family**: a tool of the `office/elpis_office/` engine (`TOOLS`), its
-  published definition in `packages/outils-mcp/goldens/office.json`; files
+  published definition in `apps/toolhost/src/mcp/office/office.golden.json`; files
   and conversions on the host side, `apps/toolhost/src/mcp/office/`.
 - Optional: a `system_prompts/FRAGMENT_<X>.md` for the capability
   instruction, wired into the system head assembly

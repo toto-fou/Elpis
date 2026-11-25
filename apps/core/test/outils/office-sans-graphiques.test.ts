@@ -3,14 +3,43 @@
 import { describe, expect, it } from "vitest";
 import type { Dict } from "@elpis/commun";
 
-import golden from "@elpis/outils-mcp/goldens/office.json" with { type: "json" };
-
 import { retirerGraphiquesOffice } from "../../src/outils/office-sans-graphiques";
 
-const OFFICE: Dict[] = (golden.outils as Dict[]).map((o) => ({
+/** What the core receives for the Office tools, reduced to the places that mention charts. */
+const fonction = (name: string, description: string, parameters: Dict = {}): Dict => ({
   type: "function",
-  function: { name: o["name"], description: o["description"], parameters: o["inputSchema"] },
-}));
+  function: { name, description, parameters },
+});
+const SLIDES: Dict = {
+  type: "object",
+  properties: {
+    slides: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          layout: { type: "string", enum: ["title", "table", "chart"] },
+          chart: { type: "string", description: "chart ref '!id'" },
+        },
+      },
+    },
+  },
+};
+const OFFICE: Dict[] = [
+  fonction(
+    "docx_create",
+    [
+      "Create a document. Callouts use > [!NOTE] Title.",
+      "  !a1b2c3d4e5f6 alone on a line: embeds a chart",
+      "  chart {title, chart: '!id'} block",
+      "Blocks may carry text, or a chart ref '!id'. (charts !id allowed)",
+    ].join("\n") + "\n",
+  ),
+  fonction("docx_edit", "Edit a document, or a chart_table ref '!id'."),
+  fonction("pptx_create", "Create a deck.", SLIDES),
+  fonction("pptx_edit", "Edit a deck.", SLIDES),
+  fonction("pptx_read", "Read a deck and its charts."),
+];
 const CHART: Dict = {
   type: "function",
   function: { name: "chart_bar", description: "Bar chart", parameters: {} },

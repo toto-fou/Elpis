@@ -1743,7 +1743,7 @@ The routes are the contracts in `packages/contracts/src/rest/*` (registry `regis
 area); the NDJSON events are `packages/contracts/src/stream-events.gen.ts`; the order of events of a
 turn is [apps/core/src/tour/README.md](../apps/core/src/tour/README.md). The behaviours a contract
 does not say are in [api-rules.md](api-rules.md). The tools the model calls are described by
-`packages/outils-mcp/goldens/<family>.json`; their contracts and safety rules are in
+`<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`); their contracts and safety rules are in
 [tools.md](tools.md) and [browser-tool.md](browser-tool.md). Git accounts and the voice engine are
 subsystems below ([Git accounts](#git-accounts), [Voice engine](#voice-engine)).
 

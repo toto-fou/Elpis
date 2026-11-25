@@ -37,7 +37,7 @@ import { poserEnv } from "../../skills/arbre";
 type Dict = Record<string, unknown>;
 
 const GOLDEN = JSON.parse(
-  readFileSync(new URL("../../../../../packages/outils-mcp/goldens/skill.json", import.meta.url), "utf-8"),
+  readFileSync(new URL("../../../src/outils/mcp/skill.golden.json", import.meta.url), "utf-8"),
 ) as Golden;
 const OUTILS_FS = "ept_" + "f".repeat(40);
 const J = { "content-type": "application/json", accept: "application/json, text/event-stream" };

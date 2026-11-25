@@ -11,7 +11,7 @@ import {
   PREFIXE_NPM,
   racineTravail,
 } from "@elpis/bac";
-import { HttpError, intPy, stripPy } from "@elpis/commun";
+import { ErreurPython, HttpError, intPy, isErrno, stripPy, warnThrottled } from "@elpis/commun";
 import { safeSandboxName } from "@elpis/config";
 import { usernameFor } from "@elpis/securite";
 import { writeSync } from "node:fs";
@@ -22,6 +22,7 @@ import type { IPty } from "node-pty";
 
 import type { Journal } from "../journal";
 import { bacDuCompteConnu } from "../mcp/espace";
+import { redactedCause } from "../redacted-cause";
 
 export const DEFAULT_SID = "default";
 export const MAX_SESSIONS_PER_USER = 4;
@@ -70,7 +71,8 @@ export const CONTAINER_A_RELANCER = {
 export function ptyMaxParCompte(env: NodeJS.ProcessEnv = process.env): number {
   try {
     return intPy(env["PTY_MAX_PER_USER"] ?? String(MAX_SESSIONS_PER_USER + 2));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
     return MAX_SESSIONS_PER_USER + 2;
   }
 }
@@ -278,7 +280,9 @@ export class Terminal {
     if (lignes > TAILLE_MAX || colonnes > TAILLE_MAX || this.sorti || maitreFerme(this.pty)) return;
     try {
       this.pty.resize(colonnes, lignes);
-    } catch {
+    } catch (e) {
+      // a PTY closing under us must not throw into the caller
+      warnThrottled("terminal: resizing the PTY", e);
       return;
     }
     this.signalerTaille();
@@ -294,8 +298,8 @@ export class Terminal {
     if (this.sorti || maitreFerme(this.pty)) return;
     try {
       process.kill(this.pid, "SIGWINCH");
-    } catch {
-      return;
+    } catch (e) {
+      if (!isErrno(e, "ESRCH")) warnThrottled("terminal: signalling the window size", e);
     }
   }
 
@@ -460,7 +464,8 @@ async function enMarche(conteneur: string): Promise<boolean> {
   try {
     const r = await appelDocker(["inspect", "--format", "{{.State.Running}}", conteneur], 5_000);
     return r.code === 0 && stripPy(decoderRemplace(r.sortie)).toLowerCase() === "true";
-  } catch {
+  } catch (e) {
+    warnThrottled("terminal: inspecting the container state", redactedCause(e));
     return false;
   }
 }
@@ -477,7 +482,8 @@ async function entreeSure(conteneur: string, durci: boolean): Promise<boolean | 
   try {
     const r = await appelDocker(["inspect", "--format", FORMAT_ENTREE, conteneur], 5_000);
     return r.code === 0 ? entreePermise(decoderRemplace(r.sortie), PTY_EXEC_USER, durci) : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("terminal: inspecting the container entry rules", redactedCause(e));
     return null;
   }
 }

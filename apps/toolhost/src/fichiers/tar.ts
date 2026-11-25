@@ -76,7 +76,8 @@ function nts(b: Buffer): string | null {
   const fin = b.indexOf(0);
   try {
     return UTF8.decode(b.subarray(0, fin < 0 ? b.length : fin));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return null;
   }
 }
@@ -86,7 +87,8 @@ function sommeValide(bloc: Buffer): boolean {
   let attendue: number;
   try {
     attendue = nti(bloc.subarray(148, 156));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurTar)) throw e;
     return false;
   }
   let nonSigne = 256;

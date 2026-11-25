@@ -241,7 +241,8 @@ export function remplacement(
   let texte: string;
   try {
     texte = UTF8_STRICT.decode(brut);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return null;
   }
   const [nouveau, n, echantillons] = remplacerDansTexte(texte, r);

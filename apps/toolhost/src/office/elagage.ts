@@ -3,11 +3,12 @@
 import { lstat, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { estErreurPython, intPy } from "@elpis/commun";
+import { estErreurPython, intPy, warnThrottled } from "@elpis/commun";
 import { inodesVerrouilles, JOUR_S, retirerVerrousLibres } from "@elpis/verrous";
 
 import { cacheRoot } from "./apercu";
 import { cfg, dossierVerrous } from "./conversion";
+import { redactedCause, warnUnlessAbsent, fallbackUnlessAbsent } from "../redacted-cause";
 
 const KEY_RE = /^[0-9a-f]{40}$/u;
 const NOM_VERROU = /^[a-z0-9][a-z0-9_.-]{0,80}$/u;
@@ -27,14 +28,17 @@ function limiteOffice(cle: keyof typeof LIMITES_OFFICE): number {
 async function listerNoms(dossier: string): Promise<string[]> {
   try {
     return await readdir(dossier);
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: listing a cache folder", e);
     return [];
   }
 }
 
 async function tailleDossier(dossier: string): Promise<number> {
   let total = 0;
-  for (const e of await readdir(dossier, { withFileTypes: true, recursive: true }).catch(() => [])) {
+  for (const e of await readdir(dossier, { withFileTypes: true, recursive: true }).catch(
+    fallbackUnlessAbsent("office: measuring a cache folder", []),
+  )) {
     if (e.isDirectory()) continue;
     try {
       total += (await lstat(path.join(e.parentPath, e.name))).size;
@@ -88,9 +92,13 @@ async function retirerDossierCle(
   cle: string,
   verrouilles: ReadonlySet<string>,
 ): Promise<boolean> {
-  const st = await stat(path.join(dossierVerrous(), `key-${cle}.lock`), { bigint: true }).catch(() => null);
+  const st = await stat(path.join(dossierVerrous(), `key-${cle}.lock`), { bigint: true }).catch(
+    fallbackUnlessAbsent("office: reading a conversion lock", null),
+  );
   if (st !== null && verrouilles.has(String(st.ino))) return false;
-  await rm(chemin, { recursive: true, force: true }).catch(() => undefined);
+  await rm(chemin, { recursive: true, force: true }).catch((e: unknown) =>
+    warnThrottled("office: removing a cache folder", redactedCause(e)),
+  );
   return true;
 }
 
@@ -107,7 +115,9 @@ async function elaguerCompte(
     if (!nom.startsWith(".tmp-")) continue;
     try {
       if (maintenant - (await stat(path.join(dossierCompte, nom))).mtimeMs / 1000 > 3600) {
-        await rm(path.join(dossierCompte, nom), { recursive: true, force: true }).catch(() => undefined);
+        await rm(path.join(dossierCompte, nom), { recursive: true, force: true }).catch((e: unknown) =>
+          warnThrottled("office: removing a temporary folder", redactedCause(e)),
+        );
         retires += 1;
       }
     } catch {
@@ -137,13 +147,16 @@ export async function elaguerCacheOffice(
   try {
     if (verrouilles === null) return { removed: 0, locks: 0 };
     racine = cacheRoot();
-  } catch {
+  } catch (e) {
+    warnThrottled("office: locating the cache root", redactedCause(e));
     return { removed: 0, locks: 0 };
   }
   const ttlS = limiteOffice("cache_ttl_days") * JOUR_S;
   const capCompte = limiteOffice("cache_user_mb") * 1024 * 1024;
   const comptes: string[] = [];
-  for (const e of await readdir(path.join(racine, "u"), { withFileTypes: true }).catch(() => []))
+  for (const e of await readdir(path.join(racine, "u"), { withFileTypes: true }).catch(
+    fallbackUnlessAbsent("office: listing the cache accounts", []),
+  ))
     if (e.isDirectory()) comptes.push(path.join(racine, "u", e.name));
   let removed = 0;
   for (const compte of comptes)

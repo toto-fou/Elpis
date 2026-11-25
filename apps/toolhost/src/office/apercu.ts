@@ -20,8 +20,8 @@ import path from "node:path";
 import { estErreurAgent } from "@elpis/bac";
 import {
   ErreurPython,
-  FlottantPy,
   floatPy,
+  FlottantPy,
   getPy,
   intPy,
   journalDe,
@@ -32,6 +32,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { config } from "@elpis/config";
@@ -60,6 +61,7 @@ import {
   tryLock,
 } from "./conversion";
 import { compileFormats, countRows, dimension, iterRows, numberFormats, sharedStrings, sheets } from "./xlsx";
+import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("office");
 
@@ -659,9 +661,9 @@ export function wantSheet(userDir: string, cle: string, feuille: number): void {
         if (!m || !veritePy(getPy(m, "grid")) || sheetIsBuilt(m, feuille)) return;
         if (feuille >= 0 && feuille < feuillesDe(m).length) scheduleSheetBuild(userDir, cle, feuille);
       })
-      .catch(() => undefined);
-  } catch {
-    // swallow("office.want_sheet")
+      .catch((e: unknown) => warnThrottled("office: scheduling a sheet build", redactedCause(e)));
+  } catch (e) {
+    warnThrottled("office: preparing a sheet build", redactedCause(e));
   }
 }
 
@@ -680,7 +682,8 @@ const dormir = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, m
 function estFichier(p: string): boolean {
   try {
     return statSync(p).isFile();
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: checking a preview file", e);
     return false;
   }
 }
@@ -762,7 +765,9 @@ export async function readManifest(d: string): Promise<Dict | null> {
       await fh.close();
     }
     data = pyJsonLoadsOctets(brut);
-  } catch {
+  } catch (e) {
+    // an absent manifest is normal; a corrupt one is rebuilt and traced
+    warnUnlessAbsent("office: reading a preview manifest", e);
     return null;
   }
   if (data === null || typeof data !== "object" || Array.isArray(data) || data instanceof FlottantPy)
@@ -787,8 +792,8 @@ function toucher(d: string): void {
       const t = Date.now() / 1000;
       utimesSync(p, t, t);
     }
-  } catch {
-    // estampille non mise à jour
+  } catch (e) {
+    warnUnlessAbsent("office: touching a preview manifest", e);
   }
 }
 
@@ -961,8 +966,8 @@ function publish(job: string, d: string, manifeste: Dict, artefacts: readonly st
     const dst = path.join(d, nom);
     try {
       if (lstatSync(dst).isDirectory()) rmSync(dst, { recursive: true, force: true });
-    } catch {
-      // destination absente
+    } catch (e) {
+      warnUnlessAbsent("office: replacing a preview artefact", e);
     }
     renameSync(path.join(job, nom), dst);
   }
@@ -1292,7 +1297,7 @@ async function buildFullPdf(
     const rev = intPy(r) + 1;
     m["pages"] = { count: nombre, truncated: nombre >= plafond, partial: false, rev };
     publish(job, d, m, [PDF_NAME]);
-    await unlink(source).catch(() => undefined);
+    await unlink(source).catch((e: unknown) => warnUnlessAbsent("office: removing the converted source", e));
     await maybePruneUser(userDir);
   } finally {
     if (job !== null) rmSync(job, { recursive: true, force: true });
@@ -1329,7 +1334,8 @@ function tailleDossier(d: string): number {
   let entrees;
   try {
     entrees = readdirSync(d, { withFileTypes: true });
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: measuring a preview folder", e);
     return 0;
   }
   for (const e of entrees) {
@@ -1338,8 +1344,8 @@ function tailleDossier(d: string): number {
     else
       try {
         total += lstatSync(p).size;
-      } catch {
-        // disparu
+      } catch (e) {
+        warnUnlessAbsent("office: measuring a preview file", e);
       }
   }
   return total;
@@ -1348,7 +1354,8 @@ function tailleDossier(d: string): number {
 function enfants(d: string): string[] {
   try {
     return readdirSync(d);
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: listing a preview folder", e);
     return [];
   }
 }
@@ -1368,8 +1375,8 @@ export async function pruneUser(
         rmSync(path.join(dossier, nom), { recursive: true, force: true });
         retires++;
       }
-    } catch {
-      // disparu
+    } catch (e) {
+      warnUnlessAbsent("office: removing a temporary preview folder", e);
     }
   }
   const entrees: [number, number, string, string][] = [];

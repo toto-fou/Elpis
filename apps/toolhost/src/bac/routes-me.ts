@@ -22,6 +22,7 @@ import {
   decoderUtf8,
   estDict,
   HttpError,
+  journalDe,
   nomTypePy,
   prefixePy,
   pyJsonLoadsOctets,
@@ -98,7 +99,12 @@ async function statsEnCache(uid: number, sb: UserSandbox): Promise<unknown> {
 async function avecDelai<T>(ms: number, f: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const signal = AbortSignal.timeout(ms);
   const appel = f(signal);
-  appel.catch(() => undefined);
+  // a failure before the deadline reaches the caller through the race; a late one only needs a trace
+  appel.catch((e: unknown) =>
+    journalDe("sandbox").debug(
+      `sandbox: late failure after the deadline (${e instanceof Error ? e.name : "error"})`,
+    ),
+  );
   return Promise.race([
     appel,
     new Promise<never>((_ok, ko) => {

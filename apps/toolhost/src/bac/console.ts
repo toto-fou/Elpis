@@ -39,6 +39,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
+import { warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("sandbox");
 const INDICE_DEMON =
@@ -195,8 +196,8 @@ function derniereActivite(travail: string): number {
         }
       }
     }
-  } catch {
-    // dossier .bg absent ou illisible
+  } catch (e) {
+    warnUnlessAbsent("sandbox: reading the background jobs folder", e);
   }
   return dernier;
 }

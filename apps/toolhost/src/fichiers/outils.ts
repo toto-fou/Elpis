@@ -8,6 +8,7 @@ import { which } from "@elpis/bac";
 import {
   getPy,
   HttpError,
+  isErrno,
   nomTypePy,
   pyJsonLoads,
   pyJsonLoadsOctets,
@@ -23,6 +24,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import { reponseJson } from "./commun";
 import { nomDe } from "./lecture";
+import { warnUnlessAbsent } from "../redacted-cause";
 
 const FORMAT_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -35,7 +37,8 @@ export function trouverRuff(): string | null {
     if (!statSync(candidat).isFile()) return null;
     accessSync(candidat, constants.X_OK);
     return candidat;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "EACCES")) warnUnlessAbsent("files: locating ruff", e);
     return null;
   }
 }

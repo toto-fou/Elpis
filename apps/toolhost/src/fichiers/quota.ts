@@ -3,10 +3,11 @@
 import { statfsSync } from "node:fs";
 
 import { sandboxUsageBytes, seuilsDisque } from "@elpis/bac";
-import { getPy, HttpError, intPy } from "@elpis/commun";
+import { getPy, HttpError, intPy, warnThrottled } from "@elpis/commun";
 import { configView, sandboxImportMaxPct } from "@elpis/config";
 
 import type { RappelFichiers } from "./commun";
+import { redactedCause } from "../redacted-cause";
 
 const MIO = 1024 * 1024;
 const verrous = new Map<number, Promise<void>>();
@@ -45,7 +46,8 @@ export async function quotaOctetsImport(rappel: RappelFichiers, uid: number): Pr
   try {
     const mb = await quotaMb(rappel, uid);
     return (mb > 0 ? mb : 5120) * MIO;
-  } catch {
+  } catch (e) {
+    warnThrottled("files: reading the account quota", e);
     return 5120 * MIO;
   }
 }
@@ -55,7 +57,8 @@ export function espaceLibre(racine: string): number {
   try {
     const st = statfsSync(racine);
     return st.bavail * st.bsize;
-  } catch {
+  } catch (e) {
+    warnThrottled("files: measuring free space", redactedCause(e));
     return 0;
   }
 }
@@ -65,7 +68,8 @@ export function remplissageVolume(racine: string): number | null {
   try {
     const st = statfsSync(racine);
     return st.blocks > 0 ? ((st.blocks - st.bavail) * 100) / st.blocks : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("files: measuring volume usage", redactedCause(e));
     return null;
   }
 }
@@ -78,7 +82,10 @@ export async function bornee<T>(p: Promise<T | null>, ms: number): Promise<T | n
   let minuterie: NodeJS.Timeout | undefined;
   try {
     return await Promise.race([
-      p.catch(() => null),
+      p.catch((e: unknown) => {
+        warnThrottled("files: bounded measurement failed", e);
+        return null;
+      }),
       new Promise<null>((fin) => {
         minuterie = setTimeout(() => fin(null), ms);
       }),

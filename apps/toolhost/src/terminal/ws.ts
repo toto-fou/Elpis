@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/ws.ts — WebSocket ↔ PTY (`_terminal_ws_loop`) : trame d'accueil, sortie en binaire avec contre-pression, frappe limitée, redimensionnement, ping, quota, inactivité, 4001 du relais. */
-import { estDict, getPy, intPy, nomTypePy, pyJsonDumps, pyJsonLoads, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  estDict,
+  getPy,
+  intPy,
+  nomTypePy,
+  pyJsonDumps,
+  pyJsonLoads,
+  veritePy,
+  warnThrottled,
+} from "@elpis/commun";
 import type { Base } from "@elpis/db";
 import WebSocket from "ws";
 import type { RawData } from "ws";
@@ -8,6 +18,8 @@ import type { RawData } from "ws";
 import type { Journal } from "../journal";
 import type { Consommateur, Terminal, Terminaux } from "./pty";
 import { quotaOctets, usageBac } from "./quota";
+import { redactedCause } from "../redacted-cause";
+import { isJsonParseError } from "../json-error";
 
 export const WS_INPUT_RATE_CAPACITY = 200;
 export const WS_INPUT_RATE_REFILL = 100.0;
@@ -160,7 +172,8 @@ export async function boucleWs(
     let utilise: number;
     try {
       utilise = await usageBac(term.uid, term.racine, quota);
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: quota probe", redactedCause(e));
       return;
     } finally {
       sondeEnCours = false;
@@ -202,7 +215,9 @@ export async function boucleWs(
     let obj: unknown;
     try {
       obj = pyJsonLoads(texte);
-    } catch {
+    } catch (e) {
+      // a malformed control frame from the client is ignored
+      if (!isJsonParseError(e)) warnThrottled("terminal: reading a control frame", e);
       return;
     }
     if (!estDict(obj)) {
@@ -217,7 +232,9 @@ export async function boucleWs(
         const lignes = Math.max(1, intPy(getPy(obj, "rows", 24)));
         const colonnes = Math.max(1, intPy(getPy(obj, "cols", 80)));
         term.redimensionner(lignes, colonnes);
-      } catch {
+      } catch (e) {
+        // a non-numeric size is ignored like the Python `int()` failure
+        if (!(e instanceof ErreurPython)) warnThrottled("terminal: resize request", e);
         return;
       }
     } else if (op === "ping") {

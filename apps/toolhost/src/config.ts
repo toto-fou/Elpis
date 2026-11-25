@@ -19,6 +19,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { config, pyJoin, pyPath, realpathPy } from "@elpis/config";
@@ -30,6 +31,7 @@ import {
   parseFamilies,
   SANDBOX_FAMILIES,
 } from "@elpis/mcp";
+import { redactedCause, warnUnlessAbsent } from "./redacted-cause";
 
 export const NOM_FICHIER = "toolhost.json";
 export const CHEMIN_SCHEMA = path.join("docs", "schemas", "toolhost.schema.json");
@@ -137,7 +139,8 @@ export function lireFichierJeton(p: string): string {
   try {
     const lignes = splitlinesPy(lireTextePy(p));
     return stripPy(lignes[0] ?? "");
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("config: reading a token file", e);
     return "";
   }
 }
@@ -175,7 +178,8 @@ function transportsReseau(env: NodeJS.ProcessEnv, bind: Dict): unknown[] | null 
     const serve = lire(chargerManifeste().host(), "serve");
     const t = estDict(serve) ? lire(serve, "transports") : undefined;
     return Array.isArray(t) ? t : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("config: reading the manifest transports", redactedCause(e));
     return null;
   }
 }
@@ -208,7 +212,8 @@ function familles(env: NodeJS.ProcessEnv, raw: Dict, warnings: string[]): string
   try {
     const servies = chargerManifeste().toolhostFamilies();
     if (servies.length > 0) return servies;
-  } catch {
+  } catch (e) {
+    warnThrottled("config: reading the manifest families", redactedCause(e));
     return [...FAMILY_NAMES];
   }
   return FAMILY_NAMES.filter((f) => (SANDBOX_FAMILIES as readonly string[]).includes(f));
@@ -260,7 +265,8 @@ export function erreursDuSchema(raw: Dict): string[] {
   let schema: unknown;
   try {
     schema = JSON.parse(readFileSync(path.join(racine(), CHEMIN_SCHEMA), "utf-8"));
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("config: reading the toolhost schema", e);
     return [`schéma : ${CHEMIN_SCHEMA} illisible sous ${racine()} : configuration non vérifiée`];
   }
   const valider = compilerSchema(schema);

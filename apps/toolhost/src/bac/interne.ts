@@ -12,7 +12,7 @@ import {
   which,
   WORK_SUBDIR,
 } from "@elpis/bac";
-import { estDict, HttpError, pyJsonLoadsOctets } from "@elpis/commun";
+import { estDict, HttpError, pyJsonLoadsOctets, warnThrottled } from "@elpis/commun";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/navigateur";
 import { auditEvent, usernameFor } from "@elpis/securite";
@@ -149,7 +149,8 @@ function corpsObjet(requete: FastifyRequest): Record<string, unknown> {
   const corps = ((): unknown => {
     try {
       return JSON.parse(Buffer.from(requete.corpsBrut ?? "{}").toString("utf8") || "{}");
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       return null;
     }
   })();
@@ -175,7 +176,10 @@ async function fermerEnfantsOrphelins(requete: FastifyRequest, reponse: FastifyR
         r.statut === 200 ? (JSON.parse(r.corps.toString("utf8")) as { cleaned?: unknown } | null) : null;
       return typeof d?.cleaned === "number" ? d.cleaned : 0;
     })
-    .catch(() => 0);
+    .catch((e: unknown) => {
+      warnThrottled("sandbox: browser children cleanup", e);
+      return 0;
+    });
   return reponseJson(reponse, { cleaned });
 }
 
@@ -184,7 +188,10 @@ async function urlDeSession(requete: FastifyRequest, reponse: FastifyReply): Pro
   const id = corpsObjet(requete)["session_id"];
   if (typeof id !== "string" || id === "") throw new HttpError(400, "session_id invalide");
   const username = await usernameFor(uidDe(requete));
-  const url = await urlCouranteDeSession(serviceLu(username), username, id).catch(() => null);
+  const url = await urlCouranteDeSession(serviceLu(username), username, id).catch((e: unknown) => {
+    warnThrottled("sandbox: reading the browser session URL", e);
+    return null;
+  });
   return reponseJson(reponse, { url });
 }
 

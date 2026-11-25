@@ -18,7 +18,6 @@ export const schemaSkinConsole = schemaSkin.extend({
 export type SkinConsole = z.infer<typeof schemaSkinConsole>;
 
 export const schemaReponseSkinsConsole = z.object({ skins: z.array(schemaSkinConsole), default: z.string() });
-export type ReponseSkinsConsole = z.infer<typeof schemaReponseSkinsConsole>;
 /** Réponse d'une écriture : la liste complète est rendue avec le skin touché. */
 export const schemaReponseSkinEcrit = schemaReponseSkinsConsole.extend({
   ok: z.literal(true),

@@ -112,5 +112,4 @@ export const schemaResultatEssaiBlanc = z.object({
 export type ResultatEssaiBlanc = z.infer<typeof schemaResultatEssaiBlanc>;
 
 export const schemaReponseDernierEssai = z.object({ result: schemaResultatEssaiBlanc.nullable() });
-export type ReponseDernierEssai = z.infer<typeof schemaReponseDernierEssai>;
 export const schemaCorpsLancementEssai = z.object({}).strict().optional();

@@ -2,7 +2,7 @@
 /** packages/contracts/src/rest/admin-sauvegarde.ts — console : restauration, sauvegarde distante (configuration, clé, mot de passe, test, envoi) ; le téléchargement de l'archive n'est pas du JSON. */
 import { z } from "zod";
 
-import { dictionnaire, entier, horodatage } from "./commun";
+import { entier, horodatage } from "./commun";
 
 export const schemaPorteeSauvegarde = z.string();
 
@@ -67,4 +67,3 @@ export const schemaReponseRestauration = z.object({
   /** Base remplacée : toutes les sessions sont coupées, l'administrateur se reconnecte. */
   sessions_closed: z.boolean(),
 });
-export const schemaDonneesRestauration = dictionnaire;

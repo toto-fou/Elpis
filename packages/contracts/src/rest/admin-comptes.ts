@@ -88,8 +88,6 @@ export const schemaReponseComptesConsole = z.object({
   network_profiles: z.array(schemaProfilReseau),
   desktop_targets: z.array(schemaMachineBureau),
 });
-export type ReponseComptesConsole = z.infer<typeof schemaReponseComptesConsole>;
-
 export const schemaCorpsMachinesCompte = z.object({ targets: z.array(z.string()) });
 export const schemaReponseMachinesCompte = z.object({
   ok: z.literal(true),

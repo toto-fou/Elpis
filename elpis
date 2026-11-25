@@ -1957,9 +1957,28 @@ print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mod
     return 0
 }
 
+# Révision du headless shell de Chromium que les modules installés de Playwright attendent (browsers.json) ; rien si elle n'est pas lisible.
+revision_shell_attendue() {
+    python3 -I -c 'import json, sys
+try: print(next(b["revision"] for b in json.load(open(sys.argv[1]))["browsers"] if b["name"] == "chromium-headless-shell"))
+except Exception: pass' "$ROOT/browser-service/node_modules/playwright-core/browsers.json" 2>/dev/null
+}
+
+# Vrai si les modules installés du service navigateur (node_modules/.package-lock.json) diffèrent de browser-service/package-lock.json (version d'un paquet ou paquet manquant).
+modules_navigateur_perimes() {
+    local bs="$ROOT/browser-service"
+    [ -f "$bs/package-lock.json" ] || return 1
+    [ -f "$bs/node_modules/.package-lock.json" ] || return 0
+    python3 -I -c 'import json, sys
+def pk(p): return json.load(open(p)).get("packages", {})
+voulu, pose = pk(sys.argv[1]), pk(sys.argv[2])
+sys.exit(0 if any(k.startswith("node_modules/") and (k not in pose or pose[k].get("version") != v.get("version")) and not v.get("optional")
+                  for k, v in voulu.items()) else 1)' "$bs/package-lock.json" "$bs/node_modules/.package-lock.json" 2>/dev/null
+}
+
 # Navigateur, dans la sandbox de chaque compte seulement : autorité du relais (clé 0600), dossiers montés lisibles par l'UID du bac, headless shell (celui que lit l'hôte d'outils, sous sudo celui du propriétaire du dépôt : jamais le cache de root), services des comptes en marche et leur relais ; appelée par cmd_doctor (compteur bad).
 doctor_navigateur_bac() {
-    local ca cpu pw nm sb s d j jt n=0 voit=1 vus=()
+    local ca cpu pw nm sb s d j jt n=0 voit=1 rev vus=()
     # Navigateur non installé : déjà signalé par le contrôle « service navigateur ».
     [ -d "$ROOT/browser-service/node_modules" ] || return 0
     ca="${ELPIS_BROWSER_CA_DIR:-$ROOT/user_db/browser-relay-ca}"
@@ -1979,7 +1998,10 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"
     pw="${pw:-$HOME/.cache/ms-playwright}"
     [ ! -e "${pw%/*}" ] || [ -x "${pw%/*}" ] || voit=0
     if [ "$voit" = 1 ]; then
-        check "navigateur dans le bac : headless shell de Chromium ($pw)" "./install.sh" compgen -G "$pw/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell"
+        rev="$(revision_shell_attendue)"
+        check "navigateur dans le bac : headless shell de Chromium ${rev:+révision $rev }($pw)" \
+            "cd browser-service && ./node_modules/.bin/playwright install --only-shell chromium ; en comptes séparés, puis sudo ./elpis service install" \
+            compgen -G "$pw/chromium_headless_shell-${rev:-*}/chrome-headless-shell-linux64/chrome-headless-shell"
     else
         info "navigateur dans le bac : navigateurs de l'hôte d'outils ($pw) non vérifiables par ce compte (doctor avec sudo)"
     fi
@@ -3001,6 +3023,12 @@ cmd_upgrade() {
     ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" web \
         || die "Construction du frontend échouée : relancez ./elpis upgrade --no-backup une fois corrigé."
     if [ -d "$ROOT/browser-service/node_modules" ]; then
+        if modules_navigateur_perimes; then
+            info "Modules du service navigateur modifiés : npm ci et headless shell de Chromium correspondant…"
+            ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur-modules \
+                || die "Modules du service navigateur ou Chromium non installés (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
+            [ "$(mode_installe)" != separes ] || warn "Navigateurs de Playwright mis à jour : sudo ./elpis service install les copie vers l'hôte d'outils (sans cela, le navigateur des sandboxes ne démarre pas)."
+        fi
         ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur \
             || die "Construction du service navigateur échouée : l'ancien bundle reste en place ; relancez ./elpis upgrade --no-backup une fois corrigé."
     fi

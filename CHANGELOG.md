@@ -6,6 +6,10 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+### Fixed
+
+- **Browser: upgraded installs keep Playwright and its Chromium headless shell in step.** `./elpis upgrade` reinstalls the browser modules and the matching headless shell when `browser-service/package-lock.json` changed, and `./elpis doctor` checks the exact headless shell revision the installed Playwright expects.
+
 ## 0.2.0 — 2026-11-25
 
 ### Added

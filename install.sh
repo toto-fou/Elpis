@@ -1299,21 +1299,11 @@ install_browser() {
         ( cd "$bs" && as_app env PATH="$chemin" ./install_offline.sh ) || note_warn "Installation hors-ligne du navigateur incomplète."
         return 0
     fi
-    local npm_tmp rc=0
-    npm_tmp="$(as_app mktemp -d "$ROOT/.node-npm.XXXXXX")" || { note_warn "Dossier temporaire impossible : navigateur non installé."; return 0; }
-    info "Service navigateur : npm ci…"
-    if ! as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" npm "$npm_tmp" \
-            || ! ( cd "$bs" && as_app env PATH="$ROOT/node/bin:$npm_tmp/bin:$PATH" npm ci --no-audit --no-fund ); then
-        note_warn "npm ci a échoué (réseau ?) : navigateur indisponible."
-        rm -rf "$npm_tmp"
-        return 0
-    fi
-    rm -rf "$npm_tmp"
+    as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-modules \
+        || { note_warn "Modules ou Chromium du service navigateur non installés (réseau ?) : navigateur indisponible."; return 0; }
     as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur \
         || { note_warn "Bundle du service navigateur non construit : navigateur indisponible."; return 0; }
-    info "Headless shell de Chromium et ffmpeg (Playwright)…"
-    ( cd "$bs" && as_app env PATH="$chemin" ./node_modules/.bin/playwright install --only-shell chromium ) || rc=$?
-    if [ "$rc" -eq 0 ]; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (réseau ?)."; fi
+    ok "Service navigateur prêt."
 }
 
 install_qdrant() {

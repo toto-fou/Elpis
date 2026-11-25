@@ -47,13 +47,20 @@ const MESSAGE_BACS =
 const CHEMINS_BACS = [
   ...["bac", "navigateur", "fichiers"].map((name) => ({ name: `@elpis/${name}`, message: MESSAGE_BACS })),
 ];
+/** Dynamic `import()` is not covered by `no-restricted-imports`: same boundary as a selector. */
+const IMPORT_DYNAMIQUE_BACS = {
+  selector: "ImportExpression[source.value=/^@elpis\\/(bac|navigateur|fichiers)(?!\\/shared$)/]",
+  message: MESSAGE_BACS,
+};
 const PATTERNS_BACS = [
   {
     group: [
-      "@elpis/bac/*",
-      "@elpis/navigateur/*",
-      "@elpis/fichiers/*",
-      "!@elpis/*/shared",
+      "@elpis/bac/**",
+      "@elpis/navigateur/**",
+      "@elpis/fichiers/**",
+      "!@elpis/bac/shared",
+      "!@elpis/navigateur/shared",
+      "!@elpis/fichiers/shared",
       "**/packages/bac/**",
       "**/packages/navigateur/**",
       "**/packages/fichiers/**",
@@ -318,7 +325,10 @@ export default defineConfig(
     ignores: [COMPTEUR, PROFILS, RATIO, ...TESTS],
     rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons] },
   },
-  { files: [COMPTEUR, PROFILS], rules: { "no-restricted-syntax": ["error", ...ratioJetons] } },
+  {
+    files: [COMPTEUR, PROFILS],
+    rules: { "no-restricted-syntax": ["error", ...ratioJetons, IMPORT_DYNAMIQUE_BACS] },
+  },
   {
     files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
     plugins: { elpis: PLUGIN_ELPIS },
@@ -329,6 +339,11 @@ export default defineConfig(
     rules: { "no-restricted-imports": ["error", { patterns: CHEMINS_PRODUCTION }] },
   },
   { files: [RATIO], rules: { "no-restricted-syntax": ["error", ...requeteJetons] } },
+  {
+    files: ["apps/core/src/**/*.ts"],
+    ignores: [COMPTEUR, PROFILS],
+    rules: { "no-restricted-syntax": ["error", ...requeteJetons, ...ratioJetons, IMPORT_DYNAMIQUE_BACS] },
+  },
   {
     files: ["apps/core/src/**/*.ts"],
     rules: {

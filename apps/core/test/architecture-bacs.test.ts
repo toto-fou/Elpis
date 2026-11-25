@@ -10,10 +10,10 @@ const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..
 const SOURCES = path.join(RACINE, "apps/core/src");
 const DYNAMIQUE =
   /\b(?:import|require)\(\s*["'`]@elpis\/(?:bac|navigateur|fichiers)(?:\/[^"'`]*)?["'`]\s*\)/gu;
-/** Seul import dynamique permis : la sonde bubblewrap de `./elpis bwrap`, rien d'autre de ce paquet. */
+/** Only dynamic import allowed: the `./shared` entry, used by the bubblewrap probe of `./elpis bwrap`. */
 const SONDE = {
   fichier: "apps/core/src/exploitation.ts",
-  texte: 'const { probe } = await import("@elpis/bac/bwrap");',
+  texte: 'const { probe } = await import("@elpis/bac/shared");',
 };
 
 const fichiers = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
@@ -22,10 +22,10 @@ const fichiers = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
 const texte = (f: string): string => readFileSync(path.join(RACINE, f), "utf8");
 
 describe("Docker et bacs réservés à l'hôte d'outils", () => {
-  it("le cœur n'importe dynamiquement des paquets des bacs que la sonde bubblewrap", () => {
+  it("le cœur n'importe dynamiquement des paquets des bacs que leur entrée ./shared (sonde bubblewrap)", () => {
     expect(fichiers.length).toBeGreaterThan(100);
     const vus = fichiers.flatMap((f) => [...texte(f).matchAll(DYNAMIQUE)].map((m) => `${f} : ${m[0]}`));
-    expect(vus).toEqual([`${SONDE.fichier} : import("@elpis/bac/bwrap")`]);
+    expect(vus).toEqual([`${SONDE.fichier} : import("@elpis/bac/shared")`]);
     expect(texte(SONDE.fichier)).toContain(SONDE.texte);
   });
 

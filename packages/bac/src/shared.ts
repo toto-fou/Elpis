@@ -36,4 +36,5 @@ export {
   tailleBac,
   verifierMontages,
 } from "./index";
+export { probe } from "./bwrap";
 export type { ProfilReseau } from "./index";

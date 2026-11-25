@@ -1427,7 +1427,9 @@ export class AgentClient implements AgentBac {
       });
       jeterCorps(r.body);
     } catch (e) {
-      warnNameOnly("[files] agent shutdown request failed", e);
+      journalDe("files").debug(
+        `[files] agent shutdown request failed: ${e instanceof Error ? e.name : "error"}`,
+      );
     } finally {
       await cx.fermer();
     }

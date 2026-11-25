@@ -697,11 +697,13 @@ export async function serveurRelais(dossier: string): Promise<string> {
       return srv;
     })();
     demarrages.set(dossier, demarrage);
-    void bestEffort(
-      "[git-relay] start failed (reported to the caller)",
-      () => demarrage.finally(() => demarrages.delete(dossier)),
-      () => true,
-    );
+    void demarrage
+      .finally(() => demarrages.delete(dossier))
+      .then(undefined, (e: unknown) =>
+        journalDe("git").debug(
+          `[git-relay] start failed (reported to the caller): ${e instanceof Error ? e.name : "error"}`,
+        ),
+      );
   }
   return (await demarrage).nom;
 }

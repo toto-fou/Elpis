@@ -27,7 +27,7 @@ import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/securite";
 
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
-import { avecTicket, basicAuth, RECEIVE, UPLOAD } from "./relais-git";
+import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
 import { cleServeurGit, regleCouvre, regleDuProfil } from "./regle-git";
 import type { PorteeGit, RegleGit } from "./regle-git";
@@ -263,8 +263,10 @@ export async function credential(
       compte.user_id && compte.username
         ? await source.gitCredential({ ...compte, user_id: Math.trunc(compte.user_id) }, url)
         : null;
-  } catch {
-    journalDe("git").warn(`[git] connecteur non résolu pour ${url}`);
+  } catch (e) {
+    journalDe("git").warn(
+      `[git] connecteur non résolu pour ${montrer(url)} : ${e instanceof Error ? e.name : "error"}`,
+    );
     cred = null;
   }
   if (!cred) return ["", ""];

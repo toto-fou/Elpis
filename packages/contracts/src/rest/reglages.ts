@@ -88,15 +88,11 @@ const reglagesEcrivables = {
 /** Corps du PUT : clés connues de la liste blanche, toutes facultatives ; le serveur ignore les autres. */
 const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
 export const schemaCorpsReglages = reglagesFacultatifs.loose();
-export type CorpsReglages = z.infer<typeof schemaCorpsReglages>;
-
 export const schemaMascotteCatalogue = z.object({
   id: z.string(),
   label: z.string(),
   apercu: z.literal(false).optional(),
 });
-export type MascotteCatalogue = z.infer<typeof schemaMascotteCatalogue>;
-
 /** Document lu : réglages enregistrés, défauts du serveur (toujours présents) et valeurs calculées ; les clés inconnues déjà stockées passent telles quelles. */
 export const schemaReglages = reglagesFacultatifs
   .required({
@@ -154,8 +150,6 @@ export const schemaReglages = reglagesFacultatifs
 export type Reglages = z.infer<typeof schemaReglages>;
 
 export const schemaReponseAvatar = z.object({ ok: z.literal(true), avatar: z.string() });
-export type ReponseAvatar = z.infer<typeof schemaReponseAvatar>;
-
 /** Entrée canonique de `custom_agents` : agent personnel, ou surcharge d'un livré (même nom) ; `read_only` : case « Lecture seule » du compte, `thinking` : réflexion de l'agent, absents = défaut de l'administrateur pour le type (`custom` pour un agent personnel) ; `user_browser_session` : l'agent peut utiliser la session web du compte. */
 export const schemaEntreeAgentCompte = z.looseObject({
   name: z.string(),
@@ -169,8 +163,6 @@ export const schemaEntreeAgentCompte = z.looseObject({
   thinking: modeReflexionAgent.optional(),
   user_browser_session: z.literal(true).optional(),
 });
-export type EntreeAgentCompte = z.infer<typeof schemaEntreeAgentCompte>;
-
 /** `read_only_default` et `read_only_forced` : réglages de l'administrateur pour ce type (case cochée et grisée si imposée). */
 export const schemaModeleAgent = z.object({
   name: z.string(),
@@ -188,8 +180,5 @@ export const schemaReponseModelesAgents = z.object({
   thinking_policy: schemaReflexionAgents,
   user_browser_session_allowed: z.boolean().optional(),
 });
-export type ReponseModelesAgents = z.infer<typeof schemaReponseModelesAgents>;
-
 /** Guide utilisateur en Markdown ; un guide absent ou illisible répond 503. */
 export const schemaReponseAide = z.object({ content: z.string() });
-export type ReponseAide = z.infer<typeof schemaReponseAide>;

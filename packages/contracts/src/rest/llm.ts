@@ -153,8 +153,6 @@ export const schemaCatalogueModeles = schemaEtatModeles.extend({
   can_manage: z.boolean().optional(),
   allowed: z.boolean().optional(),
 });
-export type CatalogueModeles = z.infer<typeof schemaCatalogueModeles>;
-
 export const schemaReponseSanteLlm = z.object({
   server_reachable: z.boolean(),
   status: z.string(),
@@ -207,8 +205,6 @@ export const schemaReponseFileLlm = z.object({
   chat: z.object({ active_estimate: entier }),
   ts: horodatage,
 });
-export type ReponseFileLlm = z.infer<typeof schemaReponseFileLlm>;
-
 /** Décomposition des paramètres d'échantillonnage d'un modèle (panneau Sampling) ; vue dégradée sans accès `/props`. */
 export const schemaParametresEffectifs = z.looseObject({
   model_id: z.string().nullable(),

@@ -17,14 +17,9 @@ export const schemaReponseEtatVoix = z.object({
   max_chars: z.unknown(),
   voice: z.unknown(),
 });
-export type ReponseEtatVoix = z.infer<typeof schemaReponseEtatVoix>;
-
 /** Un énoncé écarté (trop court, bruit, confiance faible) répond 200 avec `text` vide et `rejected`. */
 export const schemaReponseTranscription = z.object({
   text: z.string(),
   duration_ms: entier.optional(),
   rejected: z.string().optional(),
 });
-export type ReponseTranscription = z.infer<typeof schemaReponseTranscription>;
-
-export const schemaCorpsSynthese = z.object({ text: z.string(), auto: z.boolean().optional() });

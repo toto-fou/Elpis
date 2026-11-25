@@ -233,8 +233,9 @@ function orientationExif(exif: Uint8Array | null): number | null {
             ? (d[e + 8] ?? null)
             : null;
     }
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof RangeError) return null;
+    throw e;
   }
   return null;
 }

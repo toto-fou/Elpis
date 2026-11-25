@@ -34,6 +34,7 @@ import { origineExacte } from "../secrets/portee";
 import type { Acteur } from "../secrets/stockage";
 import { acteurDe } from "./secrets";
 import { repondreAnnote } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminImages {
   readonly base: Base;
@@ -212,3 +213,8 @@ export function creerFamilleAdminImages(dep: DependancesAdminImages): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-images",
+  routes: (ctx) => creerFamilleAdminImages({ base: ctx.base }),
+};

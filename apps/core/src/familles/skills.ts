@@ -67,6 +67,10 @@ import {
   valeursFormulaire,
 } from "@elpis/http";
 import type { ErreurPy, FichierRecu, Formulaire } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { getUsernameById } from "@elpis/auth";
+import { config, realpathPy, safeSandboxName } from "@elpis/config";
+import { installerComptesSkills } from "../skills/ports";
 
 export interface DependancesSkills {
   readonly base: Base;
@@ -664,3 +668,20 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
     ],
   };
 }
+
+/** Ports des skills : nom du compte et racine de sa sandbox (`<SANDBOX_DIR>/<nom sûr>`, jamais créée ici : l'hôte d'outils la crée). */
+export function installerPortsSkills(base: Base): void {
+  installerComptesSkills({
+    nomUtilisateur: (uid) => getUsernameById(base, uid),
+    racineSandbox: async (uid) => {
+      const nom = (await getUsernameById(base, uid)) || `user_${uid}`;
+      return realpathPy(pyJoin(config.SANDBOX_DIR, safeSandboxName(nom)));
+    },
+  });
+}
+
+export const module: CoreModule = {
+  name: "skills",
+  wire: { auth: (ctx) => installerPortsSkills(ctx.base) },
+  routes: (ctx) => creerFamilleSkills({ base: ctx.base }),
+};

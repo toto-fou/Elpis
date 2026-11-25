@@ -10,6 +10,7 @@ import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 const log = journal("charts");
 
@@ -77,3 +78,8 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "charts",
+  routes: (ctx) => creerFamilleGraphiques({ base: ctx.base }),
+};

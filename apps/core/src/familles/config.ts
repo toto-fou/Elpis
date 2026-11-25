@@ -35,6 +35,7 @@ import { lireTextePy } from "../memoire/magasin";
 import type { Famille } from "../routes";
 import { existe } from "../skills/chemins";
 import { corpsJsonValeurs, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export const TAILLE_MAX_CONFIG = 200_000;
 /** Corps de PUT /api/config : 200 000 caractères au plus une fois réécrit, marge pour l'UTF-8 et les échappements. */
@@ -208,3 +209,8 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "config",
+  routes: (ctx) => creerFamilleConfig({ auth: ctx.auth, racine: ctx.racine }),
+};

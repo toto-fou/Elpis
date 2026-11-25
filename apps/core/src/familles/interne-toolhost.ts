@@ -36,6 +36,7 @@ import type { Journal } from "../journal";
 import { createNotification } from "../notifications/stockage";
 import { resolveNetworkProfileId } from "../relais/identite";
 import type { Famille } from "../routes";
+import type { CoreModule } from "../core-module";
 
 function jetonDuManifeste(): string {
   try {
@@ -448,3 +449,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "internal-toolhost",
+  routes: (ctx) =>
+    creerFamilleInterneToolhost({ auth: ctx.auth, journal: ctx.journal.child({ domaine: "interne" }) }),
+};

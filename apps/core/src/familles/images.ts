@@ -24,6 +24,7 @@ import { capabilities, modelName } from "../images/service";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { entrees, py, repondreAnnote, reponseFichier } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesImages {
   readonly base: Base;
@@ -202,3 +203,8 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "images",
+  routes: (ctx) => creerFamilleImages({ base: ctx.base }),
+};

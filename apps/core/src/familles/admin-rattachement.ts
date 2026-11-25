@@ -24,6 +24,7 @@ import type { Fournisseur } from "../identite/reglages";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminRattachement {
   readonly base: Base;
@@ -190,3 +191,14 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-attachment",
+  routes: (ctx) =>
+    creerFamilleAdminRattachement({
+      base: ctx.base,
+      auth: ctx.auth,
+      journal: ctx.journal.child({ domaine: "admin" }),
+      revoquer: (uid) => ctx.evenements.revoquer(uid),
+    }),
+};

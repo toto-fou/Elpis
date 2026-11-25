@@ -44,6 +44,8 @@ import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { portCycleVie } from "../ops/redemarrage";
 
 export interface DependancesAdminSecurite {
   readonly base: Base;
@@ -296,3 +298,16 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-security",
+  routes: (ctx) =>
+    creerFamilleAdminSecurite({
+      base: ctx.base,
+      auth: ctx.auth,
+      journal: ctx.journal.child({ domaine: "admin" }),
+      revoquer: (uid) => ctx.evenements.revoquer(uid),
+      diffuser: (message) => ctx.evenements.diffuserPartout(message),
+      cycleVie: portCycleVie(ctx.cycle, ctx.journal.child({ domaine: "admin" }), ctx.evenements.versMain),
+    }),
+};

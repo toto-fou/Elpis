@@ -52,6 +52,8 @@ import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { isGenerationActive } from "../tour/etat";
 
 const log = journal("chats");
 
@@ -398,3 +400,17 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "chats",
+  routes: (ctx) => {
+    const jobs = ctx.jobs;
+    return creerFamilleChats({
+      base: ctx.base,
+      generationEnCours: (uid, chatId) => isGenerationActive(uid, chatId),
+      ...(jobs
+        ? { reveilCoupe: (uid: number, chatId: string) => jobs.reveilPoseSurLeChat(uid, chatId) }
+        : {}),
+    });
+  },
+};

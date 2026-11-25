@@ -15,6 +15,11 @@ import type { Journal } from "../journal";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import type { CoreContext } from "../core-module";
+import { lireStatutMain, restartPaths, SOURCE_REDEMARRAGE } from "../evenements";
+import { etatJournalSecurite } from "../journal-securite/etat";
+import { faitsParDefaut, sondesParDefaut } from "../admin/vue";
 
 /** Délai d'inactivité d'un terminal et nombre maximal de sessions par compte (hôte d'outils). */
 export const PTY_IDLE_TIMEOUT_SEC = 1800;
@@ -176,3 +181,39 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
     ],
   };
 }
+
+/** Vue d'ensemble de la console : sondes et faits réels, réglages en attente lus auprès de main. */
+function adminOverview(ctx: CoreContext): DependancesAdminVue {
+  const journal = ctx.journal.child({ domaine: "admin" });
+  const { base, auth, evenements } = ctx;
+  const maintenant = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
+  const enAttente = async (): Promise<string[]> =>
+    evenements.empreinte
+      ? evenements.empreinte.pending()
+      : evenements.versMain
+        ? ((await lireStatutMain(evenements.versMain))?.pending ?? [])
+        : [];
+  return {
+    base,
+    journal,
+    racine: ctx.racine,
+    sondes: sondesParDefaut({ base, journal }),
+    faits: {
+      ...faitsParDefaut({ base, journal, maintenant, enAttente }),
+      journalSecurite: async () => (await etatJournalSecurite()).alerts,
+    },
+    cheminsRedemarrage: () =>
+      restartPaths(
+        SOURCE_REDEMARRAGE.lectures,
+        SOURCE_REDEMARRAGE.prefixesChauds,
+        SOURCE_REDEMARRAGE.cheminsChauds,
+      ),
+    journalRecent: () => evenements.systemEvents.getRecentLogs(),
+    maintenant,
+  };
+}
+
+export const module: CoreModule = {
+  name: "admin-overview",
+  routes: (ctx) => creerFamilleAdminVue(adminOverview(ctx)),
+};

@@ -23,6 +23,9 @@ import type { Fournisseur } from "../identite/reglages";
 import type { OptionsSortant } from "../identite/sortant";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille } from "../routes";
+import type { CoreModule } from "../core-module";
+import { accountsDeps, oidcConfigurations } from "./shared-dependencies";
+import { maintenirDecouvertesChaudes } from "../identite/oidc/rechauffement";
 
 export interface DependancesAdminIdentiteOidc {
   readonly base: Base;
@@ -143,3 +146,33 @@ export function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc)
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-sso",
+  wire: {
+    scheduler: (ctx) =>
+      ctx.cycle.auDemarrage(
+        "découvertes des fournisseurs SSO",
+        () =>
+          maintenirDecouvertesChaudes(
+            {
+              base: ctx.base,
+              configurations: oidcConfigurations(ctx),
+              cookieSecure: () => ctx.auth.attributsCookie().https_only === true,
+              journal: ctx.journal.child({ domaine: "identite" }),
+            },
+            ctx.cycle.signalArret,
+          ),
+        { arrierePlan: true },
+      ),
+  },
+  routes: (ctx) =>
+    creerFamilleAdminIdentiteOidc({
+      base: ctx.base,
+      auth: ctx.auth,
+      mandataires: accountsDeps(ctx).mandataires,
+      journal: ctx.journal.child({ domaine: "admin" }),
+      configurations: oidcConfigurations(ctx),
+      ...(ctx.options.sortantOidc === undefined ? {} : { sortant: ctx.options.sortantOidc }),
+    }),
+};

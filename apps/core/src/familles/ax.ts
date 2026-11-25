@@ -26,6 +26,7 @@ import { origines } from "../secrets/portee";
 import { listerSecrets } from "../secrets/stockage";
 import { utilisateur } from "./comptes";
 import { entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAx {
   readonly base: Base;
@@ -223,3 +224,8 @@ export function creerFamilleAx(dep: DependancesAx): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "ax",
+  routes: (ctx) => creerFamilleAx({ base: ctx.base }),
+};

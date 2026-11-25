@@ -80,6 +80,9 @@ import { auditer, refusStockage } from "./admin-llm";
 import { utilisateur } from "./comptes";
 import { acteurDe } from "./secrets";
 import { corpsJson, entrees, ouvrirFlux, parametreRequete, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { brancherDiffusionLlm, brancherLlm } from "../llm/branchement";
+import { arreterSondeModeles } from "../llm/cache-modeles";
 
 export interface DependancesLlm {
   readonly base: Base;
@@ -1063,3 +1066,22 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "llm",
+  wire: {
+    relay: (ctx) =>
+      ctx.cycle.signalArret.addEventListener("abort", () => arreterSondeModeles(), { once: true }),
+    jobs: (ctx) => {
+      brancherLlm(ctx.base);
+      brancherDiffusionLlm({ systemEvents: ctx.evenements.systemEvents, versMain: ctx.evenements.versMain });
+    },
+  },
+  routes: (ctx) =>
+    creerFamilleLlm({
+      base: ctx.base,
+      auth: ctx.auth,
+      journal: ctx.journal.child({ domaine: "llm" }),
+      arret: ctx.cycle.signalArret,
+    }),
+};

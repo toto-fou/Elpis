@@ -81,6 +81,9 @@ import {
   valeursFormulaire,
 } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { accountsDeps, oidcConfigurations } from "./shared-dependencies";
+import { adresseDeFinDeSession } from "../identite/oidc/deconnexion";
 
 export interface DependancesComptes {
   readonly auth: DependancesAuth & DependancesJetons;
@@ -737,3 +740,20 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "accounts",
+  routes: (ctx) =>
+    creerFamilleComptes({
+      ...accountsDeps(ctx),
+      finDeSessionSso: (sid) =>
+        adresseDeFinDeSession(
+          {
+            base: ctx.base,
+            configurations: oidcConfigurations(ctx),
+            cookieSecure: () => ctx.auth.attributsCookie().https_only === true,
+          },
+          sid,
+        ),
+    }),
+};

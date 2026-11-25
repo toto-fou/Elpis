@@ -10,6 +10,7 @@ import { getRun } from "../executions/registre";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";
 import { entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesExecutions {
   readonly base: Base;
@@ -58,3 +59,8 @@ export function creerFamilleExecutions(dep: DependancesExecutions): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "executions",
+  routes: (ctx) => creerFamilleExecutions({ base: ctx.base }),
+};

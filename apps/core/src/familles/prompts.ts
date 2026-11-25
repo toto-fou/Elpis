@@ -38,6 +38,7 @@ import {
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesPrompts {
   readonly base: Base;
@@ -182,3 +183,8 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "prompts",
+  routes: (ctx) => creerFamillePrompts({ base: ctx.base }),
+};

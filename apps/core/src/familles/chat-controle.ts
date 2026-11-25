@@ -32,6 +32,7 @@ import { jobsTour } from "../tour/ports-jobs";
 import { evenementsDuRun, preparerSuivi } from "../tour/suivi-run";
 import { utilisateur } from "./comptes";
 import { corpsJson, corpsJsonValeurs, entrees, ouvrirFlux, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 const log = journal("uvicorn.error");
 /** Clé d'un run de routine (`runChatKey`) : son arrêt passe par le planificateur, qui tient ses propres drapeaux. */
@@ -237,3 +238,8 @@ export function creerFamilleChatControle(dep: DependancesChatControle): Famille 
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "chat-control",
+  routes: (ctx) => creerFamilleChatControle({ base: ctx.base, auth: ctx.auth, arret: ctx.cycle.signalArret }),
+};

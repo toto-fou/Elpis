@@ -49,6 +49,11 @@ import { CacheLecture } from "../observabilite/cache-lecture";
 import { MesureCpu } from "../observabilite/sondes";
 import type { Famille } from "../routes";
 import { analyserRequete, corpsJson, entrees, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import type { CoreContext } from "../core-module";
+import { memoKey } from "../core-module";
+import { brancherMoteurMetriques } from "../observabilite/demarrage";
+import type { MoteurMetriques } from "../observabilite/demarrage";
 
 const log = journal("metrics");
 
@@ -710,3 +715,26 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
     ],
   };
 }
+
+const ENGINE = memoKey<MoteurMetriques>("metrics-engine");
+
+/** The metrics engine is wired on the bus and read again by the metrics and operations routes. */
+export function metricsEngine(ctx: CoreContext): MoteurMetriques {
+  return ctx.memo(ENGINE, () =>
+    brancherMoteurMetriques({
+      mode: ctx.mode,
+      base: ctx.base,
+      cycle: ctx.cycle,
+      evenements: ctx.evenements,
+      journal: ctx.journal.child({ domaine: "metrics" }),
+    }),
+  );
+}
+
+export const engine: CoreModule = { name: "metrics-engine", wire: { bus: (ctx) => void metricsEngine(ctx) } };
+
+export const module: CoreModule = {
+  name: "metrics",
+  routes: (ctx) =>
+    creerFamilleMetriques({ base: ctx.base, auth: ctx.auth, contexte: metricsEngine(ctx).contexte }),
+};

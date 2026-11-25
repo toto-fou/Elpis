@@ -54,6 +54,7 @@ import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 import { acteurDe } from "./secrets";
 import { corpsJsonValeurs, entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminLlm {
   readonly base: Base;
@@ -380,3 +381,8 @@ export function creerFamilleAdminLlm(dep: DependancesAdminLlm): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-llm",
+  routes: (ctx) => creerFamilleAdminLlm({ base: ctx.base, journal: ctx.journal.child({ domaine: "admin" }) }),
+};

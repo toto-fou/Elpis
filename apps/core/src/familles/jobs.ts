@@ -8,6 +8,8 @@ import type { FastifyRequest } from "fastify";
 import type { ServiceJobs } from "../jobs/service";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
+import type { CoreModule } from "../core-module";
+import { jobsOf } from "../core-module";
 
 export interface DependancesFamilleJobs {
   readonly service: ServiceJobs;
@@ -98,3 +100,9 @@ export function creerFamilleJobs(dep: DependancesFamilleJobs): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "jobs",
+  modes: ["main"],
+  routes: (ctx) => creerFamilleJobs({ service: jobsOf(ctx) }),
+};

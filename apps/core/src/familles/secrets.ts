@@ -42,6 +42,7 @@ import type { ContexteUsage } from "../secrets/usage";
 import { utilisateur } from "./comptes";
 import { compteSigne } from "./interne-toolhost";
 import type { DependancesInterne } from "./interne-toolhost";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesSecrets {
   readonly base: Base;
@@ -253,3 +254,8 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "secrets",
+  routes: (ctx) => creerFamilleSecrets({ base: ctx.base, auth: ctx.auth }),
+};

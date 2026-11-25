@@ -64,6 +64,8 @@ import {
   installerCorpsBorne,
   reponseJsonPy,
 } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { oauthDeps } from "./shared-dependencies";
 
 export interface DependancesFamilleOAuth {
   readonly auth: DependancesAuth;
@@ -790,3 +792,8 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "oauth",
+  routes: (ctx) => creerFamilleOAuth({ auth: ctx.auth, oauth: oauthDeps(ctx) }),
+};

@@ -15,6 +15,8 @@ import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import type { DependancesComptes } from "./comptes";
 import { corpsJson, entrees, py } from "@elpis/http";
+import type { CoreModule } from "../core-module";
+import { accountsDeps } from "./shared-dependencies";
 
 /** Famille d'outils → catégorie portée par ses outils (`mcp/families.py`, FAMILY_CATEGORY). */
 const CATEGORIE_DE_FAMILLE: Readonly<Record<string, string>> = {
@@ -227,3 +229,5 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
     ],
   };
 }
+
+export const module: CoreModule = { name: "tokens", routes: (ctx) => creerFamilleJetons(accountsDeps(ctx)) };

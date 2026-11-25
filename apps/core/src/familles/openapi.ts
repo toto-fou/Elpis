@@ -33,6 +33,7 @@ import type { Famille } from "../routes";
 import { urlAppStricte } from "./oauth";
 import { premiereValeur } from "./pont-mcp";
 import { corpsLu, installerCorpsBorne, reponseJsonPy } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 /** Appels simultanés par compte, comptés dans ce process (le service d'outils garde sa propre file bornée). */
 export const MAX_CONCURRENT_PER_USER = 4;
@@ -202,3 +203,9 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "openapi",
+  routes: (ctx) =>
+    creerFamilleOpenapi({ jetons: ctx.auth, journal: ctx.journal.child({ domaine: "openapi" }) }),
+};

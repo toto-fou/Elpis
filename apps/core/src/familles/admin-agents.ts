@@ -19,6 +19,7 @@ import type { Journal } from "../journal";
 import { auditerRequete } from "../journal-securite/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs } from "@elpis/http";
+import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminAgents {
   readonly journal: Journal;
@@ -76,3 +77,8 @@ export function creerFamilleAdminAgents(dep: DependancesAdminAgents): Famille {
     ],
   };
 }
+
+export const module: CoreModule = {
+  name: "admin-agents",
+  routes: (ctx) => creerFamilleAdminAgents({ journal: ctx.journal.child({ domaine: "admin" }) }),
+};

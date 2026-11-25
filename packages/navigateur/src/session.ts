@@ -15,9 +15,13 @@ import {
   stripPy,
   strPy,
   veritePy,
+  isErrno,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { pyJoin, safeSandboxName } from "@elpis/config";
+
+import { warnNameOnly } from "./trace";
 
 const log = (): ReturnType<typeof journalDe> => journalDe("pw_owner");
 
@@ -96,7 +100,8 @@ async function dossierOk(): Promise<boolean> {
   try {
     await mkdir(dossier, { recursive: true, mode: modePartage(0o700) });
     infos = await lstat(dossier);
-  } catch {
+  } catch (e) {
+    warnThrottled("[browser] owners folder unusable, memory check only", e);
     return false;
   }
   if (!infos.isDirectory() || !dossierDeConfiance(infos)) {
@@ -118,7 +123,8 @@ async function elaguer(): Promise<void> {
   let noms: string[];
   try {
     noms = await readdir(dossier);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[browser] owners folder not listed", e);
     return;
   }
   for (const nom of noms) {
@@ -141,8 +147,14 @@ async function ecrireCompagnon(sid: string, username: string): Promise<void> {
     await writeFile(tmp, username, "utf-8");
     await rename(tmp, chemin);
   } catch (e) {
-    log().warn(`sidecar non écrit (${sid.slice(0, 8)}) : ${e instanceof Error ? e.message : String(e)}`);
+    log().warn(
+      `sidecar non écrit (${sid.slice(0, 8)}) : ${e instanceof Error ? e.name : "error"}${codeDe(e)}`,
+    );
   }
+}
+
+function codeDe(e: unknown): string {
+  return e instanceof Error && "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
 }
 
 async function lireCompagnon(sid: unknown): Promise<string | null> {
@@ -153,7 +165,8 @@ async function lireCompagnon(sid: unknown): Promise<string | null> {
       new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await readFile(chemin)),
     );
     return owner || null;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] session owner file unreadable", e);
     return null;
   }
 }
@@ -182,7 +195,12 @@ export async function unregisterPwSessionOwner(sid: string): Promise<void> {
   if (!sid) return;
   proprietaires.delete(sid);
   const chemin = pwOwnerPath(sid);
-  if (chemin !== null) await unlink(chemin).catch(() => undefined);
+  if (chemin === null) return;
+  try {
+    await unlink(chemin);
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] session owner file not removed", e);
+  }
 }
 
 /** Propriétaire d'une session : mémoire, sinon compagnon disque (session ouverte par un autre processus). */
@@ -209,7 +227,8 @@ export async function trackPwSessionOwnership(
   let data: unknown;
   try {
     data = veritePy(resultat) ? pyJsonLoads(resultat as string) : {};
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] pw_session result is not JSON, ownership not tracked", e);
     data = {};
   }
   if (!estDict(data)) return;
@@ -242,7 +261,8 @@ export function extractPwScreenshotUrl(
   let data: unknown;
   try {
     data = pyJsonLoads(resultat);
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] session tool result is not JSON", e);
     return null;
   }
   if (!estDict(data)) return null;
@@ -275,7 +295,8 @@ export function extractPwVisionCapture(outil: unknown, args: unknown, resultat: 
   let data: unknown;
   try {
     data = pyJsonLoads(resultat);
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] vision tool result is not JSON", e);
     return null;
   }
   const nom = estDict(data) ? lire(data, "vision_screenshot") : null;

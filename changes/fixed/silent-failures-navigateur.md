@@ -1,0 +1,1 @@
+- Browser tools: failures of the relay, relay token, owner files, certificate expiry and service responses are now logged (error class only, never URLs, cookies or page content) instead of vanishing; results seen by the model are unchanged.

@@ -27,6 +27,8 @@ import { liveConfigValue } from "@elpis/config";
 import { hostAddresses } from "@elpis/securite";
 import type { HoteMachine, Resolveur } from "@elpis/securite";
 
+import { warnNameOnly } from "./trace";
+
 // Réseaux « locaux » : joignables, sauf liste blanche qui ne les nomme pas.
 const RESEAUX_LOCAUX: readonly Reseau[] = [
   "10.0.0.0/8",
@@ -59,6 +61,8 @@ interface ListeBlanche {
   hotes: ReadonlySet<string>;
   suffixes: readonly string[];
   reseaux: readonly Reseau[];
+  /** Setting unreadable: local networks are gated as with a non-empty list that matches nothing. */
+  fermee?: boolean;
 }
 
 /** `_ip` : crochets et zone retirés, IPv4 encapsulée rendue en IPv4. */
@@ -109,7 +113,10 @@ function motifIp(ip: AdresseIp, nom: string, hote: HoteNavigateur, liste: ListeB
     return `address of the machine hosting Elpis (${texteIp(ip)})`;
   if (hote.reseaux.some(meme)) return `internal network of the machine hosting Elpis (${texteIp(ip)})`;
   if (
-    (liste.hotes.size > 0 || liste.suffixes.length > 0 || liste.reseaux.length > 0) &&
+    (liste.fermee === true ||
+      liste.hotes.size > 0 ||
+      liste.suffixes.length > 0 ||
+      liste.reseaux.length > 0) &&
     RESEAUX_LOCAUX.some(meme)
   ) {
     const parNom = liste.hotes.has(nom) || liste.suffixes.some((s) => nom.endsWith(s));
@@ -186,7 +193,8 @@ export function jugeRelaisBac(
     else
       try {
         adresses = await (options.resoudre ?? resoudreSysteme)(nom, null);
-      } catch {
+      } catch (e) {
+        warnNameOnly("[browser] name resolution failed", e);
         return { ok: false, motif: `name not found (${nom})` };
       }
     if (adresses.length === 0) return { ok: false, motif: `name not found (${nom})` };
@@ -201,14 +209,17 @@ export function jugeRelaisBac(
         );
     }
     let allowlist = options.allowlist;
+    let illisible = false;
     if (allowlist === undefined || allowlist === null) {
       try {
         allowlist = liveConfigValue("browser.url_allowlist", []) || [];
-      } catch {
+      } catch (e) {
+        warnNameOnly("[browser] url allowlist unreadable, local networks refused", e);
         allowlist = [];
+        illisible = true;
       }
     }
-    const liste = listeBlanche(allowlist);
+    const liste = illisible ? { ...listeBlanche(allowlist), fermee: true } : listeBlanche(allowlist);
     const h = options.hote ?? (await hoteRecent());
     const reseauxProfil = p.ips.map((x) => reseauPy(strPy(x))).filter((r): r is Reseau => r !== null);
     for (const a of adresses) {

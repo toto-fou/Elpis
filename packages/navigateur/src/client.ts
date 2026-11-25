@@ -22,6 +22,7 @@ import { clipText, err } from "@elpis/outils-mcp";
 import { requeteService } from "./mode";
 import type { ServiceNavigateur } from "./mode";
 import { getPwSessionOwner, pwVerbOf } from "./session";
+import { warnNameOnly } from "./trace";
 
 /** Couples méthode/chemin appelés par les outils `pw_*` (extraits du source Python par le générateur de vecteurs). */
 export const POINTS_D_ENTREE: readonly (readonly [string, string])[] = [
@@ -144,7 +145,8 @@ export function budgetResultat(): number {
 function longueurJson(obj: unknown): number | null {
   try {
     return pyJsonDumps(obj).length;
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] result length not measured", e);
     return null;
   }
 }
@@ -207,7 +209,8 @@ export async function refusSessionDAutrui(sessionId: unknown, username: string):
   let proprio: string | null;
   try {
     proprio = await getPwSessionOwner(strPy(sessionId));
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] session owner lookup failed, session refused", e);
     proprio = null;
   }
   if (proprio !== null && proprio === username) return null;
@@ -225,7 +228,8 @@ export function corpsJson(texte: string): Dict {
   try {
     const corps = pyJsonLoads(texte);
     return estDict(corps) ? corps : {};
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] response body is not JSON", e);
     return {};
   }
 }
@@ -405,7 +409,8 @@ export class ClientNavigateur {
     try {
       const corps = pyJsonLoads(r.texte);
       return [r.statut, estDict(corps) ? corps : { value: corps }];
-    } catch {
+    } catch (e) {
+      warnNameOnly("[browser] service response is not JSON", e);
       return [r.statut, { error: prefixePy(r.texte || "", 500) }];
     }
   }
@@ -430,8 +435,8 @@ export class ClientNavigateur {
           annexe: true,
         });
         if (estDict(snap) && !veritePy(snap["error"])) result = { ...result, page_after: snap };
-      } catch {
-        // observation en prime : le résultat de l'action reste intact
+      } catch (e) {
+        warnNameOnly("[browser] page observation after the action failed, result kept", e);
       }
     }
     return clipResult(result);
@@ -445,7 +450,8 @@ export class ClientNavigateur {
         annexe: true,
       });
       if (estDict(r)) return veritePy(r["url"]) ? (r["url"] as string) : "";
-    } catch {
+    } catch (e) {
+      warnNameOnly("[browser] current url unavailable", e);
       return "";
     }
     return "";

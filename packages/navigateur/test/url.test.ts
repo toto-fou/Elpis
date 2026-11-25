@@ -11,11 +11,13 @@ import { describe, expect, it, vi } from "vitest";
 import { hostAddresses, jugeRelaisBac } from "../src/url";
 import type { HoteNavigateur } from "../src/url";
 
-const vive = vi.hoisted(() => ({ valeur: [] as unknown }));
+const vive = vi.hoisted(() => ({ valeur: [] as unknown, panne: false }));
 vi.mock("@elpis/config", async (original) => ({
   ...(await original<typeof Config>()),
-  liveConfigValue: (chemin: string, defaut: unknown) =>
-    chemin === "browser.url_allowlist" ? vive.valeur : defaut,
+  liveConfigValue: (chemin: string, defaut: unknown) => {
+    if (vive.panne) throw new Error("config unreadable");
+    return chemin === "browser.url_allowlist" ? vive.valeur : defaut;
+  },
 }));
 
 const hote: HoteNavigateur = {
@@ -86,6 +88,22 @@ describe("politique du navigateur (relais d'un bac au profil ouvert)", () => {
     });
     expect(await juge()("intranet.lan", 443)).toMatchObject({ ok: true });
     vive.valeur = [];
+  });
+});
+
+describe("liste blanche illisible", () => {
+  it("local networks are refused (as with a list that matches nothing); public hosts still pass", async () => {
+    const juge = (): ReturnType<typeof jugeRelaisBac> => jugeRelaisBac(ouvert, { hote, resoudre });
+    vive.panne = true;
+    try {
+      expect(await juge()("lan.example", 443)).toEqual({
+        ok: false,
+        motif: "local network host not in the allowlist (lan.example)",
+      });
+      expect(await juge()("example.org", 443)).toMatchObject({ ok: true });
+    } finally {
+      vive.panne = false;
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/serveurs.ts — serveurs MCP des comptes : bibliothèque partagée (admin, en base) et serveurs perso ; leurs secrets (jeton, en-têtes, variables) forment un secret du coffre par serveur, relu à chaque connexion, jamais renvoyé au navigateur ; reprise des anciens champs (Fernet, clair). */
-import { ErreurPython, intPy, strPy, stripPy, veritePy } from "@elpis/commun";
+import { ErreurLecturePy, ErreurPython, intPy, strPy, stripPy, veritePy } from "@elpis/commun";
 import { parseJsonPy } from "@elpis/config";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/securite";
@@ -403,8 +403,9 @@ function pairesChiffrees(enc: unknown, scheme: unknown, lire: LecteurFernet, h: 
   let data: unknown;
   try {
     data = parseJsonPy(t);
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof SyntaxError || e instanceof ErreurLecturePy) return null;
+    throw e;
   }
   return Array.isArray(data) ? pairesBrutes(data) : null;
 }

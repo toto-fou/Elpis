@@ -712,7 +712,10 @@ export function validateRaw(raw: unknown): string[] {
       const schema = parseJsonPy(lireTexteUtf8(sp));
       entree = { schema, valider: compilerSchema(schema, "2020-12") };
       schemas.set(sp, entree);
-    } catch {
+    } catch (e) {
+      journalDe("MCP_MANIFEST").warn(
+        `manifest schema ${sp} unusable, validation skipped: ${e instanceof Error ? e.name : "error"}`,
+      );
       return errors;
     }
   }

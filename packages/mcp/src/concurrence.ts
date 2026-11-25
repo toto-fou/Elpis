@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/concurrence.ts — verrou et sémaphore asynchrones (attente bornée, annulable, FIFO) et bornes de délai par signal. */
-import { delaiMinuterie, dormirMs, raisonAnnulation } from "@elpis/commun";
+import { delaiMinuterie, dormirMs, journalDe, raisonAnnulation } from "@elpis/commun";
 
 export { delaiMinuterie, dormirMs as dormir, raisonAnnulation };
 
@@ -158,16 +158,25 @@ export function signalBorne(
   };
 }
 
+/** The race already rejected with the abort reason: the abandoned promise's own failure is only traced. */
+function traceAbandoned(promesse: Promise<unknown>): void {
+  promesse.catch((e: unknown) => {
+    journalDe("MCP_POOL").debug(
+      `abandoned call failed after abort: ${e instanceof Error ? e.name : "error"}`,
+    );
+  });
+}
+
 /** Course entre une promesse et l'annulation d'un signal ; la promesse abandonnée ne lève plus rien. */
 export function course<T>(promesse: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (signal === undefined) return promesse;
   if (signal.aborted) {
-    promesse.catch(() => undefined);
+    traceAbandoned(promesse);
     return Promise.reject(raisonAnnulation(signal));
   }
   return new Promise<T>((resolve, reject) => {
     const surAbandon = (): void => {
-      promesse.catch(() => undefined);
+      traceAbandoned(promesse);
       reject(raisonAnnulation(signal));
     };
     signal.addEventListener("abort", surAbandon, { once: true });

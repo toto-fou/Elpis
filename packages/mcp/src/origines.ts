@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/origines.ts — contrôle de l'en-tête `Origin` des requêtes MCP (anti DNS rebinding), règle commune au relais et au service d'outils. */
-import { rstripPy, strPy, stripPy } from "@elpis/commun";
+import { bestEffort, rstripPy, strPy, stripPy } from "@elpis/commun";
 import { liveConfigValue } from "@elpis/config";
 
 import { isdigitPy } from "./outils";
@@ -26,12 +26,10 @@ function enListe(v: unknown): string[] {
 /** Origines autorisées : `mcp.allowed_origins` et `app.cors_origins` (relus à chaud) + `LOCAL_MCP_ALLOWED_ORIGINS`. */
 export function allowedOrigins(): Set<string> {
   const out = new Set<string>();
-  try {
+  bestEffort("[mcp] allowed origins from config", () => {
     for (const o of enListe(liveConfigValue("mcp.allowed_origins", []))) out.add(normaliser(o));
     for (const o of enListe(liveConfigValue("app.cors_origins", []))) out.add(normaliser(o));
-  } catch {
-    // config illisible : seules les origines de l'environnement comptent
-  }
+  });
   for (const o of enListe(process.env["LOCAL_MCP_ALLOWED_ORIGINS"] ?? "")) out.add(normaliser(o));
   out.delete("");
   out.delete("null");

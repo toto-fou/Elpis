@@ -3,10 +3,11 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
+import { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "@elpis/commun";
+
 import { estAscii } from "./chemins";
 
-const BLOC = 512;
-const ENREGISTREMENT = 20 * BLOC;
+const BLOC = TAR_BLOCK_SIZE;
 
 function octal(tampon: Buffer, position: number, largeur: number, valeur: number): void {
   const texte = Math.trunc(valeur).toString(8);
@@ -26,37 +27,22 @@ function entete(nom: Buffer, taille: number, mode: number, mtime: number, type: 
   b.write(type, 156, 1, "latin1");
   b.write("ustar\0", 257, 6, "latin1");
   b.write("00", 263, 2, "latin1");
-  let somme = 0;
-  for (const octet of b) somme += octet;
-  b.write(somme.toString(8).padStart(6, "0") + "\0 ", 148, 8, "latin1");
+  signTarHeader(b);
   return b;
-}
-
-function bourrage(taille: number): Buffer {
-  return Buffer.alloc((BLOC - (taille % BLOC)) % BLOC);
-}
-
-/** Enregistrement pax `<longueur> path=<nom>\n`, la longueur se comptant elle-même. */
-function recordPax(cle: string, valeur: Buffer): Buffer {
-  const corps = Buffer.concat([Buffer.from(` ${cle}=`, "utf8"), valeur, Buffer.from("\n")]);
-  let longueur = corps.length + 1;
-  while (String(longueur).length + corps.length !== longueur)
-    longueur = String(longueur).length + corps.length;
-  return Buffer.concat([Buffer.from(String(longueur)), corps]);
 }
 
 function membre(nom: string, contenu: Buffer, mode: number, mtime: number): Buffer[] {
   const octets = Buffer.from(nom, "utf8");
   const parties: Buffer[] = [];
   if (octets.length > 100 || !estAscii(nom)) {
-    const pax = recordPax("path", octets);
+    const pax = paxRecord("path", octets);
     parties.push(
       entete(Buffer.from("././@PaxHeader"), pax.length, 0o644, mtime, "x"),
       pax,
-      bourrage(pax.length),
+      tarPadding(pax.length),
     );
   }
-  parties.push(entete(octets, contenu.length, mode, mtime, "0"), contenu, bourrage(contenu.length));
+  parties.push(entete(octets, contenu.length, mode, mtime, "0"), contenu, tarPadding(contenu.length));
   return parties;
 }
 
@@ -81,10 +67,5 @@ export function archiverDossier(racine: string): Buffer {
     const etat = lstatSync(chemin);
     parties.push(...membre(relatif, readFileSync(chemin), etat.mode & 0o7777, etat.mtimeMs / 1000));
   }
-  parties.push(Buffer.alloc(2 * BLOC));
-  const archive = Buffer.concat(parties);
-  return Buffer.concat([
-    archive,
-    Buffer.alloc((ENREGISTREMENT - (archive.length % ENREGISTREMENT)) % ENREGISTREMENT),
-  ]);
+  return finishTarArchive(parties);
 }

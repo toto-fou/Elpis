@@ -22,6 +22,7 @@ export { ouvrirFlux } from "./flux";
 export type { SortieFlux } from "./flux";
 export { cheminJournal, erreursInattendues, installerGestionErreurs } from "./gestion-erreurs";
 export type { Introuvable } from "./gestion-erreurs";
+export { CycleDeVie } from "./cycle";
 export { installerCrochetJournal, Journal, journal, journalRacine } from "./journal";
 export type { CrochetJournal, Niveau, Sortie as SortieJournal } from "./journal";
 export {

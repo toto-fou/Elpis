@@ -1,20 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
-import {
-  ErreurPython,
-  floatPy,
-  intPy,
-  maxPy,
-  minPy,
-  strPy,
-  stripPy,
-  veritePy,
-  estDict,
-  prefixePy,
-  splitPy,
-  getPy,
-  isdigitPy,
-} from "@elpis/commun";
+import { floatPy, getPy, intPy, maxPy, minPy, strPy, stripPy, veritePy } from "@elpis/commun";
 import { config, parseJsonPy } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -289,138 +275,32 @@ export function backoffDelay(attempt: number, options: { base?: number; cap?: nu
 
 export const RETRY_AFTER_CAP_S = 60.0;
 
-const MOIS = [
-  "jan",
-  "feb",
-  "mar",
-  "apr",
-  "may",
-  "jun",
-  "jul",
-  "aug",
-  "sep",
-  "oct",
-  "nov",
-  "dec",
-  "january",
-  "february",
-  "march",
-  "april",
-  "may",
-  "june",
-  "july",
-  "august",
-  "september",
-  "october",
-  "november",
-  "december",
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MON = `(?<mon>${MONTHS.join("|")})`;
+const CLOCK = String.raw`(?<h>\d{2}):(?<mi>\d{2}):(?<s>\d{2})`;
+const SHORT_DAY = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)";
+const LONG_DAY = "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
+/** The three RFC 9110 HTTP-date forms: IMF-fixdate, RFC 850 (two-digit year) and asctime, all GMT. */
+const HTTP_DATES = [
+  new RegExp(String.raw`^${SHORT_DAY}, (?<day>\d{2}) ${MON} (?<year>\d{4}) ${CLOCK} GMT$`),
+  new RegExp(String.raw`^${LONG_DAY}, (?<day>\d{2})-${MON}-(?<year>\d{2}) ${CLOCK} GMT$`),
+  new RegExp(String.raw`^${SHORT_DAY} ${MON} (?<day>[ \d]\d) ${CLOCK} (?<year>\d{4})$`),
 ];
-const JOURS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-const FUSEAUX: Readonly<Record<string, number>> = {
-  UT: 0,
-  UTC: 0,
-  GMT: 0,
-  Z: 0,
-  AST: -400,
-  ADT: -300,
-  EST: -500,
-  EDT: -400,
-  CST: -600,
-  CDT: -500,
-  MST: -700,
-  MDT: -600,
-  PST: -800,
-  PDT: -700,
-};
 
-function entierOuNull(s: string | number): number | null {
-  try {
-    return intPy(s);
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return null;
-    throw e;
+/** Epoch seconds of an RFC 9110 HTTP-date; `null` for any other text or an impossible date (no rollover). */
+export function parseHttpDate(raw: string, nowS: number): number | null {
+  const g = HTTP_DATES.map((re) => re.exec(raw)?.groups).find((x) => x !== undefined);
+  if (!g) return null;
+  let year = Number(g["year"]);
+  if (g["year"]?.length === 2) {
+    year += 2000;
+    if (year > new Date(nowS * 1000).getUTCFullYear() + 50) year -= 100;
   }
-}
-
-function joursDuMois(annee: number, mois: number): number {
-  if (mois === 2) return (annee % 4 === 0 && annee % 100 !== 0) || annee % 400 === 0 ? 29 : 28;
-  return [4, 6, 9, 11].includes(mois) ? 30 : 31;
-}
-
-/** Heure `hh:mm[:ss]` (ou à points) d'une date RFC 2822 ; `null` si la forme est inconnue. */
-function decouperHeure(tm: string): [string, string, string | number] | null {
-  let parts = tm.split(":");
-  if (parts.length === 2) return [parts[0] ?? "", parts[1] ?? "", "0"];
-  if (parts.length === 3) return [parts[0] ?? "", parts[1] ?? "", parts[2] ?? ""];
-  if (parts.length === 1 && (parts[0] ?? "").includes(".")) {
-    parts = (parts[0] ?? "").split(".");
-    if (parts.length === 2) return [parts[0] ?? "", parts[1] ?? "", 0];
-    if (parts.length === 3) return [parts[0] ?? "", parts[1] ?? "", parts[2] ?? ""];
-  }
-  return null;
-}
-
-/** `email.utils.parsedate_to_datetime(raw).timestamp()` (sans fuseau = UTC) ; `null` là où Python lève. */
-export function parsedateEpoch(raw: string): number | null {
-  if (!raw) return null;
-  let d = splitPy(raw);
-  if (d.length === 0) return null;
-  const premier = d[0] ?? "";
-  if (premier.endsWith(",") || JOURS.includes(premier.toLowerCase())) d.splice(0, 1);
-  else {
-    const i = premier.lastIndexOf(",");
-    if (i >= 0) d[0] = premier.slice(i + 1);
-  }
-  if (d.length === 3) {
-    const morceaux = (d[0] ?? "").split("-");
-    if (morceaux.length === 3) d = [...morceaux, ...d.slice(1)];
-  }
-  if (d.length === 4) {
-    const s = d[3] ?? "";
-    let i = s.indexOf("+");
-    if (i === -1) i = s.indexOf("-");
-    if (i > 0) d.splice(3, 1, s.slice(0, i), s.slice(i));
-    else d.push("");
-  }
-  if (d.length < 5) return null;
-  let [dd = "", mm = "", yy = "", tm = "", tz = ""] = d.slice(0, 5);
-  if (!(dd && mm && yy)) return null;
-  mm = mm.toLowerCase();
-  if (!MOIS.includes(mm)) {
-    [dd, mm] = [mm, dd.toLowerCase()];
-    if (!MOIS.includes(mm)) return null;
-  }
-  let mois = MOIS.indexOf(mm) + 1;
-  if (mois > 12) mois -= 12;
-  if (dd.endsWith(",")) dd = dd.slice(0, -1);
-  if (yy.indexOf(":") > 0) [yy, tm] = [tm, yy];
-  if (yy.endsWith(",")) {
-    yy = yy.slice(0, -1);
-    if (!yy) return null;
-  }
-  if (!isdigitPy([...yy][0] ?? "")) [yy, tz] = [tz, yy];
-  if (tm.endsWith(",")) tm = tm.slice(0, -1);
-  const heure = decouperHeure(tm);
-  if (heure === null) return null;
-  const valeurs = [yy, dd, ...heure].map(entierOuNull);
-  if (valeurs.some((v) => v === null)) return null;
-  const [an = 0, jour = 0, h = 0, mi = 0, se = 0] = valeurs as number[];
-  const annee = an < 100 ? an + (an > 68 ? 1900 : 2000) : an;
-  const zone = tz.toUpperCase();
-  let decalage: number | null = Object.hasOwn(FUSEAUX, zone) ? (FUSEAUX[zone] ?? 0) : entierOuNull(zone);
-  if (!Object.hasOwn(FUSEAUX, zone) && decalage === 0 && zone.startsWith("-")) decalage = null;
-  if (decalage) {
-    const a = Math.abs(decalage);
-    decalage = (decalage < 0 ? -1 : 1) * (Math.floor(a / 100) * 3600 + (a % 100) * 60);
-  }
-  if (annee < 1 || annee > 9999 || mois < 1 || mois > 12 || jour < 1 || jour > joursDuMois(annee, mois))
-    return null;
-  if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59) return null;
-  if (decalage !== null && Math.abs(decalage) >= 86400) return null;
-  const utc = new Date(0);
-  utc.setUTCFullYear(annee, mois - 1, jour);
-  utc.setUTCHours(h, mi, se, 0);
-  return utc.getTime() / 1000 - (decalage ?? 0);
+  const month = MONTHS.indexOf(g["mon"] ?? "");
+  const [day, h, mi, s] = [Number(g["day"]), Number(g["h"]), Number(g["mi"]), Number(g["s"])];
+  const monthDays = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  if (day < 1 || day > monthDays || h > 23 || mi > 59 || s > 59) return null;
+  return Date.UTC(year, month, day, h, mi, s) / 1000;
 }
 
 /** Délai d'un `Retry-After` (secondes ou date HTTP) ou `retry-after-ms`, borné à `RETRY_AFTER_CAP_S` ; `null` sans en-tête lisible. */
@@ -442,9 +322,10 @@ export function retryAfterSeconds(
   try {
     secondes = floatPy(brut);
   } catch {
-    const quand = parsedateEpoch(brut);
+    const now = maintenant();
+    const quand = parseHttpDate(brut, now);
     if (quand === null) return null;
-    secondes = quand - maintenant();
+    secondes = quand - now;
   }
   return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, secondes));
 }

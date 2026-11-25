@@ -8,6 +8,7 @@ import {
   ErreurPython,
   estDict,
   floatPy,
+  getCloseMatches,
   lowerPy,
   lstripPy,
   pyJsonLoads,
@@ -19,7 +20,6 @@ import {
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 
-import { getCloseMatches } from "./difflib";
 import { dateValide } from "./temps";
 import { el, enFlottant, estDictOuLigne, estNombrePy, lg, maxListe, nombreBrut, paires } from "./py";
 import type { Ligne } from "./py";

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relais/services.ts — appels de service vers l'hôte d'un compte : actifs (vision), miroir des skills, session d'historique au login. */
 import { statSync } from "node:fs";
-import { gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 
 import { groupeDonnees, strPy, veritePy } from "@elpis/commun";
 import { parseJsonPy } from "@elpis/config";
@@ -16,6 +17,8 @@ import { decrire } from "./http";
 import { entetesRelais } from "./identite";
 import { archiverDossier } from "./tar";
 import { decouperCible } from "@elpis/http";
+
+const gzipAsync = promisify(gzip);
 
 export const FILE_HISTORY_SESSION_PATH = "/internal/file-history/session";
 
@@ -78,7 +81,7 @@ export async function pushSkillsMirror(
   const agent = agentBorne(delaiMs, delaiMs);
   try {
     const formulaire = new FormData();
-    const archive = gzipSync(archiverDossier(dossier), { level: 9 });
+    const archive = await gzipAsync(archiverDossier(dossier), { level: 9 });
     formulaire.append("archive", new Blob([archive], { type: "application/gzip" }), "skills.tar.gz");
     const r = await request(hote.url + "/api/sandbox/skills-mirror", {
       dispatcher: agent,

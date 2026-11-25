@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/reprises.test.ts — taxonomie des pannes LLM, messages, Retry-After et dates HTTP (vecteurs Python), attentes annulables et pause entre tentatives. */
+/** apps/core/test/llm/reprises.test.ts — taxonomie des pannes LLM, messages, Retry-After et dates HTTP, attentes annulables et pause entre tentatives. */
 import "./environnement-fournisseurs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -29,7 +29,6 @@ interface VecteursReprises {
   autres: ({ cas: string } & Description)[];
   llm_failure: { message: string; kind: string; detail: string };
   retry_after: { en_tetes: Record<string, string> | null; secondes: number | null }[];
-  dates: { brut: string; epoch: number | null }[];
   backoff: { tentative: number; base: number | null; plafond: number | null; max: number }[];
   fournisseur: ({
     statut: unknown;
@@ -42,6 +41,41 @@ interface VecteursReprises {
     message: string;
   } & Description)[];
 }
+
+/** Dates from the Python parity vectors that the strict parser reads the same way: [text, epoch seconds] ; `null` = impossible or malformed, so the backoff applies. */
+const AGREED_DATES: [string, number | null][] = [
+  ["Wed, 21 Oct 2015 07:28:00 GMT", 1445412480.0],
+  ["Sunday, 06-Nov-94 08:49:37 GMT", 784111777.0],
+  ["Sun Nov  6 08:49:37 1994", 784111777.0],
+  ["Mon, 32 Jan 2024 00:00:00 GMT", null],
+  ["Wed, 29 Feb 2023 00:00:00 GMT", null],
+  ["Fri, 15 Mar 2024 12:00:00 +2500", null],
+  ["2015-10-21T07:28:00Z", null],
+  ["", null],
+  ["   ", null],
+  ["Wed, 21 Oct 2015 24:00:00 GMT", null],
+  ["Wed, 21 Oct ²015 07:28:00 GMT", null],
+  ["Wed, 21 Octobre 2015 07:28:00 GMT", null],
+];
+
+/** Python-vector dates that are not one of the three RFC 9110 forms (numeric or named zones, RFC 2822 variants, odd spacing): the strict parser returns null so the backoff applies. */
+const NOT_HTTP_DATES = new Set([
+  "Wed, 21 Oct 2015 07:28:00 +0200",
+  "21 Oct 2015 07:28:00 -0000",
+  "Thu, 01 Jan 1970 00:00:00 UT",
+  "Sun, 06 Nov 1994 08:49:37 EST",
+  "Tue, 29 Feb 2024 23:59:59 PDT",
+  "1 jan 2030 10:00 +0130",
+  "01 January 2031 10:00:05",
+  "Sat, 16 Mar 24 12:00:00 Z",
+  "Sat, 16 Mar 69 12:00:00 Z",
+  "Sat, 16 Mar 68 12:00:00 Z",
+  "Wed,21 Oct 2015 07:28:00 GMT",
+  "Wed, 21 Oct 2015 7.28.00 GMT",
+  "Wed, 21 Oct 2015 07:28 GMT",
+  "oct 21 2015 07:28:00 GMT",
+  "Wed, 21 Oct 2015, 07:28:00, GMT",
+]);
 
 const V = lireVecteurs<VecteursReprises>("moteur-reprises");
 let m: Moteur;
@@ -132,16 +166,88 @@ describe("vecteurs Python", () => {
     expect({ message: e.message, kind: e.kind, detail: e.detail }).toEqual(V.llm_failure);
   });
 
-  it("Retry-After (secondes, millisecondes, illisible) borné à 60 s ; dates HTTP comme parsedate_to_datetime", () => {
+  it("Retry-After (secondes, millisecondes, illisible) borné à 60 s", () => {
     for (const c of V.retry_after) {
       const e = c.en_tetes === null ? new m.client.ReadTimeout("") : erreurHttp(429, "", c.en_tetes);
       expect(m.reprises.retryAfterSeconds(e), JSON.stringify(c.en_tetes)).toBe(c.secondes);
     }
-    for (const c of V.dates) expect(m.reprises.parsedateEpoch(c.brut), c.brut).toBe(c.epoch);
     const dans30s = new Date(Date.now() + 30_000).toUTCString();
     const delai = m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": dans30s }));
     expect(delai).toBeGreaterThan(28);
     expect(delai).toBeLessThanOrEqual(30);
+  });
+
+  it("Retry-After as an HTTP date: IMF-fixdate, RFC 850 and asctime, capped; unreadable = null", () => {
+    const delay = (raw: string, epoch: number) =>
+      m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": raw }), () => epoch);
+    expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 10)).toBe(10);
+    expect(delay("Sunday, 06-Nov-94 08:49:37 GMT", 784111777 - 7)).toBe(7);
+    expect(delay("Sun Nov  6 08:49:37 1994", 784111777 - 3)).toBe(3);
+    expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 - 500)).toBe(60);
+    expect(delay("Sun, 06 Nov 1994 08:49:37 GMT", 784111777 + 500)).toBe(0);
+    expect(delay("not a date", 0)).toBeNull();
+    expect(delay("", 0)).toBeNull();
+  });
+
+  it("strict HTTP-date parsing agrees with the Python vectors except where Python was lenient", () => {
+    const rows: string[] = [];
+    for (const [raw, epoch] of AGREED_DATES) {
+      const delay = m.reprises.retryAfterSeconds(
+        erreurHttp(429, "", { "retry-after": raw }),
+        () => (epoch ?? 5) - 5,
+      );
+      if (delay !== (epoch === null ? null : 5))
+        rows.push(`${JSON.stringify(raw)} epoch=${epoch} delay=${delay}`);
+    }
+    for (const raw of NOT_HTTP_DATES) {
+      const delay = m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": raw }), () => 0);
+      if (delay !== null) rows.push(`${JSON.stringify(raw)} should be rejected, got ${delay}`);
+    }
+    expect(rows).toEqual([]);
+  });
+
+  it("zone-less HTTP-dates (asctime) are read as GMT whatever the host time zone", () => {
+    const previous = process.env["TZ"];
+    try {
+      for (const tz of ["Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
+        process.env["TZ"] = tz;
+        const raw = "Sun Nov  6 08:49:37 1994";
+        const delay = m.reprises.retryAfterSeconds(
+          erreurHttp(429, "", { "retry-after": raw }),
+          () => 784111777 - 5,
+        );
+        expect(delay, tz).toBe(5);
+      }
+    } finally {
+      if (previous === undefined) delete process.env["TZ"];
+      else process.env["TZ"] = previous;
+    }
+  });
+
+  it("rejects merged headers, partial dates, rollover and 24:00:00 so the backoff applies", () => {
+    for (const raw of [
+      "5, 10",
+      "1 2",
+      "2025-01-01",
+      "Mon, 31 Feb 2025 00:00:00 GMT",
+      "Wed, 21 Oct 2015 24:00:00 GMT",
+      "Wed, 21 Oct 2015 07:28:00 EST",
+      "Wed, 21 Oct 2015 07:28:00 +01:00",
+      "Wed, 21 Oct 2015 07:28:00",
+    ])
+      expect(
+        m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": raw }), () => 0),
+        raw,
+      ).toBeNull();
+  });
+
+  it("RFC 850 two-digit years more than 50 years ahead mean the previous century", () => {
+    const at = (year: number) => Date.UTC(year, 0, 1) / 1000;
+    const raw = "Sunday, 06-Nov-94 08:49:37 GMT";
+    // now = 2026: 94 -> 2094 is > 2076, so 1994
+    expect(m.reprises.parseHttpDate(raw, at(2026))).toBe(Date.UTC(1994, 10, 6, 8, 49, 37) / 1000);
+    // now = 2060: 94 -> 2094 is within 50 years
+    expect(m.reprises.parseHttpDate(raw, at(2060))).toBe(Date.UTC(2094, 10, 6, 8, 49, 37) / 1000);
   });
 
   it("backoff à gigue complète : plafond min(cap, base·2^tentative)", () => {

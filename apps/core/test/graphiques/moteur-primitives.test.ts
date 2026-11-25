@@ -3,7 +3,7 @@
 import { ErreurPython, FlottantPy, versFlottantPy } from "@elpis/commun";
 import { describe, expect, it } from "vitest";
 
-import { getCloseMatches } from "../../src/graphiques/moteur/difflib";
+import { getCloseMatches } from "@elpis/commun";
 import { divEntierePy } from "../../src/graphiques/moteur/compile/statistiques";
 import {
   ALIAS_OPTIONS,

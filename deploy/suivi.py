@@ -248,7 +248,7 @@ class Suivi:
         try:
             term = T.Terminal()
             term.__enter__()
-        except Exception:
+        except Exception:  # noqa: BLE001
             self.secours = True
             return
         self.term, self.unicode, self.color = term, term.unicode, term.color
@@ -260,11 +260,11 @@ class Suivi:
             term, self.term = self.term, None
             try:
                 termios.tcflush(term.fd, termios.TCIFLUSH)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
             try:
                 term.__exit__(None, None, None)
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
 
     def dessiner(self) -> None:
@@ -280,7 +280,7 @@ class Suivi:
             efface = "\x1b[2J" if self.term.resized else ""
             self.term.resized = False
             self.term.write(efface + "\x1b[H" + "\x1b[K\r\n".join(self.image(w, h)) + "\x1b[K\x1b[J")
-        except Exception:
+        except Exception:  # noqa: BLE001
             self.en_texte()
             self.sortie(b"\n".join(list(self.lignes)[-30:]) + b"\n")
         self.dessin, self.sale = maintenant, False

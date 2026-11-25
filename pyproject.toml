@@ -40,17 +40,9 @@ combine-as-imports = true
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401"]
 # Frozen zone: not linted for broad excepts.
-"desktop-agent/**" = ["BLE", "S110", "S112"]  # baseline, to shrink
-# Baseline, to shrink: files that violate the silent-failure rules (S110, S112, BLE001) today.
-"deploy/configure.py" = ["BLE001", "S110"]  # baseline, to shrink
-"deploy/suivi.py" = ["BLE001", "S110"]  # baseline, to shrink
-"deploy/voice/tts/tts_service.py" = ["BLE001"]  # baseline, to shrink
-"office/elpis_office/_pptx/render/elements.py" = ["S110"]  # baseline, to shrink
-"rag_app/extracteur/format_texte.py" = ["S110"]  # baseline, to shrink
-"rag_app/extracteur/pdf_page.py" = ["S112"]  # baseline, to shrink
-"sandbox-agent/server.py" = ["S112"]  # baseline, to shrink
+"desktop-agent/**" = ["BLE", "S110", "S112"]
 # ASYNC : un test asynchrone peut bloquer sa propre boucle.
-"tests/**" = ["F401", "F841", "ASYNC", "RUF012", "SIM115", "BLE", "S110"]  # S110: baseline, to shrink
+"tests/**" = ["F401", "F841", "ASYNC", "RUF012", "SIM115", "BLE"]
 
 [tool.mypy]
 # Typage (2026-09-29) : un premier périmètre, élargi au fil des lots.

@@ -321,7 +321,7 @@ def read_json(p: Path) -> Dict[str, Any]:
     try:
         d = json.loads(read_text(p))
         return d if isinstance(d, dict) else {}
-    except Exception:
+    except Exception:  # noqa: BLE001
         return {}
 
 
@@ -615,7 +615,7 @@ def primary_ip() -> str:
         for ip in out.split():
             if "." in ip and not ip.startswith("127.") and not ip.startswith("172.17."):
                 return ip
-    except Exception:                                           # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110
         pass
     return socket.gethostname()
 
@@ -935,7 +935,7 @@ def step_sandbox(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> Non
         default_image = subprocess.run(
             [str(ROOT / "deploy/docker/sandbox/build_offline.sh"), "--print-image"],
             capture_output=True, text=True, timeout=10).stdout.strip()
-    except Exception:                                           # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110
         pass
     image = pick(a.sandbox_image, "ELPIS_CFG_SANDBOX_IMAGE", ex.get("image"), default_image)
     if image_officielle(image, default_image):   # d'une version antérieure : la livrée
@@ -1911,7 +1911,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
     try:
         sys.stdout.reconfigure(line_buffering=True)
-    except Exception:                                           # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110
         pass
     for k in ("rag", "voice", "db_transfer"):
         v = getattr(a, k)

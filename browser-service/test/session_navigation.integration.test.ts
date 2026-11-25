@@ -24,10 +24,12 @@ const GOLDEN = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
   "..",
-  "packages",
-  "outils-mcp",
-  "goldens",
-  "browser.json",
+  "apps",
+  "toolhost",
+  "src",
+  "mcp",
+  "browser",
+  "browser.golden.json",
 );
 const SAUTER = await raisonDeSauter();
 

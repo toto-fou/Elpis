@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/interface/statiques.ts — `/static/*` : fichiers de `frontend/`, build Vite haché et URL à la version du fichier immuables, autres JS/CSS/HTML revalidés, texte compressé (brotli, gzip). */
 import { createHash } from "node:crypto";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
-import { extname, relative, sep } from "node:path";
+import { extname, join, relative, sep } from "node:path";
 
 import { send } from "@fastify/send";
 import type { FileSendResult } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { HttpError } from "@elpis/commun";
 
+import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { COMPRESSIBLE, VariantesEnMemoire, encodageAccepte } from "./compression";
 import type { Encodage } from "./compression";
 
@@ -118,6 +119,7 @@ function repondre(
 export function servirStatique(frontend: string, prefixe = "/static") {
   const racineReelle = realpathSync(frontend);
   const variantes = new VariantesEnMemoire();
+  const stylesheet = expandedStylesheet(frontend);
   const options = {
     root: frontend,
     index: false,
@@ -148,6 +150,28 @@ export function servirStatique(frontend: string, prefixe = "/static") {
       requete.headers.range === undefined && COMPRESSIBLE.test(cheminBrut)
         ? encodageAccepte(requete.headers["accept-encoding"])
         : null;
+    if (cheminBrut === `/${MAIN_STYLESHEET}` && existsSync(join(frontend, MAIN_STYLESHEET))) {
+      const snap = stylesheet.current();
+      const etag = `W/"${snap.version}${encodage ?? ""}"`;
+      const headers: Record<string, string> = {
+        "content-type": typeStatique(MAIN_STYLESHEET),
+        "cache-control":
+          version === snap.version ? "public, max-age=31536000, immutable" : "no-cache, must-revalidate",
+        vary: "Accept-Encoding",
+        etag,
+      };
+      const candidates = String(requete.headers["if-none-match"] ?? "")
+        .split(",")
+        .map((t) => t.trim());
+      if (candidates.includes("*") || candidates.includes(etag))
+        return reponse.code(304).headers(headers).send();
+      if (encodage === null) return reponse.code(200).headers(headers).send(snap.body);
+      headers["content-encoding"] = encodage;
+      return reponse
+        .code(200)
+        .headers(headers)
+        .send(await stylesheet.variant(snap, encodage));
+    }
     if (encodage !== null && cheminBrut.startsWith("/dist/assets/")) {
       const v = await send(requete.raw, cheminBrut + SUFFIXES[encodage], options);
       const chemin = v.type === "file" ? servi(v.metadata.path, SUFFIXES[encodage]) : null;

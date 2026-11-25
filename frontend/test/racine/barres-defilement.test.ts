@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** frontend/test/racine/barres-defilement.test.ts — barres de défilement discrètes : marque d'une seconde après un défilement ; règles CSS. */
-import fs from "node:fs";
 import path from "node:path";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLE_CHROME } from "../../src/app/racine/domaine";
 import ChromeApp from "../../src/components/racine/ChromeApp.vue";
 import { demonter, etat, monter } from "../chat/page/montage";
+import { readSheet } from "../css/sheet";
 
 afterEach(() => {
   demonter();
@@ -46,7 +46,7 @@ describe("barres de défilement discrètes", () => {
   });
 
   it("règles CSS : transparentes au repos, visibles au survol, au focus et au défilement, gouttière stable", () => {
-    const css = fs.readFileSync(path.resolve(__dirname, "../../css/style.css"), "utf8");
+    const css = readSheet(path.resolve(__dirname, "../../css/style.css"));
     const bloc = css.slice(css.indexOf("/* Barres de défilement discrètes"));
     expect(bloc).toContain("* { scrollbar-width: thin; scrollbar-color: transparent transparent; }");
     expect(bloc).toContain(":is(:hover, :focus-within, .elpis-defile)");

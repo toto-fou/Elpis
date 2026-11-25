@@ -9,7 +9,7 @@ document describes how the interface applies them, based on the code
 
 - **Vite build**: Vue 3 and TypeScript, components as SFCs compiled by Vite
   (`frontend/dist`); the stylesheets in `frontend/css/` are served as is.
-- **Everything goes through tokens** (CSS variables) defined in `style.css`. A
+- **Everything goes through tokens** (CSS variables) defined in `style.css` (`tokens.css`). A
   theme only redefines tokens; so does dark mode.
 - **Precompiled Tailwind** (`frontend/css/style.tailwind.css`, generated); the
   common color utilities are **re-mapped to tokens**: writing

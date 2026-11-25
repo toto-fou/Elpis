@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { readSheet } from "./sheet";
 
 const ROOT = join(import.meta.dirname, "../..");
 const TAG = /<(transition(?:-group)?)\b[^>]*?\bname\s*=\s*["']([A-Za-z0-9_-]+)["']/gi;
@@ -25,7 +26,7 @@ function sheets(): string {
     join(ROOT, "css", "style.css"),
     ...cssIn(join(ROOT, "css", "skins")),
     ...cssIn(join(ROOT, "src", "styles")),
-  ].map(read);
+  ].map((f) => (f.endsWith("style.css") ? readSheet(f) : read(f)));
   for (const page of ["index.html", "admin.html"]) {
     for (const m of read(join(ROOT, page)).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g))
       parts.push(m[1] ?? "");

@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** frontend/test/css/animations-compositeur.test.ts — les animations infinies pendant un tour (pastille du volet, éclat des libellés vivants) n'animent que transform et opacity ; la copie du libellé reste immobile sous la fenêtre qui glisse. */
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const STYLE = readFileSync(join(import.meta.dirname, "../../css/style.css"), "utf8").replace(
-  /\/\*[\s\S]*?\*\//g,
-  "",
-);
+import { readSheet } from "./sheet";
+
+const STYLE = readSheet(join(import.meta.dirname, "../../css/style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
 
 // Contenu entre les accolades qui suivent `debut`.
 function bloc(debut: string): string {

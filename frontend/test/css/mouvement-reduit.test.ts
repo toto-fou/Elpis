@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { readSheet } from "./sheet";
 
 const FRONT = join(import.meta.dirname, "../..");
 const FEUILLES = [
@@ -51,7 +52,7 @@ function analyser(source: string): { regles: Regle[]; keyframes: Map<string, str
   return { regles, keyframes };
 }
 
-const SHEETS = FEUILLES.map((f) => ({ f, ...analyser(readFileSync(join(FRONT, f), "utf8")) }));
+const SHEETS = FEUILLES.map((f) => ({ f, ...analyser(readSheet(join(FRONT, f))) }));
 const REGLES = SHEETS.flatMap((s) => s.regles.map((r) => ({ ...r, f: s.f })));
 const KEYFRAMES = new Map(SHEETS.flatMap((s) => [...s.keyframes]));
 const REDUIT = REGLES.filter((r) => r.contexte.some((c) => /prefers-reduced-motion:\s*reduce/.test(c)));

@@ -5,7 +5,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const STYLE = readFileSync(join(import.meta.dirname, "../../css/style.css"), "utf8");
+import { readSheet } from "./sheet";
+
+const STYLE = readSheet(join(import.meta.dirname, "../../css/style.css"));
 const CHROME = readFileSync(join(import.meta.dirname, "../../src/components/racine/ChromeApp.vue"), "utf8");
 
 describe("notifications et tiroir ouvert", () => {

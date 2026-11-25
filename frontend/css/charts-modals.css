@@ -1,0 +1,285 @@
+/* Graphiques du chat (graphiques.ts) : entre deux redessins, le dessin ECharts (racine et calques) s'étire à la largeur de son hôte. */
+.elpis-graphique > div:first-child,
+.elpis-graphique > div:first-child > canvas { width: 100% !important; }
+
+/* ─── Éditeur plein écran ─────────────────────────────────────────────
+   La classe ne fait que retirer la bordure et monter le z-index ; la largeur
+   et flex-grow passent par le :style du gabarit.
+   ──────────────────────────────────────────────────────────────────── */
+.editor-fullscreen {
+    border: none;
+    z-index: 60;
+}
+
+/* ─── Modal entrée/sortie fluide ──────────────────────────────────────
+   Les modaux utilisent `animate-[fadeIn_...]` / `animate-[slideUp_...]`
+   qui ne jouent qu'à l'ouverture. À la fermeture, `v-if=false` supprime
+   l'élément instantanément → effet "paf, disparu".
+
+   On fournit des classes Vue <Transition> réutilisables. Les templates
+   peuvent wrapper n'importe quel modal dans :
+     <Transition name="modal">
+       <div v-if="showX" class="...">...</div>
+     </Transition>
+
+   et l'entrée ET la sortie seront animées (fade + légère remontée).
+   ──────────────────────────────────────────────────────────────────── */
+.modal-enter-active,
+.modal-leave-active {
+    transition: opacity var(--duree) var(--courbe-fondu);
+}
+.modal-enter-active > *,
+.modal-leave-active > * {
+    transition: opacity var(--duree) var(--courbe-fondu), transform var(--duree) var(--courbe-entree);
+}
+.modal-enter-from,
+.modal-leave-to {
+    opacity: 0;
+}
+.modal-enter-from > *,
+.modal-leave-to > * {
+    opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .modal-enter-from > *,
+    .modal-leave-to > * {
+        transform: translateY(12px) scale(0.98);
+    }
+}
+
+/* Fenêtre « Ajouter un dépôt » : ancrée en haut (sa hauteur change sans qu'elle se déplace), liste de
+   hauteur fixe (chargement, erreur ou dépôts : même place), récapitulatif libellé / valeur. */
+.elpis-clone-fond { align-items: flex-start; overflow-y: auto; padding: min(12vh, 7rem) 1rem 1rem; }
+.elpis-clone-compte { min-height: 2.625rem; }
+.elpis-clone-liste { height: 13rem; }
+.elpis-clone-recap { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0.625rem 0.75rem; }
+.elpis-clone-recap > [data-identifiants] { grid-column-start: 2; }
+.elpis-clone-recap > p { overflow-wrap: anywhere; }
+
+/* ─── Menus flottants : transitions « popover » et « popover-up » (<TransitionMenu>) ───
+   Menus déroulants et contextuels, listes de choix, sous-menus, palettes et petits flottants.
+   « popover » s'ouvre vers le bas depuis le bord haut de son ancre, « popover-up » (menu posé
+   au-dessus de son bouton) vers le haut depuis le bord bas ; `.menu-ancre-gauche` ou
+   `.menu-ancre-droite` place l'origine au coin de l'ancre. Entrée : fondu, glissement de
+   `--menu-glisse` et échelle `--menu-echelle`, décélérés ; @starting-style la fait partir
+   dès la première image du menu (Vue n'ôte `-enter-from` que deux images plus tard). Sortie
+   plus brève : son état final est posé dès `-leave-active` (départ à la première image) et le
+   menu qui part ne prend plus ni clic ni focus. Les deux partent avec une image d'avance
+   (`--duree-image`) : sans elle, la première image d'une transition jouée par le compositeur
+   montre encore l'état de départ. Opacité et transform seulement ; un skin règle durées,
+   courbes, glissement et échelle en surchargeant ces variables sur ces classes. */
+:is(.popover-enter-active, .popover-leave-active, .popover-up-enter-active, .popover-up-leave-active) {
+    --menu-glisse: 6px;
+    --menu-echelle: 0.97;
+}
+.popover-enter-active,
+.popover-up-enter-active {
+    transition: opacity var(--duree) var(--courbe-entree), transform var(--duree) var(--courbe-entree);
+    transition-delay: calc(-1 * var(--duree-image));
+}
+.popover-leave-active,
+.popover-up-leave-active {
+    transition: opacity var(--duree-courte) var(--courbe-fondu), transform var(--duree-courte) var(--courbe-fondu);
+    transition-delay: calc(-1 * var(--duree-image));
+    opacity: 0;
+}
+.popover-enter-active, .popover-leave-active { transform-origin: var(--menu-origine, center) top; }
+.popover-up-enter-active, .popover-up-leave-active { transform-origin: var(--menu-origine, center) bottom; }
+.menu-ancre-gauche { --menu-origine: left; }
+.menu-ancre-droite { --menu-origine: right; }
+@starting-style {
+    .popover-enter-active,
+    .popover-up-enter-active { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    @starting-style {
+        .popover-enter-active { transform: translateY(calc(-1 * var(--menu-glisse))) scale(var(--menu-echelle)); }
+        .popover-up-enter-active { transform: translateY(var(--menu-glisse)) scale(var(--menu-echelle)); }
+    }
+    .popover-leave-active { transform: translateY(calc(-1 * var(--menu-glisse))) scale(var(--menu-echelle)); }
+    .popover-up-leave-active { transform: translateY(var(--menu-glisse)) scale(var(--menu-echelle)); }
+}
+/* Un menu ou une fenêtre qui S'EN VA reste dans le DOM le temps de sa sortie : sans ça, il
+   continue d'intercepter le clic suivant — et l'utilisateur qui referme un menu pour
+   cliquer derrière retombe dessus. */
+.popover-leave-active,
+.popover-up-leave-active,
+.modal-leave-active {
+    pointer-events: none;
+}
+
+/* ─── Transition « model-load » : la barre de chargement rend sa place ─────
+   La barre de progression du chargement d'un modèle vit DANS la barre de
+   prompt : quand elle disparaît, tout ce qui la suit se décale d'un coup —
+   un « saut » signalé en usage. On fait donc collapser sa largeur au lieu de
+   la retirer sèchement. `max-width` plutôt que `width` : le contenu garde sa
+   taille naturelle pendant l'animation. */
+.model-load-enter-active,
+.model-load-leave-active {
+    transition: opacity var(--duree) var(--courbe-fondu), max-width var(--duree) var(--courbe-fondu), gap var(--duree) var(--courbe-fondu);
+    overflow: hidden;
+    max-width: 140px;
+}
+.model-load-enter-from,
+.model-load-leave-to {
+    opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .model-load-enter-from,
+    .model-load-leave-to {
+        max-width: 0;
+        gap: 0;
+    }
+}
+
+/* ─── Transition « toast » ─────────────────────────────────────────────────
+   Ancrage bas-droite, empilement en colonne : on entre par le bas (sens de
+   la pile) et on sort par la droite (sens de la sortie d'écran). `.toast-move`
+   existe pour que les toasts restants GLISSENT vers leur nouvelle place
+   quand l'un d'eux part, au lieu de sauter. */
+.toast-enter-active,
+.toast-leave-active {
+    transition: opacity var(--duree) var(--courbe-fondu), transform var(--duree) var(--courbe-entree);
+}
+.toast-enter-from,
+.toast-leave-to {
+    opacity: 0;
+}
+.toast-move {
+    transition: transform var(--duree) var(--courbe-entree);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .toast-enter-from {
+        transform: translateY(12px) scale(0.98);
+    }
+    .toast-leave-to {
+        transform: translateX(16px);
+    }
+}
+
+/* ─── Mouvement réduit (prefers-reduced-motion: reduce) ──────────────
+   Ce que la préférence vise (WCAG 2.3.3) est le mouvement : déplacement,
+   échelle, taille, rotation décorative. Un fondu d'opacité ou de couleur
+   n'en est pas un, et un indicateur figé se lit comme un gel de l'app. Règle :
+   - gardés : fondus d'opacité et de couleur, 150 ms au plus ; pouls d'opacité
+     des indicateurs d'activité, ralentis ;
+   - retirés : transform, largeur, hauteur, marges, position ; rotation décorative
+     (la roue de chargement tourne, ralentie : une roue figée se lit comme un gel).
+   Chaque transition Vue nommée est citée ici : elle ne matche aucun sélecteur
+   générique ([class*=…]). Ses décalages d'entrée sont posés hors de ce mode
+   (@media no-preference), l'élément apparaît donc à sa place finale.
+   ──────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    /* Utilitaires de transition : couleur et opacité seulement. */
+    .transition:not(.transition-none),
+    .transition-all,
+    [class*="transition-"]:not(.transition-none),
+    [class*="duration-"] {
+        transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
+        transition-duration: 150ms !important;
+    }
+    /* Éditeur de code : son volet de recherche se pose sans glisser (défilement et curseur : options de Monaco, instances.ts). */
+    .monaco-editor .find-widget { transition: none !important; }
+    /* Transitions Vue nommées : fondu d'opacité seul, à la durée de leur jeton si elle est plus courte que 150 ms. */
+    .popover-leave-active, .popover-up-leave-active,
+    .tool-detail-enter-active,
+    .volet-enter-active, .volet-leave-active {
+        transition-property: opacity !important;
+        transition-duration: min(var(--duree-courte), 150ms) !important;
+    }
+    .popover-enter-active, .popover-up-enter-active,
+    .modal-enter-active, .modal-leave-active,
+    .modal-enter-active > *, .modal-leave-active > *,
+    .toast-enter-active, .toast-leave-active,
+    .fade-enter-active, .fade-leave-active,
+    .model-load-enter-active, .model-load-leave-active,
+    .adm-tiroir-enter-active, .adm-tiroir-leave-active,
+    .adm-tiroir-enter-active > .adm-drawer, .adm-tiroir-leave-active > .adm-drawer,
+    .adm-bar-enter-active, .adm-bar-leave-active {
+        transition-property: opacity !important;
+        transition-duration: min(var(--duree), 150ms) !important;
+    }
+    .elpis-ligne-enter-active, .elpis-ligne-leave-active {
+        transition-property: opacity !important;
+        transition-duration: min(var(--duree-courte), 150ms) !important;
+    }
+    .toast-move, .elpis-ligne-move { transition: none !important; }
+    /* Transitions écrites à la main qui déplacent, tournent ou redimensionnent. */
+    .elpis-zoom-btn,
+    .set-switch-track::after,
+    .adm-details > summary::before,
+    .np-card__chev,
+    .np-depli,
+    .task-run-caret,
+    .elpis-effect-caret,
+    .elpis-img-tile__fill { transition: none !important; }
+    .adm-progression { transition-duration: 150ms !important; }
+    /* Animations Tailwind : retirées (spinners plein écran, apparitions), sauf ce qui suit.
+       .animate-[fadeIn_…] est un fondu : gardé, court. .animate-[slideUp_…] devient ce fondu. */
+    [class*="animate-"],
+    .elpis-changed-line-highlight,
+    .elpis-changed-line-gutter {
+        animation: none !important;
+    }
+    [class*="animate-[fadeIn_"],
+    [class*="animate-[slideUp_"] { animation: fadeIn 150ms ease-out !important; }
+    /* Indicateurs d'activité, ralentis. Roue de chargement : rotation à 2 s/tour au lieu de 1 s.
+       Keyframes à nous : l'ordre d'injection de la feuille Tailwind n'y change rien. */
+    .animate-spin { animation: elpisSpinReduced 2s linear infinite !important; }
+    @keyframes elpisSpinReduced { to { transform: rotate(360deg); } }
+    /* Pouls d'opacité (point, étape d'outil, jauge). Une classe motion-reduce:animate-none du markup garde le dernier mot. */
+    .animate-pulse:not(.motion-reduce\:animate-none) { animation: elpisPulseReduced 3s ease-in-out infinite !important; }
+    @keyframes elpisPulseReduced { 50% { opacity: 0.4; } }
+    /* Halo « ping » : l'échelle disparaît, le halo reste agrandi et respire en opacité autour de son point. */
+    .animate-ping:not(.motion-reduce\:animate-none) { transform: scale(1.8); animation: elpisPingReduced 2.4s ease-in-out infinite !important; }
+    @keyframes elpisPingReduced { 0%, 100% { opacity: 0; } 50% { opacity: 0.6; } }
+    /* Indicateur « typing » : trois points dont l'opacité ondule, sans la montée. */
+    .elpis-typing > span { animation: elpisTypingReduced 2.4s ease-in-out infinite !important; }
+    .elpis-typing > span:nth-child(2) { animation-delay: .32s !important; }
+    .elpis-typing > span:nth-child(3) { animation-delay: .64s !important; }
+    @keyframes elpisTypingReduced { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
+    /* Point d'activité + curseur du terminal en direct : une commande tourne. */
+    .shell-live-dot.is-running { animation: shellDotPulse 3s ease-in-out infinite !important; }
+    .shell-live-body .sh-cursor { animation: shellDotPulse 3s ease-in-out infinite !important; }
+    /* Éclat des libellés vivants. */
+    .mem-wave-fenetre, .mem-wave-copie { animation-duration: 3.4s !important; }
+    .editor-fullscreen { animation: none !important; }
+    /* Profils réseau : la carte s'ouvre d'un coup, la vue d'un onglet s'affiche sans fondu. */
+    .np-fondu { animation: none !important; }
+    /* Flash de saut (outline / recherche) — pas de pulsation animée. */
+    .vs-jump-flash { animation: none !important; background-color: color-mix(in srgb, var(--accent-500) 10%, transparent) !important; }
+}
+
+/* ─── Flash de cible après scrollToMessage (sommaire, recherche) ──────
+   Surlignage bref du message vers lequel on a sauté.
+   Posé/retiré par le défilement virtuel (classe .vs-jump-flash, 1,2 s). */
+@keyframes elpisJumpFlash {
+    0%   { background-color: color-mix(in srgb, var(--accent-500) 16%, transparent); }
+    100% { background-color: transparent; }
+}
+.vs-jump-flash {
+    animation: elpisJumpFlash 1.2s ease-out;
+    border-radius: 0.5rem;
+}
+
+/* ─── Flash de renommage de chat (titre auto-généré par le modèle) ────
+   Posé 1,6 s sur le titre du header ET l'entrée sidebar
+   quand l'event 'final' porte un `title` (re)généré — feedback visuel du
+   renommage. Même famille que .vs-jump-flash (pulse de fond, pas de
+   transform → sans danger vestibulaire ; version statique en
+   reduced-motion, la classe étant retirée par JS le fond se nettoie). */
+@keyframes elpisTitleFlash {
+    0%   { background-color: color-mix(in srgb, var(--accent-500) 30%, transparent); }
+    100% { background-color: transparent; }
+}
+.elpis-title-flash {
+    animation: elpisTitleFlash 1.6s ease-out;
+    border-radius: 0.375rem;
+}
+@media (prefers-reduced-motion: reduce) {
+    .elpis-title-flash {
+        animation: none !important;
+        background-color: color-mix(in srgb, var(--accent-500) 14%, transparent) !important;
+    }
+}
+

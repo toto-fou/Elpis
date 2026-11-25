@@ -33,6 +33,8 @@ beforeAll(async () => {
   writeFileSync(join(frontend, "dist/assets/gros-Ab1.js.gz"), gzipSync(GROS_JS));
   mkdirSync(join(frontend, "css"), { recursive: true });
   writeFileSync(join(frontend, "css/grande.css"), GRANDE_CSS);
+  writeFileSync(join(frontend, "css/entry.css"), '@import "part.css";\n');
+  writeFileSync(join(frontend, "css/part.css"), ".a{color:red}\n");
   mkdirSync(join(frontend, "polices"), { recursive: true });
   writeFileSync(join(frontend, "polices/a.woff2"), Buffer.alloc(4096, 7));
   writeFileSync(join(frontend, "dist/.vite/manifest.json"), "{}");
@@ -114,6 +116,30 @@ describe("service des fichiers", () => {
       headers: { "if-none-match": String(etag) },
     });
     expect(r304.statusCode).toBe(304);
+  });
+
+  it("imported stylesheet (@import, no ?v=): served, revalidated on every visit, never frozen after an update", async () => {
+    const url = "/static/css/part.css";
+    const r = await app.inject({ method: "GET", url });
+    expect([r.statusCode, r.headers["content-type"], r.headers["cache-control"], r.body]).toEqual([
+      200,
+      "text/css; charset=utf-8",
+      "no-cache, must-revalidate",
+      ".a{color:red}\n",
+    ]);
+    const r304 = await app.inject({
+      method: "GET",
+      url,
+      headers: { "if-none-match": String(r.headers["etag"]) },
+    });
+    expect(r304.statusCode).toBe(304);
+    writeFileSync(join(frontend, "css/part.css"), ".a{color:blue}\n");
+    const apres = await app.inject({
+      method: "GET",
+      url,
+      headers: { "if-none-match": String(r.headers["etag"]) },
+    });
+    expect([apres.statusCode, apres.body]).toEqual([200, ".a{color:blue}\n"]);
   });
 
   it("version du fichier : immuable, 304 compris ; fichier modifié : son ancienne URL est revalidée", async () => {

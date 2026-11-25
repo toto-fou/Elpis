@@ -1,0 +1,75 @@
+/* ================================================================
+ * CHAT — LIGNES D'EFFETS : mémoire
+ *   Écritures en mémoire, visibles dans le fil HORS du conteneur « Travail
+ *   de l'assistant » (les tâches vivent dans le chip de la barre de prompt). Registre calme (même gabarit que
+ *   les lignes de sous-agents) : icône + libellé au passé + extrait ; la
+ *   ligne mémoire se déplie (ajouté / retiré, Annuler, Gérer la mémoire).
+ *   Couleur = état seulement : rouge = échec, ambre = mémoire pleine.
+ * ================================================================ */
+.elpis-effects { margin: 0.25rem 0 0.5rem; display: flex; flex-direction: column; gap: 0.1rem; }
+.elpis-effect { max-width: min(680px, 88vw); font-size: 12.5px; color: var(--text-500); }
+.elpis-effect-head {
+    display: flex; align-items: center; gap: 0.4rem;
+    width: 100%; min-width: 0; padding: 0.1rem 0;
+    background: none; border: none; text-align: left;
+    color: inherit; font: inherit; cursor: pointer; user-select: none;
+}
+.elpis-effect-head:disabled { cursor: default; }
+.elpis-effect-head:not(:disabled):hover .elpis-effect-label { color: var(--text-700); }
+.elpis-effect-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.elpis-effect-ico { flex: none; font-size: 13px; color: var(--text-400); }
+.elpis-effect-label { flex: none; font-weight: 600; color: var(--text-600); white-space: nowrap; }
+.elpis-effect-store { flex: none; color: var(--text-400); white-space: nowrap; }
+.elpis-effect-title {
+    flex: 0 1 auto; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--text-500);
+}
+.elpis-effect-tag {
+    flex: none; font-size: 11px; padding: 0 0.35rem; border-radius: 4px;
+    background: var(--surface-3); color: var(--text-500);
+}
+.elpis-effect-caret { flex: none; font-size: 9px; color: var(--text-300); transition: transform .15s ease; }
+.elpis-effect.is-open .elpis-effect-caret { transform: rotate(90deg); }
+.elpis-effect.is-error .elpis-effect-ico,
+.elpis-effect.is-error .elpis-effect-label { color: var(--danger-text); }
+.elpis-effect.is-full .elpis-effect-ico,
+.elpis-effect.is-full .elpis-effect-label { color: var(--warn-text); }
+.elpis-effect-body {
+    margin: 0.2rem 0 0.35rem 0.4rem; padding-left: 0.75rem;
+    border-left: 2px solid var(--border);
+    display: flex; flex-direction: column; gap: 0.25rem;
+}
+.elpis-effect-msg { margin: 0; color: var(--text-500); }
+.elpis-effect-msg.is-error { color: var(--danger-text); }
+.elpis-effect-entry {
+    padding: 0.3rem 0.55rem; border-radius: var(--radius-sm, 6px);
+    background: var(--surface-2); color: var(--text-700);
+    white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45;
+}
+.elpis-effect-entry.is-added { box-shadow: inset 2px 0 0 var(--ok-text); }
+.elpis-effect-entry.is-removed {
+    box-shadow: inset 2px 0 0 var(--danger-text);
+    color: var(--text-500); text-decoration: line-through;
+    text-decoration-color: color-mix(in srgb, var(--danger-text) 60%, transparent);
+}
+.elpis-effect-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.elpis-effect-btn {
+    padding: 0.15rem 0.5rem; border-radius: 5px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text-600); font-size: 12px; cursor: pointer;
+}
+.elpis-effect-btn:hover:not(:disabled) { background: var(--surface-3); color: var(--text-800); }
+.elpis-effect-btn:disabled { opacity: .55; cursor: default; }
+.elpis-effect-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Réglages → Mémoire : origine d'une note (date + chat qui l'a écrite). */
+.mem-origin { margin-top: 0.2rem; font-size: 11px; color: var(--text-400); }
+.mem-origin-link {
+    background: none; border: none; padding: 0; font: inherit; color: var(--text-500);
+    cursor: pointer; text-decoration: underline; text-decoration-style: dotted;
+    text-underline-offset: 2px;
+}
+.mem-origin-link:hover { color: var(--text-700); }
+.mem-origin-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+

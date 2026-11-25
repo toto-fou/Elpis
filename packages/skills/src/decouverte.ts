@@ -3,7 +3,16 @@
 import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
-import { comparePointsDeCode, ErreurPython, lowerPy, reprPy, sansAccentsPy, stripPy } from "@elpis/commun";
+import {
+  comparePointsDeCode,
+  ErreurPython,
+  isErrno,
+  lowerPy,
+  reprPy,
+  sansAccentsPy,
+  stripPy,
+  warnThrottled,
+} from "@elpis/commun";
 import { racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";
 
@@ -66,8 +75,9 @@ export function racineSkillsGlobale(): string {
   const candidat = pyJoin(racineDepot(), "skills");
   try {
     if (statSync(candidat).isDirectory()) return candidat;
-  } catch {
-    /* absent : repli relatif */
+  } catch (e) {
+    if (!estErreurOs(e)) throw e;
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[skills] global skills root", e);
   }
   return "skills";
 }

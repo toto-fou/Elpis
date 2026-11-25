@@ -27,6 +27,8 @@ import { liveConfigValue } from "@elpis/config";
 import { hostAddresses } from "@elpis/securite";
 import type { HoteMachine, Resolveur } from "@elpis/securite";
 
+import { warnNameOnly } from "./trace";
+
 // Réseaux « locaux » : joignables, sauf liste blanche qui ne les nomme pas.
 const RESEAUX_LOCAUX: readonly Reseau[] = [
   "10.0.0.0/8",
@@ -186,7 +188,8 @@ export function jugeRelaisBac(
     else
       try {
         adresses = await (options.resoudre ?? resoudreSysteme)(nom, null);
-      } catch {
+      } catch (e) {
+        warnNameOnly("[browser] name resolution failed", e);
         return { ok: false, motif: `name not found (${nom})` };
       }
     if (adresses.length === 0) return { ok: false, motif: `name not found (${nom})` };

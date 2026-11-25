@@ -3,9 +3,12 @@
 import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 
 import { NOMS_HOTE } from "@elpis/bac";
+import { isErrno, warnThrottled } from "@elpis/commun";
 import { config, pyJoin, racineDepot, safeSandboxName } from "@elpis/config";
 import { O_PATH } from "@elpis/securite";
 import { Agent, request } from "undici";
+
+import { warnNameOnly } from "./trace";
 
 const O_CLOEXEC = 0o2000000;
 /** Dossier de l'agent dans `<P>` (`AGENT_RUN_DIR` de @elpis/bac), monté sur /run/elpis. */
@@ -56,7 +59,8 @@ export function cheminsNavigateurBac(username: string): {
 export function jetonDuBac(chemin: string): string {
   try {
     return (readFileSync(chemin, "utf8").split("\n")[0] ?? "").trim();
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] relay token file unreadable", e);
     return "";
   }
 }
@@ -74,7 +78,8 @@ export function servicesDesBacs(): ServiceNavigateur[] {
     noms = readdirSync(config.SANDBOX_DIR, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[browser] sandbox folder not listed", e);
     return [];
   }
   return noms.map(serviceNavigateur).filter((s) => s.jeton !== "");
@@ -132,7 +137,7 @@ export async function requeteService(
     const r = await request(`http://browser${chemin}`, { ...options, dispatcher: agent });
     return { statut: r.statusCode, corps: Buffer.from(await r.body.arrayBuffer()) };
   } finally {
-    await agent.close().catch(() => undefined);
+    await agent.close().catch((e: unknown) => warnThrottled("[browser] service connection not closed", e));
     closeSync(fd);
   }
 }

@@ -26,7 +26,7 @@ import path from "node:path";
 import { createSecureContext } from "node:tls";
 import type { SecureContext } from "node:tls";
 
-import { groupeDonnees, journalDe } from "@elpis/commun";
+import { groupeDonnees, journalDe, warnThrottled } from "@elpis/commun";
 import { config, pyJoin } from "@elpis/config";
 import { viaFd } from "@elpis/securite";
 
@@ -178,7 +178,8 @@ export function autoriteARenouveler(a: Pick<Autorite, "echeance">, maintenant = 
 function echeanceDe(pem: string): number {
   try {
     return Date.parse(new X509Certificate(pem).validTo) || 0;
-  } catch {
+  } catch (e) {
+    warnThrottled("[browser-relay] certificate expiry unreadable, treated as expired", e);
     return 0;
   }
 }

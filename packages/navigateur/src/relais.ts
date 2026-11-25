@@ -21,9 +21,11 @@ import { pipeline } from "node:stream/promises";
 import { connect as connexionTls, getCACertificates, TLSSocket } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
+import { isErrno } from "@elpis/commun";
 import { O_PATH } from "@elpis/securite";
 
 import { Feuilles } from "./autorite";
+import { warnNameOnly } from "./trace";
 import type { Autorite } from "./autorite";
 
 /** Verdict de l'hôte sur une destination : adresse à joindre (jamais résolue de nouveau) et toutes les adresses jugées, ou motif de refus en anglais, celui que lit le modèle (`journal` : texte du journal de l'hôte s'il diffère). */
@@ -126,8 +128,8 @@ export function formesValeur(v: string): string[] {
       new URLSearchParams({ x: v }).toString().slice(2),
       encodeURI(v),
     );
-  } catch {
-    // valeur non encodable (demi-paire) : formes brutes seules
+  } catch (e) {
+    if (!(e instanceof URIError)) throw e;
   }
   for (const p of pourcents) {
     f.add(p);
@@ -257,7 +259,8 @@ function partiesOrigine(o: string): { schema: "http" | "https"; hote: string; po
     if (u.protocol !== "http:" && u.protocol !== "https:") return null;
     const schema = u.protocol === "https:" ? "https" : "http";
     return { schema, hote: hoteNormal(u.hostname), port: Number(u.port || (schema === "https" ? 443 : 80)) };
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return null;
   }
 }
@@ -609,8 +612,9 @@ export class RelaisNavigateur {
   async ouvrir(): Promise<void> {
     try {
       unlinkSync(this.o.socket);
-    } catch {
-      // absent
+    } catch (e) {
+      if (!isErrno(e, "ENOENT"))
+        this.journal(`old relay socket not removed: ${e instanceof Error ? e.name : "error"}`);
     }
     // Socket créé par /proc/self/fd/N/nom : un chemin de bac trop long pour sun_path (108 octets) reste utilisable.
     const dossier = openSync(path.dirname(this.o.socket), constants.O_RDONLY | constants.O_DIRECTORY);
@@ -632,7 +636,9 @@ export class RelaisNavigateur {
     try {
       const st = lstatSync(this.o.socket);
       return st.isSocket() && st.ino === this.ino && this.serveur.listening;
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT"))
+        warnNameOnly("[browser-relay] socket check failed, relay treated as gone", e);
       return false;
     }
   }
@@ -723,7 +729,10 @@ export class RelaisNavigateur {
         if (p === null || p.port !== port) continue;
         let meme = p.hote === nom;
         if (!meme) {
-          const w = await this.o.juger(p.hote, p.port).catch(() => null);
+          const w = await this.o.juger(p.hote, p.port).catch((err: unknown) => {
+            warnNameOnly("[browser-relay] origin not judged, not matched", err);
+            return null;
+          });
           meme = w !== null && w.ok && (w.adresses ?? [w.adresse]).some((a) => cible.has(a));
         }
         if (!meme) continue;
@@ -758,7 +767,10 @@ export class RelaisNavigateur {
 
   private async valeur(e: EtatLiaison): Promise<IdentifiantsRelais | null> {
     if (e.valeur !== null) return e.valeur;
-    const v = await e.l.resoudre().catch(() => null);
+    const v = await e.l.resoudre().catch((err: unknown) => {
+      warnNameOnly("[browser-relay] binding not resolved, no secret relayed", err);
+      return null;
+    });
     if (v === null || !v.secret) return null;
     e.valeur = v;
     const formes = new Set([
@@ -776,7 +788,8 @@ export class RelaisNavigateur {
     let u: URL;
     try {
       u = new URL(req.url ?? "");
-    } catch {
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
       return refuser(res, 400, "malformed proxy request");
     }
     if (u.protocol !== "http:") return refuser(res, 400, "only http requests are relayed in clear");
@@ -1038,7 +1051,10 @@ export class RelaisNavigateur {
     }
     if (liees.length === 0) {
       res.writeHead(r.statusCode ?? 502, r.statusMessage, sortie);
-      await pipeline(r, res).catch(() => res.destroy());
+      await pipeline(r, res).catch((e: unknown) => {
+        warnNameOnly("[browser-relay] response stream aborted", e);
+        res.destroy();
+      });
       return;
     }
     // Un seul codage connu est décodé puis purgé ; tout autre (zstd, codages empilés « gzip, br ») passerait sans purge : refusé.
@@ -1056,7 +1072,10 @@ export class RelaisNavigateur {
     }
     res.writeHead(r.statusCode ?? 502, r.statusMessage, sortie);
     if (formes.length) etapes.push(new Purgeur(formes, par));
-    await (pipeline as (...f: unknown[]) => Promise<void>)(r, ...etapes, res).catch(() => res.destroy());
+    await (pipeline as (...f: unknown[]) => Promise<void>)(r, ...etapes, res).catch((e: unknown) => {
+      warnNameOnly("[browser-relay] scrubbed response stream aborted", e);
+      res.destroy();
+    });
   }
 
   /** Authorization connue d'avance pour une liaison http-auth (Basic après un premier défi, Digest au nonce courant). */
@@ -1110,7 +1129,8 @@ export class RelaisNavigateur {
     let u: URL;
     try {
       u = new URL(origineInterceptee === null ? (req.url ?? "") : `${origineInterceptee}${req.url ?? "/"}`);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
       return void client.destroy();
     }
     if (origineInterceptee === null && !this.autorise(req)) return void client.destroy();
@@ -1136,7 +1156,8 @@ export class RelaisNavigateur {
     let tcp: Socket;
     try {
       tcp = await connecterAdresses(v.adresses ?? [v.adresse], port);
-    } catch {
+    } catch (e) {
+      warnNameOnly("[browser-relay] upstream connection failed, client closed", e);
       return void client.destroy();
     }
     if (client.destroyed) return void tcp.destroy();

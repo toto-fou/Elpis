@@ -2989,46 +2989,6 @@
       "count": 2
     }
   },
-  "packages/navigateur/src/autorite.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/navigateur/src/ax.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "packages/navigateur/src/client.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "packages/navigateur/src/mode.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/navigateur/src/relais.ts": {
-    "elpis/no-silent-failure": {
-      "count": 9
-    }
-  },
-  "packages/navigateur/src/session.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "packages/navigateur/src/url.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/navigateur/test/relais.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "packages/outils-mcp/src/boite.ts": {
     "elpis/no-silent-failure": {
       "count": 8

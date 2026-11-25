@@ -15,12 +15,15 @@ import {
   stripPy,
   urlsplit,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import { readConfigJson } from "@elpis/config";
 import { castFloat, greatest, nullsFirst } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { Verrou } from "@elpis/mcp";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/securite";
+
+import { warnNameOnly } from "./trace";
 
 export const log = (): ReturnType<typeof journalDe> => journalDe("ax");
 export const texte = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -71,7 +74,8 @@ function aliasesDeSites(): Map<string, string> {
     const aliases = veritePy(brut) ? brut : {};
     if (!estDict(aliases)) return new Map();
     return new Map(Object.entries(aliases).map(([k, v]) => [k, strPy(v)]));
-  } catch {
+  } catch (e) {
+    warnThrottled("[browser] site aliases unreadable, none applied", e);
     return new Map();
   }
 }
@@ -79,7 +83,8 @@ function aliasesDeSites(): Map<string, string> {
 function dedupToutesIp(): boolean {
   try {
     return veritePy(blocApp()["ax_dedup_any_ip"] ?? false);
-  } catch {
+  } catch (e) {
+    warnThrottled("[browser] dedup setting unreadable, disabled", e);
     return false;
   }
 }
@@ -119,7 +124,8 @@ export function normalizeUrl(url: string): [string, string] {
     chemin = chemin.replace(/\/+/g, "/");
     if (longueurPy(chemin) > 1 && chemin.endsWith("/")) chemin = chemin.slice(0, -1);
     return [site, chemin || "/"];
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] url not normalized", e);
     return ["", "/"];
   }
 }
@@ -129,7 +135,8 @@ export function origineExacte(url: string): string {
   try {
     const u = new URL(url);
     return u.protocol === "http:" || u.protocol === "https:" ? u.origin : "";
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return "";
   }
 }
@@ -511,7 +518,8 @@ export async function siteSignal(x: Executeur, site: string): Promise<number> {
       [site],
     );
     return intPy(Number(t?.["v"] || 0)) + intPy(Number(n?.["n"] || 0));
-  } catch {
+  } catch (e) {
+    warnThrottled("[browser] site signal unreadable, threshold used", e);
     return AX_INJECT_MIN_SIGNAL;
   }
 }
@@ -801,7 +809,8 @@ export async function deleteCredentials(
   if (!site) return false;
   try {
     return (await verrouAx.avec(() => retirerIdentifiantsDuSite(x, site, proprietaire))) > 0;
-  } catch {
+  } catch (e) {
+    warnNameOnly("[browser] site credentials not removed", e);
     return false;
   }
 }

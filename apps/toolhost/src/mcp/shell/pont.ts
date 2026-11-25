@@ -22,6 +22,7 @@ import type { ContexteAppel } from "@elpis/outils-mcp";
 import { auditCodeExec, masquerArgv, toContainer } from "@elpis/securite";
 
 import { strErreurAnglais } from "../anglais";
+import { redactedCause } from "../../redacted-cause";
 
 /** Réglages du pont (modifiables par les tests). */
 export const reglagesPont = {
@@ -159,7 +160,7 @@ export function strErreur(e: unknown): string {
 }
 
 function sansAttente(p: Promise<unknown> | null | undefined): void {
-  p?.catch((e: unknown) => warnThrottled("shell: unawaited call", e));
+  p?.catch((e: unknown) => warnThrottled("shell: unawaited call", redactedCause(e)));
 }
 
 /** `_ShellStreamBatcher` : sortie d'un exec en notifications `shell_output` (2 Kio ou 150 ms, 64 Kio en tout), `done` toujours émis. */
@@ -232,7 +233,9 @@ export class FluxShell {
     if (this.logToken && !Object.hasOwn(p, "log_token")) p["log_token"] = this.logToken;
     const envoi = liveNotify(this.ctx, LIVE_KIND_SHELL, p, { loggerName: LIVE_LOGGER_SHELL });
     if (envoi !== null)
-      this.envois.push(envoi.catch((e: unknown) => warnThrottled("shell: live output notification", e)));
+      this.envois.push(
+        envoi.catch((e: unknown) => warnThrottled("shell: live output notification", redactedCause(e))),
+      );
   }
 
   /** Dernier lot puis `done` ; attend (2 s au plus) que tout soit écrit avant le résultat de l'outil. */

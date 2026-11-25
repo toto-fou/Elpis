@@ -107,7 +107,8 @@ export async function refusUrlAppel(appel: Appel, url: unknown): Promise<Dict | 
   let u: URL | null;
   try {
     u = new URL(texte);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     u = null;
   }
   const refus = (motif: string): Dict =>

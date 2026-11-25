@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/clone.ts — `git_clone` (git_tools.py) : clone par le relais authentifiant, avec le jeton du compte git de l'hôte lu par le core pour l'opération réseau seulement (aucun jeton n'est reçu de l'agent). */
 import type { Dict } from "@elpis/commun";
-import { prefixePy, reprPy, stripPy } from "@elpis/commun";
+import { prefixePy, reprPy, stripPy, warnThrottled } from "@elpis/commun";
 import { AgentError } from "@elpis/fichiers";
 import { ok } from "@elpis/outils-mcp";
 
@@ -18,6 +18,7 @@ import {
   strExc,
 } from "./commun";
 import type { CompteGit } from "./commun";
+import { redactedCause } from "../../redacted-cause";
 
 /** Marche à suivre rendue à l'agent quand un dépôt exige un identifiant : seul l'utilisateur en saisit, dans ses réglages. */
 export const SANS_COMPTE_GIT =
@@ -82,7 +83,8 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
       try {
         await c.esp.gitAnciensIdentifiants(uid, c.username);
         avecJeton = await jetonDisponible(c, uid, url);
-      } catch {
+      } catch (e) {
+        warnThrottled("git: checking the stored credentials", redactedCause(e));
         avecJeton = false;
       }
     const cmd = ["git", "clone"];
@@ -113,7 +115,8 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
     let base: string;
     try {
       base = await baseParDefaut(c, rel);
-    } catch {
+    } catch (e) {
+      warnThrottled("git: reading the default branch", redactedCause(e));
       base = "?";
     }
     const out = ok({

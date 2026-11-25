@@ -329,7 +329,8 @@ function motCle(ins: Instr): Dict {
     if (i >= decalage)
       try {
         info["default"] = unparse(lireExpression(defauts[i - decalage] as Jeton[]));
-      } catch {
+      } catch (e) {
+        warnThrottled("git: reading a default value", redactedCause(e));
         info["default"] = "?";
       }
     return info;

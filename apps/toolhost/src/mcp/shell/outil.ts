@@ -49,6 +49,7 @@ import { ATTENTE_DISQUE_MS, auPlus, rappelQuota, refusDisque, sousGardeDisque } 
 import type { GardeDisque } from "../disque";
 import { brancherRappelProfil, Espace } from "../espace";
 import { WorkChanges } from "../changements";
+import { redactedCause } from "../../redacted-cause";
 
 export const DEFAULT_TIMEOUT_S = 120;
 export const MAX_TIMEOUT_S = 600;
@@ -125,7 +126,7 @@ export function purgerAuBesoin(a: AppuisShell, uid: number, username: string): P
   const avant = dernieresPurges.get(username);
   if (!a.purger || (avant !== undefined && maintenant - avant < reglagesPont.purgeIntervalleMs)) return null;
   dernieresPurges.set(username, maintenant);
-  return a.purger(uid, username).catch((e: unknown) => warnThrottled("shell: disk purge", e));
+  return a.purger(uid, username).catch((e: unknown) => warnThrottled("shell: disk purge", redactedCause(e)));
 }
 
 /** Oublie les dates des dernières purges (tests). */
@@ -303,7 +304,7 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     const disque = !a.alerteDisque
       ? null
       : a.alerteDisque(uid, sb).catch((e: unknown) => {
-          warnThrottled("shell: disk usage alert probe", e);
+          warnThrottled("shell: disk usage alert probe", redactedCause(e));
           return null;
         });
     const wc = args.background ? null : a.releve(uid || null, username, sb);

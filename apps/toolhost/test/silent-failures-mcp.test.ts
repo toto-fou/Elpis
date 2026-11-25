@@ -18,7 +18,8 @@ vi.mock("@elpis/fichiers", async (orig) => ({
 }));
 
 import { poserCertificat } from "../src/mcp/browser/bac";
-import { statsLignes, uidFor } from "../src/mcp/changements";
+import { bestEffortQuiet } from "../src/best-effort";
+import { statsLignes, uidFor, WorkChanges } from "../src/mcp/changements";
 import { noterDeplacement, noterEcriture } from "../src/mcp/fs/acces";
 import { oublierPurges, purgerAuBesoin } from "../src/mcp/shell/outil";
 import { redactedCause } from "../src/redacted-cause";
@@ -83,6 +84,18 @@ describe("uidFor", () => {
     await expect(uidFor("alice")).resolves.toBeNull();
     expect(logged()).toContain("changes: resolving the account id");
   });
+  it("tells the model that the history is not recorded after a failed lookup", async () => {
+    mocks.userIdFor.mockRejectedValue(new Error("db down at /home/other/db"));
+    await uidFor("erin");
+    const wc = new WorkChanges(null, "erin");
+    wc.changes.push({ path: "/work/a.txt", change: "created" });
+    const r = wc.attach({ ok: true }) as Record<string, unknown>;
+    expect(String(r["files_changed_note"])).toContain("history could not be recorded");
+    expect(logged()).not.toContain("/home/other");
+    mocks.userIdFor.mockResolvedValue(9);
+    await uidFor("erin");
+    expect((wc.attach({ ok: true }) as Record<string, unknown>)["files_changed_note"]).toBeUndefined();
+  });
   it("returns the id on success", async () => {
     mocks.userIdFor.mockResolvedValue(7);
     await expect(uidFor("alice")).resolves.toBe(7);
@@ -107,8 +120,23 @@ describe("history notes never block a write", () => {
 
 describe("purgerAuBesoin", () => {
   it("traces a purge failure and resolves", async () => {
-    const appuis = { purger: () => Promise.reject(new Error("purge failed")) } as never;
+    const appuis = { purger: () => Promise.reject(new Error("purge failed in /home/other/secret")) } as never;
     await expect(purgerAuBesoin(appuis, 7, "dave")).resolves.toBeUndefined();
     expect(logged()).toContain("shell: disk purge");
+    expect(logged()).not.toContain("/home/other");
+  });
+});
+
+describe("bestEffortQuiet", () => {
+  it("logs no message, stops quietly on cancellation and returns undefined", async () => {
+    const out = await bestEffortQuiet("t: boom", () => Promise.reject(new Error("failed at /home/other/x")));
+    expect(out).toBeUndefined();
+    expect(logged()).toContain("t: boom");
+    expect(logged()).not.toContain("/home/other");
+    warn.mockClear();
+    const abort = Object.assign(new Error("aborted"), { name: "AbortError" });
+    await expect(bestEffortQuiet("t: stop", () => Promise.reject(abort))).resolves.toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+    await expect(bestEffortQuiet("t: ok", async () => 5)).resolves.toBe(5);
   });
 });

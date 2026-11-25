@@ -9,7 +9,7 @@ import { AgentClient } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import type { FastifyInstance } from "fastify";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
 import { creerAppToolhost } from "../src/app";
@@ -66,8 +66,8 @@ afterEach(async () => {
   for (const pid of groupes.splice(0))
     try {
       process.kill(-pid, "SIGKILL");
-    } catch {
-      // groupe déjà fini
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ESRCH") throw e;
     }
   Object.assign(reglagesVeille, REGLAGES_VEILLE);
   Object.assign(reglagesShellJob, REGLAGES_JOB);
@@ -122,7 +122,8 @@ function vivant(pid: number): boolean {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, "utf-8");
     return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     return false;
   }
 }
@@ -500,6 +501,20 @@ describe.skipIf(!PYTHON)("shell_job : vrai agent, faux core", () => {
     expect(await job(c, { action: "kill", job_id: "j-zz" })).toMatchObject({ error: "invalid_argument" });
     const liste = await job(c, { action: "list" });
     expect((liste["jobs"] as Dict[]).map((j) => j["job_id"])).toEqual([id]);
+  });
+
+  it("agent muet : status et logs le disent (sandbox_unavailable) au lieu de rendre l'état du registre seul", async () => {
+    const c = await client();
+    const r = await demarrer(c, { command: "echo fini", label: "court" });
+    const id = String(r["job_id"]);
+    await core.attendre((x) => x["job_id"] === id && x["trigger"] === "exit");
+    vi.spyOn(agent, "jobsStatus").mockRejectedValue(new Error("agent down at /home/other/x"));
+    vi.spyOn(agent, "jobsList").mockRejectedValue(new Error("agent down at /home/other/x"));
+    const st = await job(c, { action: "status", job_id: id });
+    const lg = await job(c, { action: "logs", job_id: id });
+    vi.restoreAllMocks();
+    expect(st).toMatchObject({ ok: false, error: "sandbox_unavailable", retryable: true });
+    expect(lg).toMatchObject({ ok: false, error: "sandbox_unavailable", retryable: true });
   });
 
   it("JB-10 : 4ᵉ job refusé tel quel par le core (limit_exceeded + liste) ; not_available_here sans conversation ou par le core", async () => {

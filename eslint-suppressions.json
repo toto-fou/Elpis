@@ -1545,17 +1545,11 @@
     }
   },
   "apps/toolhost/test/shell-detache.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    },
     "no-restricted-imports": {
       "count": 1
     }
   },
   "apps/toolhost/test/shell-job.test.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    },
     "no-restricted-imports": {
       "count": 1
     }

@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/browser/page.ts — `pw_page` (inspection relevée par la mémoire AX, captures, texte, onglets…), `pw_dialog`, `pw_wait` (pause ou condition sondée par tranches, battement) et `pw_expect`. */
 import { setTimeout as dormir } from "node:timers/promises";
 
-import { bestEffort, estDict, reprPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import { estDict, reprPy, stripPy, strPy, veritePy } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import {
   axExtractNodesFromInspect,
@@ -23,6 +23,7 @@ import type { ContexteAppel } from "@elpis/outils-mcp";
 import { borne, entierEnv, ouChamps, ouvrirAppel, refusUrlAppel } from "./appel";
 import type { ServicesBrowser } from "./appel";
 import { byNonNuls } from "./elements";
+import { bestEffortQuiet } from "../../best-effort";
 
 const CONDITIONS = [
   "hidden",
@@ -75,7 +76,7 @@ export function pwPage(s: ServicesBrowser) {
       if (ax !== null && estDict(r)) {
         const url = ouChamps(r, "url", "current_url");
         if (veritePy(url))
-          await bestEffort("browser: recording the inspection", () =>
+          await bestEffortQuiet("browser: recording the inspection", () =>
             recordInspection(ax, url as string, axExtractNodesFromInspect(r)),
           );
       }

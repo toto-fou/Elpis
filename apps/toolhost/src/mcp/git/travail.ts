@@ -47,6 +47,7 @@ import {
 } from "./commun";
 import type { CompteGit } from "./commun";
 import { secretsDuDiff } from "./secrets";
+import { redactedCause } from "../../redacted-cause";
 
 /** Diff indexé lu pour la recherche de secrets (caractères) ; au-delà, scan incomplet signalé. */
 const DIFF_SCANNE_MAX = 2_000_000;
@@ -415,7 +416,8 @@ export function gitSubmit(
       try {
         await c.esp.gitAnciensIdentifiants(uid, c.username);
         jeton = await jetonDisponible(c, uid, remote);
-      } catch {
+      } catch (e) {
+        warnThrottled("git: checking the stored credentials", redactedCause(e));
         jeton = false;
       }
     let urlPush: string;
@@ -482,7 +484,7 @@ export function gitSubmit(
       pr === null
         ? null
         : await pr.ouvrirPr(c.compte(uid), demande).catch((e: unknown) => {
-            warnThrottled("git: opening the pull request", e);
+            warnThrottled("git: opening the pull request", redactedCause(e));
             return null;
           });
     if (issue === null)

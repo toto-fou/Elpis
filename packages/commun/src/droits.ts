@@ -14,6 +14,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import { bestEffort, isErrno } from "./errors";
+
 /** Groupe des données des services (`ELPIS_GROUPE_DONNEES`), `null` en compte unique. */
 export function groupeDonnees(): string | null {
   const nom = (process.env["ELPIS_GROUPE_DONNEES"] ?? "").trim();
@@ -34,12 +36,12 @@ export function bitsInterdits(): number {
 
 /** GID d'un groupe de `/etc/group`, `null` s'il n'y est pas (ou fichier illisible). */
 function gidDansAnnuaire(nom: string): number | null {
-  let texte: string;
-  try {
-    texte = readFileSync("/etc/group", "utf8");
-  } catch {
-    return null;
-  }
+  const texte = bestEffort(
+    "rights: read of /etc/group",
+    () => readFileSync("/etc/group", "utf8"),
+    (e) => isErrno(e, "ENOENT"),
+  );
+  if (texte === undefined) return null;
   for (const ligne of texte.split("\n")) {
     const [n, , g] = ligne.split(":");
     if (n === nom && g !== undefined && /^\d+$/u.test(g)) return Number(g);

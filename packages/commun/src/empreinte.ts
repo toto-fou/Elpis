@@ -4,12 +4,16 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { bestEffort, isErrno } from "./errors";
+
 function contenu(chemin: string): string {
-  try {
-    return createHash("sha256").update(readFileSync(chemin)).digest("hex");
-  } catch {
-    return "absent";
-  }
+  return (
+    bestEffort(
+      "fingerprint: read of a source file",
+      () => createHash("sha256").update(readFileSync(chemin)).digest("hex"),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
+    ) ?? "absent"
+  );
 }
 
 /** SHA-256 de la liste triée « chemin NUL sha256(contenu) » ; un fichier absent ou illisible compte comme tel. */

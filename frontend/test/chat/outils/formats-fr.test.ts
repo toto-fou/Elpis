@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** frontend/test/chat/outils/formats-fr.test.ts — formats du fil en français (« 12,3 k », « 1,2 s », jetons). */
-import fs from "node:fs";
 import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 import { fmtKvCache, fmtTokens, fmtToolMs, metricsTooltip } from "../../../src/features/chat/coeur/formats";
 import { fmtCompression, fmtDuree, fmtTokensCourt } from "../../../src/features/chat/outils/format";
+import { readSheet } from "../../css/feuille";
 
 describe("formats en français", () => {
   it("durées : virgule décimale sous 10 s, puis secondes, minutes, heures", () => {
@@ -41,7 +41,7 @@ describe("formats en français", () => {
 
 describe("cibles des sous-agents (déroulé Classique)", () => {
   it("l'œil et le ✕ font au moins 24 px", () => {
-    const css = fs.readFileSync(path.resolve(import.meta.dirname, "../../../css/style.css"), "utf8");
+    const css = readSheet(path.resolve(import.meta.dirname, "../../../css/style.css"));
     for (const sel of [".task-run-eye", ".task-run-cancel"]) {
       const bloc = css.slice(css.indexOf(sel + " {"), css.indexOf("}", css.indexOf(sel + " {")));
       expect(bloc).toMatch(/width:\s*24px/);

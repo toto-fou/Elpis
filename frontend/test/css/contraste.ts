@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** frontend/test/css/contraste.ts — résolution des jetons CSS par thème et calcul des rapports de contraste WCAG. */
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { analyse, rapport, sur } from "@elpis/commun/couleurs";
+import { readSheet } from "./feuille";
 
 const CSS = join(import.meta.dirname, "../../css");
 export const THEMES = [
@@ -25,7 +25,7 @@ const SOMBRE_DE_BASE = new Set(["emeraude"]);
 type Bloc = { sel: string; decl: Map<string, string> };
 
 function blocs(fichier: string): Bloc[] {
-  const src = readFileSync(join(CSS, fichier), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const src = readSheet(join(CSS, fichier)).replace(/\/\*[\s\S]*?\*\//g, "");
   const out: Bloc[] = [];
   for (const m of src.matchAll(/(?:^|(?<=\}))\s*([^{}@]+)\{([^{}]*)\}/g)) {
     const decl = new Map<string, string>();

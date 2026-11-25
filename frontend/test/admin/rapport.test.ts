@@ -2,7 +2,6 @@
 /** frontend/test/admin/rapport.test.ts — console › Rapport : chargement du jour, historique, envoi automatique, valeurs d'indicateurs. */
 import { createApp, defineComponent, h, nextTick, reactive } from "vue";
 import type { App } from "vue";
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +14,7 @@ import { GestionnaireSession } from "../../src/features/auth/session";
 import { ClientHttp } from "../../src/platform/http/client";
 import { fetchManuel, json } from "../aides";
 import GraphiqueRapport from "../../src/components/admin/GraphiqueRapport.vue";
+import { readSheet } from "../css/feuille";
 
 const RAPPORT = {
   date: "2026-06-21",
@@ -454,7 +454,7 @@ describe("graphiques sur les vrais identifiants", () => {
 });
 
 describe("feuille imprimée : CSS", () => {
-  const css = readFileSync(resolve(__dirname, "../../css/style.css"), "utf8");
+  const css = readSheet(resolve(__dirname, "../../css/style.css"));
 
   it("légende dessinée par une bordure, couleurs forcées à l'impression, huit gris distincts", () => {
     expect(css).toMatch(/\.rap-legende i \{[^}]*border: 0\.3rem solid currentColor/u);

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/apparence-perso.test.ts — vecteurs du moteur des habillages personnels : skin valide, injections, liste blanche, requis, alpha, contraste, dérivations, darkBase, taille, spécificité. */
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { analyse } from "@elpis/commun/couleurs";
 import { describe, expect, it } from "vitest";
@@ -241,8 +243,15 @@ describe("habillage personnel : darkBase et taille", () => {
   });
 });
 
+/** style.css with its `@import "x.css";` lines expanded in place, as the browser applies them. */
+function readSheet(path: string): string {
+  return readFileSync(path, "utf8").replace(/^@import "([^"]+\.css)";\n/gm, (_all, part: string) =>
+    readSheet(join(dirname(path), part)),
+  );
+}
+
 describe("habillage personnel : spécificité contre style.css", () => {
-  const CSS = readFileSync(new URL("../../../frontend/css/style.css", import.meta.url), "utf8").replace(
+  const CSS = readSheet(fileURLToPath(new URL("../../../frontend/css/style.css", import.meta.url))).replace(
     /\/\*[\s\S]*?\*\//g,
     "",
   );

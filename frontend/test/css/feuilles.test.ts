@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
+import { readSheet } from "./feuille";
 
 const CSS = join(import.meta.dirname, "../../css");
 const SKINS = readdirSync(join(CSS, "skins"), { withFileTypes: true })
@@ -22,7 +23,7 @@ describe("feuilles CSS", () => {
   });
 
   it.each(FEUILLES)("%s : commentaires fermés une seule fois, accolades équilibrées", (nom) => {
-    const sans = readFileSync(join(CSS, nom), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const sans = readSheet(join(CSS, nom)).replace(/\/\*[\s\S]*?\*\//g, "");
     expect(sans).not.toContain("*/");
     expect(sans).not.toContain("/*");
     expect(sans.split("{").length).toBe(sans.split("}").length);
@@ -46,7 +47,7 @@ describe("feuilles CSS", () => {
   );
 
   it("un menu ou une fenêtre qui s'estompe en sortant ne capte plus les clics", () => {
-    const sans = readFileSync(join(CSS, "style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const sans = readSheet(join(CSS, "style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
     const regles = [...sans.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
     for (const classe of [".popover-leave-active", ".modal-leave-active"]) {
       const regle = regles.find(
@@ -59,7 +60,7 @@ describe("feuilles CSS", () => {
   });
 
   it("la règle de la carte d'état SSO OpenID Connect reste sur cette carte : aucun en-tête de carte de la console n'est visé par sa position", () => {
-    const sans = readFileSync(join(CSS, "style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const sans = readSheet(join(CSS, "style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
     const selecteurs = [...sans.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) =>
       (m[1] ?? "").split(",").map((x) => x.trim()),
     );

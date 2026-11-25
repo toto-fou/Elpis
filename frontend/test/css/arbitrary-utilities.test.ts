@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { readSheet } from "./feuille";
 
 const ROOT = join(import.meta.dirname, "../..");
 const SHEET = join(ROOT, "css", "style.tailwind.css");
@@ -85,7 +86,7 @@ describe("precompiled Tailwind sheet", () => {
     const style = join(ROOT, "css", "style.css");
     const all = [SHEET, style]
       .filter((f) => existsSync(f))
-      .map((f) => readFileSync(f, "utf8"))
+      .map((f) => readSheet(f))
       .join("\n");
     const defined = new Set([...all.matchAll(/@keyframes\s+([A-Za-z0-9_-]+)/g)].map((m) => m[1]));
     const referenced = new Set(

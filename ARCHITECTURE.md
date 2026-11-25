@@ -151,7 +151,8 @@ container (`/opt/elpis/agent`) and started on demand by the host
   `index.html` and `admin.html` are shells. The build embeds the Vue
   runtime without a template compiler; the pages carry a strict CSP
   (`security.csp`).
-- `css/style.css` (tokens, components), `css/style.tailwind.css` (**generated**),
+- `css/style.css` (ordered `@import` list of the area files `css/<area>.css`: tokens, bridge, rail, console…; the
+  import order is the cascade), `css/style.tailwind.css` (**generated**),
   `css/skins/` (bundled skins and their registry `skins.json`); `vendor/`:
   Phosphor and the generator's Tailwind compiler; the other libraries
   (Vue, Monaco, xterm, ECharts, Chart.js, Marked, highlight.js, Mermaid,

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { readSheet } from "./feuille";
 
 const FRONT = join(import.meta.dirname, "../..");
 const SRC = join(FRONT, "src");
@@ -107,7 +108,7 @@ describe("dark mode remaps", () => {
   let sources: string;
 
   beforeAll(() => {
-    const css = read(CSS);
+    const css = readSheet(CSS);
     covered = new Set<string>();
     for (const m of css.matchAll(/body\s+\.([A-Za-z0-9\\/_.:-]+)\s*\{([^}]*)\}/g)) {
       if ((m[2] ?? "").includes("var(--")) covered.add((m[1] ?? "").replaceAll("\\", ""));
@@ -160,7 +161,7 @@ describe("dark mode remaps", () => {
 
   it("the dark surface marker set by the settings is the one the remaps use", () => {
     expect(read(join(SRC, "features", "reglages", "habillage.ts"))).toContain("elpis-dark-surface");
-    expect(read(CSS)).toContain("elpis-dark-surface");
+    expect(readSheet(CSS)).toContain("elpis-dark-surface");
   });
 });
 

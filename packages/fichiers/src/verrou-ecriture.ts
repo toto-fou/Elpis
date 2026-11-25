@@ -5,8 +5,9 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 
-import { journalDe, realpathPy } from "@elpis/commun";
+import { bestEffort, isErrno, journalDe, realpathPy } from "@elpis/commun";
 import { config } from "@elpis/config";
+import { warnUnlessMissing } from "./trace";
 
 export const DELAI_VERROU_S = 3.0;
 const DEMI_PAIRE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/gu;
@@ -24,7 +25,8 @@ export function locksBase(): string | null {
     const base = process.env["APP_SANDBOX_DIR"] || String(config.SANDBOX_DIR || "");
     if (!base) return null;
     return path.join(realpathPy(base), ".write_locks");
-  } catch {
+  } catch (e) {
+    warnUnlessMissing("[files] write locks folder not resolved", e);
     return null;
   }
 }
@@ -110,11 +112,12 @@ export async function prendreVerrouEcriture(
     obtenu,
     rendre() {
       if (ouvert === null) return;
-      try {
-        closeSync(ouvert);
-      } catch {
-        // déjà fermé
-      }
+      const fdOuvert = ouvert;
+      bestEffort(
+        "[files] write lock descriptor not closed",
+        () => closeSync(fdOuvert),
+        (e) => isErrno(e, "EBADF"),
+      );
       ouvert = null;
     },
   };

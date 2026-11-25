@@ -20,7 +20,16 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { getCACertificates, rootCertificates } from "node:tls";
 
-import { hostname, journalDe, port, rstripPy, urlsplit } from "@elpis/commun";
+import {
+  bestEffort,
+  hostname,
+  isErrno,
+  journalDe,
+  port,
+  rstripPy,
+  urlsplit,
+  warnThrottled,
+} from "@elpis/commun";
 import type { UrlDecoupee } from "@elpis/commun";
 import { O_PATH } from "@elpis/securite";
 import { Agent } from "undici";
@@ -28,6 +37,7 @@ import type { Dispatcher } from "undici";
 
 import { jeterCorps, tronquerPy } from "./agent";
 import { amont } from "./url-depot";
+import { warnNameOnly, warnUnlessMissing } from "./trace";
 
 export { amont, RelayRefused } from "./url-depot";
 
@@ -130,7 +140,8 @@ export function montrer(url: string, amont = ""): string {
     hote = hote.includes(":") ? `[${hote}]` : hote;
     const n = port(p);
     return tronquerPy(`${p.scheme}://${hote}${n ? `:${n}` : ""}${chemin}`, 200);
-  } catch {
+  } catch (e) {
+    warnNameOnly("[git-relay] url not shortened for the log", e);
     return "?";
   }
 }
@@ -255,7 +266,8 @@ function certificats(texte: string): string[] {
     try {
       new X509Certificate(b);
       return true;
-    } catch {
+    } catch (e) {
+      warnThrottled("[git-relay] certificate skipped, unreadable", e);
       return false;
     }
   });
@@ -646,7 +658,8 @@ function nettoyer(dossier: string): void {
   let noms: string[];
   try {
     noms = readdirSync(dossier);
-  } catch {
+  } catch (e) {
+    warnUnlessMissing("[git-relay] socket folder not listed", e);
     return;
   }
   for (const nom of noms) {
@@ -659,11 +672,11 @@ function nettoyer(dossier: string): void {
       process.kill(pid, 0);
     } catch (e) {
       if ((e as { code?: unknown }).code !== "ESRCH") continue;
-      try {
-        unlinkSync(path.join(dossier, nom));
-      } catch {
-        // déjà parti
-      }
+      bestEffort(
+        "[git-relay] stale socket not removed",
+        () => unlinkSync(path.join(dossier, nom)),
+        (err) => isErrno(err, "ENOENT"),
+      );
     }
   }
 }
@@ -684,7 +697,11 @@ export async function serveurRelais(dossier: string): Promise<string> {
       return srv;
     })();
     demarrages.set(dossier, demarrage);
-    demarrage.finally(() => demarrages.delete(dossier)).catch(() => undefined);
+    void bestEffort(
+      "[git-relay] start failed (reported to the caller)",
+      () => demarrage.finally(() => demarrages.delete(dossier)),
+      () => true,
+    );
   }
   return (await demarrage).nom;
 }

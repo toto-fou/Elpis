@@ -265,21 +265,6 @@ export function portJobsBoucle(): PortJobsBoucle | null {
   return jobsBoucle;
 }
 
-/** Limites du conteneur de la sandbox en une ligne courte (`load_admin_config`), `null` si illisibles. */
-let limitesSandbox: (() => string | null) | null = null;
-
-export function installerLimitesSandbox(f: (() => string | null) | null): void {
-  limitesSandbox = f;
-}
-
-export function sandboxLimitsText(): string | null {
-  try {
-    return limitesSandbox ? limitesSandbox() : null;
-  } catch {
-    return null;
-  }
-}
-
 /** `run_scope` + `usage_scope` de l'observabilité (B1-32) : exécution et registre d'usage rattachés à un sous-agent. */
 export interface PorteeExecution {
   genre: string;

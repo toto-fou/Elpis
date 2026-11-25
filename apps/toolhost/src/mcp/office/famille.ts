@@ -19,19 +19,10 @@ import type { FabriqueNative } from "../natives";
 import { dossierGraphiquesParDefaut, creerRappels, rendreEchartsParNode } from "./rappels";
 import type { DepsRappels } from "./rappels";
 import { CanalOffice, ErreurWorker } from "./worker";
-import type { LanceurWorker } from "./worker";
 
 const GOLDEN = goldenOffice as Golden;
 
 let canalPartage: CanalOffice | null = null;
-let lanceurImpose: LanceurWorker | null = null;
-let depsImposees: Partial<DepsRappels> | null = null;
-
-/** Tests : lanceur du worker et dépendances des rappels imposés (`null` : les vrais). */
-export function installerOffice(o: { lanceur?: LanceurWorker; deps?: Partial<DepsRappels> } | null): void {
-  lanceurImpose = o?.lanceur ?? null;
-  depsImposees = o?.deps ?? null;
-}
 
 /** Arrêt de l'hôte : le worker Python est prié de finir, puis tué après un délai. */
 export async function arreterWorkerOffice(): Promise<void> {
@@ -65,10 +56,9 @@ function traiterOffice(nom: string, journal: Journal) {
       rendreEcharts: rendreEchartsParNode(scriptRendu()),
       dossierGraphiques: dossierGraphiquesParDefaut,
       journal,
-      ...depsImposees,
     };
     try {
-      canalPartage ??= new CanalOffice({ journal, ...(lanceurImpose ? { lanceur: lanceurImpose } : {}) });
+      canalPartage ??= new CanalOffice({ journal });
       return await canalPartage.appeler({
         outil: nom,
         args,

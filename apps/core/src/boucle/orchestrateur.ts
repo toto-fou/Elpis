@@ -47,14 +47,7 @@ import type { ChannelSpec } from "./dispatch-outils";
 import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";
 import { llamaChatWithToolsStream } from "./flux-llm";
-import {
-  compteSuspenduLu,
-  portTodos,
-  portVisionBureau,
-  recordTurnUsage,
-  sandboxLimitsText,
-  tokenHex,
-} from "./ports";
+import { compteSuspenduLu, portTodos, portVisionBureau, recordTurnUsage, tokenHex } from "./ports";
 import { ResumeState } from "./reprise";
 import { contentText, RunContext, RunRecord } from "./run";
 import type { LoopDeps } from "./run";
@@ -376,7 +369,6 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
   rec.runPruneKeys = new Set((o.pruneKeys ?? []).filter((k): k is string => typeof k === "string"));
   let malformedRetry = 0;
   let dernierJalon: string | null = null;
-  let limitesSandbox: string | null = null;
   const runLogTok = tokenHex(4);
   const trunc = new TruncationGuard();
   let forcedStop = false;
@@ -395,20 +387,16 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
     const hardLeft = Math.max(0, capDur - hardIter);
     const u = (rec.lastRaw["usage"] || {}) as Dict;
     const occ = intPy(u["prompt_tokens"] || 0) + intPy(u["completion_tokens"] || 0);
-    if (limitesSandbox === null)
-      limitesSandbox = allowed.includes("execute_shell") ? (sandboxLimitsText() ?? "") : "";
     const ligne = harnessStatusLine(effectiveIter, budget, {
       wallLeftS: murRestantS(),
       hardLeft,
       ctxLeft: occ ? rec.ctxSize - occ : null,
       ctxSize: rec.ctxSize,
-      sandboxLimits: limitesSandbox || null,
     });
     if (!ligne) return;
     const cle = hardLeft <= 5 ? `hard:${hardLeft}` : `steps:${effectiveIter}`;
     if (cle === dernierJalon) return;
     dernierJalon = cle;
-    if (limitesSandbox && ligne.includes("Sandbox limits:")) limitesSandbox = "";
     if (!(reflexionRendue && natif && jalonDansDernierResultat(workingMessages, ligne)))
       workingMessages.push(ephemeral("user", ligne));
     o.surPointEtape?.({

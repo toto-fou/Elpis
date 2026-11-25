@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** tools/test/scope.test.ts — path to component mapping and verdict of tools/scope.mts. */
 import { describe, expect, it } from "vitest";
-import { componentOf, evaluate } from "../scope.mts";
+import { componentOf, evaluate, jsonAt } from "../scope.mts";
 
 describe("componentOf", () => {
   it.each([
@@ -97,5 +97,29 @@ describe("evaluate", () => {
       "core:auth",
     ]);
     expect(evaluate(["apps/core/test/chats.test.ts"], []).components).toEqual(["core"]);
+  });
+});
+
+describe("jsonAt", () => {
+  const failing = (stderr: string) => () => {
+    throw Object.assign(new Error("git failed"), { stderr });
+  };
+
+  it("parses the file", () => {
+    expect(jsonAt("HEAD", "a.json", () => '{"name":"x"}')).toEqual({ name: "x" });
+  });
+  it("returns null when the file is missing at that revision", () => {
+    expect(jsonAt("HEAD", "a.json", failing("fatal: path 'a.json' does not exist in 'HEAD'"))).toBeNull();
+    expect(
+      jsonAt("HEAD", "a.json", failing("fatal: path 'a.json' exists on disk, but not in 'HEAD'")),
+    ).toBeNull();
+  });
+  it("rethrows any other git error", () => {
+    expect(() => jsonAt("nope", "a.json", failing("fatal: invalid object name 'nope'."))).toThrow(
+      "git failed",
+    );
+  });
+  it("rethrows invalid JSON", () => {
+    expect(() => jsonAt("HEAD", "a.json", () => "{")).toThrow();
   });
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/bac/src/shared.ts — `./shared` entry for the core: sandbox settings and network-profile validators, texts, image name, mount checks, helpers that rename or delete sandbox folders, `du`-based usage, and the bubblewrap probe. Re-exports leaf modules only; nothing here drives Docker. */
+/** packages/bac/src/shared.ts — `./shared` entry for the core: sandbox settings and network-profile validators, texts, image name, mount checks, helpers that rename or delete sandbox folders and `du`-based usage. Re-exports leaf modules only; nothing here drives Docker. */
 export {
   ACCES_GIT,
   chargerConfigBac,
@@ -30,5 +30,4 @@ export {
   supprimerBacMisDeCote,
 } from "./suppression";
 export { oublierOccupations, sandboxUsageBytes, tailleBac } from "./occupation";
-export { probe } from "./bwrap";
 export type { ProfilReseau } from "./profils";

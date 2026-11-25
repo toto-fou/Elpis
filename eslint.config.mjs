@@ -43,7 +43,7 @@ const CHEMINS_PRODUCTION = [
 ];
 /** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside bac, navigateur and fichiers themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers, bubblewrap probe). */
 const MESSAGE_BACS =
-  "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
+  "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared`, or the config-free `@elpis/bac/probe` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
 const MESSAGE_TOOLHOST =
   "The core never imports the toolhost: it calls its internal routes (/api/internal/...).";
 const CHEMINS_BACS = ["bac", "navigateur", "fichiers"].map((name) => ({
@@ -57,6 +57,7 @@ const PATTERNS_BACS = [
       "@elpis/navigateur/**",
       "@elpis/fichiers/**",
       "!@elpis/bac/shared",
+      "!@elpis/bac/probe",
       "!@elpis/navigateur/shared",
       "!@elpis/fichiers/shared",
       "**/packages/bac/**",
@@ -75,7 +76,8 @@ const IMPORT_DYNAMIQUE_CORE = [
     message: "The core imports a literal module path only: a computed import() hides the boundary checks.",
   },
   {
-    selector: "ImportExpression[source.value=/^@elpis\\/(bac|navigateur|fichiers)(?!\\/shared$)/]",
+    selector:
+      "ImportExpression[source.value=/^@elpis\\/(?!bac\\/probe$)(bac|navigateur|fichiers)(?!\\/shared$)/]",
     message: MESSAGE_BACS,
   },
   {

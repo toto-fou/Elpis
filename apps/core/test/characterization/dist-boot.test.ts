@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/characterization/dist-boot.test.ts — boots the built bundles (core main and admin, toolhost) on free ports and temporary folders and waits for a 200 health check; skipped unless ELPIS_SMOKE_DIST=1. */
+import { randomBytes } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -97,7 +98,15 @@ function environment(name: string, extra: Record<string, string>): { env: NodeJS
   for (const f of new Set(Object.values(WRITABLE_FILES)))
     mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
   writeFileSync(path.join(dir, "config.json"), "{}");
+  // Key files are read, never created, by the services: provision them the way the installer does (private, 0600).
+  const secret = (file: string, content: string): void =>
+    writeFileSync(path.join(dir, file), `${content}\n`, { mode: 0o600 });
+  secret(WRITABLE_FILES["APP_SESSION_SECRET_FILE"] as string, `ELPIS_${randomBytes(32).toString("hex")}`);
+  secret(WRITABLE_FILES["APP_ENCRYPTION_KEY_PATH"] as string, randomBytes(32).toString("base64url"));
+  secret(WRITABLE_FILES["ELPIS_VAULT_KEY_PATH"] as string, randomBytes(32).toString("base64"));
+  secret(WRITABLE_FILES["ELPIS_AUDIT_KEY_PATH"] as string, randomBytes(32).toString("hex"));
   const env: NodeJS.ProcessEnv = {
+    ELPIS_AUDIT_KEY_REQUIRED: "1",
     PATH: process.env["PATH"] ?? "",
     HOME: path.join(dir, "home"),
     TMPDIR: dir,

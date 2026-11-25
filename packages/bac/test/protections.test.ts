@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { adresseIpOuNul, reseauPy } from "@elpis/commun";
+import { adresseIpOuNul, brancherJournal, journalStderr, reseauPy } from "@elpis/commun";
 import type { AdresseIp, Reseau } from "@elpis/commun";
 import { surchargerConfig } from "@elpis/config";
 import type { HoteMachine } from "@elpis/securite";
@@ -531,7 +531,14 @@ describe("docker run et conteneur d'un profil protégé", () => {
     const base = bacDe("garde");
     const plages = await plagesDe(base.sb, MACHINE_A);
     const { sb } = bacDe("garde", () => Promise.reject(new Error("illisible")), reglesPour(base.sb, plages));
-    expect(await sb.configMatches()).toBe(false);
+    const avertis: string[] = [];
+    brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => avertis.push(a.join(" ")) }));
+    try {
+      expect(await sb.configMatches()).toBe(false);
+      expect(avertis.some((w) => w.includes("unreadable"))).toBe(true);
+    } finally {
+      brancherJournal(null);
+    }
   });
 
   it("conteneur d'avant la protection (empreinte seule) : périmé ; profil sans protection : étiquette inchangée à jour", async () => {
@@ -564,7 +571,7 @@ describe("docker run et conteneur d'un profil protégé", () => {
     await sb.ensureRunning();
     expect(lectures()).toBe(avant);
     courante = MACHINE_B;
-    await sb.ensureRunning().catch(() => undefined);
+    await Promise.allSettled([sb.ensureRunning()]);
     expect(lectures()).toBeGreaterThan(avant);
   });
 });

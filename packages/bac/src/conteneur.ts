@@ -25,6 +25,8 @@ import {
   groupeDonnees,
   journalDe,
   lowerPy,
+  bestEffort,
+  isErrno,
   messageErreurOs,
   modePartage,
   ouPy,
@@ -33,12 +35,14 @@ import {
   splitPy,
   stripPy,
   suffixePy,
+  warnThrottled,
 } from "@elpis/commun";
 import { config, configView, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/securite";
 import type { HoteMachine } from "@elpis/securite";
 
-import { erreurAgent, fabriqueAgent } from "./agent";
+import { debugClass, warnClass, warnUnlessAbsent } from "./absence";
+import { erreurAgent, estErreurAgent, fabriqueAgent } from "./agent";
 import type { AgentBac, BacPourAgent, EtatBac } from "./agent";
 import { CaptureBornee, execCaptureMaxBytes } from "./capture";
 import { ensureImageLoaded } from "./chargeur-image";
@@ -528,7 +532,8 @@ export class UserSandbox implements BacPourAgent {
     if (!source) return !exact;
     try {
       return realpathPy(source) === realpathPy(this.sandboxPath);
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("[sandbox] work mount source not resolved", e);
       return !exact;
     }
   }
@@ -640,7 +645,8 @@ export class UserSandbox implements BacPourAgent {
     let voulues: string[];
     try {
       voulues = await this.plagesDuProfil(profil);
-    } catch {
+    } catch (e) {
+      warnThrottled("[sandbox] network ranges unreadable, container treated as outdated", e);
       return false;
     }
     const [rc, out] = await this.appel(
@@ -761,17 +767,13 @@ export class UserSandbox implements BacPourAgent {
           `[sandbox] droits de /work non repris (${this.containerName}, rc=${rc}) : ${err.length ? prefixePy(decoderRemplace(err), 200) : ""}`,
         );
       } else if (tout) {
-        try {
-          ecrireMarqueur(marqueur, proprietaire);
-        } catch {
-          // marqueur non écrit : le processus suivant refait l'arbre
-        }
+        bestEffort("[sandbox] permissions marker not written", () => ecrireMarqueur(marqueur, proprietaire));
         for (const ancien of PERMS_MARKER_LEGACY) {
-          try {
-            unlinkSync(pyJoin(pyParent(marqueur), ancien));
-          } catch {
-            // absent
-          }
+          bestEffort(
+            "[sandbox] legacy permissions marker not removed",
+            () => unlinkSync(pyJoin(pyParent(marqueur), ancien)),
+            (e) => isErrno(e, "ENOENT"),
+          );
         }
       }
     } catch (e) {
@@ -925,7 +927,8 @@ export class UserSandbox implements BacPourAgent {
     if (protectionsDe(profil).length === 0) return netcfgHash(profil);
     try {
       return etiquetteNetcfg(profil, await this.plagesDuProfil(profil));
-    } catch {
+    } catch (e) {
+      warnThrottled("[sandbox] machine unreadable for a protected profile, label never current", e);
       return "!";
     }
   }
@@ -1095,7 +1098,10 @@ export class UserSandbox implements BacPourAgent {
     profil: ProfilReseau,
     resolus: Record<string, string[]>,
   ): Promise<Record<string, string[]>> {
-    const h = await this.machine().catch(() => null);
+    const h = await this.machine().catch((e: unknown) => {
+      warnThrottled("[sandbox] machine addresses unreadable, pinning without them", e);
+      return null;
+    });
     const gardes: Record<string, string[]> = {};
     for (const [dom, ips] of Object.entries(resolus)) {
       const { gardees, ecartees } = adressesEpinglables(ips, profil.ips, h);
@@ -1371,7 +1377,8 @@ export class UserSandbox implements BacPourAgent {
   async stopNavigateur(): Promise<void> {
     try {
       await this.exigerEntree(null);
-    } catch {
+    } catch (e) {
+      warnThrottled("[sandbox] browser service not stopped, root entry unavailable", e);
       return;
     }
     await this.appel(
@@ -1388,9 +1395,9 @@ export class UserSandbox implements BacPourAgent {
   /** Activité poussée à l'agent, sans l'attendre (le GC d'inactivité lit le mtime de /work). */
   private activite(): void {
     try {
-      this.agent.hello().catch(() => undefined);
-    } catch {
-      // agent indisponible : rien à pousser
+      this.agent.hello().catch(traceActivite);
+    } catch (e) {
+      traceActivite(e);
     }
   }
 
@@ -1437,8 +1444,8 @@ export class UserSandbox implements BacPourAgent {
         if (options.onChunk === undefined) continue;
         try {
           options.onChunk(nom, data);
-        } catch {
-          // un rappel cassé ne tue jamais l'exec
+        } catch (e) {
+          warnThrottled("[sandbox] exec chunk callback failed", e);
         }
       }
     };
@@ -1478,7 +1485,10 @@ export class UserSandbox implements BacPourAgent {
       proc.tuer();
       proc.stdout.destroy();
       proc.stderr.destroy();
-      await Promise.race([proc.fin.catch(() => undefined), attendre(reglagesBac.attenteTueMs)]);
+      await Promise.race([
+        proc.fin.catch((e: unknown) => debugClass("[sandbox] exec process ended after the kill", e)),
+        attendre(reglagesBac.attenteTueMs),
+      ]);
       if (issue === "annule") {
         if (idExec !== null) await this.tuerExec(idExec, execUser);
         throw signal?.reason as Error;
@@ -1526,10 +1536,18 @@ export class UserSandbox implements BacPourAgent {
     if (rc !== 0) return {};
     try {
       return pyJsonLoads(stripPy(decoderUtf8(out)));
-    } catch {
+    } catch (e) {
+      warnThrottled("[sandbox] docker stats output unreadable", e);
       return {};
     }
   }
+}
+
+/** Ping failure: an absent agent or a stopped container is expected (debug), anything else warns; class and code only. */
+function traceActivite(e: unknown): void {
+  if (estErreurAgent(e) && (e.code === "agent_unavailable" || e.code === "container_down"))
+    debugClass("[sandbox] activity ping skipped", e);
+  else warnClass("[sandbox] activity ping not sent", e);
 }
 
 function attendre(ms: number, signal?: AbortSignal): Promise<void> {

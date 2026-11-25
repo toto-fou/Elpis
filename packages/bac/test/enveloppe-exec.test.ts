@@ -6,6 +6,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { isErrno } from "@elpis/commun";
+
 import { ENVELOPPE_EXEC } from "../src/conteneur";
 import { dossierTemporaire } from "./aides";
 
@@ -39,12 +41,14 @@ function lancer(
 function vivant(pid: number): boolean {
   try {
     process.kill(pid, 0);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ESRCH")) throw e;
     return false;
   }
   try {
     return readFileSync(`/proc/${pid}/stat`, "utf-8").split(") ").at(-1)?.[0] !== "Z";
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return false;
   }
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/seuils-disque.ts — seuils de remplissage du bac (section `executors.disk`, harnais N-08) : alerte et refus en pourcentage, défauts, bornes, lecture vivante. */
-import { estDict, getPy, HttpError, intPy, ouPy } from "@elpis/commun";
+import { estDict, getPy, HttpError, intPy, ouPy, warnThrottled } from "@elpis/commun";
 import { configView } from "@elpis/config";
 
 export interface SeuilsDisque {
@@ -46,7 +46,8 @@ export function seuilsDisqueDepuis(brut: unknown): SeuilsDisque {
     let v: number;
     try {
       v = intPy(getPy(src, cle, DEFAUTS_DISQUE[cle]));
-    } catch {
+    } catch (e) {
+      warnThrottled(`[sandbox] disk threshold ${cle} unreadable, default used`, e);
       v = DEFAUTS_DISQUE[cle];
     }
     const [bas, haut] = BORNES_DISQUE[cle];
@@ -61,7 +62,8 @@ export function seuilsDisqueDepuis(brut: unknown): SeuilsDisque {
 export function seuilsDisque(): SeuilsDisque {
   try {
     return seuilsDisqueDepuis(getPy(ouPy(getPy(configView(), "executors"), {}), "disk"));
-  } catch {
+  } catch (e) {
+    warnThrottled("[sandbox] disk thresholds unreadable, defaults used", e);
     return DEFAUTS_DISQUE;
   }
 }

@@ -419,6 +419,7 @@ describe("exec en flux (test_user_sandbox_stream.py)", () => {
       },
     });
     expect(r.stdout.toString()).toBe("survie\n");
+    expect(avertis.some((w) => w.includes("chunk callback"))).toBe(true);
     const r2 = await bacLocal().exec(["cat"], { timeoutS: 10, stdin: Buffer.from("ping\0pong") });
     expect(r2.stdout).toEqual(Buffer.from("ping\0pong"));
   });

@@ -5,6 +5,7 @@ import { existsSync, lstatSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
+import { warnUnlessAbsent } from "./absence";
 import { config, pyJoin, racineDepot, realpathPy } from "@elpis/config";
 
 /** Socket du service navigateur dans le conteneur (dossier de l'agent, `<P>/.elpis-agent` sur l'hôte). */
@@ -47,7 +48,8 @@ function dossier(p: string): string | null {
   try {
     const r = realpathPy(p);
     return statSync(r).isDirectory() ? r : null;
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[sandbox] browser mount source unreadable", e);
     return null;
   }
 }
@@ -76,7 +78,8 @@ export function bundleService(service: string): string | null {
   const f = pyJoin(service, BUNDLE_SERVICE);
   try {
     return lstatSync(f).isFile() ? f : null;
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[sandbox] browser service bundle unreadable", e);
     return null;
   }
 }
@@ -106,7 +109,8 @@ export function empreinteNavigateur(): string {
     .map((x) => {
       try {
         return String(statSync(x.slice(0, x.indexOf(":"))).ino);
-      } catch {
+      } catch (e) {
+        warnUnlessAbsent("[sandbox] browser mount inode unreadable", e);
         return "?";
       }
     });

@@ -3,11 +3,15 @@
 import { lstat, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { messageErreurOs, reprPy } from "@elpis/commun";
+import { bestEffort, isErrno, journalDe, messageErreurOs, reprPy } from "@elpis/commun";
 import { pyJoin } from "@elpis/config";
 import { supprimerArbreSous } from "@elpis/securite";
 
+import { warnUnlessAbsent } from "./absence";
 import { WORK_SUBDIR } from "./travail";
+
+/** Message rendu à l'appelant : le détail (chemins de l'hôte) reste au journal du serveur. */
+const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.";
 
 /** `shutil.rmtree` de Python 3.13 : refusé sur un lien symbolique (`OSError(None, None, chemin)`), puis supprimé par descripteurs (un lien échangé en cours de route n'est jamais suivi). */
 async function rmtree(chemin: string): Promise<void> {
@@ -35,14 +39,16 @@ export async function supprimerDossierBac(
   try {
     try {
       await stat(dossier);
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) throw e;
       return [false, null];
     }
     const travail = pyJoin(dossier, WORK_SUBDIR);
     let estDossier: boolean;
     try {
       estDossier = (await stat(travail)).isDirectory();
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("[sandbox] work folder not inspected before removal", e);
       estDossier = false;
     }
     if (estDossier && (await readdir(travail)).length > 0) {
@@ -56,7 +62,8 @@ export async function supprimerDossierBac(
     await rmtree(dossier);
     return [true, null];
   } catch (e) {
-    return [false, messageSuppression(e)];
+    journalDe("admin").warn(`[admin] sandbox folder not removed: ${messageSuppression(e)}`);
+    return [false, ERREUR_SUPPRESSION];
   }
 }
 
@@ -110,7 +117,7 @@ export async function mettreBacDeCote(
     }
   } catch (e) {
     for (const [origine, destination] of faits.reverse())
-      await rename(destination, origine).catch(() => undefined);
+      await bestEffort("[sandbox] rename rollback", () => rename(destination, origine));
     throw e;
   }
   return faits;

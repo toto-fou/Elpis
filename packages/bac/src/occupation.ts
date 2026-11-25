@@ -4,6 +4,9 @@ import { execFile } from "node:child_process";
 import { lstat, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
+import { warnThrottled } from "@elpis/commun";
+
+import { warnUnlessAbsent } from "./absence";
 import { which } from "./outils-hote";
 
 const USAGE_TTL_S = 30;
@@ -13,7 +16,8 @@ const DU_DELAI_MS = 15_000;
 async function estDossierSuivi(chemin: string): Promise<boolean> {
   try {
     return (await stat(chemin)).isDirectory();
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[sandbox] usage path unreadable", e);
     return false;
   }
 }
@@ -24,7 +28,8 @@ async function parcourir(dossier: string): Promise<number> {
   let entrees;
   try {
     entrees = await readdir(dossier, { withFileTypes: true });
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[sandbox] usage directory unreadable", e);
     return 0;
   }
   for (const e of entrees) {
@@ -33,7 +38,8 @@ async function parcourir(dossier: string): Promise<number> {
     else if (!(e.isSymbolicLink() && (await estDossierSuivi(chemin)))) {
       try {
         total += (await lstat(chemin)).size;
-      } catch {
+      } catch (e) {
+        warnUnlessAbsent("[sandbox] usage entry unreadable", e);
         continue;
       }
     }
@@ -78,7 +84,7 @@ export async function sandboxUsageBytes(
   let v = valide();
   if (v !== null) return v;
   for (let vol = enCours.get(cle); vol !== undefined; vol = enCours.get(cle)) {
-    await vol.catch(() => undefined);
+    await vol.catch((e: unknown) => warnThrottled("[sandbox] concurrent usage measurement failed", e));
     v = valide();
     if (v !== null) return v;
   }

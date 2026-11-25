@@ -26,6 +26,7 @@ import {
   texteNet,
   texteOu,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { configView } from "@elpis/config";
@@ -368,6 +369,8 @@ export function domainesEpingles(etiquette: string): Record<string, string[]> | 
   try {
     v = JSON.parse(etiquette);
   } catch {
+    if (etiquette !== "")
+      warnThrottled("[sandbox] pinned addresses label unreadable", new TypeError("not JSON"));
     return null;
   }
   if (v === null || typeof v !== "object" || Array.isArray(v)) return null;

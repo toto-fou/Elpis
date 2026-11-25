@@ -22,6 +22,7 @@ import {
   decoderUtf8,
   estDict,
   HttpError,
+  journalDe,
   nomTypePy,
   prefixePy,
   pyJsonLoadsOctets,
@@ -29,6 +30,7 @@ import {
   stripPy,
   suffixePy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { safeSandboxName } from "@elpis/config";
@@ -44,6 +46,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import type { Journal } from "../journal";
 import { reponseJson } from "../socle";
+import { redactedCause } from "../redacted-cause";
 
 const DEMON_OK_TTL_S = 30;
 const DEMON_KO_TTL_S = 5;
@@ -98,7 +101,12 @@ async function statsEnCache(uid: number, sb: UserSandbox): Promise<unknown> {
 async function avecDelai<T>(ms: number, f: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const signal = AbortSignal.timeout(ms);
   const appel = f(signal);
-  appel.catch(() => undefined);
+  // a failure before the deadline reaches the caller through the race; a late one only needs a trace
+  appel.catch((e: unknown) =>
+    journalDe("sandbox").debug(
+      `sandbox: late failure after the deadline (${e instanceof Error ? e.name : "error"})`,
+    ),
+  );
   return Promise.race([
     appel,
     new Promise<never>((_ok, ko) => {
@@ -196,7 +204,8 @@ async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journa
     try {
       const st = await sb.status();
       out["container"] = { exists: st.exists, running: st.running, container_name: st.container_name };
-    } catch {
+    } catch (e) {
+      warnThrottled("sandbox: reading the container status", redactedCause(e));
       out["container"] = { running: false };
     }
   }

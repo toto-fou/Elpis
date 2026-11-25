@@ -23,8 +23,19 @@ import os from "node:os";
 import path from "node:path";
 
 import { bwrap, which } from "@elpis/bac";
-import { ErreurPython, intPy, journalDe, realpathPy, splitlinesPy, stripPy, strPy } from "@elpis/commun";
+import {
+  ErreurPython,
+  intPy,
+  isErrno,
+  journalDe,
+  realpathPy,
+  splitlinesPy,
+  stripPy,
+  strPy,
+  warnThrottled,
+} from "@elpis/commun";
 import { liveConfigValue } from "@elpis/config";
+import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("office");
 
@@ -104,7 +115,8 @@ export function sofficeBin(): string {
     if (!statSync(reel).isFile()) return "";
     accessSync(reel, constants.X_OK);
     return reel;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "EACCES")) warnUnlessAbsent("office: checking the soffice binary", e);
     return "";
   }
 }
@@ -117,7 +129,8 @@ export function loVersionToken(soffice: string): string {
   for (const nom of ["soffice.bin", "versionrc"]) {
     try {
       parties.push(statSync(path.join(prog, nom), { bigint: true }).mtimeNs.toString());
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: reading the soffice install stamp", e);
       parties.push("-");
     }
   }
@@ -172,13 +185,14 @@ export function ensureProfile(profil: string): void {
     if (readFileSync(path.join(profil, ".elpis-profile"), "utf8") === PROFILE_VERSION) {
       try {
         unlinkSync(path.join(profil, ".lock"));
-      } catch {
-        // pas de verrou résiduel
+      } catch (e) {
+        warnUnlessAbsent("office: removing a stale profile lock", e);
       }
       return;
     }
-  } catch {
-    // profil absent ou illisible : semé de nouveau
+  } catch (e) {
+    // an absent or unreadable profile is seeded again
+    warnUnlessAbsent("office: reading the profile version", e);
   }
   rmSync(profil, { recursive: true, force: true });
   try {
@@ -234,7 +248,8 @@ function flockNonBloquant(fd: number): Promise<boolean | null> {
     let enfant;
     try {
       enfant = spawn("flock", ["-x", "-n", "3"], { stdio: ["ignore", "ignore", "ignore", fd] });
-    } catch {
+    } catch (e) {
+      warnThrottled("office: starting flock", redactedCause(e));
       fin(null);
       return;
     }
@@ -253,7 +268,8 @@ export async function tryLock(nom: string): Promise<number | null> {
     let fd: number;
     try {
       fd = openSync(chemin, constants.O_RDWR | constants.O_CREAT, 0o600);
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: opening a conversion lock", e);
       return null;
     }
     let obtenu = await flockNonBloquant(fd);
@@ -274,15 +290,16 @@ export async function tryLock(nom: string): Promise<number | null> {
     let meme: boolean;
     try {
       meme = fstatSync(fd).ino === statSync(chemin).ino;
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: comparing a conversion lock", e);
       meme = false;
     }
     if (meme) {
       try {
         const t = Date.now() / 1000;
         utimesSync(chemin, t, t);
-      } catch {
-        // date d'usage non mise à jour
+      } catch (e) {
+        warnUnlessAbsent("office: touching a conversion lock", e);
       }
       return fd;
     }
@@ -296,8 +313,8 @@ export function releaseLock(fd: number | null): void {
   tenusSansFlock.delete(fd);
   try {
     closeSync(fd);
-  } catch {
-    // déjà fermé
+  } catch (e) {
+    if (!isErrno(e, "EBADF")) warnThrottled("office: closing a conversion lock", redactedCause(e));
   }
 }
 
@@ -387,8 +404,8 @@ function tuerGroupe(pid: number | undefined): void {
   if (pid === undefined) return;
   try {
     process.kill(-pid, "SIGKILL");
-  } catch {
-    // groupe déjà parti
+  } catch (e) {
+    if (!isErrno(e, "ESRCH")) warnThrottled("office: killing the soffice group", redactedCause(e));
   }
 }
 
@@ -463,7 +480,8 @@ export function readLogTail(chemin: string, limite = 400): string {
   let data: Buffer;
   try {
     data = readFileSync(chemin);
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: reading the soffice log", e);
     return "";
   }
   const texte = data.subarray(Math.max(0, data.length - 4096)).toString("utf8");
@@ -482,7 +500,8 @@ export async function countPdfPages(pdf: string, bloc = 1 << 20): Promise<number
   let fh;
   try {
     fh = await open(pdf, "r");
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("office: opening the PDF to count pages", e);
     return 0;
   }
   try {
@@ -504,7 +523,8 @@ export async function countPdfPages(pdf: string, bloc = 1 << 20): Promise<number
       if (final) break;
       reste = buf.slice(suivant);
     }
-  } catch {
+  } catch (e) {
+    warnThrottled("office: counting PDF pages", redactedCause(e));
     return 0;
   } finally {
     await fh.close();

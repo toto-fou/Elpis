@@ -23,6 +23,7 @@ import type { ContexteAppel } from "@elpis/outils-mcp";
 import { borne, entierEnv, ouChamps, ouvrirAppel, refusUrlAppel } from "./appel";
 import type { ServicesBrowser } from "./appel";
 import { byNonNuls } from "./elements";
+import { bestEffortQuiet } from "../../best-effort";
 
 const CONDITIONS = [
   "hidden",
@@ -75,7 +76,9 @@ export function pwPage(s: ServicesBrowser) {
       if (ax !== null && estDict(r)) {
         const url = ouChamps(r, "url", "current_url");
         if (veritePy(url))
-          await recordInspection(ax, url as string, axExtractNodesFromInspect(r)).catch(() => undefined);
+          await bestEffortQuiet("browser: recording the inspection", () =>
+            recordInspection(ax, url as string, axExtractNodesFromInspect(r)),
+          );
       }
       return r;
     }

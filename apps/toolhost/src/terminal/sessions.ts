@@ -2,11 +2,12 @@
 /** apps/toolhost/src/terminal/sessions.ts — sessions nommées du terminal (table `terminal_sessions` de la base de l'hôte) : création plafonnée, liste, renommage, suppression, purge. */
 import { randomBytes } from "node:crypto";
 
-import { HttpError, intPy, stripPy, texteOu } from "@elpis/commun";
+import { HttpError, intPy, stripPy, texteOu, warnThrottled } from "@elpis/commun";
 import { ensureTables } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
 import { MAX_SESSIONS_PER_USER } from "./pty";
+import { redactedCause } from "../redacted-cause";
 
 export const SESSION_DB_RETENTION_S = 7 * 24 * 3600;
 const SID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -144,8 +145,8 @@ export class SessionsTerminal {
     try {
       const b = await this.prete();
       await b.run("UPDATE terminal_sessions SET last_connected_at = ? WHERE id = ?", [maintenant(), sid]);
-    } catch {
-      return;
+    } catch (e) {
+      warnThrottled("terminal: touching a session row", redactedCause(e));
     }
   }
 
@@ -184,7 +185,8 @@ export class SessionsTerminal {
         Math.trunc(maintenantS - SESSION_DB_RETENTION_S),
       ]);
       return r.changes;
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: purging abandoned sessions", redactedCause(e));
       return 0;
     }
   }

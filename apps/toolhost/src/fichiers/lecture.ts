@@ -552,7 +552,8 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       let mt = "text/plain; charset=utf-8";
       try {
         new TextDecoder("utf-8", { fatal: true }).decode(donnees);
-      } catch {
+      } catch (e) {
+        if (!(e instanceof TypeError)) throw e;
         mt = "application/octet-stream";
       }
       return r

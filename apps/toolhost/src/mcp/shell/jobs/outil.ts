@@ -9,11 +9,13 @@ import {
   compilerPy,
   ErreurRe,
   estDict,
+  estErreurAnnulation,
   longueurPy,
   prefixePy,
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { err, getUsername, readMetaField } from "@elpis/outils-mcp";
@@ -25,6 +27,8 @@ import { strErreurAnglais } from "../../anglais";
 import { verifierRegexSure } from "../../fs/edition";
 import { ENV_BASE } from "../pont";
 import type { VeilleurJobs } from "./veilleur";
+import { bestEffortQuiet } from "../../../best-effort";
+import { redactedCause } from "../../../redacted-cause";
 
 export const MAX_DECLENCHEURS = 6;
 /** Une entrée de `wake_on` (borne du core : 300 caractères). */
@@ -336,9 +340,14 @@ async function poserEtat(
   void (async () => {
     for (let i = 0; i < reglagesShellJob.reprisesEtat; i++) {
       await attendre(reglagesShellJob.repriseEtatMs * 2 ** i, undefined, { ref: false });
-      if ((await a.rappel.etatJob(compte, corps).catch(() => null)) !== null) return;
+      if (
+        ((await bestEffortQuiet("shell job: retrying the state report", () =>
+          a.rappel.etatJob(compte, corps),
+        )) ?? null) !== null
+      )
+        return;
     }
-  })();
+  })().catch((e: unknown) => warnThrottled("shell job: state report retries", redactedCause(e)));
 }
 
 /** Lancement que l'agent n'a ni confirmé ni refusé : la commande tourne peut-être, ne pas la relancer. */
@@ -620,18 +629,14 @@ async function tuer(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
   };
 }
 
-/** Fiches de l'agent par id ; `{}` si le conteneur est arrêté ou l'agent muet (seul le core répond alors). */
+/** Fiches de l'agent par id ; lève si le conteneur est arrêté ou l'agent muet (l'appelant le dit au modèle). */
 async function fichesAgent(a: AppuisJobs, compte: CompteSigne, jobId: string): Promise<Map<string, Dict>> {
-  try {
-    const sb = await a.bac(compte.user_id, compte.username);
-    const agent = agentJobs(sb.agent);
-    const fiches = jobId
-      ? await agent.jobsStatus(jobId, { passive: true })
-      : await agent.jobsList({ passive: true });
-    return new Map(fiches.map((f) => [String(f["id"]), f]));
-  } catch {
-    return new Map();
-  }
+  const sb = await a.bac(compte.user_id, compte.username);
+  const agent = agentJobs(sb.agent);
+  const fiches = jobId
+    ? await agent.jobsStatus(jobId, { passive: true })
+    : await agent.jobsList({ passive: true });
+  return new Map(fiches.map((f) => [String(f["id"]), f]));
 }
 
 /** Entrée de `status` : registre du core, complété par la fiche vivante de l'agent. */
@@ -659,7 +664,14 @@ async function etat(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
   if (liste === null) return REGISTRE_MUET();
   if (un) await jobDuChat(a, compte, chatId, args.job_id, liste);
   const jobs = (liste["jobs"] as unknown[]).filter(estDict).filter((j) => !un || j["job_id"] === args.job_id);
-  const fiches = await fichesAgent(a, compte, un ? args.job_id : "");
+  let fiches: Map<string, Dict>;
+  try {
+    fiches = await fichesAgent(a, compte, un ? args.job_id : "");
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    warnThrottled("shell jobs: reading the agent records", redactedCause(e));
+    return BAC_MUET(e);
+  }
   const rendu: Dict = {
     ok: true,
     jobs: jobs.slice(0, LISTE_MAX).map((j) => entree(j, fiches.get(String(j["job_id"])))),
@@ -686,7 +698,14 @@ async function lire(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
   } catch (e) {
     return BAC_MUET(e);
   }
-  const fiche = (await agent.jobsStatus(args.job_id, { passive: true }).catch(() => []))[0];
+  let fiche: Dict | undefined;
+  try {
+    fiche = (await agent.jobsStatus(args.job_id, { passive: true }))[0];
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    warnThrottled("shell jobs: reading the agent record", redactedCause(e));
+    return BAC_MUET(e);
+  }
   const base: Dict = {
     ok: true,
     job_id: args.job_id,

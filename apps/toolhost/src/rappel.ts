@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
-import { estDict, getPy, intPy, pyJsonLoads, rstripPy, strPy, veritePy } from "@elpis/commun";
+import { estDict, getPy, intPy, pyJsonLoads, rstripPy, strPy, veritePy, warnThrottled } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { IMPORT_GARDE } from "@elpis/fichiers";
 import type { PorteeGit } from "@elpis/fichiers";
@@ -12,6 +12,7 @@ import type { Dispatcher } from "undici";
 import type { Journal } from "./journal";
 import type { IssuePr } from "./mcp/git/travail";
 import { decrire } from "./decrire";
+import { redactedCause } from "./redacted-cause";
 
 export const TTL_MS = 15_000;
 export const TTL_NEGATIF_MS = 5_000;
@@ -270,7 +271,9 @@ export class ClientRappel {
       if (d === null) throw new Error("core muet");
       const brut = getPy(d, "quota_mb");
       q = brut === null ? null : intPy(brut);
-    } catch {
+    } catch (e) {
+      // a silent core was already logged by the call
+      if (d !== null) warnThrottled("callback: reading the quota response", redactedCause(e));
       return this.quotasConnus.has(id) ? this.quotasConnus.get(id) : undefined;
     }
     this.quotasConnus.delete(id);
@@ -450,7 +453,9 @@ export class ClientRappel {
       let donnees: unknown;
       try {
         donnees = JSON.parse(texte);
-      } catch {
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
+        warnThrottled("callback: the core response is not JSON", redactedCause(e));
         return null;
       }
       return estDict(donnees) ? { statut: r.statusCode, donnees } : null;
@@ -681,7 +686,8 @@ function lireOuNul<T>(d: Dict | null, lire: (d: Dict) => T): T | null {
   if (d === null) return null;
   try {
     return lire(d);
-  } catch {
+  } catch (e) {
+    warnThrottled("callback: malformed response", redactedCause(e));
     return null;
   }
 }

@@ -119,8 +119,9 @@ function encodageDeclare(etiquette: string): Encodage {
   try {
     const d = new TextDecoder(e);
     if (UN_OCTET.has(d.encoding)) return d.encoding;
-  } catch {
-    // étiquette inconnue
+  } catch (e) {
+    // an unknown label falls through to the ErreurXml below
+    if (!(e instanceof RangeError)) throw e;
   }
   throw new ErreurXml(`unknown encoding: ${etiquette}`);
 }
@@ -208,7 +209,8 @@ class Decodeur {
         this.utf16 ??= new TextDecoder(this.encodage, { fatal: true });
         try {
           return [this.utf16.decode(b, { stream: !final }), null];
-        } catch {
+        } catch (e) {
+          if (!(e instanceof TypeError)) throw e;
           return ["", new ErreurXml("not well-formed (invalid token)")];
         }
       }
@@ -216,7 +218,8 @@ class Decodeur {
         this.simple ??= new TextDecoder(this.encodage, { fatal: true });
         try {
           return [this.simple.decode(b, { stream: !final }), null];
-        } catch {
+        } catch (e) {
+          if (!(e instanceof TypeError)) throw e;
           return ["", new ErreurXml("not well-formed (invalid token)")];
         }
       }

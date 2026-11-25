@@ -12,6 +12,7 @@ import {
   estFichierPy,
   floatPy,
   intPy,
+  isErrno,
   lireTextePy,
   reprPy,
   rstripPy,
@@ -19,6 +20,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { config, pyJoin, pyPath, realpathPy } from "@elpis/config";
@@ -30,6 +32,7 @@ import {
   parseFamilies,
   SANDBOX_FAMILIES,
 } from "@elpis/mcp";
+import { redactedCause, warnUnlessAbsent } from "./redacted-cause";
 
 export const NOM_FICHIER = "toolhost.json";
 export const CHEMIN_SCHEMA = path.join("docs", "schemas", "toolhost.schema.json");
@@ -132,13 +135,17 @@ function relatif(valeur: unknown, defaut: string): string {
   return q.startsWith("/") ? q : realpathPy(pyJoin(racine(), q));
 }
 
-/** `_read_token_file` : première ligne nettoyée, `""` si illisible. */
+/** `_read_token_file` : première ligne nettoyée, `""` si absent ; un fichier présent mais illisible refuse le démarrage. */
 export function lireFichierJeton(p: string): string {
   try {
     const lignes = splitlinesPy(lireTextePy(p));
     return stripPy(lignes[0] ?? "");
-  } catch {
-    return "";
+  } catch (e) {
+    if (isErrno(e, "ENOENT")) return "";
+    throw new Error(
+      `the service token file is present but unreadable (${e instanceof Error ? e.name : "error"}${isErrno(e, "EACCES") ? ", permission denied" : ""}): refusing to start; fix its permissions or content`,
+      { cause: e },
+    );
   }
 }
 
@@ -175,7 +182,8 @@ function transportsReseau(env: NodeJS.ProcessEnv, bind: Dict): unknown[] | null 
     const serve = lire(chargerManifeste().host(), "serve");
     const t = estDict(serve) ? lire(serve, "transports") : undefined;
     return Array.isArray(t) ? t : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("config: reading the manifest transports", redactedCause(e));
     return null;
   }
 }
@@ -190,7 +198,7 @@ function normaliserTransports(liste: readonly unknown[]): string[] {
   return out;
 }
 
-/** Familles servies : env, sinon toolhost.json, sinon les entrées `role: toolhost` du manifeste (celles du compte vivent dans le core), sans elles celles du bac ; manifeste illisible : toutes, comme le Python. */
+/** Familles servies : env, sinon toolhost.json, sinon les entrées `role: toolhost` du manifeste (celles du compte vivent dans le core), sans elles celles du bac ; manifeste présent mais illisible : le démarrage est refusé. */
 function familles(env: NodeJS.ProcessEnv, raw: Dict, warnings: string[]): string[] {
   const avertir = (m: string): void => {
     warnings.push(m);
@@ -205,12 +213,19 @@ function familles(env: NodeJS.ProcessEnv, raw: Dict, warnings: string[]): string
       warnings.push(`famille inconnue ignorée : ${reprPy(u)}`);
     return FAMILY_NAMES.filter((f) => voulues.has(f));
   }
+  let servies: string[];
   try {
-    const servies = chargerManifeste().toolhostFamilies();
-    if (servies.length > 0) return servies;
-  } catch {
-    return [...FAMILY_NAMES];
+    const m = chargerManifeste();
+    if (m.source === "synthesized" && m.path !== null && m.errors.length > 0)
+      throw new Error(`the MCP manifest is present but unreadable (${m.errors[0]})`);
+    servies = m.toolhostFamilies();
+  } catch (e) {
+    throw new Error(
+      `${e instanceof Error ? e.message : "the MCP manifest could not be read"}: refusing to start rather than serve every tool family; fix or remove the manifest`,
+      { cause: e },
+    );
   }
+  if (servies.length > 0) return servies;
   return FAMILY_NAMES.filter((f) => (SANDBOX_FAMILIES as readonly string[]).includes(f));
 }
 
@@ -260,7 +275,8 @@ export function erreursDuSchema(raw: Dict): string[] {
   let schema: unknown;
   try {
     schema = JSON.parse(readFileSync(path.join(racine(), CHEMIN_SCHEMA), "utf-8"));
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("config: reading the toolhost schema", e);
     return [`schéma : ${CHEMIN_SCHEMA} illisible sous ${racine()} : configuration non vérifiée`];
   }
   const valider = compilerSchema(schema);

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/bac/interne.ts — routes internes du bac pour la console (hors des préfixes relayés par main : jamais atteintes depuis un navigateur) : mise de côté, remise en place, /work vidé et suppression du bac, et identifiants de sites, d'un compte supprimé. */
 import {
+  ExecError,
   forgetPreviewIp,
   getUserSandbox,
-  messageSuppression,
   mettreBacDeCote,
   nomMisDeCote,
   remettreBacMisDeCote,
@@ -12,7 +12,7 @@ import {
   which,
   WORK_SUBDIR,
 } from "@elpis/bac";
-import { estDict, HttpError, pyJsonLoadsOctets } from "@elpis/commun";
+import { estDict, HttpError, pyJsonLoadsOctets, warnThrottled } from "@elpis/commun";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/navigateur";
 import { auditEvent, usernameFor } from "@elpis/securite";
@@ -23,6 +23,7 @@ import { baseHote } from "../base-hote";
 import { serviceLu } from "../mcp/browser/bac";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
+import { redactedCause } from "../redacted-cause";
 
 /** Horodatage de mise de côté posé par la console dans le corps (`stamp`) ; absent : l'heure de l'hôte, sauf si `exige`. */
 function horodatageDuCorps(requete: FastifyRequest, exige: boolean): number {
@@ -53,7 +54,7 @@ async function mettreBacDeCoteDuCompte(
   const sb = getUserSandbox(uid, username, pyJoin(pyJoin(racine, safeSandboxName(username)), WORK_SUBDIR));
   try {
     await sb.destroy().catch((e: unknown) => {
-      throw new HttpError(502, messageSuppression(e));
+      throw refusSuppression("sandbox: folder operation refused", e);
     });
     const mis = await mettreBacDeCote(
       racine,
@@ -61,7 +62,7 @@ async function mettreBacDeCoteDuCompte(
       uid,
       horodatageDuCorps(requete, false),
     ).catch((e: unknown) => {
-      throw new HttpError(502, messageSuppression(e));
+      throw refusSuppression("sandbox: folder operation refused", e);
     });
     auditEvent({
       userId: uid,
@@ -75,6 +76,14 @@ async function mettreBacDeCoteDuCompte(
   }
 }
 
+const SUPPRESSION_REFUSEE = "La suppression de la sandbox a échoué. Demandez à votre administrateur.";
+
+/** 502 générique : la cause (chemin de l'hôte compris) reste au journal du serveur. */
+function refusSuppression(label: string, e: unknown): HttpError {
+  warnThrottled(label, redactedCause(e));
+  return new HttpError(502, e instanceof ExecError ? e.message : SUPPRESSION_REFUSEE);
+}
+
 /** `P` et instantanés mis de côté sous l'horodatage remis sous le nom du compte (la suppression en base a échoué) ; refus → 502. */
 async function remettreBacDuCompte(requete: FastifyRequest, reponse: FastifyReply): Promise<FastifyReply> {
   const uid = uidDe(requete);
@@ -82,7 +91,7 @@ async function remettreBacDuCompte(requete: FastifyRequest, reponse: FastifyRepl
   const stamp = horodatageDuCorps(requete, true);
   await remettreBacMisDeCote(realpathPy(config.SANDBOX_DIR), safeSandboxName(username), uid, stamp).catch(
     (e: unknown) => {
-      throw new HttpError(502, messageSuppression(e));
+      throw refusSuppression("sandbox: folder operation refused", e);
     },
   );
   auditEvent({ userId: uid, username, action: "user.sandbox.restore", details: { stamp } });
@@ -101,7 +110,8 @@ async function supprimerBacMisDeCoteDuCompte(
   const sb = getUserSandbox(uid, username, pyJoin(pyJoin(dossier, nomMisDeCote(uid, stamp)), WORK_SUBDIR));
   try {
     const [supprime, erreur] = await supprimerBacMisDeCote(dossier, uid, stamp, () => sb.purge());
-    if (erreur !== null) throw new HttpError(502, erreur);
+    if (erreur !== null)
+      throw refusSuppression("sandbox: discarding the set-aside sandbox refused", new Error("refused"));
     auditEvent({ userId: uid, username, action: "user.sandbox.discard", details: { deleted: supprime } });
     return reponseJson(reponse, { ok: true, deleted: supprime });
   } finally {
@@ -119,7 +129,7 @@ async function purgerTravail(requete: FastifyRequest, reponse: FastifyReply): Pr
   try {
     if (which("docker") === null) return reponseJson(reponse, { ok: true });
     await sb.purge().catch((e: unknown) => {
-      throw new HttpError(502, messageSuppression(e));
+      throw refusSuppression("sandbox: folder operation refused", e);
     });
     auditEvent({
       userId: uid,
@@ -149,7 +159,8 @@ function corpsObjet(requete: FastifyRequest): Record<string, unknown> {
   const corps = ((): unknown => {
     try {
       return JSON.parse(Buffer.from(requete.corpsBrut ?? "{}").toString("utf8") || "{}");
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       return null;
     }
   })();
@@ -175,7 +186,10 @@ async function fermerEnfantsOrphelins(requete: FastifyRequest, reponse: FastifyR
         r.statut === 200 ? (JSON.parse(r.corps.toString("utf8")) as { cleaned?: unknown } | null) : null;
       return typeof d?.cleaned === "number" ? d.cleaned : 0;
     })
-    .catch(() => 0);
+    .catch((e: unknown) => {
+      warnThrottled("sandbox: browser children cleanup", redactedCause(e));
+      return 0;
+    });
   return reponseJson(reponse, { cleaned });
 }
 
@@ -184,7 +198,10 @@ async function urlDeSession(requete: FastifyRequest, reponse: FastifyReply): Pro
   const id = corpsObjet(requete)["session_id"];
   if (typeof id !== "string" || id === "") throw new HttpError(400, "session_id invalide");
   const username = await usernameFor(uidDe(requete));
-  const url = await urlCouranteDeSession(serviceLu(username), username, id).catch(() => null);
+  const url = await urlCouranteDeSession(serviceLu(username), username, id).catch((e: unknown) => {
+    warnThrottled("sandbox: reading the browser session URL", redactedCause(e));
+    return null;
+  });
   return reponseJson(reponse, { url });
 }
 

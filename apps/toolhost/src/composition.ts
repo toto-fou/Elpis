@@ -54,6 +54,7 @@ import { baseDuTerminal, installerUsageTerminal, usageBranchee } from "./termina
 import type { LanceurPty } from "./terminal/pty";
 import { creerFamilleTerminal } from "./terminal/routes";
 import { SessionsTerminal } from "./terminal/sessions";
+import { estErreurAnnulation } from "@elpis/commun";
 
 /** `_local_cleanup_loop` : PTY inactifs et sessions abandonnées balayés toutes les 5 min. */
 export const NETTOYAGE_TERMINAUX_MS = 5 * 60_000;
@@ -251,7 +252,9 @@ async function balayer(passage: () => Promise<void>, arret: AbortSignal, journal
   while (!arret.aborted) {
     try {
       await attendre(NETTOYAGE_TERMINAUX_MS, undefined, { signal: arret, ref: false });
-    } catch {
+    } catch (e) {
+      if (!arret.aborted && !estErreurAnnulation(e))
+        journal.warn(`[CLEANUP] idle terminal sweep stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
     try {

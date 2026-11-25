@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/changements.ts — fichiers modifiés par une commande (shell, script de skill, action git) : relevé avant/après par l'agent, historique de session et `files_changed` (llm_core/tools/_work_changes.py). */
-import { estDict, journalDe, longueurPy, rstripPy, splitlinesPy, unifiedDiff } from "@elpis/commun";
+import {
+  estDict,
+  journalDe,
+  longueurPy,
+  rstripPy,
+  splitlinesPy,
+  unifiedDiff,
+  warnThrottled,
+} from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { safeSandboxName } from "@elpis/config";
 import {
@@ -18,6 +26,8 @@ import { userIdFor } from "@elpis/securite";
 
 import { Espace } from "./espace";
 import { typeAffiche } from "./fs/acces";
+import { redactedCause } from "../redacted-cause";
+import { bestEffortQuiet } from "../best-effort";
 
 export const SKIP_DIRS: ReadonlySet<string> = new Set([
   ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__",
@@ -35,6 +45,15 @@ export const FENETRE_MAX_MS = 3_600_000;
 /** `files_changed` d'une fenêtre qu'un autre relevé du même compte a chevauchée (harnais N-10). */
 export const NOTE_CONCURRENTE =
   "Other commands of this account ran at the same time: files_changed may include their changes and miss some of this one's.";
+
+/** Comptes dont l'id n'a pas pu être résolu : leur historique n'est pas tenu, le résultat le dit (`files_changed_note`). */
+const historiqueIndisponible = new Set<string>();
+const NOTE_HISTORIQUE = "The change history could not be recorded for these changes (account lookup failed).";
+
+/** Signale qu'une résolution d'id a échoué pour ce compte. */
+export function noterHistoriqueIndisponible(username: string): void {
+  historiqueIndisponible.add(username);
+}
 
 /** Relevés ouverts par bac (ce processus) : seul moyen de savoir qu'une différence avant/après peut venir d'un autre appel. */
 const ouverts = new Map<string, Map<WorkChanges, number>>();
@@ -65,7 +84,8 @@ export function statsLignes(avant: Uint8Array, apres: Uint8Array): [number, numb
   try {
     a = DECODEUR.decode(avant);
     b = DECODEUR.decode(apres);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return null;
   }
   if (longueurPy(a) + longueurPy(b) > 4 * 1024 * 1024) return null;
@@ -167,7 +187,8 @@ export class WorkChanges {
         Array.from(String(r["id"] || ""))
           .slice(0, 64)
           .join("") || null;
-    } catch {
+    } catch (e) {
+      warnThrottled("changes: opening the change report", redactedCause(e));
       this.ident = null;
     }
     return this;
@@ -176,8 +197,9 @@ export class WorkChanges {
   async sortir(): Promise<void> {
     try {
       await this.collecter();
-    } catch {
-      // relevé raté : la commande ne doit pas échouer
+    } catch (e) {
+      // the command must not fail because the change report did
+      warnThrottled("changes: closing the change report", redactedCause(e));
     } finally {
       this.fermer();
     }
@@ -203,11 +225,8 @@ export class WorkChanges {
     this.total = Number(bilan["total"] || 0);
     if (!entrees.length) return;
     if (this.uid !== null) {
-      try {
-        await currentSession(this.uid);
-      } catch {
-        // session créée au premier enregistrement
-      }
+      const uid = this.uid;
+      await bestEffortQuiet("changes: opening the history session", () => currentSession(uid));
     }
     for (const ent of entrees) {
       const rel = String(ent["path"]);
@@ -245,10 +264,13 @@ export class WorkChanges {
     if (this.changes.length) {
       r["files_changed"] = this.changes;
       if (this.total > this.changes.length) r["files_changed_total"] = this.total;
+      const notes: string[] = [];
       if (this.chevauche) {
-        r["files_changed_note"] = NOTE_CONCURRENTE;
+        notes.push(NOTE_CONCURRENTE);
         r["files_changed_attribution"] = "uncertain";
       }
+      if (historiqueIndisponible.has(this.username)) notes.push(NOTE_HISTORIQUE);
+      if (notes.length) r["files_changed_note"] = notes.join(" ");
     }
     return resultat;
   }
@@ -257,8 +279,12 @@ export class WorkChanges {
 /** `uid_for` : id du compte (enveloppe, sinon base), `null` si inconnu. */
 export async function uidFor(username: string): Promise<number | null> {
   try {
-    return (await userIdFor(username)) || null;
-  } catch {
+    const id = (await userIdFor(username)) || null;
+    historiqueIndisponible.delete(username);
+    return id;
+  } catch (e) {
+    warnThrottled("changes: resolving the account id", redactedCause(e));
+    noterHistoriqueIndisponible(username);
     return null;
   }
 }
@@ -272,7 +298,8 @@ export async function avecChangements<T>(
   let cible: readonly [number | null, string] | null;
   try {
     cible = spec === null ? null : await spec();
-  } catch {
+  } catch (e) {
+    warnThrottled("changes: resolving the report target", redactedCause(e));
     cible = null;
   }
   if (cible === null) return fn();

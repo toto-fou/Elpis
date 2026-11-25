@@ -23,9 +23,9 @@ import type { ArchiveAgent, ErreurAgent } from "@elpis/bac";
 import {
   arrondiPy,
   decoderUtf8,
+  ErreurJsonPy,
   estAlnumPy,
   estDict,
-  ErreurJsonPy,
   estErreurPython,
   FlottantPy,
   getOu,
@@ -43,6 +43,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { config, configView, pyJoin, realpathPy } from "@elpis/config";
@@ -53,6 +54,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
+import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
+import { isJsonParseError } from "../json-error";
 
 const MAX_SNAPSHOTS_PER_USER_DEFAULT = 10;
 const SNAP_ID_RE = /^[0-9a-f]{32}$/u;
@@ -132,7 +135,8 @@ function lireFichier(chemin: string): Buffer {
 function estFichier(chemin: string): boolean {
   try {
     return lstatSync(chemin).isFile();
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("snapshots: checking a snapshot file", e);
     return false;
   }
 }
@@ -176,7 +180,8 @@ function lireMeta(chemin: string): unknown {
   let octets: Buffer;
   try {
     octets = lireFichier(chemin);
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("snapshots: reading snapshot metadata", e);
     return null;
   }
   const texte = decoderUtf8(octets);
@@ -252,8 +257,8 @@ async function elaguer(uid: number): Promise<number> {
       for (const f of [`${id}.tar.gz`, `${id}.json`])
         if (estFichier(pyJoin(dossier, f))) unlinkSync(pyJoin(dossier, f));
       n += 1;
-    } catch {
-      // au mieux
+    } catch (e) {
+      warnThrottled("snapshots: pruning an old snapshot", redactedCause(e));
     }
   }
   return n;
@@ -379,13 +384,17 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       message: estErreurAgent(e) ? messageAgent(e, "snapshot") : `Erreur snapshot : ${texte(e)}`,
     });
   } finally {
-    await flux?.fermer().catch(() => undefined);
-    await fichier?.close().catch(() => undefined);
+    await flux
+      ?.fermer()
+      .catch((e: unknown) => warnThrottled("snapshots: closing the archive stream", redactedCause(e)));
+    await fichier
+      ?.close()
+      .catch((e: unknown) => warnThrottled("snapshots: closing the archive file", redactedCause(e)));
     if (provisoire !== null) {
       try {
         unlinkSync(provisoire);
-      } catch {
-        // déjà absent
+      } catch (e) {
+        warnUnlessAbsent("snapshots: removing the temporary archive", e);
       }
     }
     occupes.delete(uid);
@@ -408,8 +417,8 @@ export async function creerSnapshot(uid: number, nom: string): Promise<Dict> {
 function leverMarqueur(dossier: string): void {
   try {
     unlinkSync(pyJoin(dossier, RESTORE_MARKER_NAME));
-  } catch {
-    // absent
+  } catch (e) {
+    warnUnlessAbsent("snapshots: clearing the restore marker", e);
   }
 }
 
@@ -445,8 +454,8 @@ async function restaurer(
     flux.destroy();
     try {
       invaliderUsage(uid);
-    } catch {
-      // jauge au mieux
+    } catch (e) {
+      warnThrottled("snapshots: invalidating the usage gauge", redactedCause(e));
     }
   }
   leverMarqueur(dossier);
@@ -483,15 +492,16 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
         pyJoin(dossier, RESTORE_MARKER_NAME),
         pyJsonDumps({ snap_id: snapId, ts: new FlottantPy(Date.now() / 1000) }),
       );
-    } catch {
-      // au mieux
+    } catch (e) {
+      warnThrottled("snapshots: writing the restore marker", redactedCause(e));
     }
     yield ev({ event: "phase", phase: "extract" });
     let archive: { fd: number; taille: number };
     try {
       const fd = ouvrirFichier(chemin);
       archive = { fd, taille: fstatSync(fd).size };
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("snapshots: opening the snapshot archive", e);
       leverMarqueur(dossier);
       yield ev({ event: "error", message: "Snapshot introuvable" });
       return;
@@ -504,7 +514,15 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       () => (fini = true),
     );
     while (!fini) {
-      await Promise.race([tache.catch(() => undefined), new Promise((r) => setTimeout(r, 250))]);
+      await Promise.race([
+        // the failure itself is rethrown by `await tache` below
+        tache.catch((e: unknown) =>
+          journalDe("sandbox").debug(
+            `snapshots: restore ended with ${e instanceof Error ? e.name : "an error"}`,
+          ),
+        ),
+        new Promise((r) => setTimeout(r, 250)),
+      ]);
       yield ev({
         event: "progress",
         phase: "extract",
@@ -573,8 +591,9 @@ export function routesInstantanes(arret?: AbortSignal): DefinitionRoute[] {
       try {
         const corps = pyJsonLoadsOctets(q.corpsBrut);
         if (estDict(corps) && typeof corps["name"] === "string") nom = corps["name"];
-      } catch {
-        // corps absent ou invalide : nom par défaut
+      } catch (e) {
+        // a missing or malformed body keeps the default name
+        if (!isJsonParseError(e)) throw e;
       }
       await diffuser(r, fluxCreation(uidDe(q), nom), arret);
     }),

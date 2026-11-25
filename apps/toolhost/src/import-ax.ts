@@ -8,6 +8,7 @@ import { verrouAx } from "@elpis/navigateur";
 
 import type { Journal } from "./journal";
 import type { ClientRappel, LigneAxRemise } from "./rappel";
+import { estErreurAnnulation } from "@elpis/commun";
 
 /** Lignes remises en un appel, au plus (`IMPORT_AX_MAX` du contrat). */
 const LOT_MAX = 500;
@@ -163,7 +164,9 @@ export async function boucleRepriseAx(
         signal: arret,
         ref: false,
       });
-    } catch {
+    } catch (e) {
+      if (!arret.aborted && !estErreurAnnulation(e))
+        journal.warn(`[secrets] AX import retry loop stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
   }

@@ -26,7 +26,7 @@ import {
   montagesNavigateur,
 } from "@elpis/bac";
 import type { EtatBac, UserSandbox } from "@elpis/bac";
-import { journalDe } from "@elpis/commun";
+import { isErrno, journalDe, warnThrottled } from "@elpis/commun";
 import { liveConfigValue } from "@elpis/config";
 import {
   autoriteARenouveler,
@@ -42,6 +42,8 @@ import {
 import type { Autorite, JugeRelais, LiaisonRelais, ServiceNavigateur } from "@elpis/navigateur";
 
 import { bacDuCompteOutil } from "../espace";
+import { redactedCause } from "../../redacted-cause";
+import { bestEffortQuiet } from "../../best-effort";
 
 const log = (): ReturnType<typeof journalDe> => journalDe("browser");
 
@@ -216,8 +218,10 @@ export function poserCertificat(chemin: string, pem: string): boolean {
     } finally {
       closeSync(fd);
     }
-  } catch {
-    // absent, lien ou autre type : remplacé
+  } catch (e) {
+    // absent or a symlink is the normal case; anything else is traced, then the file is replaced anyway
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ELOOP"))
+      warnThrottled("browser: reading the installed certificate", redactedCause(e));
   }
   const tmp = `${chemin}.${randomBytes(8).toString("hex")}.tmp`;
   const fd = openSync(
@@ -276,14 +280,19 @@ async function relaisDuCompte(e: EtatCompte, username: string, jeton: string): P
 }
 
 async function sante(s: ServiceNavigateur): Promise<{ ok: boolean; refus: boolean; uptime: number }> {
-  try {
-    const r = await requeteService(s, "/health", { delaiMs: 3_000 });
-    if (r.statut === 401 || r.statut === 503) return { ok: false, refus: true, uptime: 0 };
-    const d = JSON.parse(r.corps.toString("utf8")) as { ok?: unknown; uptime_sec?: unknown };
-    return { ok: r.statut === 200 && d.ok === true, refus: false, uptime: Number(d.uptime_sec) || 0 };
-  } catch {
-    return { ok: false, refus: false, uptime: 0 };
-  }
+  const down = (e: unknown): boolean =>
+    isErrno(e, "ENOENT") || isErrno(e, "ECONNREFUSED") || isErrno(e, "ECONNRESET");
+  const probed = await bestEffortQuiet(
+    "browser: health probe",
+    async () => {
+      const r = await requeteService(s, "/health", { delaiMs: 3_000 });
+      if (r.statut === 401 || r.statut === 503) return { ok: false, refus: true, uptime: 0 };
+      const d = JSON.parse(r.corps.toString("utf8")) as { ok?: unknown; uptime_sec?: unknown };
+      return { ok: r.statut === 200 && d.ok === true, refus: false, uptime: Number(d.uptime_sec) || 0 };
+    },
+    down,
+  );
+  return probed ?? { ok: false, refus: false, uptime: 0 };
 }
 
 /** Service du bac du compte en marche : conteneur, relais, certificat, jetons (neufs à chaque lancement du service), puis service lancé et attendu s'il ne répond pas. */
@@ -310,7 +319,7 @@ async function assurer(username: string, e: EtatCompte): Promise<void> {
     return;
   }
   if (avant.refus || avant.ok) {
-    await sb.stopNavigateur().catch(() => undefined);
+    await bestEffortQuiet("browser: stopping the browser service", () => sb.stopNavigateur());
     for (let i = 0; i < 50; i++) {
       const r = await sante(service);
       if (!r.ok && !r.refus) break;
@@ -380,7 +389,7 @@ export async function serviceDuCompte(username: string): Promise<ServiceNavigate
     e.activite = Date.now();
     void bacDuCompteOutil(username)
       .then((sb) => sb.marquerActivite())
-      .catch(() => undefined);
+      .catch((e: unknown) => warnThrottled("browser: marking sandbox activity", redactedCause(e)));
   }
   const s = serviceNavigateur(username);
   return { socket: s.socket, jeton: jetons.get(username)?.service || s.jeton };
@@ -421,7 +430,9 @@ export async function balayerNavigateursBac(maintenant = Date.now()): Promise<st
     if (maintenant - e.dernierAppel <= dureeLiaisonMs() + reglagesNavigateurBac.margeInactiviteMs) continue;
     etats.delete(u);
     rendus.push(u);
-    await e.relais?.fermer().catch(() => undefined);
+    await bestEffortQuiet("browser: closing the secret relay", async () => {
+      await e.relais?.fermer();
+    });
     log().info(`[browser] ${u}: idle, secret relay released`);
   }
   if (etats.size === 0 && veille !== null) {

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/quota.ts — base des sessions (celle de l'hôte), port de la jauge d'occupation du bac et plafond de quota du compte (réglages, puis config.json). */
-import { estDict, getPy, intPy, pyJsonLoads } from "@elpis/commun";
+import { estDict, getPy, intPy, pyJsonLoads, warnThrottled } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { configView } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import { baseHote } from "../base-hote";
+import { isJsonParseError } from "../json-error";
+import { redactedCause } from "../redacted-cause";
 
 export const QUOTA_DEFAUT_MO = 5120;
 const MIO = 1024 * 1024;
@@ -47,7 +49,8 @@ async function reglagesDuCompte(base: Base, uid: number): Promise<Dict> {
   try {
     const v = pyJsonLoads(brut);
     return estDict(v) ? v : {};
-  } catch {
+  } catch (e) {
+    if (!isJsonParseError(e)) throw e;
     return {};
   }
 }
@@ -58,7 +61,8 @@ export async function quotaOctets(base: () => Promise<Base>, uid: number): Promi
     const qs = await reglagesDuCompte(await base(), uid);
     const defaut = getPy(getPy(configView(), "app", {}), "sandbox_quota_mb", QUOTA_DEFAUT_MO);
     return intPy(getPy(qs, "sandbox_quota_mb", defaut)) * MIO;
-  } catch {
+  } catch (e) {
+    warnThrottled("terminal: reading the quota", redactedCause(e));
     return QUOTA_DEFAUT_MO * MIO;
   }
 }

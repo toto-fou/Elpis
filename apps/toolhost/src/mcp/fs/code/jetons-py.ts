@@ -424,7 +424,8 @@ export class Decoupeur {
     try {
       if (!this.chaine()) return this.i + 1;
       return this.i;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurSource)) throw e;
       return -1;
     }
   }

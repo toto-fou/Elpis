@@ -8,6 +8,8 @@ import { userIdFor } from "@elpis/securite";
 
 import type { RappelFichiers } from "../fichiers/commun";
 import { alerteRemplissage, bornee, refusRemplissage } from "../fichiers/quota";
+import { warnThrottled } from "@elpis/commun";
+import { redactedCause } from "../redacted-cause";
 
 /** Attente bornée d'une mesure : au-delà, ni alerte ni refus cette fois (la mesure finit et remplit le cache). */
 export const ATTENTE_DISQUE_MS = 1000;
@@ -60,7 +62,8 @@ export async function sousGardeDisque(
   let lieu: readonly [number, string] | null;
   try {
     lieu = await auPlus(g.lieu(getUsername(ctx)));
-  } catch {
+  } catch (e) {
+    warnThrottled("disk: locating the account volume", redactedCause(e));
     lieu = null;
   }
   if (lieu === null) return f();
@@ -69,7 +72,10 @@ export async function sousGardeDisque(
     const refus = await auPlus(g.refus(uid, racine));
     if (refus) return refusDisque(refus);
   }
-  const alerte = g.alerte(uid, racine).catch(() => null);
+  const alerte = g.alerte(uid, racine).catch((e: unknown) => {
+    warnThrottled("disk: usage alert probe", redactedCause(e));
+    return null;
+  });
   const r = await f();
   const a = await auPlus(alerte);
   if (a) r["disk_warning"] = a;

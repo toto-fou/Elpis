@@ -3,18 +3,19 @@
 import { estInterSite } from "@elpis/auth";
 import {
   estDict,
-  reprPy,
   estErreurPython,
   getPy,
   HttpError,
   intPy,
   nomTypePy,
   pyJsonLoads,
-  strPy,
+  reprPy,
   stripPy,
+  strPy,
   texteJsonPy,
   utf8Remplace,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Base } from "@elpis/db";
 import { ouvrirFlux } from "@elpis/http";
@@ -33,6 +34,8 @@ import { quotaOctets, usageBac } from "./quota";
 import { nomBorne, nomParDefaut, sidValide } from "./sessions";
 import type { SessionsTerminal } from "./sessions";
 import { abandonner, boucleWs, fermer, tamponner } from "./ws";
+import { redactedCause } from "../redacted-cause";
+import { isJsonParseError } from "../json-error";
 
 export interface ContexteTerminal {
   readonly terminaux: Terminaux;
@@ -62,7 +65,9 @@ async function entree(
   if (typeof texte !== "string") throw attributManquant(texte, "encode");
   try {
     term.ecrire(utf8Remplace(texte));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof Error && e.message === "terminal closed"))
+      warnThrottled("terminal: writing to the PTY", redactedCause(e));
     return reponseJson(reponse, { ok: false, error: "terminal closed" });
   }
   return reponseJson(reponse, { ok: true });
@@ -136,7 +141,8 @@ async function flux(ctx: ContexteTerminal, requete: FastifyRequest, reponse: Fas
     let utilise: number;
     try {
       utilise = await usageBac(uid, term.racine, quota);
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: quota probe", redactedCause(e));
       return;
     } finally {
       sondeEnCours = false;
@@ -180,7 +186,8 @@ async function creerSession(
   if (!nom) {
     try {
       nom = nomParDefaut((await ctx.sessions.lister(uid)).map((r) => r.name));
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: listing sessions for a default name", redactedCause(e));
       nom = "Terminal 1";
     }
   }
@@ -197,7 +204,8 @@ function corpsPy(requete: FastifyRequest): unknown {
 function corpsOuVide(requete: FastifyRequest): unknown {
   try {
     return corpsPy(requete);
-  } catch {
+  } catch (e) {
+    if (!isJsonParseError(e)) throw e;
     return {};
   }
 }

@@ -18,6 +18,7 @@ import {
   strPy,
   urlsplit,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import {
@@ -40,6 +41,7 @@ import type { FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import { arbre, reponseJson, TREE_MAX_ENTRIES, uidDe, une } from "../fichiers/commun";
 import type { ContexteFichiers } from "../fichiers/commun";
+import { redactedCause } from "../redacted-cause";
 
 /** `_SORTIE` : sortie gardée d'une commande git (diff, show…) ; modifiable par les tests. */
 export const reglagesGit = { sortie: 8 << 20 };
@@ -667,7 +669,8 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
             texteNu(getPy(data, "provider_type")),
             typeof getPy(data, "cred_scope") === "string" ? texteNu(getPy(data, "cred_scope")) : null,
           );
-        } catch {
+        } catch (e) {
+          warnThrottled("git: saving the pushed credentials", redactedCause(e));
           enregistre = false;
         }
       }

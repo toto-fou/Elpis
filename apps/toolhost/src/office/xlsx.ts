@@ -352,7 +352,8 @@ async function* iterparse(f: FluxPrefixe, garder: (el: ElementXml) => boolean): 
       erreur = e;
     }
     while (file.length) yield file.shift() as ElementXml;
-    if (erreur !== null) throw erreur;
+    if (erreur !== null)
+      throw erreur instanceof Error ? erreur : new Error(String(erreur), { cause: erreur });
     if (!bloc.length) return;
   }
 }

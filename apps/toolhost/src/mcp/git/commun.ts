@@ -8,6 +8,7 @@ import {
   ErreurPython,
   estBlancPy,
   fnmatchPy,
+  isErrno,
   journalDe,
   longueurPy,
   lowerPy,
@@ -16,6 +17,7 @@ import {
   splitlinesPy,
   stripPy,
   strPy,
+  warnThrottled,
 } from "@elpis/commun";
 import { config, parseJsonPy } from "@elpis/config";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
@@ -27,6 +29,8 @@ import type { SousAgentHote } from "@elpis/securite";
 
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";
+import { redactedCause } from "../../redacted-cause";
+import { noterHistoriqueIndisponible } from "../changements";
 
 /** `TIMEOUT` : commandes git LOCALES (le réseau a le sien, 120 s), lu une fois comme le Python. */
 export const TIMEOUT = Math.max(5, Math.trunc(Number(config.GIT_TOOL_TIMEOUT_S) || 60));
@@ -203,7 +207,8 @@ function compteSysteme(nom: string): boolean {
     return readFileSync("/etc/passwd", "utf-8")
       .split("\n")
       .some((l) => l.split(":")[0] === nom);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("git: reading the system account list", redactedCause(e));
     return false;
   }
 }
@@ -279,10 +284,25 @@ export class CompteGit {
   /** Id du compte : identité de l'enveloppe, sinon rappel au core ; jamais 0 pour un compte connu sur un hôte distant (défaut Python corrigé). */
   async uid(): Promise<number> {
     if (this.idConnu !== null) return this.idConnu;
+    let echec = false;
     let id =
-      this.espace !== null ? Math.max(0, this.espace.uid) : await userIdFor(this.username).catch(() => 0);
+      this.espace !== null
+        ? Math.max(0, this.espace.uid)
+        : await userIdFor(this.username).catch((e: unknown) => {
+            warnThrottled("git: resolving the account id", redactedCause(e));
+            echec = true;
+            return 0;
+          });
     if (!id && this.source.identityForUsername)
-      id = (await this.source.identityForUsername(this.username).catch(() => null))?.user_id ?? 0;
+      id =
+        (
+          await this.source.identityForUsername(this.username).catch((e: unknown) => {
+            warnThrottled("git: resolving the account identity", redactedCause(e));
+            echec = true;
+            return null;
+          })
+        )?.user_id ?? 0;
+    if (!id && echec) noterHistoriqueIndisponible(this.username);
     this.idConnu = id;
     return id;
   }

@@ -10,6 +10,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Famille } from "./app";
 import type { Journal } from "./journal";
+import { warnUnlessAbsent } from "./redacted-cause";
 
 export const CHEMIN_TRAME = "/api/desktop/frame/:token";
 const SANS_CACHE = { "cache-control": "no-store, no-cache, must-revalidate", pragma: "no-cache" } as const;
@@ -23,7 +24,8 @@ export interface ContexteTrames {
 async function estFichier(chemin: string): Promise<boolean> {
   try {
     return (await stat(chemin)).isFile();
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("frames: checking a frame file", e);
     return false;
   }
 }

@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/travail.ts — outils d'intention de git_tools.py : git_inspect, git_start_work, git_commit, git_submit (push par le relais, PR ouverte par le core), git_abandon. */
 import type { Dict } from "@elpis/commun";
-import { BLANC_PY, lowerPy, prefixePy, reprPy, splitlinesPy, stripPy, strPy } from "@elpis/commun";
+import {
+  BLANC_PY,
+  lowerPy,
+  prefixePy,
+  reprPy,
+  splitlinesPy,
+  stripPy,
+  strPy,
+  warnThrottled,
+} from "@elpis/commun";
 import { RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel } from "@elpis/fichiers";
 import { ok } from "@elpis/outils-mcp";
@@ -38,6 +47,7 @@ import {
 } from "./commun";
 import type { CompteGit } from "./commun";
 import { secretsDuDiff } from "./secrets";
+import { redactedCause } from "../../redacted-cause";
 
 /** Diff indexé lu pour la recherche de secrets (caractères) ; au-delà, scan incomplet signalé. */
 const DIFF_SCANNE_MAX = 2_000_000;
@@ -406,7 +416,8 @@ export function gitSubmit(
       try {
         await c.esp.gitAnciensIdentifiants(uid, c.username);
         jeton = await jetonDisponible(c, uid, remote);
-      } catch {
+      } catch (e) {
+        warnThrottled("git: checking the stored credentials", redactedCause(e));
         jeton = false;
       }
     let urlPush: string;
@@ -469,7 +480,13 @@ export function gitSubmit(
       body: prefixePy(corps, CORPS_MAX).toWellFormed(),
       draft: a.draft,
     };
-    const issue = pr === null ? null : await pr.ouvrirPr(c.compte(uid), demande).catch(() => null);
+    const issue =
+      pr === null
+        ? null
+        : await pr.ouvrirPr(c.compte(uid), demande).catch((e: unknown) => {
+            warnThrottled("git: opening the pull request", redactedCause(e));
+            return null;
+          });
     if (issue === null)
       return errGit(
         "pr_service_unavailable",

@@ -39,6 +39,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
+import { warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("sandbox");
 const INDICE_DEMON =
@@ -181,7 +182,8 @@ function derniereActivite(travail: string): number {
   let dernier: number;
   try {
     dernier = statSync(travail).mtimeMs / 1000;
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("sandbox: reading the work folder date", e);
     dernier = 0;
   }
   try {
@@ -190,13 +192,14 @@ function derniereActivite(travail: string): number {
       for (const nom of readdirSync(bg)) {
         try {
           dernier = Math.max(dernier, lstatSync(pyJoin(bg, nom)).mtimeMs / 1000);
-        } catch {
+        } catch (e) {
+          warnUnlessAbsent("sandbox: reading a background job log date", e);
           continue;
         }
       }
     }
-  } catch {
-    // dossier .bg absent ou illisible
+  } catch (e) {
+    warnUnlessAbsent("sandbox: reading the background jobs folder", e);
   }
   return dernier;
 }

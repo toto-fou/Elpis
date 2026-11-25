@@ -4,7 +4,15 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/bac";
 import type { ErreurAgent } from "@elpis/bac";
-import { comparePointsDeCode, ErreurPython, guessTypePy, intPy, prefixePy, veritePy } from "@elpis/commun";
+import {
+  comparePointsDeCode,
+  ErreurPython,
+  guessTypePy,
+  intPy,
+  prefixePy,
+  veritePy,
+  warnThrottled,
+} from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import {
   AgentError,
@@ -24,6 +32,7 @@ import { lexicalRel, toContainer } from "@elpis/securite";
 import { agentEnAnglais } from "../anglais";
 import type { Espace } from "../espace";
 import { errFs, HASH_PERIME } from "./edition";
+import { redactedCause } from "../../redacted-cause";
 
 export const PROFONDEUR = 4096;
 export const GREP_LOT = 5000;
@@ -328,7 +337,7 @@ export async function noterEcriture(
   if (esp.uid <= 0) return;
   await currentSession(esp.uid)
     .then(() => recordWrite(esp.uid, rel || ".", avant, apres, "assistant"))
-    .catch(() => undefined);
+    .catch((e: unknown) => warnThrottled("fs: recording the write in the history", redactedCause(e)));
 }
 
 /** `_history_move`. */
@@ -336,7 +345,7 @@ export async function noterDeplacement(esp: Espace, a: string, b: string): Promi
   if (esp.uid <= 0) return;
   await currentSession(esp.uid)
     .then(() => recordMove(esp.uid, a || ".", b || "."))
-    .catch(() => undefined);
+    .catch((e: unknown) => warnThrottled("fs: recording the move in the history", redactedCause(e)));
 }
 
 /** `_fc_entry` : entrée `files_changed` (empreintes = clés des versions de l'historique). */

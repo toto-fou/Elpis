@@ -148,8 +148,8 @@ describe("configuration", () => {
         ),
       };
       expect(familles(sansHote)).toEqual({ servies: hote, natives: hote });
-      // Manifeste illisible : entrée toolhost héritée (LOCAL_MCP_TOOL_FAMILIES, « all »), comme le routage du core.
-      expect(familles(undefined)).toEqual({ servies: [...FAMILY_NAMES], natives: hote });
+      // Manifeste présent mais illisible : le démarrage est refusé, jamais toutes les familles.
+      expect(() => familles(undefined)).toThrow(/refusing to start/u);
       const ancien = structuredClone(exemple);
       delete ancien.mcpServers["elpis-office"];
       // mcp.json d'avant office (04/10) : office absent — l'étape --migrer-mcp de configure l'ajoute.

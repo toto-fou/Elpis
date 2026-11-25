@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/commun";
 import { AgentClient, AgentError } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire } from "../../../packages/fichiers/test/aides";
 import { reglagesDetache } from "../src/mcp/shell/jobs/detache";
@@ -62,8 +62,8 @@ afterEach(async () => {
   for (const pid of groupes.splice(0))
     try {
       process.kill(-pid, "SIGKILL");
-    } catch {
-      // groupe déjà fini
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ESRCH") throw e;
     }
   Object.assign(reglagesVeille, REGLAGES_VEILLE);
   Object.assign(reglagesShellJob, REGLAGES_JOB);
@@ -137,7 +137,8 @@ function vivant(pid: number): boolean {
   try {
     const stat = readFileSync(`/proc/${pid}/stat`, "utf-8");
     return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
-  } catch {
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     return false;
   }
 }
@@ -221,6 +222,66 @@ describe("execute_shell(on_timeout)", () => {
     await core.attendre((x) => x["job_id"] === id && x["trigger"] === "exit");
     await new Promise((ok) => setTimeout(ok, 400));
     expect(core.livres.has(id)).toBe(false);
+  });
+
+  it("agent muet pendant l'attente : erreur explicite `agent_unavailable`, le job continue", async () => {
+    Object.assign(reglagesDetache, { pannesMax: 2 });
+    const c = await client();
+    vi.spyOn(agent, "jobsStatus").mockRejectedValue(new Error("agent down"));
+    const r = await shell(c, { command: "sleep 2", timeout_sec: 30, ...DETACHE });
+    vi.restoreAllMocks();
+    expect(r["ok"]).toBe(false);
+    expect(r["error"]).toBe("agent_unavailable");
+    expect(String(r["job_id"])).toMatch(/^j-[0-9a-f]{8}$/u);
+    expect(JSON.stringify(r)).not.toContain("agent down");
+    groupes.push(...[...core.jobs.values()].map((j) => Number(j.pid)).filter((p) => p > 0));
+  });
+
+  it("journal illisible après la fin : erreur `job_log_unreadable` avec le job et le code retour, jamais une sortie vide", async () => {
+    const c = await client();
+    vi.spyOn(agent, "read").mockRejectedValue(new Error("log read failed"));
+    const r = await shell(c, { command: "echo fini; exit 4", timeout_sec: 20, ...DETACHE });
+    vi.restoreAllMocks();
+    expect(r["ok"]).toBe(false);
+    expect(r["error"]).toBe("job_log_unreadable");
+    expect(r["returncode"]).toBe(4);
+    expect(String(r["job_id"])).toMatch(/^j-[0-9a-f]{8}$/u);
+    expect(r["stdout"]).toBeUndefined();
+  });
+
+  it("Stop pendant jobsStatus : aucune promesse rejetée non gérée, le job n'est pas marqué livré", async () => {
+    const rejets: unknown[] = [];
+    const ecoute = (e: unknown): void => void rejets.push(e);
+    process.on("unhandledRejection", ecoute);
+    try {
+      const c = await client();
+      const ctl = new AbortController();
+      vi.spyOn(agent, "jobsStatus").mockImplementation(
+        () =>
+          new Promise((_ok, ko) =>
+            setTimeout(() => ko(Object.assign(new Error("aborted"), { name: "AbortError" })), 150),
+          ),
+      );
+      const appel = c.callTool(
+        {
+          name: "execute_shell",
+          arguments: { command: "sleep 1", timeout_sec: 30, ...DETACHE },
+          _meta: META,
+        },
+        undefined,
+        { signal: ctl.signal },
+      );
+      await jusqua(() => core.jobs.size === 1);
+      ctl.abort();
+      await expect(appel).rejects.toThrow();
+      await new Promise((ok) => setTimeout(ok, 500));
+      vi.restoreAllMocks();
+      expect(rejets).toEqual([]);
+      expect(core.livres.size).toBe(0);
+    } finally {
+      process.off("unhandledRejection", ecoute);
+      vi.restoreAllMocks();
+    }
   });
 
   it("réponse du lancement perdue (délai) : l'agent connaît le job → suivi tel quel, jamais relancé ni exécuté en synchrone", async () => {

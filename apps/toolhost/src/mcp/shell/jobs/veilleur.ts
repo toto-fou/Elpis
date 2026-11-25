@@ -6,6 +6,7 @@ import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/bac";
 import type { Dict } from "@elpis/commun";
 
 import type { CompteSigne } from "../../../rappel";
+import { estErreurAnnulation } from "@elpis/commun";
 
 /** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
 export interface AgentVeille {
@@ -199,7 +200,8 @@ export class VeilleurJobs {
     try {
       await attendre(ms, undefined, { signal: this.signal, ref: false });
       return true;
-    } catch {
+    } catch (e) {
+      if (!this.signal.aborted && !estErreurAnnulation(e)) throw e;
       return false;
     }
   }

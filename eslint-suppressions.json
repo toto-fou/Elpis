@@ -2989,7 +2989,7 @@
       "count": 1
     }
   },
-  "packages/db/src/schema.ts": {
+  "packages/db/src/schema/model.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }

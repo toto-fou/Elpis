@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/accounts.ts — table definitions of the accounts domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const users: Table = {
   name: "users",

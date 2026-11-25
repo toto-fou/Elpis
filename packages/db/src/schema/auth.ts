@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/auth.ts — table definitions of the auth domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const oauthClients: Table = {
   name: "oauth_clients",

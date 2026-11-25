@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/chats.ts — table definitions of the chats domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const chats: Table = {
   name: "chats",

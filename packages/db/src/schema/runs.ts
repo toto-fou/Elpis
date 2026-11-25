@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/runs.ts — table definitions of the runs domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const runs: Table = {
   name: "runs",

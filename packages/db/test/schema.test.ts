@@ -2,8 +2,14 @@
 /** packages/db/test/schema.test.ts — DDL rendered by the TS code per dialect and fresh-database objects, pinned by file snapshots. */
 import { describe, expect, it } from "vitest";
 
-import { addColumnSql, createAll, createIndexSql, createTableSql, pgFtsDocument } from "../src/schema";
-import { TABLES } from "../src/schema/index";
+import {
+  addColumnSql,
+  createAll,
+  createIndexSql,
+  createTableSql,
+  pgFtsDocument,
+  TABLES,
+} from "../src/schema";
 import { ouvrirBaseDeTest } from "../src/test";
 
 describe("DDL snapshots", () => {

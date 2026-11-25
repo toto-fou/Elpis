@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/system.ts — table definitions of the system domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const notifications: Table = {
   name: "notifications",

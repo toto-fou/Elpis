@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/usage.ts — table definitions of the usage domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const dailyUsageReports: Table = {
   name: "daily_usage_reports",

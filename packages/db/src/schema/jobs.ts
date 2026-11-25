@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/jobs.ts — table definitions of the jobs domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const generatedImages: Table = {
   name: "generated_images",

@@ -189,7 +189,7 @@ skins), `logs/`, and
 - `packages/db/src/`: `ouvrir.ts` (opening according to the settings),
   `sqlite.ts` (serialized writes and transactions), `postgres.ts` (bounded
   pool, values and errors read back as in SQLite), `dialecte.ts` (SQL specific
-  to each engine), `schema.ts` and `schema.gen.ts` (reference schema),
+  to each engine), `schema/` (reference schema, one file per domain),
   `init.ts` (schema setup, migrations tracked in `schema_migrations`).
   Transfer between engines: `apps/core/src/ops/transfert.ts`. `./elpis configure`
   goes through the core (`exploitation.mjs db check`, `admin`, `connecteur`).

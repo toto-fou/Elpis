@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/connectors.ts — table definitions of the connectors domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const gitConnectors: Table = {
   name: "git_connectors",

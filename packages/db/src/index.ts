@@ -21,6 +21,7 @@ export * from "./erreurs";
 export { firstWord, qmarkVersDollar, splitStatements } from "./sql";
 export {
   addMissingColumns,
+  BASELINE_COVERS,
   createAll,
   createIndexSql,
   createTableSql,
@@ -30,13 +31,14 @@ export {
   pgFtsDocument,
   hasTable,
   isFresh,
+  MIGRATIONS_PYTHON,
   q,
   tableColumns,
   tableNames,
   tableParNom,
+  TABLES,
 } from "./schema";
 export type { Col, Fk, Index, RapportFts, RapportSchema, Table, TypeCol } from "./schema";
-export { BASELINE_COVERS, MIGRATIONS_PYTHON, TABLES } from "./schema/index";
 export {
   avecEffacementSur,
   compacterApresMigrations,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/editor.ts — table definitions of the editor domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const editorActionCache: Table = {
   name: "editor_action_cache",

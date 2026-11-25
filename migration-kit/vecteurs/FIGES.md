@@ -44,9 +44,7 @@ Les autres écarts sont déclarés dans les tests qui relisent les vecteurs, san
 (réflexion adaptative demandée aussi avec des outils), `apps/core/test/ecart-spdx-css.ts` (en-tête SPDX
 des feuilles de style),
 `packages/config/test/vecteurs.test.ts` (`mcp.server_cmd` et `llm.max_runs_per_user` retirés, `agent_token` des machines,
-réglages d'opencode et défaut `expose_opencode` retirés avec Remote code), `packages/db/test/schema.test.ts` (tables de
-Remote code retirées du schéma, migration 0031),
-`packages/mcp/test/manifeste.test.ts` (repli stdio sur l'hôte TS), `apps/toolhost/test/shell-vecteurs.test.ts`
+réglages d'opencode et défaut `expose_opencode` retirés avec Remote code), `packages/mcp/test/manifeste.test.ts` (repli stdio sur l'hôte TS), `apps/toolhost/test/shell-vecteurs.test.ts`
 (pas de +/- au-delà de 4 000 lignes), `packages/bac/test/bac.test.ts` (« conteneur en marche » gardé 5 min), `packages/securite/test/{identite,mots-de-passe,audit}.test.ts`
 (enveloppe typée et audience refusée, PBKDF2 versionné, clé d'audit sans blancs).
 

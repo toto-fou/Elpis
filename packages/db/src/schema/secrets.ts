@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/secrets.ts — table definitions of the secrets domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const vaultSecrets: Table = {
   name: "vault_secrets",

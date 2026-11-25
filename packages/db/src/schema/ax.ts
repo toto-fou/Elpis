@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/ax.ts — table definitions of the ax domain. */
-import type { Table } from "../schema";
+import type { Table } from "./model";
 
 export const axCredentials: Table = {
   name: "ax_credentials",

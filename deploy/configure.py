@@ -325,7 +325,8 @@ def read_json(p: Path) -> Dict[str, Any]:
         d = json.loads(read_text(p))
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError) as e:  # absent, unreadable or not JSON: callers start from an empty config
-        log.debug("[configure] %s unreadable, using {}: %s", p, e)
+        if not isinstance(e, FileNotFoundError):
+            log.warning("[configure] %s unreadable, using {}: %s", p, e)
         return {}
 
 
@@ -334,7 +335,8 @@ def read_config_strict(p: Path) -> Optional[Dict[str, Any]]:
     try:
         d = json.loads(read_text(p))
     except (OSError, ValueError) as e:  # the documented answer for "not a readable JSON object"
-        log.debug("[configure] %s not readable as JSON: %s", p, e)
+        if not isinstance(e, FileNotFoundError):
+            log.warning("[configure] %s not readable as JSON: %s", p, e)
         return None
     return d if isinstance(d, dict) else None
 
@@ -941,7 +943,7 @@ def step_sandbox(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> Non
             [str(ROOT / "deploy/docker/sandbox/build_offline.sh"), "--print-image"],
             capture_output=True, text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.SubprocessError) as e:  # script missing or slow: the default image stays empty
-        log.debug("[configure] build_offline.sh --print-image failed: %s", e)
+        log.warning("[configure] default sandbox image unknown (build_offline.sh --print-image failed): %s", e)
     image = pick(a.sandbox_image, "ELPIS_CFG_SANDBOX_IMAGE", ex.get("image"), default_image)
     if image_officielle(image, default_image):   # d'une version antérieure : la livrée
         image = default_image

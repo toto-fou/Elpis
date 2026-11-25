@@ -2,6 +2,7 @@
 """tests/deploy/test_erreurs_journalisees_deploy.py — zero silent failure in deploy/*.py: narrowed fallbacks keep their answer and leave a trace; unexpected errors are not swallowed."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import logging
 import subprocess
@@ -18,6 +19,7 @@ def _charger(nom: str, fichier: str):
     try:
         spec = importlib.util.spec_from_file_location(nom, REPO / "deploy" / fichier)
         mod = importlib.util.module_from_spec(spec)
+        sys.modules[nom] = mod                  # dataclasses resolve annotations through sys.modules
         spec.loader.exec_module(mod)
         return mod
     finally:
@@ -31,11 +33,13 @@ def conf():
 
 def test_read_json_missing_or_corrupt_gives_empty_and_traces(conf, tmp_path, caplog):
     (tmp_path / "bad.json").write_text("{nope", encoding="utf-8")
-    with caplog.at_level(logging.DEBUG, logger="elpis.deploy"):
-        assert conf.read_json(tmp_path / "bad.json") == {}
-        assert conf.read_json(tmp_path / "absent.json") == {}
-        assert conf.read_config_strict(tmp_path / "bad.json") is None
-    assert caplog.text.count("[configure]") == 3
+    assert conf.read_json(tmp_path / "bad.json") == {}
+    assert conf.read_json(tmp_path / "absent.json") == {}
+    assert conf.read_config_strict(tmp_path / "bad.json") is None
+    assert conf.read_config_strict(tmp_path / "absent.json") is None
+    # default logger level: a corrupt file is reported at WARNING, a missing one is expected and quiet
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "bad.json" in r.getMessage()]
+    assert len(warnings) == 2 and "absent.json" not in caplog.text
 
 
 def test_read_json_does_not_swallow_unexpected_errors(conf, tmp_path, monkeypatch):
@@ -125,3 +129,38 @@ def test_suivi_terminal_restore_failure_is_logged(tmp_path, caplog):
     with caplog.at_level(logging.DEBUG, logger="elpis.deploy"):
         s.quitter_ecran()
     assert s.term is None and "terminal not restored" in caplog.text and "keyboard buffer" in caplog.text
+
+
+def test_default_sandbox_image_probe_failure_warns(conf, monkeypatch, caplog):
+    import argparse
+
+    def boom(*a, **k):
+        raise subprocess.TimeoutExpired("build_offline.sh", 10)
+    monkeypatch.setattr(conf.subprocess, "run", boom)
+    monkeypatch.setattr(conf, "title", lambda s: None)
+    monkeypatch.setattr(conf, "section", lambda cfg, name: {})
+
+    def stop(*a, **k):
+        raise StopIteration
+    monkeypatch.setattr(conf, "pick", stop)
+    with pytest.raises(StopIteration):
+        conf.step_sandbox(None, argparse.Namespace(sandbox_image=None), {})
+    assert any(r.levelno == logging.WARNING and "default sandbox image unknown" in r.getMessage()
+               for r in caplog.records)
+
+
+def test_wizard_docker_probe_failure_warns(monkeypatch, caplog):
+    from types import SimpleNamespace
+    wiz = _charger("elpis_wizard_err", "wizard.py")
+
+    def boom(*a, **k):
+        raise OSError("docker missing")
+    monkeypatch.setattr(subprocess, "run", boom)
+    st = {"sandbox_image": "x"}
+    ctx = SimpleNamespace(have={"soffice": False, "caddy": False}, component_reason=lambda c: "", admin=False,
+                          reinstall=True)
+    with contextlib.suppress(Exception):    # only the probe's trace matters; later steps need a real context
+        wiz._detect_installed(st, ctx, "sqlite", {})
+    assert st["sandbox"] == "none"
+    assert any(r.levelno == logging.WARNING and "sandbox usage probe failed" in r.getMessage()
+               for r in caplog.records)

@@ -237,7 +237,7 @@ def _detect_installed(st: State, ctx: Ctx, backend: str, db: Dict[str, Any]) -> 
                 en_usage = True
                 break
     except (OSError, subprocess.SubprocessError) as e:  # docker absent or slow: no sandbox in use
-        C.log.debug("[wizard] sandbox usage probe failed: %s", e)
+        C.log.warning("[wizard] sandbox usage probe failed, sandbox set to none: %s", e)
         en_usage = False
     st["sandbox"] = "build" if en_usage else "none"
     if C.image_officielle(st["sandbox_image"], image):

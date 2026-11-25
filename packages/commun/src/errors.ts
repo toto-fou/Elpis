@@ -10,13 +10,11 @@ export function isErrno(e: unknown, code: string): e is NodeJS.ErrnoException {
 
 const MASK = "****";
 const REDACTIONS: readonly [RegExp, string][] = [
-  [/(\/\/)[^\s/@:]+(?::[^\s/@]*)?@/gu, `$1${MASK}@`],
+  [/(\/\/)[^\s?#]*@/gu, `$1${MASK}@`],
   [/\b(Bearer|Basic)\s+[\w.~+/=-]+/giu, `$1 ${MASK}`],
+  [/\b((?:Set-)?Cookie\s*:\s*)[^\r\n]+/giu, `$1${MASK}`],
   [/\b(Authorization\s*[:=]\s*)[^\s,;]+(?:\s+[^\s,;]+)?/giu, `$1${MASK}`],
-  [
-    /\b((?:access_|refresh_|id_|api[_-]?)?(?:token|key|password|passwd|secret)s?\s*[=:]\s*)["']?[^\s&"',;]+/giu,
-    `$1${MASK}`,
-  ],
+  [/([\w-]*(?:token|key|password|passwd|secret|session)s?["']?\s*[=:]\s*)["']?[^\s&"',;]+/giu, `$1${MASK}`],
 ];
 
 /** Masks URL userinfo, Authorization/Bearer values and token=/key=/password= values in a message. */
@@ -47,7 +45,7 @@ function isThenable(v: unknown): v is PromiseLike<unknown> {
   );
 }
 
-/** Runs `fn`; a failure is logged (`debug` when `expected(e)`, `warn` otherwise) and yields undefined; cancellation is rethrown. */
+/** Runs `fn`; a failure is logged (`debug` when `expected(e)`, `warn` otherwise) and yields undefined; cancellation is rethrown, so the async form must be awaited (`void bestEffort(...)` leaves an unhandled rejection). */
 export function bestEffort<T>(
   label: string,
   fn: () => PromiseLike<T>,

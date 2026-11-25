@@ -139,6 +139,16 @@ describe("redactMessage", () => {
     ["Bearer abc.def", "Bearer ****"],
     ["password=hunter2&x=1", "password=****&x=1"],
     ["api_key: sk-1", "api_key: ****"],
+    ["client_secret=abc", "client_secret=****"],
+    ["auth_token=abc", "auth_token=****"],
+    ["ELPIS_SERVICE_TOKEN=abcd", "ELPIS_SERVICE_TOKEN=****"],
+    ["private_key: xyz", "private_key: ****"],
+    ['{"api_key": "sk-1"}', '{"api_key": ****"}'],
+    ['{"password":"x"}', '{"password":****"}'],
+    ["https://u:pa/ss@h/x", "https://****@h/x"],
+    ["https://u:p@ss@h/x", "https://****@h/x"],
+    ["Cookie: session=abc; a=b", "Cookie: ****"],
+    ["Set-Cookie: sid=1; Path=/", "Set-Cookie: ****"],
     ["plain message", "plain message"],
   ])("%s", (input, out) => {
     expect(redactMessage(input)).toBe(out);

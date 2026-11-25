@@ -306,7 +306,7 @@ export function registerChainRoutes(app: Application, ctx: ServiceContext) {
 
               case "type": {
                 const { locator } = await resolveChainTarget(act);
-                await locator.click({ timeout: 3000 }).catch(tolerated("chaine.click"));
+                await locator.click({ timeout: 3000 });
                 await locator.pressSequentially(act.text || act.value || "", { delay: act.delay || 50 });
                 result = { success: true, action: "type" };
                 break;

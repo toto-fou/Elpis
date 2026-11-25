@@ -188,7 +188,7 @@ installed from a package prepared on a connected machine:
 
 | Page | Content |
 |---|---|
-| Components | driven browser, LibreOffice, Caddy (HTTPS), local voice engine, AGPL extras (checkboxes); sandbox image (built, pulled from a registry, none) |
+| Components | driven browser, LibreOffice, Caddy (HTTPS), local voice engine (checkboxes); sandbox image (built, pulled from a registry, none) |
 | Database | SQLite, PostgreSQL set up on the machine, or an existing PostgreSQL server (host, port, credentials, TLS) |
 | LLM | server type, address (probed), model picked among the advertised ones, optional cloud provider |
 | Access | plain HTTP, HTTPS with a local certificate or Let's Encrypt; listening (this server only, the default, or the local network); host name |
@@ -237,7 +237,6 @@ sudo ./elpis service install   # systemd services
 | `--dry-run` | prints, in order, what would be done, with no questions, no sudo and nothing written; non-zero exit code if the installation would stop |
 | `--with-office` / `--no-office` | docx/xlsx/pptx previews (LibreOffice and bubblewrap, installed by apt) |
 | `--with-caddy` / `--no-caddy` | Caddy HTTPS front end (`caddy` package installed by apt, then configured) |
-| `--with-agpl` / `--no-agpl` | PyMuPDF and pdf2docx (AGPL license, not installed by default) |
 | `--no-browser` | without the browser service |
 | `--sandbox build\|pull\|none`, `--pull IMAGE` | sandbox image built, pulled, or none |
 | `--db sqlite\|postgres-local\|external` | database: SQLite file (default), PostgreSQL set up on the machine (`postgresql` package installed by apt), or an existing PostgreSQL server |

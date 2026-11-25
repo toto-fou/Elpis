@@ -8,7 +8,7 @@
 #  de Python que la cible (les roues pip en dépendent). Produit :
 #
 #    dist/elpis-offline-<version>-<arch>/
-#      wheels/     roues Python (requirements-rag.txt, + AGPL si --with-agpl)
+#      wheels/     roues Python (requirements-rag.txt)
 #      node/       runtime Node.js : l'archive officielle (sha256 de
 #                  deploy/node/node.env) sans npm, npx ni corepack, à
 #                  l'empreinte figée elle aussi
@@ -39,7 +39,7 @@
 #  miroir du LAN ou support de l'OS), Caddy compris.
 #
 #  Usage :
-#    ./make_release.sh [VERSION] [--with-agpl] [--no-sandbox] [--no-browser]
+#    ./make_release.sh [VERSION] [--no-sandbox] [--no-browser]
 #                      [--with-sources] [--sign]
 #
 #    --with-sources  télécharge les archives sources de hadolint, upx et radare2
@@ -67,10 +67,10 @@ info() { printf '\033[1;34m[release]\033[0m %s\n' "$*"; }
 ok()   { printf '\033[1;32m[  ok   ]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
 
-VERSION=""; WITH_AGPL=0; WITH_SANDBOX=1; WITH_BROWSER=1; WITH_SOURCES=0; SIGN=0
+VERSION=""; WITH_SANDBOX=1; WITH_BROWSER=1; WITH_SOURCES=0; SIGN=0
 while [ $# -gt 0 ]; do
     case "$1" in
-        --with-agpl)  WITH_AGPL=1 ;;
+        --with-agpl)  ;;
         --with-caddy) echo "--with-caddy ignorée : Caddy est un prérequis apt (deploy/prerequis-apt.txt, groupe https)." >&2 ;;
         --no-sandbox) WITH_SANDBOX=0 ;;
         --no-browser) WITH_BROWSER=0 ;;
@@ -427,7 +427,6 @@ ok "Runtime Node.js $NODE_VERSION sans npm, npx ni corepack (empreinte ${emprein
     echo "hôte    : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/toolhost/construction.json") (empreinte des sources, $cible)"
     echo "web     : $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?') (frontend/dist, Vite)"
     [ -f "$OUT/browser/dist/construction.json" ] && echo "navig.  : $(sed -n 's/.*"empreinte": "\([0-9a-f]*\)".*/\1/p' "$OUT/browser/dist/construction.json") (empreinte des sources, browser/dist)"
-    echo "agpl    : $([ "$WITH_AGPL" -eq 1 ] && echo oui || echo non)"
     echo "sbom    : sbom/ (CycloneDX JSON), licences Python : wheels/LICENCES-PYTHON.txt"
     echo "sources : $([ "$WITH_SOURCES" -eq 1 ] && echo 'sandbox/sources/ (GPL)' || echo 'sandbox/SOURCES.txt et OFFRE-SOURCES.txt (offre écrite)')"
     echo

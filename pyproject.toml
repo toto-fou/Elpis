@@ -9,7 +9,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Elpis contributors" }]
 
 # Les dépendances sont installées par ./install.sh depuis les fichiers
-# requirements*.txt (cœur, RAG, optionnel AGPL) ; elles ne sont pas
+# requirements*.txt (cœur, RAG) ; elles ne sont pas
 # redéclarées ici pour éviter deux sources de vérité.
 
 [tool.ruff]

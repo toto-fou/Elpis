@@ -222,8 +222,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 
 **Dependencies and licenses**
 
-- No strong copyleft dependency (GPL, AGPL) in the core: optional
-  only (`requirements-agpl-optional.txt`).
+- No strong copyleft dependency (GPL, AGPL) in the core.
 - Every package added to a `requirements*.txt` or shipped by npm is listed in
   `THIRD_PARTY_NOTICES.md`.
 

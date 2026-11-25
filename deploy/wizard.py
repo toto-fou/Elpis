@@ -51,7 +51,6 @@ COMPONENTS = [
     ("browser", "Navigateur piloté", "Chromium, dans la sandbox de chaque compte : navigation web par l'assistant"),
     ("office", "LibreOffice", "aperçus Word, Excel, PowerPoint ; pages de ces documents dans la visionneuse du RAG (~400 Mo)"),
     ("caddy", "Caddy (HTTPS)", "frontal TLS devant l'application"),
-    ("agpl", "Extras AGPL", "PyMuPDF, pdf2docx (licence AGPL) : plus utilisés depuis le RAG intégré"),
 ]
 ROOT_COMPONENTS = {"caddy"}
 DB_MODES = [
@@ -222,9 +221,6 @@ def _detect_installed(st: State, ctx: Ctx, backend: str, db: Dict[str, Any]) -> 
         comps.add("office")
     if ctx.have["caddy"]:
         comps.add("caddy")
-    venv_site = list((ROOT / "venv").glob("lib/python3*/site-packages/pymupdf"))
-    if venv_site:
-        comps.add("agpl")
     st["components"] = sorted(c for c in comps if not ctx.component_reason(c))
     image, en_usage = "", False
     try:
@@ -682,7 +678,7 @@ def build_outputs(ans: State, mode: str, reinstall: bool) -> Dict[str, Any]:
     comps = set(ans.get("components") or ())
     install = {
         "WITH_BROWSER": int("browser" in comps), "WITH_OFFICE": int("office" in comps),
-        "WITH_CADDY": int("caddy" in comps), "WITH_AGPL": int("agpl" in comps),
+        "WITH_CADDY": int("caddy" in comps),
         "SANDBOX_MODE": ans.get("sandbox", "build"),
         "PULL_REF": ans.get("pull_ref", "") if ans.get("sandbox") == "pull" else "",
         "DB_MODE": ans.get("db_mode", "sqlite"), "AFTER": ans.get("after", "none"),

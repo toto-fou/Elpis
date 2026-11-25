@@ -42,7 +42,7 @@
 #    5. Qdrant (base vectorielle du RAG) : binaire officiel, sha256 vérifié
 #    6. image sandbox Docker : docker build (ou --pull / --offline)
 #    7. facultatif : configuration de Caddy (HTTPS ; son paquet vient de
-#       l'étape 1), extras AGPL ; LibreOffice et bubblewrap vérifiés
+#       l'étape 1) ; LibreOffice et bubblewrap vérifiés
 #    8. configuration (réponses de l'assistant), puis service ou démarrage
 #
 #  Usage :
@@ -63,7 +63,7 @@
 #    --caddy-cert FILE --caddy-key FILE
 #                                     certificat de votre PKI (fullchain) pour le frontal
 #                                     Caddy, au lieu de la CA locale (relancer = renouveler)
-#    --with-agpl   | --no-agpl        extras AGPL (PyMuPDF, pdf2docx ; plus utilisés)
+#    --with-agpl   | --no-agpl        acceptées sans effet (anciens scripts)
 #    --with-browser | --no-browser    service navigateur (Chromium, dans la sandbox)
 #    --db sqlite|postgres-local|external
 #                                     base de données : fichier SQLite (défaut),
@@ -127,7 +127,7 @@ PYBIN="${PYTHON_BIN:-python3}"
 
 # ── Options ──────────────────────────────────────────────────────────────────
 # Vide = pas encore décidé (question posée en mode interactif).
-WITH_OFFICE=""; WITH_CADDY=""; WITH_AGPL=""; WITH_BROWSER=""; CADDY_CERT=""; CADDY_KEY=""
+WITH_OFFICE=""; WITH_CADDY=""; WITH_BROWSER=""; CADDY_CERT=""; CADDY_KEY=""
 SANDBOX_MODE=""; DB_MODE=""; DO_SYSTEM=1; DO_APT=1; OFFLINE_DIR=""; PULL_REF="${ELPIS_SANDBOX_PULL_REF:-}"
 ASSUME_YES=0; DRY_RUN=0; DO_CONFIGURE=""; AFTER=""; PLAIN=0   # AFTER : service | start | none
 CONFIGURE_ARGS=(); ARGS_INSTALL=("$@"); MODE_INSTALL=""; DEPLACE=0; HORS_STANDARD=0   # MODE_INSTALL : standard | essai ; DEPLACE : relancé après le déplacement
@@ -142,7 +142,7 @@ while [ $# -gt 0 ]; do
                         [ -e "$_f" ] || { echo "$1 : $_f introuvable." >&2; exit 2; }
                         if [ "$1" = "--caddy-cert" ]; then CADDY_CERT="$_f"; else CADDY_KEY="$_f"; fi
                         shift ;;
-        --with-agpl)    WITH_AGPL=1 ;;    --no-agpl)    WITH_AGPL=0 ;;
+        --with-agpl|--no-agpl) ;;
         --with-voice|--no-voice)
                         echo "$1 ignorée : le moteur vocal s'installe sur une machine dédiée (deploy/voice/README.md)." >&2 ;;
         --with-browser) WITH_BROWSER=1 ;; --no-browser) WITH_BROWSER=0 ;;
@@ -775,10 +775,10 @@ ANSWERS_PATH=""
 ensure_python3() { have python3; }
 preset_json() {
     python3 -c 'import json, sys
-keys = ["with_office", "with_caddy", "with_agpl", "with_browser",
+keys = ["with_office", "with_caddy", "with_browser",
         "sandbox", "pull_ref", "db_mode", "after"]
 print(json.dumps({k: v for k, v in zip(keys, sys.argv[1:]) if v}))' \
-        "$WITH_OFFICE" "$WITH_CADDY" "$WITH_AGPL" "$WITH_BROWSER" \
+        "$WITH_OFFICE" "$WITH_CADDY" "$WITH_BROWSER" \
         "$SANDBOX_MODE" "$PULL_REF" "$DB_MODE" "$AFTER"
 }
 # Paquets apt absents par groupe, en JSON, pour le résumé de l'assistant (vide avec --skip-system).
@@ -874,7 +874,6 @@ if [ "$TUI" -eq 0 ]; then
     else
         WITH_CADDY=0     # sa configuration demande root
     fi
-    [ -n "$WITH_AGPL" ]   || WITH_AGPL="$(ask_yn "Extras AGPL PyMuPDF/pdf2docx (licence AGPL ; plus utilisés depuis le RAG intégré) ?" 0)"
     if [ -z "$DO_CONFIGURE" ]; then
         if config_presente; then
             DO_CONFIGURE="$(ask_yn "Revoir la configuration (./elpis configure) ?" 0)"

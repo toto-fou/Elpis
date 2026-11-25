@@ -63,7 +63,7 @@ the commands above on Node 24.
 - One pull request = one topic; describe the before/after behavior and what
   you tried by hand.
 - No new dependency under a strong copyleft license (GPL/AGPL) in the
-  core: it must stay optional (see `requirements-agpl-optional.txt`).
+  core.
   Every shipped dependency is listed in `THIRD_PARTY_NOTICES.md`.
 <!-- REUSE-IgnoreStart -->
 - New source files: `SPDX-License-Identifier: MIT` header.

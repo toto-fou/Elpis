@@ -1247,7 +1247,7 @@ the other colors are semantic (status).
   strict value grammar (numeric hex / `rgb()` / `hsl()` colors,
   `--radius` from 0 to 32 px), derivation of missing tokens, blocking WCAG
   contrast (4.5:1 text, 3:1 interface elements, math in
-  `@elpis/commun/couleurs`) and a stylesheet generated on the server under
+  `@elpis/common/couleurs`) and a stylesheet generated on the server under
   `body.elpis-skin-perso` and `body.elpis-skin-perso.elpis-app-dark`. Routes
   (session, `main` only): `GET /api/skins/perso`, `POST /api/skins/perso/verifier`,
   `POST /api/skins/perso` (400 with the report if an error remains, 409 if

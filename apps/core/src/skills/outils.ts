@@ -2,12 +2,11 @@
 /** apps/core/src/skills/outils.ts — corps des outils skill_save, skill_add_file, skill_get et skill_read_file (llm_core/tools/skill_tools.py, register_library) sur la bibliothèque de skills. */
 import { open, stat } from "node:fs/promises";
 
-import { messageErreurOs, stripPy } from "@elpis/commun";
+import { getCloseMatches, messageErreurOs, stripPy } from "@elpis/commun";
 import { config, safeSandboxName } from "@elpis/config";
 import { asList, asStr } from "@elpis/outils-mcp";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
 
-import { getCloseMatches } from "../graphiques/moteur/difflib";
 import { longueurPy, prefixePy } from "../python";
 import type { Dict } from "../python";
 

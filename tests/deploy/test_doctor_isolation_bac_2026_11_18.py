@@ -17,7 +17,7 @@ CONFORME = "bridge|false|false|br-elpis-sb"
 def _fonction() -> str:
     texte = (REPO / "elpis").read_text(encoding="utf-8").splitlines()
     sortie = []
-    for nom in ("conf_json", "doctor_isolation_bac"):
+    for nom in ("py_lire_json", "conf_json", "doctor_isolation_bac"):
         debut = next(i for i, l in enumerate(texte) if l.startswith(f"{nom}() {{"))
         fin = next(i for i in range(debut + 1, len(texte)) if texte[i] == "}")
         sortie.extend(texte[debut:fin + 1])

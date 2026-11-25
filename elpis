@@ -1901,15 +1901,10 @@ doctor_docker() {
 }
 
 # conf_json CODE ARGUMENT… : CODE Python avec conf(CHEMIN) : config.json, ou le fichier au bout du seul lien que service install pose (vers $CONFIG_SYS), ouvert sans suivre de lien ni attendre (ni FIFO, ni /dev/zero, ni périphérique qui agit à l'ouverture), fichier ordinaire, 4 Mio et 20 s au plus ; sous le compte de la console quand root le lance sous un compte par service (app_cmd).
-conf_json() {
-    local code="$1" py="${PY:-python3}"; shift
-    [ -x "$py" ] || py=python3
-    app_cmd env ELPIS_CONF_LIEN="${CONFIG_SYS:-/etc/elpis/config}/config.json" timeout 20 "$py" -c 'import json, os, stat, sys
-def conf(p):
-    if os.path.islink(p):
-        if os.readlink(p) != os.environ.get("ELPIS_CONF_LIEN"):
-            raise ValueError(p)
-        p = os.readlink(p)
+# Python reader shared by conf_json and json_app: a regular file opened without following a link or waiting (no FIFO, /dev/zero or device), 64 MiB at most.
+py_lire_json() {
+    printf '%s' 'import json, os, stat, sys
+def lire(p):
     fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         st = os.fstat(fd)
@@ -1924,7 +1919,24 @@ def conf(p):
         return json.loads(b"".join(morceaux))
     finally:
         os.close(fd)
+'
+}
+conf_json() {
+    local code="$1" py="${PY:-python3}"; shift
+    [ -x "$py" ] || py=python3
+    app_cmd env ELPIS_CONF_LIEN="${CONFIG_SYS:-/etc/elpis/config}/config.json" timeout 20 "$py" -c "$(py_lire_json)"$'\n''def conf(p):
+    if os.path.islink(p):
+        if os.readlink(p) != os.environ.get("ELPIS_CONF_LIEN"):
+            raise ValueError(p)
+        p = os.readlink(p)
+    return lire(p)
 '"$code" "$@"
+}
+
+# json_app CODE ARGUMENT… : Python CODE with lire(PATH) on an application file (never a link), 20 s at most, as the application account (app_cmd).
+json_app() {
+    local code="$1"; shift
+    app_cmd timeout 20 python3 -I -c "$(py_lire_json)"$'\n'"$code" "$@"
 }
 
 doctor_isolation_bac() {
@@ -1970,19 +1982,19 @@ print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mod
 
 # Headless shell revision expected by the installed Playwright (browsers.json): digits, or nothing with the reason on stderr.
 revision_shell_attendue() {
-    app_cmd timeout 10 python3 -I -c 'import json, re, sys
+    json_app 'import re
 try:
-    rev = str(next(b["revision"] for b in json.load(open(sys.argv[1]))["browsers"] if b["name"] == "chromium-headless-shell"))
+    rev = str(next(b["revision"] for b in lire(sys.argv[1])["browsers"] if b["name"] == "chromium-headless-shell"))
     if not re.fullmatch(r"[0-9]+", rev): raise ValueError("révision invalide : " + rev[:40])
     print(rev)
 except Exception as e:
-    print("browsers.json de Playwright illisible : " + type(e).__name__ + " " + str(e)[:80], file=sys.stderr)' "$ROOT/browser-service/node_modules/playwright-core/browsers.json" || [ $? -ne 124 ] || echo "browsers.json de Playwright : délai de lecture dépassé (10 s)" >&2
+    print("browsers.json de Playwright illisible : " + type(e).__name__ + " " + str(e)[:80], file=sys.stderr)' "$ROOT/browser-service/node_modules/playwright-core/browsers.json" || [ $? -ne 124 ] || echo "browsers.json de Playwright : délai de lecture dépassé (20 s)" >&2
 }
 
 # True if the headless shell of revision $2 is complete in browsers path $1 (INSTALLATION_COMPLETE, regular non-empty executable), as seen by account $3 when given.
 shell_present() {
     local d="$1/chromium_headless_shell-${2:-}" b
-    [[ "${2:-}" =~ ^[0-9]+$ ]] || return 1
+    motif "${2:-}" '^[0-9]+$' || return 1
     b="$d/chrome-headless-shell-linux64/chrome-headless-shell"
     if [ -n "${3:-}" ]; then ! chemin_refuse "$3" f "$d/INSTALLATION_COMPLETE" f "$b" x "$b" s "$b" >/dev/null; return; fi
     [ -f "$d/INSTALLATION_COMPLETE" ] && [ -f "$b" ] && [ -x "$b" ] && [ -s "$b" ]
@@ -1999,9 +2011,8 @@ shell_navigateur_manquant() {
 # True (stale) if the installed browser modules differ from browser-service/package-lock.json; any read error, timeout or missing file counts as stale, with the reason on stderr.
 modules_navigateur_perimes() {
     local bs="$ROOT/browser-service" rc=0
-    app_cmd timeout 20 python3 -I -c 'import json, sys
-def pk(p):
-    d = json.load(open(p))["packages"]
+    json_app 'def pk(p):
+    d = lire(p)["packages"]
     if not isinstance(d, dict) or any(not isinstance(v, dict) for v in d.values()): raise ValueError("entrée nulle ou invalide dans " + p)
     return d
 try:

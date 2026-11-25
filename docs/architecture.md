@@ -105,7 +105,7 @@ Multi-process application:
 | Process | Port | Role |
 |---|---|---|
 | **main** | 8001 | Chat, sandbox, editor, routines, Studio, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
-| **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, **same unprivileged account** as main (never root) |
+| **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` in separated mode (same account as main in single-account mode), never root; see `docs/operations.md`, "Service accounts" |
 | **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`office/`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
@@ -256,8 +256,8 @@ flowchart LR
 - **main** (`apps/core/dist/main.mjs`, `APP_MODE=main`) — application core;
   also serves the static files. One process, no workers.
 - **admin** (same bundle, `APP_MODE=admin`) — isolates the sensitive endpoints,
-  under the same unprivileged account as main (no admin operation requires
-  root). The admin routes are mounted **only** under `APP_MODE=admin`:
+  under its own account `elpis-admin` in separated mode, the same account as main
+  in single-account mode (no admin operation requires root). The admin routes are mounted **only** under `APP_MODE=admin`:
   in `main` mode they are physically absent from the routing table, so
   this is not a runtime authorization check.
 - **toolhost** (`apps/toolhost`, bundle `apps/toolhost/dist/main.mjs`) — serves

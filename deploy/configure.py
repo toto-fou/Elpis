@@ -1281,7 +1281,7 @@ def step_secrets(cfg: Dict[str, Any], force: bool) -> None:
         if name == ".rag_service_token" and jeton_rag_remis_par_systemd():
             continue
         if force or not read_secret(f):
-            write_private(f, secrets.token_urlsafe(32) + "\n")
+            write_private(f, "ELPIS_" + secrets.token_hex(32) + "\n")
             ok(f"Jeton {label} généré (user_db/{name}).")
     for src, dst in (("mcp.example.json", "mcp.json"),):
         if not (ROOT / dst).exists() and not (ROOT / dst).is_symlink() and (ROOT / src).exists():

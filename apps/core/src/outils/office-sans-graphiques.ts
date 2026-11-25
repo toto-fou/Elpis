@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/office-sans-graphiques.ts — définitions des outils Office sans les graphiques `!id` quand aucun outil `chart_*` n'est offert au tour. */
-import type { Dict } from "../python";
+import type { Dict } from "@elpis/commun";
 
 const OFFICE: ReadonlySet<string> = new Set(["docx_create", "docx_edit", "pptx_create", "pptx_edit"]);
 const RETIRES: readonly RegExp[] = [

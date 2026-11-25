@@ -4,25 +4,30 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { comparePointsDeCode, ErreurPython, pyJsonDumps, stripPy, strPy, veritePy } from "@elpis/commun";
-import { config, readJsonFile } from "@elpis/config";
-
-import { journal } from "../journal";
 import {
+  comparePointsDeCode,
+  ErreurPython,
+  pyJsonDumps,
+  stripPy,
+  strPy,
+  veritePy,
   contientPy,
   dictPy,
   estDict,
   exigerDict,
-  flottantPy,
+  floatPy as flottantPy,
   iterPy,
   lire,
   lowerPy,
-  ou,
-  poser,
+  ouPy as ou,
+  poserCle as poser,
   prefixePy,
   splitPy,
-} from "../python";
-import type { Dict } from "../python";
+} from "@elpis/commun";
+import { config, readJsonFile } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
+
+import { journal } from "../journal";
 import { manifesteMcp } from "./ports";
 
 export interface Descripteur {

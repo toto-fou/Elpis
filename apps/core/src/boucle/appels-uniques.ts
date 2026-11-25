@@ -11,12 +11,12 @@ import {
   stripPy,
 } from "@elpis/commun";
 import { neutraliserMarqueursTour } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import type { LlamaChatFn } from "../contexte/compresseur";
 import type { Priorite } from "../llm/ordonnanceur";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { journal } from "../journal";
-import type { Dict } from "../python";
 import { splitOrphanThinkClose } from "./chat-commun";
 import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";

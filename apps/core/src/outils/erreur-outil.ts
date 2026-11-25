@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/erreur-outil.ts — erreur d'outil (`_toolkit.err`) avec le catalogue de libellés `errors.<code>` de context_config. */
 import { estDict } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { CTX } from "../contexte/config-contexte";
-import type { Dict } from "../python";
 
 /** Échec qui apprend au modèle à se rattraper (`_toolkit.err`), libellés surchargeables à froid. */
 export function err(

@@ -1,12 +1,23 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/metriques.ts — métriques d'un appel LLM pour la bulle et le message : débits, tokens d'entrée et de sortie, part de réflexion, troncature. */
-import { arrondiPy, ErreurPython, FlottantPy, maxPy, minPy, veritePy } from "@elpis/commun";
+import {
+  arrondiPy,
+  ErreurPython,
+  FlottantPy,
+  maxPy,
+  minPy,
+  veritePy,
+  getPy,
+  inPy,
+  itemPy,
+  nomTypePy,
+  intPy as entierPy,
+  estDict,
+} from "@elpis/commun";
 import { config } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
-import { getPy, inPy, itemPy, nomTypePy } from "../llm/dict-py";
 import { nativeReasoningTokens } from "../llm/jetons-raisonnement";
-import { entierPy, estDict } from "../python";
-import type { Dict } from "../python";
 
 /** `ZeroDivisionError` de Python (une durée en millisecondes qui s'annule une fois divisée par 1 000). */
 export class ZeroDivisionError extends Error {

@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { pyJsonDumps } from "@elpis/commun";
+import { pyJsonDumps, lowerPy } from "@elpis/commun";
 
 import {
   MAX_TAG_LEN,
@@ -15,7 +15,6 @@ import {
 } from "../../src/boucle/balises-flux";
 import type { DecoupeurPensee, FluxSse } from "../../src/llm/fournisseurs/llamacpp";
 import { consumeLlamaSse, SseStreamResult } from "../../src/llm/fournisseurs/llamacpp";
-import { lowerPy } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 type Etape = [[string, string][], boolean];

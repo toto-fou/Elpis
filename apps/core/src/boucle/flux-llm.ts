@@ -15,6 +15,7 @@ import {
   stripPy,
   veritePy,
 } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { stripInternalKeys } from "../contexte/elagage";
 import { measuredRequestTokens } from "../contexte/tokens";
@@ -62,7 +63,6 @@ import {
 } from "../llm/reprises";
 import { journal } from "../journal";
 import { sanitizeSchemaForGrammar } from "../outils/mcp/clients";
-import type { Dict } from "../python";
 import { extractToolCalls, recoverToolCallsFromReasoning, stripToolCallMarkup } from "./analyse-appels";
 import { ThinkTagSplitter } from "./balises-flux";
 import { coalesceSystemMessages, extractThinking, http4xx } from "./chat-commun";

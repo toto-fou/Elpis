@@ -3,11 +3,23 @@
 import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 
-import { ErreurPython, FlottantPy, pyJsonDumps, pyJsonLoads, strPy, stripPy, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  FlottantPy,
+  pyJsonDumps,
+  pyJsonLoads,
+  strPy,
+  stripPy,
+  veritePy,
+  estDict,
+  iterPy,
+  lire,
+  lowerPy,
+  splitlinesPy,
+} from "@elpis/commun";
 import { avecVerrou } from "@elpis/verrous";
+import type { Dict } from "@elpis/commun";
 
-import { estDict, iterPy, lire, lowerPy, splitlinesPy } from "../python";
-import type { Dict } from "../python";
 import { exigerUtf8, lireTextePy } from "./magasin";
 import { cheminPy } from "./portee";
 

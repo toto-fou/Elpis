@@ -23,6 +23,11 @@ import {
   urlsplit,
   urlunsplit,
   veritePy,
+  estDict,
+  lire,
+  poserCle as poser,
+  prefixePy,
+  splitlinesPy,
 } from "@elpis/commun";
 import { config, parseJsonPy } from "@elpis/config";
 import {
@@ -62,8 +67,6 @@ import * as z from "zod/v4";
 import { CTX } from "../../contexte/config-contexte";
 import { journal } from "../../journal";
 import { LLAMA_TOOL_PARALLELISM } from "../../llm/constantes";
-import { estDict, lire, poser, prefixePy, splitlinesPy } from "../../python";
-import type { Dict } from "../../python";
 import { ingestTools } from "../categories";
 import { err } from "../erreur-outil";
 import { installerManifesteMcp } from "../ports";
@@ -71,6 +74,7 @@ import { serveurEnProcessus, transportEnProcessus } from "./en-processus";
 import { toolTraits } from "../traits";
 import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS } from "@elpis/http";
 import type { VerdictHote } from "@elpis/http";
+import type { Dict } from "@elpis/commun";
 
 const log = journal("mcp");
 

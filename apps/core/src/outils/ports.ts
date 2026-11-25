@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/ports.ts — dépendances des outils posées par main (manifeste `mcp.json`, sous-agents en fond sur le service des jobs) : interfaces et pose. */
 import { ErreurPortAbsent } from "../llm/ports";
-import type { Dict } from "../python";
+import type { Dict } from "@elpis/commun";
 
 /** Chargement du manifeste `mcp.json` (`@elpis/mcp`) tel que le registre des catégories l'appelle. */
 export interface PortManifesteMcp {

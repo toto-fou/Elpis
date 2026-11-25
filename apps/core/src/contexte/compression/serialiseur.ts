@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { intPy, maxPy, minPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  intPy,
+  maxPy,
+  minPy,
+  stripPy,
+  strPy,
+  veritePy,
+  BLANC_PY,
+  estDict,
+  lire,
+  splitlinesPy,
+} from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { resultIsError } from "../../boucle/contrat-resultat";
 import { toolTraits } from "../../outils/traits";
-import { BLANC_PY, estDict, lire, splitlinesPy } from "../../python";
-import type { Dict } from "../../python";
 import { chargerJson, cleHash, longueurCp, sansJalonHarnais, truncateHeadTail } from "../elagage";
 import { tokensToChars } from "../tokens";
 

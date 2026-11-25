@@ -2,10 +2,9 @@
 /** apps/core/src/llm/cible.ts — cible d'inférence de la requête (`LlmTarget`) portée par AsyncLocalStorage, et sa résolution par connecteur. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { stripPy, strPy, veritePy } from "@elpis/commun";
+import { stripPy, strPy, veritePy, intPy as entierPy, estChiffresPy } from "@elpis/commun";
 import { config } from "@elpis/config";
 
-import { entierPy, estChiffresPy } from "../python";
 import { connecteurs } from "./ports";
 import type { ConnecteurSecret, PortConnecteurs } from "./ports";
 import { profilDuType } from "./profils";

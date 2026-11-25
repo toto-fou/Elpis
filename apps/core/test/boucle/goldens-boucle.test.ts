@@ -11,6 +11,7 @@ import { llamaChatWithToolsStream } from "../../src/boucle/flux-llm";
 import type * as Tokens from "../../src/contexte/tokens";
 import type * as Categories from "../../src/outils/categories";
 import type * as Config from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 import type * as Constantes from "../../src/llm/constantes";
 import type * as Capacites from "../../src/llm/fournisseurs/llama-capacites";
 import type * as OpenaiCompat from "../../src/llm/fournisseurs/openai-compat";
@@ -18,7 +19,6 @@ import type * as Modeles from "../../src/llm/modeles";
 import type * as Parametres from "../../src/llm/parametres";
 import type * as Sante from "../../src/llm/sante";
 import type * as LlamaHttp from "../../src/llm/llama-http";
-import type { Dict } from "../../src/python";
 import { lireGolden, normaliser, RACINE_GOLDENS, rejouer } from "./harnais-boucle";
 import type { EtatHarnais } from "./harnais-boucle";
 

@@ -12,6 +12,7 @@ import {
   strPy,
   stripPy,
 } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import {
   compressionWasAttempted,
@@ -50,7 +51,6 @@ import {
   LLMFailure,
 } from "../llm/reprises";
 import { journal } from "../journal";
-import type { Dict } from "../python";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";

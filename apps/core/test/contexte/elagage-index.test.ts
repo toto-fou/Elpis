@@ -8,6 +8,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import { compresseurDuProcess } from "../../src/contexte/branchements";
 import { ConversationCompressor, indexPrunedToolOutputs } from "../../src/contexte/compresseur";
@@ -16,7 +17,6 @@ import { installerPortCompresseur } from "../../src/contexte/ports";
 import type * as Jetons from "../../src/contexte/tokens";
 import type * as Modeles from "../../src/llm/modeles";
 import { sessionSearch } from "../../src/memoire/outil";
-import type { Dict } from "../../src/python";
 
 vi.mock("../../src/contexte/tokens", async (importOriginal) => {
   const reel = await importOriginal<typeof Jetons>();

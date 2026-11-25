@@ -2,10 +2,19 @@
 /** apps/core/src/llm/constantes.ts — constantes du moteur LLM (config et env lues au chargement, comme l'import Python) et leurs bornes. */
 import { createHash } from "node:crypto";
 
-import { ErreurPython, estErreurPython, maxPy, minPy, stripPy, strPy } from "@elpis/commun";
+import {
+  ErreurPython,
+  estErreurPython,
+  maxPy,
+  minPy,
+  stripPy,
+  strPy,
+  intPy as entierPy,
+  floatPy as flottantPy,
+  lowerPy,
+} from "@elpis/commun";
 import { config } from "@elpis/config";
 
-import { entierPy, flottantPy, lowerPy } from "../python";
 import { getBusySlotsSnapshot, getCachedTotalSlots, getModelTotalSlots } from "./modeles";
 import { currentEngine } from "./moteurs";
 

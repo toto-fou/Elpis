@@ -13,16 +13,16 @@ import {
   stripPy,
   strPy,
   veritePy,
+  lire,
 } from "@elpis/commun";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
 import { currentTarget } from "../llm/cible";
 import { ClientHttp, estAnnulation } from "../llm/client-http";
 import { getModelContextSize } from "../llm/modeles";
-import { lire } from "../python";
-import type { Dict } from "../python";
 import {
   computeSerializerBudget,
   computeSerializerBudgetTokens,

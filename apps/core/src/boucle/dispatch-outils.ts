@@ -28,6 +28,7 @@ import {
 import type { ConfigMcp } from "@elpis/mcp";
 import { REFUS_TACHE_SOUS_AGENT, restaurerArgsOutil, sousAgentEnDict } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { CTX } from "../contexte/config-contexte";
 import {
@@ -52,7 +53,6 @@ import {
   toolTimeoutJson,
 } from "../outils/mcp/clients";
 import { bornesDuLot } from "../outils/integres/task/tour";
-import type { Dict } from "../python";
 import { fetchRelayedBytes } from "../relais/services";
 import * as Analyse from "./analyse-appels";
 import { looksLikePureToolCallText, stripToolCallMarkup, TOOL_MARKUP_TRACE_RE } from "./analyse-appels";

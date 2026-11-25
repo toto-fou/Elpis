@@ -7,7 +7,17 @@ import type { SecureContext } from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { chargerJsonPy, reprPy, stripPy, strPy, texteJsonPy, veritePy } from "@elpis/commun";
+import {
+  chargerJsonPy,
+  reprPy,
+  stripPy,
+  strPy,
+  texteJsonPy,
+  veritePy,
+  estDict,
+  lire,
+  prefixePy,
+} from "@elpis/commun";
 import { certificatsPem } from "@elpis/http";
 
 import {
@@ -18,7 +28,6 @@ import {
   TimeoutException,
   traduireErreur,
 } from "../llm/client-http";
-import { estDict, lire, prefixePy } from "../python";
 import { HINT_ADMIN, ImageError } from "./base";
 
 /** Réponses de contrôle (capacités, état d'un job, liste de modèles). */

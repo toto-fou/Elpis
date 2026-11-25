@@ -1,12 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/parametres.ts — sampling effectif (props du modèle < profil de tâche < surcharge validée) et capacités lues sur `/props` (raisonnement, effort, raisonnement conservé). */
-import { estErreurPython, floatPy, intPy, quotePy, strPy, stripPy, veritePy } from "@elpis/commun";
+import {
+  estErreurPython,
+  floatPy,
+  intPy,
+  quotePy,
+  strPy,
+  stripPy,
+  veritePy,
+  estDict,
+  getPy,
+} from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { estDict } from "../python";
-import type { Dict } from "../python";
 import { LLAMA_MAX_TOOL_ITERATIONS, LLAMA_THINKING_BUDGET_TOKENS } from "./constantes";
-import { getPy } from "./dict-py";
 import { effortsClaude } from "./fournisseurs/anthropic";
 import { llamaGet, monotonic } from "./llama-http";
 import { autoloadSuffix } from "./modeles";

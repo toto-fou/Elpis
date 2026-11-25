@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/assemblage.ts — message système de tête byte-stable : socle, runtime_context, manifeste et fragments de capacité ; mémoire AX rendue à part (suffixe de la question). */
 import { chargerConfigBac } from "@elpis/bac";
-import { comparePointsDeCode, estErreurAnnulation, reprPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  comparePointsDeCode,
+  estErreurAnnulation,
+  reprPy,
+  stripPy,
+  strPy,
+  veritePy,
+  estDict,
+  lire,
+} from "@elpis/commun";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
 import { categorize } from "../outils/categories";
-import { estDict, lire } from "../python";
-import type { Dict } from "../python";
 import { CTX } from "./config-contexte";
 import { neutraliserBalisesHarnais, sanitizeMessageHistory } from "./elagage";
 import { isSummaryCarrier } from "./etat-compression";

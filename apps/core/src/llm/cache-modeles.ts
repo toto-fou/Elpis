@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cache-modeles.ts — état des modèles du serveur intégré (sondé toutes les 10 s, diffusé s'il change) et crochets du bus d'événements. */
-import { comparePointsDeCode, pyJsonDumps } from "@elpis/commun";
+import { comparePointsDeCode, pyJsonDumps, estDict, getPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import { estDict } from "../python";
-import type { Dict } from "../python";
-import { getPy } from "./dict-py";
 import { BUILTIN_KEY } from "./moteurs";
 import { accesMoteurs, diffusion } from "./ports";
 import { getLlmHealth, getRemoteModelsWithStatus } from "./sante";

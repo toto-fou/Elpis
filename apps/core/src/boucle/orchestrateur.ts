@@ -23,12 +23,12 @@ import { verifyLlmAvailability } from "../llm/sante";
 import { journal } from "../journal";
 import { neutraliserMarqueursTour } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { collectMcpTools } from "../outils/catalogue";
 import type { OutilIntegre } from "../outils/catalogue";
 import { debutBoucle } from "../outils/integres/task/concurrence";
 import { renderChecklist } from "../outils/integres/format-todo";
-import type { Dict } from "../python";
 import { compactionAvecSlot, llamaChatCompaction } from "./appels-uniques";
 import {
   classifyTextReply,

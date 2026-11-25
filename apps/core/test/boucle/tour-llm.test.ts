@@ -5,6 +5,7 @@ import "../moteur-environnement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import { installerDormir, installerTokenHex } from "../../src/boucle/ports";
 import { ResumeState } from "../../src/boucle/reprise";
@@ -16,7 +17,6 @@ import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { ConnectError } from "../../src/llm/client-http";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { LLMFailure, providerHttpError } from "../../src/llm/reprises";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 import type * as Modeles from "../../src/llm/modeles";
 import { deplier } from "./aides";

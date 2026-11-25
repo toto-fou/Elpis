@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/reprise-raisonnement.ts — reprise in-run d'un raisonnement ou d'une rédaction coupés par le plafond : décisions, queue de messages, usage cumulé (pur). */
-import { ErreurPython, stripPy, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  stripPy,
+  veritePy,
+  poserCle,
+  intPy as entierPy,
+  estDict,
+  longueurPy,
+} from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
-import { poserCle } from "../llm/dict-py";
 import {
   LLAMA_CONTENT_RESUME_MAX,
   LLAMA_THINK_RESUME_MAX,
   LLAMA_THINK_RESUME_TOTAL_TOKENS,
 } from "../llm/constantes";
-import { entierPy, estDict, longueurPy } from "../python";
-import type { Dict } from "../python";
 
 export const THINK_PREFILL_OPEN = "<think>\n";
 

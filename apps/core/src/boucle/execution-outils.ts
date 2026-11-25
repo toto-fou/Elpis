@@ -13,6 +13,7 @@ import {
   utf8Remplace,
 } from "@elpis/commun";
 import type { SousAgent } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";
 import { journal } from "../journal";
@@ -20,7 +21,6 @@ import type { ContexteParent } from "../outils/catalogue";
 import { categorize } from "../outils/categories";
 import { flattenExceptionMessage } from "../outils/mcp/clients";
 import { toolTraits } from "../outils/traits";
-import type { Dict } from "../python";
 import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";
 import { executionEnCours, logMetric } from "./ports";

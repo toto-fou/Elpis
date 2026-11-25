@@ -1,13 +1,26 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/journal-llm.ts — journal des échanges avec le moteur (table `llm_calls`, anneau borné) lu par la console « Trafic LLM » ; capture best-effort, jamais le raisonnement. */
-import { ErreurPython, FlottantPy, intPy, pyJsonDumps, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  FlottantPy,
+  intPy,
+  pyJsonDumps,
+  stripPy,
+  strPy,
+  veritePy,
+  getPy,
+  intPy as entierPy,
+  estDict,
+  floatPy as flottantPy,
+  longueurPy,
+  ouPy as ou,
+  prefixePy,
+} from "@elpis/commun";
 import { config } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
 
 import { base } from "../base";
 import { journal } from "../journal";
-import { getPy } from "../llm/dict-py";
-import { entierPy, estDict, flottantPy, longueurPy, ou, prefixePy } from "../python";
 import { contexteUsage } from "./ports";
 
 const log = journal("llm_debug");

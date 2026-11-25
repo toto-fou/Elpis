@@ -20,9 +20,9 @@ import {
 import { EngineRef, useEngine } from "../../src/llm/moteurs";
 import { oublierSondes } from "../../src/llm/sonde-moteur";
 import type { OutilIntegre } from "../../src/outils/catalogue";
-import type { Dict } from "../../src/python";
 import { data, FauxClient, FauxFlux, reponse } from "./faux-moteur";
 import type * as Config from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 import type * as Constantes from "../../src/llm/constantes";
 import type * as Capacites from "../../src/llm/fournisseurs/llama-capacites";
 import type * as OpenaiCompat from "../../src/llm/fournisseurs/openai-compat";

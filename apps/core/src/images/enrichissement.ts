@@ -3,11 +3,10 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { stripPy } from "@elpis/commun";
+import { stripPy, BLANC_PY, longueurPy, lowerPy, prefixePy, splitPy } from "@elpis/commun";
 import { racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
-import { BLANC_PY, longueurPy, lowerPy, prefixePy, splitPy } from "../python";
 import { appelEnrichissement, dansPorteeUsage } from "./ports";
 import type { AppelLlmEnrichissement, MessageLlm } from "./ports";
 

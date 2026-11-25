@@ -5,9 +5,9 @@ import "../llm/environnement-fournisseurs";
 import type { ServerResponse } from "node:http";
 import { CHARS_PER_TOKEN } from "@elpis/config";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { estDict, longueurPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
-import { estDict, longueurPy } from "../../src/python";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { attendre, FauxServeur, fauxLlama, portFerme } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 
 import { surchargerConfig } from "@elpis/config";
 import { FlottantPy, pyJsonDumps } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { runChatMultiMcp } from "../../src/boucle/orchestrateur";
 import { installerDormir, installerTokenHex } from "../../src/boucle/ports";
@@ -18,7 +19,6 @@ import { measuredRatio } from "../../src/contexte/tokens";
 import { ConnectError, HTTPStatusError, ReponseHttp } from "../../src/llm/client-http";
 import { continueFinalCache } from "../../src/llm/parametres";
 import type { OutilIntegre } from "../../src/outils/catalogue";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { FauxClient } from "./faux-moteur";
 

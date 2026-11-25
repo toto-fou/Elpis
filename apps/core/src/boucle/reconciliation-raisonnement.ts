@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/reconciliation-raisonnement.ts — règle unique de fin de flux : une réponse piégée dans le raisonnement remonte dans la bulle, jamais un raisonnement tronqué (pur). */
-import { stripPy } from "@elpis/commun";
-
-import { longueurPy } from "../python";
+import { stripPy, longueurPy } from "@elpis/commun";
 
 /** En dessous, c'est probablement du vrai raisonnement. */
 const MIN_THINKING_FOR_APPEND = 200;

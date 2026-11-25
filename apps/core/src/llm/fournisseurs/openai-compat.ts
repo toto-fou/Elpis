@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fournisseurs/openai-compat.ts — transport OpenAI-compatible : endpoint, en-têtes, sampling distant validé, payload assaini hors llama.cpp (dialecte étendu de vLLM et SGLang gardé). */
-import { ErreurPython, intPy, rstripPy, stripPy, strPy, urlsplit, veritePy } from "@elpis/commun";
+import { ErreurPython, intPy, rstripPy, stripPy, strPy, urlsplit, veritePy, estDict } from "@elpis/commun";
 import { config } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
-import { estDict } from "../../python";
-import type { Dict } from "../../python";
 import type { LlmTarget } from "../cible";
 import { getLlmClient } from "../client-http";
 import type { ClientHttp } from "../client-http";

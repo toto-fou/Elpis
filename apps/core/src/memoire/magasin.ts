@@ -16,6 +16,10 @@ import {
   reprFlottant,
   stripPy,
   strPy,
+  BLANC_PY,
+  longueurPy,
+  lstripPy,
+  rstripPy,
 } from "@elpis/commun";
 import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
@@ -23,7 +27,6 @@ import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
 
 import { CTX } from "../contexte/config-contexte";
 import { journal } from "../journal";
-import { BLANC_PY, longueurPy, lstripPy, rstripPy } from "../python";
 
 export const DELIM = "§";
 export const DEFAULT_LOCK_TIMEOUT_S = 5.0;

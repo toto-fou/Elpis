@@ -1,11 +1,22 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fournisseurs/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import { ErreurPython, intPy, pyJsonDumps, stripPy, strPy, veritePy } from "@elpis/commun";
+import {
+  ErreurPython,
+  intPy,
+  pyJsonDumps,
+  stripPy,
+  strPy,
+  veritePy,
+  estDict,
+  longueurPy,
+  getPy,
+  isdigitPy,
+  iterExige,
+} from "@elpis/commun";
 import { config, parseJsonPy } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../../journal";
-import { estDict, longueurPy } from "../../python";
-import type { Dict } from "../../python";
 import { CancelledError } from "../client-http";
 import {
   applyKvCacheParams,
@@ -14,7 +25,6 @@ import {
   LLAMA_THINKING_OUTPUT_UNCAPPED,
   resolveSlotIdAsync,
 } from "../constantes";
-import { getPy, isdigitPy, iterExige } from "../dict-py";
 import { getModelContextSize } from "../modeles";
 import { currentEngine } from "../moteurs";
 import { getPreserveReasoningSupport, getReasoningEffortValues } from "../parametres";

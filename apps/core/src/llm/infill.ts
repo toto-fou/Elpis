@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/infill.ts — complétion de code FIM (`/infill`) de l'éditeur ; un serveur muet est signalé au disjoncteur (la route l'enveloppe de `withLLM`). */
-import { veritePy } from "@elpis/commun";
+import { veritePy, getPy, inPy, itemPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../journal";
-import type { Dict } from "../python";
-import { getPy, inPy, itemPy } from "./dict-py";
 import { llamaPost } from "./llama-http";
 import { currentEngine } from "./moteurs";
 import { BREAKER_TRANSPORT_ERRORS } from "./ordonnanceur/disjoncteur";

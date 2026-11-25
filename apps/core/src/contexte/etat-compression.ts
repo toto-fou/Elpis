@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/etat-compression.ts — état persisté de la compression (porteur du résumé, ligne META, tours couverts). */
-import { intPy, maxPy, minPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import { intPy, maxPy, minPy, stripPy, strPy, veritePy, estDict, lire } from "@elpis/commun";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
-import { estDict, lire } from "../python";
-import type { Dict } from "../python";
 import { parseLedgerLines, renderArtifactLedger } from "./compression/serialiseur";
 import { CTX } from "./config-contexte";
 import { isEphemeral } from "./elagage";

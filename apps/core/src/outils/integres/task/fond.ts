@@ -2,11 +2,11 @@
 /** apps/core/src/outils/integres/task/fond.ts — sous-agents lancés en fond par ce process : registre, inscription parmi les jobs, progression, fin inscrite, arrêt ciblé. */
 import { longueurPy, prefixePy, pyJsonDumps } from "@elpis/commun";
 import { masquerSecretsTexte } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import type { SurEvenement } from "../../../boucle/evenements";
 import { journal } from "../../../journal";
 import { plafondParSlots } from "../../../llm/constantes";
-import type { Dict } from "../../../python";
 import { err } from "../../erreur-outil";
 import { tachesFond } from "../../ports";
 import { attenteAuMoteur, duree } from "./enfant";

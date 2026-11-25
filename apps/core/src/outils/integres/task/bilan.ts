@@ -2,9 +2,9 @@
 /** apps/core/src/outils/integres/task/bilan.ts — bloc du harnais d'un run de `task` : statut, fichiers, git et erreurs relevés sur les outils de l'enfant, rapport masqué et plafonné, rendu `<task>`. */
 import { estDict, jsonLoads, longueurPy, prefixePy, pyJsonDumps, stripPy, strPy } from "@elpis/commun";
 import { masquerSecretsTexte, relatifBac } from "@elpis/securite";
+import type { Dict } from "@elpis/commun";
 
 import { neutraliserBalisesHarnais } from "../../../contexte/elagage";
-import type { Dict } from "../../../python";
 import type { Verdict } from "./statut";
 
 /** Rapport rendu au parent au plus (caractères) ; le reste part dans un fichier du bac. */

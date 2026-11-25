@@ -2,6 +2,7 @@
 /** apps/core/src/boucle/sortie.ts — les trois sorties d'un run : réponse finale, limite atteinte (tour de synthèse sans outils), erreur ; métriques et registre d'usage. */
 import { config } from "@elpis/config";
 import { estErreurAnnulation, intPy, longueurPy, splitPy, strPy, stripPy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { indexPrunedToolOutputs } from "../contexte/compresseur";
 import { fitContext, selectPruneKeys } from "../contexte/elagage";
@@ -10,7 +11,6 @@ import { currentEngine } from "../llm/moteurs";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { noterObservation } from "../llm/sonde-moteur";
 import { journal } from "../journal";
-import type { Dict } from "../python";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";

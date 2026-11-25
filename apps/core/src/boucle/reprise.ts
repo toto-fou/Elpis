@@ -2,11 +2,11 @@
 /** apps/core/src/boucle/reprise.ts — reprises automatiques d'une génération coupée (raisonnement, rédaction) : demande en attente, restitution, décision. */
 import { config } from "@elpis/config";
 import { intPy, longueurPy, rstripPy, stripPy, veritePy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { currentTarget } from "../llm/cible";
 import { continueFinalSupport } from "../llm/parametres";
 import { journal } from "../journal";
-import type { Dict } from "../python";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { emit } from "./evenements";
 import { shouldAutoResume, shouldAutoResumeContent } from "./reprise-raisonnement";

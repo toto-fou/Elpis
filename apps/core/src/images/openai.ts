@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/openai.ts — moteur « OpenAI-compatible » : `/v1/images/generations` et `/edits`, appel synchrone sans file visible. */
-import { comparePointsDeCode, rstripPy, strPy, veritePy } from "@elpis/commun";
+import { comparePointsDeCode, rstripPy, strPy, veritePy, estDict, lire } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { CancelledError } from "../llm/client-http";
-import { estDict, lire } from "../python";
-import type { Dict } from "../python";
 import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, toResult } from "./base";
 import type { Horloges, ImageProvider, ImageRequest, ImageResult, ModeleImage, SuiviProgres } from "./base";
 import { engineOrigin } from "./config";

@@ -11,7 +11,6 @@ import * as C from "../../src/contexte/compresseur";
 import type { LlamaChatFn } from "../../src/contexte/compresseur";
 import { applyPersistedState, isSummaryCarrier } from "../../src/contexte/etat-compression";
 import { installerPortCompresseur } from "../../src/contexte/ports";
-import type { Dict } from "../../src/python";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 interface Scenario {
@@ -109,6 +108,7 @@ import type * as Cible from "../../src/llm/cible";
 import type * as Jetons from "../../src/contexte/tokens";
 import type * as Modeles from "../../src/llm/modeles";
 import type * as Config from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 let serveur: Server;
 let url = "";

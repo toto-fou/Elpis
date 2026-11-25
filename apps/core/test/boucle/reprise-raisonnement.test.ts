@@ -5,9 +5,9 @@ import "../moteur-environnement";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Reglages } from "@elpis/config";
+import { longueurPy } from "@elpis/commun";
 
 import * as R from "../../src/boucle/reprise-raisonnement";
-import { longueurPy } from "../../src/python";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
 import { comparerResume } from "./aides";
 import type { Resume } from "./aides";

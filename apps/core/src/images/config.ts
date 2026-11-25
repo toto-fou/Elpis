@@ -16,6 +16,11 @@ import {
   strPy,
   urlsplit,
   veritePy,
+  intPy as entierPy,
+  estDict,
+  lire,
+  longueurPy,
+  lowerPy,
 } from "@elpis/commun";
 import {
   cheminCopieConfigJson,
@@ -25,9 +30,7 @@ import {
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
-
-import { entierPy, estDict, lire, longueurPy, lowerPy } from "../python";
-import type { Dict } from "../python";
+import type { Dict } from "@elpis/commun";
 
 export const PROVIDERS = ["sdcpp", "openai"] as const;
 export const EDIT_MODES = ["init", "ref"] as const;

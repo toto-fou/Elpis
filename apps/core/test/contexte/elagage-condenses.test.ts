@@ -7,10 +7,10 @@ import { createHash } from "node:crypto";
 import { surchargerConfig } from "@elpis/config";
 import { contientContenuElide } from "@elpis/outils-mcp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Dict } from "@elpis/commun";
 
 import * as P from "../../src/contexte/elagage";
 import type * as Jetons from "../../src/contexte/tokens";
-import type { Dict } from "../../src/python";
 import { expandHistoryForLlm } from "../../src/tour/historique";
 import { messageAssistant } from "../../src/tour/persistance";
 

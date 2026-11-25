@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fournisseurs/decouverte.ts — découverte des modèles et test de connexion d'un connecteur (OpenAI-compatible ou Anthropic), sans jamais rendre la clé. */
-import { stripPy, strPy, veritePy } from "@elpis/commun";
+import { stripPy, strPy, veritePy, estDict, splitlinesPy, getPy, iterExige } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
 
 import { journal } from "../../journal";
-import { estDict, splitlinesPy } from "../../python";
-import type { Dict } from "../../python";
 import { LlmTarget } from "../cible";
 import { motifCle } from "../cle-coffre";
 import { getLlmClient } from "../client-http";
-import { getPy, iterExige } from "../dict-py";
 import { engineForTarget } from "../moteurs";
 import { sonderMoteur } from "../sonde-moteur";
 import { apiRoot, buildHeaders } from "./anthropic";

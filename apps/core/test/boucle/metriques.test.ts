@@ -5,9 +5,9 @@ import "../moteur-environnement";
 import { describe, expect, it } from "vitest";
 
 import { config } from "@elpis/config";
+import type { Dict } from "@elpis/commun";
 
 import { calculateMetrics } from "../../src/boucle/metriques";
-import type { Dict } from "../../src/python";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
 
 interface Vecteurs {

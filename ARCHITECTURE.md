@@ -190,7 +190,7 @@ skins), `logs/`, and
   `sqlite.ts` (serialized writes and transactions), `postgres.ts` (bounded
   pool, values and errors read back as in SQLite), `dialecte.ts` (SQL specific
   to each engine), `schema.ts` and `schema.gen.ts` (reference schema),
-  `init.ts` (schema setup, migrations tracked in `schema_migrations`).
+  `init.ts` (schema setup), `migration.ts` (`MIGRATIONS_TS`, tracked in `schema_migrations`).
   Transfer between engines: `apps/core/src/ops/transfert.ts`. `./elpis configure`
   goes through the core (`exploitation.mjs db check`, `admin`, `connecteur`).
 - Hot switchover: `apps/core/src/ops/bascule.ts` (maintenance mode, 503 on
@@ -273,7 +273,7 @@ secret relay in the tool host (`packages/navigateur/src/relais.ts`).
   conversation identifiers).
 - **Database**: portable SQL via `packages/db/src/dialecte.ts`; a new
   table or column is a `MIGRATIONS_TS` migration
-  (`packages/db/src/init.ts`); on the Python side, every `db()` has its `close()`.
+  (`packages/db/src/migration.ts`); on the Python side, every `db()` has its `close()`.
 - **Scheduled tasks** (routines, maintenance, backups): in main, a
   single active scheduler across processes (`apps/core/src/routines/meneur.ts`),
   never in the admin process.

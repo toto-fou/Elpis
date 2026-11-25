@@ -180,7 +180,7 @@ enforce it, with a suppression baseline that only shrinks.
   `packages/db/src/dialecte.ts` for anything that differs.
 - Schema: `packages/db/src/schema.ts` (tables in `schema.gen.ts`); a new
   table or column = a migration added to `MIGRATIONS_TS`
-  (`packages/db/src/init.ts`); no DDL outside `packages/db` (only
+  (`packages/db/src/migration.ts`); no DDL outside `packages/db` (only
   exception: the database transfer, `apps/core/src/ops/transfert.ts`).
 
 **Organization**

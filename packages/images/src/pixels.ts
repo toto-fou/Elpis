@@ -270,6 +270,13 @@ const GONFLE_TEXTE_MAX = 1024 * 1024;
 const GONFLE_ICC_MAX = 16 * 1024 * 1024;
 const GONFLE_TOTAL_MAX = 64 * 1024 * 1024;
 
+/** A damaged or over-limit chunk: zlib errors (`Z_*`), the inflate size cap, truncated reads. */
+function chunkSkippable(e: unknown): boolean {
+  if (e instanceof RangeError) return true;
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" && (code.startsWith("Z_") || code === "ERR_BUFFER_TOO_LARGE");
+}
+
 /** Blocs d'un PNG : eXIf, iCCP, XMP (`XML:com.adobe.xmp`) et `Raw profile type exif`, avant ou après IDAT ; un bloc compressé hors plafond est ignoré. */
 function metadonneesPng(o: Uint8Array): Pick<Ouverte, "exif" | "xmp" | "icc"> {
   const m: Pick<Ouverte, "exif" | "xmp" | "icc"> = { exif: null, xmp: null, icc: null };
@@ -302,8 +309,8 @@ function metadonneesPng(o: Uint8Array): Pick<Ouverte, "exif" | "xmp" | "icc"> {
         const corps = d.subarray(d.indexOf(0, langue + 1) + 1);
         textes[cle] = Buffer.from(compresse ? gonfler(corps, GONFLE_TEXTE_MAX) : corps).toString("utf-8");
       } else if (type === "IEND") break;
-    } catch {
-      continue;
+    } catch (e) {
+      if (!chunkSkippable(e)) throw e;
     }
   }
   m.xmp = textes["XML:com.adobe.xmp"] ?? null;

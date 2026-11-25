@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CancelledError } from "../src/annulation";
-import { bestEffort, isErrno, redactMessage } from "../src/errors";
+import { bestEffort, isErrno, redactMessage, warnThrottled } from "../src/errors";
 import { brancherJournal } from "../src/journal";
 
 const debug = vi.fn();
@@ -103,7 +103,7 @@ describe("bestEffort robustness", () => {
         boom,
       ),
     ).toBeUndefined();
-    await expect(bestEffort("p", () => Promise.reject(new Error("y")), boom)).resolves.toBeUndefined();
+    await expect(bestEffort("p-async", () => Promise.reject(new Error("y")), boom)).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(2);
   });
   it("survives a failing journal", () => {
@@ -152,5 +152,44 @@ describe("redactMessage", () => {
     ["plain message", "plain message"],
   ])("%s", (input, out) => {
     expect(redactMessage(input)).toBe(out);
+  });
+});
+
+describe("warning throttle", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("warns once per label and error name per minute, then reports the suppressed count", () => {
+    vi.useFakeTimers();
+    const fail = (): void => {
+      throw new TypeError("boom");
+    };
+    for (let i = 0; i < 4; i++) bestEffort("throttle-a", fail);
+    expect(warn).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(61_000);
+    bestEffort("throttle-a", fail);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[1]?.[0])).toContain("(+3 similar suppressed)");
+  });
+
+  it("keys on label and error name", () => {
+    vi.useFakeTimers();
+    bestEffort("throttle-b", (): void => {
+      throw new TypeError("x");
+    });
+    bestEffort("throttle-b", (): void => {
+      throw new RangeError("x");
+    });
+    bestEffort("throttle-c", (): void => {
+      throw new TypeError("x");
+    });
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+
+  it("warnThrottled uses the given logger", () => {
+    const logger = { warn: vi.fn() };
+    warnThrottled("throttle-d", new Error("e"), logger);
+    warnThrottled("throttle-d", new Error("e"), logger);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

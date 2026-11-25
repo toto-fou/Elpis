@@ -2,6 +2,7 @@
 /** packages/commun/src/errors.ts — errno narrowing and best-effort execution with a redacted trace. */
 import { estErreurAnnulation } from "./annulation";
 import { journalDe } from "./journal";
+import type { Journal } from "./journal";
 
 /** True when `e` is an error carrying the given errno code (`ENOENT`, `EEXIST`…). */
 export function isErrno(e: unknown, code: string): e is NodeJS.ErrnoException {
@@ -36,6 +37,31 @@ function describeError(e: unknown): string {
   return text;
 }
 
+const THROTTLE_MS = 60_000;
+const MAX_THROTTLE_KEYS = 500;
+const throttle = new Map<string, { at: number; suppressed: number }>();
+
+/** Warns at most once per (label, error name) per minute; the next warning carries the suppressed count. */
+export function warnThrottled(label: string, error: unknown, logger?: Pick<Journal, "warn">): void {
+  const name = error instanceof Error ? error.name : "non-error";
+  const key = `${label}\u0000${name}`;
+  const now = Date.now();
+  const entry = throttle.get(key);
+  if (entry !== undefined && now - entry.at < THROTTLE_MS) {
+    entry.suppressed++;
+    return;
+  }
+  if (throttle.size >= MAX_THROTTLE_KEYS) throttle.clear();
+  const extra =
+    entry !== undefined && entry.suppressed > 0 ? ` (+${entry.suppressed} similar suppressed)` : "";
+  throttle.set(key, { at: now, suppressed: 0 });
+  try {
+    (logger ?? journalDe("best-effort")).warn(`${label}: ${describeError(error)}${extra}`);
+  } catch {
+    process.stderr.write(`best-effort: ${label} failed and the journal is unavailable\n`);
+  }
+}
+
 function isThenable(v: unknown): v is PromiseLike<unknown> {
   return (
     (typeof v === "object" || typeof v === "function") &&
@@ -45,7 +71,7 @@ function isThenable(v: unknown): v is PromiseLike<unknown> {
   );
 }
 
-/** Runs `fn`; a failure is logged (`debug` when `expected(e)`, `warn` otherwise) and yields undefined; cancellation is rethrown, so the async form must be awaited (`void bestEffort(...)` leaves an unhandled rejection). */
+/** Runs `fn`; a failure is logged (`debug` when `expected(e)`, throttled `warn` otherwise) and yields undefined; cancellation is rethrown, so the async form must be awaited (`void bestEffort(...)` leaves an unhandled rejection). */
 export function bestEffort<T>(
   label: string,
   fn: () => PromiseLike<T>,
@@ -65,12 +91,13 @@ export function bestEffort<T>(
     } catch {
       isExpected = false;
     }
-    try {
-      const log = journalDe("best-effort");
-      (isExpected ? log.debug : log.warn)(`${label}: ${describeError(e)}`);
-    } catch {
-      process.stderr.write(`best-effort: ${label} failed and the journal is unavailable\n`);
-    }
+    if (isExpected) {
+      try {
+        journalDe("best-effort").debug(`${label}: ${describeError(e)}`);
+      } catch {
+        process.stderr.write(`best-effort: ${label} failed and the journal is unavailable\n`);
+      }
+    } else warnThrottled(label, e);
     return undefined;
   };
   try {

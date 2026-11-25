@@ -1,0 +1,1 @@
+- Best effort: repeated warnings are throttled per label and error name (one per minute, with the suppressed count), and a `warnThrottled` helper serves reporting sites.

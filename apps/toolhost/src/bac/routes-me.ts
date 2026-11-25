@@ -30,6 +30,7 @@ import {
   stripPy,
   suffixePy,
   veritePy,
+  warnThrottled,
 } from "@elpis/commun";
 import type { Dict } from "@elpis/commun";
 import { safeSandboxName } from "@elpis/config";
@@ -45,6 +46,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { DefinitionRoute } from "../app";
 import type { Journal } from "../journal";
 import { reponseJson } from "../socle";
+import { redactedCause } from "../redacted-cause";
 
 const DEMON_OK_TTL_S = 30;
 const DEMON_KO_TTL_S = 5;
@@ -202,7 +204,8 @@ async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journa
     try {
       const st = await sb.status();
       out["container"] = { exists: st.exists, running: st.running, container_name: st.container_name };
-    } catch {
+    } catch (e) {
+      warnThrottled("sandbox: reading the container status", redactedCause(e));
       out["container"] = { running: false };
     }
   }

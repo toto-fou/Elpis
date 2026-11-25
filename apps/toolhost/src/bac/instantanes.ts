@@ -384,7 +384,9 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       message: estErreurAgent(e) ? messageAgent(e, "snapshot") : `Erreur snapshot : ${texte(e)}`,
     });
   } finally {
-    await flux?.fermer().catch((e: unknown) => warnThrottled("snapshots: closing the archive stream", e));
+    await flux
+      ?.fermer()
+      .catch((e: unknown) => warnThrottled("snapshots: closing the archive stream", redactedCause(e)));
     await fichier
       ?.close()
       .catch((e: unknown) => warnThrottled("snapshots: closing the archive file", redactedCause(e)));
@@ -453,7 +455,7 @@ async function restaurer(
     try {
       invaliderUsage(uid);
     } catch (e) {
-      warnThrottled("snapshots: invalidating the usage gauge", e);
+      warnThrottled("snapshots: invalidating the usage gauge", redactedCause(e));
     }
   }
   leverMarqueur(dossier);
@@ -498,7 +500,8 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
     try {
       const fd = ouvrirFichier(chemin);
       archive = { fd, taille: fstatSync(fd).size };
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("snapshots: opening the snapshot archive", e);
       leverMarqueur(dossier);
       yield ev({ event: "error", message: "Snapshot introuvable" });
       return;

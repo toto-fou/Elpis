@@ -55,7 +55,8 @@ export async function boucleBalayage(
     try {
       await dormirMs(PERIODE_BALAYAGE_MS, arret);
     } catch (e) {
-      if (!arret.aborted && !estErreurAnnulation(e)) throw e;
+      if (!arret.aborted && !estErreurAnnulation(e))
+        journal.warn(`[toolhost] sweep loop stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
   }

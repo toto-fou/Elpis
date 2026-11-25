@@ -42,7 +42,8 @@ async function tailleDossier(dossier: string): Promise<number> {
     if (e.isDirectory()) continue;
     try {
       total += (await lstat(path.join(e.parentPath, e.name))).size;
-    } catch {
+    } catch (err) {
+      warnUnlessAbsent("office: measuring a cache file", err);
       continue;
     }
   }
@@ -65,10 +66,12 @@ async function entreesCache(dossierCompte: string): Promise<EntreeCache[]> {
     let utilise: number;
     try {
       utilise = (await stat(path.join(chemin, MANIFEST))).mtimeMs / 1000;
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: reading a cache manifest date", e);
       try {
         utilise = (await stat(chemin)).mtimeMs / 1000;
-      } catch {
+      } catch (e2) {
+        warnUnlessAbsent("office: reading a cache folder date", e2);
         continue;
       }
     }
@@ -120,7 +123,8 @@ async function elaguerCompte(
         );
         retires += 1;
       }
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: checking a temporary folder", e);
       continue;
     }
   }

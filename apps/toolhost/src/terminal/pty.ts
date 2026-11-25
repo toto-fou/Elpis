@@ -282,7 +282,7 @@ export class Terminal {
       this.pty.resize(colonnes, lignes);
     } catch (e) {
       // a PTY closing under us must not throw into the caller
-      warnThrottled("terminal: resizing the PTY", e);
+      warnThrottled("terminal: resizing the PTY", redactedCause(e));
       return;
     }
     this.signalerTaille();
@@ -299,7 +299,7 @@ export class Terminal {
     try {
       process.kill(this.pid, "SIGWINCH");
     } catch (e) {
-      if (!isErrno(e, "ESRCH")) warnThrottled("terminal: signalling the window size", e);
+      if (!isErrno(e, "ESRCH")) warnThrottled("terminal: signalling the window size", redactedCause(e));
     }
   }
 

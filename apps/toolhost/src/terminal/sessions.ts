@@ -7,6 +7,7 @@ import { ensureTables } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
 import { MAX_SESSIONS_PER_USER } from "./pty";
+import { redactedCause } from "../redacted-cause";
 
 export const SESSION_DB_RETENTION_S = 7 * 24 * 3600;
 const SID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -145,7 +146,7 @@ export class SessionsTerminal {
       const b = await this.prete();
       await b.run("UPDATE terminal_sessions SET last_connected_at = ? WHERE id = ?", [maintenant(), sid]);
     } catch (e) {
-      warnThrottled("terminal: touching a session row", e);
+      warnThrottled("terminal: touching a session row", redactedCause(e));
     }
   }
 
@@ -185,7 +186,7 @@ export class SessionsTerminal {
       ]);
       return r.changes;
     } catch (e) {
-      warnThrottled("terminal: purging abandoned sessions", e);
+      warnThrottled("terminal: purging abandoned sessions", redactedCause(e));
       return 0;
     }
   }

@@ -165,7 +165,8 @@ export async function boucleRepriseAx(
         ref: false,
       });
     } catch (e) {
-      if (!arret.aborted && !estErreurAnnulation(e)) throw e;
+      if (!arret.aborted && !estErreurAnnulation(e))
+        journal.warn(`[secrets] AX import retry loop stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
   }

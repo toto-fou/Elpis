@@ -12,7 +12,7 @@ import type { DefinitionRoute } from "../app";
 import { ouvrirArchive } from "./aides";
 import { parAgent, reponseJson, uidDe } from "./commun";
 import type { ContexteFichiers } from "./commun";
-import { warnUnlessAbsent } from "../redacted-cause";
+import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
 const MIO = 1024 * 1024;
 const FICHIER_MAX_BYTES = 2 * 1024 * MIO;
@@ -87,11 +87,15 @@ async function sauvegarderTravail(
     (liberation ??= (async () => {
       r.raw.off("close", couper);
       ctx.arret?.removeEventListener("abort", couper);
-      await flux?.fermer().catch((e: unknown) => warnThrottled("files: closing the archive stream", e));
+      await flux
+        ?.fermer()
+        .catch((e: unknown) => warnThrottled("files: closing the archive stream", redactedCause(e)));
       if (arretee && mtimeNs(travail) === avant)
         await ctx.bac
           .arreter?.(uid)
-          .catch((e: unknown) => warnThrottled("files: stopping the sandbox after an aborted archive", e));
+          .catch((e: unknown) =>
+            warnThrottled("files: stopping the sandbox after an aborted archive", redactedCause(e)),
+          );
     })());
   function couper(): void {
     annule = true;

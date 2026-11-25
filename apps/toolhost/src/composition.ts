@@ -253,7 +253,8 @@ async function balayer(passage: () => Promise<void>, arret: AbortSignal, journal
     try {
       await attendre(NETTOYAGE_TERMINAUX_MS, undefined, { signal: arret, ref: false });
     } catch (e) {
-      if (!arret.aborted && !estErreurAnnulation(e)) throw e;
+      if (!arret.aborted && !estErreurAnnulation(e))
+        journal.warn(`[CLEANUP] idle terminal sweep stopped: ${e instanceof Error ? e.name : "error"}`);
       return;
     }
     try {

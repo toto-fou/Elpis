@@ -1386,10 +1386,12 @@ export async function pruneUser(
     let utilise: number;
     try {
       utilise = statSync(path.join(p, MANIFEST)).mtimeMs / 1000;
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: reading a preview manifest date", e);
       try {
         utilise = statSync(p).mtimeMs / 1000;
-      } catch {
+      } catch (e2) {
+        warnUnlessAbsent("office: reading a preview folder date", e2);
         continue;
       }
     }

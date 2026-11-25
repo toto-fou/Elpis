@@ -67,7 +67,7 @@ async function entree(
     term.ecrire(utf8Remplace(texte));
   } catch (e) {
     if (!(e instanceof Error && e.message === "terminal closed"))
-      warnThrottled("terminal: writing to the PTY", e);
+      warnThrottled("terminal: writing to the PTY", redactedCause(e));
     return reponseJson(reponse, { ok: false, error: "terminal closed" });
   }
   return reponseJson(reponse, { ok: true });
@@ -186,7 +186,8 @@ async function creerSession(
   if (!nom) {
     try {
       nom = nomParDefaut((await ctx.sessions.lister(uid)).map((r) => r.name));
-    } catch {
+    } catch (e) {
+      warnThrottled("terminal: listing sessions for a default name", redactedCause(e));
       nom = "Terminal 1";
     }
   }

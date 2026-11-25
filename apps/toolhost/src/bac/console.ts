@@ -182,7 +182,8 @@ function derniereActivite(travail: string): number {
   let dernier: number;
   try {
     dernier = statSync(travail).mtimeMs / 1000;
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("sandbox: reading the work folder date", e);
     dernier = 0;
   }
   try {
@@ -191,7 +192,8 @@ function derniereActivite(travail: string): number {
       for (const nom of readdirSync(bg)) {
         try {
           dernier = Math.max(dernier, lstatSync(pyJoin(bg, nom)).mtimeMs / 1000);
-        } catch {
+        } catch (e) {
+          warnUnlessAbsent("sandbox: reading a background job log date", e);
           continue;
         }
       }

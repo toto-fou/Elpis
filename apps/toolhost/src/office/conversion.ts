@@ -129,7 +129,8 @@ export function loVersionToken(soffice: string): string {
   for (const nom of ["soffice.bin", "versionrc"]) {
     try {
       parties.push(statSync(path.join(prog, nom), { bigint: true }).mtimeNs.toString());
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: reading the soffice install stamp", e);
       parties.push("-");
     }
   }
@@ -247,7 +248,8 @@ function flockNonBloquant(fd: number): Promise<boolean | null> {
     let enfant;
     try {
       enfant = spawn("flock", ["-x", "-n", "3"], { stdio: ["ignore", "ignore", "ignore", fd] });
-    } catch {
+    } catch (e) {
+      warnThrottled("office: starting flock", redactedCause(e));
       fin(null);
       return;
     }
@@ -288,7 +290,8 @@ export async function tryLock(nom: string): Promise<number | null> {
     let meme: boolean;
     try {
       meme = fstatSync(fd).ino === statSync(chemin).ino;
-    } catch {
+    } catch (e) {
+      warnUnlessAbsent("office: comparing a conversion lock", e);
       meme = false;
     }
     if (meme) {

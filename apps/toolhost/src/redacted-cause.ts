@@ -10,9 +10,10 @@ export function redactedCause(e: unknown): Error {
   return out;
 }
 
-/** Traces an unexpected filesystem failure without its message; a missing entry (ENOENT) is the expected case and stays quiet. */
+/** Traces an unexpected filesystem failure without its message; a missing entry (ENOENT, ENOTDIR, ELOOP) is the expected case and stays quiet. */
 export function warnUnlessAbsent(label: string, e: unknown): void {
-  if (!isErrno(e, "ENOENT")) warnThrottled(label, redactedCause(e));
+  if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR") && !isErrno(e, "ELOOP"))
+    warnThrottled(label, redactedCause(e));
 }
 
 /** `.catch` handler that traces like `warnUnlessAbsent` and yields `fallback`. */

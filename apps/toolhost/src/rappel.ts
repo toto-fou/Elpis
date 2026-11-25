@@ -455,7 +455,7 @@ export class ClientRappel {
         donnees = JSON.parse(texte);
       } catch (e) {
         if (!(e instanceof SyntaxError)) throw e;
-        this.journal.warn(`[toolhost.client] POST ${chemin}: the response is not JSON`);
+        warnThrottled("callback: the core response is not JSON", redactedCause(e));
         return null;
       }
       return estDict(donnees) ? { statut: r.statusCode, donnees } : null;

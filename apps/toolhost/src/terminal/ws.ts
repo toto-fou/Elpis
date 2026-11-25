@@ -217,7 +217,7 @@ export async function boucleWs(
       obj = pyJsonLoads(texte);
     } catch (e) {
       // a malformed control frame from the client is ignored
-      if (!isJsonParseError(e)) warnThrottled("terminal: reading a control frame", e);
+      if (!isJsonParseError(e)) warnThrottled("terminal: reading a control frame", redactedCause(e));
       return;
     }
     if (!estDict(obj)) {
@@ -234,7 +234,7 @@ export async function boucleWs(
         term.redimensionner(lignes, colonnes);
       } catch (e) {
         // a non-numeric size is ignored like the Python `int()` failure
-        if (!(e instanceof ErreurPython)) warnThrottled("terminal: resize request", e);
+        if (!(e instanceof ErreurPython)) warnThrottled("terminal: resize request", redactedCause(e));
         return;
       }
     } else if (op === "ping") {
@@ -250,7 +250,9 @@ export async function boucleWs(
       if (!autoriser()) return;
       try {
         term.ecrire(octets(donnees));
-      } catch {
+      } catch (e) {
+        if (!(e instanceof Error && e.message === "terminal closed"))
+          warnThrottled("terminal: writing a client frame to the PTY", redactedCause(e));
         terminer(1000);
       }
       return;

@@ -47,7 +47,7 @@ export async function quotaOctetsImport(rappel: RappelFichiers, uid: number): Pr
     const mb = await quotaMb(rappel, uid);
     return (mb > 0 ? mb : 5120) * MIO;
   } catch (e) {
-    warnThrottled("files: reading the account quota", e);
+    warnThrottled("files: reading the account quota", redactedCause(e));
     return 5120 * MIO;
   }
 }
@@ -83,7 +83,7 @@ export async function bornee<T>(p: Promise<T | null>, ms: number): Promise<T | n
   try {
     return await Promise.race([
       p.catch((e: unknown) => {
-        warnThrottled("files: bounded measurement failed", e);
+        warnThrottled("files: bounded measurement failed", redactedCause(e));
         return null;
       }),
       new Promise<null>((fin) => {

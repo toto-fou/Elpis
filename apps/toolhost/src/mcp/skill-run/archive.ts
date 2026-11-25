@@ -5,17 +5,21 @@ import { lstat, open, readdir, readlink, stat } from "node:fs/promises";
 
 import {
   arrondiEntierPy,
+  BLOC_TAR,
+  bourrageTar,
   comparePointsDeCode,
   messageErreurPy,
+  recordPax,
   reprFlottant,
+  signerEnteteTar,
   stMtimePy,
+  terminerArchiveTar,
 } from "@elpis/commun";
 import { pyJoin, rglob } from "@elpis/skills";
 
-const BLOC = 512;
+const BLOC = BLOC_TAR;
 /** Plus grand entier d'un champ numérique ustar de 8 octets (`8**7 - 1`) ; au-delà, 0 et un enregistrement pax. */
 const MAX8 = 0o7777777n;
-const ENREGISTREMENT = 20 * BLOC;
 /** Erreurs que `Path.is_file()` de Python 3.13 rend en « faux » ; les autres lèvent. */
 const IGNOREES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 
@@ -74,23 +78,8 @@ function entete(e: Entete): Buffer {
   b.write("00", 263, 2, "latin1");
   octal(b, 329, 8, e.majeur);
   octal(b, 337, 8, e.mineur);
-  let somme = 0;
-  for (const octet of b) somme += octet;
-  b.write(somme.toString(8).padStart(6, "0") + "\0 ", 148, 8, "latin1");
+  signerEnteteTar(b);
   return b;
-}
-
-function bourrage(taille: number): Buffer {
-  return Buffer.alloc((BLOC - (taille % BLOC)) % BLOC);
-}
-
-/** Enregistrement pax `<longueur> clé=valeur\n`, la longueur se comptant elle-même. */
-function recordPax(cle: string, valeur: Buffer): Buffer {
-  const corps = Buffer.concat([Buffer.from(` ${cle}=`, "utf8"), valeur, Buffer.from("\n")]);
-  let longueur = corps.length + 1;
-  while (String(longueur).length + corps.length !== longueur)
-    longueur = String(longueur).length + corps.length;
-  return Buffer.concat([Buffer.from(String(longueur)), corps]);
 }
 
 /** Texte que `str.encode("ascii")` accepte. */
@@ -126,11 +115,11 @@ function membre(
         mineur: 0,
       }),
       pax,
-      bourrage(pax.length),
+      bourrageTar(pax.length),
     );
   }
   parties.push(entete({ ...e, nom: Buffer.from(nom, "utf8"), lien: Buffer.from(lien, "utf8") }));
-  if (contenu !== null) parties.push(contenu, bourrage(contenu.length));
+  if (contenu !== null) parties.push(contenu, bourrageTar(contenu.length));
   return parties;
 }
 
@@ -201,10 +190,5 @@ export async function archiverDossier(dossier: string): Promise<Buffer> {
     const p = (e as { path?: unknown } | null)?.path;
     throw new ErreurArchive(messageErreurPy(e, typeof p === "string" ? p : dossier), { cause: e });
   }
-  parties.push(Buffer.alloc(2 * BLOC));
-  const archive = Buffer.concat(parties);
-  return Buffer.concat([
-    archive,
-    Buffer.alloc((ENREGISTREMENT - (archive.length % ENREGISTREMENT)) % ENREGISTREMENT),
-  ]);
+  return terminerArchiveTar(parties);
 }

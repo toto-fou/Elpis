@@ -17,6 +17,16 @@ import {
 } from "@elpis/commun";
 import type { AdresseIp, UrlDecoupee } from "@elpis/commun";
 
+import { traceFailure } from "./trace";
+
+/** DNS failures (getaddrinfo codes) and the resolver's own "name not known" error. */
+const isResolutionFailure = (e: unknown): boolean =>
+  e instanceof Error &&
+  (/^(ENOTFOUND|ENODATA|EAI_|ESERVFAIL|ETIMEOUT|ECONNREFUSED)/u.test(
+    String((e as { code?: unknown }).code ?? ""),
+  ) ||
+    /not known/iu.test(e.message));
+
 const SUFFIXES_INTERNES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"];
 const HOTES_BOUCLE: ReadonlySet<string> = new Set([
   "localhost",
@@ -63,7 +73,8 @@ export async function blockRemoteUrlReason(
   let p: UrlDecoupee;
   try {
     p = urlsplit(u);
-  } catch {
+  } catch (e) {
+    traceFailure("ssrf: URL split refused", e, (x) => x instanceof RangeError);
     return "malformed_url";
   }
   const scheme = p.scheme.toLowerCase();
@@ -71,7 +82,8 @@ export async function blockRemoteUrlReason(
   let host: string;
   try {
     host = (hostname(p) ?? "").toLowerCase();
-  } catch {
+  } catch (e) {
+    traceFailure("ssrf: URL host refused", e, (x) => x instanceof RangeError);
     return "malformed_url";
   }
   if (!host) return "no_host";
@@ -94,7 +106,8 @@ export async function blockRemoteUrlReason(
   let adresses: string[];
   try {
     adresses = await (options.resoudre ?? resoudreSysteme)(host, portUrl || null);
-  } catch {
+  } catch (e) {
+    traceFailure("ssrf: host resolution failed", e, isResolutionFailure);
     return "unresolvable_host";
   }
   for (const brute of adresses) {

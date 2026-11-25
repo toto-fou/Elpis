@@ -48,8 +48,9 @@ function porteAudience(e: string): boolean {
   try {
     const corps: unknown = JSON.parse(charge(e));
     return typeof corps === "object" && corps !== null && Object.hasOwn(corps, "aud");
-  } catch {
-    return false;
+  } catch (e) {
+    if (e instanceof SyntaxError) return false;
+    throw e;
   }
 }
 

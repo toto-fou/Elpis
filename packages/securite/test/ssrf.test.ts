@@ -49,8 +49,9 @@ async function garde(c: Garde, figee: boolean): Promise<{ motif?: string | null;
         : {}),
     });
     return { motif };
-  } catch {
-    return { erreur: "ValueError" };
+  } catch (e) {
+    if (e instanceof RangeError) return { erreur: "ValueError" };
+    throw e;
   }
 }
 

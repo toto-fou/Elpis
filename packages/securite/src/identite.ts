@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
 import {
+  estErreurAnnulation,
   comparePointsDeCode,
   ErreurPython,
   floatPy,
@@ -20,6 +21,7 @@ import { decoderUtf8Py, encoderUtf8Py, estDict, estErreurPython, getPy, ouPy } f
 import { comptesBranches } from "./ports";
 import { lireSousAgent, sousAgentEnDict } from "./sous-agent";
 import type { SousAgentHote } from "./sous-agent";
+import { traceFailure } from "./trace";
 
 export const IDENTITY_HEADER = "x-elpis-identity";
 export const MAX_SKEW_S = 60;
@@ -185,35 +187,44 @@ export function resolveForcedNetworkProfileId(userId: unknown): string | null {
   return identiteDuCompte(userId)?.forced_network_profile_id ?? null;
 }
 
+/** Account lookup that falls back to `undefined` on failure; the trace carries the error name only (a database message may hold user data). */
+async function lookup<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    traceFailure(label, e, false);
+    return undefined;
+  }
+}
+
 /** `_username_for` des routes : identité, base, puis `user_<id>` (journaux, comparaisons de propriété). */
 export async function usernameFor(userId: number): Promise<string> {
-  try {
-    return resolveUsername(userId) || (await comptesBranches()?.getUsernameById(userId)) || `user_${userId}`;
-  } catch {
-    return `user_${userId}`;
-  }
+  const found = await lookup(
+    "identity: username lookup",
+    async () => resolveUsername(userId) || (await comptesBranches()?.getUsernameById(userId)),
+  );
+  return found || `user_${userId}`;
 }
 
 /** `user_id_for` : id de l'identité (non nul), sinon de la base ; 0 si inconnu ou si la base échoue. */
 export async function userIdFor(username: string): Promise<number> {
   const identite = resolveUser(username);
   if (identite !== null && identite.user_id) return identite.user_id;
-  try {
-    return (await comptesBranches()?.getUserIdByUsername(username)) || 0;
-  } catch {
-    return 0;
-  }
+  return (
+    (await lookup("identity: user id lookup", async () =>
+      comptesBranches()?.getUserIdByUsername(username),
+    )) || 0
+  );
 }
 
 /** `user_network_profile_id` : profil de l'identité, sinon de la base ; « isolated » en cas d'échec. */
 export async function userNetworkProfileId(userId: number): Promise<string> {
-  try {
-    return (
-      resolveNetworkProfileId(userId) || (await comptesBranches()?.getNetworkProfileId(userId)) || "isolated"
-    );
-  } catch {
-    return "isolated";
-  }
+  const found = await lookup(
+    "identity: network profile lookup",
+    async () => resolveNetworkProfileId(userId) || (await comptesBranches()?.getNetworkProfileId(userId)),
+  );
+  return found || "isolated";
 }
 
 /** Type de l'enveloppe d'identité : l'absence de type reste acceptée (hôte d'outils distant plus ancien). */
@@ -266,7 +277,8 @@ function corpsVerifie(
     const point = header.indexOf(".");
     brut = b64d(header.slice(0, point));
     mac = b64d(header.slice(point + 1));
-  } catch {
+  } catch (e) {
+    traceFailure("identity: undecodable envelope refused", e, (x) => x instanceof ErreurPython);
     return null;
   }
   const attendu = createHmac("sha256", encoderUtf8Py(key)).update(brut).digest();
@@ -274,7 +286,12 @@ function corpsVerifie(
   let corps: unknown;
   try {
     corps = JSON.parse(decoderUtf8Py(brut));
-  } catch {
+  } catch (e) {
+    traceFailure(
+      "identity: signed payload is not JSON, refused",
+      e,
+      (x) => x instanceof SyntaxError || estErreurPython(x, "ValueError"),
+    );
     return null;
   }
   if (!estDict(corps) || (aud !== null && getPy(corps, "aud") !== aud)) return null;

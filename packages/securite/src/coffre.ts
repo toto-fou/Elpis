@@ -17,6 +17,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { avecVerrouSync } from "@elpis/verrous";
 
 import { identifiantCle } from "./audit";
+import { fsyncDirectory } from "./fsync-directory";
 import { journalDe } from "./ports";
 
 /** Clé système posée par `sudo ./elpis vault setup` (0440 root, groupe du seul compte des services). */
@@ -168,22 +169,6 @@ function relireSousVerrou(chemin: string): LectureCle {
   return lue;
 }
 
-function fsyncDossier(dossier: string): void {
-  let fd: number;
-  try {
-    fd = openSync(dossier, "r");
-  } catch {
-    return;
-  }
-  try {
-    fsyncSync(fd);
-  } catch {
-    /* système sans fsync de dossier */
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /** Création exclusive 0600, écrite et synchronisée ; faux si le fichier existe ; jamais laissé vide. */
 function ecrireExclusif(chemin: string, contenu: string): boolean {
   let fd: number;
@@ -223,7 +208,7 @@ function creerRepli(chemin: string): CleCoffre {
     rmSync(temporaire, { force: true });
   }
   if (publiee) {
-    fsyncDossier(dirname(chemin));
+    fsyncDirectory(dirname(chemin));
     return cleDe(octets, "repli", chemin);
   }
   const posee = lireFichier(chemin, "repli");

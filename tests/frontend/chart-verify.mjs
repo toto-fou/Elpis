@@ -2,7 +2,6 @@
 // Vérifie le rendu réel des graphiques ECharts des outils chart_<type> (30 types),
 // l'avis « ancien format » pour une configuration Chart.js, les outils de carte
 // (Tableau, bascule Courbe, Agrandir), puis le thème sombre — route-mock :
-//   venv/bin/python tests/frontend/chart_fixtures_gen.py   (si le moteur a changé)
 //   PERF_PORT=8912 node tests/frontend/chart-server.mjs &
 //   PERF_PORT=8912 node tests/frontend/chart-verify.mjs
 import fs from 'fs';

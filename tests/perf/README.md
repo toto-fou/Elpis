@@ -1,4 +1,4 @@
-# Harnais de mesure perf frontend/backend
+# Harnais de mesure perf frontend
 
 Mesure reproductible des lags d'animation et ralentissements, sans backend LLM :
 le frontend est servi par `perf-server.mjs` (réplique `@include` + mocks API
@@ -35,14 +35,6 @@ régression > 15 % sur TBT ou re-parses markdown) :
 
 ```bash
 node tests/perf/compare.mjs --base baseline-20260612 --cand fix-render
-```
-
-Backend (app démarrée sur :8001, idéalement `PYTHONASYNCIODEBUG=1` pour les
-slow callbacks asyncio dans les logs) :
-
-```bash
-venv/bin/python tests/perf/backend/measure_endpoints.py --label baseline-20260612
-# endpoints authentifiés : --cookie "session=..."
 ```
 
 ## Profiler et comparer à conditions égales

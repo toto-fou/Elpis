@@ -3,15 +3,15 @@
 The development test kit lives on the `devs/main` branch. `main` and the
 releases ship without it.
 
-| Path                                                        | Runner                                                                                                                  |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `apps/*/test/`, `packages/*/test/`                          | Vitest, project `core` (Node)                                                                                           |
-| `frontend/test/`                                            | Vitest, project `web` (happy-dom), `frontend/vitest.config.mts`                                                         |
-| `browser-service/test/`                                     | `node --test` (TypeScript run by Node's type stripping)                                                                 |
-| `tests/`                                                    | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
-| `tests/goldens/`, `migration-kit/`                          | stream goldens, route inventory and frozen-vector notes read by the tests                                               |
-| `tests/perf/`, `tests/load/`, `tests/frontend/*-verify.mjs` | benchmarks and Playwright harnesses, run by hand                                                                        |
-| `tests/frontend/clips/`                                     | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips))                              |
+| Path                                              | Runner                                                                                                                  |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `apps/*/test/`, `packages/*/test/`, `tools/test/` | Vitest, one Node project per workspace, named after its folder (`core`, `toolhost`, `commun`, …, `tools`)               |
+| `frontend/test/`                                  | Vitest, project `web` (happy-dom), `frontend/vitest.config.mts`                                                         |
+| `browser-service/test/`                           | `node --test` (TypeScript run by Node's type stripping)                                                                 |
+| `tests/`                                          | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
+| `tests/goldens/`, `migration-kit/`                | stream goldens, route inventory and frozen-vector notes read by the tests                                               |
+| `tests/perf/`, `tests/frontend/*-verify.mjs`      | benchmarks and Playwright harnesses, run by hand                                                                        |
+| `tests/frontend/clips/`                           | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips))                              |
 
 `npm run typecheck` and `npm run lint` cover the test files too.
 `tests/frontend/app-fluidity-verify.mjs` measures every gesture of both pages against the real core (latency to the painted answer, long tasks, slow frames, layout shifts, profile of the slowest); its header lists the options.

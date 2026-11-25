@@ -2982,8 +2982,6 @@ cmd_upgrade() {
     git -C "$ROOT" pull --ff-only || die "git pull --ff-only a échoué : rien n'a été modifié."
     . "$ROOT/deploy/node/node.env"
     info "Code : $before → $(git -C "$ROOT" rev-parse --short HEAD)"
-    # Extras AGPL déjà installés : ils restent à jour.
-    "$PY" -c 'import fitz' >/dev/null 2>&1 && req="$ROOT/requirements-agpl-optional.txt"
     info "Dépendances Python…"
     "$PY" -m pip install -q -r "$req" || die "Échec pip : relancez ./elpis upgrade --no-backup une fois corrigé."
     info "Node.js, core et hôte d'outils…"

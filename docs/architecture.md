@@ -3445,8 +3445,6 @@ OCR of scanned pages goes through an OpenAI-compatible vision model whose
 settings (`rag.ocr`) the core sends with each extraction. Details:
 [`rag_app/README.md`](../rag_app/README.md).
 
-> `pdf2docx` and PyMuPDF (AGPL, `./install.sh --with-agpl`) served the
-> old RAG console; no Elpis code imports them anymore.
 
 ---
 
@@ -3906,10 +3904,6 @@ GPL), the list of sources and a written offer (`docs/operations.md`). The
 license of `khroma` (no `license` field in its `package.json`) is declared
 in `THIRD_PARTY_LICENSES/policy.json` (`surcharges`). Elpis was under
 Apache-2.0 before 0.0.1 (see `NOTICE`).
-
-Dependencies under the AGPL license (PyMuPDF, pdf2docx) are **not
-installed by default**: they are only added with `./install.sh --with-agpl`
-(`requirements-agpl-optional.txt`). Without them, RAG uses `pypdfium2`.
 
 Inventory of installed dependencies:
 

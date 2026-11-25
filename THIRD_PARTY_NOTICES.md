@@ -470,19 +470,6 @@ from this project's; check them before use.
 
 ## 3. Copyleft dependencies
 
-### Optional, not installed by default — AGPL-3.0
-
-| Package | License | Used for |
-|---|---|---|
-| PyMuPDF (`fitz`) | AGPL-3.0 (or commercial license from Artifex) | Faster PDF rasterization / text extraction in the RAG OCR pipeline |
-| pdf2docx | MIT, but requires PyMuPDF (AGPL-3.0) | PDF → DOCX conversion in the RAG service |
-
-They are listed in `requirements-agpl-optional.txt` and only installed with
-`./install.sh --with-agpl`. Without them, Elpis falls back to `pypdfium2`
-(rasterization and text extraction) and reports PDF → DOCX conversion as
-unavailable. **If you install them and make Elpis available to users over a
-network, the AGPL obligations of those packages apply to your deployment.**
-
 ### Installed, used unmodified — LGPL
 
 | Package | License |
@@ -504,6 +491,7 @@ obligation to provide them.
 |---|---|---|
 | piper-tts | GPL-3.0-or-later | Text-to-speech service (`deploy/voice/tts/`), a separate process Elpis calls over HTTP |
 | hadolint, upx, radare2 | GPL-3.0 / GPL-2.0-or-later / LGPL-3.0 | Tools inside the sandbox image |
+| PyMuPDF (`fitz`) | AGPL-3.0 (or commercial license from Artifex) | Python library in the sandbox image (`pip`, PDF rendering and text extraction for the model's own scripts); not part of the Elpis application. **If you make the sandbox available to users over a network, the AGPL obligations of this package apply to your deployment.** |
 
 These components are installed by opt-in scripts, run as separate
 programs, and are never committed to this repository. **Offline bundles

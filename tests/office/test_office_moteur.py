@@ -16,9 +16,16 @@ from docx.shared import Pt, RGBColor
 from pptx import Presentation
 
 from elpis_office import executer, graphiques as G, paquet
-from elpis_office._chart import run_chart
-from elpis_office._chart.normalise import Notes
+from elpis_office._chart import _refus
+from elpis_office._chart.normalise import Notes, fold
 from elpis_office.commun import Ecrit, Env, OfficeError, chemin_sortie
+
+_OPTIONS = json.loads((Path(__file__).with_name("chart_options.json")).read_text(encoding="utf-8"))
+
+
+def run_chart(args):
+    """Option ECharts figée pour un appel chart_<type> connu."""
+    return {"ok": True}, _OPTIONS[json.dumps(args, sort_keys=True)], None
 
 
 # ── Espace local et graphiques stockés ──────────────────────────────────────
@@ -1355,3 +1362,23 @@ def test_indice_echappe_et_chemins_restent_litteraux(sb):
     assert e["ok"], e
     relu = next(x for x in sb.run("docx_read", path="lit.docx")["content"] if x.get("p") == par["p"])
     assert relu["text"] == par["text"] and relu["md"] == par["md"]
+
+
+# ── Helpers shared with the chart engine (kept in _chart) ───────────────────
+def test_fold_normalises_names():
+    assert fold("polarArea") == "polar_area"
+    assert fold("Nuage de points") == "nuage_de_points"
+    assert fold("  Org-Chart  ") == "org_chart"
+    assert fold(None) == ""
+
+
+def test_refus_repeated_call_is_isolated_per_session():
+    call = {"tool": "x", "a": 1}
+    first = _refus("u:c1", call, {"ok": False, "message": "m"})
+    assert "repeated" not in first
+    second = _refus("u:c1", call, {"ok": False, "message": "m"})
+    assert second["error"] == "repeated_call" and second["repeated"] == 2
+    assert "do not send it again unchanged" in second["message"] and second["next_action"]
+    other = _refus("u:c2", call, {"ok": False, "message": "m"})
+    assert "repeated" not in other
+    assert _refus(None, call, {"ok": False}) == {"ok": False}

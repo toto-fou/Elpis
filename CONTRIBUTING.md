@@ -74,7 +74,7 @@ the commands above on Node 24.
   changed public entry point or the label `mechanical` or `cross-component`;
   `tools/scope.mts` checks it. See [AGENTS.md](AGENTS.md).
 - No new dependency under a strong copyleft license (GPL/AGPL) in the
-  core: it must stay optional (see `requirements-agpl-optional.txt`).
+  core.
   Every shipped dependency is listed in `THIRD_PARTY_NOTICES.md`.
 <!-- REUSE-IgnoreStart -->
 - New source files: `SPDX-License-Identifier: MIT` header.

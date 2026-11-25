@@ -78,7 +78,7 @@ Multi-process application:
 | Process | Port | Role |
 |---|---|---|
 | **main** | 8001 | Chat, sandbox, editor, routines, Studio, static files. TypeScript core (`apps/core/dist/main.mjs`), one process, unprivileged account |
-| **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` in separated mode (same account as main in single-account mode), never root; see `docs/operations.md`, "Service accounts" |
+| **admin** | 8002 | Only `/api/admin/*` and the console. Same core, one process, under its own account `elpis-admin` in separated mode (same account as main in single-account mode), never root; see `docs/operations/service-accounts.md` |
 | **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`office/`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
@@ -1848,8 +1848,7 @@ See [the diagram](#subagents-task-tool) for the flow. Design points:
   `mcp_server_ids` for that. Limit: only `git_submit` (a local tool) is removed from
   every subagent; a third-party MCP server attached to a custom agent that publishes (GitHub
   `create_pull_request`, `push_files`) is stopped by nothing more than the
-  agent's scope (see `docs/configuration.md`, "Publishing by
-  subagents").
+  agent's scope (see `docs/configuration/subagents.md`).
 - **Custom agents**: validated by `validate_custom_agents` (single source,
   imported by `PUT /api/settings`). Max 30; name `^[a-z0-9][a-z0-9_-]{0,30}[a-z0-9]$`
   excluding reserved names; description ≤ 200 chars; prompt ≤ 16,000 chars; ≤ 12
@@ -2656,7 +2655,7 @@ The offline package (`make_release.sh`) carries `LICENSE`, `NOTICE`,
 `THIRD_PARTY_NOTICES.md`, `LICENSES/` and `THIRD_PARTY_LICENSES/` at its root, `wheels/LICENCES-PYTHON.txt`
 (licenses of the Python wheels), a CycloneDX SBOM in `sbom/` and, for the sandbox
 image (hadolint, upx, radare2: GPL or LGPL) and the voice bundle (piper-tts:
-GPL), the list of sources and a written offer (`docs/operations.md`). The
+GPL), the list of sources and a written offer (`docs/operations/offline-install.md`). The
 license of `khroma` (no `license` field in its `package.json`) is declared
 in `THIRD_PARTY_LICENSES/policy.json` (`surcharges`). Elpis was under
 Apache-2.0 before 0.0.1 (see `NOTICE`).

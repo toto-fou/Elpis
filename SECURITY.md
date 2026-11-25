@@ -155,8 +155,7 @@ local listening by default,
 HTTPS (Caddy) as soon as the instance is open to the network.
 
 **Service accounts**: under systemd, each service runs under its own system account
-(`elpis-main`, `elpis-admin`, `elpis-toolhost`; `docs/operations.md`, "Service
-accounts"). Only the tool host unit gets the `docker` group, which makes that account in
+(`elpis-main`, `elpis-admin`, `elpis-toolhost`; `docs/operations/service-accounts.md`). Only the tool host unit gets the `docker` group, which makes that account in
 effect **close to root** on the host: dedicate a machine or VM to Elpis. The other services
 never reach Docker, and each file is reserved to the accounts that use it: the vault key,
 the session secret and the remote backup credentials to main and the console (`elpis-cle`),
@@ -175,7 +174,7 @@ kept for `vault rekey --from` until its secrets are re-encrypted (`./elpis docto
 values of `config.json` no longer choose these keys: when the units point the core at the key files,
 `config.json` is ignored, and the console refuses to set them. The commands root runs under the console's
 account are a transient unit (`systemd-run`) that gets the console's keys the same way; copies of
-the keys are kept off the machine (`docs/operations.md`, "Platform keys"). The operator's commands
+the keys are kept off the machine (`docs/operations/platform-keys.md`). The operator's commands
 never run the application's code on the services' configuration (without their keys, the core would
 create new ones next to the database): those that need it ask for `sudo`. The RAG extractor, which
 converts untrusted documents, runs as `elpis-rag` and only reads the RAG store and its token. When other accounts cannot
@@ -189,7 +188,7 @@ service accounts too.
 
 **systemd units** (`deploy/systemd/`): every service runs without privileges, with the
 system read-only except its own folders, a private `/tmp` and `/dev`, and memory and task
-limits; `systemd-analyze security` rates each unit "OK" (details in `docs/operations.md`).
+limits; `systemd-analyze security` rates each unit "OK" (details in `docs/operations/systemd.md`).
 
 **Sandbox containers** (`packages/bac/src/conteneur.ts`, `durcissement.ts`,
 `sandbox-agent/demarrage.sh`): commands, the agent, the browser service and the

@@ -44,8 +44,8 @@ says so once at start).
 
 When the sandbox cannot serve (Docker missing or stopped, image missing, browser not installed),
 the `pw_*` tools answer `browser_sandbox_unavailable` and send the user to their administrator;
-the cause is in the tool host's log and `./elpis doctor` reports it. See `docs/browser-tool.md`, "Browser in the sandbox", and
-`docs/operations.md`, "Browser in the sandbox".
+the cause is in the tool host's log and `./elpis doctor` reports it. See `docs/browser-tool.md` and
+`docs/operations/browser-sandbox.md`.
 
 ⚠ **Upgrade**: an automation that navigated to the host's address or a local container from the
 browser is refused; `localhost` now means the account's sandbox.

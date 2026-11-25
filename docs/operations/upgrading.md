@@ -93,7 +93,7 @@ Two settings change meaning when moving to 0.1.0:
   non-administrator accounts can no longer connect a cloud provider, and their
   personal cloud connectors stop serving. To keep them, check the wanted types
   in Admin console › Users & access › Default permissions › Allowed providers (details:
-  docs/configuration.md, "Cloud providers for accounts"). Shared connectors and
+  docs/configuration/llm-engine.md). Shared connectors and
   administrators' connectors do not change.
 - **Rollbacks to Python**: `ELPIS_TOOLHOST=python`, `ELPIS_APPMCP=python` and
   `ELPIS_CLI=python` no longer have any effect; `./elpis doctor` reports those

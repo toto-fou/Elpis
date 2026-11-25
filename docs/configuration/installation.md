@@ -23,7 +23,7 @@ decision from `config.json`; the configuration wizard then runs under the
 console's account (`./elpis configure`). Questions asked by `./elpis configure` during
 an interactive installation, and their answers, go to the terminal only, not to the log.
 Everything the installer shows goes through the same filter as `./elpis` (see
-docs/operations.md, « Service accounts ») before the screen and the log.
+docs/operations/service-accounts.md) before the screen and the log.
 `./install.sh --dry-run` prints the plan and does nothing.
 
 **Permissions.** From a normal account: `sudo -v` at launch (a single

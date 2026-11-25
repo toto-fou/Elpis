@@ -1,7 +1,6 @@
 # Browser in the sandbox
 
-The browser runs only inside each account's sandbox (see `docs/configuration.md`, "Controlled
-browser"); there is no browser service on the host. It needs:
+The browser runs only inside each account's sandbox (see `docs/configuration/browser.md`); there is no browser service on the host. It needs:
 
 1. Docker and the image `elpis/sandbox:1.8.0`: `./install.sh --sandbox build` (or
    `deploy/docker/sandbox/build_offline.sh`, which builds 1.7.0 then the browser layer of

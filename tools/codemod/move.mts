@@ -355,6 +355,8 @@ function leftoverScan(
           const clean = token!.replace(/[?#].*$/, "").replace(/\/+$/, "");
           const here = posix.normalize(posix.join(newDir, clean));
           if (here.startsWith("..") || existsAnyForm(root, here)) continue;
+          // A JSON key such as an `exports` subpath is a name, not a file.
+          if (line.includes(`"${token}"`) && new RegExp(`"${escapeRe(token!)}"\\s*:`).test(line)) continue;
           const there = posix.normalize(posix.join(oldDir, clean));
           if (
             intoOld(here) ||

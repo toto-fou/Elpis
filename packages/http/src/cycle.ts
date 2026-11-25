@@ -11,6 +11,11 @@ interface Demarrage<M extends string> {
   arrierePlan: boolean;
 }
 
+/** `modes` exists only when the lifecycle is typed with modes, so a mode-less host cannot pass one that is silently ignored. */
+type StartOptions<M extends string> = { arrierePlan?: boolean } & ([M] extends [never]
+  ? object
+  : { modes?: readonly M[] });
+
 export class CycleDeVie<M extends string = never> {
   private readonly demarrages: Demarrage<M>[] = [];
   private readonly arrets: { nom: string; executer: Action }[] = [];
@@ -33,12 +38,13 @@ export class CycleDeVie<M extends string = never> {
     return this.controleurArret.signal.aborted;
   }
 
-  auDemarrage(
-    nom: string,
-    executer: Action,
-    options: { modes?: readonly M[]; arrierePlan?: boolean } = {},
-  ): void {
-    this.demarrages.push({ nom, executer, modes: options.modes, arrierePlan: options.arrierePlan ?? false });
+  auDemarrage(nom: string, executer: Action, options: StartOptions<M> = {}): void {
+    this.demarrages.push({
+      nom,
+      executer,
+      modes: (options as { modes?: readonly M[] }).modes,
+      arrierePlan: options.arrierePlan ?? false,
+    });
   }
 
   alArret(nom: string, executer: Action): void {

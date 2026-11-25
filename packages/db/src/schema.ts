@@ -3,7 +3,7 @@
 import type { Base, Executeur } from "./base";
 import type { Dialecte } from "./dialecte";
 import { ErreurBase } from "./erreurs";
-import { FTS_SQLITE, TABLES } from "./schema.gen";
+import { FTS_SQLITE, TABLES } from "./schema/index";
 
 export class ErreurSchema extends ErreurBase {
   override name = "ErreurSchema";

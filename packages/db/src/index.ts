@@ -36,7 +36,7 @@ export {
   tableParNom,
 } from "./schema";
 export type { Col, Fk, Index, RapportFts, RapportSchema, Table, TypeCol } from "./schema";
-export { BASELINE_COVERS, MIGRATIONS_PYTHON, TABLES } from "./schema.gen";
+export { BASELINE_COVERS, MIGRATIONS_PYTHON, TABLES } from "./schema/index";
 export {
   avecEffacementSur,
   compacterApresMigrations,

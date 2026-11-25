@@ -10,7 +10,7 @@ import { ErreurBase } from "./erreurs";
 import { MigrationDifferee, MIGRATIONS_TS } from "./migration";
 import type { ContexteMigration, Migration, NotesMigration, PortsMigration } from "./migration";
 import { createAll, hasTable, isFresh, schemaIncomplet } from "./schema";
-import { BASELINE_COVERS, MIGRATIONS_PYTHON } from "./schema.gen";
+import { BASELINE_COVERS, MIGRATIONS_PYTHON } from "./schema/index";
 
 export class ErreurBaseNonAJour extends ErreurBase {
   override name = "ErreurBaseNonAJour";

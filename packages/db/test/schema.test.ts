@@ -12,7 +12,7 @@ import {
   tableParNom,
 } from "../src/schema";
 import { TABLES_REMOTE_CODE } from "../src/retrait-remote-code";
-import { TABLES } from "../src/schema.gen";
+import { TABLES } from "../src/schema/index";
 import { ouvrirBaseDeTest } from "../src/test";
 
 interface DdlDialecte {

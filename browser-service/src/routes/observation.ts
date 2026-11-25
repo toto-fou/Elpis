@@ -14,7 +14,7 @@ import { SCREENSHOT_DIR } from "../reglages.ts";
 import { intercepteurs } from "../requete.ts";
 import { echapperDsl } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
-import { bestEffort, tolerated } from "../best-effort.ts";
+import { bestEffort, tolerated, transient } from "../best-effort.ts";
 
 /** Corps de /expect : assertion, valeur attendue (ou attr / attr_value pour attr-equals) et cible (ref ou by_*). */
 interface CorpsExpect extends Pick<
@@ -163,10 +163,10 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return res.status(400).json({ error: `Invalid regex: ${(e as Error).message}` });
               }
             } else if (assertion === "title-equals") {
-              actual = await page.title().catch(tolerated("observation.title", ""));
+              actual = await page.title().catch(transient("observation.title", ""));
               pass = actual === value;
             } else if (assertion === "title-contains") {
-              actual = await page.title().catch(tolerated("observation.title", ""));
+              actual = await page.title().catch(transient("observation.title", ""));
               pass = actual.includes(value);
             }
             if (pass) break;
@@ -200,49 +200,49 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
               case "visible": {
                 actual = await loc
                   .isVisible({ timeout: POLL })
-                  .catch(tolerated("observation.isVisible", false));
+                  .catch(transient("observation.isVisible", false));
                 return actual === true;
               }
               case "hidden": {
-                const c = await loc.count().catch(tolerated("observation.count", 0));
+                const c = await loc.count().catch(transient("observation.count", 0));
                 if (c === 0) {
                   actual = "not-present";
                   return true;
                 }
                 actual = await loc
                   .isVisible({ timeout: POLL })
-                  .catch(tolerated("observation.isVisible", false));
+                  .catch(transient("observation.isVisible", false));
                 return actual === false;
               }
               case "enabled": {
                 actual = await loc
                   .isEnabled({ timeout: POLL })
-                  .catch(tolerated("observation.isEnabled", false));
+                  .catch(transient("observation.isEnabled", false));
                 return actual === true;
               }
               case "disabled": {
                 actual = await loc
                   .isDisabled({ timeout: POLL })
-                  .catch(tolerated("observation.isDisabled", false));
+                  .catch(transient("observation.isDisabled", false));
                 return actual === true;
               }
               case "checked": {
                 actual = await loc
                   .isChecked({ timeout: POLL })
-                  .catch(tolerated("observation.isChecked", false));
+                  .catch(transient("observation.isChecked", false));
                 return actual === true;
               }
               case "unchecked": {
                 actual = await loc
                   .isChecked({ timeout: POLL })
-                  .catch(tolerated("observation.isChecked", false));
+                  .catch(transient("observation.isChecked", false));
                 return actual === false;
               }
               case "text-equals": {
                 actual = (
                   (await loc
                     .textContent({ timeout: POLL })
-                    .catch(tolerated("observation.textContent", ""))) || ""
+                    .catch(transient("observation.textContent", ""))) || ""
                 )
                   .replace(/\s+/g, " ")
                   .trim();
@@ -252,7 +252,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 actual = (
                   (await loc
                     .textContent({ timeout: POLL })
-                    .catch(tolerated("observation.textContent", ""))) || ""
+                    .catch(transient("observation.textContent", ""))) || ""
                 )
                   .replace(/\s+/g, " ")
                   .trim();
@@ -270,11 +270,11 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return actual === value;
               }
               case "count-eq": {
-                actual = await loc.count().catch(tolerated("observation.count", 0));
+                actual = await loc.count().catch(transient("observation.count", 0));
                 return actual === parseInt(value, 10);
               }
               case "count-gte": {
-                actual = await loc.count().catch(tolerated("observation.count", 0));
+                actual = await loc.count().catch(transient("observation.count", 0));
                 return actual >= parseInt(value, 10);
               }
               case "attr-equals": {
@@ -293,7 +293,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 if (!attrName) return false;
                 const got = await loc
                   .getAttribute(attrName, { timeout: POLL })
-                  .catch(tolerated("observation.getAttribute", null));
+                  .catch(transient("observation.getAttribute", null));
                 // Attribut value d'un champ mot de passe (recopié par React) : masqué, et masqué aussi si le contrôle échoue.
                 if (String(attrName).toLowerCase() === "value" && got !== null) {
                   champSecret = await loc

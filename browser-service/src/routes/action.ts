@@ -251,11 +251,11 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
           return res.status(outcome.httpStatus).json(outcome.body);
         }
         if (type === "back") {
-          await page.goBack({ waitUntil: "domcontentloaded" }).catch(tolerated("action.goBack"));
+          await page.goBack({ waitUntil: "domcontentloaded" });
           return res.json({ status: "success", url: page.url() });
         }
         if (type === "forward") {
-          await page.goForward({ waitUntil: "domcontentloaded" }).catch(tolerated("action.goForward"));
+          await page.goForward({ waitUntil: "domcontentloaded" });
           return res.json({ status: "success", url: page.url() });
         }
         if (type === "reload") {
@@ -586,7 +586,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             } else if (type === "fill") {
               await officialLocator.fill(text || value || "", { timeout: _t, force });
             } else if (type === "type") {
-              await officialLocator.click({ timeout: _t }).catch(tolerated("action.click"));
+              await officialLocator.click({ timeout: _t });
               await officialLocator.fill(""); // clear first
               await officialLocator.type(text || value || "", { delay: delay || 30, timeout: _t });
             } else if (type === "clear") {
@@ -871,7 +871,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             isCE = info.isCE;
 
             if (isCE) {
-              await loc.click({ timeout: 3000 }).catch(tolerated("action.click"));
+              await loc.click({ timeout: 3000 });
               await loc.evaluate((el, val: string) => {
                 el.focus();
                 el.innerHTML = "";
@@ -883,7 +883,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             } else {
               // Tentative fill Playwright
               await scrollIntoViewIfNeeded(loc);
-              await loc.fill("", { timeout: 3000 }).catch(tolerated("action.fill"));
+              await loc.fill("", { timeout: 3000 });
               await loc.fill(text!, { timeout: _lt, force: true });
               await loc
                 .evaluate((el) => {
@@ -905,7 +905,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
           // Tentative 2 : Sélectionner tout + type
           try {
-            await loc.click({ clickCount: 3, timeout: 3000 }).catch(tolerated("action.click"));
+            await loc.click({ clickCount: 3, timeout: 3000 });
             await page.keyboard.press("Control+a");
             await page.keyboard.press("Backspace");
             await loc.type(text!, { delay: delay || 30 });
@@ -954,7 +954,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
         // TYPE (frappe humaine)
         if (type === "type") {
           const { locator } = await resoudreRepli(page, selector!, { params: cibleParams });
-          await locator.click({ timeout: 3000 }).catch(tolerated("action.click"));
+          await locator.click({ timeout: 3000 });
           if (human) {
             for (const char of text!) {
               await page.keyboard.type(char);

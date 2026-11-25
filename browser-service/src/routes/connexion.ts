@@ -96,7 +96,7 @@ interface BilanRemplacement {
 }
 
 /** État réseau d'une connexion, partagé par la garde réseau et la surveillance de l'issue. */
-interface EtatGarde {
+export interface EtatGarde {
   navigue: boolean;
   enVol: number;
   repondu: number;
@@ -453,7 +453,12 @@ async function issueConnexion(page: Page, p: PrepLogin, suivi: SuiviIssue): Prom
 }
 
 // Garde réseau de /login : aucun script de service worker enregistré ; pendant la saisie, toute requête vers une autre origine est coupée ; ensuite, une requête qui porte le mot de passe (adresse, corps, en-têtes) ne part qu'en POST vers son origine, sans suivre un 307/308 ailleurs.
-function gardeReseau(formes: string[], origineSecret: string | null, etat: EtatGarde) {
+export function gardeReseau(
+  formes: string[],
+  origineSecret: string | null,
+  etat: EtatGarde,
+  refus: (url: string) => Promise<string | null> = refusUrl,
+) {
   return async (route: Route) => {
     const rq = route.request();
     if (rq.headers()["service-worker"] === "script")
@@ -472,7 +477,7 @@ function gardeReseau(formes: string[], origineSecret: string | null, etat: EtatG
     if (
       rq.method() !== "POST" ||
       origineDe(rq.url()) !== origineSecret ||
-      (await refusUrl(rq.url()).catch(tolerated("connexion.refusUrl", "refus")))
+      (await refus(rq.url()).catch(tolerated("connexion.refusUrl", "refus")))
     )
       return bloquer("blockedbyclient");
     etat.enVol++;

@@ -8,13 +8,13 @@ import { recordEvent } from "../enregistrement.ts";
 import { DIALOG_DEFAULT_WHEN_UNARMED, makeDialogState } from "../evenements.ts";
 import { INDICE_PLAFOND, PLAFOND_SORTIE, locatorFromParams, smartResolveLocator } from "../localisateur.ts";
 import { COOKIES_DIR, TRACE_DIR } from "../reglages.ts";
-import { detailsErreur, erreurCodee, intercepteurs } from "../requete.ts";
+import { detailsErreur, erreurCodee, intercepteurs, repondreErreur } from "../requete.ts";
 import type { ErreurCodee } from "../requete.ts";
 import { bornerValeur, describeLocator } from "../result_util.ts";
 import type { ParamsCible } from "../result_util.ts";
 import { occupationGroupe, ownerFromRequest, placesEnfants, stateFileName } from "../session_util.ts";
 import { MAX_SESSIONS_PER_GROUP, SESSION_TTL_MS, closeSession } from "../sessions.ts";
-import { handleExpected, tolerated } from "../best-effort.ts";
+import { bestEffort, isExpectedBrowserError, tolerated, transient } from "../best-effort.ts";
 
 // ======================== EVALUATE JS ========================
 // Résultat d'un script tenu sous `max` caractères : chaîne coupée, liste ou objet réduit à ses premiers éléments, avec ce qui manque et un conseil.
@@ -182,31 +182,39 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
 
   // ======================== STOP ========================
   app.post("/stop", getSession, async (req: Request, res: Response) => {
-    // Capture les objets vidéo AVANT close (le chemin n'est résolu qu'après).
-    const vids: Video[] = [];
     try {
-      for (const pg of req.session!.tabs || [req.session!.page]) {
-        const v = pg.video && pg.video();
+      const s = req.session!;
+      // Capture les objets vidéo AVANT close (le chemin n'est résolu qu'après) ; une vidéo absente n'empêche pas l'arrêt.
+      const vids: Video[] = [];
+      for (const pg of s.tabs || [s.page]) {
+        const v = bestEffort("divers.video", () => pg.video && pg.video());
         if (v) vids.push(v);
       }
-    } catch (e) {
-      handleExpected("divers.video", e);
-    }
-    if (req.session!.traceActive)
-      await req.session!.context.tracing.stop().catch(tolerated("divers.tracingStop"));
-    // Même fermeture que le reaper (captures nettoyées, session retirée) ; le
-    // verrou de la session est déjà tenu par cette requête.
-    await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
-    const video_urls: string[] = [];
-    for (const v of vids) {
-      try {
-        const p = await v.path();
-        if (p) video_urls.push(`/videos/${path.basename(p)}`);
-      } catch (e) {
-        handleExpected("divers.videoPath", e);
+      // A trace that cannot be written is reported once the session is closed: the close always runs.
+      let traceError: unknown = null;
+      if (s.traceActive) {
+        try {
+          await s.context.tracing.stop();
+        } catch (e) {
+          traceError = e;
+        }
       }
+      // Même fermeture que le reaper (captures nettoyées, session retirée) ; le
+      // verrou de la session est déjà tenu par cette requête.
+      await closeSession(ctx, req.sessionId!, "stop", { lockHeld: true });
+      const video_urls: string[] = [];
+      for (const v of vids) {
+        const p = await bestEffort("divers.videoPath", () => v.path());
+        if (p) video_urls.push(`/videos/${path.basename(p)}`);
+      }
+      if (traceError !== null && !isExpectedBrowserError(traceError))
+        throw traceError instanceof Error
+          ? traceError
+          : new Error("The trace could not be written.", { cause: traceError });
+      res.json({ status: "closed", ...(video_urls.length ? { video_urls } : {}) });
+    } catch (e) {
+      repondreErreur(res, e);
     }
-    res.json({ status: "closed", ...(video_urls.length ? { video_urls } : {}) });
   });
 
   // ======================== TRACE EXPORT (Phase 5) ========================
@@ -332,7 +340,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         let via = loc ? "official" : null;
         if (!loc && selector) {
           const r = await smartResolveLocator(page, selector).catch(
-            tolerated("divers.smartResolveLocator", null),
+            transient("divers.smartResolveLocator", null),
           );
           if (r && r.locator) {
             loc = r.locator;
@@ -350,13 +358,13 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
         let polled: Sonde | null = null;
         let attrReel: string | null = null;
         const probe = async (): Promise<Sonde> => {
-          const count = await loc.count().catch(tolerated("divers.count", 0));
+          const count = await loc.count().catch(transient("divers.count", 0));
           if (!count) {
             attrReel = null;
             return { count: 0, text: null, attr: null, visible: false };
           }
           const text = (
-            (await first.textContent({ timeout: 800 }).catch(tolerated("divers.textContent", null))) || ""
+            (await first.textContent({ timeout: 800 }).catch(transient("divers.textContent", null))) || ""
           )
             .replace(/\s+/g, " ")
             .trim()
@@ -364,7 +372,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
           let attr = attribute
             ? await first
                 .getAttribute(attribute, { timeout: 800 })
-                .catch(tolerated("divers.getAttribute", null))
+                .catch(transient("divers.getAttribute", null))
             : null;
           attrReel = attr;
           // Attribut value d'un champ mot de passe : jamais rendu (masqué aussi si le contrôle échoue).
@@ -376,7 +384,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
               .catch(tolerated("divers.evaluate", true)))
           )
             attr = "[password value hidden]";
-          const visible = await first.isVisible().catch(tolerated("divers.isVisible", false));
+          const visible = await first.isVisible().catch(transient("divers.isVisible", false));
           return { count, text, attr, visible };
         };
         const done = (status: string, extra: object = {}) =>
@@ -445,7 +453,7 @@ export function registerMiscRoutes(app: Application, ctx: ServiceContext) {
                 .getByText(expected_text)
                 .first()
                 .isVisible()
-                .catch(tolerated("divers.isVisible", false));
+                .catch(transient("divers.isVisible", false));
             if (cur.visible) return done("matched", { text: cur.text });
           }
           if (condition === "text_changes" && cur.count && initial.text !== null && cur.text !== initial.text)

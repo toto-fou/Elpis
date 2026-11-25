@@ -96,7 +96,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
         const index = req.session!.tabs.length - 1;
         if (basculer) {
           req.session!.page = newPage;
-          await newPage.bringToFront().catch(tolerated("onglets.bringToFront"));
+          await newPage.bringToFront();
         }
         const etat = etatOnglets(req.session!.tabs, req.session!.page);
         res.json({
@@ -168,7 +168,7 @@ export function registerTabRoutes(app: Application, ctx: ServiceContext) {
         cible.__elpisFermeParService = true;
         await cible.close();
         retirerOnglet(s, cible);
-        await s.page.bringToFront().catch(tolerated("onglets.bringToFront"));
+        await s.page.bringToFront();
         res.json({ status: "closed", remaining_tabs: s.tabs.length, ...etatOnglets(s.tabs, s.page) });
       } catch (e) {
         res.status(500).json({ error: (e as Error).message });

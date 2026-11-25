@@ -38,7 +38,7 @@ import {
   deepGet,
   ecrireTout,
   envVrai,
-  isExpectedReadError,
+  isAbsence,
   withFallback,
   estDict,
   estErreurSysteme,
@@ -291,12 +291,13 @@ export function lireJetonLocal(fichier: string): string {
     "[config] read local token file",
     () => (statSync(fichier).isFile() ? stripPy(premiereLignePy(lireTextePy(fichier))) : ""),
     "",
+    isAbsence,
   );
 }
 
 /** Dossier non vide ? (un dossier vide ou absent n'a rien à préserver) */
 function dossierNonVide(chemin: string): boolean {
-  return withFallback("[config] list data folder", () => readdirSync(chemin).length > 0, false);
+  return withFallback("[config] list data folder", () => readdirSync(chemin).length > 0, false, isAbsence);
 }
 
 /** Défaut d'un dossier de données : celui du Python, sauf instance déplacée (base, lien non suivi, hors `<racine>/user_db`) où il suit le dossier de la base ; un ancien dossier garni sans voisin est gardé. */
@@ -311,15 +312,11 @@ function defautDonnees(dbBrut: string, racine: string, nom: string, defautPython
 
 /** Comme Python : un dossier impossible à créer n'empêche pas le démarrage. */
 function creerDossierTolerant(chemin: string): void {
-  bestEffort(
-    "[config] create data folder",
-    () => mkdirSync(chemin, { recursive: true }),
-    isExpectedReadError,
-  );
+  bestEffort("[config] create data folder", () => mkdirSync(chemin, { recursive: true }));
 }
 
 function chargerPrompt(chemin: string): string {
-  return withFallback("[config] read prompt file", () => lireTextePy(chemin), "");
+  return withFallback("[config] read prompt file", () => lireTextePy(chemin), "", isAbsence);
 }
 
 function avertirSecretFaible(secret: string, source: string): void {

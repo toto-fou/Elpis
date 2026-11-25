@@ -18,6 +18,7 @@ import {
   copieProfondePy,
   ErreurPython,
   isErrno,
+  warnThrottled,
   intPy,
   maxPy,
   minPy,
@@ -37,6 +38,7 @@ import {
   estErreurSysteme,
   gelerProfond,
   getPy,
+  isAbsence,
   isExpectedReadError,
   lireTextePy,
   ouPy,
@@ -87,8 +89,9 @@ export function configView(): Readonly<Dict> {
   try {
     const st = statSync(config.CONFIG_JSON_PATH, { bigint: true });
     cle = `${st.mtimeNs}:${st.size}:${st.ino}`;
-  } catch {
+  } catch (e) {
     invalidateConfigCache();
+    if (!isAbsence(e)) warnThrottled("[config] config.json stat", e);
     return VIDE;
   }
   const maintenant = performance.now();
@@ -141,7 +144,8 @@ export function sessionCookieAttrs(): AttributsCookie {
   try {
     const securite = ouPy(getPy(configView(), "security"), {});
     session = ouPy(getPy(securite, "session"), {});
-  } catch {
+  } catch (e) {
+    warnThrottled("[config] session cookie settings", e);
     session = {};
   }
   const nom = strPy(ouPy(getPy(session, "cookie_name"), "mcpwebui_session"));

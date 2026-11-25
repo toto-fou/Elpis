@@ -7,6 +7,7 @@ import {
   ErreurLecturePy,
   ErreurPython,
   estDict,
+  isErrno,
   existePy,
   floatPy,
   getPy,
@@ -56,7 +57,12 @@ export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
 /** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files, Python-style conversion errors. */
 export function isExpectedReadError(e: unknown): boolean {
   if (e instanceof ErreurPython || e instanceof ErreurLecturePy || e instanceof SyntaxError) return true;
-  return e instanceof Error && "code" in e && typeof e.code === "string";
+  return estErreurSysteme(e);
+}
+
+/** A missing file or folder: the normal "nothing there yet", traced at debug only. */
+export function isAbsence(e: unknown): boolean {
+  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
 }
 
 /** `fn()`, or `fallback` when it throws: an expected failure is traced at debug, an unexpected one is warned. */
@@ -173,6 +179,7 @@ export function readJsonFile(chemin: string): Dict {
       return estDict(donnees) ? donnees : {};
     },
     {},
+    isAbsence,
   );
 }
 

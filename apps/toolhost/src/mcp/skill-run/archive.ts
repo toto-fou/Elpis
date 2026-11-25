@@ -5,21 +5,23 @@ import { lstat, open, readdir, readlink, stat } from "node:fs/promises";
 
 import {
   arrondiEntierPy,
-  TAR_BLOCK_SIZE,
-  tarPadding,
   comparePointsDeCode,
+  finishTarArchive,
   messageErreurPy,
   paxRecord,
   reprFlottant,
   signTarHeader,
   stMtimePy,
-  finishTarArchive,
+  TAR_BLOCK_SIZE,
+  tarPadding,
 } from "@elpis/commun";
 import { pyJoin, rglob } from "@elpis/skills";
 
 const BLOC = TAR_BLOCK_SIZE;
 /** Plus grand entier d'un champ numérique ustar de 8 octets (`8**7 - 1`) ; au-delà, 0 et un enregistrement pax. */
 const MAX8 = 0o7777777n;
+/** Largest value of a 12-byte numeric field (`8**11 - 1`). */
+const MAX12 = 0o77777777777;
 /** Erreurs que `Path.is_file()` de Python 3.13 rend en « faux » ; les autres lèvent. */
 const IGNOREES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 
@@ -44,9 +46,11 @@ export async function tailleDossier(dossier: string): Promise<number> {
   return total;
 }
 
-function octal(b: Buffer, position: number, largeur: number, valeur: number | bigint): void {
+/** Octal header field; a value that does not fit throws instead of being silently truncated. */
+export function octal(b: Buffer, position: number, largeur: number, valeur: number | bigint): void {
   const texte = valeur.toString(8);
-  b.write(texte.padStart(largeur - 1, "0").slice(-(largeur - 1)) + "\0", position, largeur, "latin1");
+  if (texte.length > largeur - 1) throw new RangeError(`value ${valeur} too large for a tar header field`);
+  b.write(texte.padStart(largeur - 1, "0") + "\0", position, largeur, "latin1");
 }
 
 interface Entete {
@@ -70,7 +74,9 @@ function entete(e: Entete): Buffer {
   octal(b, 108, 8, e.uid <= MAX8 ? e.uid : 0n);
   octal(b, 116, 8, e.gid <= MAX8 ? e.gid : 0n);
   octal(b, 124, 12, e.taille);
-  octal(b, 136, 12, Math.max(0, arrondiEntierPy(e.mtime)));
+  // beyond the 12-digit field the mtime lives in the pax record only (header 0, like tarfile)
+  const mtime = Math.max(0, arrondiEntierPy(e.mtime));
+  octal(b, 136, 12, mtime <= MAX12 ? mtime : 0);
   b.fill(0x20, 148, 156);
   b.write(e.type, 156, 1, "latin1");
   e.lien.copy(b, 157, 0, Math.min(e.lien.length, 100));

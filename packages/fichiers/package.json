@@ -1,6 +1,6 @@
 {
   "name": "@elpis/fichiers",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -10,11 +10,11 @@
     "./test": "./test/aides.ts"
   },
   "dependencies": {
-    "@elpis/bac": "0.2.0",
-    "@elpis/commun": "0.2.0",
-    "@elpis/config": "0.2.0",
-    "@elpis/securite": "0.2.0",
-    "@elpis/verrous": "0.2.0",
+    "@elpis/bac": "*",
+    "@elpis/commun": "*",
+    "@elpis/config": "*",
+    "@elpis/securite": "*",
+    "@elpis/verrous": "*",
     "undici": "8.12.4"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@elpis/bureau",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,11 +9,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@elpis/commun": "0.2.0",
-    "@elpis/config": "0.2.0",
-    "@elpis/db": "0.2.0",
-    "@elpis/http": "0.2.0",
-    "@elpis/securite": "0.2.0",
+    "@elpis/commun": "*",
+    "@elpis/config": "*",
+    "@elpis/db": "*",
+    "@elpis/http": "*",
+    "@elpis/securite": "*",
     "undici": "8.12.4"
   }
 }

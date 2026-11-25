@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { getUserSandbox, reglagesBac, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/bac";
+import { getUserSandbox, reglagesBac, resetUserSandboxCache, WORK_SUBDIR } from "@elpis/sandbox";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

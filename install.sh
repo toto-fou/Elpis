@@ -1384,7 +1384,7 @@ install_caddy() {
 }
 
 # Les aperçus Office et les analyses de l'extracteur du RAG tournent dans une
-# prison bubblewrap ; la sonde est celle de l'application (@elpis/bac,
+# prison bubblewrap ; la sonde est celle de l'application (@elpis/sandbox,
 # par le core construit juste avant), comme ./elpis doctor. Ubuntu ≥ 23.10
 # réserve les user namespaces aux programmes qui ont un profil AppArmor : avec
 # les droits système, on en pose un pour bwrap, seulement s'il est bloqué

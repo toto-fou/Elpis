@@ -8,8 +8,8 @@ import {
   invalidateSandboxUsage,
   ipConteneurApercu,
   sandboxUsageBytes,
-} from "@elpis/bac";
-import type { IpConteneurApercu } from "@elpis/bac";
+} from "@elpis/sandbox";
+import type { IpConteneurApercu } from "@elpis/sandbox";
 import { liveConfigValue } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { AgentClient, installerImportAncien } from "@elpis/fichiers";
@@ -66,9 +66,9 @@ export interface OptionsComposition {
   readonly stdio?: (famille: string) => CommandeStdio;
   readonly delaiConnexionMs?: number;
   readonly demarreA?: number;
-  /** IP du conteneur pour l'aperçu ; défaut : `ipConteneurApercu` de @elpis/bac (tests : doublure). */
+  /** IP du conteneur pour l'aperçu ; défaut : `ipConteneurApercu` de @elpis/sandbox (tests : doublure). */
   readonly ipConteneurApercu?: IpConteneurApercu;
-  /** Dossier de travail et agent du conteneur du compte ; défaut : `BAC_DU_COMPTE` (@elpis/bac). */
+  /** Dossier de travail et agent du conteneur du compte ; défaut : `BAC_DU_COMPTE` (@elpis/sandbox). */
   readonly bacDuCompte?: BacDuCompte;
   /** Base des sessions du terminal (tests) ; sinon `baseHote()`, ouverte au démarrage. */
   readonly base?: Base;
@@ -78,7 +78,7 @@ export interface OptionsComposition {
   readonly reconcilierPty?: (uid: number, username: string) => Promise<boolean>;
   /** Familles natives connues ; défaut : celles portées en TS (registre). */
   readonly natives?: Readonly<Record<string, FabriqueNative>>;
-  /** Bac et agent du compte des routes de fichiers ; défaut : registre de @elpis/bac (tests : bac sans conteneur). */
+  /** Bac et agent du compte des routes de fichiers ; défaut : registre de @elpis/sandbox (tests : bac sans conteneur). */
   readonly bacFichiers?: BacFichiers;
 }
 

@@ -19,10 +19,10 @@ import {
   reglagesBac,
   resetImageLoadState,
   resetUserSandboxCache,
-} from "@elpis/bac";
-import type { AgentBac, ArchiveAgent, DonneesEnvoi } from "@elpis/bac";
-import { creerFauxDocker } from "@elpis/bac/test";
-import type { FauxDocker } from "@elpis/bac/test";
+} from "@elpis/sandbox";
+import type { AgentBac, ArchiveAgent, DonneesEnvoi } from "@elpis/sandbox";
+import { creerFauxDocker } from "@elpis/sandbox/test";
+import type { FauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
@@ -633,7 +633,7 @@ describe("/api/sandbox/snapshots", () => {
 
   it("nom du dossier des instantanés : vecteurs Python de `_safe_username`", () => {
     const v = JSON.parse(
-      readFileSync(new URL("../../../packages/bac/test/vecteurs/bac.json", import.meta.url), "utf-8"),
+      readFileSync(new URL("../../../packages/sandbox/test/vecteurs/bac.json", import.meta.url), "utf-8"),
     ) as { noms_instantanes: { nom: string; dossier: string }[] };
     for (const c of v.noms_instantanes) expect(nomDossierInstantanes(c.nom, 42), c.nom).toBe(c.dossier);
   });

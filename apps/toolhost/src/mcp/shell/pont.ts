@@ -4,10 +4,10 @@ import { closeSync, mkdtempSync, openSync, readSync, rmSync, unlinkSync, writeSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/bac";
-import type { PortProfilRappel } from "@elpis/bac";
-import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/bac";
-import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/bac";
+import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/sandbox";
+import type { PortProfilRappel } from "@elpis/sandbox";
+import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/sandbox";
+import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/sandbox";
 import { fixePy, journalDe, longueurPy, prefixePy, reprPy, suffixePy, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import {
@@ -99,7 +99,7 @@ export function agentOutils(bac: BacShell): AgentOutils {
   return a as AgentOutils;
 }
 
-/** Bac d'un appel : `bacDeLOutil` de @elpis/bac (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
+/** Bac d'un appel : `bacDeLOutil` de @elpis/sandbox (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
 export type FabriqueBacShell = (
   uid: number,
   username: string,

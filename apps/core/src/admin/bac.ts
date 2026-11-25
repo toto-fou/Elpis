@@ -9,7 +9,7 @@ import {
   remettreBacMisDeCote,
   supprimerBacMisDeCote,
   WORK_SUBDIR,
-} from "@elpis/bac/shared";
+} from "@elpis/sandbox/shared";
 import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import { supprimerEntreeSous } from "@elpis/security";
 
@@ -54,8 +54,8 @@ export function travailBac(username: string | null, uid: number): string {
   );
 }
 
-/** `_sandbox_size_bytes`, `sandbox_usage_bytes` : partagés avec l'hôte d'outils (@elpis/bac). */
-export { oublierOccupations, sandboxUsageBytes, tailleBac } from "@elpis/bac/shared";
+/** `_sandbox_size_bytes`, `sandbox_usage_bytes` : partagés avec l'hôte d'outils (@elpis/sandbox). */
+export { oublierOccupations, sandboxUsageBytes, tailleBac } from "@elpis/sandbox/shared";
 
 /** Bac et mémoire gardés d'un compte supprimé : mis de côté (`.supprime-<uid>-<horodatage>`), puis remis en place ou supprimés ensemble. */
 export interface BacMisDeCote {

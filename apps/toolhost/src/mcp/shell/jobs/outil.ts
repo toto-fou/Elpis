@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/shell/jobs/outil.ts — outil `shell_job` : jobs de fond dans le conteneur du compte (agent du bac), enregistrés d'abord auprès du core, veillés par l'hôte ; textes au modèle en anglais (B-13). */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/bac";
-import type { AgentBac } from "@elpis/bac";
+import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/sandbox";
+import type { AgentBac } from "@elpis/sandbox";
 import {
   clesOrdonnees,
   compilerPy,

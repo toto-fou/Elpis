@@ -11,7 +11,7 @@ import {
   supprimerBacMisDeCote,
   which,
   WORK_SUBDIR,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import { estDict, HttpError, pyJsonLoadsOctets, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/navigateur";

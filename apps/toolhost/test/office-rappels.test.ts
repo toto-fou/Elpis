@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/office-rappels.test.ts — rappels du worker Office : `lister` (entrées d'un dossier, dossier absent, sandbox muette) et `ecrire` (copie .bak au-delà de l'historique). */
-import { erreurAgent } from "@elpis/bac";
+import { erreurAgent } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { Journal } from "@elpis/http";
 import { describe, expect, it, vi } from "vitest";

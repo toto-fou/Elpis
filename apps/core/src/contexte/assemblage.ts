@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/assemblage.ts — message système de tête byte-stable : socle, runtime_context, manifeste et fragments de capacité ; mémoire AX rendue à part (suffixe de la question). */
-import { chargerConfigBac } from "@elpis/bac/shared";
+import { chargerConfigBac } from "@elpis/sandbox/shared";
 import {
   comparePointsDeCode,
   estErreurAnnulation,

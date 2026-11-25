@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/fichiers/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
-import { bacDuCompte } from "@elpis/bac";
+import { bacDuCompte } from "@elpis/sandbox";
 import { comparePointsDeCode, ErreurPython, getPy, intPy, lowerPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { AgentClient, AgentError, parAgent as parAgentFichiers } from "@elpis/fichiers";
@@ -22,7 +22,7 @@ export interface BacFichiers extends BacDuCompte {
   arreter?(uid: number): Promise<void>;
 }
 
-/** Bac du registre de @elpis/bac (conteneur Docker du compte, agent posé par la composition). */
+/** Bac du registre de @elpis/sandbox (conteneur Docker du compte, agent posé par la composition). */
 export const BAC_REGISTRE: BacFichiers = {
   racine: BAC_DU_COMPTE.racine,
   async agent(uid) {

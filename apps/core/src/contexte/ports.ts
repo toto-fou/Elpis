@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/ports.ts — dépendances du contexte pas encore portées (comptes, bac à sable, mémoire AX, prompts, index, usage) : interfaces et pose. */
-import type { ProfilReseau } from "@elpis/bac/shared";
+import type { ProfilReseau } from "@elpis/sandbox/shared";
 
 import { ErreurPortAbsent } from "../llm/ports";
 

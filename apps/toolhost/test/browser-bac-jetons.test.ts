@@ -58,7 +58,7 @@ vi.mock("../src/mcp/espace", () => ({
     },
   }),
 }));
-vi.mock("@elpis/bac", async (orig) => ({
+vi.mock("@elpis/sandbox", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   montagesNavigateur: () => [],
 }));

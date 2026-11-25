@@ -5,7 +5,7 @@ import { getEventListeners } from "node:events";
 import { chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { EtatBac } from "@elpis/bac";
+import type { EtatBac } from "@elpis/sandbox";
 import { AgentClient } from "@elpis/fichiers";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 

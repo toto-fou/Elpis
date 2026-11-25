@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/liste.ts — `list_files` (fs_tools.py) : liste, glob, recherche de texte par l'agent, métadonnées d'un fichier, filtre `since`, état Git et pagination par curseur. */
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import {
   BLANC_PY,
   clesOrdonnees,

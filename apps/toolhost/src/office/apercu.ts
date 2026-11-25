@@ -17,7 +17,7 @@ import {
 import { copyFile, open, unlink } from "node:fs/promises";
 import path from "node:path";
 
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import {
   ErreurPython,
   floatPy,

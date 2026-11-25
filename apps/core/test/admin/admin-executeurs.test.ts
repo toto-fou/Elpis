@@ -27,7 +27,7 @@ import {
   plagesRefusees,
   profilReseauDepuis,
   RUN_SPEC,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import { adresseIpOuNul, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { DEFAUTS_SEUILS_DISQUE } from "@elpis/contracts";

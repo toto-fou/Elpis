@@ -20,8 +20,8 @@ import {
   urlsplit,
 } from "@elpis/common";
 import type { AdresseIp, Dict, Reseau } from "@elpis/common";
-import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac/shared";
-import type { ProfilReseau } from "@elpis/bac/shared";
+import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
+import type { ProfilReseau } from "@elpis/sandbox/shared";
 import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
 import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 

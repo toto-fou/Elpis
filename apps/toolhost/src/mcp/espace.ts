@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/espace.ts — le `/work` d'un compte par l'agent de son bac (llm_core/tools/_espace.py) : les familles fs, shell, git et desktop n'ouvrent jamais le dossier du bac sur l'hôte. */
-import { bacDeLOutil } from "@elpis/bac";
-import type { PortProfilRappel, UserSandbox } from "@elpis/bac";
+import { bacDeLOutil } from "@elpis/sandbox";
+import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import {
   AgentError,

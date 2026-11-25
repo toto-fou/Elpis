@@ -2045,7 +2045,7 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"
     pw="${PLAYWRIGHT_BROWSERS_PATH:-}"
     [ -n "$pw" ] || [ "$(mode_installe)" != separes ] || pw="$(systemctl show -p Environment --value "$UNIT_PREFIX-toolhost" 2>/dev/null | tr ' ' '\n' | sed -n 's/^PLAYWRIGHT_BROWSERS_PATH=//p')"
     if [ -z "$pw" ]; then
-        # Without the unit variable, the toolhost reads its own account's cache (packages/bac/src/navigateur.ts), not the operator's.
+        # Without the unit variable, the toolhost reads its own account's cache (packages/sandbox/src/navigateur.ts), not the operator's.
         if [ "$(mode_installe)" = separes ]; then h="$(getent passwd "$UNIT_PREFIX-toolhost" | cut -d: -f6)"; [ -z "$h" ] || pw="$h/.cache/ms-playwright"
         elif [ "$(id -u)" -eq 0 ]; then pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"; fi
     fi

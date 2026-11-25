@@ -8,7 +8,7 @@ import { Readable } from "node:stream";
 import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 
-import { AGENT_RUN_DIR, agentDir, RELAY_DIR } from "@elpis/bac";
+import { AGENT_RUN_DIR, agentDir, RELAY_DIR } from "@elpis/sandbox";
 import type {
   AgentBac,
   ArchiveAgent,
@@ -18,7 +18,7 @@ import type {
   EtatBac,
   OptionsArchive,
   OptionsExtraction,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import {
   estDict,
   fixePy,

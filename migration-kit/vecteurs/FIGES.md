@@ -45,7 +45,7 @@ Les autres écarts sont déclarés dans les tests qui relisent les vecteurs, san
 des feuilles de style),
 `packages/config/test/vecteurs.test.ts` (`mcp.server_cmd` et `llm.max_runs_per_user` retirés, `agent_token` des machines,
 réglages d'opencode et défaut `expose_opencode` retirés avec Remote code), `packages/mcp/test/manifeste.test.ts` (repli stdio sur l'hôte TS), `apps/toolhost/test/shell-vecteurs.test.ts`
-(pas de +/- au-delà de 4 000 lignes), `packages/bac/test/bac.test.ts` (« conteneur en marche » gardé 5 min), `packages/security/test/{identite,mots-de-passe,audit}.test.ts`
+(pas de +/- au-delà de 4 000 lignes), `packages/sandbox/test/bac.test.ts` (« conteneur en marche » gardé 5 min), `packages/security/test/{identite,mots-de-passe,audit}.test.ts`
 (enveloppe typée et audience refusée, PBKDF2 versionné, clé d'audit sans blancs).
 
 | Domaine | Fichier figé |
@@ -53,7 +53,7 @@ réglages d'opencode et défaut `expose_opencode` retirés avec Remote code), `p
 | `auth` | `packages/auth/test/vecteurs/auth.json` |
 | `auth_comptes` | `packages/auth/test/vecteurs/comptes.json` |
 | `auth_groupes` | `apps/core/test/vecteurs/groupes.json` |
-| `bac` | `packages/bac/test/vecteurs/bac.json` |
+| `bac` | `packages/sandbox/test/vecteurs/bac.json` |
 | `boucle_analyse` | `apps/core/test/vecteurs/boucle-analyse.json` |
 | `boucle_balises` | `apps/core/test/vecteurs/boucle-balises.json` |
 | `boucle_chat_commun` | `apps/core/test/vecteurs/boucle-chat-commun.json` |

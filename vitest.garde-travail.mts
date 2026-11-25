@@ -25,15 +25,15 @@ export const PRIMITIVES: ReadonlySet<string> = new Set(["packages/security/src/c
 export const EXCEPTIONS: Readonly<
   Record<string, { readonly ops: readonly string[]; readonly raison: string }>
 > = {
-  "packages/bac/src/travail.ts": {
+  "packages/sandbox/src/travail.ts": {
     ops: ["mkdir", "rename"],
     raison: "création de P/work et migration de l'ancienne disposition à plat, avant tout usage du conteneur",
   },
-  "packages/bac/src/conteneur.ts": {
+  "packages/sandbox/src/conteneur.ts": {
     ops: ["mkdir"],
     raison: "création de P/work avant le démarrage du conteneur",
   },
-  "packages/bac/src/occupation.ts": {
+  "packages/sandbox/src/occupation.ts": {
     ops: ["readdir"],
     raison: "occupation (du) : noms et métadonnées, liens non suivis",
   },
@@ -41,7 +41,7 @@ export const EXCEPTIONS: Readonly<
     ops: ["readdir"],
     raison: "dernière activité (arrêt des conteneurs inactifs) : mtime des journaux de .bg, liens non suivis",
   },
-  "packages/bac/src/suppression.ts": {
+  "packages/sandbox/src/suppression.ts": {
     ops: ["readdir", "open-dossier", "unlink", "rmdir"],
     raison:
       "suppression d'un compte (console, hôte d'outils) : /work vidé par descripteurs (supprimerArbreSous), sinon par le root du conteneur",

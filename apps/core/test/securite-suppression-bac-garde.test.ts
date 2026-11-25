@@ -14,8 +14,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { reglagesBac, resetUserSandboxCache } from "@elpis/bac";
-import { creerFauxDocker } from "@elpis/bac/test";
+import { reglagesBac, resetUserSandboxCache } from "@elpis/sandbox";
+import { creerFauxDocker } from "@elpis/sandbox/test";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

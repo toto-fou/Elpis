@@ -3696,7 +3696,7 @@ class _Serveur(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         self.agent = agent
         self._places = threading.BoundedSemaphore(_MAX_CONNEXIONS)
         super().__init__(chemin_socket, _Gestionnaire)
-        # Seul l'hôte joint le socket : la protection est le dossier <P>/.elpis-agent, sous la racine privée SANDBOX_DIR (racinePrivee, packages/bac/src/conteneur.ts).
+        # Seul l'hôte joint le socket : la protection est le dossier <P>/.elpis-agent, sous la racine privée SANDBOX_DIR (racinePrivee, packages/sandbox/src/conteneur.ts).
         os.chmod(chemin_socket, 0o666)                   # l'hôte n'a pas l'UID du conteneur
 
     def process_request(self, request: Any, client_address: Any) -> None:

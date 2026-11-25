@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { definirFabriqueAgent, resetUserSandboxCache } from "@elpis/bac";
-import type { AgentBac, BacPourAgent } from "@elpis/bac";
+import { definirFabriqueAgent, resetUserSandboxCache } from "@elpis/sandbox";
+import type { AgentBac, BacPourAgent } from "@elpis/sandbox";
 import { outilDesktopExpose } from "@elpis/bureau";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";

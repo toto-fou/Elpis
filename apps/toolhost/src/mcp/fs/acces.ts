@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/fs/acces.ts — accès de la famille fs au `/work` par l'agent (fs_tools.py) : chemins, refus de l'agent, état avant remplacement, écriture gardée, lectures et recherches groupées, historique et verrous. */
 import path from "node:path";
 
-import { estErreurAgent } from "@elpis/bac";
-import type { ErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
+import type { ErreurAgent } from "@elpis/sandbox";
 import {
   comparePointsDeCode,
   ErreurPython,

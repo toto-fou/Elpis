@@ -43,7 +43,7 @@ import { identiteRelais, resolveNetworkProfileId } from "../../src/relais/identi
 import { SESSION_RECHECK_MS } from "../../src/relais/index";
 import { leastLoaded } from "../../src/relais/placement";
 import { decouperCible } from "@elpis/http";
-import { configBacDepuis, DOMAIN_RE, PROFILE_ID_RE, profilParId } from "@elpis/bac";
+import { configBacDepuis, DOMAIN_RE, PROFILE_ID_RE, profilParId } from "@elpis/sandbox";
 
 type Paires = [string, string][];
 type Resultat<T> = { valeur: T } | { erreur: string };

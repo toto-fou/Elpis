@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relais/identite.ts — enveloppe d'identité du compte et en-têtes vers l'hôte d'outils (`_identity_for`, `relay_headers`), choix du bac à sable enregistré par main. */
 import { compteSuspendu, reglagesEnJson } from "@elpis/auth";
-import { chargerConfigBac } from "@elpis/bac/shared";
+import { chargerConfigBac } from "@elpis/sandbox/shared";
 import {
   ErreurJsonPy,
   ErreurLecturePy,

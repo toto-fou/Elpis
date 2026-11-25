@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/fs/ecriture.ts — `write_file` et `edit_file` (fs_tools.py) : écriture atomique gardée par l'agent (sha, mtime), conventions du fichier (BOM, CRLF, encodage) conservées, éditions chirurgicales et formateurs de l'hôte. */
 import { spawn } from "node:child_process";
 
-import { estErreurAgent, which } from "@elpis/bac";
+import { estErreurAgent, which } from "@elpis/sandbox";
 import { estDict, ErreurPython, longueurPy, lowerPy, nomTypePy, stripPy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "@elpis/fichiers";

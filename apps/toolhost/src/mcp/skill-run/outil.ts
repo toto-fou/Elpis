@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/skill-run/outil.ts — famille `skill_run` servie par l'hôte (llm_core/tools/skill_tools.py `register_run`) : script d'un skill du compte exécuté dans SON conteneur par le pont d'exécution du shell, définition figée par le golden. */
-import { racineTravail } from "@elpis/bac";
-import type { PortProfilRappel } from "@elpis/bac";
+import { racineTravail } from "@elpis/sandbox";
+import type { PortProfilRappel } from "@elpis/sandbox";
 import {
   clesOrdonnees,
   estDict,

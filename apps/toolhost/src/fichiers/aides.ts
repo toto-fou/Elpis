@@ -2,7 +2,7 @@
 /** apps/toolhost/src/fichiers/aides.ts — aides des routes de fichiers (routes_files.py) : état d'un chemin par l'agent, verrou d'écriture partagé avec l'assistant, historique de session, archives relayées en flux, en-têtes de téléchargement. */
 import { Readable } from "node:stream";
 
-import { estErreurAgent, PANNES_AGENT } from "@elpis/bac";
+import { estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
 import { FlottantPy, getPy, HttpError, intPy, quotePy, reprFlottant } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -15,7 +15,7 @@ import {
   verrouillageActif,
 } from "@elpis/fichiers";
 import type { AgentClient, ContenuHistorique } from "@elpis/fichiers";
-import type { ArchiveAgent, OptionsArchive } from "@elpis/bac";
+import type { ArchiveAgent, OptionsArchive } from "@elpis/sandbox";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";

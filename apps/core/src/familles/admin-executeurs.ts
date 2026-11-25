@@ -7,7 +7,7 @@ import {
   configuredImage,
   releveHote,
   verifierMontages,
-} from "@elpis/bac/shared";
+} from "@elpis/sandbox/shared";
 import {
   estDict,
   getPy,

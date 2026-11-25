@@ -9,7 +9,7 @@ import {
   invalidateSandboxUsage,
   sandboxUsageBytes,
   UPLOAD_TMP_SUFFIX,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import {
   comparePointsDeCode,
   ErreurValidation,

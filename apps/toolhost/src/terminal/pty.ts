@@ -10,7 +10,7 @@ import {
   PATH_COMPTE,
   PREFIXE_NPM,
   racineTravail,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import { ErreurPython, HttpError, intPy, isErrno, stripPy, warnThrottled } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { usernameFor } from "@elpis/security";
@@ -477,7 +477,7 @@ async function reconcilierBac(uid: number, username: string): Promise<boolean> {
   return bac.durci(bac.networkProfile);
 }
 
-/** Entrée directe permise dans ce conteneur (`entreePermise` de @elpis/bac ; `durci` : no-new-privileges exigé) ; `null` : inspection impossible. */
+/** Entrée directe permise dans ce conteneur (`entreePermise` de @elpis/sandbox ; `durci` : no-new-privileges exigé) ; `null` : inspection impossible. */
 async function entreeSure(conteneur: string, durci: boolean): Promise<boolean | null> {
   try {
     const r = await appelDocker(["inspect", "--format", FORMAT_ENTREE, conteneur], 5_000);

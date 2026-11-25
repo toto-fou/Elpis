@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin/etat-executeurs.test.ts — console › Sandbox : protections d'un profil ouvert (vue, enregistrement) et état des domaines des profils en liste blanche (résolutions gardées, plafonnées, délai, erreurs). */
-import { profilReseauDepuis } from "@elpis/bac";
-import type { ProfilReseau } from "@elpis/bac";
+import { profilReseauDepuis } from "@elpis/sandbox";
+import type { ProfilReseau } from "@elpis/sandbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {

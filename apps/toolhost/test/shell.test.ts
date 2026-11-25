@@ -24,9 +24,9 @@ import {
   profilRetenu,
   resetUserSandboxCache,
   retenirChoixProfil,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import { surchargerConfig } from "@elpis/config";
-import type { ExecResult, OptionsExec, PortProfilRappel } from "@elpis/bac";
+import type { ExecResult, OptionsExec, PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { AgentClient, AgentError, fileEntry, startSession } from "@elpis/fichiers";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/outils-mcp";
@@ -717,7 +717,7 @@ describe("erreurs et refus", () => {
   });
 });
 
-describe("profil réseau commun aux familles de l'hôte (@elpis/bac › bacDeLOutil)", () => {
+describe("profil réseau commun aux familles de l'hôte (@elpis/sandbox › bacDeLOutil)", () => {
   it("familleShell branche le rappel : l'espace (relevé, cwd) et le pont prennent le même bac, sous le profil de main", async () => {
     const [sb, fin] = dossierTemporaire("elpis-test-shell-sb-");
     const restaurer = surchargerConfig({ SANDBOX_DIR: sb });

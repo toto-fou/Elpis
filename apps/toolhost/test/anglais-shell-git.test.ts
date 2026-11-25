@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { erreurAgent } from "@elpis/bac";
+import { erreurAgent } from "@elpis/sandbox";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
 import { describe, expect, it } from "vitest";
 

@@ -2,7 +2,7 @@
 /** packages/navigateur/src/mode.ts — service navigateur d'un compte, dans son bac (socket de `<P>/.elpis-agent`, jeton du bac), et la requête qui le joint. */
 import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 
-import { NOMS_HOTE } from "@elpis/bac";
+import { NOMS_HOTE } from "@elpis/sandbox";
 import { isErrno, warnThrottled } from "@elpis/common";
 import { config, pyJoin, racineDepot, safeSandboxName } from "@elpis/config";
 import { O_PATH } from "@elpis/security";
@@ -11,7 +11,7 @@ import { Agent, request } from "undici";
 import { warnNameOnly } from "./trace";
 
 const O_CLOEXEC = 0o2000000;
-/** Dossier de l'agent dans `<P>` (`AGENT_RUN_DIR` de @elpis/bac), monté sur /run/elpis. */
+/** Dossier de l'agent dans `<P>` (`AGENT_RUN_DIR` de @elpis/sandbox), monté sur /run/elpis. */
 const DOSSIER_AGENT = ".elpis-agent";
 /** Sous-dossier des jetons dans le dossier d'exécution de l'hôte d'outils. */
 const DOSSIER_JETONS = "navigateur";

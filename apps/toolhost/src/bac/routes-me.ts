@@ -16,8 +16,8 @@ import {
   resetUserSandboxCache,
   resolveNetworkProfileIdReglages,
   retenirChoixProfil,
-} from "@elpis/bac";
-import type { ConfigSandbox, EtatBac, UserSandbox } from "@elpis/bac";
+} from "@elpis/sandbox";
+import type { ConfigSandbox, EtatBac, UserSandbox } from "@elpis/sandbox";
 import {
   decoderUtf8,
   estDict,

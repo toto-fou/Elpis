@@ -24,8 +24,8 @@ import {
   ErreurLancement,
   MONTAGES_NAVIGATEUR,
   montagesNavigateur,
-} from "@elpis/bac";
-import type { EtatBac, UserSandbox } from "@elpis/bac";
+} from "@elpis/sandbox";
+import type { EtatBac, UserSandbox } from "@elpis/sandbox";
 import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import {

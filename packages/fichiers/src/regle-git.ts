@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/fichiers/src/regle-git.ts — règle Git d'un profil réseau (portées, clé de serveur, couverture d'un dépôt), fonctions pures sans agent ni relais (feuille partagée). */
-import type { ProfilReseau } from "@elpis/bac/shared";
+import type { ProfilReseau } from "@elpis/sandbox/shared";
 
 import { warnNameOnly } from "./trace";
 import { amont, RelayRefused } from "./url-depot";

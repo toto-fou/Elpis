@@ -28,7 +28,7 @@ import {
   validerNomUtilisateur,
   ErreurNomUtilisateur,
 } from "@elpis/auth";
-import { chargerConfigBac } from "@elpis/bac/shared";
+import { chargerConfigBac } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import {
   arrondiPy,

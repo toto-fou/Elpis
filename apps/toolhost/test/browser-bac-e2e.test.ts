@@ -12,7 +12,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { definirFabriqueAgent, reglagesNavigateurBac } from "@elpis/bac";
+import { definirFabriqueAgent, reglagesNavigateurBac } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";

@@ -16,7 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { racineTravail } from "@elpis/bac";
+import { racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { invalidateSkillsScanCache } from "@elpis/skills";

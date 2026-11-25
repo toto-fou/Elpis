@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@elpis/auth": "*",
-    "@elpis/bac": "*",
+    "@elpis/sandbox": "*",
     "@elpis/bureau": "*",
     "@elpis/common": "*",
     "@elpis/config": "*",

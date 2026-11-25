@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import {
   compilerPy,
   ErreurJsonPy,

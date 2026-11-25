@@ -2,7 +2,7 @@
 /** apps/toolhost/test/shell-vecteurs.test.ts — famille shell rejouée sur les vecteurs du vrai Python (migration-kit/vecteurs/toolhost_shell.py) : codes d'erreur, coupes, résultat formaté, lignes, relevé, base64, flux live, pont et outil. */
 import { readFileSync } from "node:fs";
 
-import type { ExecResult, OptionsExec } from "@elpis/bac";
+import type { ExecResult, OptionsExec } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { AgentError, TOO_BIG, UNKNOWN } from "@elpis/fichiers";

@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser, getUserSettings, mergeUserSettings } from "@elpis/auth";
-import { reglagesBac, resetImageLoadState, resetUserSandboxCache } from "@elpis/bac";
-import { creerFauxDocker } from "@elpis/bac/test";
+import { reglagesBac, resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
+import { creerFauxDocker } from "@elpis/sandbox/test";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { composer as composerCore, creerApp, Journal } from "@elpis/core";
 import { initialiserBase } from "@elpis/db";

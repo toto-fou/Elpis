@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { AGENT_RUN_DIR } from "@elpis/bac";
+import { AGENT_RUN_DIR } from "@elpis/sandbox";
 import { racineDepot, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

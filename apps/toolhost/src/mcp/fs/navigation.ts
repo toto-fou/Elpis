@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/navigation.ts — outil `code` (fs_tools.py) : plan d'un fichier ou d'un lot, symboles, définitions et références sous un dossier (préfiltre par l'agent, lectures groupées). */
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import {
   compilerPy,
   intPy,

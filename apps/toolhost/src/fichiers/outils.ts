@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
-import { which } from "@elpis/bac";
+import { which } from "@elpis/sandbox";
 import {
   getPy,
   HttpError,

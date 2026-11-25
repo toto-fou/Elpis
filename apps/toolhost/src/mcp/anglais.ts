@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/anglais.ts — textes de l'agent du bac, du bac et du relais Git rendus en anglais au modèle par les familles shell et git (harnais B-13) ; l'interface garde les textes français. */
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
 
 /** Texte anglais d'un code de refus de l'agent du bac. */

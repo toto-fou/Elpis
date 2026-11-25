@@ -3,8 +3,8 @@
 import { lstatSync } from "node:fs";
 import { Readable } from "node:stream";
 
-import { estErreurAgent } from "@elpis/bac";
-import type { ArchiveAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
+import type { ArchiveAgent } from "@elpis/sandbox";
 import { HttpError, warnThrottled } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

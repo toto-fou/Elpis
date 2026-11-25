@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, syml
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { racinePrivee } from "@elpis/bac";
+import { racinePrivee } from "@elpis/sandbox";
 import { prendreVerrouEcriture } from "@elpis/fichiers";
 import { getPwSessionOwner, pwOwnerPath, registerPwSessionOwner } from "@elpis/navigateur";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

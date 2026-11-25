@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/shell/outil.ts — famille `shell` servie par l'hôte (llm_core/tools/shell_tools.py) : `execute_shell` dans le conteneur du compte, définition figée par le golden Python. */
 import { randomBytes } from "node:crypto";
 
-import { estErreurAgent, racineTravail } from "@elpis/bac";
-import type { PortProfilRappel } from "@elpis/bac";
+import { estErreurAgent, racineTravail } from "@elpis/sandbox";
+import type { PortProfilRappel } from "@elpis/sandbox";
 import {
   clesOrdonnees,
   estChiffresPy,

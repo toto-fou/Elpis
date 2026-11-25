@@ -2,8 +2,8 @@
 /** packages/fichiers/src/ecritures.ts — écritures de l'éditeur dans le bac, faites par son agent (sandbox/exec_bridge.py : agent_http, sandbox_write_*, mkdir, delete, rename, copy, clear, stat_mtime) ; refus de l'agent traduits en erreurs HTTP de l'éditeur. */
 import { getPy, HttpError, intPy, journalDe, stripPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { estErreurAgent } from "@elpis/bac";
-import type { ErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
+import type { ErreurAgent } from "@elpis/sandbox";
 import { stripWorkPrefix } from "@elpis/security";
 
 import type { AgentClient } from "./agent";

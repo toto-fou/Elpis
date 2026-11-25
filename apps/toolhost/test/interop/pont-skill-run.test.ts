@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser, creerJeton, dependancesParDefaut } from "@elpis/auth";
-import { resetImageLoadState, resetUserSandboxCache } from "@elpis/bac";
+import { resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { composer as composerCore, creerApp, Journal } from "@elpis/core";
 import { initialiserBase } from "@elpis/db";

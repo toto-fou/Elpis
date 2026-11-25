@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/gestion.ts — `manage_files` (fs_tools.py) : copy, move, delete, chmod, mkdir et batch_delete par l'agent, verrous de fichier, historique de session et `files_changed`. */
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import { intPy, lowerPy, rstripPy, stripPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { TOO_BIG } from "@elpis/fichiers";

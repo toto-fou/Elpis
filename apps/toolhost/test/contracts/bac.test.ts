@@ -3,10 +3,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { definirFabriqueAgent, reglagesBac, resetImageLoadState, resetUserSandboxCache } from "@elpis/bac";
-import type { AgentBac, ArchiveAgent } from "@elpis/bac";
-import { creerFauxDocker } from "@elpis/bac/test";
-import type { FauxDocker } from "@elpis/bac/test";
+import { definirFabriqueAgent, reglagesBac, resetImageLoadState, resetUserSandboxCache } from "@elpis/sandbox";
+import type { AgentBac, ArchiveAgent } from "@elpis/sandbox";
+import { creerFauxDocker } from "@elpis/sandbox/test";
+import type { FauxDocker } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";

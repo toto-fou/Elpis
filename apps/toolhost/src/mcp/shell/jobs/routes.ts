@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/shell/jobs/routes.ts — routes internes des jobs de fond appelées par le core (jeton de service, identité signée du compte) : veille confiée, arrêt de jobs (interface, `/jobs stop`, plafond de durée, suppression). */
-import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/bac";
+import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/sandbox";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { entrees, py } from "@elpis/http";

@@ -21,11 +21,11 @@ import {
   reglagesNavigateurBac as montagesDuNavigateur,
   sandboxAdminConfigDepuis,
   UserSandbox,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import { chargerAutorite, RelaisNavigateur, reglagesAutorite } from "@elpis/navigateur";
 
-import { FauxCli } from "../../../packages/bac/test/aides";
-import type { Regle } from "../../../packages/bac/test/aides";
+import { FauxCli } from "../../../packages/sandbox/test/aides";
+import type { Regle } from "../../../packages/sandbox/test/aides";
 import {
   arreterNavigateursBac,
   bacIndisponible,

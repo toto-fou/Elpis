@@ -4,7 +4,7 @@
 #  The 1.7.0 image already carries every runtime library of Chromium's headless
 #  shell (GTK, NSS, GBM, X11…) and its fonts (Liberation, Noto, CJK, emoji).
 #  The browser service, the Node runtime and the headless shell are bind-mounted
-#  read-only by the host (packages/bac/src/montages.ts), never copied here.
+#  read-only by the host (packages/sandbox/src/montages.ts), never copied here.
 #  Built on top of the base by deploy/docker/sandbox/build_offline.sh.
 
 ARG BASE=elpis/sandbox:1.7.0

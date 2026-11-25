@@ -18,8 +18,8 @@ import {
 import type { FileHandle } from "node:fs/promises";
 import { open } from "node:fs/promises";
 
-import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/bac";
-import type { ArchiveAgent, ErreurAgent } from "@elpis/bac";
+import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
+import type { ArchiveAgent, ErreurAgent } from "@elpis/sandbox";
 import {
   arrondiPy,
   decoderUtf8,

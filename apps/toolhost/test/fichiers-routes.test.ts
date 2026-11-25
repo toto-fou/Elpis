@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-import { oublierOccupations } from "@elpis/bac";
+import { oublierOccupations } from "@elpis/sandbox";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { AgentClient } from "@elpis/fichiers";
 import { interpreteurPython } from "@elpis/mcp";

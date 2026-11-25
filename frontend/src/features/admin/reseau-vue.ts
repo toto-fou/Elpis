@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/admin/reseau-vue.ts — ce que voient les sandboxes d'un profil réseau en cours d'édition : règles que poserait le script de démarrage (miroir de `plagesRefusees` et de sandbox-agent/demarrage.sh, vérifié par packages/bac/test/reseau-vue.test.ts), puis le verdict de chaque destination, tiré de ces règles par un évaluateur de la chaîne OUTPUT. */
+/** frontend/src/features/admin/reseau-vue.ts — ce que voient les sandboxes d'un profil réseau en cours d'édition : règles que poserait le script de démarrage (miroir de `plagesRefusees` et de sandbox-agent/demarrage.sh, vérifié par packages/sandbox/test/reseau-vue.test.ts), puis le verdict de chaque destination, tiré de ces règles par un évaluateur de la chaîne OUTPUT. */
 import { pluriel } from "./formats";
 
-/** Protection « métadonnées » (`PLAGES_METADONNEES` de @elpis/bac). */
+/** Protection « métadonnées » (`PLAGES_METADONNEES` de @elpis/sandbox). */
 export const PLAGES_METADONNEES: readonly string[] = [
   "169.254.0.0/16",
   "100.100.100.200/32",
   "168.63.129.16/32",
 ];
-/** Protection « réseau local » (`PLAGES_LOCALES` de @elpis/bac). */
+/** Protection « réseau local » (`PLAGES_LOCALES` de @elpis/sandbox). */
 export const PLAGES_LOCALES: readonly string[] = [
   "10.0.0.0/8",
   "172.16.0.0/12",
@@ -20,9 +20,9 @@ export const PLAGES_LOCALES: readonly string[] = [
 ];
 /** Ce que la protection « hôte » refuse en plus des adresses de la machine : diffusion générale et multidiffusion. */
 export const DIFFUSIONS_HOTE: readonly string[] = ["255.255.255.255/32", "224.0.0.0/4"];
-/** Réseau Docker des sandboxes qui ont une interface (`RESEAU_BACS` de @elpis/bac). */
+/** Réseau Docker des sandboxes qui ont une interface (`RESEAU_BACS` de @elpis/sandbox). */
 export const RESEAU_BACS = "elpis-sandbox";
-/** Résolveur d'une liste blanche sans résolveur (`DNS_DE_GARDE` de @elpis/bac) : jamais joignable. */
+/** Résolveur d'une liste blanche sans résolveur (`DNS_DE_GARDE` de @elpis/sandbox) : jamais joignable. */
 export const DNS_DE_GARDE = "192.0.2.1";
 /** Ports d'une règle `multiport`, comme le script de démarrage. */
 export const PORTS_PAR_REGLE = 15;

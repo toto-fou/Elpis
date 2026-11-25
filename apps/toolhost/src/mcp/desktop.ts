@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/desktop.ts — famille `desktop` servie par l'hôte : 13 outils de @elpis/bureau sur les définitions des goldens Python, ports du bureau branchés sur l'hôte (pixels, catalogue d'erreurs, rappels au core). */
-import { getUserSandbox, profilRetenu, racineTravail } from "@elpis/bac";
+import { getUserSandbox, profilRetenu, racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { decoderUtf8Py } from "@elpis/common";
 import {

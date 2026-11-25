@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { tailleBac } from "@elpis/bac";
+import { tailleBac } from "@elpis/sandbox";
 import { lireTextePy, realpathPy } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

@@ -6,8 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { configBacDepuis, profilParId } from "@elpis/bac";
-import type { BacPourAgent, EtatBac, ProfilReseau } from "@elpis/bac";
+import { configBacDepuis, profilParId } from "@elpis/sandbox";
+import type { BacPourAgent, EtatBac, ProfilReseau } from "@elpis/sandbox";
 import { pythonDisponible } from "@elpis/verrous/test";
 
 export const RACINE = path.resolve(import.meta.dirname, "../../..");

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/disque.ts — garde de remplissage des outils qui écrivent (harnais N-08, propre au TS) : `disk_warning` au-delà du seuil d'alerte, refus `disk_full_risk` au-delà du seuil de refus, mesure bornée dans le temps et jamais bloquante. */
-import { racineTravail } from "@elpis/bac";
+import { racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { err, getUsername } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";

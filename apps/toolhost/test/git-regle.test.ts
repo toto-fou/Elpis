@@ -3,8 +3,8 @@
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
-import { configBacDepuis, profilParId } from "@elpis/bac";
-import type { ProfilReseau } from "@elpis/bac";
+import { configBacDepuis, profilParId } from "@elpis/sandbox";
+import type { ProfilReseau } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { AgentClient, arreterRelais } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";

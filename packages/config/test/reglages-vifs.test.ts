@@ -80,10 +80,10 @@ describe(
       ).toEqual(["config.COMPRESSION_ENABLED", "liveConfigValue()"]);
     });
 
-    it("lecteurs vivants de @elpis/bac (configuration des bacs relue à chaque appel) : refusés au chargement", async () => {
+    it("lecteurs vivants de @elpis/sandbox (configuration des bacs relue à chaque appel) : refusés au chargement", async () => {
       expect(
         await figes(
-          'import { chargerConfigBac as profils, loadAdminConfig } from "@elpis/bac";\nexport const _n = [profils(), loadAdminConfig()];\nexport const _o = () => loadAdminConfig();',
+          'import { chargerConfigBac as profils, loadAdminConfig } from "@elpis/sandbox";\nexport const _n = [profils(), loadAdminConfig()];\nexport const _o = () => loadAdminConfig();',
         ),
       ).toEqual(["chargerConfigBac()", "loadAdminConfig()"]);
     });

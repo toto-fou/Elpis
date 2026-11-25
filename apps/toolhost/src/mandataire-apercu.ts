@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mandataire-apercu.ts — aperçu d'un serveur lancé dans le conteneur du compte (routes_lifecycle.py `_preview_proxy`) : `/api/sandbox/preview/{port}/…` et `/api/sandbox/pvs/{token}/{port}/…`. */
 import { Readable } from "node:stream";
 
-import type { IpConteneurApercu } from "@elpis/bac";
+import type { IpConteneurApercu } from "@elpis/sandbox";
 
 import { HttpError, reprPy } from "@elpis/common";
 import {

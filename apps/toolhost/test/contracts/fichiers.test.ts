@@ -5,9 +5,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
-import { oublierOccupations } from "@elpis/bac";
-import { creerFauxDocker } from "@elpis/bac/test";
-import type { FauxDocker } from "@elpis/bac/test";
+import { oublierOccupations } from "@elpis/sandbox";
+import { creerFauxDocker } from "@elpis/sandbox/test";
+import type { FauxDocker } from "@elpis/sandbox/test";
 import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { AgentClient } from "@elpis/fichiers";

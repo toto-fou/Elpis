@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/git/routes.ts — routes Git de l'éditeur (sandbox/routes_git.py) : git par l'agent du conteneur, réseau par le relais authentifiant (jeton à l'hôte exact), dépôts du bac. */
-import { estErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
 import {
   ErreurPython,
   estErreurPython,

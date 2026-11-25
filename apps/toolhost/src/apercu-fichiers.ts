@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-fichiers.ts — aperçu « Web » des fichiers du bac (routes_files.py `api_preview_sandbox`) : `/api/sandbox/pv/{token}/…`, identité de l'enveloppe, HTML et CSS réécrits, CORS `*`. */
-import { agentFor, estErreurAgent, racineTravail } from "@elpis/bac";
-import type { AgentBac } from "@elpis/bac";
+import { agentFor, estErreurAgent, racineTravail } from "@elpis/sandbox";
+import type { AgentBac } from "@elpis/sandbox";
 import { getPy, guessTypePy, HttpError, lowerPy, stripPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, parAgent } from "@elpis/fichiers";
@@ -46,7 +46,7 @@ function agentLecture(agent: AgentBac): AgentLecture {
   return agent as unknown as AgentLecture;
 }
 
-/** Bac du compte selon @elpis/bac : `P/work` du nom résolu (enveloppe, base, `user_<id>`) et `agent_for`. */
+/** Bac du compte selon @elpis/sandbox : `P/work` du nom résolu (enveloppe, base, `user_<id>`) et `agent_for`. */
 export const BAC_DU_COMPTE: BacDuCompte = {
   racine: async (uid) => racineTravail(await usernameFor(uid)),
   agent: async (uid) => agentLecture(await agentFor(uid)),

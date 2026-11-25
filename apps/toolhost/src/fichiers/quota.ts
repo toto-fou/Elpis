@@ -2,7 +2,7 @@
 /** apps/toolhost/src/fichiers/quota.ts — quota du bac d'un compte (routes_files.py `_user_quota_mb`, `_import_capacity`, `_user_quota_bytes` ; routes/_helpers.py `_quota_lock_for`) : réglage du compte rappelé au core, verrou par compte, capacité d'un import ; alerte et refus de remplissage (harnais N-08). */
 import { statfsSync } from "node:fs";
 
-import { sandboxUsageBytes, seuilsDisque } from "@elpis/bac";
+import { sandboxUsageBytes, seuilsDisque } from "@elpis/sandbox";
 import { getPy, HttpError, intPy, warnThrottled } from "@elpis/common";
 import { configView, sandboxImportMaxPct } from "@elpis/config";
 

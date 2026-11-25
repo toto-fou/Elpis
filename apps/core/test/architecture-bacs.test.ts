@@ -17,7 +17,7 @@ const DYNAMIQUE = new RegExp(
 /** Only dynamic import allowed: the config-free `./probe` leaf, used by the bubblewrap probe of `./elpis bwrap`. */
 const SONDE = {
   fichier: "apps/core/src/exploitation.ts",
-  texte: 'const { probe } = await import("@elpis/bac/probe");',
+  texte: 'const { probe } = await import("@elpis/sandbox/probe");',
 };
 
 const fichiers = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
@@ -26,13 +26,13 @@ const fichiers = readdirSync(SOURCES, { recursive: true, encoding: "utf8" })
 const texte = (f: string): string => readFileSync(path.join(RACINE, f), "utf8");
 
 const FORBIDDEN_LEAVES = [
-  "packages/bac/src/index.ts",
-  "packages/bac/src/cli.ts",
-  "packages/bac/src/docker.ts",
-  "packages/bac/src/registre.ts",
-  "packages/bac/src/conteneur.ts",
-  "packages/bac/src/disponibilite.ts",
-  "packages/bac/src/chargeur-image.ts",
+  "packages/sandbox/src/index.ts",
+  "packages/sandbox/src/cli.ts",
+  "packages/sandbox/src/docker.ts",
+  "packages/sandbox/src/registre.ts",
+  "packages/sandbox/src/conteneur.ts",
+  "packages/sandbox/src/disponibilite.ts",
+  "packages/sandbox/src/chargeur-image.ts",
   "packages/navigateur/src/index.ts",
   "packages/navigateur/src/mode.ts",
   "packages/fichiers/src/index.ts",
@@ -137,7 +137,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
   it("le cœur n'importe dynamiquement des paquets des bacs que leur entrée ./shared (sonde bubblewrap)", () => {
     expect(fichiers.length).toBeGreaterThan(100);
     const vus = fichiers.flatMap((f) => [...texte(f).matchAll(DYNAMIQUE)].map((m) => `${f} : ${m[0]}`));
-    expect(vus).toEqual([`${SONDE.fichier} : import("@elpis/bac/probe")`]);
+    expect(vus).toEqual([`${SONDE.fichier} : import("@elpis/sandbox/probe")`]);
     expect(texte(SONDE.fichier)).toContain(SONDE.texte);
   });
 
@@ -154,19 +154,19 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
 
   it("le motif des imports dynamiques voit les formes de contournement, pas un autre paquet", () => {
     const formes = [
-      'await import("@elpis/bac")',
+      'await import("@elpis/sandbox")',
       "await import(`@elpis/navigateur`)",
       "require('@elpis/fichiers/agent')",
       'import("@elpis/bacs")',
-      'import("../../../packages/bac/src/cli")',
+      'import("../../../packages/sandbox/src/cli")',
       'import("../toolhost/src/x")',
       'import("@elpis/toolhost")',
     ].join("\n");
     expect([...formes.matchAll(DYNAMIQUE)].map((m) => m[0])).toEqual([
-      'import("@elpis/bac")',
+      'import("@elpis/sandbox")',
       "import(`@elpis/navigateur`)",
       "require('@elpis/fichiers/agent')",
-      'import("../../../packages/bac/src/cli")',
+      'import("../../../packages/sandbox/src/cli")',
       'import("../toolhost/src/x")',
       'import("@elpis/toolhost")',
     ]);
@@ -179,13 +179,13 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
   });
 
   it("the bubblewrap probe leaf loads no configuration, database or security module (their import creates instance folders)", () => {
-    const reached = [...staticClosure("packages/bac/src/bwrap.ts")];
+    const reached = [...staticClosure("packages/sandbox/src/bwrap.ts")];
     expect(reached.filter((f) => /^packages\/(config|db|securite|verrous)\//u.test(f))).toEqual([]);
     expect(reached.filter((f) => FORBIDDEN_LEAVES.includes(f))).toEqual([]);
   });
 
   it("the import-graph walker does see a forbidden module behind a root import", () => {
-    expect(staticClosure("packages/fichiers/src/agent.ts")).toContain("packages/bac/src/index.ts");
+    expect(staticClosure("packages/fichiers/src/agent.ts")).toContain("packages/sandbox/src/index.ts");
   });
 
   it.each(["bac", "navigateur", "fichiers"])("%s/shared exposes exactly the pinned names", async (pkg) => {

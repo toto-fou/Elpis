@@ -5,8 +5,8 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { estErreurAgent } from "@elpis/bac";
-import type { ErreurAgent } from "@elpis/bac";
+import { estErreurAgent } from "@elpis/sandbox";
+import type { ErreurAgent } from "@elpis/sandbox";
 import { intPy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { MAX_FILE } from "@elpis/fichiers";

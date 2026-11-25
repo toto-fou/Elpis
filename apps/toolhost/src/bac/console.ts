@@ -13,7 +13,7 @@ import {
   resetUserSandboxCache,
   sousVerrouDeCycle,
   which,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import {
   decoderUtf8Py,
   ErreurJsonPy,

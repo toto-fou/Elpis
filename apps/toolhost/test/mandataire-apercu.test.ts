@@ -14,7 +14,7 @@ import {
   creerFamilleMandataireApercu,
   requeteStarlette,
 } from "../src/mandataire-apercu";
-import type { IpConteneurApercu } from "@elpis/bac";
+import type { IpConteneurApercu } from "@elpis/sandbox";
 import { configTest, entetes, journalMuet } from "./aides";
 
 describe("cible amont construite comme httpx", () => {

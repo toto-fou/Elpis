@@ -3,7 +3,7 @@
 import { renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { invalidateSandboxUsage } from "@elpis/bac";
+import { invalidateSandboxUsage } from "@elpis/sandbox";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

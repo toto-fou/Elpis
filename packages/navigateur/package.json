@@ -10,7 +10,7 @@
     "./shared": "./src/shared.ts"
   },
   "dependencies": {
-    "@elpis/bac": "*",
+    "@elpis/sandbox": "*",
     "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/db": "*",

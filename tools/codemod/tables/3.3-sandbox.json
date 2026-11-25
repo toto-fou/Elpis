@@ -1,0 +1,1 @@
+[{ "from": "packages/bac", "to": "packages/sandbox", "rename": ["@elpis/bac", "@elpis/sandbox"] }]

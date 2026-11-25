@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/shell/jobs/veilleur.ts — veille des jobs de fond (shell_job) : un long-poll passif par compte sur `/v1/jobs/watch`, lots relayés au core, curseur avancé après l'acquittement, conteneur arrêté → `lost` synthétisés. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/bac";
+import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 
 import type { CompteSigne } from "../../../rappel";

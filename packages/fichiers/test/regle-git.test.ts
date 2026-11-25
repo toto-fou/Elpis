@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { configBacDepuis, profilParId } from "@elpis/bac";
-import type { ProfilReseau } from "@elpis/bac";
+import { configBacDepuis, profilParId } from "@elpis/sandbox";
+import type { ProfilReseau } from "@elpis/sandbox";
 import { adresseIpOuNul, reseauPy } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import type { HoteMachine } from "@elpis/security";

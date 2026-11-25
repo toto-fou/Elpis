@@ -10,7 +10,7 @@ import {
   profilDuBac,
   profilReseauEffectif,
   resetUserSandboxCache,
-} from "@elpis/bac";
+} from "@elpis/sandbox";
 import { surchargerConfig } from "@elpis/config";
 import { AgentClient, fileEntry } from "@elpis/fichiers";
 import { avecIdentite, creerIdentite } from "@elpis/security";

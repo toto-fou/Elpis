@@ -1,14 +1,31 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/test/failure-paths.test.ts — failures that used to be swallowed now surface or are traced (SQLite). */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brancherJournal } from "@elpis/commun";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type * as Config from "@elpis/config";
+
+const mockConfig = vi.hoisted(() => ({ dbPath: "" }));
+
+vi.mock("@elpis/config", async (original) => {
+  const real = await original<typeof Config>();
+  return {
+    ...real,
+    config: new Proxy(real.config, {
+      get: (target, key, receiver) =>
+        key === "DB_PATH" ? mockConfig.dbPath : Reflect.get(target, key, receiver),
+    }),
+    configView: () => ({ database: { generation: 3 } }),
+  };
+});
 
 import { apresValidation, ouvrirBase, ouvrirSceauImages, tableColumns, walCheckpoint } from "../src/index";
-import type { Base } from "../src/index";
+import type { Base, Executeur } from "../src/index";
+import { generationPubliee } from "../src/demarrage";
 import { schemaIncomplet } from "../src/schema";
 
 let dir: string;
@@ -44,9 +61,12 @@ describe("tableColumns", () => {
     expect(await tableColumns(base, "missing")).toEqual([]);
   });
 
-  it("a database failure now reaches the caller instead of reading as 'no column'", async () => {
-    await base.fermer();
-    await expect(tableColumns(base, "t")).rejects.toBeInstanceOf(Error);
+  it("a failing PRAGMA reaches the caller instead of reading as 'no column'", async () => {
+    const failing = {
+      dialecte: "sqlite",
+      all: (sql: string) => Promise.reject(new Error(`failed: ${sql}`)),
+    } as unknown as Executeur;
+    await expect(tableColumns(failing, "t")).rejects.toThrow(/PRAGMA table_info/u);
   });
 });
 
@@ -74,6 +94,47 @@ describe("traced fallbacks", () => {
     expect(lines.some((l) => l.startsWith("WARNING") && l.includes("after-commit callback"))).toBe(true);
   });
 
+  it("failing rollback: the original error wins and the rollback failure is warned about", async () => {
+    const spy = vi
+      .spyOn(base as unknown as { terminer: (s: unknown, valider: boolean) => Promise<void> }, "terminer")
+      .mockRejectedValue(new Error("rollback failed"));
+    await expect(
+      base.transaction(async () => {
+        throw new Error("original");
+      }),
+    ).rejects.toThrow("original");
+    spy.mockRestore();
+    expect(lines.some((l) => l.startsWith("WARNING") && l.includes("rollback of a failed transaction"))).toBe(
+      true,
+    );
+  });
+
+  it("failing ROLLBACK TO SAVEPOINT: the inner error wins and the failure is warned about", async () => {
+    await expect(
+      base.transaction(async () => {
+        await base.transaction(async () => {
+          const store = (
+            base as unknown as {
+              contexte: {
+                getStore(): { session: { executer(sql: string, ...rest: unknown[]): Promise<unknown> } };
+              };
+            }
+          ).contexte.getStore();
+          const real = store.session.executer.bind(store.session);
+          vi.spyOn(store.session, "executer").mockImplementation((sql, ...rest) =>
+            sql.startsWith("ROLLBACK TO SAVEPOINT")
+              ? Promise.reject(new Error("savepoint gone"))
+              : real(sql, ...rest),
+          );
+          throw new Error("inner");
+        });
+      }),
+    ).rejects.toThrow("inner");
+    expect(lines.some((l) => l.startsWith("WARNING") && l.includes("rollback to savepoint failed"))).toBe(
+      true,
+    );
+  });
+
   it("failed transaction: the original error wins, the rollback stays silent when it succeeds", async () => {
     await expect(
       base.transaction(async () => {
@@ -91,7 +152,35 @@ describe("ouvrirSceauImages", () => {
 
   it("a decrypted seal that is not JSON is reported as unreadable, not thrown", () => {
     const r = ouvrirSceauImages("token", fernetOf("not json"));
-    expect(r).toMatchObject({ cleAbsente: false });
-    expect("motif" in r).toBe(true);
+    expect(r).toEqual({ motif: "illisible avec la clé de chiffrement actuelle", cleAbsente: false });
+  });
+});
+
+describe("generationPubliee", () => {
+  let flagDir: string;
+
+  beforeEach(() => {
+    flagDir = mkdtempSync(join(tmpdir(), "elpis-db-flag-"));
+    mockConfig.dbPath = join(flagDir, "app.db");
+  });
+
+  afterEach(() => {
+    rmSync(flagDir, { recursive: true, force: true });
+  });
+
+  it("no switchover flag: config generation, no log", () => {
+    expect(generationPubliee()).toBe(3);
+    expect(lines).toEqual([]);
+  });
+
+  it("published flag above the config generation wins", () => {
+    writeFileSync(join(flagDir, ".db_maintenance"), JSON.stringify({ published: true, generation: 5 }));
+    expect(generationPubliee()).toBe(5);
+  });
+
+  it("unreadable flag: config generation and a warning", () => {
+    writeFileSync(join(flagDir, ".db_maintenance"), "{not json");
+    expect(generationPubliee()).toBe(3);
+    expect(lines.some((l) => l.startsWith("WARNING") && l.includes("switchover flag unreadable"))).toBe(true);
   });
 });

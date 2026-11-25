@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { ErreurPython, intPy, journalDe, reprPy, veritePy, warnThrottled } from "@elpis/commun";
+import { ErreurPython, intPy, isErrno, journalDe, reprPy, veritePy, warnThrottled } from "@elpis/commun";
 import type { FabriqueJournal } from "@elpis/commun";
 import { config, configView, DB_BACKENDS_RETIRED, dbPassword, retiredBackendMessage } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
@@ -65,8 +65,11 @@ export function generationPubliee(): number {
       const d = drapeau as Record<string, unknown>;
       if (veritePy(d["published"])) depuisDrapeau = entier(d["generation"]);
     }
-  } catch {
-    depuisDrapeau = 0;
+  } catch (e) {
+    if (isErrno(e, "ENOENT")) return depuisConfig;
+    if (!(e instanceof SyntaxError) && !(e instanceof Error && "code" in e)) throw e;
+    warnThrottled("db: switchover flag unreadable, using config.json generation", e);
+    return depuisConfig;
   }
   return Math.max(depuisConfig, depuisDrapeau);
 }

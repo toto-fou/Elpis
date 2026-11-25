@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/characterization/dist-boot.test.ts — boots the built bundles (core main and admin, toolhost) on free ports and temporary folders and waits for a 200 health check; skipped unless ELPIS_SMOKE_DIST=1. */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -33,25 +33,80 @@ async function freePort(): Promise<number> {
   });
 }
 
-/** Reduced environment: nothing from the running instance, everything under a fresh temporary folder. */
-function environment(name: string, extra: Record<string, string>): NodeJS.ProcessEnv {
+/** Writable folders and files of the core and toolhost (relative to the temporary folder): every one is redirected, none may stay under the repository. */
+const WRITABLE_DIRS: Readonly<Record<string, string>> = {
+  APP_SANDBOX_DIR: "sandboxes",
+  APP_MEMORY_DIR: "memory",
+  MCP_MEMORY_ROOT: "memory",
+  APP_SKILLS_DIR: "skills",
+  APP_USER_SKILLS_DIR: "user_skills",
+  APP_SKINS_DIR: "skins",
+  SKINS_DIR: "skins",
+  MCP_SERVERS_DIR: "mcp",
+  APP_FILE_HISTORY_DIR: "file-history",
+  APP_OFFICE_CACHE_DIR: "office-cache",
+  CHART_CACHE_DIR: "charts",
+  ELPIS_APP_LOG_DIR: "logs",
+  ELPIS_AUDIT_DIR: "audit",
+  ELPIS_BROWSER_CA_DIR: "browser-ca",
+  ELPIS_CHAT_LOCK_DIR: "chat-locks",
+  ELPIS_CHAT_RUNS_DIR: "chat-runs",
+  ELPIS_ENGINE_ACCESS_DIR: "engine-access",
+  ELPIS_OFFICE_LOCK_DIR: "office-locks",
+  ELPIS_RAG_ACCESS_DIR: "rag-access",
+  ELPIS_RUNTIME_DIR: "runtime",
+  ELPIS_TASK_RESUME_DIR: "task-resume",
+};
+const WRITABLE_FILES: Readonly<Record<string, string>> = {
+  APP_CONFIG_PATH: "config.json",
+  TOOLHOST_CONFIG: "config.json",
+  APP_DB_PATH: "db/app.db",
+  APP_ENCRYPTION_KEY_PATH: "keys/encryption.key",
+  APP_SESSION_SECRET_FILE: "keys/session.secret",
+  ELPIS_AUDIT_KEY_PATH: "keys/audit.key",
+  ELPIS_VAULT_KEY_PATH: "keys/vault.key",
+  ELPIS_CA_FILE: "keys/ca.pem",
+};
+/** Repository paths where a run could leave state; compared before and after. */
+const STATE_PATHS = [
+  "user_db",
+  "logs",
+  "config.json*",
+  "toolhost.json*",
+  "user_sandboxes",
+  "user_skills",
+  "skins_utilisateur",
+  ".vault*",
+];
+
+function repositoryState(): string {
+  return execFileSync("git", ["status", "--porcelain", "--ignored", "--", ...STATE_PATHS], {
+    cwd: ROOT,
+    encoding: "utf-8",
+  });
+}
+
+const stateBefore = enabled ? repositoryState() : "";
+
+/** Reduced environment: the repository is the read-only code root (frontend, system prompts), everything writable lives under a fresh temporary folder. */
+function environment(name: string, extra: Record<string, string>): { env: NodeJS.ProcessEnv; dir: string } {
   const dir = mkdtempSync(path.join(tmpdir(), `elpis-smoke-${name}-`));
   tempDirs.push(dir);
-  for (const d of ["home", "sandboxes", "db", "audit"]) mkdirSync(path.join(dir, d));
+  mkdirSync(path.join(dir, "home"));
+  for (const d of new Set(Object.values(WRITABLE_DIRS))) mkdirSync(path.join(dir, d));
+  for (const f of new Set(Object.values(WRITABLE_FILES)))
+    mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
   writeFileSync(path.join(dir, "config.json"), "{}");
-  return {
+  const env: NodeJS.ProcessEnv = {
     PATH: process.env["PATH"] ?? "",
     HOME: path.join(dir, "home"),
     TMPDIR: dir,
-    ELPIS_RACINE: dir,
-    APP_CONFIG_PATH: path.join(dir, "config.json"),
-    APP_DB_PATH: path.join(dir, "db", "app.db"),
-    APP_SANDBOX_DIR: path.join(dir, "sandboxes"),
-    ELPIS_AUDIT_DIR: path.join(dir, "audit"),
-    ELPIS_AUDIT_KEY_PATH: path.join(dir, "audit", "key"),
-    TOOLHOST_CONFIG: path.join(dir, "config.json"),
+    ELPIS_RACINE: ROOT,
     ...extra,
   };
+  for (const [k, v] of Object.entries(WRITABLE_DIRS)) env[k] = path.join(dir, v);
+  for (const [k, v] of Object.entries(WRITABLE_FILES)) env[k] = path.join(dir, v);
+  return { env, dir };
 }
 
 interface Child {
@@ -60,9 +115,10 @@ interface Child {
   failure: Error | null;
 }
 
-function launch(bundle: string, env: NodeJS.ProcessEnv): Child {
+function launch(bundle: string, boot: { env: NodeJS.ProcessEnv; dir: string }): Child {
   const proc = spawn(process.execPath, [path.join(ROOT, bundle)], {
-    env,
+    env: boot.env,
+    cwd: boot.dir,
     stdio: ["ignore", "ignore", "pipe"],
   });
   const child: Child = { process: proc, stderr: [], failure: null };
@@ -110,6 +166,9 @@ afterAll(async () => {
   await stopped;
   clearTimeout(forced);
   for (const d of tempDirs) rmSync(d, { recursive: true, force: true });
+  if (!enabled) return;
+  expect(tempDirs.filter((d) => existsSync(d))).toEqual([]);
+  expect(repositoryState(), "a run wrote state under the repository").toBe(stateBefore);
 }, 30_000);
 
 describe.skipIf(!enabled)("built bundles boot (dist)", () => {

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/session.ts — `pw_session` : ouverture (garde de l'adresse ; quand un secret attaché couvre l'origine, session ordinaire ouverte pour lui avec le TLS de sa politique et un `http-auth` appliqué, liée à ce secret et reprise pour lui ensuite ; propriété posée par l'outil), arrêt, état, liste, nettoyage ; aucun identifiant n'est accepté ni retenu. */
 import {
-  bestEffort,
   ErreurPython,
   estDict,
   intPy,
@@ -24,6 +23,7 @@ import type { Appel, ServicesBrowser } from "./appel";
 import { lier, oublier, oublierProprietaire, sessionDuSecret } from "./liaisons";
 import { dureeLiaisonMs, lierAuRelais, oublierAuRelais } from "./bac";
 import { applicables, HORS_APPLICATION, refusSecret, resolutionDifferee, SANS_IDENTIFIANT } from "./secrets";
+import { bestEffortQuiet } from "../../best-effort";
 
 /** Secret qui ouvre la session : désigné (`secret=`), sinon le seul attaché qui couvre l'origine (sans valeur). */
 interface SecretDeSession {
@@ -233,7 +233,7 @@ async function demarrer(
     const sid = veritePy(resultat["session_id"]) ? resultat["session_id"] : resultat["sid"];
     const ouverte = !veritePy(resultat["error"]) && resultat["ok"] !== false;
     if (veritePy(sid) && username && ouverte)
-      await bestEffort("browser: recording the session owner", () =>
+      await bestEffortQuiet("browser: recording the session owner", () =>
         recordPwSessionOwner(strPy(sid), username),
       );
     if (choix !== null && ouverte && veritePy(sid)) {

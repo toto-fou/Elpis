@@ -30,6 +30,7 @@ import type { SousAgentHote } from "@elpis/securite";
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";
 import { redactedCause } from "../../redacted-cause";
+import { noterHistoriqueIndisponible } from "../changements";
 
 /** `TIMEOUT` : commandes git LOCALES (le réseau a le sien, 120 s), lu une fois comme le Python. */
 export const TIMEOUT = Math.max(5, Math.trunc(Number(config.GIT_TOOL_TIMEOUT_S) || 60));
@@ -283,21 +284,25 @@ export class CompteGit {
   /** Id du compte : identité de l'enveloppe, sinon rappel au core ; jamais 0 pour un compte connu sur un hôte distant (défaut Python corrigé). */
   async uid(): Promise<number> {
     if (this.idConnu !== null) return this.idConnu;
+    let echec = false;
     let id =
       this.espace !== null
         ? Math.max(0, this.espace.uid)
         : await userIdFor(this.username).catch((e: unknown) => {
-            warnThrottled("git: resolving the account id", e);
+            warnThrottled("git: resolving the account id", redactedCause(e));
+            echec = true;
             return 0;
           });
     if (!id && this.source.identityForUsername)
       id =
         (
           await this.source.identityForUsername(this.username).catch((e: unknown) => {
-            warnThrottled("git: resolving the account identity", e);
+            warnThrottled("git: resolving the account identity", redactedCause(e));
+            echec = true;
             return null;
           })
         )?.user_id ?? 0;
+    if (!id && echec) noterHistoriqueIndisponible(this.username);
     this.idConnu = id;
     return id;
   }

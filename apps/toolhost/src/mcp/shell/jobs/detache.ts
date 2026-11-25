@@ -20,10 +20,12 @@ import {
 import type { AgentJobs, AppuisJobs } from "./outil";
 import { formatResult } from "../pont";
 import type { ResultatExec } from "../pont";
-import { bestEffort } from "@elpis/commun";
+import { bestEffortQuiet } from "../../../best-effort";
+import { estErreurAnnulation, warnThrottled } from "@elpis/commun";
+import { redactedCause } from "../../../redacted-cause";
 
 /** Réglages de l'attente (modifiables par les tests). */
-export const reglagesDetache = { sondeMs: 200, relanceMs: 1_000 };
+export const reglagesDetache = { sondeMs: 200, relanceMs: 1_000, pannesMax: 5 };
 
 const TERMINAUX: ReadonlySet<string> = new Set(["exited", "killed", "lost", "failed"]);
 const NOTE_REPRISE = "The command you started with execute_shell finished: read its result and carry on.";
@@ -68,7 +70,7 @@ async function marquerLivre(
   if (livrer === undefined) return;
   for (let essai = 0; essai < 3; essai++) {
     if (
-      ((await bestEffort("shell job: marking delivered", () => livrer.call(a.rappel, compte, jobId))) ??
+      ((await bestEffortQuiet("shell job: marking delivered", () => livrer.call(a.rappel, compte, jobId))) ??
         null) !== null
     )
       return;
@@ -119,10 +121,30 @@ export async function executerDetache(
   const agent = agentJobs(sb.agent);
   const debut = Date.now();
   const echeance = debut + d.timeoutS * 1000;
+  let pannes = 0;
   while (!ctx.signal.aborted) {
-    const fiche = ((await bestEffort("shell job: polling the agent status", () =>
-      agent.jobsStatus(jobId, { passive: true }),
-    )) ?? [])[0];
+    let fiche: Dict | undefined;
+    try {
+      fiche = (await agent.jobsStatus(jobId, { passive: true }))[0];
+      pannes = 0;
+    } catch (e) {
+      if (ctx.signal.aborted || estErreurAnnulation(e)) break;
+      warnThrottled("shell job: polling the agent status", redactedCause(e));
+      if (++pannes >= reglagesDetache.pannesMax)
+        return {
+          resultat: err(
+            "agent_unavailable",
+            `The sandbox agent stopped answering while the command ran as background job ${jobId}; its state is unknown.`,
+            {
+              job_id: jobId,
+              log: journalDuJob(jobId),
+              fix: "Check it with shell_jobs status in a moment.",
+              retryable: true,
+            },
+          ),
+          termine: false,
+        };
+    }
     const etat = String(fiche?.["state"] ?? "");
     if (TERMINAUX.has(etat) && !ctx.signal.aborted) {
       if (etat !== "exited" && etat !== "killed") {
@@ -136,7 +158,27 @@ export async function executerDetache(
         };
       }
       const code = typeof fiche?.["exit_code"] === "number" ? fiche["exit_code"] : -1;
-      const sortie = await lireJournal(agent, jobId, d.maxOutput).catch(() => Buffer.alloc(0));
+      let sortie: Buffer;
+      try {
+        sortie = await lireJournal(agent, jobId, d.maxOutput);
+      } catch (e) {
+        if (estErreurAnnulation(e)) throw e;
+        warnThrottled("shell job: reading the job log", redactedCause(e));
+        await marquerLivre(a, compte, jobId);
+        return {
+          resultat: err(
+            "job_log_unreadable",
+            `The command finished with exit code ${code} but its output could not be read.`,
+            {
+              job_id: jobId,
+              returncode: code,
+              log: journalDuJob(jobId),
+              fix: `Read ${journalDuJob(jobId)} with read_file (tail or grep).`,
+            },
+          ),
+          termine: true,
+        };
+      }
       const brut: ResultatExec = {
         returncode: code,
         stdout: sortie,

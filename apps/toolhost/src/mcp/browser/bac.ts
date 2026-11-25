@@ -26,7 +26,7 @@ import {
   montagesNavigateur,
 } from "@elpis/bac";
 import type { EtatBac, UserSandbox } from "@elpis/bac";
-import { bestEffort, isErrno, journalDe, warnThrottled } from "@elpis/commun";
+import { isErrno, journalDe, warnThrottled } from "@elpis/commun";
 import { liveConfigValue } from "@elpis/config";
 import {
   autoriteARenouveler,
@@ -43,6 +43,7 @@ import type { Autorite, JugeRelais, LiaisonRelais, ServiceNavigateur } from "@el
 
 import { bacDuCompteOutil } from "../espace";
 import { redactedCause } from "../../redacted-cause";
+import { bestEffortQuiet } from "../../best-effort";
 
 const log = (): ReturnType<typeof journalDe> => journalDe("browser");
 
@@ -281,7 +282,7 @@ async function relaisDuCompte(e: EtatCompte, username: string, jeton: string): P
 async function sante(s: ServiceNavigateur): Promise<{ ok: boolean; refus: boolean; uptime: number }> {
   const down = (e: unknown): boolean =>
     isErrno(e, "ENOENT") || isErrno(e, "ECONNREFUSED") || isErrno(e, "ECONNRESET");
-  const probed = await bestEffort(
+  const probed = await bestEffortQuiet(
     "browser: health probe",
     async () => {
       const r = await requeteService(s, "/health", { delaiMs: 3_000 });
@@ -318,7 +319,7 @@ async function assurer(username: string, e: EtatCompte): Promise<void> {
     return;
   }
   if (avant.refus || avant.ok) {
-    await bestEffort("browser: stopping the browser service", () => sb.stopNavigateur());
+    await bestEffortQuiet("browser: stopping the browser service", () => sb.stopNavigateur());
     for (let i = 0; i < 50; i++) {
       const r = await sante(service);
       if (!r.ok && !r.refus) break;
@@ -388,7 +389,7 @@ export async function serviceDuCompte(username: string): Promise<ServiceNavigate
     e.activite = Date.now();
     void bacDuCompteOutil(username)
       .then((sb) => sb.marquerActivite())
-      .catch((e: unknown) => warnThrottled("browser: marking sandbox activity", e));
+      .catch((e: unknown) => warnThrottled("browser: marking sandbox activity", redactedCause(e)));
   }
   const s = serviceNavigateur(username);
   return { socket: s.socket, jeton: jetons.get(username)?.service || s.jeton };
@@ -429,7 +430,7 @@ export async function balayerNavigateursBac(maintenant = Date.now()): Promise<st
     if (maintenant - e.dernierAppel <= dureeLiaisonMs() + reglagesNavigateurBac.margeInactiviteMs) continue;
     etats.delete(u);
     rendus.push(u);
-    await bestEffort("browser: closing the secret relay", async () => {
+    await bestEffortQuiet("browser: closing the secret relay", async () => {
       await e.relais?.fermer();
     });
     log().info(`[browser] ${u}: idle, secret relay released`);

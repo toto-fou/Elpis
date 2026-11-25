@@ -2,7 +2,7 @@
 // Harnais route-mock pour VÉRIFIER le rendu ECharts des outils chart_<type>
 // (les 30 types, plus une ancienne configuration Chart.js), sans backend LLM.
 // Sert index.html + un chat contenant un !ref par type ; /api/charts/{id} renvoie
-// l'option du moteur graphique figée dans tests/frontend/chart-fixtures.json (plus de générateur : fichier figé).
+// l'option du moteur graphique figée dans tests/frontend/chart-fixtures.json (no generator anymore: frozen file).
 //   PERF_PORT=8912 node tests/frontend/chart-server.mjs
 import http from 'http';
 import fs from 'fs';

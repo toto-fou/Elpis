@@ -1424,3 +1424,12 @@ def test_alt_text_failure_is_logged_not_swallowed(monkeypatch, caplog):
     with caplog.at_level("WARNING", logger="uvicorn.error"):
         assert elements.render_element(None, None, el, None) is shape
     assert "alt text not set" in caplog.text
+
+
+def test_alt_text_with_xml_illegal_characters_is_cleaned_not_dropped(sb):
+    r = sb.run("pptx_create", path="a.pptx", slides=[{"layout": "title", "title": "A"}])
+    from elpis_office._pptx.ooxml import shapes
+    prs = Presentation(str(sb.racine / "a.pptx"))
+    shape = prs.slides[0].shapes[0]
+    shapes.set_alt_text(shape, "ok\x00 te\x01x\x1ft\x0b!")
+    assert shapes._c_nv_pr(shape).get("descr") == "ok text!"

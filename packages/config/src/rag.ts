@@ -84,8 +84,9 @@ export function urlHttp(v: unknown, defaut: string): string {
   try {
     const u = new URL(brut);
     if ((u.protocol !== "http:" && u.protocol !== "https:") || !u.hostname) return defaut;
-  } catch {
-    return defaut;
+  } catch (e) {
+    if (e instanceof TypeError) return defaut;
+    throw e;
   }
   return rstripPy(brut, "/");
 }

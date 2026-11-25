@@ -3,8 +3,11 @@
 import { readFileSync, writeSync } from "node:fs";
 
 import {
+  bestEffort,
+  ErreurLecturePy,
   ErreurPython,
   estDict,
+  isErrno,
   existePy,
   floatPy,
   getPy,
@@ -51,20 +54,53 @@ export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
   return courant;
 }
 
+/** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files, Python-style conversion errors. */
+export function isExpectedReadError(e: unknown): boolean {
+  if (e instanceof ErreurPython || e instanceof ErreurLecturePy || e instanceof SyntaxError) return true;
+  return estErreurSysteme(e);
+}
+
+/** A missing file or folder: the normal "nothing there yet", traced at debug only. */
+export function isAbsence(e: unknown): boolean {
+  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
+}
+
+/** `fn()`, or `fallback` when it throws: an expected failure is traced at debug, an unexpected one is warned. */
+export function withFallback<T>(
+  label: string,
+  fn: () => T,
+  fallback: T,
+  expected: (e: unknown) => boolean = isExpectedReadError,
+): T {
+  let done = false;
+  const value = bestEffort(
+    label,
+    () => {
+      const out = fn();
+      done = true;
+      return out;
+    },
+    expected,
+  );
+  return done ? (value as T) : fallback;
+}
+
 export function asInt(v: unknown, defaut: number): number {
-  try {
-    return intPy(v);
-  } catch {
-    return defaut;
-  }
+  return withFallback(
+    "[config] integer coercion",
+    () => intPy(v),
+    defaut,
+    (e) => e instanceof ErreurPython,
+  );
 }
 
 export function asFloat(v: unknown, defaut: number): number {
-  try {
-    return floatPy(v);
-  } catch {
-    return defaut;
-  }
+  return withFallback(
+    "[config] float coercion",
+    () => floatPy(v),
+    defaut,
+    (e) => e instanceof ErreurPython,
+  );
 }
 
 /** `None` et un texte blanc valent « absent » : une variable d'env vide n'écrase pas config.json. */
@@ -136,12 +172,15 @@ export function parseJsonPy(texte: string): unknown {
 /** `_read_json_file` : `{}` si le fichier manque, est illisible, n'est pas du JSON ou pas un objet ; un stat refusé lève. */
 export function readJsonFile(chemin: string): Dict {
   if (!existePy(chemin)) return {};
-  try {
-    const donnees = parseJsonPy(lireTextePy(chemin));
-    return estDict(donnees) ? donnees : {};
-  } catch {
-    return {};
-  }
+  return withFallback(
+    "[config] read json file",
+    () => {
+      const donnees = parseJsonPy(lireTextePy(chemin));
+      return estDict(donnees) ? donnees : {};
+    },
+    {},
+    isAbsence,
+  );
 }
 
 /** `APP_CONFIG_PATH` > `<racine>/config.json`. */

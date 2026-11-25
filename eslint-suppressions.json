@@ -2894,26 +2894,6 @@
       "count": 1
     }
   },
-  "packages/config/src/brut.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/config/src/rag.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "packages/config/src/reglages.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "packages/config/src/vivant.ts": {
-    "elpis/no-silent-failure": {
-      "count": 7
-    }
-  },
   "packages/contracts/src/systeme.ts": {
     "elpis/no-silent-failure": {
       "count": 1

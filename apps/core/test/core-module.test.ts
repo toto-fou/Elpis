@@ -2,7 +2,16 @@
 /** apps/core/test/core-module.test.ts — module runner: mode filter, wiring order per stage, extensions and route families collected in module order. */
 import { describe, expect, it } from "vitest";
 
-import { jobsOf, memoKey, moduleExtensions, moduleRoutes, wireModules } from "../src/core-module";
+import {
+  jobsOf,
+  memoKey,
+  moduleBusHooks,
+  moduleExtensions,
+  moduleRoutes,
+  stopAccountEverywhere,
+  validateModules,
+  wireModules,
+} from "../src/core-module";
 import type { CoreContext, CoreModule } from "../src/core-module";
 import type { Famille } from "../src/routes";
 
@@ -13,22 +22,22 @@ function contextOf(mode: "main" | "admin", jobs: unknown = null): CoreContext {
 }
 
 describe("core module runner", () => {
-  it("runs the wiring of a stage in module order and skips the other modes", async () => {
+  it("runs the wiring of a stage in module order and skips the other modes", () => {
     const seen: string[] = [];
     const modules: CoreModule[] = [
       { name: "a", wire: { bus: () => void seen.push("a") } },
       { name: "main-only", modes: ["main"], wire: { bus: () => void seen.push("main-only") } },
-      { name: "b", wire: { bus: async () => void seen.push("b"), jobs: () => void seen.push("b-jobs") } },
+      { name: "b", wire: { bus: () => void seen.push("b"), jobs: () => void seen.push("b-jobs") } },
     ];
-    await wireModules(modules, contextOf("admin"), "bus");
+    wireModules(modules, contextOf("admin"), "bus");
     expect(seen).toEqual(["a", "b"]);
-    await wireModules(modules, contextOf("main"), "bus");
+    wireModules(modules, contextOf("main"), "bus");
     expect(seen).toEqual(["a", "b", "a", "main-only", "b"]);
-    await wireModules(modules, contextOf("main"), "jobs");
+    wireModules(modules, contextOf("main"), "jobs");
     expect(seen.at(-1)).toBe("b-jobs");
   });
 
-  it("a failing wiring step rejects and the later modules do not run", async () => {
+  it("a failing wiring step names its module and stage, keeps the cause and stops the later modules", () => {
     const seen: string[] = [];
     const modules: CoreModule[] = [
       {
@@ -41,7 +50,15 @@ describe("core module runner", () => {
       },
       { name: "after", wire: { auth: () => void seen.push("after") } },
     ];
-    await expect(wireModules(modules, contextOf("main"), "auth")).rejects.toThrow("boom");
+    let failure: unknown;
+    try {
+      wireModules(modules, contextOf("main"), "auth");
+    } catch (e) {
+      failure = e;
+    }
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe("broken at auth: boom");
+    expect((failure as Error).cause).toBeInstanceOf(Error);
     expect(seen).toEqual([]);
   });
 
@@ -79,5 +96,44 @@ describe("core module runner", () => {
 
   it("memo keys are distinct even for the same name", () => {
     expect(memoKey("same").id).not.toBe(memoKey("same").id);
+  });
+
+  it("validates unique names and non-empty modes", () => {
+    expect(() => validateModules([{ name: "a" }, { name: "a" }])).toThrow("'a' is listed twice");
+    expect(() => validateModules([{ name: "a", modes: [] }])).toThrow("empty modes list");
+    expect(() => validateModules([{ name: "a" }, { name: "b", modes: ["main"] }])).not.toThrow();
+  });
+
+  it("merges bus hooks and refuses the same hook from two modules", () => {
+    const canSeeModels = () => true;
+    const onStreamOpen = () => undefined;
+    const merged = moduleBusHooks(
+      [
+        { name: "a", busHooks: () => ({ canSeeModels }) },
+        { name: "b", busHooks: () => ({ onStreamOpen }) },
+      ],
+      contextOf("main"),
+    );
+    expect(merged).toEqual({ canSeeModels, onStreamOpen });
+    expect(() =>
+      moduleBusHooks(
+        [
+          { name: "a", busHooks: () => ({ canSeeModels }) },
+          { name: "b", busHooks: () => ({ canSeeModels }) },
+        ],
+        contextOf("main"),
+      ),
+    ).toThrow("bus hook 'canSeeModels' given twice");
+  });
+
+  it("sums the executions stopped by each module, in order", () => {
+    const seen: number[] = [];
+    const modules: CoreModule[] = [
+      { name: "a", stopAccount: (_ctx, uid) => (seen.push(uid), 2) },
+      { name: "none" },
+      { name: "b", stopAccount: () => 3 },
+    ];
+    expect(stopAccountEverywhere(modules, contextOf("main"), 7)).toBe(5);
+    expect(seen).toEqual([7]);
   });
 });

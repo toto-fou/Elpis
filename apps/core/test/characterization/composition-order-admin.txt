@@ -34,6 +34,7 @@ brancherOutilsMcp
 brancherInvalidationOutils
 installerClientVoix
 abort listener: abort
+stop: accès au /work des comptes
 startup: détection des capacités llama background
 startup: sonde du moteur d'inférence modes=main background
 startup: entretien quotidien modes=main background

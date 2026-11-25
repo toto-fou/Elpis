@@ -3,13 +3,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-<<<<<<< HEAD
-import { describe, expect, it } from "vitest";
-import { assembleChangelog, availableFragments, fragmentProblems, internalProblems } from "../version.mts";
-=======
 import { afterAll, describe, expect, it } from "vitest";
-import { assembleChangelog, availableFragments, fragmentProblems } from "../version.mts";
->>>>>>> rf/0.2-changelog-fragments
+import { assembleChangelog, availableFragments, fragmentProblems, internalProblems } from "../version.mts";
 
 describe("assembleChangelog", () => {
   it("creates the headings in type order", () => {

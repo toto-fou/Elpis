@@ -1,0 +1,3260 @@
+{
+  "apps/core/scripts/construire.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/admin/bac.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/admin/pilote-bac.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/admin/securite.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/admin/vue.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/administration/config-sous-verrou.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/administration/executeurs.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/administration/hotes-outils.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/administration/prompts-systeme.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/apparence/comptes-perso.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/apparence/perso.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/apparence/skins.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/boucle/analyse-appels.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/boucle/dispatch-outils.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "apps/core/src/boucle/execution-outils.ts": {
+    "@typescript-eslint/only-throw-error": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/boucle/flux-llm.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/boucle/journal-llm.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/boucle/orchestrateur.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/boucle/ports.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/core/src/boucle/run.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/boucle/surveillance.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/comptes/ouverture.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/comptes/reglages.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/contexte/assemblage.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/contexte/compresseur.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/contexte/config-contexte.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/contexte/elagage.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/contexte/etat-compression.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/contexte/porte-compaction.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/contexte/tokens.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/evenements/canal.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/evenements/cron.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/evenements/journal-commun.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "apps/core/src/evenements/journal-staff.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/evenements/systeme.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/executions/chronologie.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/executions/registre.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/exploitation/base.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/exploitation/identite.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/exploitation/journal-cli.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/exploitation/lanceur.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/exploitation/rag.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/admin-audit.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/admin-base.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/admin-config.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/familles/admin-cycle.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/admin-executeurs.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/familles/admin-images.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/admin-integrations.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/familles/admin-llm.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/admin-securite.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/familles/admin-vue.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/apparence.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/bureau.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/familles/chat-controle.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/chat.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/familles/comptes.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "apps/core/src/familles/config.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/familles/git.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/identite.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/familles/images.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/interface.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/familles/interne-jobs.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/interne-toolhost.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/familles/jetons.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/familles/llm.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/familles/mcp.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/familles/memoire.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "apps/core/src/familles/metriques.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/familles/oauth.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/familles/routines.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/git/connecteurs.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/core/src/git/garde.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/git/http.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/git/pr.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/git/resolveur.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/graphiques/incrustation.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/graphiques/moteur/cache.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/identite/essai.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/identite/fournisseurs.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identite/oidc/configuration.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/identite/oidc/deconnexion.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identite/oidc/essai-blanc.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identite/oidc/essai.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/identite/oidc/flux.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identite/oidc/preuve.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identite/oidc/rechauffement.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identite/sortant.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/images/config.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/images/enrichissement.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/images/http.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/images/magasin.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/images/openai.ts": {
+    "@typescript-eslint/only-throw-error": {
+      "count": 1
+    }
+  },
+  "apps/core/src/interface/compression.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/interface/pages.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/interface/statiques.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/interface/urls-publiques.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/jobs/magasin.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/jobs/reglages.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/jobs/rendu.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/jobs/service.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/journal-securite/centralisation.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/journal-securite/diff-config.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/journal-securite/etat.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/journal-securite/recherche.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/journal-securite/reglages.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/journal-securite/retention.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/acces-moteurs.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/cache-modeles.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/capacites.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/cible.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/client-http.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/connecteurs.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/llm/constantes.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/fenetre-contexte.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/fournisseurs/anthropic.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/fournisseurs/llama-flux.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/fournisseurs/llama-modeles.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/fournisseurs/llamacpp.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/llama-http.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "apps/core/src/llm/modeles.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/moteurs.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/core/src/llm/ordonnanceur/disjoncteur.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/ordonnanceur/file.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/parametres.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/part-compte.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/registre-caches.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/reprises.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/core/src/llm/sante.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/llm/sonde-moteur.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/memoire/gestionnaire.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/memoire/journal.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/memoire/magasin.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/memoire/migration.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/memoire/outil.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "apps/core/src/memoire/sessions.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observabilite/fournisseurs/base.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observabilite/fournisseurs/moteur.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observabilite/fournisseurs/usage.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observabilite/fuseau.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observabilite/journal-acces.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observabilite/metriques-evenements.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/observabilite/moniteur.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/observabilite/prometheus.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/observabilite/rapports.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observabilite/registre.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/observabilite/sondes.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "apps/core/src/observabilite/traces.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/observabilite/usage-contexte.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/ops/bascule.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "apps/core/src/ops/entretien.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/ops/purge-revocations.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/ops/redemarrage.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/ops/restauration.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/ops/sauvegarde-distante.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "apps/core/src/ops/sauvegarde.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/ops/transfert.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/ops/travail-hote.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/ops/zip-disque.ts": {
+    "@typescript-eslint/only-throw-error": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/catalogue.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/categories.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/erreur-outil.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/integres/routine.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/integres/task/bilan.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/outils/integres/task/brief.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/integres/task/controles.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/outils/integres/task/evenements.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/outils/integres/task/fond.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/integres/task/magasin-reprise.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "apps/core/src/outils/integres/task/reglages.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/outils/integres/task/reprise.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/outils/integres/task/tour.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/mcp/clients.ts": {
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "apps/core/src/outils/mcp/famille-chart.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/openapi.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/outils/todo/ecriture.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/prompts/systeme.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/rag/acces.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/rag/admin.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/rag/client.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/rag/collections.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/rag/decoupage.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/rag/depot.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/rag/entretien.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/rag/essai.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/rag/etat.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/rag/extracteur.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/rag/indexeur.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/rag/outils-chat.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/rag/rendu.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "apps/core/src/rag/sources.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/rag/travaux.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/rag/vision.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/relais/hotes.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/relais/index.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/relais/placement.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/relais/services.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/routines/magasin.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/routines/meneur.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/src/routines/planificateur.ts": {
+    "no-restricted-syntax": {
+      "count": 15
+    }
+  },
+  "apps/core/src/secrets/attache.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/secrets/import-ax.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/secrets/portee.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/secrets/stockage.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/skills/bibliotheque.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "apps/core/src/skills/outils.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tour/etat.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tour/execution.ts": {
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 13
+    }
+  },
+  "apps/core/src/tour/image.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/src/tour/journal-run.ts": {
+    "no-restricted-syntax": {
+      "count": 12
+    }
+  },
+  "apps/core/src/tour/preparation.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tour/suivi-run.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/src/voix/client.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/core/test/aides.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/apparence.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/base.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/boucle/dispatch-outils.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 3
+    }
+  },
+  "apps/core/test/boucle/echeance.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/boucle/faux-moteur.ts": {
+    "@typescript-eslint/only-throw-error": {
+      "count": 1
+    }
+  },
+  "apps/core/test/boucle/orchestrateur.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "apps/core/test/bureau/lan.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/bureau/requetes.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/bureau/routes-bureau.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/conformite/oidc-cles-userinfo.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/conformite/oidc-matrice.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/conformite/oidc-produits-cas.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/conformite/oidc-produits.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/conformite/securite-tls-sortant.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/deploiement.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/ecart-longueur-explicite.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/executions/goldens-runs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/exploitation/admin-base.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/exploitation/admin-skins-runs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/exploitation/cli-sauvegarde.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/exploitation/creation-comptes.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/exploitation/rag-doctor.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/exploitation/sauvegarde.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/graphiques/moteur-graphiques.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/graphiques/moteur-primitives.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/images/magasin.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/images/moteurs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/images/routes.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/images/vecteurs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/journal-securite/etat.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/journal-securite/prefiltre.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/journal-securite/recherche.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/journal-securite/reglages.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/journal-securite/socle-refus.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/memoire/outil.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/memoire/vecteurs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/observabilite/admin.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/outils/catalogue.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "apps/core/test/outils/categories.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/outils/integres/task/lancement.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    }
+  },
+  "apps/core/test/outils/mcp/clients.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/outils/mcp/faux-serveur.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/core/test/outils/mcp/garde.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/parite/capture.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/parite/capture.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/python.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/rag/admin-routes.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/rag/aides-indexation.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/rag/aides-routes.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/rag/depot.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/rag/rag.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/rag/securite-decoupage-regex.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/rag/travailleur.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/reglages.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/relais/vecteurs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/relais/ws.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/robustesse.test.ts": {
+    "@typescript-eslint/only-throw-error": {
+      "count": 1
+    }
+  },
+  "apps/core/test/routes-skills.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/routines/planificateur.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 5
+    }
+  },
+  "apps/core/test/routines/securite-webhook-contexte.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    }
+  },
+  "apps/core/test/securite-admin-local.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/securite-auth-motifs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/securite-auth-sortant-bornes.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/securite-auth-sortant-nom.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/securite-auth-sortant.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/securite-compte-suspendu.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "apps/core/test/securite-oidc-deconnexion.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/core/test/securite-oidc.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tour/acces-moteur-illisible.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tour/annulation-hors-evenements.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tour/goldens-flux-route.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    }
+  },
+  "apps/core/test/verrous-demarrage.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/core/test/voix/voix.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/bac/console.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/bac/instantanes.ts": {
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "apps/toolhost/src/bac/interne.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/bac/routes-me.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/composition.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/config.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/fichiers/entretien.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/fichiers/outils.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/fichiers/quota.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/fichiers/remplacement.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/fichiers/tar.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/fichiers/travail.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/import-ax.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/browser/bac.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/mcp/browser/fichiers.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/browser/memoire.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/browser/page.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/browser/session.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/changements.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/disque.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/fs/acces.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/fs/code/jetons-py.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/fs/edition.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/fs/gestion.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/fs/lecture.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/git/commun.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/git/ecriture.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/git/famille.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/git/requete.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/git/rf.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/git/travail.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/office/rappels.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/office/worker.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/shell/jobs/detache.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/shell/jobs/veilleur.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/shell/outil.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/mcp/shell/pont.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/skill-run/outil.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/office/apercu.ts": {
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "apps/toolhost/src/office/conversion.ts": {
+    "no-restricted-syntax": {
+      "count": 10
+    }
+  },
+  "apps/toolhost/src/office/elagage.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/office/xlsx.ts": {
+    "@typescript-eslint/only-throw-error": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/office/xml.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/rappel.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/terminal/pty.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/terminal/quota.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/terminal/routes.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/terminal/sessions.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/terminal/ws.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/trames.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/browser-bac-e2e.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/test/faux-navigateur.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/fs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/office-vecteurs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/shell-detache.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/test/shell-job.test.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/test/terminal.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/vecteurs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/src/captures.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "browser-service/src/destinations.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "browser-service/src/enregistrement.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "browser-service/src/evenements.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "browser-service/src/geste_util.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "browser-service/src/gestes.ts": {
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "browser-service/src/interaction.ts": {
+    "no-restricted-syntax": {
+      "count": 17
+    }
+  },
+  "browser-service/src/localisateur.ts": {
+    "no-restricted-syntax": {
+      "count": 19
+    }
+  },
+  "browser-service/src/main.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/src/motif.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/src/nav_util.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/src/page_util.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/src/proxy_guard.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "browser-service/src/recorder_util.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "browser-service/src/result_util.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "browser-service/src/routes/action.ts": {
+    "no-restricted-syntax": {
+      "count": 16
+    }
+  },
+  "browser-service/src/routes/chaine.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "browser-service/src/routes/connexion.ts": {
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 22
+    }
+  },
+  "browser-service/src/routes/demarrage.ts": {
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "browser-service/src/routes/divers.ts": {
+    "no-restricted-syntax": {
+      "count": 9
+    }
+  },
+  "browser-service/src/routes/inspection.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "browser-service/src/routes/localiser.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "browser-service/src/routes/observation.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "browser-service/src/routes/onglets.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "browser-service/src/routes/page.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "browser-service/src/routes/simulations.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "browser-service/src/secret_util.ts": {
+    "no-restricted-syntax": {
+      "count": 16
+    }
+  },
+  "browser-service/src/session_util.ts": {
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    }
+  },
+  "browser-service/src/sessions.ts": {
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "browser-service/src/tab_util.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/src/url_guard.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/test/actions_elements.integration.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/test/aides/service.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "browser-service/test/securite-valeurs-mot-de-passe.integration.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/test/session_navigation.integration.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "browser-service/test/session_securisee.integration.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/app/page.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/app/racine/chrome.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/app/racine/notifications.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "frontend/src/app/racine/racine.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "frontend/src/app/racine/session-onglet.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "frontend/src/components/chat/modales/ModaleAide.vue": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/components/editor/ElementArbre.vue": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/components/editor/OngletsEditeur.vue": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/agents.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/apercu.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/comptes.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "frontend/src/features/admin/config.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/donnees.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/enregistrement.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/admin/identite.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/inference.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/admin/journalisation.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/journaux.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/admin/metriques.ts": {
+    "no-restricted-syntax": {
+      "count": 9
+    }
+  },
+  "frontend/src/features/admin/navigation.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/admin/palette.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/periode.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/prompts.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/rapport.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/sandbox.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/securite.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/serveur.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/skins.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/admin/transferts.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "frontend/src/features/auth/auth.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "frontend/src/features/auth/sse-systeme.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/auth/sso.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/chat/coeur/chat.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/chat/coeur/compression-manuelle.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "frontend/src/features/chat/coeur/deltas-outils.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "frontend/src/features/chat/coeur/envoi.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/coeur/formats.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/coeur/generation.ts": {
+    "no-restricted-syntax": {
+      "count": 13
+    }
+  },
+  "frontend/src/features/chat/coeur/outils-chat.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/chat/coeur/runs.ts": {
+    "no-restricted-syntax": {
+      "count": 13
+    }
+  },
+  "frontend/src/features/chat/coeur/segments-vue.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/coeur/vue-flux.ts": {
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "frontend/src/features/chat/composeur/composeur.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/chat/composeur/depot.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/composeur/liste-serveur.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/composeur/premier-envoi.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/composeur/slash.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/chat/composeur/templates.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/chat/details-run.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/chat/flux/aides.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/flux/compression.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/chat/historique/historique.ts": {
+    "no-restricted-syntax": {
+      "count": 9
+    }
+  },
+  "frontend/src/features/chat/historique/ouverture.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/chat/historique/recherche.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/jobs/client.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/message/captures-web.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/chat/message/edition.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/message/effets.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/chat/message/fichiers-modifies.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/chat/message/graphiques-tour.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/modeles/modeles.ts": {
+    "no-restricted-syntax": {
+      "count": 12
+    }
+  },
+  "frontend/src/features/chat/outils/agents.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/outils/format.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/chat/outils/segments.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/chat/outils/sortie.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/rendu/coloration.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/chat/rendu/echarts-ssr.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/rendu/enrichissement.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/chat/rendu/fin-de-bloc.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/rendu/graphiques.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/chat/rendu/habillage-code.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/rendu/markdown.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/chat/rendu/purification.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/chat/rendu/svg.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/apercu.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/editor/arbre.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/editor/barre-etat.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "frontend/src/features/editor/diff.ts": {
+    "no-restricted-syntax": {
+      "count": 10
+    }
+  },
+  "frontend/src/features/editor/disque.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "frontend/src/features/editor/ecriture-modele.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/editor/editeur.ts": {
+    "no-restricted-syntax": {
+      "count": 12
+    }
+  },
+  "frontend/src/features/editor/enregistrement.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/editor/etat.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/fichiers.ts": {
+    "no-restricted-syntax": {
+      "count": 14
+    }
+  },
+  "frontend/src/features/editor/flux-assistant.ts": {
+    "no-restricted-syntax": {
+      "count": 15
+    }
+  },
+  "frontend/src/features/editor/git.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "frontend/src/features/editor/import-sandbox.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/editor/instances.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "frontend/src/features/editor/lecture.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/editor/memoire-onglets.ts": {
+    "no-restricted-syntax": {
+      "count": 10
+    }
+  },
+  "frontend/src/features/editor/mise-en-page.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/modeles.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/editor/onglets-ouverts.ts": {
+    "no-restricted-syntax": {
+      "count": 17
+    }
+  },
+  "frontend/src/features/editor/outils-editeur.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "frontend/src/features/editor/ouverture-rapide.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/raccourcis.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/redimension.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/editor/sauvegarde.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/schemas-bac.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/secours.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/editor/visionneuses.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/editor/vue-scindee.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/images/images.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/mascotte/accueil.ts": {
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/rag/collections-chat.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "frontend/src/features/rag/decoupage.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/rag/notice-recherche.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/rag/visionneuse.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/reglages/affichage-chat.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/reglages/agents.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/reglages/aide-rendu.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/reglages/apparence.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/reglages/archives.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/reglages/connexions.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/reglages/echantillonnage.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/reglages/habillage.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/features/reglages/mcp.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/features/reglages/memoire.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/reglages/modale.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/reglages/persistance.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/reglages/preferences.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/reglages/prompts.ts": {
+    "no-restricted-syntax": {
+      "count": 12
+    }
+  },
+  "frontend/src/features/reglages/skins-perso.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "frontend/src/features/routines/journal.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/routines/routines.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/secrets/chat.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/skills/skills.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/features/studio/automatisation.ts": {
+    "no-restricted-syntax": {
+      "count": 23
+    }
+  },
+  "frontend/src/features/studio/dialogue.ts": {
+    "no-restricted-syntax": {
+      "count": 18
+    }
+  },
+  "frontend/src/features/studio/menu.ts": {
+    "no-restricted-syntax": {
+      "count": 9
+    }
+  },
+  "frontend/src/features/terminal/connexion.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "frontend/src/features/terminal/sessions.ts": {
+    "no-restricted-syntax": {
+      "count": 21
+    }
+  },
+  "frontend/src/features/voix/lecture.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "frontend/src/features/voix/micro.ts": {
+    "no-restricted-syntax": {
+      "count": 11
+    }
+  },
+  "frontend/src/features/voix/voix.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "frontend/src/modeles/scenario-model.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/platform/differe.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "frontend/src/platform/http/client.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/platform/http/resultat.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/platform/mouvement.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "frontend/src/platform/repos.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/platform/streams/ndjson.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/utils/focus.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/utils/lecture-json.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/utils/office-model.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "frontend/src/utils/url-sure.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "migration-kit/goldens_check.mts": {
+    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/cookie.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/etat-compte.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/auth/src/garde.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/auth/src/jetons.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/auth/src/oauth.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/auth/src/revocations.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/session.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/auth/test/interne.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/auth/test/oauth-telechargement.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/auth/test/python.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bac/src/conteneur.ts": {
+    "no-restricted-syntax": {
+      "count": 12
+    }
+  },
+  "packages/bac/src/durcissement.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bac/src/navigateur.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/bac/src/options-run.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/bac/src/profils.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bac/src/registre.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bac/src/seuils-disque.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bac/src/suppression.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/bac/src/travail.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/bac/src/usage.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "packages/bac/test/durcissement.test.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/bac/test/enveloppe-exec.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/bac/test/options-run-disque.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bac/test/options-run.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bac/test/protections.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bureau/src/agent.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/bureau/src/ancres.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/bureau/src/automatisation.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/bureau/src/detection.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/bureau/src/gestionnaires.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bureau/src/outils.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/bureau/src/rejeu.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/bureau/src/requetes.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/bureau/src/session.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "packages/commun/src/annulation.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    }
+  },
+  "packages/commun/src/droits.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/commun/src/empreinte.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/commun/src/errors.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/commun/src/json-lecture.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/commun/src/mimetypes.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/commun/src/python.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/commun/test/json-lecture.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/config/src/brut.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/config/src/rag.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/config/src/reglages.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "packages/config/src/vivant.ts": {
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "packages/config/test/vecteurs.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/systeme.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/terminal.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/src/base.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/db/src/coffre-llm-images.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/src/demarrage.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/src/init.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/src/postgres.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/src/schema.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/test/contrat.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/test/postgres.test.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/db/test/rag.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/db/test/sqlite.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/fichiers/src/agent.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/fichiers/src/git.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/fichiers/src/historique.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/fichiers/src/relais-git.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "packages/fichiers/src/verrou-ecriture.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/http/src/flux.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/http/src/journal.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/http/src/multipart.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/http/src/tls.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/images/src/pixels.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/mcp/src/concurrence.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 5
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/mcp/src/manifeste.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/mcp/src/origines.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/mcp/src/pool.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/mcp/src/serveurs.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/mcp/test/manifeste.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/mcp/test/paquet.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/mcp/test/pool.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/navigateur/src/autorite.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/navigateur/src/ax.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "packages/navigateur/src/client.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "packages/navigateur/src/mode.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/navigateur/src/relais.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 9
+    }
+  },
+  "packages/navigateur/src/session.ts": {
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "packages/navigateur/src/url.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/navigateur/test/relais.test.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/outils-mcp/src/boite.ts": {
+    "no-restricted-syntax": {
+      "count": 8
+    }
+  },
+  "packages/outils-mcp/src/limites.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/outils-mcp/src/serveur.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "packages/outils-mcp/test/differentiel.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/rag/src/decoupage-fil.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "packages/rag/src/reseau.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/rag/test/embeddings.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "packages/rag/test/recherche.test.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 1
+    }
+  },
+  "packages/securite/src/audit.ts": {
+    "no-restricted-syntax": {
+      "count": 9
+    }
+  },
+  "packages/securite/src/chiffrement.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/securite/src/coffre.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/securite/src/confinement.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/securite/src/identite.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "packages/securite/src/machine.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/securite/src/ssrf.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/securite/src/url-whatwg.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/securite/test/aides.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/securite/test/coffre.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/securite/test/identite.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/securite/test/ssrf.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/skills/src/chemins.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/skills/src/decouverte.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/verrous/src/balayage.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/verrous/src/distants.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/verrous/src/test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/verrous/src/verrou.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "packages/verrous/test/verrou.test.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "tools/generate_tailwind_css.mts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  }
+}

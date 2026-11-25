@@ -115,7 +115,7 @@ git clone https://github.com/toto-fou/Elpis.git elpis && cd elpis    # 1
 
 À la première installation, `./install.sh` demande d'abord le mode, où que soit le clone :
 **Installation standard** (recommandé) : Elpis démarre avec la machine, en services systemd
-chacun sous son propre compte système ([docs/operations.md](docs/operations.md#service-accounts)) ;
+chacun sous son propre compte système ([docs/operations.md](docs/operations/service-accounts.md#service-accounts)) ;
 un clone que ces comptes ne peuvent pas atteindre, comme dans un dossier personnel, est d'abord
 déplacé dans `/opt/elpis`, et l'installation continue de là. **Essai dans ce dossier** :
 `./elpis start` à la demande, sous votre compte, sans démarrage automatique. Sans questions,
@@ -179,7 +179,7 @@ de l'image de la sandbox tire en plus l'image `debian:bookworm-slim` de Docker
 Hub, des paquets des miroirs Debian et de PyPI, et des outils publiés sur
 GitHub et download.mozilla.org (Firefox ESR). Un serveur **sans accès à
 internet** s'installe depuis un paquet préparé sur une machine connectée :
-[docs/operations.md](docs/operations.md#installing-an-offline-server),
+[docs/operations.md](docs/operations/offline-install.md#installing-an-offline-server),
 « Installing an offline server ».
 
 | Page | Contenu |

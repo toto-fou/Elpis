@@ -494,7 +494,7 @@ def test_doctor_verifie_tout_sur_debian_12_le_socle_seul_ailleurs(racine, faux_b
 
 
 def test_commandes_de_la_doc_conformes_au_fichier():
-    texte = (REPO / "docs/operations.md").read_text(encoding="utf-8").replace("\\\n", " ")
+    texte = (REPO / "docs/operations/system-prerequisites.md").read_text(encoding="utf-8").replace("\\\n", " ")
     commandes = {}
     for m in re.finditer(rf"^# ([a-z0-9-]+) ?: .*\n{re.escape(COMMANDE)} (.+)$", texte, re.M):
         commandes[m[1]] = m[2].split()

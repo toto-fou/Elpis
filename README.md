@@ -95,7 +95,7 @@ By default, a non-admin account cannot connect any cloud provider
 engine and the connectors shared by the administrator. The administrator
 opens the chosen providers in Admin console › Users & access › Default
 permissions › Allowed providers (`llm.allowed_provider_types`,
-[docs/configuration.md](docs/configuration.md#cloud-providers-for-accounts-llmallowed_provider_types)).
+[docs/configuration.md](docs/configuration/llm-engine.md#cloud-providers-for-accounts-llmallowed_provider_types)).
 
 ## Requirements
 
@@ -119,7 +119,7 @@ git clone https://github.com/toto-fou/Elpis.git elpis && cd elpis    # 1
 
 On a first installation, `./install.sh` first asks for the mode, wherever the clone is:
 **Standard installation** (recommended): Elpis starts with the machine, as systemd services
-each under its own system account ([docs/operations.md](docs/operations.md#service-accounts));
+each under its own system account ([docs/operations.md](docs/operations/service-accounts.md#service-accounts));
 a clone those accounts cannot reach, such as one in a home folder, is moved to `/opt/elpis`
 first, and the installation goes on from there. **Trial in this folder**: `./elpis start` when
 you want it, under your account, no automatic start. Without questions, `--standard` does the
@@ -183,7 +183,7 @@ sandbox image also pulls the `debian:bookworm-slim` image from Docker Hub,
 packages from the Debian mirrors and PyPI, and tools published on GitHub and
 download.mozilla.org (Firefox ESR). A server **without internet access** is
 installed from a package prepared on a connected machine:
-[docs/operations.md](docs/operations.md#installing-an-offline-server),
+[docs/operations.md](docs/operations/offline-install.md#installing-an-offline-server),
 "Installing an offline server".
 
 | Page | Content |

@@ -172,7 +172,7 @@ enforce it, with a suppression baseline that only shrinks.
   never swallow `BaseException` or `asyncio.CancelledError`; a deliberate broad
   `except` carries `# noqa: BLE001` and a reason.
 - Setting of a Python service: read from its environment (set by `./elpis`),
-  documented in `docs/configuration.md`.
+  documented in `docs/configuration/` (`environment-variables.md`).
 
 **Database**
 
@@ -180,7 +180,7 @@ enforce it, with a suppression baseline that only shrinks.
   `packages/db/src/dialecte.ts` for anything that differs.
 - Schema: `packages/db/src/schema.ts` (tables in `schema.gen.ts`); a new
   table or column = a migration added to `MIGRATIONS_TS`
-  (`packages/db/src/init.ts`); no DDL outside `packages/db` (only
+  (`packages/db/src/migration.ts`); no DDL outside `packages/db` (only
   exception: the database transfer, `apps/core/src/ops/transfert.ts`).
 
 **Organization**

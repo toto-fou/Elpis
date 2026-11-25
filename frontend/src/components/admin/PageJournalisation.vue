@@ -391,8 +391,7 @@ const iconeEtat = (e: string): string =>
                   Copiez-le dans <span class="sup-mono">/etc/rsyslog.d/60-elpis.conf</span>, adaptez le
                   collecteur et les certificats, lancez
                   <span class="sup-mono">sudo ./elpis audit setup</span>, puis redémarrez rsyslog. Guide :
-                  <span class="sup-mono">docs/operations.md</span>, section « Security journal and log
-                  forwarding ».
+                  <span class="sup-mono">docs/operations/security-journal.md</span>.
                 </p>
               </div>
             </div>

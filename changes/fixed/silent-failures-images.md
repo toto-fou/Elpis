@@ -1,0 +1,1 @@
+- Images: a truncated EXIF block still reads as "no orientation", but any other failure while parsing it is no longer swallowed.

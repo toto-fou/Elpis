@@ -2979,11 +2979,6 @@
       "count": 2
     }
   },
-  "packages/images/src/pixels.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "packages/mcp/src/concurrence.ts": {
     "elpis/no-silent-failure": {
       "count": 2

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/session.ts — session de requête (lue / modifiée comme `Session` de Starlette) et portes de validité de deps.py. */
-import { floatPy, intPy, veritePy } from "@elpis/commun";
+import { ErreurPython, bestEffort, warnThrottled, floatPy, intPy, journalDe, veritePy } from "@elpis/commun";
 import { estTableAbsente } from "@elpis/db";
 
 import { lire, sousObjet } from "./dict";
@@ -117,11 +117,7 @@ export interface DependancesSession {
 }
 
 function reglages(config: unknown): Record<string, unknown> {
-  try {
-    return sousObjet(sousObjet(config, "security"), "session");
-  } catch {
-    return {};
-  }
+  return sousObjet(sousObjet(config, "security"), "session");
 }
 
 /** `_session_validity_checks` : âge absolu, révocation globale, par compte, par `_sid`, inactivité ; vide la session sur refus. */
@@ -153,7 +149,8 @@ export async function validerSession(
     const minCompte = floatPy(veritePy(ligne.session_min_ts) ? ligne.session_min_ts : 0.0);
     if (minCompte > 0 && loginTs < minCompte) return refus();
     if (dep.sessionAdmise && !(await dep.sessionAdmise(session.get("_auth"), ligne))) return refus();
-  } catch {
+  } catch (e) {
+    warnThrottled("[auth] session validation: account lookup failed, session refused", e, journalDe("auth"));
     return refus();
   }
   const sid = session.get("_sid");
@@ -161,7 +158,14 @@ export async function validerSession(
     try {
       if (await dep.revoquee(String(sid))) return refus();
     } catch (e) {
-      if (!estTableAbsente(e)) return refus();
+      if (!estTableAbsente(e)) {
+        warnThrottled(
+          "[auth] session validation: revocation lookup failed, session refused",
+          e,
+          journalDe("auth"),
+        );
+        return refus();
+      }
     }
   }
   if (inactivite > 0) {
@@ -175,11 +179,7 @@ export async function validerSession(
 
 /** Résultat du contrôle ; une panne transitoire ne refuse pas (fail-open des flux). */
 async function refusSaufPanne(controle: () => Promise<boolean>): Promise<boolean> {
-  try {
-    return await controle();
-  } catch {
-    return false;
-  }
+  return (await bestEffort("[auth] stream revalidation: transient failure, stream kept", controle)) ?? false;
 }
 
 /** `stream_session_still_valid` : revalidation d'un flux ouvert, sans inactivité ni écriture, et passante sur panne transitoire. */
@@ -196,8 +196,9 @@ export async function fluxEncoreValide(
   let login: number;
   try {
     login = floatPy(loginTs);
-  } catch {
-    return false;
+  } catch (e) {
+    if (e instanceof ErreurPython) return false;
+    throw e;
   }
   const cfg = reglages(dep.config());
   const maxAge = Math.min(intPy(lire(cfg, "max_age_sec", 86400)), DUREE_MAX_SESSION_S);

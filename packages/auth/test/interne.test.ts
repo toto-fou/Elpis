@@ -23,7 +23,8 @@ function texte(valeur: unknown): string {
   if (typeof valeur === "string") return valeur;
   try {
     return JSON.stringify(valeur);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return String(valeur);
   }
 }

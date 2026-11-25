@@ -33,15 +33,15 @@ export function lireSession(
   const recue = Buffer.from(valeur.slice(point + 1));
   if (!egauxEnTempsConstant(attendue, recue)) return null;
   try {
-    const { d, t } = JSON.parse(Buffer.from(charge, "base64url").toString("utf8")) as {
-      d?: unknown;
-      t?: unknown;
-    };
+    const parsed: unknown = JSON.parse(Buffer.from(charge, "base64url").toString("utf8"));
+    if (parsed === null || typeof parsed !== "object") return null;
+    const { d, t } = parsed as { d?: unknown; t?: unknown };
     const age = Math.floor(maintenant) - Number(t);
     if (!Number.isFinite(age) || age < 0 || age > maxAge) return null;
     return d !== null && typeof d === "object" && !Array.isArray(d) ? (d as Record<string, unknown>) : null;
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof SyntaxError) return null;
+    throw e;
   }
 }
 

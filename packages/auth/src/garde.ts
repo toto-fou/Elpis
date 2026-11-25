@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/garde.ts — require_user_id, rôles, et gardes d'accès du socle (session, staff, admin, loopback, service, interne). */
 
-import { HttpError, intPy, stripPy, veritePy } from "@elpis/commun";
+import { HttpError, bestEffort, intPy, stripPy, veritePy } from "@elpis/commun";
 import type { AttributsCookie } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -44,11 +44,7 @@ export function signalerRefus(
   motif: MotifRefus,
   details: Record<string, unknown> = {},
 ): void {
-  try {
-    dep.signalerRefus?.(requete, motif, details);
-  } catch {
-    /* le journal de sécurité ne bloque pas une réponse */
-  }
+  bestEffort("[auth] refusal report", () => dep.signalerRefus?.(requete, motif, details));
 }
 
 export const CHEMINS_SI_MOT_DE_PASSE_A_CHANGER = new Set([
@@ -115,8 +111,9 @@ function chemin(requete: FastifyRequest): string {
   const brut = requete.url.split("?")[0] ?? "";
   try {
     return /%2f/iu.test(brut) ? brut : decodeURIComponent(brut);
-  } catch {
-    return brut;
+  } catch (e) {
+    if (e instanceof URIError) return brut;
+    throw e;
   }
 }
 

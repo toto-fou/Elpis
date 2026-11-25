@@ -277,8 +277,33 @@ export function backoffDelay(attempt: number, options: { base?: number; cap?: nu
 
 export const RETRY_AFTER_CAP_S = 60.0;
 
-/** HTTP-dates are GMT (RFC 7231), asctime has no zone: without one, read the date as UTC, not local time. */
-const HAS_ZONE = /(?:GMT|UTC?|Z|[+-]\d{4})\s*$/i;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MON = `(?<mon>${MONTHS.join("|")})`;
+const CLOCK = String.raw`(?<h>\d{2}):(?<mi>\d{2}):(?<s>\d{2})`;
+const SHORT_DAY = "(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)";
+const LONG_DAY = "(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
+/** The three RFC 9110 HTTP-date forms: IMF-fixdate, RFC 850 (two-digit year) and asctime, all GMT. */
+const HTTP_DATES = [
+  new RegExp(String.raw`^${SHORT_DAY}, (?<day>\d{2}) ${MON} (?<year>\d{4}) ${CLOCK} GMT$`),
+  new RegExp(String.raw`^${LONG_DAY}, (?<day>\d{2})-${MON}-(?<year>\d{2}) ${CLOCK} GMT$`),
+  new RegExp(String.raw`^${SHORT_DAY} ${MON} (?<day>[ \d]\d) ${CLOCK} (?<year>\d{4})$`),
+];
+
+/** Epoch seconds of an RFC 9110 HTTP-date; `null` for any other text or an impossible date (no rollover). */
+export function parseHttpDate(raw: string, nowS: number): number | null {
+  const g = HTTP_DATES.map((re) => re.exec(raw)?.groups).find((x) => x !== undefined);
+  if (!g) return null;
+  let year = Number(g["year"]);
+  if (g["year"]?.length === 2) {
+    year += 2000;
+    if (year > new Date(nowS * 1000).getUTCFullYear() + 50) year -= 100;
+  }
+  const month = MONTHS.indexOf(g["mon"] ?? "");
+  const [day, h, mi, s] = [Number(g["day"]), Number(g["h"]), Number(g["mi"]), Number(g["s"])];
+  const monthDays = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  if (day < 1 || day > monthDays || h > 23 || mi > 59 || s > 59) return null;
+  return Date.UTC(year, month, day, h, mi, s) / 1000;
+}
 
 /** Délai d'un `Retry-After` (secondes ou date HTTP) ou `retry-after-ms`, borné à `RETRY_AFTER_CAP_S` ; `null` sans en-tête lisible. */
 export function retryAfterSeconds(
@@ -299,9 +324,10 @@ export function retryAfterSeconds(
   try {
     secondes = floatPy(brut);
   } catch {
-    const quand = Date.parse(HAS_ZONE.test(brut) ? brut : `${brut} GMT`);
-    if (Number.isNaN(quand)) return null;
-    secondes = quand / 1000 - maintenant();
+    const now = maintenant();
+    const quand = parseHttpDate(brut, now);
+    if (quand === null) return null;
+    secondes = quand - now;
   }
   return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, secondes));
 }

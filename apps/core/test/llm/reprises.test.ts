@@ -42,6 +42,41 @@ interface VecteursReprises {
   } & Description)[];
 }
 
+/** Dates from the Python parity vectors that the strict parser reads the same way: [text, epoch seconds] ; `null` = impossible or malformed, so the backoff applies. */
+const AGREED_DATES: [string, number | null][] = [
+  ["Wed, 21 Oct 2015 07:28:00 GMT", 1445412480.0],
+  ["Sunday, 06-Nov-94 08:49:37 GMT", 784111777.0],
+  ["Sun Nov  6 08:49:37 1994", 784111777.0],
+  ["Mon, 32 Jan 2024 00:00:00 GMT", null],
+  ["Wed, 29 Feb 2023 00:00:00 GMT", null],
+  ["Fri, 15 Mar 2024 12:00:00 +2500", null],
+  ["2015-10-21T07:28:00Z", null],
+  ["", null],
+  ["   ", null],
+  ["Wed, 21 Oct 2015 24:00:00 GMT", null],
+  ["Wed, 21 Oct ²015 07:28:00 GMT", null],
+  ["Wed, 21 Octobre 2015 07:28:00 GMT", null],
+];
+
+/** Python-vector dates that are not one of the three RFC 9110 forms (numeric or named zones, RFC 2822 variants, odd spacing): the strict parser returns null so the backoff applies. */
+const NOT_HTTP_DATES = new Set([
+  "Wed, 21 Oct 2015 07:28:00 +0200",
+  "21 Oct 2015 07:28:00 -0000",
+  "Thu, 01 Jan 1970 00:00:00 UT",
+  "Sun, 06 Nov 1994 08:49:37 EST",
+  "Tue, 29 Feb 2024 23:59:59 PDT",
+  "1 jan 2030 10:00 +0130",
+  "01 January 2031 10:00:05",
+  "Sat, 16 Mar 24 12:00:00 Z",
+  "Sat, 16 Mar 69 12:00:00 Z",
+  "Sat, 16 Mar 68 12:00:00 Z",
+  "Wed,21 Oct 2015 07:28:00 GMT",
+  "Wed, 21 Oct 2015 7.28.00 GMT",
+  "Wed, 21 Oct 2015 07:28 GMT",
+  "oct 21 2015 07:28:00 GMT",
+  "Wed, 21 Oct 2015, 07:28:00, GMT",
+]);
+
 const V = lireVecteurs<VecteursReprises>("moteur-reprises");
 let m: Moteur;
 let s: FauxServeur;
@@ -154,7 +189,24 @@ describe("vecteurs Python", () => {
     expect(delay("", 0)).toBeNull();
   });
 
-  it("zone-less HTTP-dates (asctime) are read as UTC whatever the host time zone", () => {
+  it("strict HTTP-date parsing agrees with the Python vectors except where Python was lenient", () => {
+    const rows: string[] = [];
+    for (const [raw, epoch] of AGREED_DATES) {
+      const delay = m.reprises.retryAfterSeconds(
+        erreurHttp(429, "", { "retry-after": raw }),
+        () => (epoch ?? 5) - 5,
+      );
+      if (delay !== (epoch === null ? null : 5))
+        rows.push(`${JSON.stringify(raw)} epoch=${epoch} delay=${delay}`);
+    }
+    for (const raw of NOT_HTTP_DATES) {
+      const delay = m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": raw }), () => 0);
+      if (delay !== null) rows.push(`${JSON.stringify(raw)} should be rejected, got ${delay}`);
+    }
+    expect(rows).toEqual([]);
+  });
+
+  it("zone-less HTTP-dates (asctime) are read as GMT whatever the host time zone", () => {
     const previous = process.env["TZ"];
     try {
       for (const tz of ["Pacific/Auckland", "America/Los_Angeles", "UTC"]) {
@@ -170,6 +222,32 @@ describe("vecteurs Python", () => {
       if (previous === undefined) delete process.env["TZ"];
       else process.env["TZ"] = previous;
     }
+  });
+
+  it("rejects merged headers, partial dates, rollover and 24:00:00 so the backoff applies", () => {
+    for (const raw of [
+      "5, 10",
+      "1 2",
+      "2025-01-01",
+      "Mon, 31 Feb 2025 00:00:00 GMT",
+      "Wed, 21 Oct 2015 24:00:00 GMT",
+      "Wed, 21 Oct 2015 07:28:00 EST",
+      "Wed, 21 Oct 2015 07:28:00 +01:00",
+      "Wed, 21 Oct 2015 07:28:00",
+    ])
+      expect(
+        m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": raw }), () => 0),
+        raw,
+      ).toBeNull();
+  });
+
+  it("RFC 850 two-digit years more than 50 years ahead mean the previous century", () => {
+    const at = (year: number) => Date.UTC(year, 0, 1) / 1000;
+    const raw = "Sunday, 06-Nov-94 08:49:37 GMT";
+    // now = 2026: 94 -> 2094 is > 2076, so 1994
+    expect(m.reprises.parseHttpDate(raw, at(2026))).toBe(Date.UTC(1994, 10, 6, 8, 49, 37) / 1000);
+    // now = 2060: 94 -> 2094 is within 50 years
+    expect(m.reprises.parseHttpDate(raw, at(2060))).toBe(Date.UTC(2094, 10, 6, 8, 49, 37) / 1000);
   });
 
   it("backoff à gigue complète : plafond min(cap, base·2^tentative)", () => {

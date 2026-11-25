@@ -24,20 +24,7 @@ export {
   versionAttendue,
 } from "./agent";
 export type { AgentListing, AgentRead, ResultatGitAgent } from "./agent";
-export {
-  agentHttp,
-  parAgent,
-  sandboxAppendChunk,
-  sandboxClear,
-  sandboxCopy,
-  sandboxDelete,
-  sandboxMkdir,
-  sandboxRename,
-  sandboxStatMtime,
-  sandboxWriteBytes,
-  sandboxWriteText,
-  validateRelPath,
-} from "./ecritures";
+export * from "./ecritures";
 export {
   connectorHosts,
   credential,
@@ -105,13 +92,4 @@ export {
   UPLOAD,
 } from "./relais-git";
 export type { GardeTicket, OptionsTicket, SpecRelais, VerdictDepot } from "./relais-git";
-export {
-  avecVerrouEcriture,
-  DELAI_VERROU_S,
-  lockName,
-  locksBase,
-  prendreVerrouEcriture,
-  sha256Bytes,
-  verrouillageActif,
-} from "./verrou-ecriture";
-export type { VerrouEcriture } from "./verrou-ecriture";
+export * from "./verrou-ecriture";

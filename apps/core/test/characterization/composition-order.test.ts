@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { composer } from "../../src/composition";
 import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
+import type { Journal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
 import { journalMuet } from "../aides";
@@ -109,8 +110,18 @@ vi.mock("../../src/outils/mcp/en-processus", async (orig) =>
   ]),
 );
 
-/** Cycle that records every registration, in order, next to the port installers. */
+/** Cycle that records every registration, in order, next to the port installers; abort listeners on its signal included. */
 class CycleEnregistreur extends CycleDeVie {
+  constructor(journal: Journal) {
+    super(journal);
+    const signal = this.signalArret;
+    const real = signal.addEventListener.bind(signal) as (type: string, ...rest: unknown[]) => void;
+    (signal as { addEventListener: unknown }).addEventListener = (type: string, ...rest: unknown[]): void => {
+      calls.order.push(`abort listener: ${type}`);
+      real(type, ...rest);
+    };
+  }
+
   override auDemarrage(
     nom: string,
     executer: () => unknown,

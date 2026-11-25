@@ -6,15 +6,19 @@ installerComptesSkills
 installerPrimitivesBureau
 installerAncres
 installerComptesBureau
+abort listener: abort
 startup: sessions de navigateur des sous-agents du process précédent modes=main background
 brancherPurgeRevocations
 startup: découvertes des fournisseurs SSO background
 stop: connexions aux agents bureau
+abort listener: abort
 stop: journal commun
+abort listener: abort
 startup: canal interne main → admin modes=admin background
 brancherMoteurMetriques
 startup: moniteur système modes=admin
 startup: échantillonneur du process
+abort listener: abort
 stop: moteur des métriques
 installerPublicationNotifications
 brancherIndexationRag
@@ -29,6 +33,7 @@ brancherObservabilite
 brancherOutilsMcp
 brancherInvalidationOutils
 installerClientVoix
+abort listener: abort
 startup: détection des capacités llama background
 startup: sonde du moteur d'inférence modes=main background
 startup: entretien quotidien modes=main background

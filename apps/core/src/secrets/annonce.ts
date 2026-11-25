@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 
 import type { Secret } from "@elpis/contracts";
 
-import { userSuffixSig } from "../contexte/elagage";
+import { userSuffixSig } from "../context/elagage";
 import { echapperRag } from "../rag/chat";
 import { origines } from "./portee";
 

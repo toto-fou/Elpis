@@ -13,10 +13,10 @@ import { deleteChat, enforceRecentChatsCap, getChat, upsertChat } from "../../sr
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import { enAttente, listerJobs } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";
-import { runTurn } from "../../src/tour/execution";
-import { expandHistoryForLlm, normalizeClientMessages } from "../../src/tour/historique";
-import { runDir } from "../../src/tour/journal-run";
-import { ouvrirTour } from "../../src/tour/ouverture";
+import { runTurn } from "../../src/turn/execution";
+import { expandHistoryForLlm, normalizeClientMessages } from "../../src/turn/historique";
+import { runDir } from "../../src/turn/journal-run";
+import { ouvrirTour } from "../../src/turn/ouverture";
 import {
   compteJobsWake,
   corps,

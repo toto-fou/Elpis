@@ -15,7 +15,7 @@ import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { VISION_CAPABILITY_CACHE } from "./constantes";
-import { engineCaps } from "./fournisseurs/llama-capacites";
+import { engineCaps } from "./providers/llama-capacites";
 import { llamaGet, llamaGetText, monotonic } from "./llama-http";
 import { currentEngine, engineLimits } from "./moteurs";
 import type { EngineRef } from "./moteurs";

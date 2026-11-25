@@ -35,7 +35,7 @@ starts in each sandbox when its account first uses it);
 A chat turn, from the request to the last event:
 
 1. **Entry.** The interface sends `POST /api/chat-saved-stream3`
-   (`apps/core/src/familles/chat.ts`). Admission (`apps/core/src/tour/ouverture.ts`,
+   (`apps/core/src/familles/chat.ts`). Admission (`apps/core/src/turn/ouverture.ts`,
    `admission.ts`) authenticates, then refuses if a compaction or a
    generation is already running on this conversation (409) or if the account has too
    many runs in progress (429). Preparation (`tour/preparation.ts`) then decides
@@ -49,11 +49,11 @@ A chat turn, from the request to the last event:
    claims it. The response is an NDJSON stream (`tour/execution.ts`) pumped by
    `tour/evenements.ts`, tokens batched every 25 ms. The order of
    events and the stream invariants are written in
-   [apps/core/src/tour/README.md](apps/core/src/tour/README.md).
-4. **Scheduling.** For a llama.cpp target, `apps/core/src/llm/ordonnanceur/`
+   [apps/core/src/turn/README.md](apps/core/src/turn/README.md).
+4. **Scheduling.** For a llama.cpp target, `apps/core/src/llm/scheduler/`
    applies model exclusivity, slots and the circuit breaker.
 5. **Loop.** A single path, with tools: the orchestrator
-   (`apps/core/src/boucle/orchestrateur.ts`) collects the tools from the MCP
+   (`apps/core/src/loop/orchestrateur.ts`) collects the tools from the MCP
    pool and assembles the system head, then, at each iteration, an LLM turn
    (`boucle/tour-llm.ts`): compaction gate, periodic pruning,
    fitting to the context, model call (native Anthropic or OpenAI-compatible).
@@ -61,9 +61,9 @@ A chat turn, from the request to the last event:
    and calls written in text (`boucle/dispatch-outils.ts`,
    `execution-outils.ts`): mutating tools one by one, the others in
    bounded parallel, results returned in order; traits of each tool in
-   `apps/core/src/outils/traits.ts`. The final answer, the synthesis on limit and
+   `apps/core/src/tools/traits.ts`. The final answer, the synthesis on limit and
    the error exit are in `boucle/sortie.ts`.
-6. **Tools.** The MCP pool (`apps/core/src/outils/mcp/clients.ts`) reaches the
+6. **Tools.** The MCP pool (`apps/core/src/tools/mcp/clients.ts`) reaches the
    **tool host** (`apps/toolhost`, :8765, a required service: the core never
    launches it itself); the account's identity travels in `_meta`. The
    account-bound families (memory, tasks, skills, charts) are served
@@ -238,7 +238,7 @@ stored as a fingerprint) or OAuth token (`packages/auth/src/oauth.ts`,
 server) — then presents the host with a signed delegation token
 (`packages/mcp/src/delegation.ts`) that carries the account and its families: the
 client's token never leaves the relay. The account-bound families
-(memory, tasks, skills, charts) are served by main itself. The **OpenAPI facade** (`apps/core/src/outils/openapi.ts`)
+(memory, tasks, skills, charts) are served by main itself. The **OpenAPI facade** (`apps/core/src/tools/openapi.ts`)
 exposes the same tools over plain HTTP. The **browser** (`browser-service/`)
 runs inside each account's sandbox: its local filtering relay (`proxy_guard.js`)
 reaches the sandbox loopback directly and sends everything else to the account's
@@ -251,12 +251,12 @@ secret relay in the tool host (`packages/browser/src/relais.ts`).
   is not a runtime check. The admin process runs under the same
   unprivileged account, never as root.
 - **Byte-stable system head.** A single `role: system` message, in a fixed
-  order (`apps/core/src/contexte/assemblage.ts`), for the engine's prefix cache;
+  order (`apps/core/src/context/assemblage.ts`), for the engine's prefix cache;
   the set of tools does not vary from one message to the next; compaction
   summaries are never merged into the base.
-- **A single counting authority**: `apps/core/src/contexte/tokens.ts`.
+- **A single counting authority**: `apps/core/src/context/tokens.ts`.
   No decision relies on a characters/token ratio.
-- **Pruning** (`apps/core/src/contexte/elagage.ts`): never modifies the
+- **Pruning** (`apps/core/src/context/elagage.ts`): never modifies the
   working messages, never separates a tool call from its result, does not
   truncate the last desktop perception, keeps the system messages and
   the most recent ones.

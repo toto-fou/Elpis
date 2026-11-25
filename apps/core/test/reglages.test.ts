@@ -29,7 +29,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { composer } from "../src/composition";
-import { cheminCacheCategories, reinitialiserRegistre } from "../src/outils/categories";
+import { cheminCacheCategories, reinitialiserRegistre } from "../src/tools/categories";
 import { installerCrochetJournal } from "../src/journal";
 import { appTest, effacementUnifie, journalMuet } from "./aides";
 import { ecartAide } from "./ecart-aide";

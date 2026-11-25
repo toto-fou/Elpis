@@ -9,7 +9,7 @@ It is the agent's third memory, complementary to the other two:
 | Memory | Where | What |
 |---|---|---|
 | Factual / long-term | `apps/core/src/memoire/` (self-curated Markdown + FTS5) | facts, user profile |
-| Working | `apps/core/src/outils/todo/` (todos) | steps of the current task |
+| Working | `apps/core/src/tools/todo/` (todos) | steps of the current task |
 | **Procedural (skills)** | **here** | **how to do X** |
 
 Inspired by the Agent Skills pattern (Claude), applied to *procedures*.

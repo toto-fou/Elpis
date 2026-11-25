@@ -7,7 +7,7 @@ import { config, racineDepot } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
-import { CTX } from "../contexte/config-contexte";
+import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
 import { lireTextePy } from "../memoire/magasin";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";

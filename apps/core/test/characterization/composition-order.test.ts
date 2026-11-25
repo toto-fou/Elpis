@@ -82,28 +82,28 @@ vi.mock("../../src/observabilite/journal-acces", async (orig) =>
 vi.mock("../../src/llm/branchement", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherLlm", "brancherDiffusionLlm"]),
 );
-vi.mock("../../src/boucle/branchements", async (orig) =>
+vi.mock("../../src/loop/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherBoucle"]),
 );
-vi.mock("../../src/contexte/branchements", async (orig) =>
+vi.mock("../../src/context/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherContexte"]),
 );
 vi.mock("../../src/executions/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherExecutions"]),
 );
-vi.mock("../../src/tour/branchements", async (orig) =>
+vi.mock("../../src/turn/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherTour"]),
 );
 vi.mock("../../src/observabilite/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherObservabilite"]),
 );
-vi.mock("../../src/outils/mcp/clients", async (orig) =>
+vi.mock("../../src/tools/mcp/clients", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherOutilsMcp", "brancherInvalidationOutils"]),
 );
 vi.mock("../../src/voix/ports", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["installerClientVoix"]),
 );
-vi.mock("../../src/outils/mcp/en-processus", async (orig) =>
+vi.mock("../../src/tools/mcp/en-processus", async (orig) =>
   recording(await orig<Record<string, unknown>>(), [
     "creerServeurEnProcessus",
     "enregistrerFamillesEnProcessus",

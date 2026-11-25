@@ -5,8 +5,8 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { portCompresseur } from "../../src/contexte/ports";
-import { brancherContexte } from "../../src/contexte/branchements";
+import { portCompresseur } from "../../src/context/ports";
+import { brancherContexte } from "../../src/context/branchements";
 import type { Evenements } from "../../src/evenements";
 import { CycleDeVie } from "../../src/cycle";
 import { currentRun, getRun, installerBaseExecutions, runScope } from "../../src/executions/registre";

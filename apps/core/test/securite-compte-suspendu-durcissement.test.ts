@@ -17,9 +17,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { reactiver, suspendre } from "../src/comptes/etat";
 import { brancherEvenements } from "../src/evenements/branchement";
-import { annulerEnFondDuCompte, FOND } from "../src/outils/integres/task/fond";
-import type { EnFond } from "../src/outils/integres/task/fond";
-import { ACTIFS, cle } from "../src/outils/integres/task/registre";
+import { annulerEnFondDuCompte, FOND } from "../src/tools/builtin/task/fond";
+import type { EnFond } from "../src/tools/builtin/task/fond";
+import { ACTIFS, cle } from "../src/tools/builtin/task/registre";
 import { journalMuet } from "./aides";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);

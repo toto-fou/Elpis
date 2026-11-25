@@ -11,9 +11,9 @@ import type { Base } from "@elpis/db";
 import { getAllUsers } from "@elpis/auth";
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
-import { annulerEnFondDuCompte } from "../outils/integres/task/fond";
-import { fermerNavigateursEnfantsOrphelins } from "../outils/integres/task/controles";
-import { brancherInvalidationOutils, brancherOutilsMcp } from "../outils/mcp/clients";
+import { annulerEnFondDuCompte } from "../tools/builtin/task/fond";
+import { fermerNavigateursEnfantsOrphelins } from "../tools/builtin/task/controles";
+import { brancherInvalidationOutils, brancherOutilsMcp } from "../tools/mcp/clients";
 
 export const MAX_EXTRACTION = 2 * 1024 * 1024;
 

@@ -8,8 +8,8 @@ import { builtinRules } from "eslint/use-at-your-own-risk";
 import tseslint from "typescript-eslint";
 import pluginVue from "eslint-plugin-vue";
 
-/** Invariant 3 : seul apps/core/src/contexte/tokens.ts compte les tokens (requêtes /tokenize, /apply-template) ; le ratio chars/token n'est défini que dans @elpis/config. */
-const COMPTEUR = "apps/core/src/contexte/tokens.ts";
+/** Invariant 3 : seul apps/core/src/context/tokens.ts compte les tokens (requêtes /tokenize, /apply-template) ; le ratio chars/token n'est défini que dans @elpis/config. */
+const COMPTEUR = "apps/core/src/context/tokens.ts";
 /** La table des profils de moteur déclare les adresses de tokenisation ; seul COMPTEUR les appelle (sonde comprise). */
 const PROFILS = "apps/core/src/llm/profils.ts";
 const RATIO = "packages/config/src/contexte.ts";

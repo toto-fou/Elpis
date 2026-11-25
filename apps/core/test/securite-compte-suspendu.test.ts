@@ -55,7 +55,7 @@ import {
   getActiveChatTask,
   registerChatTask,
   unregisterChatTask,
-} from "../src/tour/etat";
+} from "../src/turn/etat";
 import { installerCrochetJournal } from "../src/journal";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
 

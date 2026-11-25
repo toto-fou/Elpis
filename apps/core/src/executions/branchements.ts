@@ -2,8 +2,8 @@
 /** apps/core/src/executions/branchements.ts — exécutions posées au démarrage : base des lignes `runs`, exécution courante vue par la boucle et les fournisseurs, portée des sous-agents (parent : l'exécution englobante ; `parentId` du port reste à l'usage, B1-32). */
 import type { Executeur } from "@elpis/db";
 
-import { installerExecutionCourante, installerPorteeExecution } from "../boucle/ports";
-import type { PortExecutionCourante } from "../boucle/ports";
+import { installerExecutionCourante, installerPorteeExecution } from "../loop/ports";
+import type { PortExecutionCourante } from "../loop/ports";
 import { installerExecutions } from "../llm/ports";
 import { currentRun, installerBaseExecutions, runScope } from "./registre";
 

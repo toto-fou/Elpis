@@ -4,7 +4,7 @@ import { estDict, FlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
-import { neutraliserBalisesHarnais, neutraliserResultat } from "../contexte/elagage";
+import { neutraliserBalisesHarnais, neutraliserResultat } from "../context/elagage";
 
 export const ETATS_JOB = ["starting", "running", "exited", "killed", "lost", "failed"] as const;
 export type EtatJob = (typeof ETATS_JOB)[number];

@@ -21,7 +21,7 @@ import { composer, configurerAuditDuCore, serviceDuProcess } from "../src/compos
 import { brancherNettoyageNavigateursEnfants } from "../src/familles/outils";
 import { remplacerBase } from "../src/base";
 import { getChat, upsertChat } from "../src/chats/stockage";
-import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/tour/etat";
+import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/turn/etat";
 import { CycleDeVie } from "../src/cycle";
 import { urlMainInterne } from "../src/evenements";
 import { cheminJournalCommun } from "../src/evenements/journal-commun";

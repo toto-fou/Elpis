@@ -40,7 +40,7 @@ import { oauthDeps, wwwAuthenticate } from "./oauth";
 import { corpsLu, decouperCible, entetesFlux, installerCorpsBorne } from "@elpis/http";
 import { memoKey } from "../core-module";
 import type { CoreModule } from "../core-module";
-import { serviceEnProcessus } from "../outils/mcp/en-processus";
+import { serviceEnProcessus } from "../tools/mcp/en-processus";
 
 export const MCP_PROXY_PREFIX = "/api/mcp-bridge";
 /** `mcp.shared.version.SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1), dans son ordre. */

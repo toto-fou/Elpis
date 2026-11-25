@@ -8,8 +8,8 @@ import {
   installerMetriquesOutils,
   installerPorteeExecution,
   installerRegistreUsage,
-} from "../boucle/ports";
-import type { PorteeExecution, UsageTour } from "../boucle/ports";
+} from "../loop/ports";
+import type { PorteeExecution, UsageTour } from "../loop/ports";
 import { currentRun, runScope } from "../executions/registre";
 import { installerPorteeRoutine } from "../routines/ports";
 import type { IssueRoutine, PorteeRoutine } from "../routines/ports";

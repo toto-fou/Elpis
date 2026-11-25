@@ -11,8 +11,8 @@ import path from "node:path";
 
 import { enAttente, listerJobs } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";
-import { buildTaskBuiltinTool } from "../../src/outils/integres/task";
-import type { FinFond } from "../../src/outils/ports";
+import { buildTaskBuiltinTool } from "../../src/tools/builtin/task";
+import type { FinFond } from "../../src/tools/ports";
 import { creerBanc, creerChat, ev, lancerJob, reveils, tourActif } from "./aides";
 import type { Banc } from "./aides";
 

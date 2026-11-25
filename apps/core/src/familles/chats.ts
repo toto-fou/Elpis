@@ -45,7 +45,7 @@ import {
   buildStateSystemMessage,
   extractCompressionState,
   stripSummaryMessages,
-} from "../contexte/etat-compression";
+} from "../context/etat-compression";
 import { embedChartConfigs } from "../graphiques/incrustation";
 import { ecrireReglageRagChat, idsLisiblesRag, reglageRagDe } from "../rag/chat";
 import { journal } from "../journal";
@@ -53,7 +53,7 @@ import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
-import { isGenerationActive } from "../tour/etat";
+import { isGenerationActive } from "../turn/etat";
 
 const log = journal("chats");
 

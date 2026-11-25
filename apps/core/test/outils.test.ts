@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/outils.test.ts — `POST /api/tools/extract-text` rejoué contre le routeur Python (vecteurs) ; garde avant le formulaire. */
+/** apps/core/test/tools.test.ts — `POST /api/tools/extract-text` rejoué contre le routeur Python (vecteurs) ; garde avant le formulaire. */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 

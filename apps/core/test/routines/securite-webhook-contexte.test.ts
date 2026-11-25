@@ -11,9 +11,9 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { OptionsRun } from "../../src/boucle/orchestrateur";
-import type { SortieRun } from "../../src/boucle/sortie";
-import { neutraliserBalisesHarnais, prepareToolResultForModel } from "../../src/contexte/elagage";
+import type { OptionsRun } from "../../src/loop/orchestrateur";
+import type { SortieRun } from "../../src/loop/sortie";
+import { neutraliserBalisesHarnais, prepareToolResultForModel } from "../../src/context/elagage";
 import * as R from "../../src/routines/magasin";
 import * as P from "../../src/routines/planificateur";
 import { resumeEvenement } from "../../src/routines/webhooks";

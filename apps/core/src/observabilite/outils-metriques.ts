@@ -4,7 +4,7 @@ import { floatPy, intPy, prefixePy, strPy, veritePy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { getUser } from "@elpis/auth";
 
-import type { LigneMetriqueOutil } from "../boucle/ports";
+import type { LigneMetriqueOutil } from "../loop/ports";
 import { journal } from "../journal";
 
 const log = journal("tool_call_metrics");

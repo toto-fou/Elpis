@@ -11,7 +11,7 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { reinitialiserRefus } from "../../src/graphiques/moteur/index";
-import { outilsChart, ressourcesChart } from "../../src/outils/mcp/famille-chart";
+import { outilsChart, ressourcesChart } from "../../src/tools/mcp/famille-chart";
 
 interface Cas {
   nom: string;

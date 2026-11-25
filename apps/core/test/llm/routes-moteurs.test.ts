@@ -24,11 +24,11 @@ import { invalidateCache as oublierAcces } from "../../src/llm/acces-moteurs";
 import { arreterSondeModeles, viderCacheModeles } from "../../src/llm/cache-modeles";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { createConnector } from "../../src/llm/connecteurs";
-import { invalidate as oublierCaps } from "../../src/llm/fournisseurs/llama-capacites";
-import { viderInventaires } from "../../src/llm/fournisseurs/llama-modeles";
+import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
+import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
-import { installerOrdonnanceur } from "../../src/llm/ordonnanceur/process";
+import { installerOrdonnanceur } from "../../src/llm/scheduler/process";
 import { oublierSondes } from "../../src/llm/sonde-moteur";
 import { appTest, journalMuet } from "../aides";
 

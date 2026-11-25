@@ -17,7 +17,7 @@ import {
   pyJsonLoads,
 } from "@elpis/common";
 
-import { CTX } from "../../src/contexte/config-contexte";
+import { CTX } from "../../src/context/config-contexte";
 import * as journalMemoire from "../../src/memoire/journal";
 import type { Ecriture } from "../../src/memoire/journal";
 import {

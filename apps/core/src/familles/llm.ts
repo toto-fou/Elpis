@@ -24,8 +24,8 @@ import type { Base } from "@elpis/db";
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { compactionActive, resolveThreshold, resumeFenetre } from "../contexte/porte-compaction";
-import type { ResumeFenetre } from "../contexte/porte-compaction";
+import { compactionActive, resolveThreshold, resumeFenetre } from "../context/porte-compaction";
+import type { ResumeFenetre } from "../context/porte-compaction";
 import { ABANDON, DELAI, FileAttente } from "../evenements/file";
 import type { Journal } from "../journal";
 import {
@@ -64,16 +64,16 @@ import {
 import type { ChampsMiseAJour } from "../llm/connecteurs";
 import { waitForSlotsIdle, loadLlmModel, unloadLlmModel } from "../llm/cycle-modeles";
 import { invalidateCache as oublierFenetres } from "../llm/fenetre-contexte";
-import { decorate, fetchModels, testConnector } from "../llm/fournisseurs/decouverte";
-import { engineCaps } from "../llm/fournisseurs/llama-capacites";
-import { invalidateStatuses, modelStatuses, watchLoad } from "../llm/fournisseurs/llama-modeles";
+import { decorate, fetchModels, testConnector } from "../llm/providers/decouverte";
+import { engineCaps } from "../llm/providers/llama-capacites";
+import { invalidateStatuses, modelStatuses, watchLoad } from "../llm/providers/llama-modeles";
 import { llmInfill } from "../llm/infill";
 import { getAdminClient, llamaBaseUrl, llamaGet } from "../llm/llama-http";
 import { autoloadSuffix, getModelContextSize } from "../llm/modeles";
 import { builtinEngine, resolveEngineForUser, useEngine } from "../llm/moteurs";
 import type { EngineRef } from "../llm/moteurs";
-import { LLMCircuitOpen, LLMQueueAborted } from "../llm/ordonnanceur";
-import { avecLLM, occupation, oublierServeur, ordonnanceur, tenirModele } from "../llm/ordonnanceur/process";
+import { LLMCircuitOpen, LLMQueueAborted } from "../llm/scheduler";
+import { avecLLM, occupation, oublierServeur, ordonnanceur, tenirModele } from "../llm/scheduler/process";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "../llm/parametres";
 import { diffusion, ErreurPortAbsent } from "../llm/ports";
 import { profilDe, vuePubliqueProfil } from "../llm/profils";

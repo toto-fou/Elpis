@@ -59,17 +59,17 @@
       "count": 1
     }
   },
-  "apps/core/src/boucle/analyse-appels.ts": {
+  "apps/core/src/loop/analyse-appels.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/boucle/dispatch-outils.ts": {
+  "apps/core/src/loop/dispatch-outils.ts": {
     "elpis/no-silent-failure": {
       "count": 8
     }
   },
-  "apps/core/src/boucle/execution-outils.ts": {
+  "apps/core/src/loop/execution-outils.ts": {
     "@typescript-eslint/only-throw-error": {
       "count": 2
     },
@@ -77,32 +77,32 @@
       "count": 4
     }
   },
-  "apps/core/src/boucle/flux-llm.ts": {
+  "apps/core/src/loop/flux-llm.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/boucle/journal-llm.ts": {
+  "apps/core/src/loop/journal-llm.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/boucle/orchestrateur.ts": {
+  "apps/core/src/loop/orchestrateur.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/boucle/ports.ts": {
+  "apps/core/src/loop/ports.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/boucle/run.ts": {
+  "apps/core/src/loop/run.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/boucle/surveillance.ts": {
+  "apps/core/src/loop/surveillance.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -117,37 +117,37 @@
       "count": 4
     }
   },
-  "apps/core/src/contexte/assemblage.ts": {
+  "apps/core/src/context/assemblage.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/contexte/compresseur.ts": {
+  "apps/core/src/context/compresseur.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/contexte/config-contexte.ts": {
+  "apps/core/src/context/config-contexte.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/contexte/elagage.ts": {
+  "apps/core/src/context/elagage.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/contexte/etat-compression.ts": {
+  "apps/core/src/context/etat-compression.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/contexte/porte-compaction.ts": {
+  "apps/core/src/context/porte-compaction.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/contexte/tokens.ts": {
+  "apps/core/src/context/tokens.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
@@ -567,22 +567,22 @@
       "count": 2
     }
   },
-  "apps/core/src/llm/fournisseurs/anthropic.ts": {
+  "apps/core/src/llm/providers/anthropic.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/llm/fournisseurs/llama-flux.ts": {
+  "apps/core/src/llm/providers/llama-flux.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/llm/fournisseurs/llama-modeles.ts": {
+  "apps/core/src/llm/providers/llama-modeles.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/llm/fournisseurs/llamacpp.ts": {
+  "apps/core/src/llm/providers/llamacpp.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -602,12 +602,12 @@
       "count": 5
     }
   },
-  "apps/core/src/llm/ordonnanceur/disjoncteur.ts": {
+  "apps/core/src/llm/scheduler/disjoncteur.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/llm/ordonnanceur/file.ts": {
+  "apps/core/src/llm/scheduler/file.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -780,87 +780,87 @@
       "count": 1
     }
   },
-  "apps/core/src/outils/catalogue.ts": {
+  "apps/core/src/tools/catalogue.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/categories.ts": {
+  "apps/core/src/tools/categories.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/erreur-outil.ts": {
+  "apps/core/src/tools/erreur-outil.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/integres/routine.ts": {
+  "apps/core/src/tools/builtin/routine.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/integres/task/bilan.ts": {
+  "apps/core/src/tools/builtin/task/bilan.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/outils/integres/task/brief.ts": {
+  "apps/core/src/tools/builtin/task/brief.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/integres/task/controles.ts": {
+  "apps/core/src/tools/builtin/task/controles.ts": {
     "elpis/no-silent-failure": {
       "count": 5
     }
   },
-  "apps/core/src/outils/integres/task/evenements.ts": {
+  "apps/core/src/tools/builtin/task/evenements.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/outils/integres/task/fond.ts": {
+  "apps/core/src/tools/builtin/task/fond.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/integres/task/magasin-reprise.ts": {
+  "apps/core/src/tools/builtin/task/magasin-reprise.ts": {
     "elpis/no-silent-failure": {
       "count": 7
     }
   },
-  "apps/core/src/outils/integres/task/reglages.ts": {
+  "apps/core/src/tools/builtin/task/reglages.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/outils/integres/task/reprise.ts": {
+  "apps/core/src/tools/builtin/task/reprise.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/outils/integres/task/tour.ts": {
+  "apps/core/src/tools/builtin/task/tour.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/mcp/clients.ts": {
+  "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-silent-failure": {
       "count": 11
     }
   },
-  "apps/core/src/outils/mcp/famille-chart.ts": {
+  "apps/core/src/tools/mcp/famille-chart.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/openapi.ts": {
+  "apps/core/src/tools/openapi.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/outils/todo/ecriture.ts": {
+  "apps/core/src/tools/todo/ecriture.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -1010,12 +1010,12 @@
       "count": 9
     }
   },
-  "apps/core/src/tour/etat.ts": {
+  "apps/core/src/turn/etat.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/tour/execution.ts": {
+  "apps/core/src/turn/execution.ts": {
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
     },
@@ -1023,22 +1023,22 @@
       "count": 15
     }
   },
-  "apps/core/src/tour/image.ts": {
+  "apps/core/src/turn/image.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/tour/journal-run.ts": {
+  "apps/core/src/turn/journal-run.ts": {
     "elpis/no-silent-failure": {
       "count": 12
     }
   },
-  "apps/core/src/tour/preparation.ts": {
+  "apps/core/src/turn/preparation.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/tour/suivi-run.ts": {
+  "apps/core/src/turn/suivi-run.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -1088,12 +1088,12 @@
       "count": 1
     }
   },
-  "apps/core/test/boucle/echeance.test.ts": {
+  "apps/core/test/loop/echeance.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/test/boucle/faux-moteur.ts": {
+  "apps/core/test/loop/faux-moteur.ts": {
     "@typescript-eslint/only-throw-error": {
       "count": 1
     }
@@ -1248,17 +1248,17 @@
       "count": 1
     }
   },
-  "apps/core/test/outils/categories.test.ts": {
+  "apps/core/test/tools/categories.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/test/outils/mcp/familles-hote.test.ts": {
+  "apps/core/test/tools/mcp/familles-hote.test.ts": {
     "no-restricted-imports": {
       "count": 3
     }
   },
-  "apps/core/test/outils/mcp/faux-serveur.ts": {
+  "apps/core/test/tools/mcp/faux-serveur.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }

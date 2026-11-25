@@ -9,9 +9,9 @@ import { oublierManifeste } from "@elpis/mcp";
 import { configurerChiffrement } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ingestTools, reinitialiserRegistre } from "../../src/outils/categories";
-import { demarrerFauxServeur } from "../outils/mcp/faux-serveur";
-import type { FauxServeur } from "../outils/mcp/faux-serveur";
+import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
+import { demarrerFauxServeur } from "../tools/mcp/faux-serveur";
+import type { FauxServeur } from "../tools/mcp/faux-serveur";
 import { CONTRATS_REST, schemaReponseTestMcp } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";

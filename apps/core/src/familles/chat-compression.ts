@@ -18,20 +18,20 @@ import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { horsTour, llamaChatCompaction } from "../boucle/appels-uniques";
+import { horsTour, llamaChatCompaction } from "../loop/appels-uniques";
 import { avecPartDuCompte } from "../llm/part-compte";
 import { clearChatCtxUsage, getChat, upsertChat } from "../chats/stockage";
-import type { LlamaChatFn } from "../contexte/compresseur";
-import { maybeCompressConversation } from "../contexte/compresseur";
+import type { LlamaChatFn } from "../context/compresseur";
+import { maybeCompressConversation } from "../context/compresseur";
 import {
   applyPersistedState,
   buildStateSystemMessage,
   countTurns,
   extractCompressionState,
   stripSummaryMessages,
-} from "../contexte/etat-compression";
-import { resolveMaxRounds } from "../contexte/porte-compaction";
-import { measuredPromptTokens } from "../contexte/tokens";
+} from "../context/etat-compression";
+import { resolveMaxRounds } from "../context/porte-compaction";
+import { measuredPromptTokens } from "../context/tokens";
 import { runScope } from "../executions/registre";
 import { journal } from "../journal";
 import { exigerMoteurOuvert } from "../llm/acces-moteurs";
@@ -42,9 +42,9 @@ import { BUILTIN_KEY, connectorKey, engineForTarget } from "../llm/moteurs";
 import { getCurrentlyLoadedModel } from "../llm/sante";
 import { usageScope } from "../observabilite/usage-contexte";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { manualCompressionActive, manualCompressionBegin, manualCompressionEnd } from "../tour/admission";
-import { isGenerationActive } from "../tour/etat";
-import { expandHistoryForLlm } from "../tour/historique";
+import { manualCompressionActive, manualCompressionBegin, manualCompressionEnd } from "../turn/admission";
+import { isGenerationActive } from "../turn/etat";
+import { expandHistoryForLlm } from "../turn/historique";
 import { utilisateur } from "./comptes";
 import { corpsJson, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";

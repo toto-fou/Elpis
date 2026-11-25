@@ -27,7 +27,7 @@ import {
   metriqueOutil,
   recordTurnUsage as recordTurnUsageBoucle,
   contexteUsage,
-} from "../../src/boucle/ports";
+} from "../../src/loop/ports";
 import { creerFamilleUsage } from "../../src/familles/usage";
 import {
   logMetric,

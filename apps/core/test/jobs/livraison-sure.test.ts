@@ -9,9 +9,9 @@ import { getChat, upsertChat } from "../../src/chats/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import { enAttente } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";
-import { isGenerationActive } from "../../src/tour/etat";
-import { runTurn } from "../../src/tour/execution";
-import { ouvrirTour } from "../../src/tour/ouverture";
+import { isGenerationActive } from "../../src/turn/etat";
+import { runTurn } from "../../src/turn/execution";
+import { ouvrirTour } from "../../src/turn/ouverture";
 import { creerBanc, creerChat, ev, lancerJob, tourActif } from "./aides";
 import type { Banc } from "./aides";
 

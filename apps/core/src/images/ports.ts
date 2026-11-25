@@ -2,8 +2,8 @@
 /** apps/core/src/images/ports.ts — dépendances des images pas encore portées (appel LLM, portée d'usage) et file commune des créneaux : interfaces et pose. */
 import { reduireCapture } from "@elpis/images";
 
-import { LLMQueue } from "../llm/ordonnanceur";
-import type { Politique, ServerId } from "../llm/ordonnanceur";
+import { LLMQueue } from "../llm/scheduler";
+import type { Politique, ServerId } from "../llm/scheduler";
 import type { PortImages } from "../llm/ports";
 
 /** Préfixe des serveurs d'images dans la file commune (un serveur par adresse de moteur). */

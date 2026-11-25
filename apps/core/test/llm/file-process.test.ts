@@ -29,12 +29,12 @@ import {
 } from "../../src/llm/cache-modeles";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { createConnector } from "../../src/llm/connecteurs";
-import { invalidate as oublierCaps } from "../../src/llm/fournisseurs/llama-capacites";
-import { viderInventaires } from "../../src/llm/fournisseurs/llama-modeles";
+import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
+import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
 import { BUILTIN_KEY, builtinEngine, EngineRef, resolveEngineForUser } from "../../src/llm/moteurs";
-import { LLMCircuitOpen, LLMQueue } from "../../src/llm/ordonnanceur";
+import { LLMCircuitOpen, LLMQueue } from "../../src/llm/scheduler";
 import {
   avecLLM,
   etatFile,
@@ -47,7 +47,7 @@ import {
   preparerServeur,
   sourcesDuProcess,
   tenirModele,
-} from "../../src/llm/ordonnanceur/process";
+} from "../../src/llm/scheduler/process";
 import { diffusion, installerDiffusion } from "../../src/llm/ports";
 import { journalMuet } from "../aides";
 import {

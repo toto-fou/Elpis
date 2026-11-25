@@ -26,7 +26,7 @@ Avec `--rejeux <rapport JSON de vitest>` (lancé par `npm run verifier`), il pro
 que chaque autre golden est cité par un test de rejeu TS passé (les contrôles de
 forme de `packages/contracts` ne comptent pas). `payload_classic` y figure comme
 « E23 rejoué quand même » : son tour n'est pas rejoué, mais son payload l'est par
-`apps/core/test/llm/fournisseurs/llama.test.ts` (`llama_chat_stream_tokens`).
+`apps/core/test/llm/providers/llama.test.ts` (`llama_chat_stream_tokens`).
 Les comportements de route qu'ils figent (titre, conflit, continuer, détaché,
 reprenable, Stop en file, Stop, panne) sont refigés sur le moteur `outils` :
 `flux_route_outils_*` (11), rejoués en B1-20b.
@@ -68,7 +68,7 @@ moteur par `llm_scheduling_guard` (exclusivité de modèle, créneaux, priorité
 mode optimized, disjoncteur, annulation, politique à chaud). Un fichier peut
 porter plusieurs serveurs indépendants, chacun étant un scénario. Rejeu
 Python (`tests/llm_core/ordonnanceur_harness.py`) retiré en B1-36 ; rejeu TS :
-`apps/core/test/ordonnanceur/`.
+`apps/core/test/scheduler/`.
 
 Variante modélisée : un seul processus, verrou d'exclusivité local (sans
 Redis), chemin outils de la boucle, serveurs llama.cpp dont `/props` ne répond
@@ -299,7 +299,7 @@ MCP. Chemin `classique` : appel avec les seuls `messages`, modèle par défaut
 
 Un tour de `POST /api/chat-saved-stream3` de bout en bout, pour le compte 1
 (`alice`) d'une base neuve. Rejeu Python (`tests/chatbot/flux_route_harness.py`) retiré en B1-36 ; rejeu TS :
-`apps/core/test/tour/goldens-flux-route.test.ts`.
+`apps/core/test/turn/goldens-flux-route.test.ts`.
 Environnement figé : mode d'ordonnancement `classic`, `/tokenize`
 indisponible (estimation), contrôle des URL de serveurs personnels désactivé.
 
@@ -460,7 +460,7 @@ de la routine (table `routine`).
 (journal `shared_infra/runtime/run_journal.py`, verrou de génération
 `chat_locks`), pour le compte 1, sous horloge logique. Rejeu Python
 (`tests/chatbot/rattachement_harness.py`) retiré en B1-36 ; rejeu TS :
-`apps/core/test/tour/goldens-rattachement.test.ts`.
+`apps/core/test/turn/goldens-rattachement.test.ts`.
 
 ### Entrées
 

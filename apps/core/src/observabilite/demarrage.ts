@@ -7,7 +7,7 @@ import type { Evenements } from "../evenements";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
 import { planificateurDuProcess } from "../routines/planificateur";
-import { nombreTachesChat } from "../tour/etat";
+import { nombreTachesChat } from "../turn/etat";
 import { Echantillonneur, installerCompteurProcessus } from "./echantillonneur";
 import type { ContexteMetriques } from "./fournisseurs/base";
 import { MoniteurFond } from "./moniteur";

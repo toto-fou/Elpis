@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { arrondiPy } from "@elpis/common";
 
-import { sommePython } from "../llm/ordonnanceur/etat";
+import { sommePython } from "../llm/scheduler/etat";
 
 export interface Racines {
   readonly proc: string;

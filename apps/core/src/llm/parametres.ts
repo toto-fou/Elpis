@@ -15,7 +15,7 @@ import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { LLAMA_MAX_TOOL_ITERATIONS, LLAMA_THINKING_BUDGET_TOKENS } from "./constantes";
-import { effortsClaude } from "./fournisseurs/anthropic";
+import { effortsClaude } from "./providers/anthropic";
 import { llamaGet, monotonic } from "./llama-http";
 import { autoloadSuffix } from "./modeles";
 import { currentEngine } from "./moteurs";

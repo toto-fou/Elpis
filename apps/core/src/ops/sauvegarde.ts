@@ -22,7 +22,7 @@ import { config, liveConfigValue, pyJoin, realpathPy, safeSandboxName } from "@e
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
 
-import { logMetric } from "../boucle/ports";
+import { logMetric } from "../loop/ports";
 import { root as racineImages } from "../images/magasin";
 import type { Journal } from "../journal";
 import { cibleActive } from "./bascule";

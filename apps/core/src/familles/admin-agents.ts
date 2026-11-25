@@ -13,8 +13,8 @@ import {
   BORNES_JETONS_ENFANTS,
   BORNES_TACHES_PAR_TOUR,
   reglagesAgentsDepuis,
-} from "../outils/integres/task/reglages";
-import type { ReglagesAgents } from "../outils/integres/task/reglages";
+} from "../tools/builtin/task/reglages";
+import type { ReglagesAgents } from "../tools/builtin/task/reglages";
 import type { Journal } from "../journal";
 import { auditerRequete } from "../journal-securite/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";

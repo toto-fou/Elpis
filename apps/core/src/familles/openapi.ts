@@ -27,8 +27,8 @@ import {
   OPENAPI_PREFIX,
   ServiceSaturated,
   validationErrors,
-} from "../outils/openapi";
-import type { PoolOutils } from "../outils/openapi";
+} from "../tools/openapi";
+import type { PoolOutils } from "../tools/openapi";
 import type { Famille } from "../routes";
 import { urlAppStricte } from "./oauth";
 import { premiereValeur } from "./pont-mcp";

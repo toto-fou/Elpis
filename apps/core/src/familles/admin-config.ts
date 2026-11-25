@@ -63,7 +63,7 @@ import {
 } from "../admin/config";
 import { sectionDict } from "../admin/securite";
 import { existePy } from "../apparence/skins";
-import { closeEndpointClient } from "../contexte/compresseur";
+import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
 import { cheminLisible, diffConfig } from "../journal-securite/diff-config";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";

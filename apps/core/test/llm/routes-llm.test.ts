@@ -26,21 +26,21 @@ import { invalidateCache as oublierAcces, setPolicy } from "../../src/llm/acces-
 import { arreterSondeModeles, modelCache, viderCacheModeles } from "../../src/llm/cache-modeles";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { createConnector, getSecretForUser } from "../../src/llm/connecteurs";
-import { ANTHROPIC_CATALOG } from "../../src/llm/fournisseurs/decouverte";
-import { invalidate as oublierCaps } from "../../src/llm/fournisseurs/llama-capacites";
-import { viderInventaires } from "../../src/llm/fournisseurs/llama-modeles";
+import { ANTHROPIC_CATALOG } from "../../src/llm/providers/decouverte";
+import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
+import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
 import { builtinEngine } from "../../src/llm/moteurs";
-import { LLMQueue } from "../../src/llm/ordonnanceur";
-import type { Moteur } from "../../src/llm/ordonnanceur";
+import { LLMQueue } from "../../src/llm/scheduler";
+import type { Moteur } from "../../src/llm/scheduler";
 import {
   installerOrdonnanceur,
   occupation,
   ordonnanceur,
   sourcesDuProcess,
   tenirModele,
-} from "../../src/llm/ordonnanceur/process";
+} from "../../src/llm/scheduler/process";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "../../src/llm/parametres";
 import { installerDiffusion } from "../../src/llm/ports";
 import { loadedModelCache } from "../../src/llm/sante";

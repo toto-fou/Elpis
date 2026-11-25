@@ -52,8 +52,8 @@ import type { ActeurMcp, ChampsPartage, ClientMcp, ConfigMcp, EtatSecrets } from
 import type { FastifyRequest } from "fastify";
 
 import { ipDeRequete } from "../journal-securite/auditer";
-import { getCategories, toolInfo } from "../outils/categories";
-import { friendlyMcpError, masquerAdresse, resoudreClientMcp } from "../outils/mcp/clients";
+import { getCategories, toolInfo } from "../tools/categories";
+import { friendlyMcpError, masquerAdresse, resoudreClientMcp } from "../tools/mcp/clients";
 import type { Famille } from "../routes";
 import { refusMcpEnHttp } from "../secrets/mcp";
 import { utilisateur } from "./comptes";
@@ -64,7 +64,7 @@ import { blockRemoteUrlReason } from "@elpis/security";
 import { brancherCoffreMcpDuCore } from "../secrets/mcp";
 import type { CycleDeVie } from "../cycle";
 import type { ModeApp } from "../mode";
-import { prechaufferOutilsMcp } from "../outils/mcp/clients";
+import { prechaufferOutilsMcp } from "../tools/mcp/clients";
 import { comptesMemoire } from "../memoire";
 import { outilsMemoire } from "../memoire/mcp";
 import {
@@ -73,11 +73,11 @@ import {
   oublierServeurEnProcessus,
   serveurEnProcessus,
   serviceEnProcessus,
-} from "../outils/mcp/en-processus";
-import { familleChart } from "../outils/mcp/famille-chart";
-import { outilsSkill } from "../outils/mcp/famille-skill";
-import { dependancesTodo } from "../outils/todo";
-import { outilsTodo } from "../outils/todo/mcp";
+} from "../tools/mcp/en-processus";
+import { familleChart } from "../tools/mcp/famille-chart";
+import { outilsSkill } from "../tools/mcp/famille-skill";
+import { dependancesTodo } from "../tools/todo";
+import { outilsTodo } from "../tools/todo/mcp";
 
 export interface DependancesMcp {
   readonly base: Base;

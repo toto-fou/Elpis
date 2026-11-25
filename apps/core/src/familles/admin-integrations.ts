@@ -42,10 +42,10 @@ import {
 } from "../administration/prompts-systeme";
 import { transportsParFamille } from "../administration/hotes-outils";
 import { modelesVoix, testerVoix } from "../administration/voix";
-import { countTokensExact, estTokensText } from "../contexte/tokens";
+import { countTokensExact, estTokensText } from "../context/tokens";
 import type { Journal } from "../journal";
-import { getToolCategoriesDict } from "../outils/categories";
-import { serviceJoignable } from "../outils/mcp/clients";
+import { getToolCategoriesDict } from "../tools/categories";
+import { serviceJoignable } from "../tools/mcp/clients";
 import { assembleSystemMessages, listKnownCategories, preview } from "../prompts/systeme";
 import { ping, RagServiceError } from "../rag/client";
 import { hostFromSpec } from "../relais/hotes";

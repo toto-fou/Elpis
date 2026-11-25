@@ -7,17 +7,17 @@ import type { Dict } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute, Famille } from "../routes";
-import { runTurn } from "../tour/execution";
-import { ligneNdjson } from "../tour/ndjson";
-import { imageTurn } from "../tour/image";
-import { admettreTour, ouvrirTour } from "../tour/ouverture";
-import type { DependancesOuverture } from "../tour/ouverture";
+import { runTurn } from "../turn/execution";
+import { ligneNdjson } from "../turn/ndjson";
+import { imageTurn } from "../turn/image";
+import { admettreTour, ouvrirTour } from "../turn/ouverture";
+import type { DependancesOuverture } from "../turn/ouverture";
 import { utilisateur } from "./comptes";
 import { ouvrirFlux } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export { admettreTour, ouvrirTour } from "../tour/ouverture";
-export type { TourOuvert } from "../tour/ouverture";
+export { admettreTour, ouvrirTour } from "../turn/ouverture";
+export type { TourOuvert } from "../turn/ouverture";
 
 export const REVALIDATION_CHAT_MS = 60_000;
 const PERDUE: unique symbol = Symbol("sessionPerdue");

@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { estDict, estErreurPython, intPy, maxPy, minPy, stripPy, strPy, veritePy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
-import { cacheRapporte } from "../boucle/usage-requete";
+import { cacheRapporte } from "../loop/usage-requete";
 import { journal } from "../journal";
 import { currentEngine } from "../llm/moteurs";
 import { recordUsage } from "./usage-registre";

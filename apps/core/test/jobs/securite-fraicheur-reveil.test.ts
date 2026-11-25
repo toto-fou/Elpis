@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import { enAttente } from "../../src/jobs/magasin";
 import { ServiceJobs } from "../../src/jobs/service";
-import { ouvrirTour } from "../../src/tour/ouverture";
+import { ouvrirTour } from "../../src/turn/ouverture";
 import { creerBanc, creerChat, ev, lancerJob, reveils } from "./aides";
 import type { Banc } from "./aides";
 

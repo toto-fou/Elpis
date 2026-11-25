@@ -51,13 +51,13 @@ import {
   paletteAdmise,
   paletteDuCompte,
 } from "../apparence/skins";
-import { clampMaxRounds, clampThresholdPct, clampThresholdTokens } from "../contexte/porte-compaction";
+import { clampMaxRounds, clampThresholdPct, clampThresholdTokens } from "../context/porte-compaction";
 import { cleanPrefs, enabledIn, readyFor } from "../images/acces";
 import { getImageConfig } from "../images/config";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
 import { sanitizeStoredOverride } from "../llm/parametres";
-import { validateCustomAgents } from "../outils/integres/task/roster";
+import { validateCustomAgents } from "../tools/builtin/task/roster";
 import { refusMcpEnHttp } from "../secrets/mcp";
 
 /** Keys a user may write: the contract allowlist. */

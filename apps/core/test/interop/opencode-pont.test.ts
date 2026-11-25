@@ -23,7 +23,7 @@ import type { Composition } from "../../src/composition";
 import { installerCrochetJournal } from "../../src/journal";
 import { arreterSondeModeles, installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
-import { oublierServeurEnProcessus, serviceEnProcessus } from "../../src/outils/mcp/en-processus";
+import { oublierServeurEnProcessus, serviceEnProcessus } from "../../src/tools/mcp/en-processus";
 import { appTest, journalMuet } from "../aides";
 
 const OPENCODE = process.env["ELPIS_OPENCODE_BIN"] ?? "";

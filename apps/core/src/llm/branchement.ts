@@ -9,7 +9,7 @@ import { traitementImages } from "../images/ports";
 import { portAccesMoteurs } from "./acces-moteurs";
 import { installerRelaisModeles } from "./cache-modeles";
 import { portConnecteurs } from "./connecteurs";
-import { portDisjoncteur } from "./ordonnanceur/process";
+import { portDisjoncteur } from "./scheduler/process";
 import {
   installerAccesMoteurs,
   installerConnecteurs,

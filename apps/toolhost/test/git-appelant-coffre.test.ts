@@ -23,7 +23,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { buildCallMeta } from "../../core/src/boucle/dispatch-outils";
+import { buildCallMeta } from "../../core/src/loop/dispatch-outils";
 import { creerFamilleInterneToolhost } from "../../core/src/familles/interne-toolhost";
 import { createConnector, getConnector } from "../../core/src/git/connecteurs";
 import { runChatKey } from "../../core/src/routines/planificateur";

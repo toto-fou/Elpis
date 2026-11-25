@@ -272,7 +272,7 @@ short, a change must never:
   separation is done at mount time, by `APP_MODE`;
 - vary the system head between two iterations (a single `role: system`,
   fixed order, same set of tools): the engine's prefix cache depends on it;
-- count tokens anywhere but in `apps/core/src/contexte/tokens.ts`
+- count tokens anywhere but in `apps/core/src/context/tokens.ts`
   (`/tokenize` or `/apply-template` request, `new URL("tokenize", base)`
   included), nor redefine the chars/token ratio (`@elpis/config`);
 - separate a tool call from its result, nor modify the working messages
@@ -289,7 +289,7 @@ short, a change must never:
   `liveConfigValue()`, `maxRecentChats()`…): lint rule
   `elpis/reglages-vifs`;
 - reorganize the chat flow (`apps/core/src/familles/chat.ts` and
-  `apps/core/src/tour/`) without rereading `apps/core/src/tour/README.md`: its
+  `apps/core/src/turn/`) without rereading `apps/core/src/turn/README.md`: its
   invariants (lock, cancellation, recording) and the order of NDJSON
   events;
 - touch the content of `/work` from the host: everything goes through the

@@ -25,7 +25,7 @@ import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
-import { CTX } from "../contexte/config-contexte";
+import { CTX } from "../context/config-contexte";
 import { journal } from "../journal";
 
 export const DELIM = "§";

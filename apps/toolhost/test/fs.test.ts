@@ -21,7 +21,7 @@ import goldenFs from "../src/mcp/fs/fs.golden.json" with { type: "json" };
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientMcpHttp, pickToolPayload } from "../../core/src/outils/mcp/clients";
+import { ClientMcpHttp, pickToolPayload } from "../../core/src/tools/mcp/clients";
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
 import { demarrerTs } from "../../../packages/mcp-tools/test/differentiel";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";

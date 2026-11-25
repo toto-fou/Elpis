@@ -67,8 +67,8 @@ import { auditerRefus, auditerRequete } from "../journal-securite/auditer";
 import { typeStatique } from "../interface/statiques";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
-import { reglagesAgents } from "../outils/integres/task/reglages";
-import { agentTemplates } from "../outils/integres/task/roster";
+import { reglagesAgents } from "../tools/builtin/task/reglages";
+import { agentTemplates } from "../tools/builtin/task/roster";
 import type { Famille } from "../routes";
 import {
   corpsJson,
@@ -85,7 +85,7 @@ import type { FichierRecu } from "@elpis/http";
 import { memoKey } from "../core-module";
 import type { CoreContext, CoreModule } from "../core-module";
 import { oidcConfigurations } from "../identite/oidc/configuration";
-import { getCategories } from "../outils/categories";
+import { getCategories } from "../tools/categories";
 import { ouvrirSessionHistorique } from "../relais/services";
 import { adresseDeFinDeSession } from "../identite/oidc/deconnexion";
 

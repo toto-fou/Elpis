@@ -44,11 +44,11 @@ import {
 import type { ChampsMiseAJour } from "../llm/connecteurs";
 import { refusEcritureCle } from "../llm/cle-coffre";
 import { invalidateCache as oublierFenetres } from "../llm/fenetre-contexte";
-import { testConnector } from "../llm/fournisseurs/decouverte";
-import { invalidate as oublierCapacites } from "../llm/fournisseurs/llama-capacites";
-import { invalidateStatuses } from "../llm/fournisseurs/llama-modeles";
+import { testConnector } from "../llm/providers/decouverte";
+import { invalidate as oublierCapacites } from "../llm/providers/llama-capacites";
+import { invalidateStatuses } from "../llm/providers/llama-modeles";
 import { builtinEngine } from "../llm/moteurs";
-import { oublierServeur } from "../llm/ordonnanceur/process";
+import { oublierServeur } from "../llm/scheduler/process";
 import { dernierRapportIntegre, sonderMoteur } from "../llm/sonde-moteur";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { exigerLectureConsole } from "./garde-console";

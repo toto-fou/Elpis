@@ -11,7 +11,7 @@ import type { ConfigMcp } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { lireGolden } from "../../../../packages/mcp-tools/test/familles-test";
-import { ClientMcpHttp, ClientMcpParFamille, resoudreClientMcp } from "../../../core/src/outils/mcp/clients";
+import { ClientMcpHttp, ClientMcpParFamille, resoudreClientMcp } from "../../../core/src/tools/mcp/clients";
 import { FauxLan } from "../../../core/test/faux-lan";
 import { FAMILLES_NATIVES_PORTEES } from "../../src/config";
 import { configTest, hoteTest, SVC } from "../aides";

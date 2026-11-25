@@ -8,7 +8,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
 
 import { mergeMetaJson } from "../chats/stockage";
-import { userSuffixSig } from "../contexte/elagage";
+import { userSuffixSig } from "../context/elagage";
 import { accesCollection } from "./acces";
 import type { RoleRag } from "./acces";
 

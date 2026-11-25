@@ -3,8 +3,8 @@
 import type * as C from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ChampsRun } from "../../src/boucle/run";
-import type { Slot, SourcesFile } from "../../src/llm/ordonnanceur/file";
+import type { ChampsRun } from "../../src/loop/run";
+import type { Slot, SourcesFile } from "../../src/llm/scheduler/file";
 
 let plafond: unknown = 0;
 vi.mock("@elpis/config", async (orig) => ({
@@ -14,8 +14,8 @@ vi.mock("@elpis/config", async (orig) => ({
 }));
 
 const { avecPartDuCompte, etatPart, plafondRequetesParCompte } = await import("../../src/llm/part-compte");
-const { LLMQueue } = await import("../../src/llm/ordonnanceur/file");
-const { RunContext } = await import("../../src/boucle/run");
+const { LLMQueue } = await import("../../src/llm/scheduler/file");
+const { RunContext } = await import("../../src/loop/run");
 
 /** Appel au moteur retenu jusqu'à `finir()`. */
 function appel(): { fn: () => Promise<string>; finir: (v?: string) => void; parti: () => boolean } {

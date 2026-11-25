@@ -15,7 +15,7 @@ import {
   oublierServeurEnProcessus,
   serveurEnProcessus,
   serviceEnProcessus,
-} from "../../src/outils/mcp/en-processus";
+} from "../../src/tools/mcp/en-processus";
 import { journalMuet } from "../aides";
 
 let t: BaseDeTest;

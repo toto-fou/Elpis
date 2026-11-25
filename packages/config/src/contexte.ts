@@ -8,7 +8,7 @@ import { bootRaw, config } from "./instance";
 
 const DEFAUT_CHEMIN = "packages/config/context_config.json";
 
-/** Ratio chars/token du repli, défini ici seulement : le compteur (`apps/core/src/contexte/tokens.ts`) et le débord du shell de l'hôte le partagent. */
+/** Ratio chars/token du repli, défini ici seulement : le compteur (`apps/core/src/context/tokens.ts`) et le débord du shell de l'hôte le partagent. */
 export const CHARS_PER_TOKEN = 3.3;
 
 /** env `APP_CONTEXT_CONFIG` > `app.context_config_path` de config.json > défaut, sous la racine du dépôt. */

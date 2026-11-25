@@ -37,7 +37,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClientMcpHttp, pickToolPayload } from "../../core/src/outils/mcp/clients";
+import { ClientMcpHttp, pickToolPayload } from "../../core/src/tools/mcp/clients";
 import { RAPPEL_ABSENT } from "../src/fichiers/commun";
 import { NOTE_CONCURRENTE } from "../src/mcp/changements";
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";

@@ -19,15 +19,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { reinitialiserRefus } from "../../src/graphiques/moteur/index";
 import { creerFamilleOpenapi } from "../../src/familles/openapi";
 import { creerPontMcp } from "../../src/familles/pont-mcp";
-import { clearCache } from "../../src/outils/openapi";
-import { resoudreClientMcp } from "../../src/outils/mcp/clients";
+import { clearCache } from "../../src/tools/openapi";
+import { resoudreClientMcp } from "../../src/tools/mcp/clients";
 import {
   creerServeurEnProcessus,
   enregistrerFamillesEnProcessus,
   oublierServeurEnProcessus,
   serviceEnProcessus,
-} from "../../src/outils/mcp/en-processus";
-import { familleChart } from "../../src/outils/mcp/famille-chart";
+} from "../../src/tools/mcp/en-processus";
+import { familleChart } from "../../src/tools/mcp/famille-chart";
 import { appTest, journalMuet } from "../aides";
 
 type Dict = Record<string, unknown>;

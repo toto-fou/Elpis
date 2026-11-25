@@ -11,10 +11,10 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { getChat } from "../chats/stockage";
 import { journal } from "../journal";
 import { getLlmClient } from "../llm/client-http";
-import { engineCaps } from "../llm/fournisseurs/llama-capacites";
-import { endReasoning } from "../llm/fournisseurs/llama-flux";
+import { engineCaps } from "../llm/providers/llama-capacites";
+import { endReasoning } from "../llm/providers/llama-flux";
 import { BUILTIN_KEY, resolveEngineForUser } from "../llm/moteurs";
-import { cancelChild } from "../outils/integres/task/registre";
+import { cancelChild } from "../tools/builtin/task/registre";
 import { getRun } from "../routines/magasin";
 import { planificateurDuProcess } from "../routines/planificateur";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
@@ -24,12 +24,12 @@ import {
   isGenerationActive,
   markChatCancelled,
   tachesSansChat,
-} from "../tour/etat";
-import { cancelEngineStream } from "../tour/evenements";
-import { currentRun, listActiveChatIds } from "../tour/journal-run";
-import { ENTETES_NDJSON, ligneNdjson } from "../tour/ndjson";
-import { jobsTour } from "../tour/ports-jobs";
-import { evenementsDuRun, preparerSuivi } from "../tour/suivi-run";
+} from "../turn/etat";
+import { cancelEngineStream } from "../turn/evenements";
+import { currentRun, listActiveChatIds } from "../turn/journal-run";
+import { ENTETES_NDJSON, ligneNdjson } from "../turn/ndjson";
+import { jobsTour } from "../turn/ports-jobs";
+import { evenementsDuRun, preparerSuivi } from "../turn/suivi-run";
 import { utilisateur } from "./comptes";
 import { corpsJson, corpsJsonValeurs, entrees, ouvrirFlux, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";

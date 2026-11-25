@@ -2,7 +2,7 @@
 /** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
-import { comparePointsDeCode, ErreurPython } from "@elpis/commun";
+import { comparePointsDeCode, ErreurPython, isErrno, journalDe, warnThrottled } from "@elpis/commun";
 import { pyJoin, pyParent, pyPath, realpathPy } from "@elpis/config";
 
 export { pyJoin, pyParent, pyPath };
@@ -60,8 +60,9 @@ export function estSous(p: string, base: string): boolean {
   try {
     return partiesRelatives(realpathPy(p), realpathPy(base)) !== null;
   } catch (e) {
-    if (e instanceof ErreurPython || estErreurOs(e)) return false;
-    throw e;
+    if (!(e instanceof ErreurPython || estErreurOs(e))) throw e;
+    journalDe("skills").debug(`path outside base or unresolvable: ${e instanceof Error ? e.name : "error"}`);
+    return false;
   }
 }
 
@@ -119,7 +120,9 @@ export async function existe(p: string): Promise<boolean> {
 
 /** Expected "absent or unreadable": an OS error means false, anything else is a bug and propagates. */
 function absentOuIllisible(e: unknown): false {
+  if (isErrno(e, "ERR_INVALID_ARG_VALUE")) return false;
   if (!estErreurOs(e)) throw e;
+  if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[skills] path probe", e);
   return false;
 }
 

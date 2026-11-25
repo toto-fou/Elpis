@@ -16,6 +16,7 @@ import {
   revenirApresEchec,
   selectOptionSmart,
   urlApresEchec,
+  WaitAfterError,
 } from "../gestes.ts";
 import {
   captureAncestors,
@@ -900,6 +901,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               method: `${fillMethod}${isCE ? "contenteditable" : "fill"}`,
             });
           } catch (e) {
+            if (e instanceof WaitAfterError) throw e;
             errors.push(`fill: ${(e as Error).message.substring(0, 80)}`);
           }
 
@@ -913,6 +915,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             await recordEvent(req.session, { action: "fill", selector, value: text, url: page.url() }, loc);
             return res.json({ status: "success", method: `${fillMethod}ctrl-a-type` });
           } catch (e) {
+            if (e instanceof WaitAfterError) throw e;
             errors.push(`ctrl+a: ${(e as Error).message.substring(0, 80)}`);
           }
 
@@ -939,6 +942,7 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
             await recordEvent(req.session, { action: "fill", selector, value: text, url: page.url() }, loc);
             return res.json({ status: "success", method: `${fillMethod}js-value` });
           } catch (e) {
+            if (e instanceof WaitAfterError) throw e;
             errors.push(`js-value: ${(e as Error).message.substring(0, 80)}`);
           }
 

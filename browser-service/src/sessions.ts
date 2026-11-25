@@ -61,8 +61,8 @@ export async function closeSession(
     try {
       (await acquireLock(s._lock, { waitMs: 15000, maxWaiters: Infinity }))();
     } catch (e) {
-      if (!isLockRejection(e)) throw e;
-      /* timeout → force close */
+      // A lock timeout means "force close"; any other failure is traced, never an unhandled rejection of the reaper or /stop.
+      if (!isLockRejection(e)) noteFailure("sessions.closeSession.lock", e);
     }
   }
   try {

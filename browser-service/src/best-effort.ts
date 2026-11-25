@@ -24,7 +24,7 @@ const MAX_KEYS = 200;
 const seen = new Map<string, { at: number; suppressed: number }>();
 
 /** First message line without URLs and quoted text (selectors, values, page content), at most 80 characters. */
-function safeDetail(e: unknown): string {
+export function safeDetail(e: unknown): string {
   if (!(e instanceof Error)) return "";
   const line = (e.message.split("\n")[0] ?? "")
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S*/giu, "<url>")

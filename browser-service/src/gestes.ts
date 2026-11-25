@@ -276,6 +276,15 @@ export async function revenirApresEchec(page: Page, urlErreur: string, echeance:
   return urlApresEchec(page, urlErreur);
 }
 
+/** A requested `wait_after` that did not hold; the action itself had already been performed. */
+export class WaitAfterError extends Error {
+  override name = "WaitAfterError";
+  constructor(waited: string, cause: unknown) {
+    const why = cause instanceof Error ? (cause.message.split("\n")[0] ?? "") : "unknown failure";
+    super(`wait_after "${waited}" failed after the action was performed: ${why}`, { cause });
+  }
+}
+
 export async function postActionWait(
   page: Page,
   wait_after: AttenteApresAction | null | undefined,
@@ -291,12 +300,12 @@ export async function postActionWait(
     const sel = wait_after.replace("selector:", "");
     await page
       .waitForSelector(sel, { state: "visible", timeout: 12000 })
-      .catch(tolerated("gestes.waitForSelector"));
+      .catch((e: unknown) => Promise.reject(new WaitAfterError(wait_after, e)));
   } else if (typeof wait_after === "string" && wait_after.startsWith("text:")) {
     const txt = wait_after.replace("text:", "");
     await page
       .waitForFunction((t) => document.body.textContent.includes(t), txt, { timeout: 12000 })
-      .catch(tolerated("gestes.waitForFunction"));
+      .catch((e: unknown) => Promise.reject(new WaitAfterError(wait_after, e)));
   }
 }
 

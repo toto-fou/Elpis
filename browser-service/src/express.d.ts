@@ -27,9 +27,18 @@ declare module "express" {
     next: NextFunction,
   ) => unknown;
 
+  /** Error middleware: Express recognises it by its four parameters. */
+  export type ErrorRequestHandler = (
+    err: unknown,
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ) => unknown;
+
   export interface Application {
     use(...handlers: RequestHandler[]): this;
     use(path: string, ...handlers: RequestHandler[]): this;
+    use(handler: ErrorRequestHandler): this;
     get<B = unknown, Q = Query>(path: string, ...handlers: RequestHandler<B, Q>[]): this;
     post<B = unknown, Q = Query>(path: string, ...handlers: RequestHandler<B, Q>[]): this;
     listen(path: string, callback?: () => void): Server;

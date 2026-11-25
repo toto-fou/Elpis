@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/revocations.ts — révocation des sessions : par `_sid` (déconnexion) et par compte (`session_min_ts`). */
-import { ErreurPython, intPy } from "@elpis/commun";
+import { ErreurPython, intPy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { lire, sousObjet } from "./dict";

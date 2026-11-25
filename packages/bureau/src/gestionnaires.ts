@@ -10,8 +10,8 @@ import {
   strPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, getDesktopTargets } from "@elpis/config";
 
 import { agentReq, allowedTargets, noTargetErr, ok, rechargerCibles, resolveTarget } from "./agent";

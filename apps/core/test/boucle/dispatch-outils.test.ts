@@ -8,10 +8,10 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { pyJsonDumps } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
 import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/navigateur";
 import type { SousAgent } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import * as D from "../../src/boucle/dispatch-outils";
 import { callStatus, executeToolBatch, exitCode, NON_DEMARRE } from "../../src/boucle/execution-outils";

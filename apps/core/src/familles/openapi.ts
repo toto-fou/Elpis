@@ -13,8 +13,8 @@ import {
   rstripPy,
   stripPy,
   texteJsonPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "../journal";

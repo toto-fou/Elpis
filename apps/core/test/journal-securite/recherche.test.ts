@@ -5,7 +5,7 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { auditEvent, configureAudit, oublierConfigurationAudit, verifierJournalAudit } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

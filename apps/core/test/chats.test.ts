@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { ErreurCle, ErreurPython, pyJsonDumps, pyJsonLoads, versFlottantPy } from "@elpis/commun";
+import { ErreurCle, ErreurPython, pyJsonDumps, pyJsonLoads, versFlottantPy } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

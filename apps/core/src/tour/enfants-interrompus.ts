@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tour/enfants-interrompus.ts — sous-agents d'un run coupé net (redémarrage brutal du core) : lus dans les journaux du chat restés sans fin, gardés s'ils ont encore un enregistrement de reprise, annoncés une fois au tour suivant pour que « reprends » ait un `task_id`. */
-import { estDict, longueurPy, prefixePy, splitPy, strPy } from "@elpis/commun";
+import { estDict, longueurPy, prefixePy, splitPy, strPy } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/securite";
 
 import { TASK_RESUME_TTL_S } from "../llm/constantes";

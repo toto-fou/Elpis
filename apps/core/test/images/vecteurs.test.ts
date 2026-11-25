@@ -9,7 +9,7 @@ import { inflateSync } from "node:zlib";
 import pngjs from "pngjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonLoads } from "@elpis/commun";
+import { FlottantPy, pyJsonLoads } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { initialiserBase, semerCleImages } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -63,7 +63,7 @@ import {
 } from "../../src/images/service";
 import { dimensionsImage } from "@elpis/images";
 import { prepareSource, reduireCapture, reduireLargeur, tailleVignette, vignette } from "@elpis/images";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
 import { lireJpeg, webpAvecAlpha } from "./fabrique";
 import { FauxMoteur } from "./faux-moteur";

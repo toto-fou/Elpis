@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/rendu/habillage-code.ts — habillage des blocs de code (enveloppe, en-tête, actions) ajouté après la purification, et actions Copier / Aperçu par délégation d'événements. */
-import { restaurerMarqueursTour } from "@elpis/commun/marqueurs-tour";
+import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 
 import { escapeHtml } from "../../../utils/utils-purs.ts";
 import { ouvrirApercu } from "./apercu.ts";

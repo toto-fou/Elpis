@@ -9,9 +9,9 @@ import {
   splitlinesPy,
   strPy,
   stripPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import type { LlamaChatFn } from "../contexte/compresseur";
 import type { Priorite } from "../llm/ordonnanceur";

@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { analyse, rapport, SEUIL_INTERFACE, SEUIL_TEXTE, sur } from "@elpis/commun/couleurs";
+import { analyse, rapport, SEUIL_INTERFACE, SEUIL_TEXTE, sur } from "@elpis/common/couleurs";
 import { describe, expect, it } from "vitest";
 
 import { PALETTES, THEMES } from "./contraste";

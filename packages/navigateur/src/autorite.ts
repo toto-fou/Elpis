@@ -26,7 +26,7 @@ import path from "node:path";
 import { createSecureContext } from "node:tls";
 import type { SecureContext } from "node:tls";
 
-import { groupeDonnees, journalDe, warnThrottled } from "@elpis/commun";
+import { groupeDonnees, journalDe, warnThrottled } from "@elpis/common";
 import { config, pyJoin } from "@elpis/config";
 import { viaFd } from "@elpis/securite";
 

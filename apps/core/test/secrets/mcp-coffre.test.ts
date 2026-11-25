@@ -28,7 +28,7 @@ import {
   updateShared,
 } from "@elpis/mcp";
 import type { EtatSecrets } from "@elpis/mcp";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import {
   configurerChiffrement,
   configurerCoffre,

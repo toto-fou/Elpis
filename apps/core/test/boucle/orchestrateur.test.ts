@@ -3,7 +3,7 @@
 import "../moteur-environnement";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import * as U from "../../src/boucle/appels-uniques";
 import {

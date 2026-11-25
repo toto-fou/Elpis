@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/liste-paginee.ts — aides des listes de la console : décalage borné, recherche LIKE échappée, tri en liste blanche. */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { DECALAGE_MAX } from "@elpis/contracts";
 
 export const RECHERCHE_MAX = 100;

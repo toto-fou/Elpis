@@ -2,7 +2,7 @@
 /** apps/core/src/evenements/journal-staff.ts — journal JSONL commun relayé en direct au staff (`_staff_log_tail_loop`). */
 import { open, stat } from "node:fs/promises";
 
-import { strPy, veritePy } from "@elpis/commun";
+import { strPy, veritePy } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import type { Message, SystemEvents } from "./systeme";

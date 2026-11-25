@@ -14,8 +14,8 @@ import {
   stripPy,
   texteIp,
   urlsplit,
-} from "@elpis/commun";
-import type { AdresseIp, UrlDecoupee } from "@elpis/commun";
+} from "@elpis/common";
+import type { AdresseIp, UrlDecoupee } from "@elpis/common";
 
 import { traceFailure } from "./trace";
 

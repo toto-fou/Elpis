@@ -23,8 +23,8 @@ import {
   strPy,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict, FlottantPy } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict, FlottantPy } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/metriques-moteur.ts — métriques Prometheus d'un moteur lues d'après son profil : cache KV, requêtes en cours et en attente, débit, cache de préfixe. */
-import { arrondiPy } from "@elpis/commun";
+import { arrondiPy } from "@elpis/common";
 
 import type { ProfilMoteur } from "./profils";
 

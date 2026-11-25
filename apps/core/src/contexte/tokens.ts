@@ -13,9 +13,9 @@ import {
   longueurPy,
   getPy,
   iterExige,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { engineUrlHeaders, llamaPost, monotonic } from "../llm/llama-http";

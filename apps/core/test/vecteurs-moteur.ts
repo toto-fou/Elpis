@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { expect } from "vitest";
 
-import type { ErreurPython } from "@elpis/commun";
+import type { ErreurPython } from "@elpis/common";
 
 export function lireVecteurs<T>(nom: string): T {
   return JSON.parse(readFileSync(new URL(`./vecteurs/${nom}.json`, import.meta.url), "utf-8")) as T;

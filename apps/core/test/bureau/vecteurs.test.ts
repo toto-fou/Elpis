@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 
-import { FlottantPy, pyJsonLoads } from "@elpis/commun";
+import { FlottantPy, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 
 import {
@@ -79,7 +79,7 @@ import {
 } from "../../src/bureau";
 import type { PrimitivesBureau, ReponseHttp, RequeteHttp, RequetePost } from "../../src/bureau";
 import { dimensionsImage } from "@elpis/images";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
 
 type Attendu = { valeur?: unknown; erreur?: string };

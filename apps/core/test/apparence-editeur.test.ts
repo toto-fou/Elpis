@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { ArchiveZip, ecrireZip, HttpError } from "@elpis/commun";
-import type { EntreeZipEcrite } from "@elpis/commun";
+import { ArchiveZip, ecrireZip, HttpError } from "@elpis/common";
+import type { EntreeZipEcrite } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

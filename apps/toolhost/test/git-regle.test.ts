@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/bac";
 import type { ProfilReseau } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { AgentClient, arreterRelais } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

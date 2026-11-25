@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/origines.ts — contrôle de l'en-tête `Origin` des requêtes MCP (anti DNS rebinding), règle commune au relais et au service d'outils. */
-import { rstripPy, strPy, stripPy } from "@elpis/commun";
+import { rstripPy, strPy, stripPy } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 
 import { isdigitPy } from "./outils";

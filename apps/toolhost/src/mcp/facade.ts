@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/facade.ts — façade MCP de l'hôte : `/mcp[/<famille>]`, `/sse[/<famille>]` et `/messages/` aiguillés vers les familles natives avant toute analyse ; une requête qu'aucune ne prend est refusée. */
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { pyJsonDumps } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
 import { cheminDecode, decouperCible } from "@elpis/http";
 import type { FastifyInstance, FastifyReply, FastifyRequest, HTTPMethods } from "fastify";
 

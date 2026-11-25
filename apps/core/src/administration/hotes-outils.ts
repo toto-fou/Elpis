@@ -15,8 +15,8 @@ import {
   texteJsonPy,
   texteOu,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { identityToDict } from "@elpis/securite";
 import { initialiserBase } from "@elpis/db";

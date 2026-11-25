@@ -2,7 +2,7 @@
 /** apps/core/test/observabilite/percentiles.test.ts — percentiles calculés dans la base : mêmes valeurs que le tri complet d'origine, ex aequo, fenêtre, valeurs nulles ou négatives. */
 import "../moteur-environnement";
 
-import { arrondiPy, FlottantPy } from "@elpis/commun";
+import { arrondiPy, FlottantPy } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

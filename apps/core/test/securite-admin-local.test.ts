@@ -9,7 +9,7 @@ import {
   resetUserPassword,
   verifyUser,
 } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

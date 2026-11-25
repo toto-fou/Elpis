@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 
-import { journalDe } from "@elpis/commun";
+import { journalDe } from "@elpis/common";
 
 import { which } from "./docker";
 

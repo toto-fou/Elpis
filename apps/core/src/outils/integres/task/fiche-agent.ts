@@ -10,7 +10,7 @@ import {
   splitPy,
   stripPy,
   texteOu,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { tokenHex } from "../../../boucle/ports";
 import { manifesteMcp } from "../../ports";

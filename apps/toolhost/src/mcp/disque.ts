@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/disque.ts — garde de remplissage des outils qui écrivent (harnais N-08, propre au TS) : `disk_warning` au-delà du seuil d'alerte, refus `disk_full_risk` au-delà du seuil de refus, mesure bornée dans le temps et jamais bloquante. */
 import { racineTravail } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { err, getUsername } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
 import { userIdFor } from "@elpis/securite";
 
 import type { RappelFichiers } from "../fichiers/commun";
 import { alerteRemplissage, bornee, refusRemplissage } from "../fichiers/quota";
-import { warnThrottled } from "@elpis/commun";
+import { warnThrottled } from "@elpis/common";
 import { redactedCause } from "../redacted-cause";
 
 /** Attente bornée d'une mesure : au-delà, ni alerte ni refus cette fois (la mesure finit et remplit le cache). */

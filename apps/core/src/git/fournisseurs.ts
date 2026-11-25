@@ -17,8 +17,8 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 /** Options d'un appel (`http_json(url, method=…, body=…, headers=…)`), dans l'ordre des mots-clés du Python. */
 export interface OptionsAppel {

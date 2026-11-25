@@ -23,7 +23,7 @@ import path from "node:path";
 import { connect as connexionTls } from "node:tls";
 import { gzipSync } from "node:zlib";
 
-import { brancherJournal, isErrno, journalStderr } from "@elpis/commun";
+import { brancherJournal, isErrno, journalStderr } from "@elpis/common";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { chargerAutorite, Feuilles } from "../src/autorite";

@@ -21,8 +21,8 @@ import {
   strPy,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyPath, realpathPy } from "@elpis/config";
 import {
   compilerSchema,

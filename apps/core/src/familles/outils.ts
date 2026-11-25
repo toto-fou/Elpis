@@ -2,7 +2,7 @@
 /** apps/core/src/familles/outils.ts — `POST /api/tools/extract-text` : texte d'un fichier envoyé, UTF-8 sinon latin-1, 2 Mo au plus (routes/tools.py). */
 import { readFile } from "node:fs/promises";
 
-import { HttpError, longueurPy, messageErreurOs, texteUtf8 } from "@elpis/commun";
+import { HttpError, longueurPy, messageErreurOs, texteUtf8 } from "@elpis/common";
 
 import type { Famille } from "../routes";
 import { lireFormulaire, valeursFormulaire } from "@elpis/http";

@@ -3,7 +3,7 @@
 import { lstat, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { estErreurPython, intPy, warnThrottled } from "@elpis/commun";
+import { estErreurPython, intPy, warnThrottled } from "@elpis/common";
 import { inodesVerrouilles, JOUR_S, retirerVerrousLibres } from "@elpis/verrous";
 
 import { cacheRoot } from "./apercu";

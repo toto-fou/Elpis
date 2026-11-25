@@ -20,8 +20,8 @@ import {
   stripPy,
   strPy,
   texteNet,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { hostAddresses } from "@elpis/securite";
 import type { HoteMachine } from "@elpis/securite";

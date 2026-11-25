@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/administration/hote-console.ts — appels de la console à l'hôte d'outils (seul à lancer docker) : hôte par défaut (celui du relevé), identité signée de l'admin ou du compte visé, erreurs claires. */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 
 import { appelerHote, ErreurHote } from "../admin/pilote-bac";
 import { journal } from "../journal";

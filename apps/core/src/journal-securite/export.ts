@@ -2,7 +2,7 @@
 /** apps/core/src/journal-securite/export.ts — export du journal de sécurité dans l'ordre chronologique : JSONL brut (copie à l'octet sans filtre, lignes signées vérifiables) ou CSV sans formule, lu en flux et interrompu à la coupure. */
 import { join } from "node:path";
 
-import { sansFormule } from "@elpis/commun";
+import { sansFormule } from "@elpis/common";
 import { FICHIER_AUDIT } from "@elpis/securite";
 
 import {

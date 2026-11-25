@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/defaut.ts — dépendances de production : réglages et config.json relus à chaud par @elpis/config. */
 import { config, configView, sessionCookieAttrs } from "@elpis/config";
-import { stripPy } from "@elpis/commun";
+import { stripPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import type { DependancesAuth } from "./garde";

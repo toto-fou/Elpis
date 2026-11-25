@@ -17,8 +17,8 @@ import {
   strPy,
   suffixePy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { asList, getUsername, ok } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
 import { toContainer } from "@elpis/securite";

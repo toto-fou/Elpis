@@ -3,11 +3,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { rstripPy, strPy, stripPy, veritePy, estDict, lire, prefixePy } from "@elpis/commun";
+import { rstripPy, strPy, stripPy, veritePy, estDict, lire, prefixePy } from "@elpis/common";
 import { config, configView, parseJsonPy } from "@elpis/config";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 /** Panne de transport : service injoignable, réponse illisible, délai. */
 export class RagServiceError extends Error {

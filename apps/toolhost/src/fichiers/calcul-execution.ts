@@ -4,8 +4,8 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
-import { ErreurPython, gabaritPy, HttpError } from "@elpis/commun";
-import type { MotifPy } from "@elpis/commun";
+import { ErreurPython, gabaritPy, HttpError } from "@elpis/common";
+import type { MotifPy } from "@elpis/common";
 
 import { traiter } from "./calcul-fil";
 import type { ActionRegex, RequeteFil, ReponseFil, ResultatFil, ResultatRegex } from "./calcul-fil";

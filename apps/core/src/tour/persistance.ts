@@ -12,8 +12,8 @@ import {
   strPy,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { SourceCiteeRag } from "@elpis/contracts";
 
 import { clipResumeThinking } from "../boucle/reprise-raisonnement";

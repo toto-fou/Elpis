@@ -2,7 +2,7 @@
 /** packages/config/src/instance.ts — réglages du process : objet `config` mutable, calculé au premier import. */
 import path from "node:path";
 
-import { copieProfondePy } from "@elpis/commun";
+import { copieProfondePy } from "@elpis/common";
 
 import { gelerProfond, readJsonFile, realpathPy, resolveConfigJsonPath } from "./brut";
 import type { Dict } from "./brut";

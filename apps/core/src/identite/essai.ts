@@ -2,7 +2,7 @@
 /** apps/core/src/identite/essai.ts — bouton « Tester » d'un fournisseur : réglages, prérequis, résolution, adresse, TLS, découverte et horloge OIDC, rendus en étapes à liste blanche. */
 import { networkInterfaces } from "node:os";
 
-import { adresseIpOuNul, estDict, HttpError } from "@elpis/commun";
+import { adresseIpOuNul, estDict, HttpError } from "@elpis/common";
 import type { JugeHote, VerdictHote } from "@elpis/http";
 import type { ServerMetadata } from "openid-client";
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/seuils-disque.ts — seuils de remplissage du bac (section `executors.disk`, harnais N-08) : alerte et refus en pourcentage, défauts, bornes, lecture vivante. */
-import { estDict, getPy, HttpError, intPy, ouPy, warnThrottled } from "@elpis/commun";
+import { estDict, getPy, HttpError, intPy, ouPy, warnThrottled } from "@elpis/common";
 import { configView } from "@elpis/config";
 
 export interface SeuilsDisque {

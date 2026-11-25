@@ -9,7 +9,7 @@ import WebSocket from "ws";
 
 import type { Famille } from "../src/routes";
 import { appTest } from "./aides";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { corpsJson } from "@elpis/http";
 
 let app: FastifyInstance | undefined;

@@ -2,8 +2,8 @@
 /** apps/core/test/format-py.test.ts — `str.format` de Python : 2 511 couples valeur × spécification et gabarits, vecteurs Python. */
 import { describe, expect, it } from "vitest";
 
-import { ErreurFormat, FlottantPy, formatValeur, formatValeursPy as formatPy } from "@elpis/commun";
-import type { ValeurFormat } from "@elpis/commun";
+import { ErreurFormat, FlottantPy, formatValeur, formatValeursPy as formatPy } from "@elpis/common";
+import type { ValeurFormat } from "@elpis/common";
 
 import { lireVecteurs } from "./vecteurs-moteur";
 

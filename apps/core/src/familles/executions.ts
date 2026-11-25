@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/executions.ts — exécutions d'un compte : ligne et filles, chronologie, export JSON aux secrets masqués (shared_infra/observability/routes_runs.py). */
-import { HttpError, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 

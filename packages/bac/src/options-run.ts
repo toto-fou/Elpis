@@ -3,7 +3,7 @@
 import { lstat, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { rstripPy, stripPy } from "@elpis/commun";
+import { rstripPy, stripPy } from "@elpis/common";
 
 import { warnUnlessAbsent } from "./absence";
 import { config, pyPath } from "@elpis/config";

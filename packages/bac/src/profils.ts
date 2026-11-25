@@ -27,8 +27,8 @@ import {
   texteOu,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
 
 import { argsRunPermis } from "./options-run";

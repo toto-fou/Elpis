@@ -15,7 +15,7 @@ import {
   longueurPy,
   ouPy as ou,
   prefixePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
 

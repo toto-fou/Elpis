@@ -23,8 +23,8 @@ import {
   stripPy,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 
 import { warnUnlessAbsent } from "./absence";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sonde-moteur.ts — sonde du moteur déclaré (démarrage, bouton « Tester ») : adresses du profil, version, modèle servi, contexte, métriques, options manquantes et drapeau exact à ajouter. */
-import { stripPy, strPy, veritePy, estDict, getPy } from "@elpis/commun";
+import { stripPy, strPy, veritePy, estDict, getPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { sonderTokenisation } from "../contexte/tokens";

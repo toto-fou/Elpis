@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { cleAdresse, cleAdresseExacte, compteSuspendu, dureeMaxSession, ipDuClient } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { estDict, HttpError } from "@elpis/commun";
+import { estDict, HttpError } from "@elpis/common";
 import type { ResultatEssaiBlanc } from "@elpis/contracts";
 import { auditEvent } from "@elpis/securite";
 import { corpsJson, corpsLu, entete, parametreChemin } from "@elpis/http";

@@ -2,7 +2,7 @@
 /** apps/toolhost/src/terminal/sessions.ts — sessions nommées du terminal (table `terminal_sessions` de la base de l'hôte) : création plafonnée, liste, renommage, suppression, purge. */
 import { randomBytes } from "node:crypto";
 
-import { HttpError, intPy, stripPy, texteOu, warnThrottled } from "@elpis/commun";
+import { HttpError, intPy, stripPy, texteOu, warnThrottled } from "@elpis/common";
 import { ensureTables } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 

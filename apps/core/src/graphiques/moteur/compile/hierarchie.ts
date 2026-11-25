@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/compile/hierarchie.ts — treemap, sunburst et arbre (port de _chart/compile_echarts.py). */
-import { strPy } from "@elpis/commun";
+import { strPy } from "@elpis/common";
 
 import { fold, num } from "../normalise";
 import { el, entier, estDictOuLigne, flottant, lg, paires, sommeTermes } from "../py";

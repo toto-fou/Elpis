@@ -2,8 +2,8 @@
 /** apps/toolhost/src/main.ts — point d'entrée de l'hôte d'outils (`node apps/toolhost/dist/main.mjs`) : configuration, porte, routes, façade MCP, arrêt gracieux ; `--stdio` pour un applicatif tiers ; `--natif`, `--empreinte` et `--familles-natives` pour le lanceur ; `--familles-relayees` (aucune) et `--elpis-tools` (sans effet) pour les anciens `./elpis` et unités systemd d'une mise à jour. */
 import path from "node:path";
 
-import { brancherJournal as brancherJournalCommun } from "@elpis/commun";
-import { verifierEmpreinteBundle } from "@elpis/commun/empreinte";
+import { brancherJournal as brancherJournalCommun } from "@elpis/common";
+import { verifierEmpreinteBundle } from "@elpis/common/empreinte";
 import { journalRacine } from "@elpis/http";
 import { parseFamilies } from "@elpis/mcp";
 import {

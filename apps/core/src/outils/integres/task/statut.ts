@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/statut.ts — statut, verdict et travail restant déclarés en tête du rapport d'un sous-agent (lecture tolérante, jamais `done` par défaut). */
-import { longueurPy, prefixePy, stripPy } from "@elpis/commun";
+import { longueurPy, prefixePy, stripPy } from "@elpis/common";
 
 /** Titre `## nom` (un suffixe qui ne commence pas par un mot, `(…)` ou `— 1 item`, peut suivre le nom ; il n'est pas lu) ou ligne de champ `nom:`, tolérants à la casse, au gras, aux puces et aux `#` ; un blanc, `_` ou `-` du nom s'écrit comme l'un des trois. */
 const TITRE = (nom: string): RegExp => {

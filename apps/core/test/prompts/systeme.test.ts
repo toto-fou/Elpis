@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { oublierManifeste, reload as rechargerManifeste } from "@elpis/mcp";
 

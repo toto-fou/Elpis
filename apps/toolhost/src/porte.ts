@@ -3,7 +3,7 @@
 import { AsyncResource } from "node:async_hooks";
 
 import { ipDuClient } from "@elpis/auth";
-import { lowerPy, lstripPy, pyJsonDumps, rstripPy, stripPy } from "@elpis/commun";
+import { lowerPy, lstripPy, pyJsonDumps, rstripPy, stripPy } from "@elpis/common";
 import { cheminDecode, premierEntete } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
 import {

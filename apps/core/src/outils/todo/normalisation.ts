@@ -16,8 +16,8 @@ import {
   strPy,
   stripPy,
   texteOu,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 export const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
 export const VALID_PRIORITY: readonly string[] = ["high", "medium", "low"];

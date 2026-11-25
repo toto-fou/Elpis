@@ -10,8 +10,8 @@ import {
   urlsplit,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { nomDeriveCoffre } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
 import { urlNonAmbigue } from "@elpis/securite";

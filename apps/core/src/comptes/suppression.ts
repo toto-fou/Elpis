@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/comptes/suppression.ts — suppression complète d'un compte et de ce qui lui appartient en base (users.delete_user_full). */
 import { nomCanonique, supprimerJetonsCompte, supprimerOauthCompte } from "@elpis/auth";
-import { groupeDonnees, pyJoin } from "@elpis/commun";
+import { groupeDonnees, pyJoin } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";

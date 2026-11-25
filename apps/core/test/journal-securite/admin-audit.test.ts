@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import {
   auditEvent,

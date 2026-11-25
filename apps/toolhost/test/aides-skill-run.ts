@@ -2,8 +2,8 @@
 /** apps/toolhost/test/aides-skill-run.ts — aides des tests skill_run : contexte d'appel qui note les notifications, membres d'une archive tar comme `tarfile` les relit. */
 import { createHash } from "node:crypto";
 
-import { rstripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { rstripPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { ContexteAppel } from "@elpis/outils-mcp";
 
 /** Contexte d'appel de test : `ctx.info` noté dans l'ordre, comme la doublure Python. */

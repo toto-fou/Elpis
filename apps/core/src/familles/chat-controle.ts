@@ -2,8 +2,8 @@
 /** apps/core/src/familles/chat-controle.ts — pilotage d'un tour en cours : « Répondre maintenant », Stop, arrêt d'un sous-agent, état et suivi NDJSON du run (chatbot_app/routes/chat_control.py). */
 import { getUsernameById, metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { CancelledError, estDict, HttpError, intPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { CancelledError, estDict, HttpError, intPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";

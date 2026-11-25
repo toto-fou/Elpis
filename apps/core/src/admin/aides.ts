@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/aides.ts — aides des routes de la console : paramètre de requête, entiers et textes à la Python, config.json relue sur disque, audit. */
-import { ErreurPython, estDict, FlottantPy, HttpError, intPy, nomTypePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurPython, estDict, FlottantPy, HttpError, intPy, nomTypePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { CONFIG_ILLISIBLE, lireConfigDisque } from "@elpis/config";
 
 const SUR_MAX = BigInt(Number.MAX_SAFE_INTEGER);

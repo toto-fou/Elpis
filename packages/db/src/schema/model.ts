@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/schema/model.ts — modèle déclaratif des tables et rendu de leur DDL par dialecte (port de shared_infra/db/_schema.py). */
-import { warnThrottled } from "@elpis/commun";
+import { warnThrottled } from "@elpis/common";
 
 import type { Base, Executeur } from "../base";
 import type { Dialecte } from "../dialecte";

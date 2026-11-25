@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/comptes.ts — comptes (accounts/users.py, hors suppression complète) et groupes d'un compte (groups.py). */
-import { ErreurLecturePy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/commun";
+import { ErreurLecturePy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/securite";

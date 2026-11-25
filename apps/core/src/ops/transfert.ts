@@ -17,7 +17,7 @@ import {
   stripPy,
   strPy,
   urlsplit,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { dbPassword } from "@elpis/config";
 import {
   BASELINE_COVERS,

@@ -11,8 +11,8 @@ import {
   stripPy,
   texteOu,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { urlFor, validId } from "./magasin";
 

@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { chargerAutorite, RelaisNavigateur } from "@elpis/navigateur";
 import type { Autorite } from "@elpis/navigateur";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";

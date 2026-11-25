@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { createUser, ligneUtilisateur } from "@elpis/auth";
-import { ErreurPython, HttpError, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurPython, HttpError, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Valeur } from "@elpis/db";

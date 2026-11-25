@@ -238,7 +238,7 @@ const regleReglagesVifs = {
 
 /** Silent failures (own rule id, so baseline counts stay apart from the invariant selectors). */
 const MESSAGE_ERREURS =
-  "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() from @elpis/commun (AGENTS.md › Error handling: zero silent failure).";
+  "Silent failure forbidden: narrow and handle, log and rethrow, or use bestEffort() from @elpis/common (AGENTS.md › Error handling: zero silent failure).";
 const FONCTION = "/^(ArrowFunctionExpression|FunctionExpression)$/";
 const CONSTANTES_EXPRESSION = (a) => [
   `[${a}.type="Literal"]`,

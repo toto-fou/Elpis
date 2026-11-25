@@ -14,8 +14,8 @@ import {
   reprFlottant,
   stripPy,
   strPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
 import { premierEntete } from "@elpis/http";

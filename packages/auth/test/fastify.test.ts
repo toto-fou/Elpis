@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/test/fastify.test.ts — installerAuth et gardes dans Fastify, sur une vraie base initialisée (SQLite et PostgreSQL). */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { AttributsCookie } from "@elpis/config";

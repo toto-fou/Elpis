@@ -5,8 +5,8 @@ export type { Extension, OptionsApp } from "./app";
 export { composer, configurerAuditDuCore } from "./composition";
 export type { Composition } from "./composition";
 export { CycleDeVie } from "./cycle";
-export { clesOrdonnees, ErreurValidation, HttpError, pyJsonLoadsOctets } from "@elpis/commun";
-export type { Emplacement, ErreurPydantic } from "@elpis/commun";
+export { clesOrdonnees, ErreurValidation, HttpError, pyJsonLoadsOctets } from "@elpis/common";
+export type { Emplacement, ErreurPydantic } from "@elpis/common";
 export { corpsJson, entrees, py, SchemaPy, valider } from "@elpis/http";
 export type {
   Champs,

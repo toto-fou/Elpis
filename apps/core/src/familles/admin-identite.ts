@@ -3,8 +3,8 @@
 import { createHash } from "node:crypto";
 
 import type { DependancesAuth } from "@elpis/auth";
-import { estDict, HttpError, poserCle } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, HttpError, poserCle } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";

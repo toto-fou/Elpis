@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/porte-compaction.ts — les deux seuils de la compaction (plafond technique, seuil du compte) et le cap par conversation. */
-import { estErreurPython, getOu, intPy, maxPy, minPy, veritePy } from "@elpis/commun";
+import { estErreurPython, getOu, intPy, maxPy, minPy, veritePy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { effectiveGenerationCap, LLAMA_GEN_CAP_FLOOR } from "../llm/constantes";

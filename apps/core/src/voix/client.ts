@@ -23,8 +23,8 @@ import {
   texteJsonPy,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";

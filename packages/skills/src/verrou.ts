@@ -2,7 +2,7 @@
 /** packages/skills/src/verrou.ts — verrou des écritures de skills : réentrant dans une même chaîne d'appels, exclusif dans le processus, puis `.skills_write.lock` (v1.1) entre processus, fail-open. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { lowerPy, stripPy } from "@elpis/commun";
+import { lowerPy, stripPy } from "@elpis/common";
 import { journal } from "@elpis/http";
 import { Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";

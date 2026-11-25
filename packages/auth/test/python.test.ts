@@ -2,7 +2,7 @@
 /** packages/auth/test/python.test.ts — CSRF, requête locale, session, require_user_id, flux, cookie et jeton de service rejouent les décisions du Python. */
 import { readFileSync } from "node:fs";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { ErreurOperation } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import type { FastifyRequest } from "fastify";

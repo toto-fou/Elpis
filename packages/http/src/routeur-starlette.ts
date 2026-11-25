@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/routeur-starlette.ts — route introuvable comme le routeur Starlette : 405 + Allow si seule la méthode diffère, 307 vers la forme avec ou sans barre finale, sinon 404. */
-import { quotePy, rstripPy, stripPy } from "@elpis/commun";
+import { quotePy, rstripPy, stripPy } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { RouteMontee } from "./routes";

@@ -19,8 +19,8 @@ import {
 import { open, rename, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
 
-import { clesOrdonnees, estDict, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { clesOrdonnees, estDict, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
 

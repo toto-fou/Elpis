@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { IDENTITY_HEADER, verify } from "@elpis/securite";
 
 import { SVC } from "./aides";

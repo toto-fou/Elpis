@@ -2,7 +2,7 @@
 /** apps/toolhost/test/fs-edition.test.ts — moteur d'édition et aides pures de fs_tools.py rejoués contre Python (vecteurs). */
 import { readFileSync } from "node:fs";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { SessionCalcul } from "../src/fichiers/calcul-execution";
@@ -17,7 +17,7 @@ import {
   ordonnerMulti,
   verifierRegexSure,
 } from "../src/mcp/fs/edition";
-import { ErreurPyRe, ErreurRe } from "@elpis/commun";
+import { ErreurPyRe, ErreurRe } from "@elpis/common";
 import {
   cleParcours,
   conventions,

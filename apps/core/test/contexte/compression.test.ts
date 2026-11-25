@@ -2,7 +2,7 @@
 /** apps/core/test/contexte/compression.test.ts — sérialiseur du résumeur, registre des fichiers et état de compression, rejoués sur les vecteurs Python. */
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import * as S from "../../src/contexte/compression/serialiseur";
 import { CTX } from "../../src/contexte/config-contexte";

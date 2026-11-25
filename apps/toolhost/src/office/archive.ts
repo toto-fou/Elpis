@@ -4,8 +4,8 @@ import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { constants, crc32, createInflateRaw } from "node:zlib";
 
-import { ArchiveZip, decoderNom, ErreurZip, NOMS_COMPRESSION, reprPy } from "@elpis/commun";
-import type { MembreZip } from "@elpis/commun";
+import { ArchiveZip, decoderNom, ErreurZip, NOMS_COMPRESSION, reprPy } from "@elpis/common";
+import type { MembreZip } from "@elpis/common";
 
 const BLOC = 1 << 16;
 

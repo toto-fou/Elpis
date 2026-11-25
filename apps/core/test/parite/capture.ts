@@ -13,8 +13,8 @@ import {
   stripPy,
   strPy,
   texteJsonPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 
 export const CORPS_MAX = 256 * 1024;

@@ -4,14 +4,14 @@ import "../moteur-environnement";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads, longueurPy, prefixePy } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps, pyJsonLoads, longueurPy, prefixePy } from "@elpis/common";
 import type { Reglages } from "@elpis/config";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { remplacerBase } from "../../src/base";
 import {

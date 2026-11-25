@@ -6,7 +6,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import type { Metafile } from "esbuild";
 
-import { empreinteSources } from "@elpis/commun/empreinte";
+import { empreinteSources } from "@elpis/common/empreinte";
 
 import {
   dossierPaquet,

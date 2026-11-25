@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/action.ts — `git_action` (git_tools.py) : init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check ; aucun commit ni push ici. */
-import type { Dict } from "@elpis/commun";
-import { lowerPy, reprPy, splitlinesPy, stripPy } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
+import { lowerPy, reprPy, splitlinesPy, stripPy } from "@elpis/common";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
 import { ok } from "@elpis/outils-mcp";
 

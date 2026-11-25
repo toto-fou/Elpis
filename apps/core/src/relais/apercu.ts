@@ -2,7 +2,7 @@
 /** apps/core/src/relais/apercu.ts — jeton d'URL de l'aperçu « Web » (`/api/sandbox/pv|pvs/<jeton>/…`), port de preview_token.py. */
 import { createHash, createHmac } from "node:crypto";
 
-import { ErreurPython, intPy } from "@elpis/commun";
+import { ErreurPython, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/securite";
 

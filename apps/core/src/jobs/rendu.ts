@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/rendu.ts — événements d'un job : charge reçue assainie et bornée, texte `<job_event>` remis au modèle (cadre de donnée, journal échappé, 3 Ko par événement, 8 Ko par lot ; JB-14, JB-15 ; fin d'un sous-agent en fond rendue entière), résumés en français. */
-import { estDict, FlottantPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, FlottantPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/securite";
 
 import { neutraliserBalisesHarnais, neutraliserResultat } from "../contexte/elagage";

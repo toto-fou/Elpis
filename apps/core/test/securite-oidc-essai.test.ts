@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";

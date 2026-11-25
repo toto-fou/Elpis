@@ -3,7 +3,7 @@
 import "../moteur-environnement";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { compresseurDuProcess } from "../../src/contexte/branchements";
 import { ConversationCompressor, jobsSurLaQuestion, pinTaskAnchor } from "../../src/contexte/compresseur";

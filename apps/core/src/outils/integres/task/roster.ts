@@ -9,8 +9,8 @@ import {
   strPy,
   texteOu,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { ValueErrorEn } from "../../../erreur-bilingue";
 import { journal } from "../../../journal";

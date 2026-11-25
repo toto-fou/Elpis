@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/test/css/contraste.test.ts — contraste WCAG AA des jetons d'état et d'accent, pour chaque thème en clair et en sombre. */
-import { PAIRES_TEXTE, SEUIL_TEXTE } from "@elpis/commun/couleurs";
+import { PAIRES_TEXTE, SEUIL_TEXTE } from "@elpis/common/couleurs";
 import { describe, expect, it } from "vitest";
 
 import { THEMES, mesure } from "./contraste";

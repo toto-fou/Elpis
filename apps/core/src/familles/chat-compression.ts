@@ -12,8 +12,8 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";

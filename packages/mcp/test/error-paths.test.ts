@@ -2,7 +2,7 @@
 /** packages/mcp/test/error-paths.test.ts — former silent failures are traced or narrowed. */
 import "./environnement";
 
-import { brancherJournal } from "@elpis/commun";
+import { brancherJournal } from "@elpis/common";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { mkdtempSync, rmSync } from "node:fs";

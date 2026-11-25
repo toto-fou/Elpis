@@ -2,7 +2,7 @@
 /** apps/core/src/ops/entretien.ts — passe d'entretien quotidienne de main (purges, balayages, checkpoint WAL, digest), boucle de fond résiliente (shared_infra/ops/maintenance.py). */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { intPy, reprPy, veritePy } from "@elpis/commun";
+import { intPy, reprPy, veritePy } from "@elpis/common";
 import { config, liveConfigValue } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";

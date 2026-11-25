@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/usage.ts — occupation du bac d'un compte (routes/_helpers.py : `_sandbox_size_bytes`, `sandbox_usage_bytes` en cache et à vol unique, `bump`, `invalidate`) et ménage des envois abandonnés (`_sweep_orphan_part_files`). */
-import { rstripPy, strPy, warnThrottled } from "@elpis/commun";
+import { rstripPy, strPy, warnThrottled } from "@elpis/common";
 import { config, pyPath, realpathPy } from "@elpis/config";
 
 import { appelDocker, decoderRemplace, labelFilter, labelTpl, which } from "./docker";

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import type { ExecResult, OptionsExec } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { AgentError, TOO_BIG, UNKNOWN } from "@elpis/fichiers";
 import type { ContexteAppel, OptionsJournal } from "@elpis/outils-mcp";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/best-effort.ts — best effort for teardown, sweeps and background chains: cancellation stops quietly and logs carry no message. */
-import { estErreurAnnulation, journalDe, warnThrottled } from "@elpis/commun";
+import { estErreurAnnulation, journalDe, warnThrottled } from "@elpis/common";
 
 import { redactedCause } from "./redacted-cause";
 

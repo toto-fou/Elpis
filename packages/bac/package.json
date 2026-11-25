@@ -12,7 +12,7 @@
     "./test": "./src/test.ts"
   },
   "dependencies": {
-    "@elpis/commun": "*",
+    "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/securite": "*",
     "@elpis/verrous": "*"

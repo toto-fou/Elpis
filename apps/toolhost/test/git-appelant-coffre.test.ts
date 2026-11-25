@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

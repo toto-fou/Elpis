@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/travail.ts — messages de travail d'un run en forme canonique (ce que le moteur a vu, tête brute, paires appel/résultat complètes) : reprise d'un sous-agent. */
 import { config } from "@elpis/config";
-import { estDict, strPy, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, strPy, stripPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import {
   applyPruneMarks,

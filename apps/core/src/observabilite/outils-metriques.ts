@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/outils-metriques.ts — table `tool_call_metrics` : une ligne par appel d'outil, best-effort, purge de rétention (shared_infra/observability/tool_metrics_store.py). */
-import { floatPy, intPy, prefixePy, strPy, veritePy } from "@elpis/commun";
+import { floatPy, intPy, prefixePy, strPy, veritePy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { getUser } from "@elpis/auth";
 

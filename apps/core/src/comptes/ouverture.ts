@@ -2,7 +2,7 @@
 /** apps/core/src/comptes/ouverture.ts — suites communes d'une connexion réussie, quelle que soit la méthode. */
 import { compteSuspendu, ligneSession, methodeDuCompte, ouvrirSession, revoquerSid } from "@elpis/auth";
 import type { MethodeConnexion, Session } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { auditLogin } from "@elpis/securite";
 

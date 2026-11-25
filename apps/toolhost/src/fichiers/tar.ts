@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
 
-import { rstripPy } from "@elpis/commun";
+import { rstripPy } from "@elpis/common";
 
 const BLOC = 512;
 const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });

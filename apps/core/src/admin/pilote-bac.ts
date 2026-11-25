@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/pilote-bac.ts — pilote du bac de la console (PortBac) : bac d'un hôte distant mis de côté par cet hôte, conteneur et /work locaux par l'hôte de cette machine, jamais par Docker dans le core. */
-import { getOu, getPy, groupeDonnees } from "@elpis/commun";
+import { getOu, getPy, groupeDonnees } from "@elpis/common";
 
 import { ClientHttp, delais } from "../llm/client-http";
 import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relais/hotes";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tour/admission.ts — gardes d'entrée d'un tour : verrou de présence « une génération à la fois par conversation », passation après un Stop, réservation jusqu'à la réclamation par le tour, compressions manuelles en vol (chatbot_app/turn/admission.py). */
-import { egalPy, estDict, HttpError, veritePy } from "@elpis/commun";
+import { egalPy, estDict, HttpError, veritePy } from "@elpis/common";
 import { performance } from "node:perf_hooks";
 
 import { journal } from "../journal";

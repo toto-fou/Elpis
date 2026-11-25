@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/src/goldens.ts — goldens `tools/list` des familles (relevés sur local_mcp_server.py) : définitions publiées figées et signatures Python. */
-import { estDict } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { py } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
 

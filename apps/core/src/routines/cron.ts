@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/cron.ts — `validate_cron` (scheduling/routes_cron.py) : expression à 5 champs validée en miroir exact de `cronMatches`, 400 sinon. */
-import { splitPy, stripPy } from "@elpis/commun";
+import { splitPy, stripPy } from "@elpis/common";
 
 import { HttpErrorEn } from "../erreur-bilingue";
 

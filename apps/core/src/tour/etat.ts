@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tour/etat.ts — état des tours du process : annulations, contrôleurs actifs, verrous de présence et complétion qui raisonne (routes/_state.py, runtime/chat_locks.py, llm/reasoning_control.py ; en mémoire, v9 §7). */
-import { CancelledError, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { CancelledError, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import type { PortControleRaisonnement } from "../boucle/ports";
 

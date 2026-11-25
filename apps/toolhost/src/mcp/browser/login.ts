@@ -2,8 +2,8 @@
 /** apps/toolhost/src/mcp/browser/login.ts — `pw_login` : connexion avec un secret attaché à la conversation, valeur jamais vue du modèle ni du bac, dans une session ouverte pour un secret ; ordre fixe : pré-contrôle des champs sans valeur, secret choisi sans valeur et contrôlé contre le TLS de la session, puis étape isolée du service (page rechargée, substitut saisi, soumission, remplacement des documents) en une requête, le relais de l'hôte remplaçant le substitut par la valeur résolue par le core sur l'origine du frame des champs. */
 import { randomBytes } from "node:crypto";
 
-import { estDict, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { buildLocatorPayload, errPw } from "@elpis/navigateur";
 import type { ClientNavigateur } from "@elpis/navigateur";
 import type { ContexteAppel } from "@elpis/outils-mcp";

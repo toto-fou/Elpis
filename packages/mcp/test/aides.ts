@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { expect } from "vitest";
 
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 
 import { brancherJournal, SecretMcpIndisponible, secretsDeJson, secretsEnJson } from "../src";
 import type { CoffreMcp, Journal, MotifSecretMcp, SecretsServeur } from "../src";

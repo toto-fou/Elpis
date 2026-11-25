@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/base.ts — types communs aux moteurs d'images : erreur à code stable, demande, résultat, base64 et signatures. */
-import { strPy, veritePy } from "@elpis/commun";
+import { strPy, veritePy } from "@elpis/common";
 import { dimensionsImage, IMAGE_FORMATS, ImageError, sniffMime } from "@elpis/images";
 import type { Dimensions } from "@elpis/images";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 export { IMAGE_FORMATS, ImageError, sniffMime };
 export type { OptionsErreurImage } from "@elpis/images";

@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { executeToolBatch } from "../../../../src/boucle/execution-outils";
 import type { OptionsRun } from "../../../../src/boucle/orchestrateur";

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/capacites.ts — capacités du llama-server intégré (`/props`, `/slots`) et mode d'ordonnancement effectif (`auto` re-sondé après un échec). */
-import { quotePy, strPy, veritePy, estDict, getPy, iterExige } from "@elpis/commun";
+import { quotePy, strPy, veritePy, estDict, getPy, iterExige } from "@elpis/common";
 import { config, liveConfigValue } from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { ClientHttp, delais } from "./client-http";

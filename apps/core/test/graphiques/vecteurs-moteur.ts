@@ -2,7 +2,7 @@
 /** apps/core/test/graphiques/vecteurs-moteur.ts — vecteurs du moteur de graphiques générés par le Python et aides de comparaison. */
 import { readFileSync } from "node:fs";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const V = pyJsonLoads(

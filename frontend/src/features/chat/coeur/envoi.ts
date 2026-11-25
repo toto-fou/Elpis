@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/coeur/envoi.ts — envoi d'un message (porté d'`app-chat.js`) : commande « / » tapée, mode Images, mode plan scellé, pièces jointes, commande /image et variantes, chats pré-configurés (assistants de skill, de routine, d'habillage et d'agent, document), copie d'une réponse. */
-import { restaurerMarqueursTour } from "@elpis/commun/marqueurs-tour";
+import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import { journal } from "../../../platform/journal";
 import { imageVariantRequest, parseImageCommand } from "../../images/formats";
 import type { SurfaceImages } from "../../images/images";

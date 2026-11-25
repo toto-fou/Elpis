@@ -2,7 +2,7 @@
 /** apps/toolhost/test/securite-regex-sans-fil.test.ts — fichier du thread de calcul absent : un motif des outils est refusé, jamais exécuté sur la boucle ; l'éditeur garde son repli sur place. */
 import type * as Fs from "node:fs";
 
-import { compilerPy, ErreurPython } from "@elpis/commun";
+import { compilerPy, ErreurPython } from "@elpis/common";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs", async (original) => {

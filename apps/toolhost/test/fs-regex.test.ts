@@ -13,7 +13,7 @@ import {
   RegexNonGeree,
   subn,
   trouverTout,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 interface Cas {
   motif: string;

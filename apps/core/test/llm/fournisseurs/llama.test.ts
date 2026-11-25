@@ -5,7 +5,7 @@ import "../environnement-fournisseurs";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { canonicalJson } from "@elpis/commun";
+import { canonicalJson } from "@elpis/common";
 
 import type { DecoupeurPensee, SseStreamResult } from "../../../src/llm/fournisseurs/llamacpp";
 import { lireVecteurs } from "../../vecteurs-moteur";

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 
 import { ligneUtilisateur } from "@elpis/auth";
-import { encoderUtf8Py, HttpError } from "@elpis/commun";
+import { encoderUtf8Py, HttpError } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { corpsJson } from "@elpis/http";
 import { ouvrirDossierSous, ouvrirFeuille } from "@elpis/securite";

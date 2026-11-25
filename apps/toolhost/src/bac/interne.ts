@@ -12,7 +12,7 @@ import {
   which,
   WORK_SUBDIR,
 } from "@elpis/bac";
-import { estDict, HttpError, pyJsonLoadsOctets, warnThrottled } from "@elpis/commun";
+import { estDict, HttpError, pyJsonLoadsOctets, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/navigateur";
 import { auditEvent, usernameFor } from "@elpis/securite";

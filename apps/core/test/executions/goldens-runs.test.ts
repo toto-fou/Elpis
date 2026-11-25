@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readdirSync, readFileSync } from "node:fs";
 
-import { CancelledError } from "@elpis/commun";
+import { CancelledError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

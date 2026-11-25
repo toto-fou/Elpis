@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
-import { estDict, getPy, intPy, pyJsonLoads, rstripPy, strPy, veritePy, warnThrottled } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, getPy, intPy, pyJsonLoads, rstripPy, strPy, veritePy, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { IMPORT_GARDE } from "@elpis/fichiers";
 import type { PorteeGit } from "@elpis/fichiers";
 import { creerIdentite, IDENTITY_HEADER, sign, sousAgentEnDict } from "@elpis/securite";

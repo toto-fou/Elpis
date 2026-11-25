@@ -14,7 +14,7 @@ import {
   urlsplit,
   urlunsplit,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 

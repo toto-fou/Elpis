@@ -36,7 +36,7 @@ import {
   stripPy,
   suffixePy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, configView, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/securite";
 import type { HoteMachine } from "@elpis/securite";

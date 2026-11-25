@@ -20,7 +20,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { invalidateSkillsScanCache } from "@elpis/skills";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

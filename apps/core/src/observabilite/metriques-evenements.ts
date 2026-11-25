@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/metriques-evenements.ts — table `metric_events` : écriture best-effort d'un événement, compte rattaché par son nom, purge de rétention (shared_infra/db/_connection.py). */
-import { intPy, pyJsonDumps, veritePy } from "@elpis/commun";
+import { intPy, pyJsonDumps, veritePy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";

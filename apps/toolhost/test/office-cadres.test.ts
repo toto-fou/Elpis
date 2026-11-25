@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/office-cadres.test.ts — cadres du canal du worker Office : aller-retour, flottants Python gardés, corps binaire, découpage arbitraire du flux, en-têtes refusés. */
-import { FlottantPy, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { DecodeurCadres, encoderCadre, ErreurCadre } from "../src/mcp/office/cadres";

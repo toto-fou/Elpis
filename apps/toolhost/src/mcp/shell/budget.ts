@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/shell/budget.ts — plancher de débord du shell (`tokens_to_chars_stable(BUDGET.emit_cap_min_tokens)`) lu une fois dans `context_config.json › budgets`. */
-import { estErreurPython, intPy } from "@elpis/commun";
+import { estErreurPython, intPy } from "@elpis/common";
 import { CHARS_PER_TOKEN, cheminContextConfig, deepGet, readJsonFile } from "@elpis/config";
 
 export const EMIT_CAP_MIN_TOKENS = 2400;

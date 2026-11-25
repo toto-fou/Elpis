@@ -3,7 +3,7 @@
 import { AsyncResource } from "node:async_hooks";
 import { timingSafeEqual } from "node:crypto";
 
-import { lowerPy, pyJsonDumps, stripPy } from "@elpis/commun";
+import { lowerPy, pyJsonDumps, stripPy } from "@elpis/common";
 import { cheminDecode, premierEntete } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
 import { avecIdentite, IDENTITY_HEADER, verify } from "@elpis/securite";

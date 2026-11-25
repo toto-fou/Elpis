@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/attache.ts — secrets attachés à une conversation (`chats.meta_json.secrets` de la conversation racine) : lecture, remplacement contrôlé et journalisé, héritage des sous-agents (`racine#task-…`), runs de routine (politique seule). */
-import { poserCle } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { poserCle } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { GENRES_ATTACHABLES, SECRETS_ATTACHES_MAX } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";

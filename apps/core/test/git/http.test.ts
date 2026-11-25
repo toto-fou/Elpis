@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 import { brancherAdressesInterdites } from "../../src/git/garde";
 import { httpJson, PLAFOND_CORPS, retirerIdentifiants } from "../../src/git/http";
-import { urljoin } from "@elpis/commun";
+import { urljoin } from "@elpis/common";
 
 describe("httpJson contre un faux serveur (boucle locale permise ici seulement)", () => {
   let srv: Server;

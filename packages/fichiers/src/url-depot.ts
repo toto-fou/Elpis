@@ -2,8 +2,8 @@
 /** packages/fichiers/src/url-depot.ts — analyse d'une URL de dépôt Git (`amont`) et refus avant tout transfert (`RelayRefused`), sans accès réseau (feuille partagée). */
 import { domainToASCII } from "node:url";
 
-import { adresseIpOuNul, hostname, port, rstripPy, stripPy, urlsplit } from "@elpis/commun";
-import type { UrlDecoupee } from "@elpis/commun";
+import { adresseIpOuNul, hostname, port, rstripPy, stripPy, urlsplit } from "@elpis/common";
+import type { UrlDecoupee } from "@elpis/common";
 
 /** Opération réseau refusée avant tout transfert (URL, schéma, dépôt). */
 export class RelayRefused extends Error {

@@ -27,8 +27,8 @@ import {
   pyJsonLoads,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy } from "@elpis/config";
 import { noLimit } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";

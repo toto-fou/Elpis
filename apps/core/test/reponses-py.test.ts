@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/reponses-py.test.ts — reponseJsonPy : JSON stocké rendu comme JSONResponse (flottants, grands entiers, ordre, refus). */
-import { FlottantPy, pyJsonLoads } from "@elpis/commun";
+import { FlottantPy, pyJsonLoads } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { appTest } from "./aides";

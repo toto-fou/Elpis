@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/src/contexte.ts — `context_config.json` partagé par le core et l'hôte d'outils : chemin résolu, outils éteints (`tools.<nom>.enabled=false`) et ratio chars/token du repli. */
-import { estDict, exigerDict, lire, ouPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, exigerDict, lire, ouPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { asStr, deepGet, resolveRel } from "./brut";
 import { bootRaw, config } from "./instance";

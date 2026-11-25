@@ -16,7 +16,7 @@
     "@elpis/auth": "*",
     "@elpis/bac": "*",
     "@elpis/bureau": "*",
-    "@elpis/commun": "*",
+    "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/contracts": "*",
     "@elpis/db": "*",

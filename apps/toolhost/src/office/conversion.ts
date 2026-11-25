@@ -33,7 +33,7 @@ import {
   stripPy,
   strPy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/definition.ts — définitions OpenAI de `task`, `task_status`, `task_wait` et `task_send` (byte-stables : aucun réglage vif) et légende du bloc du harnais. */
 import { ATTENTE_DEFAUT_S, ATTENTE_MAX_S } from "../../../llm/constantes";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { AGENTS } from "./roster";
 import type { AgentSpec } from "./roster";
 

@@ -7,8 +7,8 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/bac";
 import type { ErreurAgent } from "@elpis/bac";
-import { intPy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { intPy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { MAX_FILE } from "@elpis/fichiers";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/securite";
 

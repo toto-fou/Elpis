@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/travail.ts — outils d'intention de git_tools.py : git_inspect, git_start_work, git_commit, git_submit (push par le relais, PR ouverte par le core), git_abandon. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import {
   BLANC_PY,
   lowerPy,
@@ -10,7 +10,7 @@ import {
   stripPy,
   strPy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel } from "@elpis/fichiers";
 import { ok } from "@elpis/outils-mcp";

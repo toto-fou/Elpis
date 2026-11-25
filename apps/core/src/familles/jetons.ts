@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/jetons.ts — Paramètres › Connexions : jetons personnels du compte connecté (accounts/routes_tokens.py). */
 import { creerJeton, ErreurJeton, listerJetons, politique, regenererJeton, revoquerJeton } from "@elpis/auth";
-import { estDict, FlottantPy, HttpError, rstripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, FlottantPy, HttpError, rstripPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { serviceUpstream } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";

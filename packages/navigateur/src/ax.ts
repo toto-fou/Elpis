@@ -16,7 +16,7 @@ import {
   urlsplit,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { readConfigJson } from "@elpis/config";
 import { castFloat, greatest, nullsFirst } from "@elpis/db";
 import type { Executeur } from "@elpis/db";

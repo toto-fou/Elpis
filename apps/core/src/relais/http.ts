@@ -2,7 +2,7 @@
 /** apps/core/src/relais/http.ts — relais HTTP en flux vers l'hôte d'outils (`_relay_http`) : corps jamais tamponnés, contre-pression des deux côtés. */
 import type { ServerResponse } from "node:http";
 
-import { pyJsonDumps } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { request } from "undici";
 import type { Dispatcher } from "undici";

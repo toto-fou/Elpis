@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/registre.ts — bacs du process par compte (`get_user_sandbox`), bac du compte courant d'après l'enveloppe (exec_bridge, routes_lifecycle), statistiques et IP d'aperçu. */
-import { floatPy, HttpError, rstripPy, splitPy, stripPy, warnThrottled } from "@elpis/commun";
+import { floatPy, HttpError, rstripPy, splitPy, stripPy, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import {
   current,

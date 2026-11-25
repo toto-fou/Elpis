@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/agent-save.ts — outil `agent_save` du tour : enregistre un agent personnel toujours désactivé, par la validation partagée des réglages (`custom_agents`). */
 import { mergeUserSettings } from "@elpis/auth";
-import { estDict, estErreurPython, pyJsonDumps, stripPy, longueurPy } from "@elpis/commun";
+import { estDict, estErreurPython, pyJsonDumps, stripPy, longueurPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { err, ok } from "@elpis/outils-mcp";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { texteModele } from "../../erreur-bilingue";
 import type { OutilIntegre } from "../catalogue";

@@ -6,7 +6,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { isErrno } from "@elpis/commun";
+import { isErrno } from "@elpis/common";
 
 const RACINE = fileURLToPath(new URL("../../../", import.meta.url));
 export const SCRIPT_DETENTEUR = path.join(RACINE, "packages", "verrous", "scripts", "verrou-croise.ts");

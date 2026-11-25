@@ -14,8 +14,8 @@ import {
   strPy,
   texteOu,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/securite";
 
 import { clipResumeThinking, RESUME_AFTER_THINK_INSTRUCTION } from "../boucle/reprise-raisonnement";

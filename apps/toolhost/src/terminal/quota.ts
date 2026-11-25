@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/quota.ts — base des sessions (celle de l'hôte), port de la jauge d'occupation du bac et plafond de quota du compte (réglages, puis config.json). */
-import { estDict, getPy, intPy, pyJsonLoads, warnThrottled } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, getPy, intPy, pyJsonLoads, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
 import type { Base } from "@elpis/db";
 

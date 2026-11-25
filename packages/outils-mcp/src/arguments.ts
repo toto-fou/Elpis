@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/src/arguments.ts — arguments d'un outil validés comme `TypeAdapter(fonction).validate_python` (pydantic lax) et texte de la ValidationError. */
-import { clesOrdonnees, estDict, FlottantPy, nomTypePy, objetNu, reprPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { clesOrdonnees, estDict, FlottantPy, nomTypePy, objetNu, reprPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { SchemaPy, validerPy } from "@elpis/http";
 import type { Champs, ErreurPy } from "@elpis/http";
 

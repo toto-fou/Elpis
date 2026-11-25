@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/erreur-bilingue.ts — erreurs de validation partagées interface/modèle : `message` français (routes), `en` anglais (résultat d'outil). */
-import { ErreurPython, HttpError } from "@elpis/commun";
+import { ErreurPython, HttpError } from "@elpis/common";
 
 /** `HttpError` dont le texte anglais `en` est celui qu'un outil rend au modèle. */
 export class HttpErrorEn extends HttpError {

@@ -2,8 +2,8 @@
 /** packages/bac/src/reseau.ts — réseau Docker des bacs en mode ouvert ou liste blanche : pont dédié, trafic entre conteneurs coupé ; les relais de l'hôte reconnaissent son pont à son nom (`br-`) ; plages refusées par les protections d'un profil ouvert. */
 import { lookup } from "node:dns/promises";
 
-import { adresseIpOuNul, comparePointsDeCode, dansReseau, reseauPy, texteIp } from "@elpis/commun";
-import type { AdresseIp, Reseau } from "@elpis/commun";
+import { adresseIpOuNul, comparePointsDeCode, dansReseau, reseauPy, texteIp } from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 import { adresseCritique, hostAddresses, surLaMachine } from "@elpis/securite";
 import type { HoteMachine } from "@elpis/securite";
 

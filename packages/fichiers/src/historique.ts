@@ -25,8 +25,8 @@ import {
   pyJsonLoads,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
 import { warnUnlessMissing } from "./trace";

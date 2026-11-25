@@ -14,7 +14,7 @@ import {
   pyPath,
   reprFlottant,
   stripPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
 import { AnalyseurXml, ErreurXml, nomLocal, parcourir } from "./xml";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/graphiques/moteur-graphiques.test.ts — les 30 types de graphiques, leurs refus et le garde-fou anti-boucle rejoués contre le Python (vecteurs), infobulles échappées. */
-import { ErreurPython, FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { ErreurPython, FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { echapperHtml, reinitialiserRefus, runChart } from "../../src/graphiques/moteur/index";

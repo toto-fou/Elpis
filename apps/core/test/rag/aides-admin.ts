@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/rag/aides-admin.ts — banc de la console du RAG : app en mode admin avec garde par en-tête (admin seul, comme la vraie garde), comptes, modérateur, appels typés. */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { ClientQdrant } from "@elpis/rag";
 import type { FastifyInstance } from "fastify";

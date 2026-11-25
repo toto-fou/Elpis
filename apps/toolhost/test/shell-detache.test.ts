@@ -2,7 +2,7 @@
 /** apps/toolhost/test/shell-detache.test.ts — execute_shell(on_timeout="detach_and_wake") (JB-18) de bout en bout : vrai agent Python (sans conteneur), faux core joint par le vrai client de rappel, client MCP en mémoire. */
 import { readFileSync } from "node:fs";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { AgentClient, AgentError } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

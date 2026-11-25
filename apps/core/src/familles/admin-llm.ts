@@ -14,8 +14,8 @@ import {
   prefixePy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, liveConfigValue, readConfigJson } from "@elpis/config";
 import type { Base } from "@elpis/db";
 

@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { finished, Readable } from "node:stream";
 
 import { estInterSite } from "@elpis/auth";
-import { estDict, FlottantPy, HttpError, poserCle } from "@elpis/commun";
+import { estDict, FlottantPy, HttpError, poserCle } from "@elpis/common";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 import { corpsJsonValeurs, entrees, py } from "@elpis/http";
 import { cleAuditCourante, etatEcritureAudit, JOUR_AUDIT, verifierJournalAudit } from "@elpis/securite";

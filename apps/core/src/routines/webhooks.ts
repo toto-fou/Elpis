@@ -12,8 +12,8 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 export const CORPS_MAX = 1024 * 1024;
 export const CTX_CAP = 2000;

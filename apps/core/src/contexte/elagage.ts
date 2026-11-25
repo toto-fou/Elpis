@@ -24,11 +24,11 @@ import {
   estDict,
   lire,
   splitlinesPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/outils-mcp";
 import { neutraliserMarqueursTour } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { toolPolicy } from "../outils/categories";

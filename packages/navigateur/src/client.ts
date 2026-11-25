@@ -15,8 +15,8 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { clipText, err } from "@elpis/outils-mcp";
 
 import { requeteService } from "./mode";

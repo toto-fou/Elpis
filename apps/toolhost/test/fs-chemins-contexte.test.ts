@@ -3,7 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { AgentClient } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";

@@ -22,8 +22,8 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { comparePointsDeCode, longueurPy, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { comparePointsDeCode, longueurPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

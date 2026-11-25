@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/manifeste.ts — auto-description de l'hôte (`endpoints_view`, `export_mcp_servers` de toolhost/app.py) : comment joindre chaque famille depuis un applicatif tiers. */
-import { lowerPy, rstripPy, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { lowerPy, rstripPy, stripPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { HTTP_MOUNT_PATH, SSE_MOUNT_PATH } from "./porte";
 

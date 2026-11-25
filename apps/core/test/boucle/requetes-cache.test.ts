@@ -2,7 +2,7 @@
 /** apps/core/test/boucle/requetes-cache.test.ts — boucle réelle : le tour enregistre ses requêtes dont le moteur rapporte le cache (cached_tokens, timings.cache_n) et celles servies en partie par lui. */
 import "../moteur-environnement";
 
-import { pyJsonDumps } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runChatMultiMcp } from "../../src/boucle/orchestrateur";
@@ -18,7 +18,7 @@ import { oublierSondes } from "../../src/llm/sonde-moteur";
 import type { OutilIntegre } from "../../src/outils/catalogue";
 import { data, FauxClient } from "./faux-moteur";
 import type * as Config from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type * as Constantes from "../../src/llm/constantes";
 import type * as Capacites from "../../src/llm/fournisseurs/llama-capacites";
 import type * as OpenaiCompat from "../../src/llm/fournisseurs/openai-compat";

@@ -3,8 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
-import { adresseIpOuNul, reseauPy } from "@elpis/commun";
-import type { AdresseIp, Reseau } from "@elpis/commun";
+import { adresseIpOuNul, reseauPy } from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 import type * as Config from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 

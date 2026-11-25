@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { rstripPy, stripPy } from "@elpis/commun";
+import { rstripPy, stripPy } from "@elpis/common";
 
 import { estDict } from "./brut";
 import type { Dict } from "./brut";

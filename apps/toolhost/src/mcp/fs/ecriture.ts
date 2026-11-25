@@ -3,8 +3,8 @@
 import { spawn } from "node:child_process";
 
 import { estErreurAgent, which } from "@elpis/bac";
-import { estDict, ErreurPython, longueurPy, lowerPy, nomTypePy, stripPy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, ErreurPython, longueurPy, lowerPy, nomTypePy, stripPy, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "@elpis/fichiers";
 import { asList, err, estContenuElide, getUsername, ok } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";

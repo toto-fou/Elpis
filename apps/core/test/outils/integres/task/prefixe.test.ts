@@ -6,10 +6,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { jalonDansDernierResultat } from "../../../../src/boucle/dispatch-outils";
 import { harnessStatusLine } from "../../../../src/boucle/orchestrateur";

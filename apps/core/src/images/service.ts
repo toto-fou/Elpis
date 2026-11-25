@@ -15,10 +15,10 @@ import {
   lire,
   longueurPy,
   prefixePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { base as baseApp } from "../base";
 import { journal } from "../journal";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/todo/ecriture.ts — corps de `todowrite` : compte, liste précédente et persistance du chat par des ports, sans inscription MCP. */
-import { estDict, getOu, strPy } from "@elpis/commun";
+import { estDict, getOu, strPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChatTodos, setChatTodos } from "../../chats/stockage";

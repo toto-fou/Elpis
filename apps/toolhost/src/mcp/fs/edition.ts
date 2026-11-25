@@ -20,8 +20,8 @@ import {
   splitlinesPy,
   stripPy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { err } from "@elpis/outils-mcp";
 
 import type { SessionCalcul } from "../../fichiers/calcul-execution";

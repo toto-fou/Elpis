@@ -10,8 +10,8 @@ import {
   veritePy,
   estDict,
   getPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { VISION_CAPABILITY_CACHE } from "./constantes";

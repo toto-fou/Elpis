@@ -10,8 +10,8 @@ import {
   reprFlottant,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, readConfigJson } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
 import type { Executeur } from "@elpis/db";

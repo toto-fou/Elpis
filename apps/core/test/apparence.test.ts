@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { ArchiveZip, comparePointsDeCode, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { ArchiveZip, comparePointsDeCode, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

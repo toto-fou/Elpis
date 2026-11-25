@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/graphiques.ts — config d'un graphique : cache du compte d'abord, puis copie durable incrustée dans la conversation (shared_infra/charts/routes.py). */
 import { getUsernameById } from "@elpis/auth";
-import { estDict, getOu, HttpError, iterExige, pyJsonLoads, strPy, texteUtf8 } from "@elpis/commun";
+import { estDict, getOu, HttpError, iterExige, pyJsonLoads, strPy, texteUtf8 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChat } from "../chats/stockage";

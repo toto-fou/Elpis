@@ -32,7 +32,7 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { decoderUtf8Py, HttpError, intPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import { decoderUtf8Py, HttpError, intPy, stripPy, strPy, veritePy } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {

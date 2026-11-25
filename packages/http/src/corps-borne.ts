@@ -2,7 +2,7 @@
 /** packages/http/src/corps-borne.ts — corps lu en flux avant tout analyseur, borné, après les contrôles que Python fait avant de le lire. */
 import { Readable } from "node:stream";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 export interface Borne {

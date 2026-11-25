@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { estDict, FlottantPy, HttpError, modePartage, veritePy } from "@elpis/commun";
+import { estDict, FlottantPy, HttpError, modePartage, veritePy } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
 import { texteBorne } from "@elpis/securite";

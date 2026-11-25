@@ -3,7 +3,7 @@
 import { existsSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { AgentClient } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";

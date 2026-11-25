@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/navigateur/src/trace.ts — throttled warning that keeps the error text out of the log (urls, cookies and page content may travel in it). */
-import { isErrno, journalDe, warnThrottled } from "@elpis/commun";
+import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 
 /** Warns with the error class only: the message of a browser, relay or vault failure may carry a secret. */
 export function warnNameOnly(label: string, e: unknown): void {

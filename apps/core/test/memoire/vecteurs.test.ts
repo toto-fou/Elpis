@@ -15,7 +15,7 @@ import {
   nfcPy,
   pyJsonDumps,
   pyJsonLoads,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { CTX } from "../../src/contexte/config-contexte";
 import * as journalMemoire from "../../src/memoire/journal";

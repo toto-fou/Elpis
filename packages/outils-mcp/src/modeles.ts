@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/src/modeles.ts — formes des résultats d'outils (llm_core/tools/_models.py) ; les schémas de sortie publiés viennent des goldens. */
-import { estDict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
 
 type Opt<T> = T | null | undefined;
 

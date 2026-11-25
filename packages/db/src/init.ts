@@ -3,7 +3,7 @@
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { bestEffort, bitsInterdits, groupeDonnees, modePartage } from "@elpis/commun";
+import { bestEffort, bitsInterdits, groupeDonnees, modePartage } from "@elpis/common";
 
 import type { Base, Executeur, StatsPool } from "./base";
 import { ErreurBase } from "./erreurs";

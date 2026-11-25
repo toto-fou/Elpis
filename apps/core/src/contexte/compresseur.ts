@@ -14,10 +14,10 @@ import {
   strPy,
   veritePy,
   lire,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { currentTarget } from "../llm/cible";

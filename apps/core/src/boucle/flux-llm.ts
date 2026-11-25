@@ -14,8 +14,8 @@ import {
   strPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { stripInternalKeys } from "../contexte/elagage";
 import { measuredRequestTokens } from "../contexte/tokens";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observabilite/usage-cache.test.ts — widgets du cache sur des tours connus (SQLite, PostgreSQL si configuré) : entrée en trois parts (lu, écrit, hors cache) et requêtes servies par le cache. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

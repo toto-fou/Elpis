@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { AgentClient, arreterRelais, fileEntry } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/outils-mcp";
 import type { Golden } from "@elpis/outils-mcp";

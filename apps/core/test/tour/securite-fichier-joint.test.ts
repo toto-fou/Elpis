@@ -2,7 +2,7 @@
 /** apps/core/test/tour/securite-fichier-joint.test.ts — titre du premier message : blocs de fichiers retirés en temps linéaire, mêmes résultats que l'ancienne regex. */
 import "../moteur-environnement";
 
-import { BLANC_PY } from "@elpis/commun";
+import { BLANC_PY } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

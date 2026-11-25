@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/familles.ts — familles d'outils MCP : table partagée et grammaire `all,-x`. */
-import { comparePointsDeCode, stripPy } from "@elpis/commun";
+import { comparePointsDeCode, stripPy } from "@elpis/common";
 
 import { repr } from "./outils";
 

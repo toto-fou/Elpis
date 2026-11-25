@@ -2,7 +2,7 @@
 /** apps/core/test/apparence-perso.test.ts — vecteurs du moteur des habillages personnels : skin valide, injections, liste blanche, requis, alpha, contraste, dérivations, darkBase, taille, spécificité. */
 import { fileURLToPath } from "node:url";
 
-import { analyse } from "@elpis/commun/couleurs";
+import { analyse } from "@elpis/common/couleurs";
 import { describe, expect, it } from "vitest";
 
 import {

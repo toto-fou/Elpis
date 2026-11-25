@@ -26,7 +26,7 @@ import {
   montagesNavigateur,
 } from "@elpis/bac";
 import type { EtatBac, UserSandbox } from "@elpis/bac";
-import { isErrno, journalDe, warnThrottled } from "@elpis/commun";
+import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import {
   autoriteARenouveler,

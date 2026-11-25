@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/index.ts — code_intel.py : langage d'après l'extension, plans, symboles, définitions, références et résumé (Python par un analyseur TS, autres langages par les replis sans tree-sitter). */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import {
   chercher,
   compilerPy,
@@ -12,7 +12,7 @@ import {
   splitlinesPy,
   stripPy,
   strPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { chargerTout, DatePy, DictPy, ErreurYaml } from "../yaml-py";
 import {

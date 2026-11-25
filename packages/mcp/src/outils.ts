@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/outils.ts — dict, itération et texte à la Python pour le paquet MCP. */
-import { reprPy, texteOu } from "@elpis/commun";
+import { reprPy, texteOu } from "@elpis/common";
 
 export {
   copieDict,
@@ -12,8 +12,8 @@ export {
   nomTypePy as nomType,
   poserCle as poser,
   texteNet,
-} from "@elpis/commun";
-export type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+export type { Dict } from "@elpis/common";
 
 /** `str(x or "")`. */
 export function texte(v: unknown): string {

@@ -27,7 +27,7 @@ import {
 } from "@elpis/bac";
 import { surchargerConfig } from "@elpis/config";
 import type { ExecResult, OptionsExec, PortProfilRappel } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { AgentClient, AgentError, fileEntry, startSession } from "@elpis/fichiers";
 import { construireTable, ouvrirEnMemoire, ServeurOutils, VerificateurJetons } from "@elpis/outils-mcp";
 import type { ContexteAppel, Golden } from "@elpis/outils-mcp";

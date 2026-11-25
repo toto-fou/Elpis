@@ -2,7 +2,7 @@
 /** apps/core/src/llm/moteurs.ts — serveur d'inférence visé par un appel (`EngineRef`) : intégré, connecteur de la cible, ou surcharge explicite. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, rstripPy, stripPy, urlsplit, veritePy, intPy as entierPy } from "@elpis/commun";
+import { ErreurPython, rstripPy, stripPy, urlsplit, veritePy, intPy as entierPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { cibleDuContexte, resolveLlmTarget } from "./cible";

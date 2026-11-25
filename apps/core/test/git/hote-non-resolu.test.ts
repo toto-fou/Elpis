@@ -3,8 +3,8 @@
 import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

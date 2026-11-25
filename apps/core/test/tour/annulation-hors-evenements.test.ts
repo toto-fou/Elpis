@@ -2,7 +2,7 @@
 /** apps/core/test/tour/annulation-hors-evenements.test.ts — invariant 6 : un Stop annule le tour par son AbortSignal, jamais par les événements système (diffusés à la console : un identifiant de conversation n'y passe pas). */
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { CancelledError } from "@elpis/commun";
+import { CancelledError } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

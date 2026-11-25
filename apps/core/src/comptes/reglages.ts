@@ -19,8 +19,8 @@ import {
   pyJsonDumps,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { PREFIXE_PERSO, SETTING_CHOICES, USER_SETTING_KEYS } from "@elpis/contracts";
 import type { BooleanSettingKey } from "@elpis/contracts";
 import { config, configView, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";

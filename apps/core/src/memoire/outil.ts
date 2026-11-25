@@ -19,8 +19,8 @@ import {
   stripPy,
   texteOu,
   utf8Remplace,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
 import type { Executeur } from "@elpis/db";
 

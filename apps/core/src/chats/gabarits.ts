@@ -11,7 +11,7 @@ import {
   strPy,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 

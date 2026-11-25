@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { modePartage, prefixePy, pyJsonDumps, reprPy, versFlottantPy } from "@elpis/commun";
+import { modePartage, prefixePy, pyJsonDumps, reprPy, versFlottantPy } from "@elpis/common";
 
 import type { EcrireJournal, LigneJournal } from "./systeme";
 

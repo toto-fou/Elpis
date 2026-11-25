@@ -14,7 +14,7 @@ import {
   rawDecodePy,
   splitlinesPy,
   stripPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { journal } from "../journal";
 

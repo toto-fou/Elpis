@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/texte-direct.ts — émission directe du contenu d'une itération, fenêtre de retenue et portail contre le balisage d'appel. */
-import { BLANC_PY, longueurPy, lstripPy, motifPy, prefixePy } from "@elpis/commun";
+import { BLANC_PY, longueurPy, lstripPy, motifPy, prefixePy } from "@elpis/common";
 
 import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";

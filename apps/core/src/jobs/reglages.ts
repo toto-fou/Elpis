@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/reglages.ts — réglages des tâches de fond (section `jobs` de la configuration des exécuteurs) : défauts, bornes, lecture vivante. */
-import { estDict, getPy, HttpError, intPy, ouPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, getPy, HttpError, intPy, ouPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
 
 export interface ReglagesJobs {

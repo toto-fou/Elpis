@@ -2,7 +2,7 @@
 /** apps/core/test/observabilite/journaux-surs.test.ts — contenu sûr des journaux et exports : une ligne reste une ligne (stderr, Prometheus), formules CSV neutralisées, secrets d'une commande masqués. */
 import "../moteur-environnement";
 
-import { sansFormule } from "@elpis/commun";
+import { sansFormule } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { Journal } from "@elpis/http";

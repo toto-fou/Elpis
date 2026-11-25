@@ -12,7 +12,7 @@ import {
   strPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 
 import { journal } from "../journal";

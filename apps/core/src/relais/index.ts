@@ -3,7 +3,7 @@
 import { compteSuspendu, dependancesParDefaut, estInterSite, metaSession, revaliderFlux } from "@elpis/auth";
 import type { MetaSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { FastifyInstance, FastifyRequest, HTTPMethods } from "fastify";
 import { Agent } from "undici";
 import type { WebSocket } from "ws";

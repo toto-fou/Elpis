@@ -2,7 +2,7 @@
 /** apps/toolhost/test/apercu-vecteurs.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/toolhost_apercu.py) : réécriture HTML/CSS, résolveur, plage `Range`, mtime, ETag et Last-Modified. */
 import { readFileSync } from "node:fs";
 
-import { pyJsonLoads, reprFlottant } from "@elpis/commun";
+import { pyJsonLoads, reprFlottant } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import {

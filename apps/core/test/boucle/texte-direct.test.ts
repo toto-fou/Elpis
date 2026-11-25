@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { estErreurAnnulation, longueurPy, lstripPy, prefixePy } from "@elpis/commun";
+import { estErreurAnnulation, longueurPy, lstripPy, prefixePy } from "@elpis/common";
 
 import { emit } from "../../src/boucle/evenements";
 import {

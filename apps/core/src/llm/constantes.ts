@@ -12,7 +12,7 @@ import {
   intPy as entierPy,
   floatPy as flottantPy,
   lowerPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { getBusySlotsSnapshot, getCachedTotalSlots, getModelTotalSlots } from "./modeles";

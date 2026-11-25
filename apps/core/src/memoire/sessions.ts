@@ -11,7 +11,7 @@ import {
   splitPy,
   stripPy,
   texteOu,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
 

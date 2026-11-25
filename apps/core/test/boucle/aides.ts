@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { expect } from "vitest";
 
-import { pyJsonDumps } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
 
 export type Resume = { valeur: unknown } | { empreinte: string; taille: number } | { erreur: string };
 

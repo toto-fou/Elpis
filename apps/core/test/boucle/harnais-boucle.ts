@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { surchargerConfig } from "@elpis/config";
-import { FlottantPy, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { runChatMultiMcp } from "../../src/boucle/orchestrateur";
 import { installerDormir, installerTokenHex } from "../../src/boucle/ports";

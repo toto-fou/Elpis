@@ -27,7 +27,7 @@ import {
   strPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { avecVerrouSync } from "@elpis/verrous";
 
 import {

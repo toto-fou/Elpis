@@ -2,7 +2,7 @@
 /** packages/securite/src/url-whatwg.ts — accord urlsplit/WHATWG (E40) : une URL http(s) n'est suivie que si le client réseau (WHATWG) lit le même hôte et le même port que la garde (urlsplit). */
 import { domainToASCII } from "node:url";
 
-import { adresseIpOuNul, hostname, port, urlsplit } from "@elpis/commun";
+import { adresseIpOuNul, hostname, port, urlsplit } from "@elpis/common";
 
 import { traceFailure } from "./trace";
 

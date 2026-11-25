@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AgentClient, AgentError } from "../src/agent";

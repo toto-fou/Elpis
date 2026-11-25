@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, isErrno, journalDe, realpathPy } from "@elpis/commun";
+import { bestEffort, isErrno, journalDe, realpathPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { warnUnlessMissing } from "./trace";
 

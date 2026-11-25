@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/temps.ts — `datetime` naïfs et `timedelta` de Python (microsecondes en bigint) pour le diagramme de Gantt. */
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 
 /** Date-heure naïve : microsecondes écoulées depuis 1970-01-01 00:00:00 sur l'horloge murale (sans fuseau). */
 export type Naif = bigint;

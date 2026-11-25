@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } f
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { HttpError, pyJsonDumps } from "@elpis/commun";
+import { HttpError, pyJsonDumps } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { arbre } from "../src/fichiers/commun";

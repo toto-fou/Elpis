@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/ordonnanceur/process.ts — l'ordonnanceur du process (`LLMQueue` unique, créneaux d'images `image:` compris) : politiques des serveurs, créneaux de `/props`, mode, inventaire et disjoncteur branchés sur le moteur. */
-import { strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { politiqueServeurImages } from "../../images/ports";

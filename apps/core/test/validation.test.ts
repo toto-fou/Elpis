@@ -13,7 +13,7 @@ import {
   pyJsonDumps,
   pyJsonLoadsOctets,
   texteJsonPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -108,7 +108,7 @@ import type * as Cible from "../../src/llm/cible";
 import type * as Jetons from "../../src/contexte/tokens";
 import type * as Modeles from "../../src/llm/modeles";
 import type * as Config from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 let serveur: Server;
 let url = "";

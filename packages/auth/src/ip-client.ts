@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/ip-client.ts — IP réelle du client : X-Forwarded-For cru seulement depuis un mandataire de confiance, lu de droite à gauche (`ipDuClient`) ; port de `_resolve_client_ip` gardé pour les vecteurs. */
-import { adresseIpOuNul, dansReseau, reseauPy, stripPy } from "@elpis/commun";
-import type { Reseau } from "@elpis/commun";
+import { adresseIpOuNul, dansReseau, reseauPy, stripPy } from "@elpis/common";
+import type { Reseau } from "@elpis/common";
 
 import { entete } from "./csrf";
 import type { Entetes } from "./csrf";

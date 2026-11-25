@@ -11,7 +11,7 @@ import {
   stripPy,
   strPy,
   urlsplit,
-} from "@elpis/commun";
+} from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { cheminCouvre, cheminDepot, hoteExact } from "../secrets/portee";

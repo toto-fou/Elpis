@@ -3,7 +3,7 @@
 import "../moteur-environnement";
 
 import { creerGardes, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/securite";
 import type { FastifyInstance } from "fastify";

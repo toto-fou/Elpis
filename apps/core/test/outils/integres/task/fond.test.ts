@@ -6,10 +6,10 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { CancelledError } from "@elpis/commun";
+import { CancelledError } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { tachesSimultanees } from "../../../../src/outils/integres/task";
 import type { OptionsRun } from "../../../../src/boucle/orchestrateur";

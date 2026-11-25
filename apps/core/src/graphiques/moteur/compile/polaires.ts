@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/compile/polaires.ts — coordonnées parallèles, radar, barres polaires et tableau (port de _chart/compile_echarts.py). */
-import { cleHashPy, strPy } from "@elpis/commun";
+import { cleHashPy, strPy } from "@elpis/common";
 
 import { num } from "../normalise";
 import { fl, lg } from "../py";

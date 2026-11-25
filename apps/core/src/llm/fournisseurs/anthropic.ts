@@ -12,9 +12,9 @@ import {
   getPy,
   iterExige,
   mettreAJourPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
 import { avecFlux, CancelledError, estAnnulation, getLlmClient } from "../client-http";

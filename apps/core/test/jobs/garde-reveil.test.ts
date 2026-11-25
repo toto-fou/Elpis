@@ -3,7 +3,7 @@
 import "../moteur-environnement";
 
 import { dependancesParDefaut } from "@elpis/auth";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

@@ -2,7 +2,7 @@
 /** apps/core/test/jobs/securite-fraicheur-reveil.test.ts — un compte dont l'accès est périmé (identité externe non revue à temps, compte local ordinaire en mode réservé) n'ouvre aucun tour de réveil et ne reçoit plus de veille ; un compte frais n'est pas gêné. */
 import "../moteur-environnement";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { installerServiceJobs } from "../../src/jobs/branchements";

@@ -2,7 +2,7 @@
 /** apps/core/src/memoire/portee.ts — portées et chemins du magasin par compte (USER.md par compte, MEMORY.md par portée), port de llm_core/memory/_scope.py. */
 import { createHash } from "node:crypto";
 
-import { stripPy } from "@elpis/commun";
+import { stripPy } from "@elpis/common";
 
 import { exigerUtf8, MarkdownStore } from "./magasin";
 

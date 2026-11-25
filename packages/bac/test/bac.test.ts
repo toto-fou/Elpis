@@ -13,7 +13,7 @@ import {
 import path from "node:path";
 import type { Readable } from "node:stream";
 
-import { brancherJournal, journalStderr } from "@elpis/commun";
+import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/verrous";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

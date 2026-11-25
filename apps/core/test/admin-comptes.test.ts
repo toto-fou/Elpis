@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
-import { HttpError, pyJsonDumps, versFlottantPy } from "@elpis/commun";
+import { HttpError, pyJsonDumps, versFlottantPy } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Valeur } from "@elpis/db";

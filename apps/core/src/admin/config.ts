@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config.ts — propriété des sections de config.json et écritures champ par champ de la console (admin/config.py). */
-import { egalPy, estDict, FlottantPy, poserCle, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { egalPy, estDict, FlottantPy, poserCle, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
 /** `_OWNED_PATHS` : un seul endpoint en est l'auteur, la valeur du disque gagne toujours. */

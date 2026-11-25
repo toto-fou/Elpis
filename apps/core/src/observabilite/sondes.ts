@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statfsSync, statSync 
 import { endianness, loadavg } from "node:os";
 import path from "node:path";
 
-import { arrondiPy } from "@elpis/commun";
+import { arrondiPy } from "@elpis/common";
 
 import { sommePython } from "../llm/ordonnanceur/etat";
 

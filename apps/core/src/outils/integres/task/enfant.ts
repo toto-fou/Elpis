@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/enfant.ts — un run d'enfant : cadre de l'appel (type, lecture seule, échéances), état suivi de son départ à son bilan. */
 import type { SessionNavigateur, SousAgent } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../boucle/evenements";
 import type { Priorite } from "../../../llm/ordonnanceur";

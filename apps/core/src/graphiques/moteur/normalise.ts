@@ -17,8 +17,8 @@ import {
   strPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { dateValide } from "./temps";
 import { el, enFlottant, estDictOuLigne, estNombrePy, lg, maxListe, nombreBrut, paires } from "./py";

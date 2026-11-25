@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
-import { brancherJournal } from "@elpis/commun";
+import { brancherJournal } from "@elpis/common";
 
 import { asInt, isExpectedReadError, readJsonFile, withFallback } from "../src/brut";
 import { lireJetonLocal } from "../src/reglages";

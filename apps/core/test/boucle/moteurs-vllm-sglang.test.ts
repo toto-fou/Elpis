@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import * as F from "../../src/boucle/flux-llm";
 import { durationMsFromTimings } from "../../src/boucle/journal-llm";

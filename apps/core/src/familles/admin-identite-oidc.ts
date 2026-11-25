@@ -2,7 +2,7 @@
 /** apps/core/src/familles/admin-identite-oidc.ts — console › essai à blanc d'un fournisseur SSO : lance le flux pour un fournisseur enregistré mais éteint, rend l'adresse d'autorisation, puis le dernier résultat (administrateurs seulement). */
 import { ipDuClient } from "@elpis/auth";
 import type { DependancesAuth, Reseau } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { parametreChemin } from "@elpis/http";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";

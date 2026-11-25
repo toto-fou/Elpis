@@ -5,8 +5,8 @@ import "../moteur-environnement";
 import { readFileSync } from "node:fs";
 
 import { mergeUserSettings } from "@elpis/auth";
-import { pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

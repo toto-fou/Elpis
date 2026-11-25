@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { estErreurAgent, invalidateSandboxUsage } from "@elpis/bac";
-import { getPy, HttpError, intPy, pyParent, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { getPy, HttpError, intPy, pyParent, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { agentHttp } from "@elpis/fichiers";
 import { lireFormulaire, valeursFormulaire } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";

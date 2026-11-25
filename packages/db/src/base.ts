@@ -2,7 +2,7 @@
 /** packages/db/src/base.ts — contrat commun des bases : exécution, transactions réentrantes par contexte async, points de sauvegarde. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, FlottantPy, warnThrottled } from "@elpis/commun";
+import { ErreurPython, FlottantPy, warnThrottled } from "@elpis/common";
 
 import type { Dialecte } from "./dialecte";
 import { ErreurProgrammation } from "./erreurs";

@@ -2,8 +2,8 @@
 /** apps/toolhost/src/fichiers/calcul-fil.ts — thread de calcul d'une requête (remplacements de l'éditeur, texte d'un .docx, motifs des outils) : un calcul coûteux n'occupe que lui (la boucle de l'hôte reste libre), tué à l'échéance. */
 import { parentPort, workerData } from "node:worker_threads";
 
-import { chercher, HttpError, subn, trouverTout } from "@elpis/commun";
-import type { MotifPy } from "@elpis/commun";
+import { chercher, HttpError, subn, trouverTout } from "@elpis/common";
+import type { MotifPy } from "@elpis/common";
 
 import { texteDocx } from "../office/docx";
 import { remplacement, Remplaceur } from "./remplacement";

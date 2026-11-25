@@ -11,8 +11,8 @@ import {
   ipv4Mappee,
   reseauPy,
   texteIp,
-} from "@elpis/commun";
-import type { AdresseIp, Reseau } from "@elpis/commun";
+} from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 
 /** Interfaces de conteneurs et de machines virtuelles : leurs réseaux sont internes à la machine. */
 export const INTERFACES_CONTENEURS = /^(docker|br-|veth|virbr|cni|flannel|podman|lxc|lxd|incus|vnet|kube)/u;

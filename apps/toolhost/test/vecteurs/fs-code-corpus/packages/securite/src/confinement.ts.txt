@@ -20,7 +20,7 @@ import {
   writeSync,
 } from "node:fs";
 
-import { pyPath, realpathPy, reprPy, stripPy } from "@elpis/commun";
+import { pyPath, realpathPy, reprPy, stripPy } from "@elpis/common";
 
 /** `O_PATH` de Linux : saisit une entrée sans l'ouvrir (droit de traverser suffisant). */
 const O_PATH = 0o10000000;

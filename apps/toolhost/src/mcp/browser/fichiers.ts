@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/fichiers.ts — fichiers d'un upload de `pw_act` : chemins lus dans le `/work` du compte par l'agent de son bac (garde des outils fichiers), ou contenus base64 fournis ; le service navigateur ne reçoit que des contenus. */
 import { estErreurAgent } from "@elpis/bac";
-import { guessTypePy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { guessTypePy, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { errPw } from "@elpis/navigateur";
 import { toContainer } from "@elpis/securite";
 

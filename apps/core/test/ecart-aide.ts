@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/ecart-aide.ts — écart voulu au Python : l'aide ne sert plus que le guide utilisateur (`doc` ignoré, plus de champ `doc`, documentation développeur jamais lue). */
-import { estDict, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { estDict, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 
 const COMPACT = { ensureAscii: false, separators: [",", ":"] as [string, string], allowNan: false };
 

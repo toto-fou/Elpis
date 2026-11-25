@@ -51,6 +51,6 @@ export * from "./ssrf";
 export * from "./machine";
 export * from "./url-whatwg";
 export * from "./confinement";
-export * from "@elpis/commun/marqueurs-tour";
+export * from "@elpis/common/marqueurs-tour";
 export * from "./secrets";
 export * from "./sous-agent";

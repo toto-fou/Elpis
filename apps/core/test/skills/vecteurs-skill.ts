@@ -2,7 +2,7 @@
 /** apps/core/test/skills/vecteurs-skill.ts — développement et résumé des valeurs des vecteurs Python des outils skill et ask_user. */
 import { createHash } from "node:crypto";
 
-import { FlottantPy, longueurPy } from "@elpis/commun";
+import { FlottantPy, longueurPy } from "@elpis/common";
 
 type Dict = Record<string, unknown>;
 

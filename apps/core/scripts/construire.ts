@@ -17,7 +17,7 @@ import path from "node:path";
 import { build } from "esbuild";
 import type { Metafile } from "esbuild";
 
-import { empreinteSources } from "@elpis/commun/empreinte";
+import { empreinteSources } from "@elpis/common/empreinte";
 
 export const RACINE = path.resolve(import.meta.dirname, "..", "..", "..");
 const CORE = path.join(RACINE, "apps", "core");

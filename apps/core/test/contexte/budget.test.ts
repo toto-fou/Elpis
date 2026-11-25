@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/contexte/budget.test.ts — budget de la fenêtre et porte de compaction, rejoués sur les vecteurs Python. */
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, describe, expect, it } from "vitest";
 

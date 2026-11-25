@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/echeances.ts — fin d'un sous-agent à ses échéances : rapport coupé sans mot inachevé, rapport de garde assemblé au délai dur. */
-import { stripPy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { stripPy, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import type { FichierBilan } from "./bilan";
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/secrets.ts — secrets du coffre pour les outils pw_* : enveloppe de l'appel (compte, conversation, sous-agent) du seul client de confiance, recherche sans valeur et résolution par le core ; refus `secret_*` du coffre et de la connexion rendus en anglais dans le vocabulaire des outils, jamais une valeur. */
-import { estDict } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { errPw } from "@elpis/navigateur";
 import { getAccessToken } from "@elpis/outils-mcp";
 import { current } from "@elpis/securite";

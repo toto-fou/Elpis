@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/acces.ts — qui peut générer (instance, groupes autorisés, cases du compte) et préférences ramenées aux limites du moteur (shared_infra/image/access.py). */
 import { getUserGroups, getUserSettings, ligneUtilisateur } from "@elpis/auth";
-import { ErreurPython, estDict, getOu, intPy, stripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurPython, estDict, getOu, intPy, stripPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";

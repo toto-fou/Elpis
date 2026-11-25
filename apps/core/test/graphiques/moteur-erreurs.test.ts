@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/graphiques/moteur-erreurs.test.ts — textes des exceptions du moteur (timedelta, floor, log10) identiques à CPython sur les valeurs extrêmes. */
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { plancherLog10 } from "../../src/graphiques/moteur/py";

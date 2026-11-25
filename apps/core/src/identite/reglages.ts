@@ -3,7 +3,7 @@
 import { createHash, X509Certificate } from "node:crypto";
 
 import { DUREE_MAX_SESSION_S } from "@elpis/auth";
-import { estDict, FlottantPy, HttpError } from "@elpis/commun";
+import { estDict, FlottantPy, HttpError } from "@elpis/common";
 import { configView, gelerProfond } from "@elpis/config";
 import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
 

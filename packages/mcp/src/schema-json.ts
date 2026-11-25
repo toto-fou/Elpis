@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { ErrorObject, ValidateFunction } from "ajv/dist/2020.js";
 import { Ajv } from "ajv/dist/ajv.js";
 
-import { comparePointsDeCode } from "@elpis/commun";
+import { comparePointsDeCode } from "@elpis/common";
 
 import { estDict, repr } from "./outils";
 

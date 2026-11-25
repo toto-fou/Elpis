@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/admin/config.ts — configuration de l'instance (config.json) dans la console : chargement avec défauts, enregistrement champ par champ (PATCH) et reprise des conflits, logos, machines de bureau, commandes d'installation, mascottes de l'écran d'accueil. */
-import { rstripPy } from "@elpis/commun/python";
+import { rstripPy } from "@elpis/common/python";
 import { schemaConflitConfig, schemaReponseFichierConfig } from "@elpis/contracts";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";

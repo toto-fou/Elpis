@@ -2,8 +2,8 @@
 /** packages/fichiers/test/vecteurs.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/fichiers.py) : chemins du bac, historique, verrou, client de l'agent, relais Git, écritures de l'éditeur. */
 import { readFileSync } from "node:fs";
 
-import { HttpError, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import {
   ErreurCheminBac,
   feuilleCourte,

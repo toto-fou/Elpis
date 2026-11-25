@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { pyJsonDumps } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as A from "../../src/boucle/analyse-appels";
@@ -22,7 +22,7 @@ import { oublierSondes } from "../../src/llm/sonde-moteur";
 import type { OutilIntegre } from "../../src/outils/catalogue";
 import { data, FauxClient, FauxFlux, reponse } from "./faux-moteur";
 import type * as Config from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type * as Constantes from "../../src/llm/constantes";
 import type * as Capacites from "../../src/llm/fournisseurs/llama-capacites";
 import type * as OpenaiCompat from "../../src/llm/fournisseurs/openai-compat";

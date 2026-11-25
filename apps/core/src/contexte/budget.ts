@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/contexte/budget.ts — ratios et planchers de la fenêtre de contexte (`context_config.json › budgets`). */
-import { estErreurPython, floatPy, intPy, maxPy, minPy } from "@elpis/commun";
+import { estErreurPython, floatPy, intPy, maxPy, minPy } from "@elpis/common";
 
 import { effectiveGenerationCap } from "../llm/constantes";
 import { CTX } from "./config-contexte";

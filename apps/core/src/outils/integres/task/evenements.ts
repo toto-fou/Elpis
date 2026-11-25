@@ -12,9 +12,9 @@ import {
   stripPy,
   texteOu,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { resultIsToolFailure } from "../../../boucle/contrat-resultat";
 import { emit } from "../../../boucle/evenements";

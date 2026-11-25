@@ -5,7 +5,7 @@ import * as tls from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { CancelledError, estErreurAnnulation, pyJsonDumps, quotePy, rstripPy } from "@elpis/commun";
+import { CancelledError, estErreurAnnulation, pyJsonDumps, quotePy, rstripPy } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import { autoritesTls } from "@elpis/http";
 

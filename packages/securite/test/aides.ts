@@ -2,7 +2,7 @@
 /** packages/securite/test/aides.ts — vecteurs Python, catégorie des erreurs levées et journal capturé. */
 import { readFileSync } from "node:fs";
 
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 
 import { InvalidToken } from "../src/chiffrement";
 import { brancherJournal } from "../src/ports";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identite/etat.ts — invariant « au moins un administrateur actif à mot de passe local », vérifié dans la transaction de l'action qu'il garde. */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 const ADMIN_LOCAL_ACTIF = "is_admin=1 AND (suspended_at IS NULL OR suspended_at=0) AND pass_hash<>'!'";

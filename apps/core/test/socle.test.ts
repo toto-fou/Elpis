@@ -9,7 +9,7 @@ import { installerCrochetJournal, Journal } from "../src/journal";
 import { resoudreModeApp } from "../src/mode";
 import type { Famille } from "../src/routes";
 import { appTest, journalMuet } from "./aides";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { corpsLu, ENTETES_SECURITE } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 

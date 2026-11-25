@@ -2,7 +2,7 @@
 /** frontend/test/css/contraste.ts — résolution des jetons CSS par thème et calcul des rapports de contraste WCAG. */
 import { join } from "node:path";
 
-import { analyse, rapport, sur } from "@elpis/commun/couleurs";
+import { analyse, rapport, sur } from "@elpis/common/couleurs";
 import { readSheet } from "./sheet";
 
 const CSS = join(import.meta.dirname, "../../css");

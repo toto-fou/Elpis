@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { ErreurPython, FlottantPy } from "@elpis/commun";
+import { ErreurPython, FlottantPy } from "@elpis/common";
 
 import { ErreurIntegrite, ErreurProgrammation, estTableAbsente } from "../src/index";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "../src/test";

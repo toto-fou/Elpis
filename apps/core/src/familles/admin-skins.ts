@@ -15,8 +15,8 @@ import {
   skinDetail,
 } from "../apparence/skins";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { ErreurValidation, HttpError } from "@elpis/commun";
-import type { ErreurPydantic } from "@elpis/commun";
+import { ErreurValidation, HttpError } from "@elpis/common";
+import type { ErreurPydantic } from "@elpis/common";
 import { corpsJson, lireFormulaire, py, valeursFormulaire, validerPy } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 

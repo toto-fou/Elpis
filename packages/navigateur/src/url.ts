@@ -20,8 +20,8 @@ import {
   strPy,
   texteIp,
   veritePy,
-} from "@elpis/commun";
-import type { AdresseIp, Reseau } from "@elpis/commun";
+} from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac/shared";
 import { liveConfigValue } from "@elpis/config";
 import { hostAddresses } from "@elpis/securite";

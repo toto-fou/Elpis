@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identite/oidc/rechauffement.ts — découverte des fournisseurs SSO actifs à déconnexion initiée par Elpis tenue chaude, pour que l'adresse de fin de session se construise sans appel sortant à la déconnexion. */
-import { dormirMs } from "@elpis/commun";
+import { dormirMs } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import type { Journal } from "../../journal";

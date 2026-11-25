@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { initialiserBase, viderCacheDecalage } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

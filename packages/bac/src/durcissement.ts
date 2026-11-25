@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/durcissement.ts — durcissement des conteneurs des comptes : PATH des étapes root et du compte, entrée root de l'hôte, profil filtré. */
-import { journalDe } from "@elpis/commun";
+import { journalDe } from "@elpis/common";
 
 import { protectionsDe } from "./profils";
 import type { ProfilReseau } from "./profils";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/notifications.ts — centre de notifications du compte : liste, compteur, lu/non lu, suppression (shared_infra/notifications/routes.py). */
-import { maxPy, minPy } from "@elpis/commun";
+import { maxPy, minPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 

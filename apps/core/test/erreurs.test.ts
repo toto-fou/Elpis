@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/erreurs.test.ts — format des erreurs : `{"detail"}`, 422 de Pydantic, 400, 413, 500 texte. */
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 import type { DefinitionRoute } from "../src/routes";
 import { appTest, lignesJournal } from "./aides";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { corpsJson, entrees, py } from "@elpis/http";
 
 const route = (methode: DefinitionRoute["methode"], chemin: string, traiter: DefinitionRoute["traiter"]) => ({

@@ -10,7 +10,7 @@
     "./test": "./src/test.ts"
   },
   "dependencies": {
-    "@elpis/commun": "*",
+    "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/verrous": "*",
     "better-sqlite3": "13.1.1",

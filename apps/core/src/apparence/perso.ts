@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/apparence/perso.ts — habillage personnel : jetons seuls, grammaire stricte des valeurs, dérivations, contraste bloquant et feuille générée côté serveur. */
-import { estDict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
 import {
   analyse,
   luminance,
@@ -11,8 +11,8 @@ import {
   SEUIL_TEXTE,
   sur,
   versCss,
-} from "@elpis/commun/couleurs";
-import type { Rgba } from "@elpis/commun/couleurs";
+} from "@elpis/common/couleurs";
+import type { Rgba } from "@elpis/common/couleurs";
 
 import {
   blocJetons,

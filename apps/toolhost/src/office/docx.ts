@@ -2,8 +2,8 @@
 /** apps/toolhost/src/office/docx.ts — texte brut d'un .docx comme `Document(...)` de python-docx 1.2 (routes_files.py `_texte_docx`) : paragraphes du corps, puis tableaux (`row.cells` : gridSpan, vMerge). */
 import posix from "node:path/posix";
 
-import { ArchiveZip, HttpError, intPy, rstripPy, stripPy } from "@elpis/commun";
-import type { MembreZip } from "@elpis/commun";
+import { ArchiveZip, HttpError, intPy, rstripPy, stripPy } from "@elpis/common";
+import type { MembreZip } from "@elpis/common";
 
 import { analyserTout, ErreurXml } from "./xml";
 import type { ElementXml } from "./xml";

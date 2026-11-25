@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/memoire/aides-sessions.ts — remplissage d'une base et rejeu des recherches de sessions décrites par la spec de migration-kit/vecteurs/memoire_sessions.py. */
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 
 import { upsertChat } from "../../src/chats/stockage";

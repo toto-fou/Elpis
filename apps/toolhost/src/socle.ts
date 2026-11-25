@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/socle.ts — routes propres de l'hôte (toolhost/app.py) : `/health` ouvert, `/manifest` et la session d'historique ouverte par main au login. */
-import { arrondiPy, FlottantPy, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { arrondiPy, FlottantPy, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { entrees, py } from "@elpis/http";
 import { FAMILY_NAMES } from "@elpis/mcp";
 import type { FastifyReply } from "fastify";

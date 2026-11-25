@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/delais.ts — délai d'attente d'un appel d'outil (`_tool_timeout_s` de llm_core/engine/tool_dispatch.py). */
-import { veritePy, floatPy as flottantPy } from "@elpis/commun";
+import { veritePy, floatPy as flottantPy } from "@elpis/common";
 
 import { CTX } from "../contexte/config-contexte";
 import { QUEUE_MAX_S } from "../images/base";

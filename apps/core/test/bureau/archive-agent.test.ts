@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { archiveAgent } from "@elpis/bureau";
-import { finArchive } from "@elpis/commun";
+import { finArchive } from "@elpis/common";
 import { afterAll, describe, expect, it } from "vitest";
 
 const racine = mkdtempSync(path.join(tmpdir(), "elpis-archive-agent-"));

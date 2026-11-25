@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/hote.ts — appels à l'hôte d'outils du compte (placement `sandboxHostFor`, jeton de service et enveloppe signée, chemin d'`appelerHote`) : arrêt des jobs, veille confiée. */
 import { getUsernameById } from "@elpis/auth";
-import { estDict } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { appelerHote } from "../admin/pilote-bac";

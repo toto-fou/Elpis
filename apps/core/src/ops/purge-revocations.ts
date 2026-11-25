@@ -2,7 +2,7 @@
 /** apps/core/src/ops/purge-revocations.ts — purge périodique dans main de `revoked_sessions` (une ligne dont la session a expiré ne sert plus) et des rattachements préparés périmés. */
 import { DUREE_MAX_SESSION_S, purgerRevocations } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { dormirMs } from "@elpis/commun";
+import { dormirMs } from "@elpis/common";
 
 import type { CycleDeVie } from "../cycle";
 import { purgerFluxPerimes } from "../identite/oidc/flux";

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

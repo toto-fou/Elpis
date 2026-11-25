@@ -4,8 +4,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import path from "node:path";
 
-import { chercher, compilerPy, ErreurRe, subn, trouverTout } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { chercher, compilerPy, ErreurRe, subn, trouverTout } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import {
   checkExpect,
   installerPrimitivesBureau,

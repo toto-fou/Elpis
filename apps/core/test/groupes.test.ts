@@ -23,8 +23,8 @@ import {
   setUserGroups,
   updateGroup,
 } from "@elpis/auth";
-import { comparePointsDeCode, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { comparePointsDeCode, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { ErreurIntegrite, initialiserBase } from "@elpis/db";
 import type { Valeur } from "@elpis/db";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/autres.ts — plans sans tree-sitter de code_intel.py : JavaScript/TypeScript, Robot Framework, Bash (expressions régulières), JSON et Markdown. */
-import type { Correspondance, Dict, MotifPy } from "@elpis/commun";
+import type { Correspondance, Dict, MotifPy } from "@elpis/common";
 import {
   chercher,
   clesOrdonnees as clesJson,
@@ -18,7 +18,7 @@ import {
   splitPy,
   stripPy,
   trouverTout,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 const motifs = new Map<string, MotifPy>();
 

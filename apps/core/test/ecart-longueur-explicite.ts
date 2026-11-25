@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/ecart-longueur-explicite.ts — écart voulu au Python : une longueur explicite n'est plus plafonnée par `clampGenerationBudget` (bornée à l'envoi par `bornerLongueurALaFenetre`). */
-import { intPy as entierPy } from "@elpis/commun";
+import { intPy as entierPy } from "@elpis/common";
 
 type Dict = Record<string, unknown>;
 

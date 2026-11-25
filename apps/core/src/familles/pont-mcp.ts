@@ -16,7 +16,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import {
   delegationToken,
   isFamilyName,

@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { pyJsonDumps, lowerPy } from "@elpis/commun";
+import { pyJsonDumps, lowerPy } from "@elpis/common";
 
 import {
   MAX_TAG_LEN,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identite/droits.ts — application du rôle et des groupes Elpis d'après les groupes du jeton SSO, en une écriture à la connexion, sessions coupées à la rétrogradation, audit des changements. */
 import { leverMinSession } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import { auditEvent } from "@elpis/securite";
 

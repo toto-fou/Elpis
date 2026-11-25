@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { recordLlmCall, report, watchLlmCall, watchToolCall } from "../../src/boucle/surveillance";
 import { lireVecteurs } from "../vecteurs-moteur";

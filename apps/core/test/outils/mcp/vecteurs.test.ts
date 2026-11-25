@@ -4,7 +4,7 @@ import "../../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import type { SurJournal } from "@elpis/mcp";
 
 import {

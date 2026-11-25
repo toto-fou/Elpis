@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/yaml-py.ts — `yaml.safe_load(_all)` et `yaml.safe_dump` de PyYAML : analyse par le paquet `yaml` (schéma failsafe), types de YAML 1.1 résolus comme PyYAML, émission en style bloc selon les règles de PyYAML ; plafonds d'alias, de profondeur et de nœuds. */
-import { FlottantPy } from "@elpis/commun";
+import { FlottantPy } from "@elpis/common";
 import { isAlias, isMap, isScalar, isSeq, parseAllDocuments } from "yaml";
 import type { Document, Node as NoeudYaml } from "yaml";
 

@@ -11,7 +11,7 @@ import { llamaChatWithToolsStream } from "../../src/boucle/flux-llm";
 import type * as Tokens from "../../src/contexte/tokens";
 import type * as Categories from "../../src/outils/categories";
 import type * as Config from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type * as Constantes from "../../src/llm/constantes";
 import type * as Capacites from "../../src/llm/fournisseurs/llama-capacites";
 import type * as OpenaiCompat from "../../src/llm/fournisseurs/openai-compat";

@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { longueurPy, lstripPy, prefixePy, stripPy } from "@elpis/commun";
+import { longueurPy, lstripPy, prefixePy, stripPy } from "@elpis/common";
 
 import * as Analyse from "../../src/boucle/analyse-appels";
 import { extractThinking } from "../../src/boucle/chat-commun";

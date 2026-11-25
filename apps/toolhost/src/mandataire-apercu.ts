@@ -4,7 +4,7 @@ import { Readable } from "node:stream";
 
 import type { IpConteneurApercu } from "@elpis/bac";
 
-import { HttpError, reprPy } from "@elpis/commun";
+import { HttpError, reprPy } from "@elpis/common";
 import {
   cheminDecode,
   corpsLu,

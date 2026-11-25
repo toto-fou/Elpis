@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** browser-service/src/best-effort.ts — traced best-effort calls for Playwright; local twin of @elpis/commun bestEffort (the service is bundled and runs alone in the sandbox, without the core's journal). */
+/** browser-service/src/best-effort.ts — traced best-effort calls for Playwright; local twin of @elpis/common bestEffort (the service is bundled and runs alone in the sandbox, without the core's journal). */
 
 // Messages of Playwright 1.65: its client TargetClosedError keeps the name "Error", so only the message tells it apart.
 const CLOSED_OR_NAVIGATING =

@@ -5,7 +5,7 @@ import { constants } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { rstripPy } from "@elpis/commun";
+import { rstripPy } from "@elpis/common";
 
 export type AgentSyslog = "rsyslog" | "syslog-ng";
 

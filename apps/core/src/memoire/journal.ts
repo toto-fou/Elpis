@@ -16,9 +16,9 @@ import {
   lire,
   lowerPy,
   splitlinesPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { avecVerrou } from "@elpis/verrous";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { exigerUtf8, lireTextePy } from "./magasin";
 import { cheminPy } from "./portee";

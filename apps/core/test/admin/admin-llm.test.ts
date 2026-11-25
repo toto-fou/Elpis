@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";

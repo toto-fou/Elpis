@@ -14,7 +14,7 @@ import {
   estReserveeIp,
   ipv4Mappee,
   texteIp,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { blockRemoteUrlReason } from "../src/ssrf";

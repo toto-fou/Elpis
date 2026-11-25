@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`), sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
-import { ErreurPython, intPy, stripPy, veritePy, estDict, getPy } from "@elpis/commun";
+import { ErreurPython, intPy, stripPy, veritePy, estDict, getPy } from "@elpis/common";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";

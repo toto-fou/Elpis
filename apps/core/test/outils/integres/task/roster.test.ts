@@ -8,8 +8,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ErreurPython } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { installerFileLlm, installerTokenHex } from "../../../../src/boucle/ports";
 import * as T from "../../../../src/outils/integres/task";

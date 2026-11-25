@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/erreurs-os.ts — `type(e).__name__` et `str(e)` de Python pour une erreur système de Node, dans les messages des sauvegardes. */
-import { ErreurPython, ErreurZip, reprPy } from "@elpis/commun";
+import { ErreurPython, ErreurZip, reprPy } from "@elpis/common";
 
 import { ErreurCheminBac } from "@elpis/securite";
 

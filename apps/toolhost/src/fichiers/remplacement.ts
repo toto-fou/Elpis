@@ -11,8 +11,8 @@ import {
   RegexNonGeree,
   splitlinesPy,
   veritePy,
-} from "@elpis/commun";
-import type { ReCompile } from "@elpis/commun";
+} from "@elpis/common";
+import type { ReCompile } from "@elpis/common";
 
 export const REPLACE_MAX_SAMPLES = 5;
 export const GREP_MAX_FILE_BYTES = 5 * 1024 * 1024;

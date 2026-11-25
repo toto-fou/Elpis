@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/profils.ts — profil de chaque type de moteur déclaré (llama.cpp, vLLM, SGLang, générique) : adresses, capacités, métriques, drapeaux de lancement, dialecte ; aucune détection, le type déclaré fait foi. */
 import { typeMoteurLlama } from "@elpis/config";
-import { estDict, getPy } from "@elpis/commun";
+import { estDict, getPy } from "@elpis/common";
 
 export type TypeMoteur = "llamacpp" | "vllm" | "sglang" | "generic";
 

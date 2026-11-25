@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/routine.ts — outil `routine_save` du tour : crée une routine planifiée toujours en pause, par la validation partagée du formulaire. */
-import { HttpError, pyJsonDumps, stripPy } from "@elpis/commun";
+import { HttpError, pyJsonDumps, stripPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { err, ok } from "@elpis/outils-mcp";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
 import { getToolCategoriesDict } from "../categories";

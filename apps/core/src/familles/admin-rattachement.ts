@@ -2,7 +2,7 @@
 /** apps/core/src/familles/admin-rattachement.ts — console (admins seulement) : détachement d'un compte de son identité externe, rattachements préparés des fournisseurs OIDC. */
 import { ligneUtilisateur } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { schemaCorpsDetachement, schemaCorpsRattachementPrepare } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { corpsJson, entrees, parametreChemin, py } from "@elpis/http";

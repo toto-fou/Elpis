@@ -14,7 +14,7 @@ import {
   writeSync,
 } from "node:fs";
 
-import { isErrno, journalDe, warnThrottled } from "@elpis/commun";
+import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { pyJoin } from "@elpis/config";
 import { VerrouFichier } from "@elpis/verrous";
 

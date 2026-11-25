@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/python.ts — plan d'un fichier Python sans `ast` : instructions et blocs lus sur les jetons, docstrings, signatures, décorateurs et bases réécrits comme `ast.unparse`, références par `tokenize`. */
-import type { Dict } from "@elpis/commun";
-import { chercher, compilerPy, echapperPy, prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
+import { chercher, compilerPy, echapperPy, prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/common";
 
 import { identPy, lireBases, lireExpression, litteral, unparse } from "./expr-py";
 import { decouperPy, ErreurSource } from "./jetons-py";

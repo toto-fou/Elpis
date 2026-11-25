@@ -2,8 +2,8 @@
 /** apps/core/src/tour/ouverture.ts — ouverture d'un tour, par la route de chat ou par le réveilleur des jobs : admission (409 compression ou génération en cours), préparation, verrou de présence et passation (chatbot_app/routes/chats.py). */
 import { accesPerimeDe, compteSuspendu, ligneAcces, ligneUtilisateur } from "@elpis/auth";
 import type { PorteFraicheur } from "@elpis/auth";
-import { HttpError, stripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError, stripPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChat } from "../chats/stockage";

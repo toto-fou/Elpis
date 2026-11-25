@@ -21,7 +21,7 @@ import { pipeline } from "node:stream/promises";
 import { connect as connexionTls, getCACertificates, TLSSocket } from "node:tls";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
-import { isErrno } from "@elpis/commun";
+import { isErrno } from "@elpis/common";
 import { O_PATH } from "@elpis/securite";
 
 import { Feuilles } from "./autorite";

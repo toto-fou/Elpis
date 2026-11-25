@@ -10,7 +10,7 @@ import type { OptionsInit } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { resolveConfig, resolvePersonal, secretsPerso } from "@elpis/mcp";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import {
   configurerChiffrement,
   configurerCoffre,

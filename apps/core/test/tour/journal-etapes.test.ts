@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/tour/journal-etapes.test.ts — `tool_meta` et `error` d'un message : relevé des étapes pendant le tour, arrêt, nettoyage au retour du client, fusion d'un « Continuer », persistance du complet et du partiel. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { mergePrevSegmentLists, normalizeClientMessages } from "../../src/tour/historique";

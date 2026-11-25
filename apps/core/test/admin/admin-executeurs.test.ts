@@ -28,8 +28,8 @@ import {
   profilReseauDepuis,
   RUN_SPEC,
 } from "@elpis/bac";
-import { adresseIpOuNul, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { AdresseIp } from "@elpis/commun";
+import { adresseIpOuNul, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { AdresseIp } from "@elpis/common";
 import { DEFAUTS_SEUILS_DISQUE } from "@elpis/contracts";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";

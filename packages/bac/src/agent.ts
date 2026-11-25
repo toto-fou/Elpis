@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/agent.ts — contrat entre le bac (cycle de vie) et le client de l'agent du conteneur (@elpis/fichiers, agent_client.py) : état, démarrage, archive, extraction, erreurs. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import type { ProfilReseau } from "./profils";
 

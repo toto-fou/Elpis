@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/securite/src/audit-agregat.ts — rafales d'un même événement (refus répétés) résumées par fenêtre et bornées par source ; lectures d'un admin dédupliquées à part. */
-import { adresseIpOuNul } from "@elpis/commun";
+import { adresseIpOuNul } from "@elpis/common";
 
 import { auditEvent, avantArretAudit, texteBorne } from "./audit";
 import type { EvenementAudit } from "./audit";

@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { brancherJournal, journalStderr } from "@elpis/commun";
+import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

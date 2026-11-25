@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { ErreurPython, pyJsonDumps } from "@elpis/commun";
+import { ErreurPython, pyJsonDumps } from "@elpis/common";
 
 import * as A from "../../src/boucle/analyse-appels";
 import { lireVecteurs } from "../vecteurs-moteur";

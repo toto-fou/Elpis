@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/outils/segments.ts — segments texte/outils d'un message assistant (porté de `chat/_tool_segments.js`) : reconstruction depuis la `tool_history` persistée et libellés partagés entre le direct et le rechargement. */
-import { restaurerMarqueursTour } from "@elpis/commun/marqueurs-tour";
+import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import type { MetaOutils } from "@elpis/contracts";
 
 import type { EtapeOutil } from "./types.ts";

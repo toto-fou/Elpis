@@ -28,8 +28,8 @@ import {
   reprPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict, EntreeZipEcrite, MembreZip } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict, EntreeZipEcrite, MembreZip } from "@elpis/common";
 import { mettreAJourConfigJson, pyJoin, writeTextAtomic } from "@elpis/config";
 
 import { journal } from "../journal";

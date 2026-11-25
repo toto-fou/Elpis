@@ -14,8 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { FlottantPy, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { FlottantPy, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { ServeurOutils } from "@elpis/outils-mcp";
 import type { ContexteAppel, JetonAcces } from "@elpis/outils-mcp";
 import golden from "../../src/outils/mcp/chart.golden.json" with { type: "json" };

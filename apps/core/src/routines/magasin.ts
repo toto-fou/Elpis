@@ -15,8 +15,8 @@ import {
   strPy,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { aadWebhookRoutine, castInt, hasTable } from "@elpis/db";
 import type { Base, Executeur, Ligne, Valeur } from "@elpis/db";
 import {

@@ -4,7 +4,7 @@ import "../../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { ratio } from "@elpis/commun";
+import { ratio } from "@elpis/common";
 
 import {
   buildResult,

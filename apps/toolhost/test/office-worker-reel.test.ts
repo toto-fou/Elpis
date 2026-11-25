@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { Journal } from "@elpis/http";
 import { interpreteurPython } from "@elpis/mcp";
 import { afterAll, describe, expect, it } from "vitest";

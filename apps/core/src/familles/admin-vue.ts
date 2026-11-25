@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/admin-vue.ts — console : vue d'ensemble, réglages en attente de redémarrage, journaux récents et terminaux (admin/overview.py, logs.py, system.py). */
 import { ligneUtilisateur } from "@elpis/auth";
-import { floatPy, HttpError, intPy, maxPy, minPy, stripPy, versFlottantPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { floatPy, HttpError, intPy, maxPy, minPy, stripPy, versFlottantPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

@@ -13,9 +13,9 @@ import {
   nomTypePy,
   intPy as entierPy,
   estDict,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config } from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { nativeReasoningTokens } from "../llm/jetons-raisonnement";
 

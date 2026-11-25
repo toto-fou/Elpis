@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/session.ts — session de requête (lue / modifiée comme `Session` de Starlette) et portes de validité de deps.py. */
-import { ErreurPython, bestEffort, warnThrottled, floatPy, intPy, journalDe, veritePy } from "@elpis/commun";
+import { ErreurPython, bestEffort, warnThrottled, floatPy, intPy, journalDe, veritePy } from "@elpis/common";
 import { estTableAbsente } from "@elpis/db";
 
 import { lire, sousObjet } from "./dict";

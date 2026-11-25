@@ -2,8 +2,8 @@
 /** apps/core/src/jobs/magasin.ts — tables `shell_jobs` et `shell_job_events` : commandes et sous-agents en fond enregistrés sous limites atomiques, états, événements dédoublonnés `(job_id, seq)`, prise atomique des non livrés, listes, purges. */
 import { randomBytes } from "node:crypto";
 
-import { estDict, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 
 import { ETATS_ACTIFS, ETATS_TERMINAUX, lireCharge, nombre } from "./rendu";

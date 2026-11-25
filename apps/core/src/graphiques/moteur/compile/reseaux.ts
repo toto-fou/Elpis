@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/compile/reseaux.ts — flux, cordes et graphes de liens (port de _chart/compile_echarts.py). */
-import { arrondiPy, strPy } from "@elpis/commun";
+import { arrondiPy, strPy } from "@elpis/common";
 
 import { num } from "../normalise";
 import { el, fl, lg, maxListe } from "../py";

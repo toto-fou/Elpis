@@ -5,14 +5,14 @@ import type { ChildProcess } from "node:child_process";
 import path from "node:path";
 import type { Readable } from "node:stream";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { interpreteurPython } from "@elpis/mcp";
 
 import type { Journal } from "../../journal";
 import { DecodeurCadres, encoderCadre } from "./cadres";
 import type { Cadre } from "./cadres";
-import { warnThrottled } from "@elpis/commun";
+import { warnThrottled } from "@elpis/common";
 import { redactedCause } from "../../redacted-cause";
 
 export const VERSION_CANAL = 1;

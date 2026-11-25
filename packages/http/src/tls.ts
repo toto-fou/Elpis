@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import * as tls from "node:tls";
 
-import { isErrno, warnThrottled } from "@elpis/commun";
+import { isErrno, warnThrottled } from "@elpis/common";
 
 import { journal } from "./journal";
 

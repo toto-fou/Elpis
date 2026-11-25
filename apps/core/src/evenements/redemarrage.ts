@@ -2,7 +2,7 @@
 /** apps/core/src/evenements/redemarrage.ts — « Redémarrage nécessaire » : empreinte des réglages lus au démarrage de main (`restart_pending`). */
 import { createHash, randomBytes } from "node:crypto";
 
-import { comparePointsDeCode, pyJsonDumps } from "@elpis/commun";
+import { comparePointsDeCode, pyJsonDumps } from "@elpis/common";
 
 export const MISSING = "\x00absent";
 

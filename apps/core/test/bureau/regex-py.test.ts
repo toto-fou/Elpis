@@ -2,7 +2,7 @@
 /** apps/core/test/bureau/regex-py.test.ts — `re.search` et `re.escape` de Python rejoués sur la traduction RegExp. */
 import { describe, expect, it } from "vitest";
 
-import { chercherRe, compilerRe, echapperPy, ErreurRe, RegexNonGeree } from "@elpis/commun";
+import { chercherRe, compilerRe, echapperPy, ErreurRe, RegexNonGeree } from "@elpis/common";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 type Recherche = { motif: string; texte: string; valeur?: [number, number] | null; erreur?: string };

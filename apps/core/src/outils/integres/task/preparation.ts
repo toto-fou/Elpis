@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/preparation.ts — ce qu'un enfant reçoit à son départ : sources d'outils, messages (neuf ou repris), échantillonnage et réflexion fixés à son lancement. */
-import { estDict, estErreurAnnulation, stripPy, strPy } from "@elpis/commun";
+import { estDict, estErreurAnnulation, stripPy, strPy } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
 import { reflexionPossible } from "../../../llm/parametres";

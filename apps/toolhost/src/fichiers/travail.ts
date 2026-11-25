@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/bac";
 import type { ArchiveAgent } from "@elpis/bac";
-import { HttpError, warnThrottled } from "@elpis/commun";
+import { HttpError, warnThrottled } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";

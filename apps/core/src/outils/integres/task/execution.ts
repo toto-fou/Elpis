@@ -9,9 +9,9 @@ import {
   strPy,
   stripPy,
   texteOu,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import type { OptionsRun } from "../../../boucle/orchestrateur";
 import { dansPorteeExecution, fileLlm } from "../../../boucle/ports";

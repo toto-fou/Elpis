@@ -3,10 +3,10 @@
 import { setTimeout as attendre } from "node:timers/promises";
 
 import { estErreurAgent, getUserSandbox, racineTravail } from "@elpis/bac";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import type { CompteSigne } from "../../../rappel";
-import { estErreurAnnulation } from "@elpis/commun";
+import { estErreurAnnulation } from "@elpis/common";
 
 /** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
 export interface AgentVeille {

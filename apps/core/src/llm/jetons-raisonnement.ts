@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/jetons-raisonnement.ts — tokens brûlés à RÉFLÉCHIR : déclarés par le backend, sinon tokenisés, sinon estimés (bornés par la sortie). */
-import { ErreurPython, intPy, stripPy, estDict, longueurPy, getPy } from "@elpis/commun";
+import { ErreurPython, intPy, stripPy, estDict, longueurPy, getPy } from "@elpis/common";
 
 import { countTokensExact, measuredCharsPerToken } from "../contexte/tokens";
 import { journal } from "../journal";

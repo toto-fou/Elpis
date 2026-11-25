@@ -16,10 +16,10 @@ import {
   splitPy,
   stripPy,
   texteOu,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { b64decodeStrict } from "./image";
-import type { DateHeureZip, EntreeZipEcrite } from "@elpis/commun";
+import type { DateHeureZip, EntreeZipEcrite } from "@elpis/common";
 
 const EXCLUS = new Set([
   ".venv",

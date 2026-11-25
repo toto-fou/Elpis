@@ -31,7 +31,7 @@ import {
 } from "../scripts/construire";
 import type { Construction } from "../scripts/construire";
 import { CODE_SORTIE_REDEMARRAGE, codeDeSortie } from "../src/cycle";
-import { empreinteSources } from "@elpis/commun/empreinte";
+import { empreinteSources } from "@elpis/common/empreinte";
 import type { ReponsePixels, RequetePixels } from "@elpis/images/pixels";
 import { decouperAvecRedecoupes } from "@elpis/rag";
 import type { Bloc } from "@elpis/rag";

@@ -6,7 +6,7 @@ import type { FileHandle } from "node:fs/promises";
 import { isIP } from "node:net";
 import { join } from "node:path";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { FICHIER_AUDIT, issueParDefaut, JOUR_AUDIT } from "@elpis/securite";
 import type { IssueAudit } from "@elpis/securite";
 import type { EvenementJournal, PageJournal as PageJournalContrat } from "@elpis/contracts";

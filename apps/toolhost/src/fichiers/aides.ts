@@ -3,8 +3,8 @@
 import { Readable } from "node:stream";
 
 import { estErreurAgent, PANNES_AGENT } from "@elpis/bac";
-import { FlottantPy, getPy, HttpError, intPy, quotePy, reprFlottant } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { FlottantPy, getPy, HttpError, intPy, quotePy, reprFlottant } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import {
   AgentError,
   agentHttp,

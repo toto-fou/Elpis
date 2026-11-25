@@ -34,8 +34,8 @@ import {
   strPy,
   texteJsonPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { O_PATH } from "@elpis/securite";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";

@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { brancherJournal } from "@elpis/commun";
+import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { inodesVerrouilles, retirerVerrousLibres } from "../src/balayage";

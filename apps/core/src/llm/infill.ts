@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/infill.ts — complétion de code FIM (`/infill`) de l'éditeur ; un serveur muet est signalé au disjoncteur (la route l'enveloppe de `withLLM`). */
-import { veritePy, getPy, inPy, itemPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { veritePy, getPy, inPy, itemPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { llamaPost } from "./llama-http";

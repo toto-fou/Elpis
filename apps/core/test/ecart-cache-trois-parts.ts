@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/ecart-cache-trois-parts.ts — écart voulu au Python : entrée en trois parts (lu du cache, écrit, hors cache) et « Requêtes servies par le cache » à la place de « Réutilisation du cache KV ». */
-import { pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { expect } from "vitest";
 
 import { couleur } from "../src/observabilite/series";

@@ -2,7 +2,7 @@
 /** packages/auth/src/csrf.ts — garde CSRF globale (security/csrf.py) : requête mutante et cross-site portant le cookie de session → 403. */
 import { isIP } from "node:net";
 
-import { stripPy } from "@elpis/commun";
+import { stripPy } from "@elpis/common";
 
 const SITES_PERMIS = new Set(["same-origin", "none"]);
 const CARACTERES_SCHEMA = /^[A-Za-z0-9+\-.]+$/u;

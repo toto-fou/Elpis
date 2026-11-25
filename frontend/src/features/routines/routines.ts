@@ -3,7 +3,7 @@
 import { computed, ref } from "vue";
 import type { Ref } from "vue";
 import type { ResumeSkill, RunRoutine } from "@elpis/contracts";
-import { restaurerMarqueursTour } from "@elpis/commun/marqueurs-tour";
+import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 
 import type { ApiRoutines, CorpsFiltreWebhook, RoutineListee } from "./api";
 import {

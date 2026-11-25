@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/registre-local.ts — registre déprécié des serveurs MCP locaux (`mcp.local_servers`), façade vers le manifeste. */
-import { stripPy, veritePy } from "@elpis/commun";
+import { stripPy, veritePy } from "@elpis/common";
 import { builtinLocalMcp, config } from "@elpis/config";
 
 import { serviceUpstream as serviceUpstreamManifeste } from "./manifeste";

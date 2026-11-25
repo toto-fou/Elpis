@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { createUser } from "@elpis/auth";
-import { CancelledError, pyJsonDumps } from "@elpis/commun";
+import { CancelledError, pyJsonDumps } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +29,7 @@ import { oublierSondes } from "../../src/llm/sonde-moteur";
 import type { OutilIntegre } from "../../src/outils/catalogue";
 import { data, FauxClient } from "./faux-moteur";
 import type * as Config from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type * as Constantes from "../../src/llm/constantes";
 import type * as Capacites from "../../src/llm/fournisseurs/llama-capacites";
 import type * as OpenaiCompat from "../../src/llm/fournisseurs/openai-compat";

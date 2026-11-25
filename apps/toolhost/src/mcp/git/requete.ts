@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/requete.ts — `git_query` (git_tools.py) : requêtes en lecture seule (status, log, diff, show, blame, branches, tags, remotes, conflicts, grep, files, find_text, read, repos). */
 
-import type { Dict } from "@elpis/commun";
-import { intPy, longueurPy, lowerPy, prefixePy, splitlinesPy, stripPy, warnThrottled } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
+import { intPy, longueurPy, lowerPy, prefixePy, splitlinesPy, stripPy, warnThrottled } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
 import { globMatch, ok, unquote } from "@elpis/outils-mcp";
 

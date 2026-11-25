@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/routes.ts — aperçus Office et PDF de l'éditeur (sandbox/routes_office.py) : préparation (POST, sous CSRF côté main), PDF et morceaux de grille servis depuis le cache. */
 import { estErreurAgent } from "@elpis/bac";
-import { estDict, HttpError, pyJsonLoadsOctets, strPy } from "@elpis/commun";
+import { estDict, HttpError, pyJsonLoadsOctets, strPy } from "@elpis/common";
 import { featureEnabled } from "@elpis/config";
 import { entrees, py, reponseFichier } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";

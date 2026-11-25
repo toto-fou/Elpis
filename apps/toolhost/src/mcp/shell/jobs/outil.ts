@@ -16,8 +16,8 @@ import {
   strPy,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { err, getUsername, readMetaField } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/securite";

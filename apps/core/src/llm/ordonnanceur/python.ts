@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/ordonnanceur/python.ts — `str.strip()`, `int()`, `float()` de Python, ceux de @elpis/commun (réexports de transition). */
-import { ErreurPython, floatPy, intPy } from "@elpis/commun";
+/** apps/core/src/llm/ordonnanceur/python.ts — `str.strip()`, `int()`, `float()` de Python, ceux de @elpis/common (réexports de transition). */
+import { ErreurPython, floatPy, intPy } from "@elpis/common";
 
-export { stripPy as stripPython } from "@elpis/commun";
+export { stripPy as stripPython } from "@elpis/common";
 
 /** `int(texte)` ; `null` là où Python lève `ValueError`. */
 export function entierPython(s: string): number | null {

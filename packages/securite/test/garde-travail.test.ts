@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { tailleBac } from "@elpis/bac";
-import { lireTextePy, realpathPy } from "@elpis/commun";
+import { lireTextePy, realpathPy } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { EXCEPTIONS, racineTravail, releverViolations } from "../../../vitest.garde-travail.mjs";
@@ -41,7 +41,7 @@ describe("garde de l'invariant 9", () => {
   it("une lecture directe d'un fichier de /work par le code de production est relevée", () => {
     expect(lireTextePy(path.join(travail, "f.txt"))).toBe("contenu");
     expect(releverViolations()).toEqual([
-      `packages/commun/src/fichiers.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
+      `packages/common/src/fichiers.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
     ]);
   });
 
@@ -53,7 +53,7 @@ describe("garde de l'invariant 9", () => {
       closeSync(fd);
     }
     expect(releverViolations()).toEqual([
-      `packages/commun/src/fichiers.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
+      `packages/common/src/fichiers.ts : readFile(${path.join(travail, "f.txt")}) sous ${travail}`,
     ]);
   });
 

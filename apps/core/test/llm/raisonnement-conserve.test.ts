@@ -3,7 +3,7 @@
 import "./environnement-fournisseurs";
 
 import { describe, expect, it } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { demarrerFauxMoteur } from "../../../../tests/frontend/lib/faux-moteurs.mjs";
 import { moteurFrais } from "./moteur-frais";

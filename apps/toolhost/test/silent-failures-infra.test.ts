@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { brancherJournal, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "@elpis/commun";
+import { brancherJournal, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chargerConfig, lireFichierJeton } from "../src/config";

@@ -4,7 +4,7 @@ import "./environnement-fournisseurs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 
 import { lireVecteurs } from "../vecteurs-moteur";
 import { FauxServeur } from "./faux-serveur";

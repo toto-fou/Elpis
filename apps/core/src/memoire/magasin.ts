@@ -20,7 +20,7 @@ import {
   longueurPy,
   lstripPy,
   rstripPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";

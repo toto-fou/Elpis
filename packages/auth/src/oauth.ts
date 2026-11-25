@@ -33,8 +33,8 @@ import {
   veritePy,
   versFlottantPy,
   bestEffort,
-} from "@elpis/commun";
-import type { Dict, UrlDecoupee } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict, UrlDecoupee } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import { blockRemoteUrlReason, egauxEnTempsConstant } from "@elpis/securite";
 import type { Resolveur } from "@elpis/securite";

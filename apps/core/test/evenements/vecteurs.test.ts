@@ -2,7 +2,7 @@
 /** apps/core/test/evenements/vecteurs.test.ts — cron, journal staff, trames SSE, diffusion et redémarrage rejouent le Python. */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, pyJsonDumps } from "@elpis/commun";
+import { comparePointsDeCode, pyJsonDumps } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { cronMatches } from "../../src/evenements/cron";

@@ -12,7 +12,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import {
   config,
   CONFIG_ILLISIBLE,

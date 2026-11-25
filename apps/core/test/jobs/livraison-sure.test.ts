@@ -2,7 +2,7 @@
 /** apps/core/test/jobs/livraison-sure.test.ts — événements de jobs pris pour un résultat d'outil ou un message : rendus quand la réponse n'est pas enregistrée (conflit, redémarrage du core), jamais perdus. */
 import "../moteur-environnement";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { getChat, upsertChat } from "../../src/chats/stockage";

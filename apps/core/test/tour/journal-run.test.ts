@@ -14,8 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { verrousChat, viderEtatPourTests } from "../../src/tour/etat";

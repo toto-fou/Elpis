@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { constants } from "node:os";
 import type { Readable, Writable } from "node:stream";
 
-import { messageErreurOs } from "@elpis/commun";
+import { messageErreurOs } from "@elpis/common";
 
 import { appelDocker, binaireDocker } from "./docker";
 

@@ -6,7 +6,7 @@ import {
   schemaRapportPerso,
 } from "@elpis/contracts";
 import type { CorpsPerso, RapportPerso } from "@elpis/contracts";
-import { analyse } from "@elpis/commun/couleurs";
+import { analyse } from "@elpis/common/couleurs";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { shallowRef } from "vue";
 

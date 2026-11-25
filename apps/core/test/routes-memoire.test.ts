@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { pyJsonDumps, stMtimePy } from "@elpis/commun";
+import { pyJsonDumps, stMtimePy } from "@elpis/common";
 import { invalidateConfigCache, reinitialiserCaches, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";

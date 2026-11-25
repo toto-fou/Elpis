@@ -12,8 +12,8 @@ import {
   reprPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { agentHttp, sha256Bytes } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
 import { stripWorkPrefix } from "@elpis/securite";

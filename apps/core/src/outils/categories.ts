@@ -23,9 +23,9 @@ import {
   poserCle as poser,
   prefixePy,
   splitPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, readJsonFile } from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { manifesteMcp } from "./ports";

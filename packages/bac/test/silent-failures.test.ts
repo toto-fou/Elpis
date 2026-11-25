@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, wri
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { brancherJournal, journalStderr } from "@elpis/commun";
+import { brancherJournal, journalStderr } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { avecIdentite, brancherComptes, creerIdentite } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

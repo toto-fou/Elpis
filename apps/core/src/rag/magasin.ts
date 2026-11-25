@@ -3,7 +3,7 @@
 import { closeSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 
-import { modePartage } from "@elpis/commun";
+import { modePartage } from "@elpis/common";
 import { configRag } from "@elpis/config";
 import { ouvrirDossierSous, supprimerArbreSous } from "@elpis/securite";
 

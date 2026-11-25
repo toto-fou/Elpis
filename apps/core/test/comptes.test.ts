@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { creerJeton, dependancesParDefaut, mergeUserSettings, revoquerOauthDuCompte } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { decoderUtf8Py, HttpError, messageErreurOs } from "@elpis/commun";
+import { decoderUtf8Py, HttpError, messageErreurOs } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

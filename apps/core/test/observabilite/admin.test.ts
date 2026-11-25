@@ -6,8 +6,8 @@ import path from "node:path";
 
 import { createUser, ligneUtilisateur } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, viderCacheDecalage } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

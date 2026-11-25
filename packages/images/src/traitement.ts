@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
-import { reprPy } from "@elpis/commun";
+import { reprPy } from "@elpis/common";
 import { journal } from "@elpis/http";
 
 import { ImageError, IMAGE_FORMATS, sniffMime } from "./base";

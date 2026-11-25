@@ -29,8 +29,8 @@ import {
   pyJsonLoads,
   splitlinesPy,
   stripPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, pyJoin, safeSandboxName } from "@elpis/config";
 import { py, entrees } from "@elpis/http";
 import { auditEvent, usernameFor } from "@elpis/securite";

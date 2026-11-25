@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

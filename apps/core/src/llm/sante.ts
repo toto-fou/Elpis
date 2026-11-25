@@ -16,8 +16,8 @@ import {
   itemPy,
   iterExige,
   poserCle,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";

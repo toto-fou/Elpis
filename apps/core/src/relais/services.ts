@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 
-import { groupeDonnees, strPy, veritePy } from "@elpis/commun";
+import { groupeDonnees, strPy, veritePy } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { Agent, FormData, request } from "undici";
 

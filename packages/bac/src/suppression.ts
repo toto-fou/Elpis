@@ -3,7 +3,7 @@
 import { lstat, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { bestEffort, isErrno, journalDe, messageErreurOs, reprPy } from "@elpis/commun";
+import { bestEffort, isErrno, journalDe, messageErreurOs, reprPy } from "@elpis/common";
 import { pyJoin } from "@elpis/config";
 import { supprimerArbreSous } from "@elpis/securite";
 

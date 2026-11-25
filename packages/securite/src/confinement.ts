@@ -22,7 +22,7 @@ import {
 import { lstat, open, readdir, rmdir, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import { bestEffort, pyPath, realpathPy, reprPy, stripPy } from "@elpis/commun";
+import { bestEffort, pyPath, realpathPy, reprPy, stripPy } from "@elpis/common";
 
 import { errnoIn } from "./trace";
 

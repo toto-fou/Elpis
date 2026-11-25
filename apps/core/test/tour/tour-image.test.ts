@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dependancesParDefaut, mergeUserSettings } from "@elpis/auth";
-import { pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

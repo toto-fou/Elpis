@@ -2,7 +2,7 @@
 /** packages/securite/src/mots-de-passe.ts — PBKDF2 des mots de passe, empreintes de jetons, compare_digest. */
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { ErreurPython, intPy } from "@elpis/commun";
+import { ErreurPython, intPy } from "@elpis/common";
 
 import { encoderUtf8Py, estAscii, estErreurPython, ouPy } from "./outils";
 

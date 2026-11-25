@@ -10,7 +10,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { configView } from "@elpis/config";
 
 const STT_FORMATS = ["whisper.cpp", "openai", "llama-audio"];

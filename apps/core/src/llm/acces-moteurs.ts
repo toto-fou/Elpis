@@ -13,8 +13,8 @@ import {
   reprPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { estTableAbsente } from "@elpis/db";

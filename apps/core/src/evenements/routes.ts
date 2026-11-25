@@ -14,7 +14,7 @@ import { applyAccountSuspension, applySessionRevocation } from "./revocation";
 import type { CiblesRevocation } from "./revocation";
 import { servirFluxSse } from "./sse";
 import type { Message, SystemEvents, VerifierSession } from "./systeme";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { corpsJson } from "@elpis/http";
 
 /** Identité du flux, lue après la garde `session` : compte, staff (`is_admin` 1 ou 2), revalidation périodique. */

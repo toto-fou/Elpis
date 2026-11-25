@@ -2,7 +2,7 @@
 /** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
-import { comparePointsDeCode, ErreurPython, isErrno, journalDe, warnThrottled } from "@elpis/commun";
+import { comparePointsDeCode, ErreurPython, isErrno, journalDe, warnThrottled } from "@elpis/common";
 import { pyJoin, pyParent, pyPath, realpathPy } from "@elpis/config";
 
 export { pyJoin, pyParent, pyPath };

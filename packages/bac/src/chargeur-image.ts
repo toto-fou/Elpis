@@ -2,8 +2,8 @@
 /** packages/bac/src/chargeur-image.ts — chargement de l'image du bac depuis son archive hors ligne (executors/_image_loader.py) : état du process, `docker load` en tâche de fond, attente bornée. */
 import { statSync } from "node:fs";
 
-import { arrondiPy, FlottantPy, journalDe, prefixePy, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { arrondiPy, FlottantPy, journalDe, prefixePy, stripPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { appelDocker, decoderRemplace } from "./docker";
 import { candidateTarPaths, findImageArchive } from "./image";

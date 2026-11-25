@@ -28,7 +28,7 @@ import {
   poserCle as poser,
   prefixePy,
   splitlinesPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import {
   brancherInvalidationPool,
@@ -74,7 +74,7 @@ import { serveurEnProcessus, transportEnProcessus } from "./en-processus";
 import { toolTraits } from "../traits";
 import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS } from "@elpis/http";
 import type { VerdictHote } from "@elpis/http";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 const log = journal("mcp");
 

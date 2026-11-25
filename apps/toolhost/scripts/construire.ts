@@ -30,7 +30,7 @@ import {
   RACINE,
 } from "../../core/scripts/construire";
 import type { PaquetLivre } from "../../core/scripts/construire";
-import { empreinteSources } from "@elpis/commun/empreinte";
+import { empreinteSources } from "@elpis/common/empreinte";
 
 const HOTE = path.join(RACINE, "apps", "toolhost");
 const LICENCES_DEPOT = path.join(RACINE, "THIRD_PARTY_LICENSES", "npm-toolhost.txt");

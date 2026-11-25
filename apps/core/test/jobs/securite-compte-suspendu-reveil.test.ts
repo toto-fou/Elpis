@@ -2,7 +2,7 @@
 /** apps/core/test/jobs/securite-compte-suspendu-reveil.test.ts — un compte suspendu n'ouvre aucun tour de réveil : réveil écarté, attente oubliée, reprise au démarrage muette, ouverture de tour refusée. */
 import "../moteur-environnement";
 
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { installerServiceJobs } from "../../src/jobs/branchements";

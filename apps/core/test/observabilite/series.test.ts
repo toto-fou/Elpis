@@ -2,7 +2,7 @@
 /** apps/core/test/observabilite/series.test.ts — fuseaux (zoneinfo, heure locale de la libc) et calendrier des séries rejoués contre le Python (vecteurs). */
 import { readFileSync } from "node:fs";
 
-import { FlottantPy, pyJsonDumps } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps } from "@elpis/common";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

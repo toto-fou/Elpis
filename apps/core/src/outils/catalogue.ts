@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/catalogue.ts — catalogue d'outils d'un tour : outils de tous les serveurs MCP et outils intégrés, filtrés (refus, catégories, lecture seule, mémoire). */
-import { strPy, veritePy, estDict, iterPy, lire } from "@elpis/commun";
+import { strPy, veritePy, estDict, iterPy, lire } from "@elpis/common";
 import { BUILTIN_SENTINEL, builtinClientCfgs, raisonAnnulation, sharedId } from "@elpis/mcp";
 import type { ConfigMcp, OutilMcp, PoolMcp } from "@elpis/mcp";
 import { outilPermisSousAgent } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { CTX } from "../contexte/config-contexte";
 import { journal } from "../journal";

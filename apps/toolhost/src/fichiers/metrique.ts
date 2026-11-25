@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/fichiers/metrique.ts — `log_metric` des écritures de l'éditeur dans la base de l'hôte (shared_infra/db/_connection.py) : best-effort, jamais levé. */
-import { intPy, pyJsonDumps, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { intPy, pyJsonDumps, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { baseHote } from "../base-hote";
 import type { Journal } from "../journal";

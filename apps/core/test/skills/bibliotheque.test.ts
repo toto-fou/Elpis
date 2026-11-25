@@ -25,8 +25,8 @@ import {
   FlottantPy as FlottantJson,
   pyJsonDumps,
   pyJsonLoads,
-} from "@elpis/commun";
-import type { EntreeZipEcrite } from "@elpis/commun";
+} from "@elpis/common";
+import type { EntreeZipEcrite } from "@elpis/common";
 
 import {
   addUserSkillFile,

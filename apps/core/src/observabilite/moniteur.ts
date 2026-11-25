@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/moniteur.ts — moniteur de fond : CPU, RAM, débit disque, charge et ressources du process toutes les 2 s, 300 points gardés (BackgroundMonitor). */
-import { arrondiPy } from "@elpis/commun";
+import { arrondiPy } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import {

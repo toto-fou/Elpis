@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
-import { pyJsonDumps, strPy, veritePy } from "@elpis/commun";
+import { pyJsonDumps, strPy, veritePy } from "@elpis/common";
 
 import { oublierManifeste } from "./manifeste";
 import { estDict } from "./outils";

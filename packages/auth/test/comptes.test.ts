@@ -2,7 +2,7 @@
 /** packages/auth/test/comptes.test.ts — comptes : vecteurs Python (noms, réglages, liste « lite ») rejoués sur SQLite et PostgreSQL. */
 import { readFileSync } from "node:fs";
 
-import { ErreurLecturePy } from "@elpis/commun";
+import { ErreurLecturePy } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

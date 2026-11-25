@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/rf.ts — `git_rf` (git_tools.py) : bibliothèques Robot Framework d'un dépôt (Python lu comme `ast`, .robot/.resource par motifs), recherche d'un mot-clé, bloc *** Settings ***. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import {
   BLANC_PY,
   comparePointsDeCode,
@@ -11,7 +11,7 @@ import {
   splitlinesPy,
   stripPy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { ok } from "@elpis/outils-mcp";
 
 import type { Espace } from "../espace";

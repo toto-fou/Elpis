@@ -45,10 +45,10 @@ import {
   texteJsonPy,
   urlsplit,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { httpsEnabled, httpsPorts } from "@elpis/config";
 import { isFamilyName } from "@elpis/mcp";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { auditRafale, signClaims, texteBorne, urlsafeB64Decode, verifyClaims } from "@elpis/securite";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

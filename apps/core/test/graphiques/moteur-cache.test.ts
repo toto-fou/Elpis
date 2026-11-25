@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lireCacheGraphique } from "../../src/graphiques/incrustation";

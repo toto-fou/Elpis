@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-reecriture.ts — références absolues-racine d'une page en aperçu (preview_rewrite.py) : réécrites vers le résolveur `~r/d<dossier>/<chemin>` du jeton. */
-import { BLANC_PY, motifPy, pyJsonDumps, quotePy, stripPy } from "@elpis/commun";
+import { BLANC_PY, motifPy, pyJsonDumps, quotePy, stripPy } from "@elpis/common";
 import { desechapper } from "@elpis/http";
 
 export const RESOLVER = "~r";

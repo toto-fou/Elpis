@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/test/jetons.test.ts — jetons du service d'outils : table, délégation et portée (vecteurs Python), vérificateur (cache, introspection, `dlg_`). */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { delegationToken, FAMILY_NAMES } from "@elpis/mcp";
 import { describe, expect, it, vi } from "vitest";
 

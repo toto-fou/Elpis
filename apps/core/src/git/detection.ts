@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/detection.ts — URL d'un dépôt distant : hébergeur détecté, hôte, propriétaire, dépôt ; hôte nu d'une saisie (shared_infra/git/detect.py). */
-import { lowerPy, stripPy, urlsplit } from "@elpis/commun";
+import { lowerPy, stripPy, urlsplit } from "@elpis/common";
 
 const DETECTE_VERS_TYPE: ReadonlyMap<string, string> = new Map([
   ["github", "github"],

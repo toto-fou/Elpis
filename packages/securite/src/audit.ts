@@ -31,7 +31,7 @@ import {
   reprFlottant,
   strPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { journalDe } from "./ports";
 import { errnoIn } from "./trace";

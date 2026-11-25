@@ -21,7 +21,7 @@ import {
 import type { ReponseMain, SourceGenerations } from "../ops/redemarrage";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 
 export interface DependancesAdminCycle {
   readonly base: Executeur;

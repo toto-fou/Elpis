@@ -13,8 +13,8 @@ import {
   prefixePy,
   pyJsonDumps,
   strPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 const HEAD_CHARS = 160;
 const PRUNE_MARKER = "chars omitted — tool history compaction";

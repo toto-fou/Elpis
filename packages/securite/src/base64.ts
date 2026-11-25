@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/securite/src/base64.ts — base64 « URL » de Python : décodage tolérant de binascii, encodage. */
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 
 import { estAscii } from "./outils";
 

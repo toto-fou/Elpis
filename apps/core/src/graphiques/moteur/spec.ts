@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/spec.ts — arguments d'appel (tolérants) → spécification canonique `Spec` (port de _chart/spec.py). */
-import { cleHashPy, estDict, formatValeur, strPy, stripPy, veritePy } from "@elpis/commun";
+import { cleHashPy, estDict, formatValeur, strPy, stripPy, veritePy } from "@elpis/common";
 
 import { fold, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
 import type { Column } from "./normalise";

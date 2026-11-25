@@ -3,8 +3,8 @@
 import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 
-import { dormirMs, HttpError, intPy, stripPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { dormirMs, HttpError, intPy, stripPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { verrousChat } from "./etat";
 import { currentRun, isEnded, journalPath, readLines } from "./journal-run";

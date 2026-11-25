@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/test/ressources-arguments.test.ts — ressources à gabarit d'URI (templates/list, read), arguments gardant leur forme Python (1.0, entiers longs), non finis en null, paramètres en mots-clés seuls. */
-import type { Dict } from "@elpis/commun";
-import { clesOrdonnees, FlottantPy, noterOrdreDesCles } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
+import { clesOrdonnees, FlottantPy, noterOrdreDesCles } from "@elpis/common";
 import { py } from "@elpis/http";
 import { afterEach, describe, expect, it } from "vitest";
 

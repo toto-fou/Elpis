@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { comparePointsDeCode } from "@elpis/commun";
+import { comparePointsDeCode } from "@elpis/common";
 import { CHARS_PER_TOKEN, config, readJsonFile } from "@elpis/config";
 
 import {

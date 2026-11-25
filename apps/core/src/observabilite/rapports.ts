@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/rapports.ts — rapport quotidien d'usage : instantané des widgets curés, stockage par jour, digest idempotent notifié aux admins (daily_report.py, daily_reports_store.py). */
-import { FlottantPy, intPy, pyJsonDumps, pyJsonLoads, stripPy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { FlottantPy, intPy, pyJsonDumps, pyJsonLoads, stripPy, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { getAllUsers } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
 

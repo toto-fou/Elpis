@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { reprPy } from "@elpis/commun";
+import { reprPy } from "@elpis/common";
 import { buildIdDepuis, configView } from "@elpis/config";
 
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";

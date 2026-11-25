@@ -2,7 +2,7 @@
 /** packages/navigateur/test/ax-actions.test.ts — mémoire AX écrite par les outils pw_* : scénarios du vrai Python (horloge fixée) rejoués sur SQLite et PostgreSQL, résultats et tables comparés. */
 import { readFileSync } from "node:fs";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

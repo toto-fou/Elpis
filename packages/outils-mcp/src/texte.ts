@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/src/texte.ts — `str.title()` de Python et texte JSON de `pydantic_core.to_json` (résultats des outils). */
-import { clesOrdonnees, ErreurPython, estDict, FlottantPy, lowerPy, reprFlottant } from "@elpis/commun";
+import { clesOrdonnees, ErreurPython, estDict, FlottantPy, lowerPy, reprFlottant } from "@elpis/common";
 
 const CASSE = /\p{Cased}/u;
 

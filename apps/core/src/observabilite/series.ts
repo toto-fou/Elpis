@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/series.ts — séries temporelles : calendrier explicite des seaux (frise datée, seaux vides à 0), agrégats SQL et rendu Chart.js (shared_infra/observability/metrics/series.py). */
-import { arrondiPy, comparePointsDeCode, FlottantPy, intPy, stripPy, strPy } from "@elpis/commun";
+import { arrondiPy, comparePointsDeCode, FlottantPy, intPy, stripPy, strPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";

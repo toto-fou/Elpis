@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identite/service-token.ts — service token of the toolhost: the manifest entry's token, else LOCAL_MCP_TOKEN. */
-import { bestEffort, texteNet } from "@elpis/commun";
+import { bestEffort, texteNet } from "@elpis/common";
 import { config } from "@elpis/config";
 import { toolhostEntry } from "@elpis/mcp";
 

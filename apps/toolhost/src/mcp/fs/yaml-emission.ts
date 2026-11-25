@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/yaml-emission.ts — `yaml.safe_dump(v, default_flow_style=False, allow_unicode=True, sort_keys=False)` : représentation, ancres des objets partagés, styles de scalaire et pliage à 80 colonnes comme l'émetteur de PyYAML. */
-import { FlottantPy, reprFlottant } from "@elpis/commun";
+import { FlottantPy, reprFlottant } from "@elpis/common";
 
 import { DatePy, DictPy, resoudre } from "./yaml-py";
 

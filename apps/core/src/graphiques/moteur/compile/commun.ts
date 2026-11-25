@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/compile/commun.ts — briques communes des compilateurs ECharts : mise en forme française, catégories × séries, options de base (port de _chart/compile_echarts.py, début). */
-import { comparePointsDeCode, ErreurPython, FlottantPy, formatValeur, rstripPy, strPy } from "@elpis/commun";
+import { comparePointsDeCode, ErreurPython, FlottantPy, formatValeur, rstripPy, strPy } from "@elpis/common";
 
 import type { Column } from "../normalise";
 import { monthKey, num, toDate } from "../normalise";

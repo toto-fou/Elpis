@@ -5,8 +5,8 @@ import { statSync } from "node:fs";
 import { chmod, open, rename, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import { encoderUtf8Py, HttpError, lireTextePy, longueurPy, messageErreurOs, stMtimePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { encoderUtf8Py, HttpError, lireTextePy, longueurPy, messageErreurOs, stMtimePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { pyJoin, pyParent, realpathPy } from "@elpis/config";
 
 import { dossierPromptsSysteme, listKnownCategories } from "../prompts/systeme";

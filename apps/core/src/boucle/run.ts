@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/run.ts — état d'un run de la boucle : dépendances injectées, constantes du run, trace (historique d'outils borné, lot en cours, usage). */
 import { config } from "@elpis/config";
-import { estDict, estErreurAnnulation, intPy, longueurPy, pyJsonDumps, strPy, stripPy } from "@elpis/commun";
+import { estDict, estErreurAnnulation, intPy, longueurPy, pyJsonDumps, strPy, stripPy } from "@elpis/common";
 
 import { estTokensText, toolPromptTokens } from "../contexte/tokens";
 import type { Slot } from "../llm/ordonnanceur";
@@ -12,7 +12,7 @@ import type { SurEvenement } from "./evenements";
 import type { ConfigMcp } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type { OutilIntegre } from "../outils/catalogue";
 
 import type { LlamaChatFn } from "../contexte/compresseur";

@@ -2,8 +2,8 @@
 /** apps/core/test/git/purs.test.ts — détection d'hébergeur, hôte saisi, adresses d'API, appels des fournisseurs, ouverture de PR et URL de comparaison rejoués contre le Python (vecteurs). */
 import { readFileSync } from "node:fs";
 
-import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { defaultProviderType, detectProvider, normalizeHost } from "../../src/git/detection";

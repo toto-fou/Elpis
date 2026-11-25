@@ -4,8 +4,8 @@ import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
 
-import { ErreurPython, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurPython, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";

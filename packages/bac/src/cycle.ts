@@ -2,7 +2,7 @@
 /** packages/bac/src/cycle.ts — verrou de cycle de vie par compte (`_lifecycle_lock`) : file du process, puis `<SANDBOX_DIR>/.lifecycle_locks/u<uid>.lock` partagé avec les services Python. */
 import { mkdirSync } from "node:fs";
 
-import { journalDe } from "@elpis/commun";
+import { journalDe } from "@elpis/common";
 import { config, pyJoin } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/verrous";
 

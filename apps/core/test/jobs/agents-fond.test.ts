@@ -2,7 +2,7 @@
 /** apps/core/test/jobs/agents-fond.test.ts — sous-agents en fond vus par les jobs : inscription et limite, fin livrée (résultat d'outil, réveil, message), rapport pris par `task_wait`, arrêt, redémarrage, commandes de l'hôte intactes. */
 import "../moteur-environnement";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { mkdtempSync, rmSync } from "node:fs";

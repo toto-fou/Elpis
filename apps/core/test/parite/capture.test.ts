@@ -14,8 +14,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { estDict, pyJsonLoads, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, pyJsonLoads, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { creerGardes } from "@elpis/auth";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";

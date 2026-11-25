@@ -8,8 +8,8 @@ import { bacDeLOutil, erreurAgent, estErreurAgent } from "@elpis/bac";
 import type { PortProfilRappel } from "@elpis/bac";
 import type { AgentBac, DonneesEnvoi, ExecResult, OptionsExec } from "@elpis/bac";
 import { decoderRemplace, PATH_COMPTE, PREFIXE_NPM } from "@elpis/bac";
-import { fixePy, journalDe, longueurPy, prefixePy, reprPy, suffixePy, warnThrottled } from "@elpis/commun";
-import type { Dict, Journal } from "@elpis/commun";
+import { fixePy, journalDe, longueurPy, prefixePy, reprPy, suffixePy, warnThrottled } from "@elpis/common";
+import type { Dict, Journal } from "@elpis/common";
 import {
   err,
   LIVE_KIND_SHELL,

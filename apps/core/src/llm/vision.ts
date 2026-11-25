@@ -2,9 +2,9 @@
 /** apps/core/src/llm/vision.ts — capacité vision d'un modèle (entrée `/v1/models` ou sonde de la cible) et dernière capture par chat. */
 import { readFile } from "node:fs/promises";
 
-import { strPy, estDict, getPy, inPy, iterExige } from "@elpis/commun";
+import { strPy, estDict, getPy, inPy, iterExige } from "@elpis/common";
 import { dimensionsImage } from "@elpis/images";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { ClientHttp, delais } from "./client-http";

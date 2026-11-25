@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/modeles/scenario-model.ts — modèle pur d'un scénario de test desktop : pas reproductible, ancres, attentes, arbre d'éléments. */
-import { sansFormule } from "@elpis/commun/csv";
+import { sansFormule } from "@elpis/common/csv";
 
 export interface ElementUi {
   id?: string | number | null;

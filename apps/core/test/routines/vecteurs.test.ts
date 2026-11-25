@@ -2,7 +2,7 @@
 /** apps/core/test/routines/vecteurs.test.ts — fonctions pures des routines rejouées contre le Python : validate_cron, normalisations et désérialisation du magasin. */
 import { readFileSync } from "node:fs";
 
-import { HttpError, pyJsonDumps } from "@elpis/commun";
+import { HttpError, pyJsonDumps } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { validateCron } from "../../src/routines/cron";

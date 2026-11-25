@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/image.ts — outil `generate_image` du tour : le modèle génère des images, plafonnées par tour, rangées comme celles du tour « Images » (llm_core/tools/image_tool.py). */
-import { intPy, pyJsonDumps, stripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { intPy, pyJsonDumps, stripPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import type { SurEvenement } from "../../boucle/evenements";

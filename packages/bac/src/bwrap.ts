@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-import { journalDe, stripPy, suffixePy } from "@elpis/commun";
+import { journalDe, stripPy, suffixePy } from "@elpis/common";
 
 import { decoderRemplace, which } from "./outils-hote";
 

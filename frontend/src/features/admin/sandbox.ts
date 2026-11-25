@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/admin/sandbox.ts — console › Sandbox : limites et politique, profils réseau (cartes repliables, puces validées à la saisie, ce que voient leurs sandboxes), conteneurs des comptes et nettoyage. */
-import { rstripPy } from "@elpis/commun/python";
+import { rstripPy } from "@elpis/common/python";
 import {
   schemaReponseConteneurs,
   schemaReponseEtatExecuteurs,

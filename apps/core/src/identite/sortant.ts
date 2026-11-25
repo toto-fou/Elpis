@@ -4,7 +4,7 @@ import { lookup } from "node:dns/promises";
 import { checkServerIdentity, connect as tlsConnect } from "node:tls";
 import type { PeerCertificate, TLSSocket } from "node:tls";
 
-import { adresseIpOuNul } from "@elpis/commun";
+import { adresseIpOuNul } from "@elpis/common";
 import {
   agentEpingle,
   autoritesTls,

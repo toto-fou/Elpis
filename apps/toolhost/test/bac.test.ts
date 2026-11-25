@@ -23,7 +23,7 @@ import {
 import type { AgentBac, ArchiveAgent, DonneesEnvoi } from "@elpis/bac";
 import { creerFauxDocker } from "@elpis/bac/test";
 import type { FauxDocker } from "@elpis/bac/test";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

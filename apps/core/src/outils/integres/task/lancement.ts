@@ -10,9 +10,9 @@ import {
   strPy,
   stripPy,
   texteOu,
-} from "@elpis/commun";
+} from "@elpis/common";
 import type { SessionNavigateur } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { emit } from "../../../boucle/evenements";
 import { tokenHex } from "../../../boucle/ports";

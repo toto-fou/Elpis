@@ -2,8 +2,8 @@
 /** packages/config/src/config-json.ts — lire-modifier-écrire de config.json sous `config.json.lock` (elpis.verrou.v1.1), relecture sur disque. */
 import { basename, dirname, join } from "node:path";
 
-import { ErreurJsonPy, estDict, estErreurValeur, existePy, lireTextePy, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurJsonPy, estDict, estErreurValeur, existePy, lireTextePy, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { avecVerrou, cheminVerrou } from "@elpis/verrous";
 
 import { config } from "./instance";

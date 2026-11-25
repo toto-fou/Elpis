@@ -7,7 +7,7 @@ Loop:
 - nested `withLLM` on the same server: if the turn's slot holds its slot (classic, or compaction started during a call), it is reused without acquisition; if it gave it up (tools in optimized mode), it is a child admission: its model, its priority, one slot per call, without holding a model (Python's `llm_slot`).
 - child loop (subagent): from the tool, `withLLM(modeleEnfant, prioriteDuParent, signal, (s) => boucle(s), { outils: true })`, each call in `s.appelLLM`; never the parent's slot.
 
-Gone: `_shared_slots`, Redis `_locks`, `LLM_GRACE_SOURCE` and per-worker sharing (a single process generates); `cancel_probe` polled every 0.25 s (an `AbortSignal` exits immediately, `on_wait` returns to the caller); the gate's 1 s probes (exact wake-ups); `record_model_load_duration` (no caller); `python.ts` will be replaced by `@elpis/commun`.
+Gone: `_shared_slots`, Redis `_locks`, `LLM_GRACE_SOURCE` and per-worker sharing (a single process generates); `cancel_probe` polled every 0.25 s (an `AbortSignal` exits immediately, `on_wait` returns to the caller); the gate's 1 s probes (exact wake-ups); `record_model_load_duration` (no caller); `python.ts` will be replaced by `@elpis/common`.
 
 Routes:
 - `process.ts` sets up the process's single queue: the built-in engine's policy read from the configuration (`LLAMA_MAX_MODELS`, `LLAMA_MAX_CONCURRENCY`), a connector's policy re-read from the database every 5 s (forgotten when it is deleted, `oublierServeur`), `total_slots` from its `/props`, router inventory, mode, circuit breaker. Image slots go through it too (`image:<url>` servers, `politiqueServeurImages` policy: one model, the engine's `max_concurrent`); `brancherBoucle` sets it up for the loop, subagents and images.

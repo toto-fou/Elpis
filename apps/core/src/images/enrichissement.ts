@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { stripPy, BLANC_PY, longueurPy, lowerPy, prefixePy, splitPy } from "@elpis/commun";
+import { stripPy, BLANC_PY, longueurPy, lowerPy, prefixePy, splitPy } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";

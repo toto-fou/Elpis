@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type * as Auth from "@elpis/auth";
-import { CancelledError } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { CancelledError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { brancherGardeUrl, oublierVerdictsUrl } from "@elpis/mcp";

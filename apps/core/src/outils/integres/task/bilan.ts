@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/bilan.ts — bloc du harnais d'un run de `task` : statut, fichiers, git et erreurs relevés sur les outils de l'enfant, rapport masqué et plafonné, rendu `<task>`. */
-import { estDict, jsonLoads, longueurPy, prefixePy, pyJsonDumps, stripPy, strPy } from "@elpis/commun";
+import { estDict, jsonLoads, longueurPy, prefixePy, pyJsonDumps, stripPy, strPy } from "@elpis/common";
 import { masquerSecretsTexte, relatifBac } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { neutraliserBalisesHarnais } from "../../../contexte/elagage";
 import type { Verdict } from "./statut";

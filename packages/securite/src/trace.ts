@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/securite/src/trace.ts — traces of handled failures that never carry a message, key material or payload. */
-import { isErrno, journalDe, warnThrottled } from "@elpis/commun";
+import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 
 /** Predicate: the error carries one of the given errno codes. */
 export const errnoIn =

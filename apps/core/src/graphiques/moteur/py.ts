@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/py.ts — arithmétique et conteneurs à la Python du moteur de graphiques (somme compensée, quantiles, puissances de 10, dict). */
-import { ErreurPython, estDict, FlottantPy, clesOrdonnees, versFlottantPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ErreurPython, estDict, FlottantPy, clesOrdonnees, versFlottantPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 /** Une ligne de données : `dict` Python, clés dans l'ordre d'insertion. */
 export type Ligne = Map<string, unknown>;

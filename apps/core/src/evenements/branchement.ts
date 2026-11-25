@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/evenements/branchement.ts — bus, routes et tâches du cycle de vie d'un process (main ou admin). */
 import type { DependancesAuth } from "@elpis/auth";
-import { dormirMs } from "@elpis/commun";
+import { dormirMs } from "@elpis/common";
 import { jetonInterne } from "@elpis/securite";
 
 import type { CycleDeVie } from "../cycle";

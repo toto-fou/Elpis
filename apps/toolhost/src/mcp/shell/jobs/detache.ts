@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/shell/jobs/detache.ts — `execute_shell(on_timeout="detach_and_wake")` : la commande part comme un job, on l'attend jusqu'à l'échéance ; texte au modèle en anglais (B-13). */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { err } from "@elpis/outils-mcp";
 import type { ContexteAppel } from "@elpis/outils-mcp";
 import { toContainer } from "@elpis/securite";
@@ -21,7 +21,7 @@ import type { AgentJobs, AppuisJobs } from "./outil";
 import { formatResult } from "../pont";
 import type { ResultatExec } from "../pont";
 import { bestEffortQuiet } from "../../../best-effort";
-import { estErreurAnnulation, warnThrottled } from "@elpis/commun";
+import { estErreurAnnulation, warnThrottled } from "@elpis/common";
 import { redactedCause } from "../../../redacted-cause";
 
 /** Réglages de l'attente (modifiables par les tests). */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin-config.test.ts — propriété des sections de config.json et égalités à la Python (admin/config.py). */
-import { egalPy, FlottantPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { egalPy, FlottantPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { applySectionOwnership, dig, plant, removePath, sameValue, touchesOwned } from "../src/admin/config";

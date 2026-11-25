@@ -3,7 +3,7 @@
 import { lstat, readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
 
-import { bestEffort, isErrno, warnThrottled } from "@elpis/commun";
+import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
 
 export const JOUR_S = 86_400;
 

@@ -44,8 +44,8 @@ import {
   strPy,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, configView, pyJoin, realpathPy } from "@elpis/config";
 import { entrees, ouvrirFlux, py } from "@elpis/http";
 import { usernameFor } from "@elpis/securite";

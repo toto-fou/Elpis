@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/prometheus.ts — exposition Prometheus de `/api/admin/metrics/prometheus` : jauges de la base, de l'usage par fenêtre, du système, du process et du serveur LLM (routes/admin/metrics.py). */
-import { arrondiPy, intPy, prefixePy, reprFlottant, stripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { arrondiPy, intPy, prefixePy, reprFlottant, stripPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 import { egauxEnTempsConstant } from "@elpis/securite";
 

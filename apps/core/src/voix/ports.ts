@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voix/ports.ts — port du client du moteur vocal utilisé par la console (sondes STT/TTS, modèles et voix chargés), branché par le lot des relais LAN (B1-27). */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 /** `shared_infra/voice/client.py` : `sonde_stt`, `sonde_tts`, `liste_modeles` ; un échec du moteur lève `VoiceError`. */
 export interface ClientVoix {

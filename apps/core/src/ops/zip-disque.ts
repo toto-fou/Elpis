@@ -12,8 +12,8 @@ import {
   membresDuRepertoire,
   NOMS_COMPRESSION,
   reprPy,
-} from "@elpis/commun";
-import type { DateHeureZip, MembreZip } from "@elpis/commun";
+} from "@elpis/common";
+import type { DateHeureZip, MembreZip } from "@elpis/common";
 
 export const ZIP64_LIMIT = 2 ** 31 - 1;
 export const ZIP_FILECOUNT_LIMIT = 2 ** 16 - 1;

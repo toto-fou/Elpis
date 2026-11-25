@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/validation.ts — contraintes du standard Agent Skills sur le frontmatter d'un skill (permissif en découverte, strict à l'écriture). */
-import { longueurPy, lowerPy, stripPy } from "@elpis/commun";
+import { longueurPy, lowerPy, stripPy } from "@elpis/common";
 
 import { strFrontmatter, veriteFrontmatter } from "./frontmatter";
 

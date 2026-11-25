@@ -10,7 +10,7 @@ import { CycleDeVie } from "../src/cycle";
 import { Journal } from "../src/journal";
 import type { DefinitionRoute, Famille } from "../src/routes";
 import { appTest, journalMuet } from "./aides";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { ENTETES_SECURITE, entetesFlux, PREPARATIONS_FLUX } from "@elpis/http";
 import type { PreparationFlux } from "@elpis/http";
 

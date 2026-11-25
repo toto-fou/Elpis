@@ -18,8 +18,8 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

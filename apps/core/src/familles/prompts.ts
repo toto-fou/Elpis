@@ -15,7 +15,7 @@ import {
   reprPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import type { Base, Ligne } from "@elpis/db";
 
 import {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/todo/resultat.ts — résultat court de `todowrite` : comptes, tâches terminées par cet appel, remarques, diff avant/après (`build_result` de todo_tools.py). */
-import { estDict, getOu } from "@elpis/commun";
+import { estDict, getOu } from "@elpis/common";
 
 import { counts, currentTask, renderChecklist } from "../integres/format-todo";
 import { normalize, normText, signature } from "./normalisation";

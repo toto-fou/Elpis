@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/git/garde.test.ts — garde SSRF des appels git : boucle et lien local refusés même pour un hôte enregistré, LAN permis s'il est enregistré ou en `critical_only`, une seule résolution retenue, hôte non résolu refusé. */
-import { adresseIpOuNul, reseauPy } from "@elpis/commun";
-import type { AdresseIp, Reseau } from "@elpis/commun";
+import { adresseIpOuNul, reseauPy } from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { gardeGit, reglagesGardeGit } from "../../src/git/garde";

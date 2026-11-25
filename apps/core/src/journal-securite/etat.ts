@@ -5,7 +5,7 @@ import { X509Certificate } from "node:crypto";
 import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { rstripPy } from "@elpis/commun";
+import { rstripPy } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { EtatJournal as EtatJournalContrat } from "@elpis/contracts";
 import { etatEcritureAudit, FICHIER_AUDIT } from "@elpis/securite";

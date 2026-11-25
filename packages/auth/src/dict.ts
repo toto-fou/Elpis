@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/dict.ts — lecture des dict de configuration comme `cfg.get(clé, défaut)` et `(cfg.get(clé) or {})` de Python. */
-import { getOu, veritePy } from "@elpis/commun";
+import { getOu, veritePy } from "@elpis/common";
 
 export { getOu as lire };
 

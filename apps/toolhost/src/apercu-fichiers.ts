@@ -2,8 +2,8 @@
 /** apps/toolhost/src/apercu-fichiers.ts — aperçu « Web » des fichiers du bac (routes_files.py `api_preview_sandbox`) : `/api/sandbox/pv/{token}/…`, identité de l'enveloppe, HTML et CSS réécrits, CORS `*`. */
 import { agentFor, estErreurAgent, racineTravail } from "@elpis/bac";
 import type { AgentBac } from "@elpis/bac";
-import { getPy, guessTypePy, HttpError, lowerPy, stripPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { getPy, guessTypePy, HttpError, lowerPy, stripPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { agentHttp, parAgent } from "@elpis/fichiers";
 import { cheminDecode } from "@elpis/http";
 import { stripWorkPrefix, usernameFor } from "@elpis/securite";

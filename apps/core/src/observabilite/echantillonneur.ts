@@ -2,7 +2,7 @@
 /** apps/core/src/observabilite/echantillonneur.ts — échantillon persisté du process toutes les 5 min (une ligne `proc_sample`, dix jauges), lecture des deux formats (shared_infra/observability/metrics/process_sampler.py). */
 import { existsSync, statSync } from "node:fs";
 
-import { arrondiPy, FlottantPy } from "@elpis/commun";
+import { arrondiPy, FlottantPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { jsonGetParamNum } from "@elpis/db";
 import type { Dialecte, Executeur, Valeur } from "@elpis/db";

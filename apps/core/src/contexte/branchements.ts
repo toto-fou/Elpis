@@ -2,7 +2,7 @@
 /** apps/core/src/contexte/branchements.ts — ports du contexte posés au démarrage : profil réseau du compte, mémoire AX des sites, compte et index des sessions du compresseur. */
 import { getUser, getUserSettings } from "@elpis/auth";
 import { chargerConfigBac, profilParId } from "@elpis/bac/shared";
-import { estDict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 import {
   detectSessionUrl,

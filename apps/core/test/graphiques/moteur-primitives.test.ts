@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/graphiques/moteur-primitives.test.ts — lecture tolérante, spécification et arithmétique du moteur de graphiques rejouées contre le Python (vecteurs). */
-import { ErreurPython, FlottantPy, versFlottantPy } from "@elpis/commun";
+import { ErreurPython, FlottantPy, versFlottantPy } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
-import { getCloseMatches } from "@elpis/commun";
+import { getCloseMatches } from "@elpis/common";
 import { divEntierePy } from "../../src/graphiques/moteur/compile/statistiques";
 import {
   ALIAS_OPTIONS,

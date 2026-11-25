@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/garde.ts — require_user_id, rôles, et gardes d'accès du socle (session, staff, admin, loopback, service, interne). */
 
-import { HttpError, bestEffort, intPy, stripPy, veritePy } from "@elpis/commun";
+import { HttpError, bestEffort, intPy, stripPy, veritePy } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Executeur } from "@elpis/db";

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/migration-mcp.ts — migration 0029_vault_mcp : secrets des serveurs MCP (perso dans `users.settings_json`, partagés dans `mcp_shared_servers`), Fernet (port du contexte, clé jamais créée) ou clair hérité, repris au coffre ; un chiffré illisible ou sans clé Fernet reste en place, signalé (`secret_error`) et réessayé à chaque démarrage de main s'il en reste ; sans clé du coffre, rien n'est validé et la migration est rejouée au démarrage suivant. */
 import { reglagesDepuis, reglagesEnJson } from "@elpis/auth";
-import { estDict, intPy, reprPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, intPy, reprPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { avecEffacementSur } from "@elpis/db";
 import type { Base, Executeur, Migration, NotesMigration, PortFernet, RapportInit } from "@elpis/db";
 import {

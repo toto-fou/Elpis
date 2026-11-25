@@ -2,8 +2,8 @@
 /** apps/core/src/images/sdcpp.ts — API native `/sdcpp/v1` de sd-server : soumission, sondage du job (file, avancée réelle), annulation. */
 import { randomInt } from "node:crypto";
 
-import { arrondiPy, FlottantPy, maxPy, minPy, rstripPy, strPy, veritePy, estDict, lire } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { arrondiPy, FlottantPy, maxPy, minPy, rstripPy, strPy, veritePy, estDict, lire } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { CancelledError } from "../llm/client-http";

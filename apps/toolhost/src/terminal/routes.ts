@@ -16,7 +16,7 @@ import {
   utf8Remplace,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { ouvrirFlux } from "@elpis/http";
 import { avecIdentite } from "@elpis/securite";

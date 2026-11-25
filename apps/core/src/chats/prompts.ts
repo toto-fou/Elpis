@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chats/prompts.ts — prompts enregistrés et partagés (shared_infra/chat/prompts_store.py). */
-import { versFlottantPy } from "@elpis/commun";
+import { versFlottantPy } from "@elpis/common";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
 import { maintenant, valeurSql } from "./stockage";

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/chat/modales/ModaleAgent.vue — fenêtre d'un sous-agent, large et centrée : nom, état, horloge, jetons consommés, Arrêter ; la consigne reçue, puis son bilan (statut, appels, reste à faire) et « Rendu à l'assistant » une fois fini, enfin sa chronologie dans la grammaire du fil. -->
 <script setup lang="ts">
-import { restaurerMarqueursTour } from "@elpis/commun/marqueurs-tour";
+import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import { computed, inject, nextTick, onUnmounted, reactive, ref, useTemplateRef, watch } from "vue";
 
 import { domaineModales } from "../../../features/chat/modales/domaine";

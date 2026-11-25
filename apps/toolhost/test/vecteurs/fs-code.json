@@ -14381,7 +14381,7 @@
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 6
         },
         {
@@ -14500,7 +14500,7 @@
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 6
         },
         {
@@ -14621,7 +14621,7 @@
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 6,
           "end_line": 6
         },
@@ -14758,7 +14758,7 @@
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 23
         },
         {
@@ -14910,7 +14910,7 @@
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 23
         },
         {
@@ -15063,7 +15063,7 @@
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 23,
           "end_line": 23
         },
@@ -15274,12 +15274,12 @@
       "outline": [
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 3
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 4
         },
         {
@@ -15341,12 +15341,12 @@
       "outline2": [
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 3
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 4
         },
         {
@@ -15408,13 +15408,13 @@
       "symboles": [
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 3,
           "end_line": 3
         },
         {
           "kind": "import",
-          "name": "@elpis/commun",
+          "name": "@elpis/common",
           "line": 4,
           "end_line": 4
         },

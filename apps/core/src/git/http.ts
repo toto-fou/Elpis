@@ -20,8 +20,8 @@ import {
   urlparse,
   urlsplit,
   urlunparse,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
 import { cibleNonAmbigue } from "@elpis/securite";
 import type { Resolveur } from "@elpis/securite";

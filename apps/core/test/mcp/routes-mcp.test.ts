@@ -29,7 +29,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

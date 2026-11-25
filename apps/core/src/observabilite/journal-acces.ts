@@ -4,7 +4,7 @@ import type { ServerResponse } from "node:http";
 
 import { ipDuClient } from "@elpis/auth";
 import type { Reseau, Session } from "@elpis/auth";
-import { estErreurPython, intPy, prefixePy, reprPy } from "@elpis/commun";
+import { estErreurPython, intPy, prefixePy, reprPy } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 

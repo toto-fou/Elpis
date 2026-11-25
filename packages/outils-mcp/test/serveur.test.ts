@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/test/serveur.test.ts — serveur des familles en mémoire : initialize, liste paginée, appel, middlewares, notifications, identité. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { py } from "@elpis/http";
 import { avecIdentite, creerIdentite, current } from "@elpis/securite";
 import { afterEach, describe, expect, it } from "vitest";

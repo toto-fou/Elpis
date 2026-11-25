@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tour/evenements.ts — pompe NDJSON du tour : file bornée du worker, drain coalescé avec ping, filtre après un Stop, suivi réel du chargement d'un modèle, arrêt de la session du moteur (chatbot_app/turn/events.py). */
-import { arrondiPy, egalPy, estDict, intPy, veritePy, versFlottantPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { arrondiPy, egalPy, estDict, intPy, veritePy, versFlottantPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { journal } from "../journal";

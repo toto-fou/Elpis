@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/usage-requete.ts — usage d'une requête coupée au moteur (échéance, délai dur, annulation) : seulement ce que le moteur a rapporté (usage, timings par jeton de llama.cpp, progression du préremplissage), jamais d'estimation. */
-import { estDict } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 /** Ce que le flux a reçu d'une requête coupée (`OptionsFlux.surFluxCoupe`) : usage, `timings` et `prompt_progress` du dernier morceau. */
 export interface FluxCoupe {

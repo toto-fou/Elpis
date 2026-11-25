@@ -10,8 +10,8 @@ import {
   pyJsonLoads,
   strPy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 
 import { getChat } from "../chats/stockage";

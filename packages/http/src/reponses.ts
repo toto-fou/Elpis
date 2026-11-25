@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/reponses.ts — corps JSON des réponses comme `JSONResponse` de Starlette : NaN, ±inf ou demi-paire ⇒ panne 500. */
-import { clesOrdonnees, estDict, FlottantPy, noterOrdreDesCles, objetNu, pyJsonDumps } from "@elpis/commun";
+import { clesOrdonnees, estDict, FlottantPy, noterOrdreDesCles, objetNu, pyJsonDumps } from "@elpis/common";
 import type { FastifyReply } from "fastify";
 
 const DEMI_PAIRE = /\\ud[89a-f][0-9a-f]{2}/g;

@@ -15,7 +15,7 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   versFlottantPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
 import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
 import type { Base } from "@elpis/db";

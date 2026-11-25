@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { brancherJournal, journalStderr } from "@elpis/commun";
+import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { origineExacte } from "../src/ax";

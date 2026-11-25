@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/reprise.ts — reprises automatiques d'une génération coupée (raisonnement, rédaction) : demande en attente, restitution, décision. */
 import { config } from "@elpis/config";
-import { intPy, longueurPy, rstripPy, stripPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { intPy, longueurPy, rstripPy, stripPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { currentTarget } from "../llm/cible";
 import { continueFinalSupport } from "../llm/parametres";

@@ -17,8 +17,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createUser, ligneUtilisateur, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { HttpError, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
 import type { Base } from "@elpis/db";

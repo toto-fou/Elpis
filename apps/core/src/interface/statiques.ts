@@ -8,7 +8,7 @@ import { extname, join, relative, sep } from "node:path";
 import { send } from "@fastify/send";
 import type { FileSendResult } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { COMPRESSIBLE, VariantesEnMemoire, encodageAccepte } from "./compression";

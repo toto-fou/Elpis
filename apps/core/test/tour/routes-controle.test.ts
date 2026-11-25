@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { dependancesParDefaut } from "@elpis/auth";
-import { CancelledError, pyJsonLoads } from "@elpis/commun";
+import { CancelledError, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

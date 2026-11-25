@@ -5,7 +5,7 @@ import { getCACertificates } from "node:tls";
 
 import pg from "pg";
 
-import { bestEffort } from "@elpis/commun";
+import { bestEffort } from "@elpis/common";
 
 import { adapterParametres, BaseCommune, objetLigne } from "./base";
 import type { Mode, Parametres, Resultat, Session, StatsPool } from "./base";

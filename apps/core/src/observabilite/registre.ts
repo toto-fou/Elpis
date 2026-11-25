@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/registre.ts — registre des widgets du tableau de bord : mise en page, calcul borné en parallèle, index des événements (MetricsRegistry). */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { getLlmHealthSync } from "../llm/sante";

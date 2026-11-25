@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/evenements/systeme.ts — bus système en mémoire (`SystemEvents`) : diffusion, logs staff, notifications par compte. */
-import { intPy, pyJsonDumps, strPy, veritePy } from "@elpis/commun";
+import { intPy, pyJsonDumps, strPy, veritePy } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import { ABANDON, DELAI, FileAttente } from "./file";

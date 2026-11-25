@@ -11,7 +11,7 @@ import {
   maxPy,
   strPy,
   stripPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { num, toDate } from "../normalise";
 import {

@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { runChart } from "../../src/graphiques/moteur/index";

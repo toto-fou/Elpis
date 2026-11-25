@@ -23,8 +23,8 @@ import {
   lowerPy,
   poserCle as poser,
   prefixePy,
-} from "@elpis/commun";
-import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
 import {
   comparerChemins,

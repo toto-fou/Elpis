@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import {
   ErreurPython,
   estBlancPy,
@@ -18,7 +18,7 @@ import {
   stripPy,
   strPy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel, GitResult, SourceGit } from "@elpis/fichiers";

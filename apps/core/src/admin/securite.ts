@@ -2,8 +2,8 @@
 /** apps/core/src/admin/securite.ts — mode HTTPS, écoute et redémarrage vus de la console (admin/security.py). */
 import { connect } from "node:net";
 
-import { estDict, ErreurPython, getPy, intPy, nomTypePy, poserCle, stripPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, ErreurPython, getPy, intPy, nomTypePy, poserCle, stripPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 
 import { hotePourConfig } from "../ecoute";

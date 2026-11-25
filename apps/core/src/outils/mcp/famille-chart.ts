@@ -9,8 +9,8 @@ import {
   pyJsonDumps,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { py } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
 import {

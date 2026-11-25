@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/jobs.ts — tâches de fond vues par l'utilisateur : liste (`/jobs`, `/jobs all`), arrêt, « Ne pas me réveiller » d'une conversation, signal de saisie en cours. */
-import { estDict, HttpError } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { corpsJsonValeurs, entrees, py } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 

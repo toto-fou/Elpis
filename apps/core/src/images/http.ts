@@ -17,7 +17,7 @@ import {
   estDict,
   lire,
   prefixePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
 import {

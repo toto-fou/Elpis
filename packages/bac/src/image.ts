@@ -2,7 +2,7 @@
 /** packages/bac/src/image.ts — image des conteneurs : image livrée, image tierce de config.json, archive hors ligne (`_user_sandbox.py`, `_image_loader.py`). */
 import { statSync } from "node:fs";
 
-import { ouPy, stripPy, strPy } from "@elpis/commun";
+import { ouPy, stripPy, strPy } from "@elpis/common";
 import { pyJoin, pyPath, racineDepot } from "@elpis/config";
 
 /** Image livrée avec cette version d'Elpis (`deploy/docker/sandbox`). */

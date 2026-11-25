@@ -2,8 +2,8 @@
 /** apps/toolhost/test/git-vecteurs.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/toolhost_git.py) : gardes d'arguments, porcelaine du push, chemins d'un dépôt, et routes Git rejouées sur le même faux agent et le même faux relais (réponse et appels identiques). */
 import { readFileSync } from "node:fs";
 
-import { HttpError } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { AgentError, GitResult, RelayRefused } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";

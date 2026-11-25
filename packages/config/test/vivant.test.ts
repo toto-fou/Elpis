@@ -17,7 +17,7 @@ import {
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { poserCle, pyJsonDumps } from "@elpis/commun";
+import { poserCle, pyJsonDumps } from "@elpis/common";
 
 import {
   config,

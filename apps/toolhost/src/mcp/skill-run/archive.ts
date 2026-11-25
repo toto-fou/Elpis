@@ -14,7 +14,7 @@ import {
   stMtimePy,
   TAR_BLOCK_SIZE,
   tarPadding,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { pyJoin, rglob } from "@elpis/skills";
 
 const BLOC = TAR_BLOCK_SIZE;

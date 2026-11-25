@@ -19,8 +19,8 @@ import {
   stripPy,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur } from "@elpis/mcp";
 import { avecIdentite, creerIdentite, fromMeta, restaurerArgsOutil } from "@elpis/securite";

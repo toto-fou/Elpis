@@ -5,8 +5,8 @@ import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { arrondiPy, estErreurPython, FlottantPy, intPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { arrondiPy, estErreurPython, FlottantPy, intPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 

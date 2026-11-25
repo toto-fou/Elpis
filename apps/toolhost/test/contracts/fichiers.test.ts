@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 import { oublierOccupations } from "@elpis/bac";
 import { creerFauxDocker } from "@elpis/bac/test";
 import type { FauxDocker } from "@elpis/bac/test";
-import { ecrireZip } from "@elpis/commun";
+import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { AgentClient } from "@elpis/fichiers";
 import { interpreteurPython } from "@elpis/mcp";

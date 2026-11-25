@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@elpis/commun": "*",
+    "@elpis/common": "*",
     "@elpis/verrous": "*"
   }
 }

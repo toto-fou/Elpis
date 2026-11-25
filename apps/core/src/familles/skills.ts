@@ -18,8 +18,8 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict, ErreurPydantic } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict, ErreurPydantic } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 

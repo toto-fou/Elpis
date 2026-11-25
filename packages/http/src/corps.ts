@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/corps.ts — corps gardé en octets, décodé comme `json.loads` de Python et lu comme FastAPI 0.136. */
-import { ErreurJsonPy, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "@elpis/commun";
+import { ErreurJsonPy, pyJsonLoads, pyJsonLoadsOctets, texteJsonPy } from "@elpis/common";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import { HttpError } from "./erreurs";
 import { erreurValidation } from "./pydantic";
 
-export { decoderJsonPy, ErreurJsonPy, ErreurLecturePy, pyJsonLoadsOctets, texteJsonPy } from "@elpis/commun";
+export { decoderJsonPy, ErreurJsonPy, ErreurLecturePy, pyJsonLoadsOctets, texteJsonPy } from "@elpis/common";
 
 declare module "fastify" {
   interface FastifyRequest {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, reprFlottant, strPy, veritePy } from "@elpis/commun";
+import { FlottantPy, pyJsonDumps, reprFlottant, strPy, veritePy } from "@elpis/common";
 
 import {
   auditEvent,

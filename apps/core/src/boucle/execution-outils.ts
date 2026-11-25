@@ -11,9 +11,9 @@ import {
   pyJsonLoads,
   strPy,
   utf8Remplace,
-} from "@elpis/commun";
+} from "@elpis/common";
 import type { SousAgent } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";
 import { journal } from "../journal";

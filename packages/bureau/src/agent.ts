@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/bureau/src/agent.ts — agent bureau des postes du LAN : cibles permises au compte, résolution par nom (jamais d'URL venue du client), transport HTTP et erreurs harmonisées (desktop_tools, desktop/access). */
-import { estDict, getPy, pyJsonLoads, rstripPy, stripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, getPy, pyJsonLoads, rstripPy, stripPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, getDesktopTargets, reloadDesktopConfigFromDisk } from "@elpis/config";
 import type { CibleDesktop } from "@elpis/config";
 import { Agent, request } from "undici";

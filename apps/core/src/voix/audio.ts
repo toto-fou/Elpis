@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voix/audio.ts — en-tête WAV d'un énoncé de dictée lu sans décoder l'audio, et contexte d'encodeur de whisper. */
-import { fixePy, maxPy } from "@elpis/commun";
+import { fixePy, maxPy } from "@elpis/common";
 
 export const TAUX_ATTENDU = 16000;
 export const CANAUX_ATTENDUS = 1;

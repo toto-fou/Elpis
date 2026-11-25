@@ -5,8 +5,8 @@ import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/bac";
 import type { ProfilReseau } from "@elpis/bac";
-import { adresseIpOuNul, reseauPy } from "@elpis/commun";
-import type { AdresseIp, Reseau } from "@elpis/commun";
+import { adresseIpOuNul, reseauPy } from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 import type { HoteMachine } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

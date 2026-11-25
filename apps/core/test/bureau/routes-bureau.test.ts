@@ -7,8 +7,8 @@ import path from "node:path";
 
 import { creerJeton, dependancesParDefaut, getUser } from "@elpis/auth";
 import { runtimeRequirements } from "@elpis/bureau";
-import { ArchiveZip, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ArchiveZip, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

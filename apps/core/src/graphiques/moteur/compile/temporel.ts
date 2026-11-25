@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/compile/temporel.ts — cascade et diagramme de Gantt (port de _chart/compile_echarts.py). */
-import { arrondiPy, ErreurCle, strPy } from "@elpis/commun";
+import { arrondiPy, ErreurCle, strPy } from "@elpis/common";
 
 import { fold, num, toDate } from "../normalise";
 import { el, flottant, lg } from "../py";

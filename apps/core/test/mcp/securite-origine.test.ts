@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { stripPy } from "@elpis/commun";
+import { stripPy } from "@elpis/common";
 
 import { familleNette } from "../../src/familles/pont-mcp";
 import { originAllowed } from "@elpis/mcp";

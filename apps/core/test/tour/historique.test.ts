@@ -2,8 +2,8 @@
 /** apps/core/test/tour/historique.test.ts — fonctions pures du tour contre les vecteurs Python : payload client, greffe, expansion vers le modèle, messages persistés (complet, partiel, « Continuer »), admission, drain coalescé, champs « image ». */
 import { readFileSync } from "node:fs";
 
-import { pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PRUNE_CLEARED_MARKER, userSuffixSig } from "../../src/contexte/elagage";

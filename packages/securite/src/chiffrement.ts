@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 
-import { ErreurPython, stripPy } from "@elpis/commun";
+import { ErreurPython, stripPy } from "@elpis/common";
 import { avecVerrouSync } from "@elpis/verrous";
 
 import { ErreurBase64, urlsafeB64Decode, urlsafeB64Encode } from "./base64";

@@ -9,7 +9,7 @@ import {
   longueurPy,
   prefixePy,
   pyJsonDumps,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { ephemeral, mergeUserSuffix } from "../contexte/elagage";
 import { assembleOperationalContext } from "../contexte/assemblage";
@@ -23,7 +23,7 @@ import { verifyLlmAvailability } from "../llm/sante";
 import { journal } from "../journal";
 import { neutraliserMarqueursTour } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { collectMcpTools } from "../outils/catalogue";
 import type { OutilIntegre } from "../outils/catalogue";

@@ -14,7 +14,7 @@ import {
   stripPy,
   texteNet,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/securite";
 import type { Identity } from "@elpis/securite";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/evenements/revocation.ts — `apply_session_revocation` : les flux déjà ouverts d'un compte révoqué se ferment. */
-import { intPy, reprPy } from "@elpis/commun";
+import { intPy, reprPy } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import type { Message, SystemEvents } from "./systeme";

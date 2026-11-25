@@ -3,8 +3,8 @@
 import { rmSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { egalPy, ErreurZip, getPy, HttpError, intPy, longueurPy, ouPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { egalPy, ErreurZip, getPy, HttpError, intPy, longueurPy, ouPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { send } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";

@@ -11,7 +11,7 @@ import {
   PREFIXE_NPM,
   racineTravail,
 } from "@elpis/bac";
-import { ErreurPython, HttpError, intPy, isErrno, stripPy, warnThrottled } from "@elpis/commun";
+import { ErreurPython, HttpError, intPy, isErrno, stripPy, warnThrottled } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { usernameFor } from "@elpis/securite";
 import { writeSync } from "node:fs";

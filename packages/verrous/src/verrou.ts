@@ -18,7 +18,7 @@ import {
   stripPy,
   strPy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { demarrerBattement } from "./battement";
 import {

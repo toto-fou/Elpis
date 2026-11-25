@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/etat-compte.ts — état d'un compte : suspendu dès que `suspended_at` est non nul et différent de 0 (valeur illisible comprise). */
-import { bestEffort, journalDe } from "@elpis/commun";
+import { bestEffort, journalDe } from "@elpis/common";
 
 const ZERO_TEXTE = /^0(\.0+)?$/u;
 

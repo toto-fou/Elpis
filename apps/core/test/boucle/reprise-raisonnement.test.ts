@@ -5,7 +5,7 @@ import "../moteur-environnement";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Reglages } from "@elpis/config";
-import { longueurPy } from "@elpis/commun";
+import { longueurPy } from "@elpis/common";
 
 import * as R from "../../src/boucle/reprise-raisonnement";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";

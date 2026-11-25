@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/test/silent-failures.test.ts — failures that used to vanish are traced and keep their documented fallback. */
-import { brancherJournal, journalStderr } from "@elpis/commun";
+import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brancherSurchargesErreurs, err, Heartbeat, unicodeTwinWarning } from "../src/boite";
@@ -25,7 +25,7 @@ describe("environment limits", () => {
   it("an unreadable value falls back to the default and is logged", async () => {
     vi.stubEnv("MCP_TOOL_RATE_LIMIT_RPS", "not-a-number");
     vi.resetModules();
-    const commun = await import("@elpis/commun");
+    const commun = await import("@elpis/common");
     commun.brancherJournal((d) => ({
       ...commun.journalStderr(d),
       warn: (...a: unknown[]) => warnings.push(a.join(" ")),

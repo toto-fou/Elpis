@@ -8,7 +8,7 @@ import { verrouAx } from "@elpis/navigateur";
 
 import type { Journal } from "./journal";
 import type { ClientRappel, LigneAxRemise } from "./rappel";
-import { estErreurAnnulation } from "@elpis/commun";
+import { estErreurAnnulation } from "@elpis/common";
 
 /** Lignes remises en un appel, au plus (`IMPORT_AX_MAX` du contrat). */
 const LOT_MAX = 500;

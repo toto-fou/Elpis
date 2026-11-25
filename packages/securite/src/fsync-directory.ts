@@ -2,7 +2,7 @@
 /** packages/securite/src/fsync-directory.ts — durable directory entry after a file creation or rename. */
 import { closeSync, fsyncSync, openSync } from "node:fs";
 
-import { bestEffort } from "@elpis/commun";
+import { bestEffort } from "@elpis/common";
 
 import { errnoIn } from "./trace";
 

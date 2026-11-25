@@ -12,7 +12,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/memoire.ts — `pw_memory` : requêtes compactes sur la mémoire AX de la base de l'hôte (sites du compte, chemin connu, recherche, éléments d'une page). */
-import { reprPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { reprPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { messageErreur } from "@elpis/mcp";
 import {

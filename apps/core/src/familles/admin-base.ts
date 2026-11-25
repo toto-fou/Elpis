@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { ErreurPython, HttpError, intPy, stripPy, strPy, veritePy } from "@elpis/commun";
+import { ErreurPython, HttpError, intPy, stripPy, strPy, veritePy } from "@elpis/common";
 import { config, DB_BACKENDS_RETIRED, dbPassword, readConfigJson } from "@elpis/config";
 import { infoBase } from "@elpis/db";
 import type { Base } from "@elpis/db";

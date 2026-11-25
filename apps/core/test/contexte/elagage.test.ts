@@ -2,7 +2,7 @@
 /** apps/core/test/contexte/elagage.test.ts — élagage, hygiène et budget dur rejoués sur les vecteurs Python (historiques générés). */
 import { surchargerConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import * as P from "../../src/contexte/elagage";
 import type * as Jetons from "../../src/contexte/tokens";

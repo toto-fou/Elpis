@@ -8,7 +8,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { compresseurDuProcess } from "../../src/contexte/branchements";
 import { ConversationCompressor, indexPrunedToolOutputs } from "../../src/contexte/compresseur";

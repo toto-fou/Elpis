@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/usage-compte.ts — métriques d'usage du compte courant, jamais d'un autre : chats, tokens, messages, routines (shared_infra/observability/routes_usage.py). */
-import { arrondiEntierPy, estErreurPython, FlottantPy, floatPy, intPy, veritePy } from "@elpis/commun";
+import { arrondiEntierPy, estErreurPython, FlottantPy, floatPy, intPy, veritePy } from "@elpis/common";
 import { getUsernameById } from "@elpis/auth";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";

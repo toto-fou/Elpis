@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ErreurPython, FlottantPy, HttpError } from "@elpis/commun";
+import { ErreurPython, FlottantPy, HttpError } from "@elpis/common";
 import { lireConfigDisque, surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

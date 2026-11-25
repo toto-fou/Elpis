@@ -16,8 +16,8 @@ import {
   strPy,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
-import type { Dict, Journal } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
 import { py } from "@elpis/http";
 import { err, getUsername, outilDuGolden, readMetaField } from "@elpis/outils-mcp";

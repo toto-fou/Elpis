@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/evenements/cron.ts — `_cron_matches` : expression à 5 champs comparée à l'heure locale (lundi = 1 … dimanche = 7). */
-import { estBlancPy, intPy } from "@elpis/commun";
+import { estBlancPy, intPy } from "@elpis/common";
 
 /** `str.split()` sans séparateur : découpe sur les blancs de Python, sans morceau vide. */
 function decouperPy(texte: string): string[] {

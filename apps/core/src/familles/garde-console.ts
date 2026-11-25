@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/familles/garde-console.ts — garde des GET de la console qui écrivent une trace : ni inter-site, ni sans l'en-tête de la console. */
 import { estInterSite } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 
 /** En-tête que la console pose sur ses lectures tracées. */

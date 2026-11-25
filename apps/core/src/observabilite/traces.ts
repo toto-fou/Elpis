@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observabilite/traces.ts — erreurs volontairement avalées, comptées et journalisées sans changer le flot (shared_infra/observability/tracing.py). */
-import { comparePointsDeCode, estErreurAnnulation, estErreurPython, prefixePy, strPy } from "@elpis/commun";
+import { comparePointsDeCode, estErreurAnnulation, estErreurPython, prefixePy, strPy } from "@elpis/common";
 
 import { journal } from "../journal";
 

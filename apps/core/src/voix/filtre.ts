@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voix/filtre.ts — transcriptions inventées par whisper sur du silence : génériques de vidéo, formules courtes douteuses, descriptions sonores, boucles. */
-import { casefoldPy, compilerRe, estAlnumPy, longueurPy, sansAccentsPy, stripPy } from "@elpis/commun";
+import { casefoldPy, compilerRe, estAlnumPy, longueurPy, sansAccentsPy, stripPy } from "@elpis/common";
 
 const HALLUCINATIONS: ReadonlySet<string> = new Set(
   [

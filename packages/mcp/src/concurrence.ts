@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/concurrence.ts — verrou et sémaphore asynchrones (attente bornée, annulable, FIFO) et bornes de délai par signal. */
-import { delaiMinuterie, dormirMs, journalDe, raisonAnnulation } from "@elpis/commun";
+import { delaiMinuterie, dormirMs, journalDe, raisonAnnulation } from "@elpis/common";
 
 export { delaiMinuterie, dormirMs as dormir, raisonAnnulation };
 

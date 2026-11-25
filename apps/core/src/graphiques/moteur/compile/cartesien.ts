@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
-import { arrondiPy, fixePy, longueurPy } from "@elpis/commun";
+import { arrondiPy, fixePy, longueurPy } from "@elpis/common";
 
 import { monthKey, toDate } from "../normalise";
 import { el, fl, sommeTermes } from "../py";

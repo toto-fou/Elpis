@@ -2,7 +2,7 @@
 /** apps/core/src/identite/fournisseurs.ts — fournisseurs d'identité : liste et actifs (invariants de lecture), secret au coffre, champs figés, empreinte du dernier test réussi. */
 import { createHash, createHmac } from "node:crypto";
 
-import { estDict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { cleCoffre } from "@elpis/securite";

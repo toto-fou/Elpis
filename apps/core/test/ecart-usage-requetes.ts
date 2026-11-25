@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/ecart-usage-requetes.ts — écart voulu au Python : usage_events compte aussi les requêtes dont le moteur rapporte le cache (cache_reported_calls) et celles servies en partie par lui (cache_hit_calls). */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 const estObjet = (v: unknown): v is Dict => v !== null && typeof v === "object" && !Array.isArray(v);
 

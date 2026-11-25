@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identite/oidc/metadonnees.ts — document de découverte d'un fournisseur OIDC vérifié point par point : émetteur exact, points d'accès en https sur l'origine de l'émetteur, seules les clés utiles gardées. */
-import { rstripPy } from "@elpis/commun";
+import { rstripPy } from "@elpis/common";
 import type { ServerMetadata } from "openid-client";
 
 /** Points visités par le serveur, exigés sur la même origine que l'émetteur (le point d'autorisation, visité par le navigateur, doit seulement être en https). */

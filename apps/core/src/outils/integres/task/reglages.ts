@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/reglages.ts — réglages des sous-agents (section `agents` de config.json) : lecture seule et réflexion par type, session web du compte permise, budget de réflexion, sous-agents simultanés et plafonds par tour, sous-agents en fond (nombre, délai), lecture vivante et règles de priorité. */
-import { estDict, getPy, HttpError, intPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, getPy, HttpError, intPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
 import { TYPE_AGENT_PERSONNALISE, TYPES_AGENTS_LIVRES, TYPES_AGENTS_REGLABLES } from "@elpis/securite";
 

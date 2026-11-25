@@ -2389,12 +2389,12 @@
       "count": 8
     }
   },
-  "packages/commun/src/json-lecture.ts": {
+  "packages/common/src/json-lecture.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "packages/commun/src/python.ts": {
+  "packages/common/src/python.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }

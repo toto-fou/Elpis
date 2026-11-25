@@ -10,7 +10,7 @@ import {
   pyJsonLoads,
   veritePy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import type { Base } from "@elpis/db";
 import WebSocket from "ws";
 import type { RawData } from "ws";

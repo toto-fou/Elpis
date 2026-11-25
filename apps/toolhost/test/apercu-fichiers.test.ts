@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/apercu-fichiers.test.ts — aperçu des fichiers du bac (pv) sur un agent en mémoire : ETag, 304, plages, réécriture, résolveur, origine opaque, fichier changé, agent indisponible. */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

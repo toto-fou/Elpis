@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/identite/reglages.test.ts — réglages `auth` : lecteur tolérant (section absente ou corrompue, fournisseur invalide écarté) et validateur strict (une valeur fausse par champ sensible). */
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import {

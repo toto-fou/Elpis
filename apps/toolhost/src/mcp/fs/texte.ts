@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/texte.ts — aides pures de fs_tools.py : texte ou binaire, encodage du BOM, conventions (fins de ligne, BOM, perte), troncature, numéros de ligne, diff unifié et statistiques +X/-Y. */
-import { comparePointsDeCode, longueurPy, prefixePy, splitlinesPy, unifiedDiff } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { comparePointsDeCode, longueurPy, prefixePy, splitlinesPy, unifiedDiff } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { compterDiff } from "../changements";
 import { decoderPy, ErreurCodec } from "./codecs";

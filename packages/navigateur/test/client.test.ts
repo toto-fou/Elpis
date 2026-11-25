@@ -6,8 +6,8 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import {

@@ -11,7 +11,7 @@ import {
   dependancesParDefaut,
   ligneUtilisateur,
 } from "@elpis/auth";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { schemaReponseComptesConsole, schemaReponseDernierEssai } from "@elpis/contracts";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/securite";
 import type { FastifyInstance } from "fastify";

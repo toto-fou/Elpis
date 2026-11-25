@@ -9,8 +9,8 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
 import { IDENTITY_HEADER, verify } from "@elpis/securite";

@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@elpis/bac": "*",
-    "@elpis/commun": "*",
+    "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/db": "*",
     "@elpis/mcp": "*",

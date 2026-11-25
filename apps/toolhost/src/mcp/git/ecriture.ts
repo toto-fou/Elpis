@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
-import type { Dict, MotifPy } from "@elpis/commun";
-import { compilerPy, ErreurRe, intPy, lowerPy, stripPy, warnThrottled } from "@elpis/commun";
+import type { Dict, MotifPy } from "@elpis/common";
+import { compilerPy, ErreurRe, intPy, lowerPy, stripPy, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { ok } from "@elpis/outils-mcp";

@@ -2,7 +2,7 @@
 /** packages/outils-mcp/test/vecteurs.ts — lecture des vecteurs Python : `{"$f": repr}` → FlottantPy, `{"$i": texte}` → bigint. */
 import { readFileSync } from "node:fs";
 
-import { FlottantPy } from "@elpis/commun";
+import { FlottantPy } from "@elpis/common";
 
 export function detaguer(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(detaguer);

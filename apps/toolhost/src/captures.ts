@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/captures.ts — captures servies par l'hôte (shared_infra/routes/tools.py) : JPEG et PNG du service navigateur du bac du compte, à son seul propriétaire. */
-import { HttpError, lowerPy } from "@elpis/commun";
+import { HttpError, lowerPy } from "@elpis/common";
 import { entrees, py } from "@elpis/http";
 import { getPwSessionOwner, requeteService } from "@elpis/navigateur";
 import type { FastifyReply, FastifyRequest } from "fastify";

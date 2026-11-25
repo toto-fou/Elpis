@@ -15,8 +15,8 @@ import { dirname, join } from "node:path";
 
 import { createUser, dependancesParDefaut, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { estDict, pyJsonDumps, pyJsonLoads, reprFlottant } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, pyJsonDumps, pyJsonLoads, reprFlottant } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

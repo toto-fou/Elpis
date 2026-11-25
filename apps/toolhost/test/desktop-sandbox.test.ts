@@ -7,7 +7,7 @@ import path from "node:path";
 import { definirFabriqueAgent, resetUserSandboxCache } from "@elpis/bac";
 import type { AgentBac, BacPourAgent } from "@elpis/bac";
 import { outilDesktopExpose } from "@elpis/bureau";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voix/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
-import { compilerRe, echapperPy, estAlnumPy, longueurPy, prefixePy, rfindPy, stripPy } from "@elpis/commun";
+import { compilerRe, echapperPy, estAlnumPy, longueurPy, prefixePy, rfindPy, stripPy } from "@elpis/common";
 
 export const ANNONCE_CODE = "Bloc de code.";
 export const ANNONCE_TABLEAU = "Tableau.";

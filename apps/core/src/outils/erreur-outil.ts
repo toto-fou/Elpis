@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/erreur-outil.ts — erreur d'outil (`_toolkit.err`) avec le catalogue de libellés `errors.<code>` de context_config. */
-import { estDict } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { CTX } from "../contexte/config-contexte";
 

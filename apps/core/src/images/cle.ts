@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/cle.ts — clé du moteur d'images dans le coffre : secret d'instance `image-engine` (`kind token`) dont la portée est l'origine exacte du moteur ; rendue seulement tant que l'adresse configurée garde cette origine. */
-import { strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { NOM_CLE_IMAGES, POLITIQUE_CLE_MOTEUR } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 

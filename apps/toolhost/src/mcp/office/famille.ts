@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { py } from "@elpis/http";
 import { err, getChatId, getUsername, outilDuGolden } from "@elpis/outils-mcp";

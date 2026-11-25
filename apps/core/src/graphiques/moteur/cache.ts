@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { encoderUtf8Py, ErreurPython, intPy, modePartage, pyJsonDumps } from "@elpis/commun";
+import { encoderUtf8Py, ErreurPython, intPy, modePartage, pyJsonDumps } from "@elpis/common";
 import { pyPath } from "@elpis/config";
 
 import { baseGraphiques, idGraphiqueSur, lireCacheGraphique, nomSur } from "../incrustation";

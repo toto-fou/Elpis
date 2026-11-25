@@ -13,7 +13,7 @@
     "./verrou": "./src/verrou.ts"
   },
   "dependencies": {
-    "@elpis/commun": "*",
+    "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/http": "*",
     "@elpis/mcp": "*",

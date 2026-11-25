@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { comparePointsDeCode } from "@elpis/commun";
+import { comparePointsDeCode } from "@elpis/common";
 
 import { LLAMA_TOOL_SERIAL_PREFIXES } from "../../src/llm/constantes";
 import {

@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { HttpError, quotePy, veritePy } from "@elpis/commun";
+import { HttpError, quotePy, veritePy } from "@elpis/common";
 import { config, configView, httpsEnabled, httpsPorts } from "@elpis/config";
 import { urlsafeB64Decode } from "@elpis/securite";
 import type { FastifyReply, FastifyRequest } from "fastify";

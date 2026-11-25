@@ -12,7 +12,7 @@ import {
   sansAccentsPy,
   stripPy,
   warnThrottled,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";
 

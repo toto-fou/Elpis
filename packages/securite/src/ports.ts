@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/securite/src/ports.ts — ce que le paquet attend de son hôte : journal, et comptes sur le core. */
-export { brancherJournal, journalDe } from "@elpis/commun";
-export type { FabriqueJournal, Journal } from "@elpis/commun";
+export { brancherJournal, journalDe } from "@elpis/common";
+export type { FabriqueJournal, Journal } from "@elpis/common";
 
 /** Comptes en base, lus après l'identité et le registre ; profil : `resolve_network_profile_id` des réglages. */
 export interface ComptesEnBase {

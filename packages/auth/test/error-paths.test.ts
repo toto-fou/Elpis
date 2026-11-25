@@ -2,7 +2,7 @@
 /** packages/auth/test/error-paths.test.ts — failures that used to be swallowed are now logged or rethrown. */
 import { createHmac } from "node:crypto";
 
-import { brancherJournal } from "@elpis/commun";
+import { brancherJournal } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lireSession } from "../src/cookie";

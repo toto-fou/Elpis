@@ -2,7 +2,7 @@
 /** apps/core/test/images/moteurs.test.ts — moteurs d'images contre de faux serveurs locaux : Stop, délais, TLS de la PKI interne, plafonds, pannes. */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { chargerJsonPy, pyJsonLoads } from "@elpis/commun";
+import { chargerJsonPy, pyJsonLoads } from "@elpis/common";
 
 import { ImageError, imageRequest } from "../../src/images/base";
 import { avecClient, fetch } from "../../src/images/http";

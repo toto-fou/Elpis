@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/ecart-avatar-assistant.ts — écart voulu au Python : l'avatar de l'assistant est le logo de l'application ; `assistant_icon` et `assistant_avatar` ni écrits ni relus, `POST /api/settings/assistant-avatar` refusée (403) sans rien déposer. */
-import { estDict, pyJsonDumps, pyJsonLoads } from "@elpis/commun";
+import { estDict, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 
 export const ROUTE_AVATAR_ASSISTANT = "/api/settings/assistant-avatar";
 export const REFUS_AVATAR_ASSISTANT =

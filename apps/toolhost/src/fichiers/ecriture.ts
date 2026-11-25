@@ -24,8 +24,8 @@ import {
   poserCle,
   pyJsonLoadsOctets,
   veritePy,
-} from "@elpis/commun";
-import type { Dict, ErreurPydantic } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict, ErreurPydantic } from "@elpis/common";
 import { config } from "@elpis/config";
 import {
   agentHttp,

@@ -3,7 +3,7 @@
 import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
 
 import { NOMS_HOTE } from "@elpis/bac";
-import { isErrno, warnThrottled } from "@elpis/commun";
+import { isErrno, warnThrottled } from "@elpis/common";
 import { config, pyJoin, racineDepot, safeSandboxName } from "@elpis/config";
 import { O_PATH } from "@elpis/securite";
 import { Agent, request } from "undici";

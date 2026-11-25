@@ -2,8 +2,8 @@
 /** packages/outils-mcp/src/jetons.ts — vérification Bearer du service d'outils : jeton de service (`trusted_meta`), jetons clients, jetons d'outils `ept_` (base puis introspection), délégation `dlg_`. */
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { intPy, journalDe, strPy, stripPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { intPy, journalDe, strPy, stripPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { DELEGATION_TOKEN_PREFIX, verifyDelegation } from "@elpis/mcp";
 

@@ -2,7 +2,7 @@
 /** packages/outils-mcp/src/contexte.ts — contexte d'un appel d'outil (`fastmcp.Context`) et jeton d'accès de la requête en cours (`get_access_token`). */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 /** Niveaux MCP de `logging/setLevel`, du moins au plus grave. */
 export const NIVEAUX_JOURNAL = [

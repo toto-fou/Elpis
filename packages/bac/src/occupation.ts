@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { lstat, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { warnThrottled } from "@elpis/commun";
+import { warnThrottled } from "@elpis/common";
 
 import { warnUnlessAbsent } from "./absence";
 import { which } from "./outils-hote";

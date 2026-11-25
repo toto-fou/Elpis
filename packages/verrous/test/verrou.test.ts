@@ -22,7 +22,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isErrno, pyJsonDumps, strPy } from "@elpis/commun";
+import { isErrno, pyJsonDumps, strPy } from "@elpis/common";
 
 import {
   avecVerrou,

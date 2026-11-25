@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, installerAuth, signerSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

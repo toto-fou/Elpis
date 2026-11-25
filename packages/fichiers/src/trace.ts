@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/fichiers/src/trace.ts — throttled warning that keeps the error text out of the log (urls and file content may travel in it). */
-import { isErrno, warnThrottled } from "@elpis/commun";
+import { isErrno, warnThrottled } from "@elpis/common";
 
 /** Warns with the error class only: the message of a git, url or file failure may carry a secret. */
 export function warnNameOnly(label: string, e: unknown): void {

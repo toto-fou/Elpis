@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/outils-mcp/src/portee.ts — portée d'une requête : familles cachées selon le client (jeton d'outils, délégation) et l'URL `/mcp/<famille>`. */
-import { stripPy, strPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { stripPy, strPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { FAMILY_NAMES } from "@elpis/mcp";
 
 /** `hidden_families_for_current_client` : la portée par l'URL ne fait que restreindre, jamais élargir. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/securite/src/outils.ts — UTF-8 strict, ASCII, lecture d'un dict et tri des erreurs Python. */
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 
 const DECODEUR_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -18,4 +18,4 @@ export function estAscii(s: string): boolean {
   return true;
 }
 
-export { encoderUtf8Py, estDict, estErreurPython, getPy, ouPy } from "@elpis/commun";
+export { encoderUtf8Py, estDict, estErreurPython, getPy, ouPy } from "@elpis/common";

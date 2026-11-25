@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observabilite/registre-cache.test.ts — résultats des widgets gardés selon la période, calcul partagé, erreurs jamais gardées, purge, mise en page seule. */
 import type { DependancesAuth } from "@elpis/auth";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";

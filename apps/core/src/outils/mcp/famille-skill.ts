@@ -4,7 +4,7 @@ import { getUsername, outilDuGolden, readMetaField, tokenIdentity } from "@elpis
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/outils-mcp";
 import goldenSkill from "./skill.golden.json" with { type: "json" };
 import { py } from "@elpis/http";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { skillAddFile, skillGet, skillReadFile, skillSave } from "../../skills/outils";
 import type { AppelSkill, ArgsSkillSave } from "../../skills/outils";

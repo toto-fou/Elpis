@@ -14,7 +14,7 @@ import {
   rstripPy,
   splitlinesPy,
   splitPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { FlottantPy } from "../src/skills/frontmatter";
 import { lireVecteurs, rejouer } from "./vecteurs-moteur";

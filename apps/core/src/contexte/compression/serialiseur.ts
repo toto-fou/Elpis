@@ -11,8 +11,8 @@ import {
   estDict,
   lire,
   splitlinesPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../boucle/contrat-resultat";
 import { toolTraits } from "../../outils/traits";

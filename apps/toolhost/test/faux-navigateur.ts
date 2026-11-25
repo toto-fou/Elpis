@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import type { ServiceNavigateur } from "@elpis/navigateur";
 
 import { injectionsNavigateurBac } from "../src/mcp/browser/bac";

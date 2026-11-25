@@ -10,10 +10,10 @@ import {
   veritePy,
   estDict,
   lire,
-} from "@elpis/commun";
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { categorize } from "../outils/categories";

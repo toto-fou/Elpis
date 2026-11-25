@@ -19,7 +19,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { ErreurPython, strPy } from "@elpis/commun";
+import { ErreurPython, strPy } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/verrous";
 

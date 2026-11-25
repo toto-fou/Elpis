@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { getUsernameById, ligneUtilisateur } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { ArchiveZip, HttpError } from "@elpis/commun";
+import { ArchiveZip, HttpError } from "@elpis/common";
 import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";

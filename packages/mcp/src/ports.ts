@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/ports.ts — ce que le paquet attend de son hôte : journal, garde SSRF des URL (shared_infra/git/ssrf.py) et marque des configs de confiance. */
-export { brancherJournal, journalDe } from "@elpis/commun";
-export type { FabriqueJournal, Journal } from "@elpis/commun";
+export { brancherJournal, journalDe } from "@elpis/common";
+export type { FabriqueJournal, Journal } from "@elpis/common";
 
 /** `block_remote_url_reason(url, allow_schemes=…)` : motif de refus, `null` si l'URL est sûre (la résolution DNS en fait partie). */
 export type GardeUrl = (url: string, allowSchemes: readonly string[]) => Promise<string | null>;

@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { comparePointsDeCode, ErreurPython } from "@elpis/commun";
+import { comparePointsDeCode, ErreurPython } from "@elpis/common";
 
 import {
   asBool,

@@ -16,8 +16,8 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { TABLES } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
 

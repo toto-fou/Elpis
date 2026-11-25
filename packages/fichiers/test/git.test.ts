@@ -8,8 +8,8 @@ import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
 import path from "node:path";
 
-import { adresseIpOuNul, reseauPy } from "@elpis/commun";
-import type { AdresseIp, Dict, Reseau } from "@elpis/commun";
+import { adresseIpOuNul, reseauPy } from "@elpis/common";
+import type { AdresseIp, Dict, Reseau } from "@elpis/common";
 import type { HoteMachine } from "@elpis/securite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

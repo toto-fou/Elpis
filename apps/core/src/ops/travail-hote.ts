@@ -3,8 +3,8 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { estDict, getPy, intPy, pyJsonLoads, strPy, texteJsonPy, veritePy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, getPy, intPy, pyJsonLoads, strPy, texteJsonPy, veritePy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
 

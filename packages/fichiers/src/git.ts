@@ -18,8 +18,8 @@ import {
   strPy,
   texteIp,
   urlsplit,
-} from "@elpis/commun";
-import type { AdresseIp, Dict, Reseau } from "@elpis/commun";
+} from "@elpis/common";
+import type { AdresseIp, Dict, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/bac/shared";
 import type { ProfilReseau } from "@elpis/bac/shared";
 import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/securite";

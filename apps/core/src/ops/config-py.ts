@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/ops/config-py.ts — config.json relu en valeurs Python pour un lire-modifier-écrire (`1.0` jamais réécrit `1`), illisible refusé (E36). */
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { lireConfigPourEcrire } from "../admin/aides";
 

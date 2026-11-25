@@ -2,8 +2,8 @@
 /** apps/core/src/journal-securite/diff-config.ts — différence feuille par feuille de deux config.json pour le journal de sécurité, secrets masqués à toute profondeur (clés, `env`, `headers`, lignes de commande, URL) et valeurs longues résumées. */
 import { createHash } from "node:crypto";
 
-import { estDict, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { masquerArgv, masquerCommandeShell } from "@elpis/securite";
 
 import { estSecretMasque, MASQUE_SECRET, SECRETS_MASQUES, sameValue } from "../admin/config";

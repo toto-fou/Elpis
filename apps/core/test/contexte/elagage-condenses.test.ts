@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { surchargerConfig } from "@elpis/config";
 import { contientContenuElide } from "@elpis/outils-mcp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import * as P from "../../src/contexte/elagage";
 import type * as Jetons from "../../src/contexte/tokens";

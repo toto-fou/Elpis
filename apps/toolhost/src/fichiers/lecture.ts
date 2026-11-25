@@ -13,8 +13,8 @@ import {
   pyJsonLoadsOctets,
   stripPy,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
 import { entrees, py } from "@elpis/http";

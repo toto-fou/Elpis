@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/administration/config-sous-verrou.ts — lire-modifier-écrire de config.json par la console, sous `config.json.lock` (le Python écrivait sans verrou). */
-import { estDict, HttpError, lireTextePy, pyJsonLoads } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, HttpError, lireTextePy, pyJsonLoads } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
 import { existePy } from "../apparence/skins";

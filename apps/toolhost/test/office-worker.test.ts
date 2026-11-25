@@ -4,7 +4,7 @@ import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { Journal } from "@elpis/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

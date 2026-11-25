@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relais/placement.ts — placement `by_user` des comptes sur les hôtes d'outils (lecture et affectation automatique de placement.py). */
-import { intPy, strPy, stripPy } from "@elpis/commun";
+import { intPy, strPy, stripPy } from "@elpis/common";
 
 import { base } from "../base";
 import { journal } from "../journal";

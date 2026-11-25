@@ -93,7 +93,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 <!-- REUSE-IgnoreEnd -->
 - **Shared contracts**: `@elpis/contracts` (Zod schemas of the routes and the stream;
   `npm run generer -w @elpis/contracts` writes `.d.ts` and JSON schemas to `dist/`).
-- **JSON**: `@elpis/commun` writes like Python's `json.dumps` (`pyJsonDumps`)
+- **JSON**: `@elpis/common` writes like Python's `json.dumps` (`pyJsonDumps`)
   where the on-disk or on-the-wire form is shared with the remaining
   Python; `JSON.stringify` neither writes nor sorts like Python.
 - **Dependencies**: exact versions (`.npmrc`); permissive licenses (MIT,
@@ -143,7 +143,7 @@ Every `catch`, `.catch` and `except` does exactly one of:
 - **Report**: log with context `[domain] action: cause`, then rethrow with
   `cause` or return a typed failure the caller must handle.
 - **Best effort**: cleanup or a non-essential side effect, through
-  `bestEffort(label, fn)` from `@elpis/commun`, which logs.
+  `bestEffort(label, fn)` from `@elpis/common`, which logs.
 - **Show**: a generic message to the user ("demandez à votre administrateur");
   the detail goes to the server log and `./elpis doctor`.
 

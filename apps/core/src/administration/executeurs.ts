@@ -22,8 +22,8 @@ import {
   strPy,
   texteNet,
   veritePy,
-} from "@elpis/commun";
-import type { Dict, Reseau } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict, Reseau } from "@elpis/common";
 import {
   ACCES_GIT,
   adressesEpinglables,

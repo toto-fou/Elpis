@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/tour.ts — état de `task` pour un tour : options, compteurs et plafonds du tour, slots des enfants, légende du bloc déjà donnée. */
-import { estDict, estErreurAnnulation, intPy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, estErreurAnnulation, intPy, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../boucle/evenements";
 import { runChatMultiMcp } from "../../../boucle/orchestrateur";

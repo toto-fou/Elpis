@@ -14,8 +14,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { ecrireZip } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { ecrireZip } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { AgentClient } from "@elpis/fichiers";
 import type { FastifyInstance } from "fastify";

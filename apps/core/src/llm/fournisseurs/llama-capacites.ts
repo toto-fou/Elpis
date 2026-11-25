@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fournisseurs/llama-capacites.ts — ce que le llama-server en face sait faire (build et rôle lus sur `/props`), mis en cache avec un TTL. */
-import { intPy, strPy, veritePy, exigerDict } from "@elpis/commun";
+import { intPy, strPy, veritePy, exigerDict } from "@elpis/common";
 
 import { journal } from "../../journal";
 import { getAdminClient, monotonic } from "../llama-http";

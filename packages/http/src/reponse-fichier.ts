@@ -5,7 +5,7 @@ import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { Readable } from "node:stream";
 
-import { ErreurPython, intPy, lowerPy, quotePy, reprFlottant, stripPy } from "@elpis/commun";
+import { ErreurPython, intPy, lowerPy, quotePy, reprFlottant, stripPy } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

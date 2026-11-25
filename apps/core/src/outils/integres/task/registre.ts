@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/registre.ts — runs de sous-agents actifs dans ce process : clé par compte, annulation ciblée, dernier run d'une clé. */
-import { CancelledError } from "@elpis/commun";
+import { CancelledError } from "@elpis/common";
 
 import { journal } from "../../../journal";
 

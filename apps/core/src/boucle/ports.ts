@@ -2,7 +2,7 @@
 /** apps/core/src/boucle/ports.ts — dépendances de la boucle pas encore portées (contexte d'usage et métriques B1-32, contrôle du raisonnement) et identifiants aléatoires : interfaces et pose. */
 import { randomBytes } from "node:crypto";
 
-import { dormirMs } from "@elpis/commun";
+import { dormirMs } from "@elpis/common";
 
 import type { Priorite, Slot } from "../llm/ordonnanceur";
 import { ErreurPortAbsent } from "../llm/ports";

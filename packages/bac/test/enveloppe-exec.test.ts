@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { isErrno } from "@elpis/commun";
+import { isErrno } from "@elpis/common";
 
 import { ENVELOPPE_EXEC } from "../src/conteneur";
 import { dossierTemporaire } from "./aides";

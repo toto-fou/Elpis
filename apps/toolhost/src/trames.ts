@@ -3,7 +3,7 @@
 import { readFile, stat } from "node:fs/promises";
 
 import { desktopFramePath, getDesktopFrameOwner, sniffMime, TOKEN_RE } from "@elpis/bureau";
-import { HttpError } from "@elpis/commun";
+import { HttpError } from "@elpis/common";
 import { config } from "@elpis/config";
 import { entrees, py } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";

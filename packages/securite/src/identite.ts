@@ -13,7 +13,7 @@ import {
   reprFlottant,
   strPy,
   stripPy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 import { urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
 import { compareDigest } from "./mots-de-passe";

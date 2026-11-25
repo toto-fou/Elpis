@@ -29,8 +29,8 @@ import {
   rstripPy,
   urlsplit,
   warnThrottled,
-} from "@elpis/commun";
-import type { UrlDecoupee } from "@elpis/commun";
+} from "@elpis/common";
+import type { UrlDecoupee } from "@elpis/common";
 import { O_PATH } from "@elpis/securite";
 import { Agent } from "undici";
 import type { Dispatcher } from "undici";

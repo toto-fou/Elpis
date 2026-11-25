@@ -3,9 +3,9 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 
-import { decoderUtf8, pyJsonLoads } from "@elpis/commun";
+import { decoderUtf8, pyJsonLoads } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 import { liveConfigValue, pyJoin } from "@elpis/config";
 
 import type { ModeApp } from "../mode";

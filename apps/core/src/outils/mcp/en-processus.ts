@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/mcp/en-processus.ts — familles du compte servies en processus (remplace appmcp :8766) : serveur MCP unique de main, client `inprocess` du pool, service HTTP du pont. */
-import { strPy } from "@elpis/commun";
+import { strPy } from "@elpis/common";
 import type { ConfigMcp } from "@elpis/mcp";
 import {
   brancherSurchargesErreurs,

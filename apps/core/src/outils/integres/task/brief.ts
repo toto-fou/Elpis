@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/brief.ts — messages d'un enfant : règles communes, `<task_context>`, héritage `inherit`, consignes de clôture et de reprise. */
-import { estDict, jsonLoads, longueurPy, prefixePy, stripPy, strPy } from "@elpis/commun";
+import { estDict, jsonLoads, longueurPy, prefixePy, stripPy, strPy } from "@elpis/common";
 import {
   neutraliserMarqueursTour,
   SHELL_SOUS_AGENT_DELAI_DEFAUT_S,
   SHELL_SOUS_AGENT_DELAI_MAX_S,
 } from "@elpis/securite";
 import type { SousAgent } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { neutraliserBalisesHarnais } from "../../../contexte/elagage";
 import type { ContexteParent } from "../../catalogue";

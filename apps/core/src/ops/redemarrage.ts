@@ -2,7 +2,7 @@
 /** apps/core/src/ops/redemarrage.ts — rechargement gracieux du process (`schedule_self_reload`), générations en cours et appel de `restart-self` de main. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { rstripPy } from "@elpis/commun";
+import { rstripPy } from "@elpis/common";
 
 import type { PortCycleVie } from "../admin/securite";
 import type { CycleDeVie } from "../cycle";

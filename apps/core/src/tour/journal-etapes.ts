@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tour/journal-etapes.ts — ce que le direct montre d'un tour à outils et que la `tool_history` ne garde pas (durée, réflexion, capture, arrêt de chaque étape, réflexion finale), enregistré avec le message (`tool_meta`). */
-import { estDict, longueurPy, prefixePy, strPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { estDict, longueurPy, prefixePy, strPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 export const PREFIXE_CAPTURE = "/api/playwright/screenshot/";
 const ETAPES_MAX = 500;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/format-todo.ts — forme canonique d'une liste de tâches montrée au modèle (`N. [status] contenu`), comptes, tâche en cours. */
-import { estDict, texteOu } from "@elpis/commun";
+import { estDict, texteOu } from "@elpis/common";
 
 export const OPEN_STATUSES: readonly string[] = ["pending", "in_progress"];
 

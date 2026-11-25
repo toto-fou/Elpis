@@ -12,8 +12,8 @@ import {
   strPy,
   urlsplit,
   veritePy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import type { CodeErreurSecret } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { auditEvent } from "@elpis/securite";

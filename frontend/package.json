@@ -10,7 +10,7 @@
     "test": "vitest run --project web"
   },
   "dependencies": {
-    "@elpis/commun": "*",
+    "@elpis/common": "*",
     "@elpis/contracts": "*",
     "@highlightjs/cdn-assets": "11.7.0",
     "@sgratzl/chartjs-chart-boxplot": "4.4.5",

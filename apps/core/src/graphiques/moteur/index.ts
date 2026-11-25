@@ -2,8 +2,8 @@
 /** apps/core/src/graphiques/moteur/index.ts — moteur des outils graphiques `chart_<type>` : appel tolérant → option ECharts, garde-fou anti-boucle (port de _chart/__init__.py). */
 import { createHash } from "node:crypto";
 
-import { encoderUtf8Py, pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { encoderUtf8Py, pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { compileOption } from "./compile-echarts";
 import type { Opt } from "./compile-echarts";

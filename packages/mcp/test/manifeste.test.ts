@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ErreurPython } from "@elpis/commun";
+import { ErreurPython } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import type { Reglages } from "@elpis/config";
 
@@ -134,7 +134,7 @@ function sansRacine(v: unknown, racine: string): unknown {
   return v;
 }
 
-/** Classe Python de l'erreur : `RangeError` d'`urlsplit` = `ValueError` (convention de @elpis/commun). */
+/** Classe Python de l'erreur : `RangeError` d'`urlsplit` = `ValueError` (convention de @elpis/common). */
 function classePy(e: unknown): string {
   if (e instanceof ErreurPython) return e.type;
   if (e instanceof RangeError) return "ValueError";

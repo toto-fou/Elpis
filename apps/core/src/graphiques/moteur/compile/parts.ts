@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/graphiques/moteur/compile/parts.ts — parts d'un tout, jauge, avancement et chiffres clés (port de _chart/compile_echarts.py). */
-import { arrondiPy, fixePy, FlottantPy, strPy } from "@elpis/commun";
+import { arrondiPy, fixePy, FlottantPy, strPy } from "@elpis/common";
 
 import { num, toNumber } from "../normalise";
 import { el, entier, fl, flottant, lg, maxListe, sommeTermes } from "../py";

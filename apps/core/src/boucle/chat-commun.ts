@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/boucle/chat-commun.ts — ce que la boucle reprend de `_chat_classic.py` (E23) : raisonnement dans le texte, system unique, refus 4xx. */
-import { estDict, longueurPy, motifPy, stripPy, strPy } from "@elpis/commun";
+import { estDict, longueurPy, motifPy, stripPy, strPy } from "@elpis/common";
 
 import { HTTPStatusError } from "../llm/client-http";
 import { ProviderError } from "../llm/reprises";

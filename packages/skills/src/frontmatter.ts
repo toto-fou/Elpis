@@ -13,7 +13,7 @@ import {
   splitlinesPy,
   stripPy,
   veritePy,
-} from "@elpis/commun";
+} from "@elpis/common";
 
 export { FlottantPy };
 

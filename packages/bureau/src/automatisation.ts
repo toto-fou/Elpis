@@ -21,8 +21,8 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { agentReq, ok, resolveTargetStrict, unknownTargetErr } from "./agent";
 import { b64decodePy } from "./image";

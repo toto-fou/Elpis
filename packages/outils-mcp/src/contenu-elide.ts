@@ -2,7 +2,7 @@
 /** packages/outils-mcp/src/contenu-elide.ts — marqueur d'un contenu d'écriture condensé dans la vue du modèle : émis par le core (élagage H-04), refusé à l'écriture par l'hôte d'outils. */
 import { createHash } from "node:crypto";
 
-import { longueurPy, utf8Remplace } from "@elpis/commun";
+import { longueurPy, utf8Remplace } from "@elpis/common";
 
 const RE_CONTENU_ELIDE = /\[content elided: \d+ chars, sha256 [0-9a-f]{12}/u;
 const RE_CONTENU_ELIDE_ENTIER =

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/outils/office-sans-graphiques.test.ts — outils Office sans mention des graphiques `!id` quand aucun `chart_*` n'est offert. */
 import { describe, expect, it } from "vitest";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { retirerGraphiquesOffice } from "../../src/outils/office-sans-graphiques";
 

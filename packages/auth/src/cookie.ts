@@ -2,7 +2,7 @@
 /** packages/auth/src/cookie.ts — cookie de session au format TS : base64url(JSON) « . » base64url(HMAC-SHA256), attributs de Starlette. */
 import { createHmac } from "node:crypto";
 
-import { stripPy } from "@elpis/commun";
+import { stripPy } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/securite";
 

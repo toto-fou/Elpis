@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/securite/test/machine.test.ts — relevé des adresses de la machine : adresses, réseaux des interfaces de conteneurs et adresses de diffusion de ses sous-réseaux, depuis des /proc et des interfaces simulés. */
-import { texteIp } from "@elpis/commun";
+import { texteIp } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { hostAddresses, hostAddressesRecent } from "../src/machine";

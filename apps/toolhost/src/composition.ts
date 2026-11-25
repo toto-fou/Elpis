@@ -54,7 +54,7 @@ import { baseDuTerminal, installerUsageTerminal, usageBranchee } from "./termina
 import type { LanceurPty } from "./terminal/pty";
 import { creerFamilleTerminal } from "./terminal/routes";
 import { SessionsTerminal } from "./terminal/sessions";
-import { estErreurAnnulation } from "@elpis/commun";
+import { estErreurAnnulation } from "@elpis/common";
 
 /** `_local_cleanup_loop` : PTY inactifs et sessions abandonnées balayés toutes les 5 min. */
 export const NETTOYAGE_TERMINAUX_MS = 5 * 60_000;

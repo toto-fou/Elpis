@@ -4,8 +4,8 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { adresseIpOuNul } from "@elpis/commun";
-import type { AdresseIp } from "@elpis/commun";
+import { adresseIpOuNul } from "@elpis/common";
+import type { AdresseIp } from "@elpis/common";
 import type { HoteMachine } from "@elpis/securite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

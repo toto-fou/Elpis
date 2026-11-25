@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/clonage.ts — fenêtre « Cloner un dépôt » : ce que dit l'adresse saisie (hôte et dépôt lus, compte git que le serveur prendra, dossier créé, portées où ranger des identifiants saisis), compte dont les dépôts sont proposés, refus d'accès reconnu. */
-import { rstripPy } from "@elpis/commun/python";
+import { rstripPy } from "@elpis/common/python";
 
 import {
   cheminPourType,

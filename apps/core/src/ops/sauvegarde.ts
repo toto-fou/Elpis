@@ -17,7 +17,7 @@ import type { BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurPython, estDossierPy, estFichierPy, existePy, veritePy } from "@elpis/commun";
+import { ErreurPython, estDossierPy, estFichierPy, existePy, veritePy } from "@elpis/common";
 import { config, liveConfigValue, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
@@ -36,7 +36,7 @@ import {
 } from "@elpis/securite";
 import { transferer } from "./transfert";
 import { EcrivainZip, ZIP64_LIMIT } from "./zip-disque";
-import type { DateHeureZip } from "@elpis/commun";
+import type { DateHeureZip } from "@elpis/common";
 
 export const SCOPES = ["full", "db", "sandboxes", "mcp"] as const;
 export type Portee = (typeof SCOPES)[number];

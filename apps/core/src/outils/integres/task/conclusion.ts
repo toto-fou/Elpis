@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/outils/integres/task/conclusion.ts — conclusion d'un enfant : bloc du harnais (statut corrigé, branche relue, rapport masqué, plafonné et sauvé s'il déborde) et enveloppe rendue au modèle selon son état. */
-import { estErreurAnnulation, longueurPy, pyJsonDumps } from "@elpis/commun";
+import { estErreurAnnulation, longueurPy, pyJsonDumps } from "@elpis/common";
 import { toContainer } from "@elpis/securite";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { err } from "../../erreur-outil";
 import { noteDebord, preparerRapport, rendreTache } from "./bilan";

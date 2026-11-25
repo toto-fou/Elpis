@@ -3,8 +3,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
-import { pyJsonDumps } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { pyJsonDumps } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";

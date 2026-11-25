@@ -18,7 +18,7 @@ import {
   longueurPy,
   lowerPy,
   ouPy as ou,
-} from "@elpis/commun";
+} from "@elpis/common";
 import {
   asStr,
   CHARS_PER_TOKEN,
@@ -29,7 +29,7 @@ import {
   readJsonFile,
   resolveRel,
 } from "@elpis/config";
-import type { Dict } from "@elpis/commun";
+import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { getCategories, manifestSource } from "../outils/categories";

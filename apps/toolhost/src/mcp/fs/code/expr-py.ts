@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/expr-py.ts — expressions Python (décorateurs, bases de classe) lues sur les jetons puis réécrites comme `ast.unparse` de Python 3.13. */
-import { reprFlottant, reprPy } from "@elpis/commun";
+import { reprFlottant, reprPy } from "@elpis/common";
 
 import { ErreurSource } from "./jetons-py";
 import type { Jeton } from "./jetons-py";

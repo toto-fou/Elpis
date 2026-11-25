@@ -2,7 +2,7 @@
 /** apps/core/src/admin/journaux.ts — fin du journal JSONL commun, filtrée (access_logging.read_recent_events). */
 import { readFile } from "node:fs/promises";
 
-import { ErreurPython, FlottantPy, getPy, lowerPy, nomTypePy, pyJsonLoads } from "@elpis/commun";
+import { ErreurPython, FlottantPy, getPy, lowerPy, nomTypePy, pyJsonLoads } from "@elpis/common";
 
 export interface FiltresJournal {
   readonly limit: number;

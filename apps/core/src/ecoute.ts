@@ -2,7 +2,7 @@
 /** apps/core/src/ecoute.ts — adresse d'écoute d'un process du core. */
 import { existsSync, readFileSync } from "node:fs";
 
-import { stripPy, strPy, veritePy } from "@elpis/commun";
+import { stripPy, strPy, veritePy } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 
 import type { Journal } from "./journal";

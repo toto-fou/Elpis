@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/interface/urls-publiques.ts — URL publiques de main et admin vues par le navigateur (`/api/public-config`, `/admin`). */
-import { hostname, port, urlsplit, urlunsplit } from "@elpis/commun";
+import { hostname, port, urlsplit, urlunsplit } from "@elpis/common";
 
 import type { ModeApp } from "../mode";
 

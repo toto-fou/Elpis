@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/groupes.ts — groupes de comptes : création, liste, appartenance et vue d'administration (accounts/groups.py). */
-import { versFlottantPy } from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+import { versFlottantPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 

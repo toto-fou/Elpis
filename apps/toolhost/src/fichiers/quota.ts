@@ -3,7 +3,7 @@
 import { statfsSync } from "node:fs";
 
 import { sandboxUsageBytes, seuilsDisque } from "@elpis/bac";
-import { getPy, HttpError, intPy, warnThrottled } from "@elpis/commun";
+import { getPy, HttpError, intPy, warnThrottled } from "@elpis/common";
 import { configView, sandboxImportMaxPct } from "@elpis/config";
 
 import type { RappelFichiers } from "./commun";

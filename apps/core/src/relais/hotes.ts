@@ -2,7 +2,7 @@
 /** apps/core/src/relais/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
 import { readFileSync, statSync } from "node:fs";
 
-import { hostname, rstripPy, stripPy, urlsplit } from "@elpis/commun";
+import { hostname, rstripPy, stripPy, urlsplit } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { manifestPath, stripMcpPath, substitute } from "@elpis/mcp";
 

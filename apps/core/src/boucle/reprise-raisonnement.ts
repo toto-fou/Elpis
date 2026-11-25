@@ -8,8 +8,8 @@ import {
   intPy as entierPy,
   estDict,
   longueurPy,
-} from "@elpis/commun";
-import type { Dict } from "@elpis/commun";
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import {
   LLAMA_CONTENT_RESUME_MAX,

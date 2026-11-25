@@ -142,7 +142,8 @@ while [ $# -gt 0 ]; do
                         [ -e "$_f" ] || { echo "$1 : $_f introuvable." >&2; exit 2; }
                         if [ "$1" = "--caddy-cert" ]; then CADDY_CERT="$_f"; else CADDY_KEY="$_f"; fi
                         shift ;;
-        --with-agpl|--no-agpl) ;;
+        --with-agpl|--no-agpl)
+                        echo "$1 ignorée : les extras AGPL (PyMuPDF, pdf2docx) ne sont plus installés." >&2 ;;
         --with-voice|--no-voice)
                         echo "$1 ignorée : le moteur vocal s'installe sur une machine dédiée (deploy/voice/README.md)." >&2 ;;
         --with-browser) WITH_BROWSER=1 ;; --no-browser) WITH_BROWSER=0 ;;

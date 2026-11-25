@@ -70,7 +70,7 @@ die()  { printf '\033[1;31m[erreur ]\033[0m %s\n' "$*" >&2; exit 1; }
 VERSION=""; WITH_SANDBOX=1; WITH_BROWSER=1; WITH_SOURCES=0; SIGN=0
 while [ $# -gt 0 ]; do
     case "$1" in
-        --with-agpl)  ;;
+        --with-agpl)  echo "--with-agpl ignorée : les extras AGPL (PyMuPDF, pdf2docx) ne sont plus livrés." >&2 ;;
         --with-caddy) echo "--with-caddy ignorée : Caddy est un prérequis apt (deploy/prerequis-apt.txt, groupe https)." >&2 ;;
         --no-sandbox) WITH_SANDBOX=0 ;;
         --no-browser) WITH_BROWSER=0 ;;

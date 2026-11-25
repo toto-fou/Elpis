@@ -10,7 +10,7 @@ releases ship without it.
 | `browser-service/test/` | `node --test` (TypeScript run by Node's type stripping) |
 | `tests/` | pytest (`pytest.ini`): deployment scripts, sandbox and desktop agents, Office worker, RAG app, legacy frontend JS units |
 | `tests/goldens/`, `migration-kit/` | stream goldens, route inventory and frozen-vector notes read by the tests |
-| `tests/perf/`, `tests/load/`, `tests/frontend/*-verify.mjs` | benchmarks and Playwright harnesses, run by hand |
+| `tests/perf/`, `tests/frontend/*-verify.mjs` | benchmarks and Playwright harnesses, run by hand |
 | `tests/frontend/clips/` | scenarios that record the clips of the user guide, run by hand ([Help clips](#help-clips)) |
 
 `npm run typecheck` and `npm run lint` cover the test files too.

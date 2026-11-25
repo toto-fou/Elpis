@@ -491,6 +491,7 @@ obligation to provide them.
 |---|---|---|
 | piper-tts | GPL-3.0-or-later | Text-to-speech service (`deploy/voice/tts/`), a separate process Elpis calls over HTTP |
 | hadolint, upx, radare2 | GPL-3.0 / GPL-2.0-or-later / LGPL-3.0 | Tools inside the sandbox image |
+| PyMuPDF (`fitz`) | AGPL-3.0 (or commercial license from Artifex) | Python library in the sandbox image (`pip`, PDF rendering and text extraction for the model's own scripts); not part of the Elpis application. **If you make the sandbox available to users over a network, the AGPL obligations of this package apply to your deployment.** |
 
 These components are installed by opt-in scripts, run as separate
 programs, and are never committed to this repository. **Offline bundles

@@ -107,7 +107,7 @@ for a scenario that declares a chain of actions through `max`), 120 KB per clip,
 3 MB for the folder. It needs the core and the frontend built, the Chromium
 headless shell and `ffmpeg`/`ffprobe` with `libvpx-vp9`. Re-record after a change
 of the interface a clip shows; a clip is referenced from the guide by a paragraph
-holding only its link, and `frontend/test/reglages/aide-rendu.test.ts` checks
+holding only its link, and `frontend/test/settings/aide-rendu.test.ts` checks
 that guide and folder agree.
 
 ## Python

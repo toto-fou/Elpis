@@ -10,8 +10,8 @@ const read = (...p: string[]): string => readFileSync(join(SRC, ...p), "utf8");
 
 describe("settings defaults on the front", () => {
   it("mirrors the automatic dark mode default and follows the system", () => {
-    expect(read("features", "reglages", "modale.ts")).toContain("d.dark_mode_auto ??= false");
-    const appearance = read("features", "reglages", "apparence.ts");
+    expect(read("features", "settings", "modale.ts")).toContain("d.dark_mode_auto ??= false");
+    const appearance = read("features", "settings", "apparence.ts");
     expect(appearance).toContain("prefers-color-scheme: dark");
     expect(appearance).toContain(
       "settings.value.dark_mode_auto ? prefereSombre.value : !!settings.value.dark_mode",
@@ -21,12 +21,12 @@ describe("settings defaults on the front", () => {
   it.each(["voice_input_enabled", "voice_reply_enabled", "voice_reply_tools_enabled"])(
     "%s has its mirrored default",
     (key) => {
-      expect(read("features", "reglages", "modale.ts")).toContain(`d.${key} ??= false`);
+      expect(read("features", "settings", "modale.ts")).toContain(`d.${key} ??= false`);
     },
   );
 
   it("the tools switch has the same default (on) in the settings and in the chat", () => {
-    expect(read("features", "reglages", "modale.ts")).toContain("d.enable_mcp ??= true;");
+    expect(read("features", "settings", "modale.ts")).toContain("d.enable_mcp ??= true;");
     expect(read("features", "chat", "coeur", "generation.ts")).toContain(
       "const mcp = r.settings.value.enable_mcp !== false;",
     );

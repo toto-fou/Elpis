@@ -123,7 +123,7 @@ function surFichiers(e: Event): void {
           :class="{ 'elpis-ask-ouvert': questionnaireOuvert }"
           @keydown="comp.askUserKeydown"
         >
-          <!-- Perchoir de la mascotte (src/components/mascotte) : elle vient dormir sur la barre après trois minutes sans geste. -->
+          <!-- Perchoir de la mascotte (src/components/mascot) : elle vient dormir sur la barre après trois minutes sans geste. -->
           <MascottePerchee
             :actif="p.perchee"
             :perso="p.mascotteId"

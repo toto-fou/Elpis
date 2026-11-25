@@ -142,11 +142,11 @@ container (`/opt/elpis/agent`) and started on demand by the host
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
   `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
   admin, reglages, routines, studio, images, voix, mascotte, skills),
-  `src/components/<domain>/` (SFCs), `src/utils/`, `src/modeles/`; network
+  `src/components/<domain>/` (SFCs), `src/utils/`, `src/models/`; network
   contracts validated by `@elpis/contracts` (Zod). Console: registry
   `features/admin/registre.ts`, Ctrl+K index = Vite virtual module `virtual:admin-fields`
   (built from the pages by `frontend/champs-admin.mts`, nothing committed).
-- Roots `src/components/racine/{App,AppConsole}.vue` on `src/app/racine/`
+- Roots `src/components/root/{App,AppConsole}.vue` on `src/app/root/`
   (shared state, session, module mounting, keyboard, notifications);
   `index.html` and `admin.html` are shells. The build embeds the Vue
   runtime without a template compiler; the pages carry a strict CSP

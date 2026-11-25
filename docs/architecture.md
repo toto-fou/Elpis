@@ -1049,10 +1049,10 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 | `src/components/chat/` | Chat SFCs: column (`PageChat`), sidebar, message, windows (`modales/`) |
 | `src/features/editor/`, `src/components/editor/` | Editor: Monaco (ESM, workers), tree, tabs, split view, save (409/412/503), Git, terminal, previews, Office; `src/features/terminal/` (xterm, sessions) |
 | `src/features/admin/`, `src/components/admin/` | Console: page registry (`registre.ts`), navigation, per-page saving, Ctrl+K palette (`virtual:admin-fields`, built from the pages), pages as SFCs (`Page*.vue`) |
-| `src/features/reglages/`, `src/components/reglages/` | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory |
+| `src/features/settings/`, `src/components/settings/` | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory |
 | `src/features/{routines,studio,images,voix,mascotte,skills}/` and `src/components/` of the same name | Routines, automation Studio, image generation, voice (AudioWorklet), mascots, skills |
-| `src/utils/`, `src/modeles/` | Pure functions (JSON, ANSI, line diff, minimal edit, Office model, scenarios and automations) |
-| `src/app/racine/`, `src/components/racine/` | Page root: `creerRacine()` (shared state, session and HTTP, module mounting), common layer (toasts, confirmation windows, context menu), keyboard (focus trap, Esc cascade, shortcuts), outside click, thread scrolling, notifications, tab resume; `App.vue` (chat) and `AppConsole.vue` (console) |
+| `src/utils/`, `src/models/` | Pure functions (JSON, ANSI, line diff, minimal edit, Office model, scenarios and automations) |
+| `src/app/root/`, `src/components/root/` | Page root: `creerRacine()` (shared state, session and HTTP, module mounting), common layer (toasts, confirmation windows, context menu), keyboard (focus trap, Esc cascade, shortcuts), outside click, thread scrolling, notifications, tab resume; `App.vue` (chat) and `AppConsole.vue` (console) |
 | `frontend/test/` | Vitest tests (`web` project, happy-dom), same layout |
 
 ### Architecture rules
@@ -1094,9 +1094,9 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
   expands the markers from the Vite manifest and versions the static files
   (`?v=`).
 - **SFC roots.** `src/entries/main.ts` and `admin.ts` mount
-  `components/racine/App.vue` (chat) and `AppConsole.vue` (console) with
+  `components/root/App.vue` (chat) and `AppConsole.vue` (console) with
   `createApp(…).mount("#app")`. Both call `creerRacine()`
-  (`src/app/racine/racine.ts`): shared state (`user`, `settings`,
+  (`src/app/root/racine.ts`): shared state (`user`, `settings`,
   `messages`…), session and HTTP client, module mounting (`setupChat`,
   `setupEditor`, `setupAdmin`, `setupReglages`… ; the console ships neither
   the editor nor the chat pages), context passed to the modules, lifecycle
@@ -1133,7 +1133,7 @@ base-uri 'self'; frame-ancestors 'self'; form-action 'self'
 One inline script only, allowed by its hash: `SCRIPT_HABILLAGE`, written by the
 server in place of the `<!-- @habillage -->` marker, sets the body classes (and
 the skin's stylesheets) of the last appearance remembered by the browser
-(`frontend/src/features/reglages/habillage.ts`, `localStorage` key
+(`frontend/src/features/settings/habillage.ts`, `localStorage` key
 `elpis-habillage`) before the first paint. No other inline script, no evaluated
 script (`eval`, `new Function`): Zod runs in
 `jitless` mode, set by `src/platform/zod-sans-eval.ts`, imported first by
@@ -1171,7 +1171,7 @@ the policy on the pages of the fake servers.
   `overflow: clip` + input as `absolute`.
 - The global `Esc` listener is in **capture** mode: a component's `stopPropagation`
   is not enough, you must insert into the cascade of
-  `src/app/racine/clavier.ts`.
+  `src/app/root/clavier.ts`.
 - A resource of a new type (font, worker, iframe from another origin,
   image or its `blob:`) must pass the CSP: report it (`ELPIS_CSP_JOURNAL`)
   before opening a directive in `POLITIQUE_CSP`.
@@ -1191,7 +1191,7 @@ the other colors are semantic (status).
   `css/skins/<id>/skin.css` is listed in the inert `<template id="elpis-habillages">` of
   `index.html` and `admin.html`: only the active skin's sheets are linked, before the first
   paint from the appearance remembered by the browser (`@habillage` script), then on demand,
-  loaded before the body classes switch (`frontend/src/features/reglages/habillage.ts`).
+  loaded before the body classes switch (`frontend/src/features/settings/habillage.ts`).
   Slate (empty `id`) is `style.css` with no class. `css/skins/<id>/editeur.css`
   (`ardoise/` for Slate) carries the skin's editor style; its presence is enough.
   `css/skins/<id>/polices.css` declares the skin's bundled fonts, apart from

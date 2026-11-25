@@ -28,7 +28,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 | an operation on a sandbox's files | host side: `packages/sandbox`, `packages/fichiers`, `apps/toolhost/src/fichiers/`; inside the container: the agent `sandbox-agent/server.py` (`/v1` API); never direct host access |
 | a sandbox's Git | `packages/fichiers/src/git.ts` (through the agent), `relais-git.ts` (network), routes `apps/toolhost/src/git/` |
 | the database | `packages/db/` (schema, migrations, dialects) |
-| the interface | `frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/racine/`; styles `frontend/css/`, images `frontend/assets/` |
+| the interface | `frontend/src/`: `features/<domain>/` (TS logic), `components/<domain>/` (Vue SFCs), `entries/` (entry points), `app/root/`; styles `frontend/css/`, images `frontend/assets/` |
 | installation, launch | `install.sh`, `elpis`, `deploy/` |
 | the operations documentation | `docs/operations/<area>.md`, `docs/configuration/<area>.md` (indexes: `docs/operations.md`, `docs/configuration.md`) |
 

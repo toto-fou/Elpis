@@ -270,7 +270,7 @@ describe("exec : entrée directe sous l'UID du compte", () => {
     const p = sb.exec(["sleep", "9"], { signal: stop.signal });
     await vi.waitFor(() => expect(cli.lances).toHaveLength(1));
     stop.abort(new Error("annulé"));
-    await p.catch(() => undefined);
+    await expect(p).rejects.toThrow();
     const tuer = cli.appels.find((a) => a.includes("tuer-exec")) as string[];
     expect(tuer.slice(0, 3)).toEqual(["exec", "--user", "10001:10001"]);
     expect(tuer).not.toContain("setpriv");
@@ -587,7 +587,7 @@ describe("garde de l'entrée du conteneur", () => {
       });
       expect(await sb.configMatches(), profil).toBe(!recree);
       if (!recree) {
-        await sb.ensureRunning().catch(() => undefined);
+        await Promise.allSettled([sb.ensureRunning()]);
         expect(sb.configVerified, profil).toBe(false);
       }
     }
@@ -1130,7 +1130,7 @@ describe("réglages suivis par un conteneur vérifié", () => {
     const { sb, cli } = await bacVerifie();
     const [options, root] = [inspectionsOptions(cli), etapesRoot(cli)];
     change(sb);
-    await sb.ensureRunning().catch(() => undefined);
+    await Promise.allSettled([sb.ensureRunning()]);
     expect(inspectionsOptions(cli)).toBeGreaterThan(options);
     expect(etapesRoot(cli)).toBeGreaterThan(root);
   });

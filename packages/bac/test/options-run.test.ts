@@ -5,6 +5,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { isErrno } from "@elpis/commun";
+
 import { configBacDepuis, sandboxAdminConfigDepuis, UserSandbox } from "../src/index";
 import { argsRunPermis, verifierMontages } from "../src/options-run";
 import { dossierTemporaire, FauxCli } from "./aides";
@@ -14,7 +16,8 @@ const SRV_SUR = ["/", "/srv"].every((d) => {
   try {
     const s = statSync(d);
     return s.isDirectory() && s.uid === 0 && (s.mode & 0o022) === 0;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return false;
   }
 });

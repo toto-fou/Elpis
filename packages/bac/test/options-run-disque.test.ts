@@ -165,7 +165,7 @@ describe("création du conteneur", () => {
       );
       const cli = new FauxCli([{ motif: ["container", "inspect"], rc: 1, fois: 1 }]);
       const sb = new UserSandbox(1, "alice", path.join(tmp, "work"), cfg, null, { cli });
-      await (sb as unknown as { create(): Promise<void> }).create().catch(() => undefined);
+      await Promise.allSettled([(sb as unknown as { create(): Promise<void> }).create()]);
       const run = cli.appels.find((a) => a[0] === "run") as string[] | undefined;
       expect(run).toBeDefined();
       expect(run).toContain("--shm-size=2g");

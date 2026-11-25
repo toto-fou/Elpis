@@ -564,7 +564,7 @@ describe("docker run et conteneur d'un profil protégé", () => {
     await sb.ensureRunning();
     expect(lectures()).toBe(avant);
     courante = MACHINE_B;
-    await sb.ensureRunning().catch(() => undefined);
+    await Promise.allSettled([sb.ensureRunning()]);
     expect(lectures()).toBeGreaterThan(avant);
   });
 });

@@ -86,7 +86,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 
 <!-- REUSE-IgnoreStart -->
 - **Code**: header `// SPDX-License-Identifier: MIT` then `/** path — role */`;
-  comments kept to a minimum: at most one line per function, in French,
+  comments kept to a minimum: at most one line per function, in English,
   with no audit trail (the long why goes in the commit message or `docs/`);
   ESM, strict TypeScript, erasable syntax only (no `enum` or `namespace`),
   `import type` for types; no floating promises (lint).
@@ -124,8 +124,11 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 
 ## Conventions
 
-**Language and interface**
+**Language and naming**
 
+- Code identifiers, file and folder names, comments and commit messages are
+  **English**. Names follow [docs/glossary.md](docs/glossary.md). No new
+  French name; an existing one is renamed only by a dedicated rename lot.
 - Interface in **French**, formal "vous", labels of one or two words; the
   detail goes in `title`, the placeholder text or the documentation.
 - **No emoji** in the interface (✓ ✗ ⚠ tolerated); Phosphor icons.
@@ -138,7 +141,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
 - New source file: first line `# SPDX-License-Identifier: MIT`,
   then a one-line header docstring "path — role".
 <!-- REUSE-IgnoreEnd -->
-- Comments in French, in the present tense, at most one line per function: the
+- Comments in English, in the present tense, at most one line per function: the
   rule, its reason. No audit trail in the code (date of finding, batch
   identifier, story of the old behavior): history goes in the commit
   message.
@@ -273,8 +276,8 @@ short, a change must never:
 ## Git and pull requests
 
 - One pull request = one topic; describe the before and after.
-- Commit messages in French, subject `Domaine : résumé` (space before the
-  colon: `Base :`, `Chat :`, `Sandbox :`, `Docs :`…), body in bullets.
+- Commit messages in English, subject `Area: summary` (`Db: …`, `Chat: …`,
+  `Sandbox: …`, `Docs: …`), body in short bullets saying why.
 - Never version: `venv/`, `node/`, `node_modules/`, `config.json*`,
   `.env`, `mcp.json`, `user_*/` (database, RAG store, session
   secrets, tokens, database password), `logs/`, `dist/`, archives.

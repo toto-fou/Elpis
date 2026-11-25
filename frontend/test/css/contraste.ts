@@ -3,7 +3,7 @@
 import { join } from "node:path";
 
 import { analyse, rapport, sur } from "@elpis/commun/couleurs";
-import { readSheet } from "./feuille";
+import { readSheet } from "./sheet";
 
 const CSS = join(import.meta.dirname, "../../css");
 export const THEMES = [

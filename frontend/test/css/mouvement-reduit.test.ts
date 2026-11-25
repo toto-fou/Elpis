@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { readSheet } from "./feuille";
+import { readSheet } from "./sheet";
 
 const FRONT = join(import.meta.dirname, "../..");
 const FEUILLES = [

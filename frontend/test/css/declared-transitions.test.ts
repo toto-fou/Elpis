@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { readSheet } from "./feuille";
+import { readSheet } from "./sheet";
 
 const ROOT = join(import.meta.dirname, "../..");
 const TAG = /<(transition(?:-group)?)\b[^>]*?\bname\s*=\s*["']([A-Za-z0-9_-]+)["']/gi;

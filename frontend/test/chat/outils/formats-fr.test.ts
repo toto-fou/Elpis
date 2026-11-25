@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { fmtKvCache, fmtTokens, fmtToolMs, metricsTooltip } from "../../../src/features/chat/coeur/formats";
 import { fmtCompression, fmtDuree, fmtTokensCourt } from "../../../src/features/chat/outils/format";
-import { readSheet } from "../../css/feuille";
+import { readSheet } from "../../css/sheet";
 
 describe("formats en français", () => {
   it("durées : virgule décimale sous 10 s, puis secondes, minutes, heures", () => {

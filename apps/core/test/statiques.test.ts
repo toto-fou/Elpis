@@ -33,8 +33,8 @@ beforeAll(async () => {
   writeFileSync(join(frontend, "dist/assets/gros-Ab1.js.gz"), gzipSync(GROS_JS));
   mkdirSync(join(frontend, "css"), { recursive: true });
   writeFileSync(join(frontend, "css/grande.css"), GRANDE_CSS);
-  writeFileSync(join(frontend, "css/entree.css"), '@import "partie.css";\n');
-  writeFileSync(join(frontend, "css/partie.css"), ".a{color:red}\n");
+  writeFileSync(join(frontend, "css/entry.css"), '@import "part.css";\n');
+  writeFileSync(join(frontend, "css/part.css"), ".a{color:red}\n");
   mkdirSync(join(frontend, "polices"), { recursive: true });
   writeFileSync(join(frontend, "polices/a.woff2"), Buffer.alloc(4096, 7));
   writeFileSync(join(frontend, "dist/.vite/manifest.json"), "{}");
@@ -118,8 +118,8 @@ describe("service des fichiers", () => {
     expect(r304.statusCode).toBe(304);
   });
 
-  it("feuille importée (@import, sans ?v=) : servie, revalidée à chaque visite, jamais figée après une mise à jour", async () => {
-    const url = "/static/css/partie.css";
+  it("imported stylesheet (@import, no ?v=): served, revalidated on every visit, never frozen after an update", async () => {
+    const url = "/static/css/part.css";
     const r = await app.inject({ method: "GET", url });
     expect([r.statusCode, r.headers["content-type"], r.headers["cache-control"], r.body]).toEqual([
       200,
@@ -133,7 +133,7 @@ describe("service des fichiers", () => {
       headers: { "if-none-match": String(r.headers["etag"]) },
     });
     expect(r304.statusCode).toBe(304);
-    writeFileSync(join(frontend, "css/partie.css"), ".a{color:blue}\n");
+    writeFileSync(join(frontend, "css/part.css"), ".a{color:blue}\n");
     const apres = await app.inject({
       method: "GET",
       url,

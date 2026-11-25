@@ -10,7 +10,7 @@ import type { FileSendResult } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { HttpError } from "@elpis/commun";
 
-import { FEUILLE_PRINCIPALE, FeuilleDeveloppee, estDeveloppee } from "./feuille-css";
+import { MAIN_STYLESHEET, SplitStylesheet, isSplitStylesheet } from "./stylesheet";
 import { COMPRESSIBLE, VariantesEnMemoire, encodageAccepte } from "./compression";
 import type { Encodage } from "./compression";
 
@@ -119,7 +119,7 @@ function repondre(
 export function servirStatique(frontend: string, prefixe = "/static") {
   const racineReelle = realpathSync(frontend);
   const variantes = new VariantesEnMemoire();
-  const feuille = new FeuilleDeveloppee(frontend);
+  const stylesheet = new SplitStylesheet(frontend);
   const options = {
     root: frontend,
     index: false,
@@ -150,21 +150,21 @@ export function servirStatique(frontend: string, prefixe = "/static") {
       requete.headers.range === undefined && COMPRESSIBLE.test(cheminBrut)
         ? encodageAccepte(requete.headers["accept-encoding"])
         : null;
-    if (cheminBrut === `/${FEUILLE_PRINCIPALE}` && estDeveloppee(frontend)) {
-      const { version: st, corps } = feuille.obtenir(encodage);
-      const etag = `W/"${empreinteFichier(st)}${encodage ?? ""}"`;
-      const entetes: Record<string, string> = {
-        "content-type": typeStatique(FEUILLE_PRINCIPALE),
-        "cache-control": cacheStatique(FEUILLE_PRINCIPALE, version, st) ?? "no-cache, must-revalidate",
+    if (cheminBrut === `/${MAIN_STYLESHEET}` && isSplitStylesheet(frontend)) {
+      const { version: stat, body } = stylesheet.get(encodage);
+      const etag = `W/"${empreinteFichier(stat)}${encodage ?? ""}"`;
+      const headers: Record<string, string> = {
+        "content-type": typeStatique(MAIN_STYLESHEET),
+        "cache-control": cacheStatique(MAIN_STYLESHEET, version, stat) ?? "no-cache, must-revalidate",
         vary: "Accept-Encoding",
         etag,
       };
-      if (requete.headers["if-none-match"] === etag) return reponse.code(304).headers(entetes).send();
-      if (encodage !== null) entetes["content-encoding"] = encodage;
+      if (requete.headers["if-none-match"] === etag) return reponse.code(304).headers(headers).send();
+      if (encodage !== null) headers["content-encoding"] = encodage;
       return reponse
         .code(200)
-        .headers(entetes)
-        .send(await corps);
+        .headers(headers)
+        .send(await body);
     }
     if (encodage !== null && cheminBrut.startsWith("/dist/assets/")) {
       const v = await send(requete.raw, cheminBrut + SUFFIXES[encodage], options);

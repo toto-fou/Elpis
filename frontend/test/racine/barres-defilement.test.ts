@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLE_CHROME } from "../../src/app/racine/domaine";
 import ChromeApp from "../../src/components/racine/ChromeApp.vue";
 import { demonter, etat, monter } from "../chat/page/montage";
-import { readSheet } from "../css/feuille";
+import { readSheet } from "../css/sheet";
 
 afterEach(() => {
   demonter();

@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { readSheet } from "./feuille";
+import { readSheet } from "./sheet";
 
 const STYLE = readSheet(join(import.meta.dirname, "../../css/style.css")).replace(/\/\*[\s\S]*?\*\//g, "");
 

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { readSheet } from "./feuille";
+import { readSheet } from "./sheet";
 
 const CSS = join(import.meta.dirname, "../../css");
 const SKINS = readdirSync(join(CSS, "skins"), { withFileTypes: true })

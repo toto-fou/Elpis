@@ -14,7 +14,7 @@ import { GestionnaireSession } from "../../src/features/auth/session";
 import { ClientHttp } from "../../src/platform/http/client";
 import { fetchManuel, json } from "../aides";
 import GraphiqueRapport from "../../src/components/admin/GraphiqueRapport.vue";
-import { readSheet } from "../css/feuille";
+import { readSheet } from "../css/sheet";
 
 const RAPPORT = {
   date: "2026-06-21",

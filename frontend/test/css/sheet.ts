@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/test/css/feuille.ts — reads a stylesheet with its `@import "x.css";` lines expanded in place, as the browser applies them. */
+/** frontend/test/css/sheet.ts — reads a stylesheet with its `@import "x.css";` lines expanded in place, as the browser applies them. */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 

@@ -1,0 +1,25 @@
+# Recovering from an incident
+
+- **Database server unreachable**: `./elpis db use sqlite` then
+  `sudo systemctl restart elpis.target`. The application restarts on the local
+  SQLite file — the one from before the switch to the server, or a backup
+  snapshot put in its place: what has been written to the server since is not
+  in it. To go back to the server, `./elpis db transfer --to <target>` copies
+  to an **empty** database (empty or recreate the server's database), then
+  `./elpis db use <target>` selects it.
+- **Restart during a generation**: on shutdown, the core gives running
+  generations 300 s (systemd units: `TimeoutStopSec=310`; `./elpis stop` waits
+  as long, and stops the tools only afterwards), then closes; the conversation
+  keeps what was saved, so send the request again. Per-conversation locks are
+  `flock`s: released when the process dies, nothing to clean up.
+- **Restart requested** ("Restart" in the console, end of a database or HTTPS
+  switch): the core shuts down cleanly with exit code 75. systemd restarts it
+  (`Restart=always`); under `./elpis start`, `deploy/node/relance.sh` restarts
+  main or admin, and only on that code (a stop by `./elpis stop` or a crash does
+  not restart it).
+- **Interrupted sandbox snapshot restore**: the interface reports it; run the
+  restore again.
+- **Failed upgrade**: `./elpis upgrade` stops at the failing step and says so;
+  fix the problem, then `./elpis upgrade --no-backup` (the first run's backup is
+  in `backups/`), or roll back.
+- In all cases: `./elpis doctor`.

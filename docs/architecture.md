@@ -313,7 +313,7 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
 ## Database
 
 SQLite 3 in WAL mode (`user_db/app.db`) by default; PostgreSQL optional
-(`database` section, see [configuration](configuration.md#database)).
+(`database` section, see [configuration](configuration/installation.md#database)).
 No ORM: the code writes SQL with `?` placeholders and reads rows by name or by
 position.
 
@@ -868,7 +868,7 @@ flowchart LR
   is guessed. `isLlamacpp` / `isLocalLlamacpp` remain as shortcuts.
   A probe (`llm/sonde-moteur.ts`) checks the profile's addresses at startup and on "Test", and
   suggests the missing launch option. See
-  [configuration.md](configuration.md#declared-inference-engine-llamaengine).
+  [configuration.md](configuration/llm-engine.md#declared-inference-engine-llamaengine).
 - **Connectors** (`apps/core/src/llm/connecteurs.ts`): `user` scope
   (personal key) or `shared` (published by the admin). Types: `llamacpp`, `vllm`,
   `sglang`, `openai`, `anthropic`, `mistral`, `groq`, `openrouter`, `deepseek`,
@@ -1122,7 +1122,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 The `/` (chat), `/` and `/admin` (console) pages receive `POLITIQUE_CSP`
 (`apps/core/src/interface/pages.ts`), set by
 `apps/core/src/familles/interface.ts` according to `security.csp` in `config.json`,
-reread on each page ([configuration](configuration.md#content-security-policy-securitycsp)):
+reread on each page ([configuration](configuration/startup.md#content-security-policy-securitycsp)):
 
 ```
 default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self' 'unsafe-inline';
@@ -2322,7 +2322,7 @@ server), and old values not yet in the vault are listed and kept until new value
 earlier values; the ones it could not read stay in place, flagged `undecryptable` (another Fernet
 key) or `not_migrated` (no Fernet key: the port never creates one), and are tried again by main at
 each start while some are left (`reprendreMcpAuDemarrage`)
-([configuration.md](configuration.md#mcp-servers-secrets)). The MCP pool keys use an HMAC of the
+([configuration.md](configuration/mcp-secrets.md#mcp-servers-secrets)). The MCP pool keys use an HMAC of the
 auth material under a key drawn at process start, and the pool logs server names, not keys.
 
 Error codes (`CODES_ERREUR_SECRET`): `secret_request_invalid`, `secret_name_invalid`,
@@ -2375,7 +2375,7 @@ One validator (`validerCleCoffre`) decides for the core, for `vault setup` (thro
 `exploitation.mjs vault check-key`, the key on standard input) and for the doctor: canonical base64
 (44 characters) or 64 hexadecimal digits, 32 bytes, not a single repeated byte. `kid` = first 8
 hexadecimal digits of the SHA-256 of the key; `./elpis vault rekey --from` re-encrypts the rows of
-an old `kid`, routine webhook secrets included ([operations.md](operations.md#secrets-vault-key)).
+an old `kid`, routine webhook secrets included ([operations.md](operations/vault-key.md#secrets-vault-key)).
 
 `main` and `admin` delete `ELPIS_VAULT_KEY` and `ELPIS_VAULT_KEY_PATH` from their environment
 once read. The other units get `UnsetEnvironment=` for both and `InaccessiblePaths=` for
@@ -2607,7 +2607,7 @@ generator**. Look for the real error in `runTurn`
 
 ### Tool-call markup in the bubble
 
-See [Prerequisites](configuration.md#prerequisites): missing `--jinja`. The backend cleans the markup
+See [Prerequisites](configuration/prerequisites.md#prerequisites): missing `--jinja`. The backend cleans the markup
 at display time (`_strip_tool_call_markup`) — ⚠ the server consumes the **opening**
 tags, the cleanup must account for that.
 

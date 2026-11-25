@@ -17,6 +17,7 @@ import { loadAdminConfig, UserSandbox } from "./conteneur";
 import { getReadinessCache } from "./disponibilite";
 import { decoderRemplace, labelFilter, which } from "./docker";
 import { ensureWorkSubdir } from "./travail";
+import { warnClass } from "./absence";
 
 const bacs = new Map<string, UserSandbox>();
 
@@ -155,7 +156,8 @@ export async function ensureContainerRunning(uid: number): Promise<void> {
   let enMarche: boolean;
   try {
     enMarche = (await sb.status(AbortSignal.timeout(5_000))).running;
-  } catch {
+  } catch (e) {
+    warnClass("[sandbox] container status unavailable, treated as stopped", e);
     enMarche = false;
   }
   if (!enMarche)

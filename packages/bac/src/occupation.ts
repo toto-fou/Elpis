@@ -38,7 +38,8 @@ async function parcourir(dossier: string): Promise<number> {
     else if (!(e.isSymbolicLink() && (await estDossierSuivi(chemin)))) {
       try {
         total += (await lstat(chemin)).size;
-      } catch {
+      } catch (e) {
+        warnUnlessAbsent("[sandbox] usage entry unreadable", e);
         continue;
       }
     }

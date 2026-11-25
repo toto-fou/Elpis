@@ -46,7 +46,8 @@ export function seuilsDisqueDepuis(brut: unknown): SeuilsDisque {
     let v: number;
     try {
       v = intPy(getPy(src, cle, DEFAUTS_DISQUE[cle]));
-    } catch {
+    } catch (e) {
+      warnThrottled(`[sandbox] disk threshold ${cle} unreadable, default used`, e);
       v = DEFAUTS_DISQUE[cle];
     }
     const [bas, haut] = BORNES_DISQUE[cle];

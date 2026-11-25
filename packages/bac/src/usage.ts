@@ -6,6 +6,7 @@ import { config, pyPath, realpathPy } from "@elpis/config";
 import { appelDocker, decoderRemplace, labelFilter, labelTpl, which } from "./docker";
 import { ENTREE_ROOT, RUN_SPEC } from "./durcissement";
 import { chargerConfigBac } from "./profils";
+import { warnClass } from "./absence";
 
 export {
   bumpSandboxUsage,
@@ -78,7 +79,8 @@ export async function balayerPartsOrphelines(
       retires += decoderRemplace(r.sortie)
         .split("\n")
         .filter((ligne) => ligne.trim() !== "").length;
-    } catch {
+    } catch (e) {
+      warnClass("[sandbox] upload leftovers not swept in a container", e);
       continue;
     }
   }

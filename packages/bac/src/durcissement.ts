@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/durcissement.ts — durcissement des conteneurs des comptes : PATH des étapes root et du compte, entrée root de l'hôte, profil filtré. */
-import { warnThrottled } from "@elpis/commun";
+import { journalDe } from "@elpis/commun";
 
 import { protectionsDe } from "./profils";
 import type { ProfilReseau } from "./profils";
@@ -79,19 +79,22 @@ export function utilisateurDurci(execUser: string): string {
 /** Ce que l'inspection dit du conteneur : il peut toucher à son réseau (`reseau`), ses processus ne gagnent aucun privilège (`sansGain`) ; `null` si elle est illisible. */
 export function lireEntree(inspection: string): { reseau: boolean; sansGain: boolean } | null {
   const lignes = inspection.trim().split("\n");
-  if (lignes.length !== 3) return null;
+  if (lignes.length !== 3) {
+    journalDe("sandbox").debug("[sandbox] hardening inspection has an unexpected number of lines");
+    return null;
+  }
   let valeurs: unknown[];
   try {
     valeurs = lignes.map((l) => JSON.parse(l) as unknown);
   } catch {
-    warnThrottled(
-      "[sandbox] hardening inspection unreadable, treated as not hardened",
-      new TypeError("not JSON"),
-    );
+    journalDe("sandbox").debug("[sandbox] hardening inspection is not JSON");
     return null;
   }
   const [privilegie, capacites, options] = valeurs;
-  if (typeof privilegie !== "boolean") return null;
+  if (typeof privilegie !== "boolean") {
+    journalDe("sandbox").debug("[sandbox] hardening inspection: privileged flag is not a boolean");
+    return null;
+  }
   const liste = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
   const reseau = privilegie || liste(capacites).some((c) => /^(?:CAP_)?(?:NET_ADMIN|ALL)$/iu.test(c));
   const dernier = liste(options)

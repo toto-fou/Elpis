@@ -41,8 +41,8 @@ import { config, configView, pyJoin, pyParent, pyPath, realpathPy, safeSandboxNa
 import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/securite";
 import type { HoteMachine } from "@elpis/securite";
 
-import { warnUnlessAbsent } from "./absence";
-import { erreurAgent, fabriqueAgent } from "./agent";
+import { debugClass, warnClass, warnUnlessAbsent } from "./absence";
+import { erreurAgent, estErreurAgent, fabriqueAgent } from "./agent";
 import type { AgentBac, BacPourAgent, EtatBac } from "./agent";
 import { CaptureBornee, execCaptureMaxBytes } from "./capture";
 import { ensureImageLoaded } from "./chargeur-image";
@@ -1395,9 +1395,9 @@ export class UserSandbox implements BacPourAgent {
   /** Activité poussée à l'agent, sans l'attendre (le GC d'inactivité lit le mtime de /work). */
   private activite(): void {
     try {
-      this.agent.hello().catch((e: unknown) => warnThrottled("[sandbox] activity ping not sent", e));
+      this.agent.hello().catch(traceActivite);
     } catch (e) {
-      warnThrottled("[sandbox] activity ping not sent", e);
+      traceActivite(e);
     }
   }
 
@@ -1486,7 +1486,7 @@ export class UserSandbox implements BacPourAgent {
       proc.stdout.destroy();
       proc.stderr.destroy();
       await Promise.race([
-        proc.fin.catch((e: unknown) => warnThrottled("[sandbox] exec process end after kill", e)),
+        proc.fin.catch((e: unknown) => debugClass("[sandbox] exec process ended after the kill", e)),
         attendre(reglagesBac.attenteTueMs),
       ]);
       if (issue === "annule") {
@@ -1541,6 +1541,13 @@ export class UserSandbox implements BacPourAgent {
       return {};
     }
   }
+}
+
+/** Ping failure: an absent agent or a stopped container is expected (debug), anything else warns; class and code only. */
+function traceActivite(e: unknown): void {
+  if (estErreurAgent(e) && (e.code === "agent_unavailable" || e.code === "container_down"))
+    debugClass("[sandbox] activity ping skipped", e);
+  else warnClass("[sandbox] activity ping not sent", e);
 }
 
 function attendre(ms: number, signal?: AbortSignal): Promise<void> {

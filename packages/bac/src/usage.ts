@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/usage.ts — occupation du bac d'un compte (routes/_helpers.py : `_sandbox_size_bytes`, `sandbox_usage_bytes` en cache et à vol unique, `bump`, `invalidate`) et ménage des envois abandonnés (`_sweep_orphan_part_files`). */
-import { rstripPy, strPy } from "@elpis/commun";
+import { rstripPy, strPy, warnThrottled } from "@elpis/commun";
 import { config, pyPath, realpathPy } from "@elpis/config";
 
 import { appelDocker, decoderRemplace, labelFilter, labelTpl, which } from "./docker";
@@ -40,7 +40,8 @@ async function conteneursDeLInstance(noms: readonly string[], racine: string): P
       if (i > 0 && sous(ligne.slice(i + 1).trim())) retenus.add(ligne.slice(0, i).replace(/^\//u, ""));
     }
     return noms.filter((n) => retenus.has(n));
-  } catch {
+  } catch (e) {
+    warnThrottled("[sandbox] container mounts not inspected, none kept", e);
     return [];
   }
 }
@@ -57,7 +58,8 @@ export async function balayerPartsOrphelines(
     const ps = await appelDocker(["ps", ...filtres, "--format", "{{.Names}}"], 15_000);
     if (ps.delaiDepasse) return 0;
     noms = decoderRemplace(ps.sortie).split(/\s+/u).filter(Boolean);
-  } catch {
+  } catch (e) {
+    warnThrottled("[sandbox] running containers not listed, sweep skipped", e);
     return 0;
   }
   noms = await conteneursDeLInstance(noms, racineBacs);

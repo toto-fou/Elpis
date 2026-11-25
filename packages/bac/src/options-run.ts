@@ -4,6 +4,8 @@ import { lstat, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { rstripPy, stripPy } from "@elpis/commun";
+
+import { warnUnlessAbsent } from "./absence";
 import { config, pyPath } from "@elpis/config";
 
 /** Options à valeur admises telles quelles. */
@@ -246,7 +248,8 @@ async function donneesElpis(): Promise<string[]> {
       const brut = pyPath(d);
       try {
         return await avecDelai(realpath(brut), reglagesSources.delaiMs);
-      } catch {
+      } catch (e) {
+        warnUnlessAbsent("[sandbox] protected folder not resolved, normalized path kept", e);
         return path.posix.normalize(brut);
       }
     }),
@@ -262,7 +265,8 @@ async function sourceVerifiee(
   let reel: string;
   try {
     reel = await avecDelai(realpath(source), d);
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[sandbox] mount source refused, not resolved", e);
     return { motif: "source absente, illisible ou sans réponse" };
   }
   const forme = motifChemin(reel);
@@ -276,7 +280,8 @@ async function sourceVerifiee(
         return { motif: "un dossier parent de la source est modifiable par un autre compte que root" };
       if (parent === "/") break;
     }
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[sandbox] mount source refused, not readable", e);
     return { motif: "source illisible ou sans réponse" };
   }
   return { chemin: reel };

@@ -14,9 +14,11 @@ import {
   writeSync,
 } from "node:fs";
 
-import { journalDe } from "@elpis/commun";
+import { isErrno, journalDe, warnThrottled } from "@elpis/commun";
 import { pyJoin } from "@elpis/config";
 import { VerrouFichier } from "@elpis/verrous";
+
+import { warnUnlessAbsent } from "./absence";
 
 export const WORK_SUBDIR = "work";
 export const WORK_MARKER = ".work-migrated";
@@ -49,7 +51,9 @@ export function lireMarqueur(chemin: string): Buffer | null {
   let fd: number;
   try {
     fd = openSync(chemin, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ELOOP") && !isErrno(e, "ENOTDIR"))
+      warnThrottled("[sandbox] marker not readable", e);
     return null;
   }
   try {
@@ -79,7 +83,8 @@ export function ecrireMarqueur(chemin: string, texte: string): void {
 function estDossier(chemin: string): boolean {
   try {
     return statSync(chemin).isDirectory();
-  } catch {
+  } catch (e) {
+    warnUnlessAbsent("[sandbox] work path unreadable", e);
     return false;
   }
 }

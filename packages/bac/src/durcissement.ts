@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/durcissement.ts — durcissement des conteneurs des comptes : PATH des étapes root et du compte, entrée root de l'hôte, profil filtré. */
+import { warnThrottled } from "@elpis/commun";
+
 import { protectionsDe } from "./profils";
 import type { ProfilReseau } from "./profils";
 
@@ -82,6 +84,10 @@ export function lireEntree(inspection: string): { reseau: boolean; sansGain: boo
   try {
     valeurs = lignes.map((l) => JSON.parse(l) as unknown);
   } catch {
+    warnThrottled(
+      "[sandbox] hardening inspection unreadable, treated as not hardened",
+      new TypeError("not JSON"),
+    );
     return null;
   }
   const [privilegie, capacites, options] = valeurs;

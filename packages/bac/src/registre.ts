@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bac/src/registre.ts — bacs du process par compte (`get_user_sandbox`), bac du compte courant d'après l'enveloppe (exec_bridge, routes_lifecycle), statistiques et IP d'aperçu. */
-import { floatPy, HttpError, rstripPy, splitPy, stripPy } from "@elpis/commun";
+import { floatPy, HttpError, rstripPy, splitPy, stripPy, warnThrottled } from "@elpis/commun";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import {
   current,
@@ -107,7 +107,10 @@ export async function profilReseauEffectif(
   const enveloppe = resolveNetworkProfileId(uid);
   if (enveloppe) return enveloppe;
   if (rappel?.actif) {
-    const d = await rappel.identityForUsername(current()?.username || username).catch(() => null);
+    const d = await rappel.identityForUsername(current()?.username || username).catch((e: unknown) => {
+      warnThrottled("[sandbox] account identity unreadable, user network profile used", e);
+      return null;
+    });
     if (d?.network_profile_id) return d.network_profile_id;
   }
   return userNetworkProfileId(uid);

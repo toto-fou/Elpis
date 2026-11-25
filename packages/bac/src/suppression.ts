@@ -3,7 +3,7 @@
 import { lstat, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { messageErreurOs, reprPy } from "@elpis/commun";
+import { bestEffort, isErrno, messageErreurOs, reprPy } from "@elpis/commun";
 import { pyJoin } from "@elpis/config";
 import { supprimerArbreSous } from "@elpis/securite";
 
@@ -35,7 +35,8 @@ export async function supprimerDossierBac(
   try {
     try {
       await stat(dossier);
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT")) throw e;
       return [false, null];
     }
     const travail = pyJoin(dossier, WORK_SUBDIR);
@@ -110,7 +111,7 @@ export async function mettreBacDeCote(
     }
   } catch (e) {
     for (const [origine, destination] of faits.reverse())
-      await rename(destination, origine).catch(() => undefined);
+      await bestEffort("[sandbox] rename rollback", () => rename(destination, origine));
     throw e;
   }
   return faits;

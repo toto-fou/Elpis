@@ -1,0 +1,1 @@
+- Sandbox: failures of mount, marker, network-range, threshold and Docker output reads are now logged once per minute per cause (never the Docker stderr) instead of vanishing, and deleting a folder that cannot be inspected reports the error instead of "nothing to delete"; every refusal result is unchanged.

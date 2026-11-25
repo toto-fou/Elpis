@@ -3,7 +3,7 @@
 /** tools/codemod/move.mts — temporary: `git mv` a table of paths, then rewrite every specifier, package name, header path and path string that pointed at them; leftovers are reported. Usage: `node tools/codemod/move.mts [--root <dir>] <table.json>`. */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, posix } from "node:path";
+import { dirname, join, posix, resolve } from "node:path";
 
 /** One entry of a rename table; `rename` forces a package name change, otherwise it is inferred from packages/<name>. */
 export interface Move {
@@ -83,7 +83,7 @@ function listFiles(root: string): string[] {
 const MARKER = "codemod-move-pending.json";
 
 function markerPath(root: string): string {
-  return join(root, git(root, "rev-parse", "--git-dir").trim(), MARKER);
+  return resolve(root, git(root, "rev-parse", "--git-dir").trim(), MARKER);
 }
 
 /** Checks the whole table against a virtual copy of the tree (chained entries included) before anything moves. */
@@ -477,7 +477,7 @@ function main(args: string[]): number {
   try {
     const rootIdx = args.indexOf("--root");
     const root = rootIdx >= 0 ? args[rootIdx + 1]! : process.cwd();
-    const tablePath = args.filter((a, i) => !a.startsWith("--") && i !== rootIdx + 1)[0];
+    const tablePath = args.filter((a, i) => !a.startsWith("--") && (rootIdx < 0 || i !== rootIdx + 1))[0];
     if (!tablePath) throw new Error("usage: move.mts [--root <dir>] <table.json>");
     const r = applyMoves(root, JSON.parse(readFileSync(tablePath, "utf8")) as unknown);
     console.log(`moved ${r.applied.length}, already applied ${r.skipped.length}`);

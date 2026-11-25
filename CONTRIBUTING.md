@@ -80,6 +80,7 @@ it, and `npm run bump` copies it everywhere else: lockfile roots,
 `pyproject.toml`, the browser service, the RAG extractor, the desktop agent and
 the interface defaults. Internal workspace packages stay at `0.0.0` and depend
 on each other as `"@elpis/x": "*"`.
+The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages as `0.0.0`.
 
 - **Pull requests never change the version.** They add one fragment file under
   `changes/` (no merge conflicts on `CHANGELOG.md`).

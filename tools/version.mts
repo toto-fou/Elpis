@@ -30,7 +30,7 @@ const lire = (f: string): string => readFileSync(join(RACINE, f), "utf8");
 const ecrire = (f: string, s: string): void => writeFileSync(join(RACINE, f), s);
 
 /** Les package.json qui portent la version : la racine et les deux projets hors espace de travail ; les paquets internes restent à 0.0.0. */
-const PAQUETS = ["package.json", "browser-service/package.json", "tools/demo/package.json"];
+const PACKAGE_FILES = ["package.json", "browser-service/package.json", "tools/demo/package.json"];
 
 const normalise = (s: string): string => s.replace(/\r\n/g, "\n");
 type ChangeType = (typeof TYPES)[number];
@@ -109,6 +109,43 @@ export function availableFragments(root: string): {
   return { files, byType };
 }
 
+/** Workspace rules: every package is private at 0.0.0, every `@elpis/*` dependency is `"*"` and names a workspace, every lock entry for one is a link. */
+export function internalProblems(root: string): string[] {
+  const out: string[] = [];
+  const dirs = ["packages", "apps"].flatMap((d) =>
+    readdirSync(join(root, d), { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => `${d}/${e.name}`),
+  );
+  const found = [...dirs, "frontend"]
+    .filter((d) => existsSync(join(root, d, "package.json")))
+    .map(
+      (d) =>
+        [
+          d,
+          JSON.parse(readFileSync(join(root, d, "package.json"), "utf8")) as Record<string, unknown>,
+        ] as const,
+    );
+  const names = new Set(found.map(([, p]) => p["name"]));
+  for (const [d, p] of found) {
+    if (p["private"] !== true) out.push(`${d}/package.json: not private`);
+    if (p["version"] !== "0.0.0")
+      out.push(`${d}/package.json: version ${String(p["version"])} instead of 0.0.0`);
+    for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+      for (const [dep, spec] of Object.entries((p[field] ?? {}) as Record<string, string>)) {
+        if (!dep.startsWith("@elpis/")) continue;
+        if (spec !== "*") out.push(`${d}/package.json: ${dep} is "${spec}" instead of "*"`);
+        if (!names.has(dep)) out.push(`${d}/package.json: ${dep} is not a workspace`);
+      }
+    }
+  }
+  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as Verrou;
+  for (const [k, v] of Object.entries(lock.packages))
+    if (k.startsWith("node_modules/@elpis/") && v["link"] !== true)
+      out.push(`package-lock.json: ${k} is not a link`);
+  return out;
+}
+
 /** `a` > `b` en semver X.Y.Z. */
 function plusRecente(a: string, b: string): boolean {
   const [x, y] = [a, b].map((v) => v.split(".").map(Number));
@@ -119,30 +156,38 @@ function plusRecente(a: string, b: string): boolean {
 /** Chaque emplacement et la version qu'il porte (`null` : motif introuvable). */
 function releve(): [string, string | null][] {
   const out: [string, string | null][] = [];
-  for (const f of PAQUETS) out.push([f, (JSON.parse(lire(f)) as Paquet).version ?? null]);
+  for (const f of PACKAGE_FILES) out.push([f, (JSON.parse(lire(f)) as Paquet).version ?? null]);
   for (const f of VERROUS) {
     const v = JSON.parse(lire(f)) as Verrou;
-    out.push([`${f} (racine)`, v.version ?? null], [`${f} packages[""]`, v.packages[""]?.version ?? null]);
+    out.push([`${f} (root)`, v.version ?? null], [`${f} packages[""]`, v.packages[""]?.version ?? null]);
   }
   for (const [f, motif] of TEXTES) out.push([f, motif.exec(lire(f))?.[1] ?? null]);
   return out;
 }
 
-/** Écrit `version` à chaque emplacement. */
+/** Écrit `version` à chaque emplacement : tout est calculé et validé avant le premier fichier écrit. */
 function appliquer(version: string): void {
-  for (const f of PAQUETS) ecrire(f, lire(f).replace(/^(\s*"version": )"[^"]*"/m, `$1"${version}"`));
+  const writes: [string, string][] = [];
+  for (const f of PACKAGE_FILES) {
+    const s = lire(f);
+    if (!/^(\s*"version": )"[^"]*"/m.test(s)) throw new Error(`${f} : version introuvable`);
+    writes.push([f, s.replace(/^(\s*"version": )"[^"]*"/m, `$1"${version}"`)]);
+  }
   for (const f of VERROUS) {
     const v = JSON.parse(lire(f)) as Verrou;
+    if (v.version === undefined || v.packages[""]?.version === undefined)
+      throw new Error(`${f} : version introuvable`);
     v.version = version;
-    if (v.packages[""]) v.packages[""].version = version;
-    ecrire(f, JSON.stringify(v, null, 2) + "\n");
+    v.packages[""].version = version;
+    writes.push([f, JSON.stringify(v, null, 2) + "\n"]);
   }
   for (const [f, motif] of TEXTES) {
     const s = lire(f);
     const m = motif.exec(s);
     if (!m) throw new Error(`${f} : version introuvable`);
-    ecrire(f, s.slice(0, m.index) + m[0].replace(m[1]!, version) + s.slice(m.index + m[0].length));
+    writes.push([f, s.slice(0, m.index) + m[0].replace(m[1]!, version) + s.slice(m.index + m[0].length)]);
   }
+  for (const [f, text] of writes) ecrire(f, text);
 }
 
 /** `--check` : tout égal à la racine, et une section du CHANGELOG pour cette version. */
@@ -153,7 +198,7 @@ function verifier(): number {
   const section = new RegExp(String.raw`^## ${attendue.replaceAll(".", "\\.")} — `, "m").test(
     normalise(lire("CHANGELOG.md")),
   );
-  const problemes = fragmentProblems(RACINE);
+  const problemes = [...fragmentProblems(RACINE), ...internalProblems(RACINE)];
   for (const p of problemes) console.error(p);
   if (!section) console.error(`CHANGELOG.md : pas de section « ## ${attendue} — »`);
   if (ecarts.length || !section || problemes.length) return 1;

@@ -8,7 +8,7 @@ follow [SemVer](https://semver.org/).
 
 ### Fixed
 
-- **Browser: upgraded installs keep Playwright and its Chromium headless shell in step.** `./elpis upgrade` reinstalls the browser modules and the matching headless shell when `browser-service/package-lock.json` changed, and `./elpis doctor` checks the exact headless shell revision the installed Playwright expects.
+- **Browser: upgraded installs keep Playwright and its Chromium headless shell in step.** `./elpis upgrade` reinstalls the browser modules and the matching headless shell when `browser-service/package-lock.json` changed, and `./elpis doctor` checks the exact headless shell revision the installed Playwright expects. A failed or interrupted browser update keeps the previous modules in place. `./elpis upgrade` now refuses to run as root when the repository belongs to another account: run it from that account, it asks for sudo itself.
 
 ## 0.2.0 — 2026-11-25
 

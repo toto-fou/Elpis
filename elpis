@@ -1245,7 +1245,7 @@ navigateurs_bac() {
     src="$(_navigateurs "$1")"
     { [ -d "$src" ] && chemin_refuse "$UNIT_PREFIX-toolhost" x "$src" >/dev/null; } || return 0
     [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ] || { warn "PLAYWRIGHT_BROWSERS_PATH ($src) hors de portée de $UNIT_PREFIX-toolhost : navigateur des bacs indisponible tant que ce dossier n'est pas accessible aux autres comptes (docs/operations.md, « Service accounts »)."; return 0; }
-    # Lue par l'opérateur (jamais par root : aucun lien à lui n'est suivi), copiée par tar ; à jour si les dossiers de révision et leurs marqueurs INSTALLATION_COMPLETE sont les mêmes.
+    # Read as the operator (root never follows the operator's links), copied with tar; up to date when the revision folders and their INSTALLATION_COMPLETE markers match.
     lister() { find "$1" -mindepth 1 -maxdepth 2 \( -type d -o -name INSTALLATION_COMPLETE \) -printf '%P\n' | sort; }
     if [ ! -d "$copie" ] || [ "$( (cd / && setsid -w runuser -u "$1" -- find "$src" -mindepth 1 -maxdepth 2 \( -type d -o -name INSTALLATION_COMPLETE \) -printf '%P\n' </dev/null) | sort)" != "$(lister "$copie")" ]; then
         tmp="$(mktemp -d "${copie%/*/*}/.$UNIT_PREFIX-ms-playwright.XXXXXX")" || return 1
@@ -1812,7 +1812,7 @@ cmd_service() {
             ok "Services systemd retirés."
             ;;
         browsers)
-            # Copie des navigateurs de l'opérateur pour l'hôte d'outils (un compte par service), seulement si une copie est en service ; rien d'autre (appelée par cmd_upgrade).
+            # Refreshes the toolhost copy of the operator's browsers (separated accounts) when a copy is in use; called by cmd_upgrade.
             [ "$(mode_installe)" = separes ] && [ -d "$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost/ms-playwright" ] || return 0
             charger_env_sur
             local op="${ELPIS_USER:-${SUDO_USER:-$(stat -c %U -- "$ROOT")}}"
@@ -1968,7 +1968,7 @@ print(" ".join(str(x.get("id")) for x in p if isinstance(x, dict) and x.get("mod
     return 0
 }
 
-# Révision du headless shell de Chromium que les modules installés de Playwright attendent (browsers.json) : des chiffres, sinon rien et la raison en une ligne sur stderr.
+# Headless shell revision expected by the installed Playwright (browsers.json): digits, or nothing with the reason on stderr.
 revision_shell_attendue() {
     app_cmd timeout 10 python3 -I -c 'import json, re, sys
 try:
@@ -1979,7 +1979,7 @@ except Exception as e:
     print("browsers.json de Playwright illisible : " + type(e).__name__ + " " + str(e)[:80], file=sys.stderr)' "$ROOT/browser-service/node_modules/playwright-core/browsers.json" || [ $? -ne 124 ] || echo "browsers.json de Playwright : délai de lecture dépassé (10 s)" >&2
 }
 
-# Vrai si le headless shell de la révision $2 (des chiffres) est complet dans les navigateurs $1 : marqueur INSTALLATION_COMPLETE, binaire ordinaire, exécutable, non vide ; vu par le compte $3 s'il est donné.
+# True if the headless shell of revision $2 is complete in browsers path $1 (INSTALLATION_COMPLETE, regular non-empty executable), as seen by account $3 when given.
 shell_present() {
     local d="$1/chromium_headless_shell-${2:-}" b
     [[ "${2:-}" =~ ^[0-9]+$ ]] || return 1
@@ -1988,7 +1988,7 @@ shell_present() {
     [ -f "$d/INSTALLATION_COMPLETE" ] && [ -f "$b" ] && [ -x "$b" ] && [ -s "$b" ]
 }
 
-# Vrai si la révision attendue du headless shell manque (browsers.json illisible compris) dans les navigateurs du compte qui lance l'installation.
+# True if the expected headless shell revision is missing (unreadable browsers.json included) from the running account's browsers.
 shell_navigateur_manquant() {
     local rev pw
     rev="$(revision_shell_attendue)"
@@ -1996,7 +1996,7 @@ shell_navigateur_manquant() {
     ! shell_present "$pw" "$rev"
 }
 
-# Vrai (périmés ; 1 seul code dit à jour, un délai dépassé aussi compte périmé) si les modules installés du service navigateur (node_modules/.package-lock.json) diffèrent de browser-service/package-lock.json : version d'un paquet ou paquet manquant ; toute erreur de lecture, entrée nulle ou fichier absent compte comme périmé, avec la raison sur stderr.
+# True (stale) if the installed browser modules differ from browser-service/package-lock.json; any read error, timeout or missing file counts as stale, with the reason on stderr.
 modules_navigateur_perimes() {
     local bs="$ROOT/browser-service" rc=0
     app_cmd timeout 20 python3 -I -c 'import json, sys
@@ -2034,7 +2034,7 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"
     pw="${PLAYWRIGHT_BROWSERS_PATH:-}"
     [ -n "$pw" ] || [ "$(mode_installe)" != separes ] || pw="$(systemctl show -p Environment --value "$UNIT_PREFIX-toolhost" 2>/dev/null | tr ' ' '\n' | sed -n 's/^PLAYWRIGHT_BROWSERS_PATH=//p')"
     if [ -z "$pw" ]; then
-        # Sans variable dans l'unité, l'hôte d'outils lit le cache de son propre compte (packages/bac/src/navigateur.ts), pas celui de l'opérateur.
+        # Without the unit variable, the toolhost reads its own account's cache (packages/bac/src/navigateur.ts), not the operator's.
         if [ "$(mode_installe)" = separes ]; then h="$(getent passwd "$UNIT_PREFIX-toolhost" | cut -d: -f6)"; [ -z "$h" ] || pw="$h/.cache/ms-playwright"
         elif [ "$(id -u)" -eq 0 ]; then pw="$(_navigateurs "$(stat -c %U -- "$ROOT")")"; fi
     fi
@@ -3083,7 +3083,7 @@ cmd_upgrade() {
             ELPIS_NODE_CACHE="$CACHE_NODE" "$ROOT/deploy/node/installer.sh" navigateur-shell \
                 || die "Chromium du service navigateur non installé (réseau ?) : relancez ./elpis upgrade --no-backup une fois corrigé."
         fi
-        # Un compte par service : l'hôte d'outils lit sa copie des navigateurs (/var/lib/…/ms-playwright), rafraîchie par root avant le redémarrage.
+        # Separated accounts: the toolhost reads its own copy of the browsers (/var/lib/…/ms-playwright), refreshed by root before the restart.
         if [ "$shell_requis" = 1 ] && [ "$(mode_installe)" = separes ] && ! sudo "$ROOT/elpis" service browsers; then
             nav_echec="Navigateurs de Playwright mis à jour mais non copiés pour $UNIT_PREFIX-toolhost : le navigateur des sandboxes ne démarre pas avant sudo ./elpis service install."
             warn "$nav_echec"
@@ -3104,7 +3104,7 @@ puis ./elpis restart. Sans elle, fichiers, éditeur et git des sandboxes ne marc
         cmd_stop
         cmd_start || die "L'application ne répond pas après la mise à jour (voir ci-dessus) : ./elpis logs main"
     fi
-    # Les bacs montaient l'ancien node_modules : retiré seulement après le redémarrage.
+    # Sandboxes mounted the old node_modules: removed only after the restart.
     [ ! -d "$ROOT/browser-service/.modules-anciens" ] || rm -rf -- "$ROOT/browser-service/.modules-anciens" \
         || warn "Ancien node_modules du service navigateur non supprimé (browser-service/.modules-anciens) : à retirer à la main."
     # Un compte par service : base et diagnostic vus par le core avec les clés des services, sous sudo.

@@ -14,7 +14,7 @@ DIST_WEB="$ROOT/frontend/dist"
 DIST_NAV="$ROOT/browser-service/dist"
 NETTOYER=()
 NPM_CHEMIN=""
-# Échange de node_modules en cours : ANCIEN_DEPUIS (mis de côté) doit revenir en ANCIEN_VERS si l'échange est interrompu ou échoue.
+# node_modules swap in progress: ANCIEN_DEPUIS (set aside) goes back to ANCIEN_VERS if the swap is interrupted or fails.
 ANCIEN_DEPUIS=""; ANCIEN_VERS=""
 nettoyer() {
     if [ -n "$ANCIEN_DEPUIS" ] && [ ! -e "$ANCIEN_VERS" ] && [ ! -L "$ANCIEN_VERS" ] && { [ -e "$ANCIEN_DEPUIS" ] || [ -L "$ANCIEN_DEPUIS" ]; }; then mv -T -- "$ANCIEN_DEPUIS" "$ANCIEN_VERS"; fi
@@ -235,7 +235,7 @@ installer_navigateur() {
     installer_bundle "Service navigateur" "$DIST_NAV" browser/dist bundle_navigateur_sain build:browser "au service navigateur en TypeScript"
 }
 
-# Modules du service navigateur : npm ci dans un dossier voisin (package.json et verrou copiés), avec --avec-shell le headless shell qu'ils attendent y est installé avant, puis node_modules remplacé d'un coup (l'ancien remis en place au moindre échec) ; Playwright est chargé à l'exécution depuis node_modules, il ne doit jamais être vidé avant que tout soit prêt.
+# Browser service modules: npm ci in a sibling folder (with --avec-shell, plus the headless shell they expect), then node_modules swapped at once, the old one restored on any failure: Playwright loads from node_modules at run time, so it is never emptied first.
 installer_navigateur_modules() {
     local bs="$ROOT/browser-service" tmp node chemin neuf ancien="$ROOT/browser-service/.modules-anciens"
     [ -f "$bs/package-lock.json" ] || die "browser-service/package-lock.json absent."
@@ -256,18 +256,18 @@ installer_navigateur_modules() {
         ( umask 022; cd "$neuf" && PATH="$chemin" PLAYWRIGHT_SKIP_BROWSER_GC=1 ./node_modules/.bin/playwright install --only-shell chromium ) \
             || die "Installation de Chromium échouée (réseau ?) : node_modules en place inchangé."
     fi
-    # Reste d'un passage précédent : supprimé, sinon mis à l'écart ; jamais un échec définitif.
+    # Leftover of an earlier run: removed, else moved aside; never a permanent failure.
     rm -rf "$ancien" 2>/dev/null || mv -T -- "$ancien" "$(mktemp -u "$bs/.modules-restes.XXXXXX")" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
     ANCIEN_DEPUIS="$ancien"; ANCIEN_VERS="$bs/node_modules"
     if [ -e "$bs/node_modules" ] || [ -L "$bs/node_modules" ]; then mv -T -- "$bs/node_modules" "$ancien" || die "node_modules en place non déplacé : inchangé."; fi
     mv -T -- "$neuf/node_modules" "$bs/node_modules" || die "Nouveaux modules non mis en place : node_modules d'avant remis."
     ANCIEN_DEPUIS=""
-    # Les bacs en marche montent l'ancien dossier : ELPIS_GARDER_MODULES=1 le laisse à l'appelant (retiré après le redémarrage).
+    # Running sandboxes mount the old folder: ELPIS_GARDER_MODULES=1 leaves it to the caller (removed after the restart).
     [ "${ELPIS_GARDER_MODULES:-0}" = 1 ] || rm -rf "$ancien" || avert "Ancien node_modules ($ancien) non supprimé : à retirer à la main."
     ok "Modules du service navigateur installés."
 }
 
-# Headless shell de Chromium (et ffmpeg) que les modules installés de Playwright attendent.
+# Chromium headless shell (and ffmpeg) expected by the installed Playwright modules.
 installer_navigateur_shell() {
     local bs="$ROOT/browser-service" node chemin="$PATH"
     [ -x "$bs/node_modules/.bin/playwright" ] || die "browser-service/node_modules/.bin/playwright absent : modules du service navigateur d'abord."

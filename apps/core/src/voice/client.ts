@@ -68,8 +68,7 @@ class UnsupportedProtocol extends TransportError {
 }
 
 const THINK = /<think>[\s\S]*?<\/think>/giu;
-/** `$` de Python : fin du texte ou juste avant un dernier `\n`. */
-const FENCES = /^```[a-zA-Z]*\n?|\n?```(?=\n?(?![^]))/gu;
+const FENCES = /^```[a-zA-Z]*\n?|\n?```$/gu;
 
 function texte(v: unknown): string {
   return v === null || v === undefined ? "" : strPy(v);

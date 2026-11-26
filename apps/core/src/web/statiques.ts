@@ -64,7 +64,8 @@ const NON_SERVIS = /^(?:src\/|test\/|node_modules\/|dist\/\.vite\/|[^/]+\.(?:ts|
 
 const ENCODAGES = new Set([".gz", ".z", ".bz2", ".xz", ".br"]);
 
-const MISSING_FILE = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
+const UNSERVABLE_PATH = ["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP", "ERR_INVALID_ARG_VALUE"];
+const MISSING_FILE = (e: unknown): boolean => UNSERVABLE_PATH.some((code) => isErrno(e, code));
 
 /** Type de `mimetypes` (Python 3.13, ajouts de server/app.py ; `x.js.gz` prend le type intérieur), charset sur les `text/*`. */
 export function typeStatique(chemin: string): string {

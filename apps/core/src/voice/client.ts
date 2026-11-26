@@ -235,7 +235,7 @@ async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): P
   } catch (e) {
     throw traduireErreur(e, recues);
   } finally {
-    void bestEffort("[voice] agent close", () => agent.destroy());
+    await bestEffort("[voice] agent close", () => agent.destroy());
   }
 }
 

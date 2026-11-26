@@ -1164,8 +1164,15 @@ export async function installSkillZip(
       for (const [, c] of cibles)
         if (!presentes.has(c) || deCote.has(c))
           await bestEffort("[skills] install rollback cleanup", () => rmtree(c, true));
-      for (const [c, bak] of miseDeCote)
-        await bestEffort("[skills] install rollback restore", () => rename(bak, c));
+      for (const [c, bak] of miseDeCote) {
+        try {
+          await rename(bak, c);
+        } catch (e2) {
+          log().error(
+            `[skills] install rollback could not restore ${bak} to ${c} (${e2 instanceof Error ? e2.name : "non-error"})`,
+          );
+        }
+      }
       throw e;
     }
     for (const [, bak] of miseDeCote) await rmtree(bak, true);

@@ -20,7 +20,6 @@ import {
   getPy,
   HttpError,
   intPy,
-  lowerPy,
   poserCle,
   pyJsonLoadsOctets,
   veritePy,
@@ -582,9 +581,9 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   const attenduMtime = mtimeBrut === null ? null : valeurNombre(mtimeBrut);
   let attenduSha = getPy(donnees, "expected_sha256");
   if (attenduSha !== null) {
-    if (typeof attenduSha !== "string" || !SHA_RE.test(lowerPy(attenduSha)))
+    if (typeof attenduSha !== "string" || !SHA_RE.test(attenduSha.toLowerCase()))
       throw new HttpError(400, "expected_sha256 invalide (64 caractères hexadécimaux)");
-    attenduSha = lowerPy(attenduSha);
+    attenduSha = attenduSha.toLowerCase();
   }
   const source = getPy(donnees, "source") === "restore" ? "restore" : "editor";
   const qMb = await quotaMb(ctx.rappel, uid);

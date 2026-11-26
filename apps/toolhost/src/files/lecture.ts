@@ -8,10 +8,8 @@ import {
   getPy,
   guessTypePy,
   HttpError,
-  lowerPy,
   poserCle,
   pyJsonLoadsOctets,
-  stripPy,
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -164,11 +162,11 @@ export function apercuRecherche(h: Dict, apercu = 120): Dict {
   const decalage = col - 1 - entierDe(h, "match_start");
   const longueur = Array.from(fenetre).length;
   const entiere = decalage === 0 && longueur - entierDe(h, "match_end") < apercu;
-  let preview = stripPy(fenetre);
+  let preview = fenetre.trim();
   if (!entiere || Array.from(preview).length > apercu) {
     const debut = Math.max(0, col - 40);
     preview =
-      (debut > 0 ? "…" : "") + stripPy(tranchePy(fenetre, debut - decalage, debut - decalage + apercu)) + "…";
+      (debut > 0 ? "…" : "") + tranchePy(fenetre, debut - decalage, debut - decalage + apercu).trim() + "…";
   }
   const f = String(getPy(h, "file"));
   return { path: f, name: f.slice(f.lastIndexOf("/") + 1), line: getPy(h, "line"), col, preview };
@@ -196,7 +194,7 @@ async function verifierEtats(ctx: ContexteFichiers, uid: number, corps: unknown)
     if (!estNombre(m)) continue;
     const t = getPy(item, "size");
     const s = getPy(item, "sha256");
-    const sha = typeof s === "string" && SHA_RE.test(lowerPy(s)) ? lowerPy(s) : null;
+    const sha = typeof s === "string" && SHA_RE.test(s.toLowerCase()) ? s.toLowerCase() : null;
     let rel: string;
     try {
       rel = relEditeur(racine, p);
@@ -369,7 +367,8 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
         });
         let fichiers = l.entries
           .filter(
-            (e) => entierDe(e, "size") <= maxFile && !SKIP_EXTS.has(lowerPy(suffixeDe(String(e["path"])))),
+            (e) =>
+              entierDe(e, "size") <= maxFile && !SKIP_EXTS.has(suffixeDe(String(e["path"])).toLowerCase()),
           )
           .map((e) => String(e["path"]));
         const t = l.truncated || fichiers.length > maxScanned;
@@ -477,7 +476,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       const uid = uidDe(q);
       if (!path || Array.from(path).length > 1024) throw new HttpError(400, "Path invalide");
       const rel = relEditeur(await ctx.bac.racine(uid), path);
-      if (!lowerPy(rel).endsWith(".docx")) throw new HttpError(400, "Pas un fichier .docx");
+      if (!rel.toLowerCase().endsWith(".docx")) throw new HttpError(400, "Pas un fichier .docx");
       const agent = await agentDe(ctx, uid, "Lecture");
       const e = await statUn(agent, rel, "Lecture");
       if (getPy(e, "kind") !== "file") throw new HttpError(404, "Fichier introuvable");
@@ -547,7 +546,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
     }),
     routeLecture("GET", "/api/sandbox/history/blob", async (q, r) => {
       const { sha } = entrees(q, { query: { sha: py.str().defaut("") } }).query;
-      const donnees = await getBlob(uidDe(q), lowerPy(sha || ""));
+      const donnees = await getBlob(uidDe(q), (sha || "").toLowerCase());
       if (donnees === null) throw new HttpError(404, "Version introuvable");
       let mt = "text/plain; charset=utf-8";
       try {

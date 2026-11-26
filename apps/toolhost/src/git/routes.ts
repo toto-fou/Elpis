@@ -7,18 +7,16 @@ import {
   getPy,
   HttpError,
   intPy,
-  lowerPy,
   nomTypePy,
   ouPy,
-  prefixePy,
   pyJsonLoadsOctets,
   splitlinesPy,
   splitPy,
-  stripPy,
   strPy,
   urlsplit,
   veritePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -70,13 +68,13 @@ interface Depot {
 
 /** `_ref_arg` : nom de branche, remote ou commit venu du client ; jamais une option (« - » en tête). */
 export function refArg(valeur: unknown, quoi = "Référence"): string {
-  const v = typeof valeur === "string" ? stripPy(valeur) : "";
+  const v = typeof valeur === "string" ? valeur.trim() : "";
   if (!v || v.startsWith("-") || !REF_RE.test(v)) throw new HttpError(400, `${quoi} invalide`);
   return v;
 }
 
 export function hashArg(valeur: unknown): string {
-  const v = typeof valeur === "string" ? stripPy(valeur) : "";
+  const v = typeof valeur === "string" ? valeur.trim() : "";
   if (!HASH_RE.test(v)) throw new HttpError(400, "Hash invalide");
   return v;
 }
@@ -125,7 +123,7 @@ function texteNu(v: unknown): string {
   if (!veritePy(v)) return "";
   if (typeof v !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'strip'`);
-  return stripPy(v);
+  return v.trim();
 }
 
 /** `await request.json()` du Python : JSON invalide levé (500), objet attendu ensuite par `data.get`. */
@@ -233,11 +231,11 @@ function auth(data: unknown): [string, string] | null {
 
 /** `_refus_relais` : requête refusée par le relais (politique, pas authentification) → 409 avec ses motifs. */
 function refusRelais(r: GitResult): void {
-  if (r.refus.length && !r.ok) throw new HttpError(409, prefixePy(r.refus.join("\n"), 500));
+  if (r.refus.length && !r.ok) throw new HttpError(409, safeSlice(r.refus.join("\n"), 0, 500));
 }
 
 function sortieOu(r: GitResult): string {
-  return stripPy(r.stderr || r.stdout || "");
+  return (r.stderr || r.stdout || "").trim();
 }
 
 /** `_reseau` : commande réseau vers `url` par le relais ; échéance → 504, refus du relais → 409. */
@@ -290,11 +288,11 @@ async function refsDuPush(
     pushRefs: [],
   });
   if (essai.returncode !== 0 && essai.returncode !== 1)
-    throw new HttpError(400, prefixePy(sortieOu(essai), 500));
+    throw new HttpError(400, safeSlice(sortieOu(essai), 0, 500));
   const p = refsPorcelaine(essai.stdout);
   const n = (k: string): string[] => p[k] ?? [];
   if (n("refus").length || (essai.returncode === 1 && !n("maj").length && !n("force").length))
-    throw new HttpError(400, prefixePy(sortieOu(essai), 500) || "Push refusé par le dépôt distant");
+    throw new HttpError(400, safeSlice(sortieOu(essai), 0, 500) || "Push refusé par le dépôt distant");
   if (n("suppr").length)
     throw new HttpError(409, `Relais Git : suppression de ${n("suppr").slice(0, 5).join(", ")} refusée`);
   if (n("force").length && !o.force)
@@ -313,10 +311,10 @@ async function refsDuPush(
 
 /** `_remote_suivi` : remote de la branche courante, sinon origin ; « . » : branche qui suit une branche locale. */
 async function remoteSuivi(d: Depot): Promise<string> {
-  const b = stripPy((await git(d, ["branch", "--show-current"])).stdout);
+  const b = (await git(d, ["branch", "--show-current"])).stdout.trim();
   if (b) {
     const r = await git(d, ["config", "--get", `branch.${b}.remote`]);
-    const nom = stripPy(r.stdout);
+    const nom = r.stdout.trim();
     if (r.ok && nom === ".") return ".";
     if (r.ok && nom) return refArg(nom, "Remote de la branche");
   }
@@ -326,18 +324,18 @@ async function remoteSuivi(d: Depot): Promise<string> {
 /** `_mode_pull` : « Pull (rebase) » rebase ; « Pull » suit `pull.rebase`/`pull.ff` du dépôt, avance rapide seule par défaut. */
 async function modePull(d: Depot, rebase: boolean): Promise<string> {
   if (rebase) return "--rebase";
-  const b = stripPy((await git(d, ["branch", "--show-current"])).stdout);
+  const b = (await git(d, ["branch", "--show-current"])).stdout.trim();
   let valeur = "";
   for (const cle of [...(b ? [`branch.${b}.rebase`] : []), "pull.rebase"]) {
     const r = await git(d, ["config", "--get", cle]);
-    if (r.ok && stripPy(r.stdout)) {
-      valeur = lowerPy(stripPy(r.stdout));
+    if (r.ok && r.stdout.trim()) {
+      valeur = r.stdout.trim().toLowerCase();
       break;
     }
   }
   if (["true", "merges", "interactive", "i", "m", "1", "yes", "on"].includes(valeur)) return "--rebase";
   const ff = await git(d, ["config", "--get", "pull.ff"]);
-  const ffv = ff.ok ? lowerPy(stripPy(ff.stdout)) : "";
+  const ffv = ff.ok ? ff.stdout.trim().toLowerCase() : "";
   if (ffv === "only") return "--ff-only";
   if (
     ["false", "0", "no", "off"].includes(valeur) ||
@@ -360,7 +358,7 @@ async function branchesCourantes(
   for (const [p, f] of tetes) {
     const brut = lus.get(f) ?? null;
     if (brut !== null) {
-      const t = stripPy(DECODEUR.decode(brut));
+      const t = DECODEUR.decode(brut).trim();
       rendu.set(p, t.startsWith("ref: refs/heads/") ? t.slice("ref: refs/heads/".length) : "");
     } else {
       const r = await run(agent, p, ["branch", "--show-current"], {
@@ -368,7 +366,7 @@ async function branchesCourantes(
         maxOut: 4096,
         passive: true,
       });
-      rendu.set(p, r.ok ? stripPy(r.stdout) : "");
+      rendu.set(p, r.ok ? r.stdout.trim() : "");
     }
   }
   return rendu;
@@ -430,7 +428,7 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
   )) as [GitResult, GitResult, GitResult, GitResult, GitResult, GitResult];
   let [ahead, behind] = [0, 0];
   if (ab.returncode === 0) {
-    const parts = splitPy(stripPy(ab.stdout));
+    const parts = splitPy(ab.stdout.trim());
     if (parts.length === 2) [ahead, behind] = [intPy(parts[0]), intPy(parts[1])];
   }
   const staged: Dict[] = [];
@@ -451,7 +449,7 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
     if (y === "M" || y === "D") modified.push({ path: fpath, status: y });
     else if (y === "?" && x === "?") untracked.push({ path: fpath });
   }
-  const remoteUrlTexte = remote.returncode === 0 ? stripPy(remote.stdout) : "";
+  const remoteUrlTexte = remote.returncode === 0 ? remote.stdout.trim() : "";
   const index = numstat(ns.stdout);
   const arbreDeTravail = numstat(ns2.stdout);
   for (const [liste, stats] of [
@@ -466,7 +464,7 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
   return {
     is_repo: true,
     repo: repo || ".",
-    branch: stripPy(branche.stdout) || "(HEAD détaché)",
+    branch: branche.stdout.trim() || "(HEAD détaché)",
     ahead,
     behind,
     remote_url: remoteUrlTexte,
@@ -501,7 +499,7 @@ function conflitsDuStatus(sortie: string): string[] {
 }
 
 function message(r: GitResult, n = 200): string {
-  return prefixePy(stripPy(r.stdout || r.stderr), n);
+  return safeSlice((r.stdout || r.stderr).trim(), 0, n);
 }
 
 export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
@@ -557,15 +555,15 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       let current = "";
       for (const ligne of splitlinesPy(r.stdout)) {
         const parts = ligne.split("|");
-        const nom = stripPy(parts[0] ?? "");
-        if (parts.length > 1 && stripPy(parts[1] ?? "") === "*") current = nom;
+        const nom = (parts[0] ?? "").trim();
+        if (parts.length > 1 && (parts[1] ?? "").trim() === "*") current = nom;
         local.push(nom);
       }
-      if (!current) current = stripPy((await git(d, ["branch", "--show-current"])).stdout);
+      if (!current) current = (await git(d, ["branch", "--show-current"])).stdout.trim();
       const rr = await git(d, ["branch", "-r", "--format=%(refname:short)"]);
       const remote = splitlinesPy(rr.stdout)
-        .filter((b) => stripPy(b) && !b.includes("HEAD"))
-        .map((x) => stripPy(x));
+        .filter((b) => b.trim() && !b.includes("HEAD"))
+        .map((x) => x.trim());
       return { current, local, remote };
     }),
     route("GET", "log", async (q, uid) => {
@@ -609,12 +607,12 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const d: Depot = { uid, agent, rel: dir ? await relDe(ctx, uid, dir) : "" };
       if (d.rel) await relaye(() => d.agent.fsop("mkdir", { path: d.rel, parents: true }));
       const r = await git(d, ["init"]);
-      if (r.returncode !== 0) throw new HttpError(500, stripPy(r.stderr));
+      if (r.returncode !== 0) throw new HttpError(500, r.stderr.trim());
       const nom = texteNu(getPy(data, "user_name"));
       const email = texteNu(getPy(data, "user_email"));
       if (nom) await git(d, ["config", "user.name", nom]);
       if (email) await git(d, ["config", "user.email", email]);
-      return { ok: true, repo: dir || ".", message: stripPy(r.stdout) };
+      return { ok: true, repo: dir || ".", message: r.stdout.trim() };
     }),
     route("POST", "clone", async (q, uid) => {
       const data = corps(q);
@@ -644,7 +642,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
           data,
           timeoutS: 120,
         });
-        if (r.returncode !== 0) throw new HttpError(400, prefixePy(sortieOu(r), 500));
+        if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
         valides = r.identifiantsDemandes;
       } catch (e) {
         if (e instanceof HttpError) {
@@ -679,13 +677,13 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
     avecDepot("stage", async (d, data) => {
       const paths = pathsArg(ouPy(getPy(data, "paths"), []));
       const r = await git(d, paths.length ? ["add", "--", ...paths] : ["add", "-A"]);
-      if (r.returncode !== 0) throw new HttpError(400, stripPy(r.stderr));
+      if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
       return { ok: true };
     }),
     avecDepot("unstage", async (d, data) => {
       const paths = pathsArg(ouPy(getPy(data, "paths"), []));
       const r = await git(d, paths.length ? ["reset", "HEAD", "--", ...paths] : ["reset", "HEAD"]);
-      if (r.returncode !== 0) throw new HttpError(400, stripPy(r.stderr));
+      if (r.returncode !== 0) throw new HttpError(400, r.stderr.trim());
       return { ok: true };
     }),
     avecDepot("discard", async (d, data) => {
@@ -707,9 +705,8 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const msg = texteNu(getPy(data, "message"));
       if (!msg) throw new HttpError(400, "Message requis");
       const r = await git(d, ["commit", "-m", msg, "--author", auteur(d.uid)]);
-      if (r.returncode !== 0)
-        throw new HttpError(400, prefixePy(stripPy(r.stderr) || stripPy(r.stdout), 500));
-      return { ok: true, message: prefixePy(stripPy(r.stdout), 200) };
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice(r.stderr.trim() || r.stdout.trim(), 0, 500));
+      return { ok: true, message: safeSlice(r.stdout.trim(), 0, 200) };
     }),
     avecDepot("push", async (d, data) => {
       const remote = refArg(ouPy(getPy(data, "remote"), "origin"), "Remote");
@@ -720,8 +717,8 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       if (!branche) {
         const amont = await git(d, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
         const config = await git(d, ["config", "--get-all", `remote.${remote}.push`]);
-        const courante = stripPy((await git(d, ["branch", "--show-current"])).stdout);
-        if (!amont.ok && !stripPy(config.stdout) && courante) {
+        const courante = (await git(d, ["branch", "--show-current"])).stdout.trim();
+        if (!amont.ok && !config.stdout.trim() && courante) {
           branche = refArg(courante, "Branche");
           args = [...args, "--set-upstream"];
         }
@@ -730,8 +727,8 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const refs = await refsDuPush(ctx, d, args, { url, data, force });
       if (!refs.size) return { ok: true, message: "Déjà à jour" };
       const r = await reseau(ctx, d, ["push", ...args], { url, data, pushRefs: refs });
-      if (r.returncode !== 0) throw new HttpError(400, prefixePy(sortieOu(r), 500));
-      return { ok: true, message: prefixePy(stripPy(r.stderr || r.stdout), 200) };
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
+      return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
     avecDepot("pull", async (d, data) => {
       const mode = await modePull(d, veritePy(getPy(data, "rebase", false)));
@@ -749,7 +746,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       );
       if (r.timed_out) throw new HttpError(504, "git pull : délai dépassé");
       refusRelais(r);
-      if (r.returncode !== 0) throw new HttpError(400, prefixePy(sortieOu(r), 500));
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: message(r) };
     }),
     avecDepot("fetch", async (d) => {
@@ -767,7 +764,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
           ["fetch", "--prune", "--no-recurse-submodules", "--end-of-options", nom],
           { url: urls[0] as string, data: {} },
         );
-        if (r.returncode !== 0) throw new HttpError(400, prefixePy(stripPy(r.stderr || ""), 300));
+        if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
       }
       return { ok: true, ...(ignores.length ? { skipped: ignores } : {}) };
     }),
@@ -777,8 +774,8 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         ? ["checkout", "-b", branche]
         : ["checkout", "--end-of-options", branche];
       const r = await git(d, args);
-      if (r.returncode !== 0) throw new HttpError(400, prefixePy(sortieOu(r), 500));
-      return { ok: true, message: prefixePy(stripPy(r.stderr || r.stdout), 200) };
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
+      return { ok: true, message: safeSlice((r.stderr || r.stdout).trim(), 0, 200) };
     }),
     avecDepot("merge", async (d, data) => {
       const branche = refArg(getPy(data, "branch"), "Branche");
@@ -788,7 +785,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       args.push("--end-of-options", branche);
       const r = await git(d, args);
       if (r.returncode === 0)
-        return { ok: true, conflicts: false, message: prefixePy(stripPy(r.stdout), 200) };
+        return { ok: true, conflicts: false, message: safeSlice(r.stdout.trim(), 0, 200) };
       const conflits = conflitsDeFusion((await git(d, ["status", "--porcelain=v1"])).stdout);
       if (conflits.length)
         return {
@@ -799,7 +796,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         };
       const err = sortieOu(r);
       await git(d, ["merge", "--abort"]);
-      throw new HttpError(400, prefixePy(err, 500));
+      throw new HttpError(400, safeSlice(err, 0, 500));
     }),
     avecDepot("merge-abort", async (d) => {
       if ((await git(d, ["merge", "--abort"])).returncode !== 0) await git(d, ["reset", "--hard", "HEAD"]);
@@ -828,13 +825,13 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const branche = refArg(parametreRequete(q, "branch"), "Branche");
       const rLog = await git(d, ["log", "--oneline", `HEAD..${branche}`, "--format=%h|%s|%an"]);
       const commits: Dict[] = [];
-      for (const ligne of splitlinesPy(stripPy(rLog.stdout))) {
+      for (const ligne of splitlinesPy(rLog.stdout.trim())) {
         const p = splitPy(ligne, "|", 2);
         if (p.length >= 3) commits.push({ short: p[0], message: p[1], author: p[2] });
       }
       const rStat = await git(d, ["diff", "--numstat", `HEAD...${branche}`]);
       const files: { path: string; add: number; del: number }[] = [];
-      for (const ligne of splitlinesPy(stripPy(rStat.stdout))) {
+      for (const ligne of splitlinesPy(rStat.stdout.trim())) {
         const p = ligne.split("\t");
         if (p.length >= 3)
           files.push({ path: p[2] as string, add: compte(p[0] as string), del: compte(p[1] as string) });
@@ -854,7 +851,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       else if (veritePy(getPy(data, "continue", false))) r = await git(d, ["rebase", "--continue"]);
       else if (branche) r = await git(d, ["rebase", "--end-of-options", refArg(branche, "Branche")]);
       else throw new HttpError(400, "Branche requise");
-      if (r.returncode !== 0) throw new HttpError(400, prefixePy(sortieOu(r), 500));
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: message(r) };
     }),
     avecDepot("stash", async (d, data) => {
@@ -866,10 +863,10 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       } else if (action === "pop") r = await git(d, ["stash", "pop"]);
       else if (action === "list") {
         r = await git(d, ["stash", "list"]);
-        return { ok: true, stashes: splitlinesPy(stripPy(r.stdout)) };
+        return { ok: true, stashes: splitlinesPy(r.stdout.trim()) };
       } else if (action === "drop") r = await git(d, ["stash", "drop"]);
       else throw new HttpError(400, "Action invalide");
-      if (r.returncode !== 0) throw new HttpError(400, prefixePy(sortieOu(r), 500));
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice(sortieOu(r), 0, 500));
       return { ok: true, message: message(r) };
     }),
     avecDepot("remote", async (d, data) => {
@@ -879,7 +876,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       await validerUrl(ctx, url, d.uid);
       let r = await git(d, ["remote", "set-url", nom, url]);
       if (r.returncode !== 0) r = await git(d, ["remote", "add", nom, url]);
-      if (r.returncode !== 0) throw new HttpError(400, prefixePy(stripPy(r.stderr || ""), 300));
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
       return { ok: true };
     }),
     avecDepot("config", async (d, data) => {
@@ -918,7 +915,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
         h,
       ]);
       const files: Dict[] = [];
-      for (const ligne of splitlinesPy(stripPy(rFichiers.stdout))) {
+      for (const ligne of splitlinesPy(rFichiers.stdout.trim())) {
         const p = splitPy(ligne, "\t", 1);
         if (p.length === 2) files.push({ status: p[0], path: p[1] });
       }
@@ -927,7 +924,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const rInfo = await git(d, ["log", "-1", "--format=%s|%an|%at", "--end-of-options", h]);
       let [msg, author, ts] = ["", "", 0];
       if (rInfo.returncode === 0) {
-        const p = splitPy(stripPy(rInfo.stdout), "|", 2);
+        const p = splitPy(rInfo.stdout.trim(), "|", 2);
         if (p.length >= 3) [msg, author, ts] = [p[0] as string, p[1] as string, intPy(p[2])];
       }
       return {
@@ -945,7 +942,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const fichier = param(q, "path");
       if (!h || !fichier) throw new HttpError(400, "hash et path requis");
       const r = await git(d, ["show", "--end-of-options", `${refArg(h, "Hash")}:${fichier}`]);
-      if (r.returncode !== 0) throw new HttpError(404, prefixePy(stripPy(r.stderr), 200));
+      if (r.returncode !== 0) throw new HttpError(404, safeSlice(r.stderr.trim(), 0, 200));
       if (r.truncated)
         throw new HttpError(413, `Fichier de plus de ${reglagesGit.sortie >> 20} Mio : non affiché`);
       return { content: r.stdout };
@@ -954,17 +951,17 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       const h = hashArg(getPy(data, "hash"));
       const force = veritePy(getPy(data, "force"));
       const cur = await git(d, ["rev-parse", "HEAD"]);
-      const courant = cur.returncode === 0 ? stripPy(cur.stdout) : "";
+      const courant = cur.returncode === 0 ? cur.stdout.trim() : "";
       if (!courant) throw new HttpError(400, "Dépôt sans commit : rien à restaurer.");
       const st = await git(d, ["status", "--porcelain=v1", "-uall"]);
       if (st.returncode !== 0)
         throw new HttpError(
           500,
           "Impossible de vérifier l'état de l'arbre de travail ; restauration annulée : " +
-            prefixePy(stripPy(st.stderr || ""), 200),
+            safeSlice((st.stderr || "").trim(), 0, 200),
         );
       let sauvegarde = "";
-      if (stripPy(st.stdout)) {
+      if (st.stdout.trim()) {
         if (!force)
           throw new HttpError(
             409,
@@ -987,13 +984,13 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
           throw new HttpError(
             500,
             "Échec de la sauvegarde de l'arbre de travail ; restauration annulée : " +
-              prefixePy(stripPy(bk.stderr || ""), 200),
+              safeSlice((bk.stderr || "").trim(), 0, 200),
           );
         await git(d, ["tag", sauvegarde]);
         await git(d, ["reset", courant]);
       }
       const r = await git(d, ["checkout", h, "--", "."]);
-      if (r.returncode !== 0) throw new HttpError(400, prefixePy(stripPy(r.stderr || ""), 300));
+      if (r.returncode !== 0) throw new HttpError(400, safeSlice((r.stderr || "").trim(), 0, 300));
       const r2 = await git(d, [
         "commit",
         "-m",
@@ -1005,7 +1002,7 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
       return {
         ok: true,
         message:
-          r2.returncode === 0 ? prefixePy(stripPy(r2.stdout), 200) : "Fichiers restaurés (non commité)",
+          r2.returncode === 0 ? safeSlice(r2.stdout.trim(), 0, 200) : "Fichiers restaurés (non commité)",
         previous_head: courant,
         backup_ref: sauvegarde,
       };
@@ -1013,11 +1010,11 @@ export function routesGit(ctx: ContexteFichiers): DefinitionRoute[] {
     avecDepot("revert-last", async (d) => {
       const r = await git(d, ["revert", "HEAD", "--no-edit"]);
       if (r.returncode !== 0) {
-        const err = stripPy(r.stderr || "");
+        const err = (r.stderr || "").trim();
         await git(d, ["revert", "--abort"]);
-        throw new HttpError(400, prefixePy(err, 300));
+        throw new HttpError(400, safeSlice(err, 0, 300));
       }
-      return { ok: true, message: prefixePy(stripPy(r.stdout || ""), 200) };
+      return { ok: true, message: safeSlice((r.stdout || "").trim(), 0, 200) };
     }),
   ];
 }

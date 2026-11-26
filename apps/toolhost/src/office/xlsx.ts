@@ -8,12 +8,10 @@ import {
   floatPy,
   intPy,
   journalDe,
-  lowerPy,
   pyJoin,
   pyParent,
   pyPath,
   reprFlottant,
-  stripPy,
 } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
@@ -213,7 +211,7 @@ export async function sheets(zf: ArchiveOffice): Promise<Feuille[]> {
   for (const node of parcourir(racine)) {
     const nom = nomLocal(node.tag);
     if (nom === "workbookPr") {
-      date1904 = ["1", "true"].includes(lowerPy(node.attrib.get("date1904") ?? "false"));
+      date1904 = ["1", "true"].includes((node.attrib.get("date1904") ?? "false").toLowerCase());
       continue;
     }
     if (nom !== "sheet") continue;
@@ -478,8 +476,8 @@ export class Format {
 
   constructor(code: string) {
     this.code = code || "General";
-    const corps = stripPy(stripSections(this.code));
-    const low = lowerPy(corps);
+    const corps = stripSections(this.code).trim();
+    const low = corps.toLowerCase();
     this.general = !corps || corps === "General" || corps === "@";
     this.isDate = isDateFormat(this.code);
     this.elapsed = low.includes("[h]");

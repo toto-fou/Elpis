@@ -25,11 +25,9 @@ import {
   getPy,
   intPy,
   journalDe,
-  lowerPy,
   pyJsonDumps,
   pyJsonLoadsOctets,
   quotePy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
@@ -142,7 +140,7 @@ export function maxBytes(kind: string): number {
 export function cacheRoot(): string {
   const conf = cfg("cache_dir", "");
   const brut =
-    stripPy(process.env["APP_OFFICE_CACHE_DIR"] ?? "") || stripPy(veritePy(conf) ? strPy(conf) : "");
+    (process.env["APP_OFFICE_CACHE_DIR"] ?? "").trim() || (veritePy(conf) ? strPy(conf) : "").trim();
   const racine = brut || path.join(String(config.SANDBOX_DIR), ".office-cache");
   let st;
   try {
@@ -230,7 +228,7 @@ function radical(p: string): string {
 
 /** `kind_of`. */
 export function kindOf(p: unknown): string | null {
-  return OFFICE_KINDS[lowerPy(suffixe(veritePy(p) ? strPy(p) : ""))] ?? null;
+  return OFFICE_KINDS[suffixe(veritePy(p) ? strPy(p) : "").toLowerCase()] ?? null;
 }
 
 export function refusAgent(e: { code: string }): ErreurOffice {
@@ -265,7 +263,7 @@ export async function openSource(agent: AgentClient, racine: string, userPath: s
     if (e instanceof ErreurCheminBac) throw new ErreurOffice("not_found", 404, "Fichier introuvable");
     throw e;
   }
-  const ext = lowerPy(suffixe(rel));
+  const ext = suffixe(rel).toLowerCase();
   const kind = OFFICE_KINDS[ext];
   if (!kind) throw new ErreurOffice("unsupported", 415, "Format non pris en charge");
   let entrees: Dict[];

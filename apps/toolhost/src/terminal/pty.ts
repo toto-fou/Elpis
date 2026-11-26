@@ -11,7 +11,7 @@ import {
   PREFIXE_NPM,
   racineTravail,
 } from "@elpis/sandbox";
-import { ErreurPython, HttpError, intPy, isErrno, stripPy, warnThrottled } from "@elpis/common";
+import { ErreurPython, HttpError, intPy, isErrno, warnThrottled } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import { usernameFor } from "@elpis/security";
 import { writeSync } from "node:fs";
@@ -463,7 +463,7 @@ export class Terminaux {
 async function enMarche(conteneur: string): Promise<boolean> {
   try {
     const r = await appelDocker(["inspect", "--format", "{{.State.Running}}", conteneur], 5_000);
-    return r.code === 0 && stripPy(decoderRemplace(r.sortie)).toLowerCase() === "true";
+    return r.code === 0 && decoderRemplace(r.sortie).trim().toLowerCase() === "true";
   } catch (e) {
     warnThrottled("terminal: inspecting the container state", redactedCause(e));
     return false;

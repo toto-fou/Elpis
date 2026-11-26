@@ -13,7 +13,6 @@ import {
   pyJsonLoads,
   pyJsonLoadsOctets,
   splitlinesPy,
-  stripPy,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -142,7 +141,7 @@ async function formater(q: FastifyRequest): Promise<Dict> {
   const p = await executer([ruff, "format", "--stdin-filename", nomDe(nom), "-"], octets, 15);
   if (p.delaiDepasse) throw new HttpError(504, "Formatage trop long");
   if (p.code !== 0) {
-    const msg = stripPy(new TextDecoder("utf-8").decode(p.stderr));
+    const msg = new TextDecoder("utf-8").decode(p.stderr).trim();
     const premiere = splitlinesPy(msg)[0] ?? "Formatage impossible";
     throw new HttpError(422, Array.from(premiere).slice(0, 300).join(""));
   }

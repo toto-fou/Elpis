@@ -15,12 +15,11 @@ import {
   isErrno,
   lireTextePy,
   reprPy,
-  rstripPy,
   splitlinesPy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyPath, realpathPy } from "@elpis/config";
@@ -119,7 +118,7 @@ function expanduser(p: string): string {
 
 /** `config_path()` : `TOOLHOST_CONFIG` (relatif à la racine du dépôt), sinon `<racine>/toolhost.json`. */
 export function configPath(env: NodeJS.ProcessEnv = process.env): string {
-  const brut = stripPy(env["TOOLHOST_CONFIG"] ?? "");
+  const brut = (env["TOOLHOST_CONFIG"] ?? "").trim();
   if (brut) {
     const p = pyPath(expanduser(brut));
     return p.startsWith("/") ? p : pyJoin(racine(), p);
@@ -129,7 +128,7 @@ export function configPath(env: NodeJS.ProcessEnv = process.env): string {
 
 /** `_rel` : vide → vide ; absolu gardé (normalisé) ; relatif résolu sous la racine (liens suivis). */
 function relatif(valeur: unknown, defaut: string): string {
-  const s = stripPy(strPy(veritePy(valeur) ? valeur : defaut || ""));
+  const s = strPy(veritePy(valeur) ? valeur : defaut || "").trim();
   if (!s) return "";
   const q = pyPath(expanduser(s));
   return q.startsWith("/") ? q : realpathPy(pyJoin(racine(), q));
@@ -139,7 +138,7 @@ function relatif(valeur: unknown, defaut: string): string {
 export function lireFichierJeton(p: string): string {
   try {
     const lignes = splitlinesPy(lireTextePy(p));
-    return stripPy(lignes[0] ?? "");
+    return (lignes[0] ?? "").trim();
   } catch (e) {
     if (isErrno(e, "ENOENT")) return "";
     throw new Error(
@@ -154,7 +153,7 @@ function premierTexte(cle: string, ...valeurs: unknown[]): string {
   const v = valeurs.find((x) => veritePy(x)) ?? valeurs[valeurs.length - 1];
   if (typeof v !== "string")
     throw new ErreurPython("AttributeError", `${cle} : texte attendu, reçu ${JSON.stringify(v)}`);
-  return stripPy(v);
+  return v.trim();
 }
 
 function lire(d: Dict, cle: string): unknown {
@@ -191,7 +190,7 @@ function transportsReseau(env: NodeJS.ProcessEnv, bind: Dict): unknown[] | null 
 function normaliserTransports(liste: readonly unknown[]): string[] {
   const out: string[] = [];
   for (const brut of liste) {
-    let t = stripPy(strPy(brut)).toLowerCase();
+    let t = strPy(brut).trim().toLowerCase();
     if (t === "streamable-http" || t === "streamable_http") t = "http";
     if ((TRANSPORTS_RESEAU as readonly string[]).includes(t) && !out.includes(t)) out.push(t);
   }
@@ -208,7 +207,7 @@ function familles(env: NodeJS.ProcessEnv, raw: Dict, warnings: string[]): string
   const fr = lire(raw, "families");
   if (fr !== undefined && fr !== null) {
     if (!Array.isArray(fr)) return parseFamilies(strPy(fr), avertir);
-    const voulues = new Set(fr.map((x) => stripPy(strPy(x)).toLowerCase()));
+    const voulues = new Set(fr.map((x) => strPy(x).trim().toLowerCase()));
     for (const u of [...voulues].filter((x) => !FAMILY_NAMES.includes(x)).sort())
       warnings.push(`famille inconnue ignorée : ${reprPy(u)}`);
     return FAMILY_NAMES.filter((f) => voulues.has(f));
@@ -344,23 +343,20 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
     transports = ["http"];
     warnings.push("aucun transport réseau reconnu — repli sur http");
   }
-  const tokenFile = relatif(lire(raw, "token_file"), strPy(config.LOCAL_MCP_TOKEN_FILE || ""));
-  const tokenEnv = stripPy(env["LOCAL_MCP_TOKEN"] ?? "");
+  const tokenFile = relatif(lire(raw, "token_file"), config.LOCAL_MCP_TOKEN_FILE || "");
+  const tokenEnv = (env["LOCAL_MCP_TOKEN"] ?? "").trim();
   let token = tokenFile ? tokenEnv || lireFichierJeton(tokenFile) : tokenEnv;
-  if (!token) token = stripPy(strPy(config.LOCAL_MCP_TOKEN || ""));
+  if (!token) token = (config.LOCAL_MCP_TOKEN || "").trim();
   if (token && ![...token].every((c) => c.charCodeAt(0) < 0x80))
     warnings.push("jeton de service non ASCII : aucune requête ne peut le présenter, API fermée");
   const fams = familles(env, raw, warnings);
-  const sandboxDir = relatif(
-    lire(raw, "sandbox_dir"),
-    env["APP_SANDBOX_DIR"] || strPy(config.SANDBOX_DIR || ""),
-  );
+  const sandboxDir = relatif(lire(raw, "sandbox_dir"), env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR || "");
   let dbPath = relatif(lire(raw, "db_path"), "");
   if (source === "file" && !dbPath) dbPath = realpathPy(pyJoin(racine(), "user_db/toolhost.db"));
   const assetsBrut = lire(raw, "assets");
   const assets: Dict = estDict(assetsBrut) ? assetsBrut : {};
   const texte = (variable: string, valeur: unknown): string =>
-    stripPy(env[variable] || (veritePy(valeur) ? strPy(valeur) : ""));
+    (env[variable] || (veritePy(valeur) ? strPy(valeur) : "")).trim();
   signalerAmontObsolete(env, raw, warnings);
   return {
     host,
@@ -373,7 +369,7 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
     familles_natives: famillesNatives(raw, fams, warnings),
     sandbox_dir: sandboxDir,
     db_path: dbPath,
-    app_url: rstripPy(texte("TOOLHOST_APP_URL", lire(raw, "app_url")), "/"),
+    app_url: trimEndChars(texte("TOOLHOST_APP_URL", lire(raw, "app_url")), "/"),
     pw_dir: texte("PW_SCREENS_DIR", lire(assets, "pw_dir")),
     desktop_dir: texte("DESKTOP_SCREENS_DIR", lire(assets, "desktop_dir")),
     identity_max_skew_s: decalage(raw, warnings),
@@ -386,7 +382,7 @@ export function chargerConfig(chemin?: string, env: NodeJS.ProcessEnv = process.
 
 /** `bind_allowed` : sans jeton, la boucle locale est la seule frontière acceptable. */
 export function bindAutorise(hote: string, avecJeton: boolean): boolean {
-  return avecJeton || ["127.0.0.1", "localhost", "::1"].includes(stripPy(hote ?? "").toLowerCase());
+  return avecJeton || ["127.0.0.1", "localhost", "::1"].includes((hote ?? "").trim().toLowerCase());
 }
 
 /** `apply_environment` : la configuration de l'hôte propagée à l'environnement que lisent les modules partagés (avant leur usage). */

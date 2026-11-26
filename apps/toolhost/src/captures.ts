@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/captures.ts — captures servies par l'hôte (shared_infra/routes/tools.py) : JPEG et PNG du service navigateur du bac du compte, à son seul propriétaire. */
-import { HttpError, lowerPy } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import { entrees, py } from "@elpis/http";
 import { getPwSessionOwner, requeteService } from "@elpis/browser";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -37,7 +37,7 @@ function messageTransport(e: unknown): string {
 /** Nom de capture accepté et identifiant de session qu'il porte ; 400 sinon (même contrôle que le Python). */
 export function sessionDeLaCapture(filename: string): string {
   const sur = filename.slice(filename.lastIndexOf("/") + 1);
-  if (sur !== filename || sur.includes("..") || !/\.(?:png|jpg)$/u.test(lowerPy(sur)))
+  if (sur !== filename || sur.includes("..") || !/\.(?:png|jpg)$/u.test(sur.toLowerCase()))
     throw new HttpError(400, "Invalid filename");
   const sid = MOTIFS.map((motif) => motif.exec(sur)?.[1]).find((s) => s !== undefined);
   if (!sid) throw new HttpError(400, "Invalid screenshot filename pattern");

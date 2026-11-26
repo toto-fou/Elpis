@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
-import { estDict, getPy, intPy, pyJsonLoads, rstripPy, strPy, veritePy, warnThrottled } from "@elpis/common";
+import {
+  estDict,
+  getPy,
+  intPy,
+  pyJsonLoads,
+  strPy,
+  veritePy,
+  warnThrottled,
+  trimEndChars,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { IMPORT_GARDE } from "@elpis/fichiers";
 import type { PorteeGit } from "@elpis/fichiers";
@@ -56,7 +65,7 @@ export class ClientRappel {
   private readonly quotasConnus = new Map<number, number | null>();
 
   constructor(o: OptionsRappel) {
-    this.appUrl = rstripPy(o.appUrl, "/");
+    this.appUrl = trimEndChars(o.appUrl, "/");
     this.jeton = o.jeton;
     this.journal = o.journal;
     this.agent = o.agent;

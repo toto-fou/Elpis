@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
 import { bacDuCompte } from "@elpis/sandbox";
-import { comparePointsDeCode, ErreurPython, getPy, intPy, lowerPy } from "@elpis/common";
+import { comparePointsDeCode, ErreurPython, getPy, intPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { AgentClient, AgentError, parAgent as parAgentFichiers } from "@elpis/fichiers";
 import type { SourceGit } from "@elpis/fichiers";
@@ -142,7 +142,7 @@ export function arbre(entrees: readonly Dict[]): Noeud[] {
     items.sort(
       (a, b) =>
         Number(a.type !== "folder") - Number(b.type !== "folder") ||
-        comparePointsDeCode(lowerPy(a.name), lowerPy(b.name)) ||
+        comparePointsDeCode(a.name.toLowerCase(), b.name.toLowerCase()) ||
         comparePointsDeCode(a.name, b.name),
     );
     for (const i of items) if (i.children) trier(i.children);

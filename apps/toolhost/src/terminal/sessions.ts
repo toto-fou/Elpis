@@ -2,7 +2,7 @@
 /** apps/toolhost/src/terminal/sessions.ts — sessions nommées du terminal (table `terminal_sessions` de la base de l'hôte) : création plafonnée, liste, renommage, suppression, purge. */
 import { randomBytes } from "node:crypto";
 
-import { HttpError, intPy, stripPy, texteOu, warnThrottled } from "@elpis/common";
+import { HttpError, intPy, texteOu, warnThrottled } from "@elpis/common";
 import { ensureTables } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
@@ -35,14 +35,14 @@ export function nouveauSid(): string {
 
 /** `str.strip()[:64]` en points de code. */
 export function nomBorne(nom: string): string {
-  return Array.from(stripPy(nom)).slice(0, 64).join("");
+  return Array.from(nom.trim()).slice(0, 64).join("");
 }
 
 /** `_next_default_session_name` : plus petit « Terminal N » libre parmi les noms par défaut (noms personnalisés ignorés). */
 export function nomParDefaut(noms: readonly unknown[]): string {
   const pris = new Set<number>();
   for (const n of noms) {
-    const m = NOM_PAR_DEFAUT_RE.exec(stripPy(texteOu(n, "")));
+    const m = NOM_PAR_DEFAUT_RE.exec(texteOu(n, "").trim());
     if (m) pris.add(intPy(m[1]));
   }
   let n = 1;

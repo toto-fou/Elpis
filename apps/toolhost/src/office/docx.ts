@@ -2,7 +2,7 @@
 /** apps/toolhost/src/office/docx.ts — texte brut d'un .docx comme `Document(...)` de python-docx 1.2 (routes_files.py `_texte_docx`) : paragraphes du corps, puis tableaux (`row.cells` : gridSpan, vMerge). */
 import posix from "node:path/posix";
 
-import { ArchiveZip, HttpError, intPy, rstripPy, stripPy } from "@elpis/common";
+import { ArchiveZip, HttpError, intPy } from "@elpis/common";
 import type { MembreZip } from "@elpis/common";
 
 import { analyserTout, ErreurXml } from "./xml";
@@ -220,7 +220,7 @@ export function texteDocx(donnees: Buffer): string {
     throw new HttpError(422, `Lecture .docx impossible : ${e instanceof Error ? e.message : String(e)}`);
   }
   if (corps === undefined) throw new Error("'NoneType' object has no attribute 'p_lst'");
-  const lignes: string[] = enfants(corps, W + "p").map((p) => rstripPy(textePara(p)));
+  const lignes: string[] = enfants(corps, W + "p").map((p) => textePara(p).trimEnd());
   for (const tbl of enfants(corps, W + "tbl")) {
     lignes.push("");
     const trs = enfants(tbl, W + "tr");
@@ -228,15 +228,14 @@ export function texteDocx(donnees: Buffer): string {
       lignes.push(
         cellules(tr, trs)
           .map((tc) =>
-            stripPy(
-              enfants(tc, W + "p")
-                .map(textePara)
-                .join("\n")
-                .replaceAll("\n", " "),
-            ),
+            enfants(tc, W + "p")
+              .map(textePara)
+              .join("\n")
+              .replaceAll("\n", " ")
+              .trim(),
           )
           .join(" | "),
       );
   }
-  return stripPy(lignes.join("\n")) + "\n";
+  return lignes.join("\n").trim() + "\n";
 }

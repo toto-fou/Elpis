@@ -23,10 +23,8 @@ import {
   ErreurCle,
   ErreurPython,
   HttpError,
-  lowerPy,
   messageErreurOs,
   pyJsonDumps,
-  stripPy,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -111,7 +109,10 @@ function issue(f: () => unknown): Issue {
 describe("panneau rejoué contre le Python", () => {
   it.each(V.corps.map((c, i) => [i, c] as const))("_shared_payload %i (stdio refusé : E22)", (_i, c) => {
     const type = c.corps["type"];
-    const stdio = lowerPy(stripPy(strPy(veritePy(type) ? type : ""))) === "stdio";
+    const stdio =
+      strPy(veritePy(type) ? type : "")
+        .trim()
+        .toLowerCase() === "stdio";
     const attendu: Issue = stdio
       ? { http: [400, STDIO_REFUSE] }
       : "valeur" in c

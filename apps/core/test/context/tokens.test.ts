@@ -5,7 +5,7 @@ import "../llm/environnement-fournisseurs";
 import type { ServerResponse } from "node:http";
 import { CHARS_PER_TOKEN } from "@elpis/config";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { estDict, longueurPy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { lireVecteurs } from "../vecteurs-moteur";
@@ -104,7 +104,7 @@ describe("repli estimé (vecteurs Python)", () => {
 
   it("textes multilingues : points de code, table des caractères larges, estimation", () => {
     for (const c of V.textes) {
-      expect(longueurPy(c.texte), c.texte).toBe(c.longueur);
+      expect(c.texte.length, c.texte).toBe(c.longueur);
       expect(m.tokens.weightedLen(c.texte), c.texte).toBe(c.pondere);
       expect(m.tokens.estTokensText(c.texte), c.texte).toBe(c.est);
     }

@@ -5,14 +5,9 @@ import "../moteur-environnement";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-import { pyJsonDumps, lowerPy } from "@elpis/common";
+import { pyJsonDumps } from "@elpis/common";
 
-import {
-  MAX_TAG_LEN,
-  motifBalise,
-  sharedPrefixWithTag,
-  ThinkTagSplitter,
-} from "../../src/loop/balises-flux";
+import { MAX_TAG_LEN, motifBalise, sharedPrefixWithTag, ThinkTagSplitter } from "../../src/loop/balises-flux";
 import type { DecoupeurPensee, FluxSse } from "../../src/llm/providers/llamacpp";
 import { consumeLlamaSse, SseStreamResult } from "../../src/llm/providers/llamacpp";
 import { lireVecteurs } from "../vecteurs-moteur";
@@ -117,10 +112,10 @@ describe("équivalences de casse de Python sur les lettres des balises", () => {
     const lower: Record<string, number[]> = Object.fromEntries(cles.map((b) => [b, []]));
     const regex: Record<string, number[]> = Object.fromEntries(cles.map((b) => [b, []]));
     const motifs = cles.map((b) => [b, new RegExp(`^(?:${motifBalise(b)})$`, "u")] as const);
-    const cibles = cles.map((b) => [b, lowerPy(b)] as const);
+    const cibles = cles.map((b) => [b, b.toLowerCase()] as const);
     for (let cp = 0; cp < 0x110000; cp++) {
       const c = String.fromCodePoint(cp);
-      const l = lowerPy(c);
+      const l = c.toLowerCase();
       for (const [b, lb] of cibles) if (l === lb) lower[b]?.push(cp);
       for (const [b, rx] of motifs) if (rx.test(c)) regex[b]?.push(cp);
     }

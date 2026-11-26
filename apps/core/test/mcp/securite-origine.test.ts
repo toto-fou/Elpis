@@ -6,8 +6,6 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { stripPy } from "@elpis/common";
-
 import { familleNette } from "../../src/relay/routes";
 import { originAllowed } from "@elpis/mcp";
 
@@ -63,7 +61,7 @@ describe("familleNette", () => {
   it.each(["shell", "/shell/", "  //shell//  ", "", "   ", "///", "a/b", "/a//b/", " / a / ", "é/😀/"])(
     "donne le même résultat que l'ancienne regex : %j",
     (valeur) => {
-      expect(familleNette(valeur)).toBe(stripPy(valeur).replace(/^\/+|\/+$/gu, ""));
+      expect(familleNette(valeur)).toBe(valeur.trim().replace(/^\/+|\/+$/gu, ""));
     },
   );
 

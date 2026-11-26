@@ -2,10 +2,10 @@
 /** apps/core/src/turn/preparation.ts — préparation d'un tour : payload client → plan (cible, serveurs MCP résolus côté serveur, interrupteurs du compte, historique, titre, secrets attachés avant le flux), ressources et base de l'enregistrement optimiste (chatbot_app/turn/preparation.py). */
 import { getUserSettings, getUsernameById, ligneUtilisateur } from "@elpis/auth";
 import {
+  bestEffortDetached,
   estDict,
   FlottantPy,
   getOu,
-  bestEffort,
   HttpError,
   inPy,
   intPy,
@@ -412,7 +412,7 @@ export async function prepareTurn(
     !CURRENT_LOADED_MODELS.has(selectedModel)
   ) {
     CURRENT_LOADED_MODELS.add(selectedModel);
-    void bestEffort("[turn] model cache refresh", () => refreshModelCache());
+    bestEffortDetached("[turn] model cache refresh", () => refreshModelCache());
     diffuserLog(`[LLM] Modèle auto-chargé par requête chat: ${selectedModel}`, "INFO");
   }
   const lus = await getUserSettings(base, uid);

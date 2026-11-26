@@ -3,10 +3,11 @@
 import { randomBytes } from "node:crypto";
 
 import {
+  bestEffort,
+  bestEffortDetached,
   estDict,
   estErreurAnnulation,
   getOu,
-  bestEffort,
   HttpError,
   intPy,
   longueurPy,
@@ -370,7 +371,7 @@ class TourImage {
           : veritePy(ev["image_error"])
             ? "error"
             : "done";
-        void bestEffort("[image] run journal close", () => j.close(statut));
+        bestEffortDetached("[image] run journal close", () => j.close(statut));
       }
     }
     if (this.detache) return;

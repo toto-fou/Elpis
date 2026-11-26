@@ -2,7 +2,7 @@
 /** apps/core/src/loop/ports.ts — dépendances de la boucle pas encore portées (contexte d'usage et métriques B1-32, contrôle du raisonnement) et identifiants aléatoires : interfaces et pose. */
 import { randomBytes } from "node:crypto";
 
-import { bestEffort, dormirMs } from "@elpis/common";
+import { bestEffortDetached, dormirMs } from "@elpis/common";
 
 import type { Priorite, Slot } from "../llm/scheduler";
 import { ErreurPortAbsent } from "../llm/ports";
@@ -64,7 +64,7 @@ export function logMetric(
 ): void {
   const ecrire = metriques;
   if (ecrire === null) return;
-  void bestEffort("[loop] metric write", () => ecrire(type, valeur, tags, userId));
+  bestEffortDetached("[loop] metric write", () => ecrire(type, valeur, tags, userId));
 }
 
 /** `secrets.token_hex(n)` : 2n caractères hexadécimaux ; remplaçable par une suite déterministe (tests, goldens). */
@@ -203,7 +203,7 @@ export function installerRegistreUsage(f: ((u: UsageTour) => unknown) | null): v
 export function recordTurnUsage(u: UsageTour): void {
   const enregistrer = registreUsage;
   if (enregistrer === null) return;
-  void bestEffort("[loop] turn usage record", () => enregistrer(u));
+  bestEffortDetached("[loop] turn usage record", () => enregistrer(u));
 }
 
 /** File LLM de l'ordonnanceur (`withLLM`) : boucle enfant des sous-agents, appels uniques hors tour ; absente, l'appel part sans file. */

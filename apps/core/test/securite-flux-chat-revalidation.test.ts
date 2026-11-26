@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REVALIDATION_CHAT_MS, surveillerSession } from "../src/chat/routes";
 import type { DependancesChat } from "../src/chat/routes";
+import { busyDatabaseError } from "./events/aides";
 
 const LOGIN = 1_000;
 
@@ -66,7 +67,7 @@ describe("revalidation du flux de chat", () => {
   });
 
   it("panne transitoire de la base : flux gardé", async () => {
-    const base = { ...t.base, get: () => Promise.reject(new Error("panne")) };
+    const base = { ...t.base, get: () => Promise.reject(busyDatabaseError()) };
     const arret = surveillerSession(
       dep({ ...dependancesParDefaut(t.base), base } as never),
       uid,

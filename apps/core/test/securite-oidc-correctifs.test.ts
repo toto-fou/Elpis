@@ -5,14 +5,14 @@ import { configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LightMyRequestResponse } from "fastify";
 
-import { FabriqueConfigurations } from "../src/identite/oidc/configuration";
+import { FabriqueConfigurations } from "../src/identity/oidc/configuration";
 import {
   empreinte,
   empreinteAdresses,
   FLUX_PAR_FOURNISSEUR_MAX,
   FLUX_PAR_PREFIXE_MAX,
   noterSessionExterne,
-} from "../src/identite/oidc/flux";
+} from "../src/identity/oidc/flux";
 import { lignesAuditRecentes, lignesJournal } from "./aides";
 import {
   adresseNeuve,
@@ -21,11 +21,11 @@ import {
   HOTE_PUBLIC,
   ouvrirBancOidc,
   URL_PUBLIQUE,
-} from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { MOTEURS } from "./identite/banc";
-import { VERS_BOUCLE } from "./identite/oidc-factice";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+} from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { MOTEURS } from "./identity/banc";
+import { VERS_BOUCLE } from "./identity/oidc-factice";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 const SQL_FLUX =
   "INSERT INTO auth_flows(state_hash, provider_id, browser_hash, ip_hash, nonce, code_verifier, target, oauth_next, trial_admin, stage, created_at, expires_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)";

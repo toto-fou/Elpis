@@ -39,7 +39,7 @@ OpenAI's meaning:
   of previous turns: it weighs only once, in output.
 
 Displayed items — `tokenBreakdown` on the server side
-(`apps/core/src/observabilite/usage-registre.ts`), `tokenBreakdown` on the
+(`apps/core/src/observability/usage-registre.ts`), `tokenBreakdown` on the
 front side (`frontend/src/utils/utils-purs.ts`):
 
 | Item | Meaning | Computation |
@@ -60,7 +60,7 @@ admin Metrics area splits the input in three instead: **read from the cache**
 bounded by the input left after the read) and **uncached** (the rest), the
 server-side `tokenBreakdown` fields `cache`, `cache_write` and `uncached`.
 No provider declares tools: `toolPromptTokens`
-(`apps/core/src/contexte/tokens.ts`) estimates them on each call, with no I/O,
+(`apps/core/src/context/tokens.ts`) estimates them on each call, with no I/O,
 and `RunRecord.noteToolInput` accumulates them over the turn like the input,
 bounded by the call's actual input. During prefill (reading the prompt), the
 message chip shows "Prefill… N % · cache M %": N applies to the USEFUL input
@@ -189,7 +189,7 @@ The UI labels them "Submitted tokens (tool total)" and "End-of-turn context"
 ## Exact counting: prompt RENDERED by the template
 
 Common basis of exact counts:
-`countRenderedPromptTokensExact` (`apps/core/src/contexte/tokens.ts`) asks
+`countRenderedPromptTokensExact` (`apps/core/src/context/tokens.ts`) asks
 llama-server to RENDER the prompt exactly as for `/v1/chat/completions`
 (`POST /apply-template`: special tokens `<|im_start|>`/`<|im_end|>`,
 generation prompt, tool embedding) then tokenizes it with `add_special` (BOS).
@@ -255,7 +255,7 @@ helper `_token_estimate`).
 
 ## MEASURED ratio (harness v4 — no more static heuristic in decisions)
 
-`apps/core/src/contexte/tokens.ts`: **chars/token ratio MEASURED per model**
+`apps/core/src/context/tokens.ts`: **chars/token ratio MEASURED per model**
 (EWMA fed by each actual response: chars of the prompt sent ÷ billed
 `prompt_tokens`; cold start 3.3, bounds [1.5, 8]). All thresholds in the app
 are in TOKENS; string lengths are only MATERIALIZATIONS (`tokens_to_chars`,

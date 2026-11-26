@@ -9,7 +9,7 @@ import type { AdresseIp } from "@elpis/common";
 import type { HoteMachine } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { profilsAssainis } from "../src/administration/executeurs";
+import { profilsAssainis } from "../src/admin/executeurs";
 import * as vue from "../../../frontend/src/features/admin/reseau-vue";
 import type { ContexteVue, ProfilVu } from "../../../frontend/src/features/admin/reseau-vue";
 import {

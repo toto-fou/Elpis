@@ -16,8 +16,8 @@ import { CODES_REFUS_RAG, GROUPES_PUBLICATION_RAG_MAX, ROLES_RAG, VISIBILITES_RA
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/comptes/suppression";
-import { creerFamilleAdminComptes } from "../../src/familles/admin-comptes";
+import { deleteUserFull } from "../../src/accounts/suppression";
+import { creerFamilleAdminComptes } from "../../src/admin/routes-comptes";
 import {
   accesCollection,
   appliquerPublication,

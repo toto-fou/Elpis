@@ -8,12 +8,12 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { cleCoffre, configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { enregistrerSecret, enregistrerTestReussi, testReussiCourant } from "../src/identite/fournisseurs";
-import { validerFournisseur } from "../src/identite/reglages";
-import type { Fournisseur } from "../src/identite/reglages";
+import { enregistrerSecret, enregistrerTestReussi, testReussiCourant } from "../src/identity/fournisseurs";
+import { validerFournisseur } from "../src/identity/reglages";
+import type { Fournisseur } from "../src/identity/reglages";
 import { rechiffrerCoffre } from "../src/secrets/cle";
-import { oidcValide } from "./identite/aides";
-import { MOTEURS, URL_PUBLIQUE } from "./identite/banc";
+import { oidcValide } from "./identity/aides";
+import { MOTEURS, URL_PUBLIQUE } from "./identity/banc";
 
 const ACTEUR = { userId: null, username: null };
 

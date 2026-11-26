@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Autorite, Feuille } from "../identite/pki-openssl";
+import type { Autorite, Feuille } from "../identity/pki-openssl";
 
 function openssl(dossier: string, ...args: string[]): void {
   const r = spawnSync("openssl", args, { cwd: dossier, encoding: "utf8" });

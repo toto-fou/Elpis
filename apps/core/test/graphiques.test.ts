@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/graphiques.test.ts — route du graphique rejouée contre le Python (vecteurs), cache lu sans suivre les liens vu depuis la route. */
+/** apps/core/test/charts.test.ts — route du graphique rejouée contre le Python (vecteurs), cache lu sans suivre les liens vu depuis la route. */
 import {
   existsSync,
   mkdirSync,
@@ -20,8 +20,8 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { upsertChat } from "../src/chats/stockage";
-import { creerFamilleGraphiques } from "../src/familles/graphiques";
+import { upsertChat } from "../src/chat/stockage";
+import { creerFamilleGraphiques } from "../src/charts/routes";
 import { appTest } from "./aides";
 
 const V = pyJsonLoads(readFileSync(new URL("./vecteurs/graphiques.json", import.meta.url), "utf-8"), {

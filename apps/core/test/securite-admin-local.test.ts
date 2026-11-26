@@ -16,10 +16,10 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { suspendre } from "../src/comptes/etat";
-import { deleteUserFull } from "../src/comptes/suppression";
-import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
-import { compterAdminsLocaux, exigerAdminLocal } from "../src/identite/etat";
+import { suspendre } from "../src/accounts/etat";
+import { deleteUserFull } from "../src/accounts/suppression";
+import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
+import { compterAdminsLocaux, exigerAdminLocal } from "../src/identity/etat";
 import { appTest, journalMuet } from "./aides";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);

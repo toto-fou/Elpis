@@ -21,7 +21,7 @@ import { AgentClient } from "@elpis/fichiers";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "../../../core/src/base";
-import { oublierHotes } from "../../../core/src/relais/hotes";
+import { oublierHotes } from "../../../core/src/relay/hotes";
 import { portTravailHote } from "../../../core/src/ops/travail-hote";
 import { EcrivainZip, LecteurZip } from "../../../core/src/ops/zip-disque";
 import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";

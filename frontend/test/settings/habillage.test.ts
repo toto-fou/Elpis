@@ -4,7 +4,7 @@ import { nextTick, ref } from "vue";
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SCRIPT_HABILLAGE } from "../../../apps/core/src/interface/pages";
+import { SCRIPT_HABILLAGE } from "../../../apps/core/src/web/pages";
 import { creerApparence } from "../../src/features/settings/apparence";
 import {
   avecFeuilles,
@@ -155,7 +155,7 @@ describe("mémoire du navigateur", () => {
   });
 });
 
-describe("script d'avant le premier rendu (apps/core/src/interface/pages.ts)", () => {
+describe("script d'avant le premier rendu (apps/core/src/web/pages.ts)", () => {
   it("rien en mémoire : Elpis clair", () => {
     expect(rejouerScript()).toEqual({ classes: ["elpis-skin-elpis"], ecrit: [] });
   });

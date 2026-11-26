@@ -1,7 +1,7 @@
 {
   "description": "Journal de bascule des routes du backend (v9 §3, décision 5), généré depuis l'arbre syntaxique du Python jusqu'à son retrait (B1-36), figé depuis.",
   "legende": {
-    "etat": "python → relayé → ts → recette, ou retiré (raison dans apps/core/test/exploitation/inventaire-routes.test.ts) ; seul champ saisi (ELPIS_INVENTAIRE_ECRIRE=1 sur ce test), conservé à la régénération",
+    "etat": "python → relayé → ts → recette, ou retiré (raison dans apps/core/test/cli/inventaire-routes.test.ts) ; seul champ saisi (ELPIS_INVENTAIRE_ECRIRE=1 sur ce test), conservé à la régénération",
     "process": "process qui servent la route : main, admin (APP_MODE), toolhost",
     "publique": "false : le handler atteint require_user_id hors de tout try qui l'attrape ; true : aucune lecture de session (d'autres gardes possibles) ; null : session facultative ou lue à la main, à relire",
     "gardes": "mécanismes atteints par le graphe d'appels statique (non exhaustif : appels dynamiques invisibles)",

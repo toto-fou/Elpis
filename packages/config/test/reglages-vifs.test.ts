@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 const RACINE = path.resolve(import.meta.dirname, "../../..");
 const eslint = new ESLint({ cwd: RACINE });
-const CIBLE = "apps/core/src/contexte/elagage.ts";
+const CIBLE = "apps/core/src/context/elagage.ts";
 
 /** Ce que la règle relève dans `rel` augmenté de `ajout` (« config.X », « liveConfigValue() »…). */
 async function figes(ajout: string, rel = CIBLE): Promise<string[]> {

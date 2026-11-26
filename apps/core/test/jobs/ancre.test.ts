@@ -5,16 +5,16 @@ import "../moteur-environnement";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
-import { compresseurDuProcess } from "../../src/contexte/branchements";
-import { ConversationCompressor, jobsSurLaQuestion, pinTaskAnchor } from "../../src/contexte/compresseur";
-import { LEADING_ANCHOR_TEXT } from "../../src/contexte/elagage";
-import { installerPortCompresseur } from "../../src/contexte/ports";
-import type * as Jetons from "../../src/contexte/tokens";
+import { compresseurDuProcess } from "../../src/context/branchements";
+import { ConversationCompressor, jobsSurLaQuestion, pinTaskAnchor } from "../../src/context/compresseur";
+import { LEADING_ANCHOR_TEXT } from "../../src/context/elagage";
+import { installerPortCompresseur } from "../../src/context/ports";
+import type * as Jetons from "../../src/context/tokens";
 import type * as Modeles from "../../src/llm/modeles";
 import { creerBanc, creerChat, lancerJob } from "./aides";
 import type { Banc } from "./aides";
 
-vi.mock("../../src/contexte/tokens", async (importOriginal) => {
+vi.mock("../../src/context/tokens", async (importOriginal) => {
   const reel = await importOriginal<typeof Jetons>();
   const compter = (messages: readonly unknown[]): number[] =>
     messages.map((m) => {

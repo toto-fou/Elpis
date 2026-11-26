@@ -28,7 +28,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { oublierOccupations } from "../src/admin/bac";
 import type { PortBac } from "../src/admin/bac";
-import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
+import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { appTest, champsAuditV0, journalMuet, sansActionsTs } from "./aides";
 
 interface Etape {

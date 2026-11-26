@@ -8,14 +8,14 @@ import type { ResultatEssaiBlanc } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ancreIdentite } from "../src/identite/ancre";
-import { deciderIdentite } from "../src/identite/decision";
-import { preparerRattachement } from "../src/identite/rattachement";
+import { ancreIdentite } from "../src/identity/ancre";
+import { deciderIdentite } from "../src/identity/decision";
+import { preparerRattachement } from "../src/identity/rattachement";
 import { lignesAuditRecentes } from "./aides";
-import { MOTEURS } from "./identite/banc";
-import { adresseNeuve, cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+import { MOTEURS } from "./identity/banc";
+import { adresseNeuve, cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 type Utilisateur = ReturnType<typeof ELPIS>;
 type Issue =
@@ -463,7 +463,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("essai à blanc et vraie conn
   });
 
   it("le module de décision n'importe ni l'écriture d'un compte ni l'ouverture de session, et n'écrit rien", () => {
-    const src = readFileSync(new URL("../src/identite/decision.ts", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../src/identity/decision.ts", import.meta.url), "utf8");
     const imports = src.split("\n").filter((l) => /^import (?!type )/u.test(l));
     for (const l of imports)
       expect(l).not.toMatch(

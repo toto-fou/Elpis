@@ -14,8 +14,8 @@ import {
   modeCsp,
   POLITIQUE_CSP,
   SCRIPT_HABILLAGE,
-} from "../src/interface/pages";
-import { empreinteFichier } from "../src/interface/statiques";
+} from "../src/web/pages";
+import { empreinteFichier } from "../src/web/statiques";
 
 const vecteurs = JSON.parse(readFileSync(new URL("./vecteurs/pages.json", import.meta.url), "utf-8")) as {
   fichiers: Record<string, string>;

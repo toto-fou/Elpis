@@ -2,7 +2,7 @@
 /** apps/core/test/rag/avis.test.ts — suppression d'un compte auteur (SQLite et PostgreSQL) : chaque lecteur d'une collection publiée est prévenu, ni les comptes sans accès ni les collections privées. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/comptes/suppression";
+import { deleteUserFull } from "../../src/accounts/suppression";
 import { appliquerPublication } from "../../src/rag/acces";
 import { CycleDeVie } from "../../src/cycle";
 import { brancherIndexationRag, installerServiceIndexationRag } from "../../src/rag/service";

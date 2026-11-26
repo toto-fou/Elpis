@@ -21,7 +21,7 @@ import { assemblerTexte } from "@elpis/rag";
 import type { Bloc } from "@elpis/rag";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/comptes/suppression";
+import { deleteUserFull } from "../../src/accounts/suppression";
 import { RefusIndexationRag } from "../../src/rag/erreurs-indexation";
 import { lireExtraitRag } from "../../src/rag/indexeur";
 import { nomQdrantRag } from "../../src/rag/magasin";

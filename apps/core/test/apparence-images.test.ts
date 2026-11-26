@@ -14,8 +14,8 @@ import { createUser } from "@elpis/auth";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MAX_ASSET_BYTES, viderCachesSkins } from "../src/apparence/skins";
-import { creerFamilleApparence } from "../src/familles/apparence";
+import { MAX_ASSET_BYTES, viderCachesSkins } from "../src/appearance/skins";
+import { creerFamilleApparence } from "../src/appearance/routes";
 import { appTest } from "./aides";
 
 const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(24, 7)]);

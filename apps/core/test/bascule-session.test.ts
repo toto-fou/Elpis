@@ -18,9 +18,9 @@ import { composer } from "../src/composition";
 import { installerCrochetJournal } from "../src/journal";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";
 import { installerDiffusion } from "../src/llm/ports";
-import { ligneJournal } from "../src/evenements/journal-commun";
-import type { LigneJournal } from "../src/evenements/systeme";
-import { journalAcces } from "../src/observabilite/journal-acces";
+import { ligneJournal } from "../src/events/journal-commun";
+import type { LigneJournal } from "../src/events/systeme";
+import { journalAcces } from "../src/observability/journal-acces";
 import { appTest, effacementUnifie, journalMuet, lignesJournal } from "./aides";
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/session-python.json", import.meta.url), "utf-8")) as {

@@ -66,11 +66,11 @@ import {
   waitStable,
   waitWindowCore,
 } from "../bureau";
-import { urlDeBase } from "../comptes/aides";
+import { urlDeBase } from "../accounts/aides";
 import { journal } from "../journal";
 import { createNotification } from "../notifications/stockage";
 import type { Famille } from "../routes";
-import { utilisateur } from "./comptes";
+import { utilisateur } from "../accounts/routes";
 import { corpsJsonValeurs, entrees, premierEntete, py, reponseFichier, reponseJsonPy } from "@elpis/http";
 import type { Borne } from "@elpis/http";
 import type { CoreModule } from "../core-module";

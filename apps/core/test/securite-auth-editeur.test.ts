@@ -9,10 +9,10 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as AdminConfig from "../src/admin/config";
-import { creerFamilleAdminConfig } from "../src/familles/admin-config";
+import { creerFamilleAdminConfig } from "../src/admin/routes-config";
 import { appTest, journalMuet } from "./aides";
-import { configDeTest, oidcValide } from "./identite/aides";
-import type { ConfigDeTest } from "./identite/aides";
+import { configDeTest, oidcValide } from "./identity/aides";
+import type { ConfigDeTest } from "./identity/aides";
 
 const AUTH = { public_url: "https://elpis.exemple.lan", local: { mode: "all" }, providers: [oidcValide()] };
 const AUTH_HOSTILE = {

@@ -17,7 +17,7 @@ import {
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/comptes/suppression";
+import { deleteUserFull } from "../../src/accounts/suppression";
 import { EngineUnavailable, resolveLlmTarget } from "../../src/llm/cible";
 import {
   bumpLastUsed,
@@ -33,7 +33,7 @@ import {
   updateSharedConnector,
   updateUserConnector,
 } from "../../src/llm/connecteurs";
-import { testConnector } from "../../src/llm/fournisseurs/decouverte";
+import { testConnector } from "../../src/llm/providers/decouverte";
 import { installerConnecteurs } from "../../src/llm/ports";
 import { ErreurSecret } from "../../src/secrets/erreurs";
 import { creerSecret, listerSecrets, rotation, supprimerSecret } from "../../src/secrets/stockage";

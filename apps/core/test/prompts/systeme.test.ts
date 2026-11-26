@@ -10,7 +10,7 @@ import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { oublierManifeste, reload as rechargerManifeste } from "@elpis/mcp";
 
-import { CTX } from "../../src/contexte/config-contexte";
+import { CTX } from "../../src/context/config-contexte";
 import {
   assembleSystemMessages,
   buildAttachedSkillsBlock,

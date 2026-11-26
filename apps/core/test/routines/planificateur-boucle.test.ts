@@ -34,7 +34,7 @@ vi.mock("../../src/routines/magasin", async (orig) => {
   };
 });
 
-const { installerMetriquesBoucle } = await import("../../src/boucle/ports");
+const { installerMetriquesBoucle } = await import("../../src/loop/ports");
 const { installerCrochetJournal } = await import("../../src/journal");
 const P = await import("../../src/routines/planificateur");
 

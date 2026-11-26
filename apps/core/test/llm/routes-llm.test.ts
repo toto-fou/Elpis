@@ -20,32 +20,32 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { composer } from "../../src/composition";
-import { creerFamilleLlm, reglagesLlm } from "../../src/familles/llm";
+import { creerFamilleLlm, reglagesLlm } from "../../src/llm/routes";
 import { Journal } from "../../src/journal";
 import { invalidateCache as oublierAcces, setPolicy } from "../../src/llm/acces-moteurs";
 import { arreterSondeModeles, modelCache, viderCacheModeles } from "../../src/llm/cache-modeles";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { createConnector, getSecretForUser } from "../../src/llm/connecteurs";
-import { ANTHROPIC_CATALOG } from "../../src/llm/fournisseurs/decouverte";
-import { invalidate as oublierCaps } from "../../src/llm/fournisseurs/llama-capacites";
-import { viderInventaires } from "../../src/llm/fournisseurs/llama-modeles";
+import { ANTHROPIC_CATALOG } from "../../src/llm/providers/decouverte";
+import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
+import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
 import { builtinEngine } from "../../src/llm/moteurs";
-import { LLMQueue } from "../../src/llm/ordonnanceur";
-import type { Moteur } from "../../src/llm/ordonnanceur";
+import { LLMQueue } from "../../src/llm/scheduler";
+import type { Moteur } from "../../src/llm/scheduler";
 import {
   installerOrdonnanceur,
   occupation,
   ordonnanceur,
   sourcesDuProcess,
   tenirModele,
-} from "../../src/llm/ordonnanceur/process";
+} from "../../src/llm/scheduler/process";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "../../src/llm/parametres";
 import { installerDiffusion } from "../../src/llm/ports";
 import { loadedModelCache } from "../../src/llm/sante";
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
-import { attendreQue, ouvrirFlux } from "../evenements/aides";
+import { attendreQue, ouvrirFlux } from "../events/aides";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 
 type Dict = Record<string, unknown>;

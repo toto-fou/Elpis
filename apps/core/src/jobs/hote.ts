@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { appelerHote } from "../admin/pilote-bac";
-import { sandboxHostFor } from "../relais/hotes";
+import { sandboxHostFor } from "../relay/hotes";
 
 const DELAI_ARRET_S = 30;
 

@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LightMyRequestResponse } from "fastify";
 
 import { lignesAuditRecentes } from "../aides";
-import { adresseNeuve, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { MOTEURS } from "../identite/banc";
-import type { PiegesJeton } from "../identite/oidc-factice";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { adresseNeuve, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { MOTEURS } from "../identity/banc";
+import type { PiegesJeton } from "../identity/oidc-factice";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import { maintenant } from "./aides-oidc";
 
 describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("déconnexion OIDC : conformité (%s)", (moteur) => {

@@ -14,9 +14,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Composition } from "../../src/composition";
 import { composer } from "../../src/composition";
 import type { CoreContext, CoreModule } from "../../src/core-module";
-import { BRIDGE } from "../../src/familles/pont-mcp";
-import { metricsEngine } from "../../src/familles/metriques";
-import { oidcConfigurations } from "../../src/identite/oidc/configuration";
+import { BRIDGE } from "../../src/relay/routes";
+import { metricsEngine } from "../../src/observability/routes";
+import { oidcConfigurations } from "../../src/identity/oidc/configuration";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
@@ -33,7 +33,7 @@ vi.mock("../../src/ops/bascule", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   installerMaintenance: () => void installed.push("installerMaintenance"),
 }));
-vi.mock("../../src/journal-securite/auditer", async (orig) => ({
+vi.mock("../../src/audit-log/auditer", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   installerRefusGeneriques: () => void installed.push("installerRefusGeneriques"),
 }));

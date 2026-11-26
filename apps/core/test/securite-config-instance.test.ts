@@ -12,7 +12,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleConfig } from "../src/familles/config";
+import { creerFamilleConfig } from "../src/accounts/http-routes";
 import { appTest } from "./aides";
 
 const JETON = "jeton-agent-tres-secret";

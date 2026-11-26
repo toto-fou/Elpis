@@ -41,14 +41,14 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { composer } from "../../src/composition";
-import { champsPartage, reglagesMcp, STDIO_REFUSE } from "../../src/familles/mcp";
-import { ingestTools, reinitialiserRegistre } from "../../src/outils/categories";
-import { poolMcp } from "../../src/outils/mcp/clients";
+import { champsPartage, reglagesMcp, STDIO_REFUSE } from "../../src/tools/mcp/routes";
+import { ingestTools, reinitialiserRegistre } from "../../src/tools/categories";
+import { poolMcp } from "../../src/tools/mcp/clients";
 import { lireSecretMcp } from "../../src/secrets/mcp";
 import { appTest, journalMuet } from "../aides";
 import { FauxServeur, portFerme } from "../llm/faux-serveur";
-import { demarrerFauxServeur } from "../outils/mcp/faux-serveur";
-import type { FauxServeur as FauxMcp } from "../outils/mcp/faux-serveur";
+import { demarrerFauxServeur } from "../tools/mcp/faux-serveur";
+import type { FauxServeur as FauxMcp } from "../tools/mcp/faux-serveur";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;

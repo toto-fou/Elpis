@@ -7,7 +7,7 @@ import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { CancelledError, ClientHttp } from "./client-http";
-import { engineCaps } from "./fournisseurs/llama-capacites";
+import { engineCaps } from "./providers/llama-capacites";
 import { currentEngine, racineIntegre } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { getCurrentlyLoadedModel } from "./sante";

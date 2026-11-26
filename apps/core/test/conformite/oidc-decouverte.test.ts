@@ -2,11 +2,11 @@
 /** apps/core/test/conformite/oidc-decouverte.test.ts — conformité du document de découverte : OpenID Connect Discovery 1.0 §3, §4 (émetteur exact, champs requis, champs inconnus, redirection, type de contenu) et RFC 8725 §3.8. */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ELPIS, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { MOTEURS } from "../identite/banc";
-import { lireMetadonnees } from "../../src/identite/oidc/metadonnees";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { ELPIS, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { MOTEURS } from "../identity/banc";
+import { lireMetadonnees } from "../../src/identity/oidc/metadonnees";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import { departRefuse } from "./aides-oidc";
 
 const ISS = "https://idp.exemple.lan/realms/elpis";

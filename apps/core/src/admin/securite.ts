@@ -7,7 +7,7 @@ import type { Dict } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 
 import { hotePourConfig } from "../ecoute";
-import { decouperHotePort } from "../interface/urls-publiques";
+import { decouperHotePort } from "../web/urls-publiques";
 import type { Journal } from "../journal";
 
 const SONDE_MS = 1_500;

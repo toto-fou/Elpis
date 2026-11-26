@@ -16,8 +16,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 import { creerApp } from "../src/app";
-import { Pages } from "../src/interface/pages";
-import { servirStatique, typeStatique } from "../src/interface/statiques";
+import { Pages } from "../src/web/pages";
+import { servirStatique, typeStatique } from "../src/web/statiques";
 import { VENDOR_NPM } from "../../../frontend/vendor.config.mjs";
 import { appTest, journalMuet } from "./aides";
 

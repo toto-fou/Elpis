@@ -11,7 +11,7 @@ import {
   CHOIX_AFFICHAGE,
   ecrireReglages,
   USER_SETTINGS_ALLOWED,
-} from "../src/comptes/reglages";
+} from "../src/accounts/reglages";
 import { journalMuet } from "./aides";
 
 let t: BaseDeTest;

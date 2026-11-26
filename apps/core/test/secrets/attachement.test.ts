@@ -23,8 +23,8 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getChat, upsertChat } from "../../src/chats/stockage";
-import { creerFamilleSecrets } from "../../src/familles/secrets";
+import { getChat, upsertChat } from "../../src/chat/stockage";
+import { creerFamilleSecrets } from "../../src/secrets/routes";
 import { nomDeLOrigine, origineDeCle, repriseAxDuCore } from "../../src/secrets/import-ax";
 import { creerSecret, dechiffrerLigne, lireLigneParNom } from "../../src/secrets/stockage";
 import { appTest } from "../aides";

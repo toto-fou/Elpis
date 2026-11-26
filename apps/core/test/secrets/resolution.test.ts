@@ -21,9 +21,9 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleSecrets } from "../../src/familles/secrets";
+import { creerFamilleSecrets } from "../../src/secrets/routes";
 import { ErreurSecret } from "../../src/secrets/erreurs";
-import { getChat, mergeMetaJson, upsertChat } from "../../src/chats/stockage";
+import { getChat, mergeMetaJson, upsertChat } from "../../src/chat/stockage";
 import { creerSecret, rotation } from "../../src/secrets/stockage";
 import { lireSecretPourUsage } from "../../src/secrets/usage";
 import { appTest } from "../aides";

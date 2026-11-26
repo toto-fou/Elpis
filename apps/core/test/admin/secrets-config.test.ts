@@ -16,14 +16,14 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { fusionVoix, ecartsVoix } from "../../src/administration/voix";
+import { fusionVoix, ecartsVoix } from "../../src/admin/voix";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
 import { dig, MASQUE_SECRET, plant, SECRETS_MASQUES } from "../../src/admin/config";
-import { creerFamilleAdminConfig } from "../../src/familles/admin-config";
-import { creerFamilleAdminIntegrations } from "../../src/familles/admin-integrations";
-import { creerFamilleConfig } from "../../src/familles/config";
-import { configVoix } from "../../src/voix/config";
+import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
+import { creerFamilleAdminIntegrations } from "../../src/admin/routes-integrations";
+import { creerFamilleConfig } from "../../src/accounts/http-routes";
+import { configVoix } from "../../src/voice/config";
 import { appTest, journalMuet } from "../aides";
 
 /** Une valeur distincte par secret : la fuite d'un seul est vue. */

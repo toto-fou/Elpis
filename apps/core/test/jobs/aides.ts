@@ -11,17 +11,17 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl } from "@elpis/mcp";
 
-import { upsertChat } from "../../src/chats/stockage";
+import { upsertChat } from "../../src/chat/stockage";
 import { installerServiceJobs } from "../../src/jobs/branchements";
 import type { ParArret, PortHoteJobs } from "../../src/jobs/hote";
 import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import type { ReglagesJobs } from "../../src/jobs/reglages";
 import { ServiceJobs } from "../../src/jobs/service";
 import type { CorpsEnregistrement, Horloge } from "../../src/jobs/service";
-import { viderAdmissionPourTests } from "../../src/tour/admission";
-import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../../src/tour/etat";
-import { reglerExecutionPourTests } from "../../src/tour/execution";
-import { reglerJournalPourTests } from "../../src/tour/journal-run";
+import { viderAdmissionPourTests } from "../../src/turn/admission";
+import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../../src/turn/etat";
+import { reglerExecutionPourTests } from "../../src/turn/execution";
+import { reglerJournalPourTests } from "../../src/turn/journal-run";
 
 /** Minuteries rangées par échéance, déclenchées par `avancer` (aucune attente réelle). */
 export class HorlogeSimulee implements Horloge {

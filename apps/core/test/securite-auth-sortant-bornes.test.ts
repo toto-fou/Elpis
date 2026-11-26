@@ -6,9 +6,9 @@ import type { AddressInfo, Server as ServeurTcp, Socket } from "node:net";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { lancerTest, testerFournisseur } from "../src/identite/essai";
-import type { ContexteEssai } from "../src/identite/essai";
-import { validerFournisseur } from "../src/identite/reglages";
+import { lancerTest, testerFournisseur } from "../src/identity/essai";
+import type { ContexteEssai } from "../src/identity/essai";
+import { validerFournisseur } from "../src/identity/reglages";
 import {
   classerErreur,
   clientHttps,
@@ -16,10 +16,10 @@ import {
   creerResolutionBornee,
   ErreurSortant,
   nomCourt,
-} from "../src/identite/sortant";
-import { oidcValide } from "./identite/aides";
-import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
-import type { Autorite, Feuille } from "./identite/pki-openssl";
+} from "../src/identity/sortant";
+import { oidcValide } from "./identity/aides";
+import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
+import type { Autorite, Feuille } from "./identity/pki-openssl";
 
 const NOM = "elpis-test.invalid";
 const BON: ContexteEssai = { publicUrl: "https://elpis.exemple.lan", cookieSecure: true, adminsLocaux: 1 };

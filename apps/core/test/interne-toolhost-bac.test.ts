@@ -14,7 +14,7 @@ import { configurerCoffre, creerIdentite, IDENTITY_HEADER, sign } from "@elpis/s
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleInterneToolhost } from "../src/familles/interne-toolhost";
+import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
 import { createConnector } from "../src/git/connecteurs";
 import { importLegacyGitCredentials, saveGitCredential } from "../src/git/resolveur";
 import { COLONNES_SECRET, dechiffrerLigne } from "../src/secrets/stockage";

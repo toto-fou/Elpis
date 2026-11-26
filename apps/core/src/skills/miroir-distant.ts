@@ -4,7 +4,7 @@ import { safeSandboxName } from "@elpis/config";
 import { current, userIdFor } from "@elpis/security";
 
 import { journal } from "../journal";
-import { pushSkillsMirror } from "../relais/services";
+import { pushSkillsMirror } from "../relay/services";
 
 interface FileCompte {
   dossier: string;

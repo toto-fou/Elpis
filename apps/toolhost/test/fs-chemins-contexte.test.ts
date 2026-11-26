@@ -14,7 +14,7 @@ import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";
 
 const META = { username: "alice", user_id: "7" };
-const SOURCE = new URL("../../core/src/contexte/assemblage.ts", import.meta.url);
+const SOURCE = new URL("../../core/src/context/assemblage.ts", import.meta.url);
 
 let racine = "";
 let nettoyer: () => void = () => undefined;

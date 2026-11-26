@@ -18,9 +18,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { creerCompte, demarrerCore } from "./contracts/aides";
 import type { CoreDeTest } from "./contracts/aides";
-import { sessionAdmise } from "../src/identite/session";
-import { configDeTest, oidcValide } from "./identite/aides";
-import type { ConfigDeTest } from "./identite/aides";
+import { sessionAdmise } from "../src/identity/session";
+import { configDeTest, oidcValide } from "./identity/aides";
+import type { ConfigDeTest } from "./identity/aides";
 
 describe("méthode de connexion relue à chaud (sessions et flux)", () => {
   let t: BaseDeTest;

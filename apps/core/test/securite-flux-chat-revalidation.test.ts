@@ -7,8 +7,8 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyRequest } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { REVALIDATION_CHAT_MS, surveillerSession } from "../src/familles/chat";
-import type { DependancesChat } from "../src/familles/chat";
+import { REVALIDATION_CHAT_MS, surveillerSession } from "../src/chat/routes";
+import type { DependancesChat } from "../src/chat/routes";
 
 const LOGIN = 1_000;
 

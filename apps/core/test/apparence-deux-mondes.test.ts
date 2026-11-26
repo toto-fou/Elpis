@@ -8,8 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerCompte, demarrerCore } from "./contracts/aides";
 import type { CoreDeTest } from "./contracts/aides";
-import { enregistrerPerso } from "../src/apparence/comptes-perso";
-import { evaluerSkinPerso } from "../src/apparence/perso";
+import { enregistrerPerso } from "../src/appearance/comptes-perso";
+import { evaluerSkinPerso } from "../src/appearance/perso";
 
 const JETONS = {
   "--app-bg": "#f1f5f9",

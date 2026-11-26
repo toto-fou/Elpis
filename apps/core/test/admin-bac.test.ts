@@ -25,8 +25,8 @@ import {
 } from "../src/admin/bac";
 import type { PortBac } from "../src/admin/bac";
 import { piloteBac } from "../src/admin/pilote-bac";
-import { oublierHotes } from "../src/relais/hotes";
-import type { SandboxHost } from "../src/relais/hotes";
+import { oublierHotes } from "../src/relay/hotes";
+import type { SandboxHost } from "../src/relay/hotes";
 
 let dossier: string;
 let restaurer: () => void;

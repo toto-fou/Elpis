@@ -10,7 +10,7 @@ import {
   profilsAssainis,
   reglagesEtatDomaines,
   vueExecuteurs,
-} from "../../src/administration/executeurs";
+} from "../../src/admin/executeurs";
 
 type Dict = Record<string, unknown>;
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { neutraliserJetonsRole } from "@elpis/security";
 
-import { applyPersistedState } from "../../src/contexte/etat-compression";
+import { applyPersistedState } from "../../src/context/etat-compression";
 import { annonceVisibleRag, blocContexteRag, echapperRag } from "../../src/rag/chat";
 import type { CollectionActiveRag } from "../../src/rag/chat";
 import { jsonOutilRag } from "../../src/rag/outils-chat";

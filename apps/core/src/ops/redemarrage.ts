@@ -7,9 +7,9 @@ import { rstripPy } from "@elpis/common";
 import type { PortCycleVie } from "../admin/securite";
 import type { CycleDeVie } from "../cycle";
 import { DELAI_ARRET_MS } from "../cycle";
-import type { AppelInterne } from "../evenements/canal";
+import type { AppelInterne } from "../events/canal";
 import type { Journal } from "../journal";
-import { verrousChat } from "../tour/etat";
+import { verrousChat } from "../turn/etat";
 
 export const DELAI_RECHARGEMENT_MS = 5_000;
 const DELAI_APPEL_MAIN_MS = 5_000;

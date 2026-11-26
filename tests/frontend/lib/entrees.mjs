@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// tests/frontend/lib/entrees.mjs — balises des entrées Vite (`<!-- @entree main -->`) pour les faux serveurs, comme apps/core/src/interface/pages.ts (prérequis : npm run build -w @elpis/web).
+// tests/frontend/lib/entrees.mjs — balises des entrées Vite (`<!-- @entree main -->`) pour les faux serveurs, comme apps/core/src/web/pages.ts (prérequis : npm run build -w @elpis/web).
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

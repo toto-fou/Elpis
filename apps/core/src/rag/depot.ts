@@ -11,9 +11,9 @@ import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
 import { journal } from "../journal";
-import { sandboxHostFor } from "../relais/hotes";
-import type { SandboxHost } from "../relais/hotes";
-import { entetesRelais } from "../relais/identite";
+import { sandboxHostFor } from "../relay/hotes";
+import type { SandboxHost } from "../relay/hotes";
+import { entetesRelais } from "../relay/identite";
 import { accesCollection } from "./acces";
 import { RefusIndexationRag } from "./erreurs-indexation";
 import {

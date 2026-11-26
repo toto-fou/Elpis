@@ -5,9 +5,9 @@ import type { DependancesAuth } from "@elpis/auth";
 import { dormirMs } from "@elpis/common";
 
 import type { CycleDeVie } from "../cycle";
-import { purgerFluxPerimes } from "../identite/oidc/flux";
+import { purgerFluxPerimes } from "../identity/oidc/flux";
 import type { Journal } from "../journal";
-import { purgerRattachementsPerimes } from "../identite/rattachement";
+import { purgerRattachementsPerimes } from "../identity/rattachement";
 import type { ModeApp } from "../mode";
 
 export const INTERVALLE_PURGE_REVOCATIONS_MS = 3_600_000;

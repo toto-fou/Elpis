@@ -3,10 +3,10 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { MOTEURS } from "../identite/banc";
-import { ELPIS, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { MOTEURS } from "../identity/banc";
+import { ELPIS, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import type { LightMyRequestResponse } from "fastify";
 
 import { lignesAuditRecentes, lignesJournal } from "../aides";

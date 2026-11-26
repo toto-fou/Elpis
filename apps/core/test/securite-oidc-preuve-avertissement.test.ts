@@ -4,12 +4,12 @@ import type * as Securite from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lignesJournal } from "./aides";
-import { MOTEURS } from "./identite/banc";
-import { adresseNeuve, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
-import { ancreIdentite } from "../src/identite/ancre";
-import { preparerRattachement } from "../src/identite/rattachement";
+import { MOTEURS } from "./identity/banc";
+import { adresseNeuve, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
+import { ancreIdentite } from "../src/identity/ancre";
+import { preparerRattachement } from "../src/identity/rattachement";
 import { createUser } from "@elpis/auth";
 
 vi.mock("@elpis/security", async (original) => {

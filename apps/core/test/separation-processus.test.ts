@@ -10,7 +10,7 @@ import { installerCrochetJournal } from "../src/journal";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";
 import { installerDiffusion } from "../src/llm/ports";
 import { appTest, journalMuet } from "./aides";
-import { dependancesAuth } from "./exploitation/aides";
+import { dependancesAuth } from "./cli/aides";
 
 /** Familles montées dans main et dans admin, et pourquoi. */
 const PARTAGEES: Readonly<Record<string, string>> = {

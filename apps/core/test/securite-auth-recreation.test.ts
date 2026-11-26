@@ -2,11 +2,11 @@
 /** apps/core/test/securite-auth-recreation.test.ts — un identifiant de fournisseur recréé n'hérite ni de l'état ni du secret d'avant ; les identités d'avant ne sont reprises que si l'ancre (l'émetteur exact) est la même, sinon la création est refusée ; changer d'adresse impose de ressaisir le secret et de refaire un test complet ; le secret ne s'écrit que pour un fournisseur présent. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ancreIdentite } from "../src/identite/ancre";
-import { validerFournisseur } from "../src/identite/reglages";
-import { MOTEURS, ouvrirBanc, URL_PUBLIQUE } from "./identite/banc";
-import type { Banc } from "./identite/banc";
-import { oidcValide } from "./identite/aides";
+import { ancreIdentite } from "../src/identity/ancre";
+import { validerFournisseur } from "../src/identity/reglages";
+import { MOTEURS, ouvrirBanc, URL_PUBLIQUE } from "./identity/banc";
+import type { Banc } from "./identity/banc";
+import { oidcValide } from "./identity/aides";
 
 describe.each(MOTEURS)("recréation d'un fournisseur (%s)", (moteur) => {
   let b: Banc;

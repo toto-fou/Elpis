@@ -34,14 +34,14 @@ import { IDENTITY_HEADER, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ecrirePrompt } from "../../src/administration/prompts-systeme";
+import { ecrirePrompt } from "../../src/admin/prompts-systeme";
 import { remplacerBase } from "../../src/base";
 import { composer } from "../../src/composition";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { reglerSystemePourTests } from "../../src/prompts/systeme";
-import { VoiceInjoignable, VoiceRefus } from "../../src/voix/erreurs";
-import { installerClientVoix } from "../../src/voix/ports";
-import type { ClientVoix } from "../../src/voix/ports";
+import { VoiceInjoignable, VoiceRefus } from "../../src/voice/erreurs";
+import { installerClientVoix } from "../../src/voice/ports";
+import type { ClientVoix } from "../../src/voice/ports";
 import { appTest, journalMuet } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";

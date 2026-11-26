@@ -2,8 +2,8 @@
 /** apps/core/test/admin/admin-executeurs-etat.test.ts — état réseau des sandboxes pour la console : comptes et profil de leur sandbox, résolu comme pour les conteneurs, avec son origine (imposé, choisi, repli sur le profil isolé). */
 import { describe, expect, it } from "vitest";
 
-import { comptesDesProfils } from "../../src/administration/executeurs";
-import { resolveNetworkProfileId } from "../../src/relais/identite";
+import { comptesDesProfils } from "../../src/admin/executeurs";
+import { resolveNetworkProfileId } from "../../src/relay/identite";
 
 const PROFILS = [{ id: "isolated" }, { id: "web" }, { id: "lan" }];
 

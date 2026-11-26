@@ -8,16 +8,16 @@ import { brotliDecompressSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-import type * as CompressionModule_ from "../src/interface/compression";
+import type * as CompressionModule_ from "../src/web/compression";
 
-import { Pages } from "../src/interface/pages";
-import { servirStatique } from "../src/interface/statiques";
-import { ExpandedStylesheet, expandedStylesheet, parseImports } from "../src/interface/stylesheet";
+import { Pages } from "../src/web/pages";
+import { servirStatique } from "../src/web/statiques";
+import { ExpandedStylesheet, expandedStylesheet, parseImports } from "../src/web/stylesheet";
 import { appTest } from "./aides";
 
 type CompressionModule = typeof CompressionModule_;
 const failure = vi.hoisted(() => ({ next: false }));
-vi.mock("../src/interface/compression", async (importOriginal) => {
+vi.mock("../src/web/compression", async (importOriginal) => {
   const original = await importOriginal<CompressionModule>();
   return {
     ...original,

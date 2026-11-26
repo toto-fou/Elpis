@@ -13,14 +13,14 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleAdminConfig } from "../src/familles/admin-config";
-import { creerFamilleAdminIdentite } from "../src/familles/admin-identite";
-import { creerFamilleSecrets } from "../src/familles/secrets";
-import { enregistrerTestReussi } from "../src/identite/fournisseurs";
-import { validerFournisseur } from "../src/identite/reglages";
+import { creerFamilleAdminConfig } from "../src/admin/routes-config";
+import { creerFamilleAdminIdentite } from "../src/admin/routes-identite";
+import { creerFamilleSecrets } from "../src/secrets/routes";
+import { enregistrerTestReussi } from "../src/identity/fournisseurs";
+import { validerFournisseur } from "../src/identity/reglages";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
-import { cleCoffreDeTest, configDeTest, oidcValide } from "./identite/aides";
-import type { ConfigDeTest } from "./identite/aides";
+import { cleCoffreDeTest, configDeTest, oidcValide } from "./identity/aides";
+import type { ConfigDeTest } from "./identity/aides";
 
 const URL_PUBLIQUE = "https://elpis.exemple.lan";
 const MOT_DE_PASSE_SERVICE = "mot-de-passe-de-service-tres-secret";

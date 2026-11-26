@@ -6,12 +6,12 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { testerFournisseur } from "../src/identite/essai";
-import type { ContexteEssai, ResultatEssai } from "../src/identite/essai";
+import { testerFournisseur } from "../src/identity/essai";
+import type { ContexteEssai, ResultatEssai } from "../src/identity/essai";
 import { installerCrochetJournal } from "../src/journal";
-import { oidcValide } from "./identite/aides";
-import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
-import type { Autorite, Feuille } from "./identite/pki-openssl";
+import { oidcValide } from "./identity/aides";
+import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
+import type { Autorite, Feuille } from "./identity/pki-openssl";
 
 const NOM = "elpis-test.invalid";
 const MARQUEUR = "MARQUEUR-DU-SERVEUR-DE-TEST-93f1";

@@ -15,7 +15,7 @@ import { installerComptesSkills } from "../../src/skills/ports";
 import { empreinteArbre, poserEnv } from "./arbre";
 
 const pousse = vi.hoisted(() => vi.fn(async (_uid: number, _dossier: string) => true));
-vi.mock("../../src/relais/services", () => ({ pushSkillsMirror: pousse }));
+vi.mock("../../src/relay/services", () => ({ pushSkillsMirror: pousse }));
 
 const dossiers: string[] = [];
 const remises: (() => void)[] = [];

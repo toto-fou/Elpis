@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/vite.config.mts — build des entrées (chat, console, diagnostic de démarrage) dans frontend/dist, manifeste lu par apps/core/src/interface/pages.ts. */
+/** frontend/vite.config.mts — build des entrées (chat, console, diagnostic de démarrage) dans frontend/dist, manifeste lu par apps/core/src/web/pages.ts. */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

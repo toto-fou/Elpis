@@ -16,9 +16,9 @@ import { configurerChiffrement } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { CycleDeVie } from "../../src/cycle";
-import { brancherEvenements } from "../../src/evenements/branchement";
-import { SystemEvents } from "../../src/evenements/systeme";
-import { DiffuseurFile, instantaneFile, reglagesLlm } from "../../src/familles/llm";
+import { brancherEvenements } from "../../src/events/branchement";
+import { SystemEvents } from "../../src/events/systeme";
+import { DiffuseurFile, instantaneFile, reglagesLlm } from "../../src/llm/routes";
 import { Journal } from "../../src/journal";
 import { brancherDiffusionLlm, brancherLlm } from "../../src/llm/branchement";
 import {
@@ -29,12 +29,12 @@ import {
 } from "../../src/llm/cache-modeles";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { createConnector } from "../../src/llm/connecteurs";
-import { invalidate as oublierCaps } from "../../src/llm/fournisseurs/llama-capacites";
-import { viderInventaires } from "../../src/llm/fournisseurs/llama-modeles";
+import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
+import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
 import { BUILTIN_KEY, builtinEngine, EngineRef, resolveEngineForUser } from "../../src/llm/moteurs";
-import { LLMCircuitOpen, LLMQueue } from "../../src/llm/ordonnanceur";
+import { LLMCircuitOpen, LLMQueue } from "../../src/llm/scheduler";
 import {
   avecLLM,
   etatFile,
@@ -47,7 +47,7 @@ import {
   preparerServeur,
   sourcesDuProcess,
   tenirModele,
-} from "../../src/llm/ordonnanceur/process";
+} from "../../src/llm/scheduler/process";
 import { diffusion, installerDiffusion } from "../../src/llm/ports";
 import { journalMuet } from "../aides";
 import {
@@ -56,7 +56,7 @@ import {
   environnementAuth,
   JETON_INTERNE,
   SOURCE_TEST,
-} from "../evenements/aides";
+} from "../events/aides";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 

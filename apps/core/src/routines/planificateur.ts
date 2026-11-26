@@ -48,22 +48,22 @@ import {
 } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
-import { extractThinking } from "../boucle/chat-commun";
-import { runChatMultiMcp } from "../boucle/orchestrateur";
-import type { OptionsRun } from "../boucle/orchestrateur";
-import { fileLlm, logMetric } from "../boucle/ports";
-import type { SortieRun } from "../boucle/sortie";
-import { cronMatches } from "../evenements/cron";
+import { extractThinking } from "../loop/chat-commun";
+import { runChatMultiMcp } from "../loop/orchestrateur";
+import type { OptionsRun } from "../loop/orchestrateur";
+import { fileLlm, logMetric } from "../loop/ports";
+import type { SortieRun } from "../loop/sortie";
+import { cronMatches } from "../events/cron";
 import { journal } from "../journal";
 import { canUseEngine } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { BUILTIN_KEY, connectorKey, currentEngine } from "../llm/moteurs";
-import type { Slot } from "../llm/ordonnanceur";
+import type { Slot } from "../llm/scheduler";
 import { getLlmHealth } from "../llm/sante";
 import { pousserNotification } from "../notifications/envoi";
 import { pruneRefNotifications } from "../notifications/stockage";
-import { toolsDeniedFor } from "../outils/categories";
+import { toolsDeniedFor } from "../tools/categories";
 import { buildAttachedSkillsBlock } from "../prompts/systeme";
 import {
   admitAndInsertRun,

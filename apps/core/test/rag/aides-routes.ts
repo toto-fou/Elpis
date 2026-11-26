@@ -25,7 +25,7 @@ import {
 import type { ClientReranker, FetchRag, Passage, PointAEcrire } from "@elpis/rag";
 import type { FastifyInstance } from "fastify";
 
-import { creerFamilleRag } from "../../src/familles/rag";
+import { creerFamilleRag } from "../../src/rag/routes";
 import type { DependancesDepotRag } from "../../src/rag/depot";
 import { oublierSondesRag } from "../../src/rag/etat";
 import { ServiceIndexationRag } from "../../src/rag/service";

@@ -35,7 +35,7 @@ describe("effective-params : interrupteur offert par le serveur", () => {
     for (const [type, parseur, attendu] of cas) {
       const t = await monter(type, parseur);
       try {
-        const { avecReflexionRenvoyee } = await import("../../src/familles/llm");
+        const { avecReflexionRenvoyee } = await import("../../src/llm/routes");
         const r = await avecReflexionRenvoyee(t.m.moteurs.builtinEngine(), {
           supports_preserve_reasoning: null,
         });
@@ -51,9 +51,9 @@ describe("tour d'outils natif : réflexion rendue au moteur", () => {
   it("désactivé par défaut ; activé, la réflexion sans balisage d'appel accompagne le message de travail, jamais tool_history ; llama.cpp inchangé", async () => {
     const t = await monter("sglang", "qwen3");
     try {
-      const D = await import("../../src/boucle/dispatch-outils");
-      const { RunContext, RunRecord } = await import("../../src/boucle/run");
-      const { LiveText } = await import("../../src/boucle/texte-direct");
+      const D = await import("../../src/loop/dispatch-outils");
+      const { RunContext, RunRecord } = await import("../../src/loop/run");
+      const { LiveText } = await import("../../src/loop/texte-direct");
       const { EngineRef, useEngine } = t.m.moteurs;
       const pensee = 'je lis le fichier\n<tool_call>\n{"name": "echo", "arguments": {}}\n</tool_call>';
       const ouvrir = (moteur: InstanceType<typeof EngineRef>, surcharge: Dict | null) =>
@@ -117,7 +117,7 @@ describe("tour d'outils natif : réflexion rendue au moteur", () => {
 
 describe("comptage : réflexion rendue au moteur", () => {
   it("comptée dans les caractères, l'estimation et le texte à tokeniser seulement quand le message la porte", async () => {
-    const T = await import("../../src/contexte/tokens");
+    const T = await import("../../src/context/tokens");
     const sans: Dict = { role: "assistant", content: "ok", tool_calls: [] };
     const avec: Dict = { ...sans, reasoning_content: "x".repeat(400) };
     expect(T.payloadChars([avec])).toBeGreaterThan(T.payloadChars([sans]) + 300);

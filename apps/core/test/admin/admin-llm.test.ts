@@ -24,9 +24,9 @@ import { composer } from "../../src/composition";
 import { LLAMA_CAPABILITIES, probeState } from "../../src/llm/capacites";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { cloudProviderTypes, getSharedSecret } from "../../src/llm/connecteurs";
-import { invalidate as oublierCaps } from "../../src/llm/fournisseurs/llama-capacites";
+import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
 import { closeAdminClient } from "../../src/llm/llama-http";
-import { installerOrdonnanceur } from "../../src/llm/ordonnanceur/process";
+import { installerOrdonnanceur } from "../../src/llm/scheduler/process";
 import { appTest, journalMuet, lignesAuditRecentes, lignesJournal } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";
 

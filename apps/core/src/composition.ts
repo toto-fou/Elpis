@@ -23,29 +23,29 @@ import {
   wireModules,
 } from "./core-module";
 import type { CoreContext, MemoKey, OptionsComposition, WireStage } from "./core-module";
-import { SORTANT_OIDC } from "./identite/oidc/configuration";
+import { SORTANT_OIDC } from "./identity/oidc/configuration";
 import { CycleDeVie } from "./cycle";
-import { jetonServiceDuManifeste } from "./identite/service-token";
-import { fraicheursDe, lecteurActifs } from "./identite/fraicheur";
-import { lireReglagesAuth } from "./identite/reglages";
-import { sessionAdmise } from "./identite/session";
+import { jetonServiceDuManifeste } from "./identity/service-token";
+import { fraicheursDe, lecteurActifs } from "./identity/fraicheur";
+import { lireReglagesAuth } from "./identity/reglages";
+import { sessionAdmise } from "./identity/session";
 import {
   brancherEvenements,
   cheminJournalCommun,
   ecrivainJournalCommun,
   SOURCE_REDEMARRAGE,
-} from "./evenements";
-import type { Evenements } from "./evenements";
+} from "./events";
+import type { Evenements } from "./events";
 import type { BusHooks } from "./core-module";
 import { brancherJobs } from "./jobs/branchements";
 import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
-import { installerRefusGeneriques, signalerRefusAuth } from "./journal-securite/auditer";
+import { installerRefusGeneriques, signalerRefusAuth } from "./audit-log/auditer";
 import type { ModeApp } from "./mode";
-import { ecrivainDuProcess, journalAcces } from "./observabilite/journal-acces";
+import { ecrivainDuProcess, journalAcces } from "./observability/journal-acces";
 import { installerMaintenance } from "./ops/bascule";
-import { creerRelais } from "./relais";
-import type { Relais } from "./relais";
+import { creerRelais } from "./relay";
+import type { Relais } from "./relay";
 import type { Famille, Gardes } from "./routes";
 import { installerMeneur, Meneur } from "./routines/meneur";
 import { installerPlanificateur, Planificateur } from "./routines/planificateur";

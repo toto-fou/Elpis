@@ -5,8 +5,8 @@ import { schemaReponsePreuveLien, schemaReponsePreuveLienReussie } from "@elpis/
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LightMyRequestResponse } from "fastify";
 
-import { ancreIdentite } from "../src/identite/ancre";
-import { preparerRattachement } from "../src/identite/rattachement";
+import { ancreIdentite } from "../src/identity/ancre";
+import { preparerRattachement } from "../src/identity/rattachement";
 import { lignesAuditRecentes } from "./aides";
 import {
   adresseNeuve,
@@ -16,10 +16,10 @@ import {
   HOTE_PUBLIC,
   ouvrirBancOidc,
   URL_PUBLIQUE,
-} from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { MOTEURS } from "./identite/banc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+} from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { MOTEURS } from "./identity/banc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("preuve du titulaire au retour SSO (%s)", (moteur) => {
   let b: BancOidc;

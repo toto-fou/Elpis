@@ -17,13 +17,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { composer } from "../../src/composition";
 import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
-import { cheminCacheCategories, reinitialiserRegistre } from "../../src/outils/categories";
-import { poolMcp, prechaufferOutilsMcp } from "../../src/outils/mcp/clients";
-import { oublierServeurEnProcessus, serviceEnProcessus } from "../../src/outils/mcp/en-processus";
+import { cheminCacheCategories, reinitialiserRegistre } from "../../src/tools/categories";
+import { poolMcp, prechaufferOutilsMcp } from "../../src/tools/mcp/clients";
+import { oublierServeurEnProcessus, serviceEnProcessus } from "../../src/tools/mcp/en-processus";
 import { appTest, journalMuet } from "../aides";
 import { portFerme } from "../llm/faux-serveur";
-import { demarrerFauxServeur } from "../outils/mcp/faux-serveur";
-import type { FauxServeur } from "../outils/mcp/faux-serveur";
+import { demarrerFauxServeur } from "../tools/mcp/faux-serveur";
+import type { FauxServeur } from "../tools/mcp/faux-serveur";
 
 type Dict = Record<string, unknown>;
 

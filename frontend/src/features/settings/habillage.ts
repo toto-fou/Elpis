@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/settings/habillage.ts — habillage posé sur la page : feuilles de l'habillage actif seulement (chargées avant la bascule), classes du body, et dernier état connu gardé dans le navigateur, relu avant le premier rendu par le script de apps/core/src/interface/pages.ts. */
+/** frontend/src/features/settings/habillage.ts — habillage posé sur la page : feuilles de l'habillage actif seulement (chargées avant la bascule), classes du body, et dernier état connu gardé dans le navigateur, relu avant le premier rendu par le script de apps/core/src/web/pages.ts. */
 import { PREFIXE_PERSO } from "@elpis/contracts";
 
 /** Clé du stockage local ; sa forme (`MemoireHabillage`) est celle que lit le script d'avant le premier rendu. */

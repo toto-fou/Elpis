@@ -14,7 +14,7 @@ import { oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DebitConnexion, PAR_ADRESSE, PAR_NOM_ET_ADRESSE, SEAUX_MAX } from "../src/comptes/debit-connexion";
+import { DebitConnexion, PAR_ADRESSE, PAR_NOM_ET_ADRESSE, SEAUX_MAX } from "../src/accounts/debit-connexion";
 import { composer } from "../src/composition";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
 

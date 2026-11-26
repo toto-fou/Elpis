@@ -17,15 +17,15 @@ import { configurerCoffre, configureAudit, oublierConfigurationAudit } from "@el
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { getChat } from "../../src/chats/stockage";
-import { userSuffixSig } from "../../src/contexte/elagage";
-import { creerFamilleChat } from "../../src/familles/chat";
+import { getChat } from "../../src/chat/stockage";
+import { userSuffixSig } from "../../src/context/elagage";
+import { creerFamilleChat } from "../../src/chat/routes";
 import { annonceSecretsDuTour, blocSecrets, derniereAnnonceSecrets } from "../../src/secrets/annonce";
 import { creerSecret } from "../../src/secrets/stockage";
-import { viderAdmissionPourTests } from "../../src/tour/admission";
-import { viderEtatPourTests } from "../../src/tour/etat";
-import { reglerExecutionPourTests } from "../../src/tour/execution";
-import { reglerJournalPourTests } from "../../src/tour/journal-run";
+import { viderAdmissionPourTests } from "../../src/turn/admission";
+import { viderEtatPourTests } from "../../src/turn/etat";
+import { reglerExecutionPourTests } from "../../src/turn/execution";
+import { reglerJournalPourTests } from "../../src/turn/journal-run";
 import { appTest } from "../aides";
 
 const VALEUR = "Valeur-Jamais-Vue-31";

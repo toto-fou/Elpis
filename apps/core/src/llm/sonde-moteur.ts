@@ -3,9 +3,9 @@
 import { stripPy, strPy, veritePy, estDict, getPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { sonderTokenisation } from "../contexte/tokens";
+import { sonderTokenisation } from "../context/tokens";
 import { journal } from "../journal";
-import { parseBuild } from "./fournisseurs/llama-capacites";
+import { parseBuild } from "./providers/llama-capacites";
 import { getAdminClient, monotonic, perModelPath } from "./llama-http";
 import { etatCharge, metriquesReconnues } from "./metriques-moteur";
 import type { EtatCharge } from "./metriques-moteur";

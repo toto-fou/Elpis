@@ -13,18 +13,18 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LightMyRequestResponse } from "fastify";
 
-import { ancreIdentite } from "../src/identite/ancre";
-import { preparerRattachement, prouverEtRattacher } from "../src/identite/rattachement";
-import type { ResultatPreuve } from "../src/identite/rattachement";
-import type { DependancesProvisionnement } from "../src/identite/provisionnement";
-import { validerFournisseur } from "../src/identite/reglages";
-import type { Fournisseur } from "../src/identite/reglages";
+import { ancreIdentite } from "../src/identity/ancre";
+import { preparerRattachement, prouverEtRattacher } from "../src/identity/rattachement";
+import type { ResultatPreuve } from "../src/identity/rattachement";
+import type { DependancesProvisionnement } from "../src/identity/provisionnement";
+import { validerFournisseur } from "../src/identity/reglages";
+import type { Fournisseur } from "../src/identity/reglages";
 import { journalMuet } from "./aides";
-import { oidcValide } from "./identite/aides";
-import { MOTEURS } from "./identite/banc";
-import { adresseNeuve, cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+import { oidcValide } from "./identity/aides";
+import { MOTEURS } from "./identity/banc";
+import { adresseNeuve, cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 describe.each(MOTEURS)("preuve : deux connexions réelles à la base (%s)", (moteur) => {
   let t: BaseDeTest;

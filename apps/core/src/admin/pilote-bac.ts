@@ -3,9 +3,9 @@
 import { getOu, getPy, groupeDonnees } from "@elpis/common";
 
 import { ClientHttp, delais } from "../llm/client-http";
-import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relais/hotes";
-import type { SandboxHost } from "../relais/hotes";
-import { entetesRelais } from "../relais/identite";
+import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay/hotes";
+import type { SandboxHost } from "../relay/hotes";
+import { entetesRelais } from "../relay/identite";
 import type { PortBac } from "./bac";
 
 const DELAI_HOTE_S = 600;

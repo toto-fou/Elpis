@@ -11,10 +11,10 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FileAttente } from "../src/evenements/file";
-import { SystemEvents } from "../src/evenements/systeme";
-import type { ElementSysteme } from "../src/evenements/systeme";
-import { creerFamilleNotifications } from "../src/familles/notifications";
+import { FileAttente } from "../src/events/file";
+import { SystemEvents } from "../src/events/systeme";
+import type { ElementSysteme } from "../src/events/systeme";
+import { creerFamilleNotifications } from "../src/notifications/routes";
 import {
   installerPublicationNotifications,
   LIVE_BODY_MAX,

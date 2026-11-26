@@ -402,7 +402,7 @@ Reference schemas:
 | `is_admin` | INTEGER | |
 | `must_change_pwd` | INTEGER | Set by an admin reset |
 | `avatar` | TEXT | |
-| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/comptes/reglages.ts`) |
+| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/accounts/reglages.ts`) |
 
 #### `chats`
 
@@ -459,15 +459,15 @@ by the [secrets vault](#secrets-vault); the old plain `webhook_secret` stays emp
 
 main is **a single process**: running turns, conversation presence locks,
 cancellations and the system event bus
-live in memory (`apps/core/src/tour/etat.ts`,
-`apps/core/src/evenements/`). Between processes (main, admin, tool host),
+live in memory (`apps/core/src/turn/etat.ts`,
+`apps/core/src/events/`). Between processes (main, admin, tool host),
 shared state goes through one of these channels, never through a
 module variable:
 
 | Channel | Module | What it solves |
 |---|---|---|
 | **Database** | `packages/db` | Any state that must outlive the process (chats, routines, revoked sessions, subagent resume) |
-| **Internal main → admin channel** | `apps/core/src/evenements/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
+| **Internal main → admin channel** | `apps/core/src/events/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
 | **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
 | **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`tour/journal-run.ts`), shared JSONL journal (`evenements/journal-commun.ts`), tool category cache (`outils/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
 
@@ -508,7 +508,7 @@ longer than 30 s is logged with the holder.
 
 ## The context harness
 
-The `apps/core/src/contexte/` folder answers "how much does this prompt weigh and what
+The `apps/core/src/context/` folder answers "how much does this prompt weigh and what
 must it contain?" through a single code path. One responsibility per
 module:
 
@@ -589,7 +589,7 @@ flowchart TB
 
 ## The agent loop
 
-`runChatMultiMcp` (`apps/core/src/boucle/orchestrateur.ts`) chains LLM ↔
+`runChatMultiMcp` (`apps/core/src/loop/orchestrateur.ts`) chains LLM ↔
 tools up to the iteration budget; it is the only chat function (a
 turn without tools takes the same path). The `optimized` mode releases the LLM
 slot during tools. The **orchestrator** holds: prelude (vision, tool catalog,
@@ -612,13 +612,13 @@ pruning and the summary read the result without it
 A result that is not text, a batch without a result, or the text channel
 keep the `user` message, as do llama.cpp, vLLM and SGLang without returned thinking.
 
-The rest lives in modules of `apps/core/src/boucle/`. None imports
+The rest lives in modules of `apps/core/src/loop/`. None imports
 the orchestrator: it imports them.
 
-| Module (`apps/core/src/boucle/`) | Role | Interface |
+| Module (`apps/core/src/loop/`) | Role | Interface |
 |---|---|---|
 | `run.ts` | run state | `RunContext` (run constants), `RunRecord` (trace: events, tool history delta, reasoning, usage, current batch, context window, pruning marks, messages sent on the engine's last call), `LoopDeps` (injected dependencies) |
-| `apps/core/src/outils/catalogue.ts` | turn tools | `collectMcpTools`: MCP and built-in tools in one `tools[]` payload, then filters (denials, checked categories, plan mode, memory); `ContexteParent` (request, send to engine, turn tools), read by `task` |
+| `apps/core/src/tools/catalogue.ts` | turn tools | `collectMcpTools`: MCP and built-in tools in one `tools[]` payload, then filters (denials, checked categories, plan mode, memory); `ContexteParent` (request, send to engine, turn tools), read by `task` |
 | `tour-llm.ts` | one LLM turn | `callLlm(…) → LLMTurn` (context measurement, compactions, recovery series) |
 | `flux-llm.ts` | call transport | SSE stream → OpenAI-format response, fallbacks (no stream, then text parsing), resume of a cut stream, engine-side stop, circuit breaker |
 | `texte-direct.ts` | direct emission | `LiveText`: holdback window and markup gate |
@@ -735,10 +735,10 @@ counter stays true, and `finishOnLimit` receives the actual cause.
 
 ## The flow of a chat turn
 
-`POST /api/chat-saved-stream3` (`apps/core/src/familles/chat.ts`) only chains
-steps. The turn itself lives in `apps/core/src/tour/`, which never imports
+`POST /api/chat-saved-stream3` (`apps/core/src/chat/routes.ts`) only chains
+steps. The turn itself lives in `apps/core/src/turn/`, which never imports
 the routes; its invariants and the order of its events are written
-in [apps/core/src/tour/README.md](../apps/core/src/tour/README.md).
+in [apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 
 ```mermaid
 sequenceDiagram
@@ -798,14 +798,14 @@ throw between taking the lock and opening the stream; MCP addresses
 resolved on the server side; cancellation through the turn's AbortSignal, partial
 saved; optimistic save, which precedes `kv_cache` and `final`.
 The order of events is written in
-[apps/core/src/tour/README.md](../apps/core/src/tour/README.md).
+[apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
 
 ---
 
 ## LLM scheduling and resilience
 
 Every generation call goes through the process scheduler
-(`apps/core/src/llm/ordonnanceur/`, `LLMQueue` and `withLLM`), one queue per
+(`apps/core/src/llm/scheduler/`, `LLMQueue` and `withLLM`), one queue per
 inference server:
 
 | Level | Role |
@@ -814,7 +814,7 @@ inference server:
 | Slots (level 2) | Limits concurrency per model (`/props.total_slots`, fallback `LLAMA_MAX_CONCURRENCY`, or connector settings) |
 | Circuit breaker (`disjoncteur.ts`) | ≥ `LLM_BREAKER_FAILS` consecutive **transport** failures → circuit open `LLM_BREAKER_COOLDOWN_S` → immediate failure without occupying a slot |
 
-Details: [apps/core/src/llm/ordonnanceur/README.md](../apps/core/src/llm/ordonnanceur/README.md).
+Details: [apps/core/src/llm/scheduler/README.md](../apps/core/src/llm/scheduler/README.md).
 
 **Scheduling modes** (`llm.scheduling_mode`):
 
@@ -951,7 +951,7 @@ through `POST /api/admin/cache/invalidate`, or with the admin button.
 
 | Table | What it answers | Written by |
 |---|---|---|
-| **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observabilite/usage-contexte.ts`), called **in the LLM loop** |
+| **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observability/usage-contexte.ts`), called **in the LLM loop** |
 | `metric_events` | Non-LLM counters: sign-ins, sandbox writes, RAG, latency, throughput, `proc_*` | `logMetric()` (`observabilite/metriques-evenements.ts`) |
 
 **Why this split.** Consumption used to be measured *at the caller*: the chat route
@@ -981,7 +981,7 @@ await usageScope("routine", { userId: uid, originId: runKey }, async () => {
 
 `GET /api/admin/stats-dynamic` returns `layout` (ordered list of widgets) +
 `data` (indexed by id); `?ids=a,b` recomputes only the requested widgets
-(path of the "live" loop). The registry (`apps/core/src/observabilite/registre.ts`)
+(path of the "live" loop). The registry (`apps/core/src/observability/registre.ts`)
 computes all widgets **in parallel**, with a bounded count.
 
 **Observation window** (`scope_hours` = 24 / 168 / 720, i.e. 1 d / 7 d /
@@ -989,7 +989,7 @@ computes all widgets **in parallel**, with a bounded count.
 `scopeHours()` / `scopeLabel()`. Instant gauges (RAM, disk,
 database size, engine state, live load) ignore it, rightly so.
 
-Three families in `apps/core/src/observabilite/fournisseurs/`: `moteur.ts`
+Three families in `apps/core/src/observability/fournisseurs/`: `moteur.ts`
 (adoption, performance, system), `usage.ts` (consumption, attribution, operations — reads
 `usage_events` and `editor_routine_runs`), `outils.ts` (tools). Each `layout`
 entry carries `default` (membership in the **curated set** shown by default, see
@@ -1037,7 +1037,7 @@ offline). Entry points: `src/entries/main.ts` (application: chat, editor,
 routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 `diagnostic.ts` (error window if nothing is mounted). `index.html` and
 `admin.html` place them with `<!-- @entree … -->`, which
-`apps/core/src/interface/pages.ts` replaces with the tags of the Vite manifest
+`apps/core/src/web/pages.ts` replaces with the tags of the Vite manifest
 (hashed names, long cache).
 
 | Area | Role |
@@ -1090,7 +1090,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
   point (`<div id="app">`), the diagnostic window and two
   `<!-- @entree … -->` markers: `diagnostic` (shows captured errors if nothing is
   mounted) then `main` or `admin`. No inline script or style: the page
-  styles live in `src/styles/`. `apps/core/src/interface/pages.ts`
+  styles live in `src/styles/`. `apps/core/src/web/pages.ts`
   expands the markers from the Vite manifest and versions the static files
   (`?v=`).
 - **SFC roots.** `src/entries/main.ts` and `admin.ts` mount
@@ -1120,8 +1120,8 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 ### Content security policy (CSP)
 
 The `/` (chat), `/` and `/admin` (console) pages receive `POLITIQUE_CSP`
-(`apps/core/src/interface/pages.ts`), set by
-`apps/core/src/familles/interface.ts` according to `security.csp` in `config.json`,
+(`apps/core/src/web/pages.ts`), set by
+`apps/core/src/web/routes.ts` according to `security.csp` in `config.json`,
 reread on each page ([configuration](configuration/startup.md#content-security-policy-securitycsp)):
 
 ```
@@ -1208,7 +1208,7 @@ the other colors are semantic (status).
   `<id>/skin.json` (`id, label, description, version, author, license,
   darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   `editeur.css`, `assets/` (png, jpg, webp, gif). Strict validation
-  (`apps/core/src/apparence/skins.ts`): tokens `--[a-z0-9-]`, values without
+  (`apps/core/src/appearance/skins.ts`): tokens `--[a-z0-9-]`, values without
   `; { } < > \`, `url(` or `@`; stylesheet without `@import`, without external URL (only
   `url(assets/…)` and `data:image/…`), images checked by their bytes. The
   server generates the stylesheet (`body.elpis-skin-<id>{…}`, `.elpis-app-dark`
@@ -1242,7 +1242,7 @@ the other colors are semantic (status).
   image, no `brand`, no `mascot`), stored in
   `SKINS_DIR/_comptes/<uid>/<id>/skin.json` (the `_comptes` folder escapes
   `pluginSkins`, `_` not being allowed by `ID_RE`). Engine
-  `apps/core/src/apparence/perso.ts`: `JETONS_PERSO` allowlist, `JETONS_REQUIS`
+  `apps/core/src/appearance/perso.ts`: `JETONS_PERSO` allowlist, `JETONS_REQUIS`
   core required in light and dark (a single set with `darkBase`),
   strict value grammar (numeric hex / `rgb()` / `hsl()` colors,
   `--radius` from 0 to 32 px), derivation of missing tokens, blocking WCAG
@@ -1376,7 +1376,7 @@ sequenceDiagram
 
 The parent is the **manager**: it splits up the work, orders it and coordinates writes; the harness imposes
 no scheduling rule, it guarantees a report within the deadline and keeps what leaves the sandbox.
-Code: `apps/core/src/outils/integres/task/`, one file per phase, 400 lines at most: `index.ts`
+Code: `apps/core/src/tools/builtin/task/`, one file per phase, 400 lines at most: `index.ts`
 (the four tools built per turn), `definition.ts` (schemas, legend), `roster.ts` and
 `fiche-agent.ts` (bundled types, account agents), `arguments.ts`, `tour.ts` (options, caps and
 slots of the turn), `lancement.ts` (`handleTask`: refusals, frame, registration), `enfant.ts` (state of a run),
@@ -1631,7 +1631,7 @@ sequenceDiagram
   of their author.
 - **Sources**: `rag_sources` is sent as soon as a tool has numbered passages;
   the sources are saved with the message and never go back to the
-  model (`apps/core/src/tour/README.md`).
+  model (`apps/core/src/turn/README.md`).
 
 ---
 
@@ -1741,7 +1741,7 @@ sequenceDiagram
 
 The routes are the contracts in `packages/contracts/src/rest/*` (registry `registre.ts`, one file per
 area); the NDJSON events are `packages/contracts/src/stream-events.gen.ts`; the order of events of a
-turn is [apps/core/src/tour/README.md](../apps/core/src/tour/README.md). The behaviours a contract
+turn is [apps/core/src/turn/README.md](../apps/core/src/turn/README.md). The behaviours a contract
 does not say are in [api-rules.md](api-rules.md). The tools the model calls are described by
 `<family>.golden.json` next to each family's code (`apps/core/src/…` or `apps/toolhost/src/mcp/<family>/`); their contracts and safety rules are in
 [tools.md](tools.md) and [browser-tool.md](browser-tool.md). Git accounts and the voice engine are
@@ -1942,7 +1942,7 @@ table is rendered by the application. The `elpis:skins-perso` events (list reloa
 
 ## Long-term memory
 
-`apps/core/src/memoire/` — a
+`apps/core/src/memory/` — a
 `MarkdownStore` is a file view over a list
 of **entries** separated by `§` (alone on its line). Two stores:
 `MEMORY.md` (environment/projects) and `USER.md` (profile).
@@ -2007,7 +2007,7 @@ See [the diagram](#routine-execution). Additional notes:
 
 ## Agent bank: built-ins are templates
 
-- The five built-ins (`AGENTS` in `apps/core/src/outils/integres/task/roster.ts`) are
+- The five built-ins (`AGENTS` in `apps/core/src/tools/builtin/task/roster.ts`) are
   **templates**. A `settings.custom_agents` entry that bears the name of one
   of them is a field-by-field **override** (prompt, categories, budget,
   MCP servers, `enabled`, `read_only`, `thinking`), never a collision: `RESERVED_AGENT_NAMES` now
@@ -2109,7 +2109,7 @@ described in `deploy/voice/`.
 exactly the format whisper expects, so no transcoding server-side. Splitting the
 response into sentences also lives in the browser:
 it works on a stream that is still being generated. The server cleans up the
-markdown of each chunk (`apps/core/src/voix/texte.ts`) and filters whisper
+markdown of each chunk (`apps/core/src/voice/texte.ts`) and filters whisper
 hallucinations (`voix/filtre.ts`) — two runtime guarantees that hold
 for any caller.
 
@@ -2161,8 +2161,8 @@ write-only: no route returns it, except the internal resolution for the tool hos
 |---|---|---|
 | Encryption | `packages/security/src/coffre.ts` | `chiffrerSecret(clair, aad)` → `v1.<kid>.<nonce>.<ciphertext+tag>` (AES-256-GCM, random 96-bit nonce, 128-bit tag, base64url); `dechiffrerSecret(enc, aad)` throws `SecretIndechiffrable` (format, unknown `kid`, altered data or another AAD) and never returns `""`; `chargerCleCoffre()`, `cleCoffre()`, `kidCoffre()`, `etatCleCoffre()` |
 | Store | `apps/core/src/secrets/` | `creerSecret`, `modifierSecret`, `rotation`, `verifierSecret`, `supprimerSecret`, `listerSecrets` (metadata only), `lireSecretPourUsage`; `rechiffrerCoffre` for `rekey` |
-| Routes | `apps/core/src/familles/secrets.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
-| Commands | `apps/core/src/exploitation/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
+| Routes | `apps/core/src/secrets/routes.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
+| Commands | `apps/core/src/cli/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
 
 ```
 vault_secrets
@@ -2512,15 +2512,15 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
 | Mechanism | Module | Note |
 |---|---|---|
 | **CSRF** | `packages/auth/src/csrf.ts` | On mutating requests; `Sec-Fetch-Site` primary, `Origin` as fallback; no cookie ⇒ tolerated; exemptions `/api/sandbox/preview/`, `/api/webhooks/`; WebSocket handshakes are checked separately |
-| **Swallowed errors** | `apps/core/src/observabilite/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
+| **Swallowed errors** | `apps/core/src/observability/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
 | **Sessions** | `packages/config/src/vivant.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
-| **Anti-fixation** | `apps/core/src/familles/comptes.ts` | Session cleared before the account is associated |
+| **Anti-fixation** | `apps/core/src/accounts/routes.ts` | Session cleared before the account is associated |
 | **Audit** | `packages/security/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |
 | **Encryption at rest** | `packages/security/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
 | **Secrets vault** | `packages/security/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](#secrets-vault) |
 | **Security headers** | `packages/http/src/entetes.ts` | `nosniff`, `Referrer-Policy`, `frame-ancestors` set if absent, errors included |
-| **Page CSP** | `apps/core/src/interface/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/familles/interface.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
+| **Page CSP** | `apps/core/src/web/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/web/routes.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
 | **Anti-SSRF** | `packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts` | Remote Git URLs, AX diagnostics |
 | **Bounded bodies** | `packages/http/src/app.ts` (`limiteCorps` per route) | An upload beyond its route's limit is refused |
 | **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/files/`); links resolved by the container agent | Single chokepoint |
@@ -2568,7 +2568,7 @@ tool calls not extracted.
 (`<tool_call>NAME<arg_key>K</arg_key><arg_value>V</arg_value></tool_call>`); older
 llama.cpp versions parsed it as JSON.
 **Fix**: update llama.cpp.
-**Workaround**: `extractToolCalls()` fallback (`apps/core/src/boucle/analyse-appels.ts`)
+**Workaround**: `extractToolCalls()` fallback (`apps/core/src/loop/analyse-appels.ts`)
 + a second request without tools — works but doubles the calls.
 
 ### `id_slot` slot not exposed
@@ -2602,7 +2602,7 @@ Automatic reaper on the Node side (15 min TTL).
 
 This message almost always masks an **exception thrown in the response
 generator**. Look for the real error in `runTurn`
-(`apps/core/src/tour/execution.ts`), not in the HTTP layer.
+(`apps/core/src/turn/execution.ts`), not in the HTTP layer.
 
 ### Tool-call markup in the bubble
 

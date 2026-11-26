@@ -445,7 +445,7 @@ describe.each(["vllm", "sglang"] as const)("moteur intégré %s (faux serveur fi
   });
 
   it("concurrence : hors file d'Elpis, deux générations simultanées atteignent le moteur ensemble", async () => {
-    const process = await import("../../src/llm/ordonnanceur/process");
+    const process = await import("../../src/llm/scheduler/process");
     const eng = m.moteurs.builtinEngine();
     expect(process.moteurDeFile(eng).enFile).toBe(false);
     expect(await process.etatFile(faux.options.modele, eng)).toEqual({

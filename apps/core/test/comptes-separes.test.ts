@@ -22,7 +22,7 @@ import { arreterAudit, auditEvent, configureAudit, ouvrirDossierSous } from "@el
 import { VerrouFichier } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { chartsDir, saveChartConfig } from "../src/graphiques/moteur/cache";
+import { chartsDir, saveChartConfig } from "../src/charts/moteur/cache";
 import { savePassword } from "../src/ops/bascule";
 import { creerDossiersCollectionRag, modeFichierRag } from "../src/rag/magasin";
 import { noterPurgeQdrant } from "../src/rag/qdrant";

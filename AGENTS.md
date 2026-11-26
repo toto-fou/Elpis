@@ -182,11 +182,11 @@ enforce it, with a suppression baseline that only shrinks.
 
 **Organization**
 
-- TS core: HTTP routes by family (`apps/core/src/familles/`, list in
-  `apps/core/src/familles.ts`), mounted according to `APP_MODE`; a topic's logic
+- TS core: HTTP routes by family (`routes*.ts` / `http-routes*.ts` in the feature
+  folder, list in `apps/core/src/modules.ts`), mounted according to `APP_MODE`; a topic's logic
   lives in its folder in `apps/core/src/` or in a `packages/` package
   shared with the tool host.
-- Admin routes: `admin-*` families in `apps/core/src/familles/`
+- Admin routes: `routes-*.ts` families in `apps/core/src/admin/`
   (admin process only); role checked by `exigerRole`
   (`packages/auth/src/garde.ts`). `is_admin` is 0, 1 (admin) or 2
   (moderator): always compare the value (`Number(is_admin) === 1`), never
@@ -219,7 +219,7 @@ enforce it, with a suppression baseline that only shrinks.
   `frontend/src`). Entries `src/entries/main.ts` (chat, editor, routines…) and
   `admin.ts` (console), preceded by `diagnostic.ts` (error window if nothing
   is mounted), placed by `<!-- @entree … -->`, which
-  `apps/core/src/interface/pages.ts` replaces with the manifest's tags
+  `apps/core/src/web/pages.ts` replaces with the manifest's tags
   (hashed names, long cache).
 - Layout of `frontend/src/`: `platform/` (HTTP client and `ApiResult`,
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
@@ -272,7 +272,7 @@ short, a change must never:
   separation is done at mount time, by `APP_MODE`;
 - vary the system head between two iterations (a single `role: system`,
   fixed order, same set of tools): the engine's prefix cache depends on it;
-- count tokens anywhere but in `apps/core/src/contexte/tokens.ts`
+- count tokens anywhere but in `apps/core/src/context/tokens.ts`
   (`/tokenize` or `/apply-template` request, `new URL("tokenize", base)`
   included), nor redefine the chars/token ratio (`@elpis/config`);
 - separate a tool call from its result, nor modify the working messages
@@ -288,8 +288,8 @@ short, a change must never:
   import (`config` key reloaded by `packages/config/src/vivant.ts`,
   `liveConfigValue()`, `maxRecentChats()`…): lint rule
   `elpis/reglages-vifs`;
-- reorganize the chat flow (`apps/core/src/familles/chat.ts` and
-  `apps/core/src/tour/`) without rereading `apps/core/src/tour/README.md`: its
+- reorganize the chat flow (`apps/core/src/chat/routes.ts` and
+  `apps/core/src/turn/`) without rereading `apps/core/src/turn/README.md`: its
   invariants (lock, cancellation, recording) and the order of NDJSON
   events;
 - touch the content of `/work` from the host: everything goes through the

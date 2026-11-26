@@ -75,7 +75,7 @@ export const EXIGENCES: readonly Exigence[] = [
       "HTTPS doit être en service : cookie `Secure` seul ne suffit pas, ni à l'activation ni à la lecture ni dans les prérequis affichés",
     ],
     [
-      "apps/core/test/identite/fournisseurs.test.ts",
+      "apps/core/test/identity/fournisseurs.test.ts",
       "adresse publique absente, http ou avec chemin : non actif",
     ],
   ]),
@@ -669,7 +669,7 @@ export const EXIGENCES: readonly Exigence[] = [
         "l'adresse d'autorisation porte PKCE S256, state, nonce, portée et l'adresse de retour de la configuration",
       ],
       [
-        "apps/core/test/identite/fournisseurs.test.ts",
+        "apps/core/test/identity/fournisseurs.test.ts",
         "adresse publique absente, http ou avec chemin : non actif",
       ],
     ],

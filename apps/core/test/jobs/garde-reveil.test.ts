@@ -7,12 +7,12 @@ import type { Dict } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { getChat, setChatTools } from "../../src/chats/stockage";
-import { creerFamilleChatControle } from "../../src/familles/chat-controle";
+import { getChat, setChatTools } from "../../src/chat/stockage";
+import { creerFamilleChatControle } from "../../src/chat/routes-controle";
 import { enAttente } from "../../src/jobs/magasin";
-import { isGenerationActive } from "../../src/tour/etat";
-import { runTurn } from "../../src/tour/execution";
-import { ouvrirTour } from "../../src/tour/ouverture";
+import { isGenerationActive } from "../../src/turn/etat";
+import { runTurn } from "../../src/turn/execution";
+import { ouvrirTour } from "../../src/turn/ouverture";
 import { appTest } from "../aides";
 import { compteJobsWake, corps, creerBanc, creerChat, ev, lancerJob, reveils, tourActif } from "./aides";
 import type { Banc } from "./aides";

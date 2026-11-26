@@ -44,10 +44,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PortBac } from "../src/admin/bac";
-import { reactiver, suspendre } from "../src/comptes/etat";
-import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
-import { creerFamilleInterneToolhost } from "../src/familles/interne-toolhost";
-import { creerFamilleWebhooks } from "../src/familles/webhooks";
+import { reactiver, suspendre } from "../src/accounts/etat";
+import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
+import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
+import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
 import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
 import { Planificateur } from "../src/routines/planificateur";
 import {
@@ -55,7 +55,7 @@ import {
   getActiveChatTask,
   registerChatTask,
   unregisterChatTask,
-} from "../src/tour/etat";
+} from "../src/turn/etat";
 import { installerCrochetJournal } from "../src/journal";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
 

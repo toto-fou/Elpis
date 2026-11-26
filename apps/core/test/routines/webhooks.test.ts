@@ -13,7 +13,7 @@ import type { FastifyInstance } from "fastify";
 import { configurerCoffre } from "@elpis/security";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleWebhooks } from "../../src/familles/webhooks";
+import { creerFamilleWebhooks } from "../../src/routines/routes-webhooks";
 import { installerCrochetJournal } from "../../src/journal";
 import { createRoutine, markRunCancelled, setRoutineWebhook } from "../../src/routines/magasin";
 import { Planificateur } from "../../src/routines/planificateur";

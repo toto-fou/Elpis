@@ -37,12 +37,12 @@ import { load as chargerManifeste } from "@elpis/mcp";
 import { getImageConfig, imageReady } from "../images/config";
 import type { Journal } from "../journal";
 import { getSharedSecret, listSharedConnectors } from "../llm/connecteurs";
-import { testConnector } from "../llm/fournisseurs/decouverte";
+import { testConnector } from "../llm/providers/decouverte";
 import { getLlmHealth } from "../llm/sante";
 import { lireDernierEnvoi } from "../ops/sauvegarde-distante";
-import { allToolNames } from "../outils/categories";
+import { allToolNames } from "../tools/categories";
 import { getServiceUrl, isConfigured, ping, RagServiceError } from "../rag/client";
-import { configVoix, drapeauxVoix } from "../voix/config";
+import { configVoix, drapeauxVoix } from "../voice/config";
 
 export const CACHE_TTL = 15.0;
 export const PROBE_TIMEOUT = 3.0;

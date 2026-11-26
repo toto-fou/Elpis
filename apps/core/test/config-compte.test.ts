@@ -22,7 +22,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleConfig, sessionUidAny, uidDeSession } from "../src/familles/config";
+import { creerFamilleConfig, sessionUidAny, uidDeSession } from "../src/accounts/http-routes";
 import { appTest } from "./aides";
 
 const TEXTE = readFileSync(new URL("./vecteurs/config-compte.json", import.meta.url), "utf-8");

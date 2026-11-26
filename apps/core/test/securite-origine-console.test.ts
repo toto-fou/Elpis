@@ -11,10 +11,10 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleComptes } from "../src/familles/comptes";
+import { creerFamilleComptes } from "../src/accounts/routes";
 import type { Famille } from "../src/routes";
 import { appTest, journalMuet } from "./aides";
-import { dependancesAuth } from "./exploitation/aides";
+import { dependancesAuth } from "./cli/aides";
 
 const PNG = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(24, 7)]);
 const GIF = Buffer.from(`GIF89a${"\x01".repeat(24)}`, "latin1");

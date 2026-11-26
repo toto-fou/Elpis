@@ -15,25 +15,25 @@ export async function moteurFrais(reglages: Partial<Reglages> = {}) {
   const cible = await import("../../src/llm/cible");
   const moteurs = await import("../../src/llm/moteurs");
   const constantes = await import("../../src/llm/constantes");
-  const caps = await import("../../src/llm/fournisseurs/llama-capacites");
+  const caps = await import("../../src/llm/providers/llama-capacites");
   const sante = await import("../../src/llm/sante");
   const modeles = await import("../../src/llm/modeles");
   const fenetre = await import("../../src/llm/fenetre-contexte");
   const cycle = await import("../../src/llm/cycle-modeles");
   const capacites = await import("../../src/llm/capacites");
   const vision = await import("../../src/llm/vision");
-  const inventaire = await import("../../src/llm/fournisseurs/llama-modeles");
-  const flux = await import("../../src/llm/fournisseurs/llama-flux");
+  const inventaire = await import("../../src/llm/providers/llama-modeles");
+  const flux = await import("../../src/llm/providers/llama-flux");
   const cacheModeles = await import("../../src/llm/cache-modeles");
   const parametres = await import("../../src/llm/parametres");
   const reprises = await import("../../src/llm/reprises");
-  const tokens = await import("../../src/contexte/tokens");
+  const tokens = await import("../../src/context/tokens");
   const raisonnement = await import("../../src/llm/jetons-raisonnement");
   const infill = await import("../../src/llm/infill");
-  const llamacpp = await import("../../src/llm/fournisseurs/llamacpp");
-  const openai = await import("../../src/llm/fournisseurs/openai-compat");
-  const anthropic = await import("../../src/llm/fournisseurs/anthropic");
-  const decouverte = await import("../../src/llm/fournisseurs/decouverte");
+  const llamacpp = await import("../../src/llm/providers/llamacpp");
+  const openai = await import("../../src/llm/providers/openai-compat");
+  const anthropic = await import("../../src/llm/providers/anthropic");
+  const decouverte = await import("../../src/llm/providers/decouverte");
   return {
     config,
     client,

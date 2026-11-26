@@ -4,13 +4,13 @@ import { createServer } from "node:net";
 import type { Server } from "node:net";
 import { URL } from "node:url";
 
-import { validerFournisseur } from "../../src/identite/reglages";
+import { validerFournisseur } from "../../src/identity/reglages";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MOTEURS } from "../identite/banc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { oidcValide } from "../identite/aides";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { MOTEURS } from "../identity/banc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { oidcValide } from "../identity/aides";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import {
   codeRefus,
   causeDuDernierRefus,

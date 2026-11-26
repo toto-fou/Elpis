@@ -7,11 +7,11 @@ import { config, liveConfigValue } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
-import { logMetric } from "../boucle/ports";
+import { logMetric } from "../loop/ports";
 import type { CycleDeVie } from "../cycle";
 import { markLostRuns, purgeRuns } from "../executions/registre";
 import type { Journal } from "../journal";
-import { sweep as balayerJournauxRuns } from "../tour/journal-run";
+import { sweep as balayerJournauxRuns } from "../turn/journal-run";
 
 export const TICK_SECONDS = 1800;
 

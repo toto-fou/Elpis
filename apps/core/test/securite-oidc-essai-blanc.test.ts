@@ -7,10 +7,10 @@ import { schemaReponseDernierEssai, schemaReponseLancementEssai } from "@elpis/c
 import type { ResultatEssaiBlanc } from "@elpis/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { enregistrerSecret, secretFournisseur, testReussiCourant } from "../src/identite/fournisseurs";
+import { enregistrerSecret, secretFournisseur, testReussiCourant } from "../src/identity/fournisseurs";
 import { lignesAuditRecentes, lignesJournal } from "./aides";
-import { CA_PEM } from "./identite/aides";
-import { MOTEURS } from "./identite/banc";
+import { CA_PEM } from "./identity/aides";
+import { MOTEURS } from "./identity/banc";
 import {
   cookies,
   COOKIE_LIAISON,
@@ -18,9 +18,9 @@ import {
   HOTE_PUBLIC,
   ouvrirBancOidc,
   URL_PUBLIQUE,
-} from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+} from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 interface Lancement {
   ok: boolean;

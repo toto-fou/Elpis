@@ -4,10 +4,10 @@ import { createUser, Session, validerSession } from "@elpis/auth";
 import type { DependancesSession } from "@elpis/auth";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { MOTEURS } from "../identite/banc";
-import { cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { MOTEURS } from "../identity/banc";
+import { cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import type { LightMyRequestResponse } from "fastify";
 
 const ENTETES = { host: HOTE_PUBLIC, "sec-fetch-site": "same-origin" };

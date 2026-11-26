@@ -13,8 +13,8 @@ import {
 import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import { supprimerEntreeSous } from "@elpis/security";
 
-import { safeUsername } from "../memoire/portee";
-import type { SandboxHost } from "../relais/hotes";
+import { safeUsername } from "../memory/portee";
+import type { SandboxHost } from "../relay/hotes";
 
 /** Pilote du bac (hôtes d'outils, `piloteBac` : jamais Docker dans le core) : absent, la branche `except` du Python. */
 export interface PortBac {

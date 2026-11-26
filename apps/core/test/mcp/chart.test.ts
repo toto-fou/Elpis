@@ -18,14 +18,14 @@ import { FlottantPy, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ServeurOutils } from "@elpis/mcp-tools";
 import type { ContexteAppel, JetonAcces } from "@elpis/mcp-tools";
-import golden from "../../src/outils/mcp/chart.golden.json" with { type: "json" };
+import golden from "../../src/tools/mcp/chart.golden.json" with { type: "json" };
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { demarrerTs, rejouer } from "../../../../packages/mcp-tools/test/differentiel";
 import { ClientBrut } from "../../../../packages/mcp-tools/test/aides";
 import { ouvrirEnMemoire } from "../../../../packages/mcp-tools/src/memoire";
 import type { ConnexionEnMemoire } from "../../../../packages/mcp-tools/src/memoire";
-import { PER_TYPE, reinitialiserRefus, toolDescription } from "../../src/graphiques/moteur/index";
+import { PER_TYPE, reinitialiserRefus, toolDescription } from "../../src/charts/moteur/index";
 import {
   finish,
   limites,
@@ -34,7 +34,7 @@ import {
   outilsChart,
   ressourcesChart,
   tooBig,
-} from "../../src/outils/mcp/famille-chart";
+} from "../../src/tools/mcp/famille-chart";
 import { A, EXEMPLES, J } from "./chart-scenarios";
 
 const VENTES = [

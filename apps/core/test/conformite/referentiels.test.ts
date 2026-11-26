@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import { EXIGENCES } from "./referentiels";
 import { defautDePreuve, lireTests } from "./referentiels-garde";
 

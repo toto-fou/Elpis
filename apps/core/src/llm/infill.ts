@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/common";
 import { journal } from "../journal";
 import { llamaPost } from "./llama-http";
 import { currentEngine } from "./moteurs";
-import { BREAKER_TRANSPORT_ERRORS } from "./ordonnanceur/disjoncteur";
+import { BREAKER_TRANSPORT_ERRORS } from "./scheduler/disjoncteur";
 import { resolveSampling } from "./parametres";
 import { disjoncteur, ErreurPortAbsent } from "./ports";
 

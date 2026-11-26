@@ -2,12 +2,12 @@
 /** apps/core/test/conformite/securite-parcours.test.ts — le parcours d'authentification suit ASVS 5.0 V16 et la RFC 9700 : en-têtes des réponses du parcours, demandes inter-sites refusées, événements de sécurité journalisés avec qui, quand et d'où, aucun secret dans le journal ni dans l'audit (SQLite, PostgreSQL si ELPIS_TEST_PG). */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { enregistrerSecret, enregistrerTestReussi } from "../../src/identite/fournisseurs";
+import { enregistrerSecret, enregistrerTestReussi } from "../../src/identity/fournisseurs";
 import { lignesAuditRecentes, lignesJournal } from "../aides";
-import { MOTEURS } from "../identite/banc";
-import { cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { MOTEURS } from "../identity/banc";
+import { cookies, ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import type { LightMyRequestResponse } from "fastify";
 
 const SECRET_LOCAL = "mdp-chef-1";

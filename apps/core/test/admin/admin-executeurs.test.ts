@@ -48,12 +48,12 @@ import {
   oublierEtatDomaines,
   profilsAssainis,
   vueExecuteurs,
-} from "../../src/administration/executeurs";
+} from "../../src/admin/executeurs";
 import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { remplacerBase } from "../../src/base";
 import { composer } from "../../src/composition";
-import { creerFamilleAdminExecuteurs } from "../../src/familles/admin-executeurs";
-import { oublierHotes } from "../../src/relais/hotes";
+import { creerFamilleAdminExecuteurs } from "../../src/admin/routes-executeurs";
+import { oublierHotes } from "../../src/relay/hotes";
 import { creerAppToolhost } from "../../../toolhost/src/app";
 import { delaisDocker, routesConsole } from "../../../toolhost/src/sandbox/console";
 import { configParDefaut } from "../../../toolhost/src/config";

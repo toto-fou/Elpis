@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { Pages } from "../../../apps/core/src/interface/pages";
+import { Pages } from "../../../apps/core/src/web/pages";
 
 const FRONTEND = join(import.meta.dirname, "..", "..");
 const FEUILLE = "vendor/src/regular/style.css";

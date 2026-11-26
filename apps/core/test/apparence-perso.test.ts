@@ -15,8 +15,8 @@ import {
   MAX_PERSO_OCTETS,
   rayonAdmis,
   verifierSkinPerso,
-} from "../src/apparence/perso";
-import { expandedStylesheet } from "../src/interface/stylesheet";
+} from "../src/appearance/perso";
+import { expandedStylesheet } from "../src/web/stylesheet";
 
 const CLAIR = {
   "--app-bg": "#f1f5f9",

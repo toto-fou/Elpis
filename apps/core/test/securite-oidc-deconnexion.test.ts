@@ -5,11 +5,11 @@ import { cheminSansCookie } from "../../../packages/auth/src/csrf";
 import type { LightMyRequestResponse } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { adresseDeFinDeSession, RefusAgreges } from "../src/identite/oidc/deconnexion";
-import { FabriqueConfigurations } from "../src/identite/oidc/configuration";
-import { lireMetadonnees } from "../src/identite/oidc/metadonnees";
-import { maintenirDecouvertesChaudes, rechaufferDecouvertes } from "../src/identite/oidc/rechauffement";
-import type { DependancesRechauffement } from "../src/identite/oidc/rechauffement";
+import { adresseDeFinDeSession, RefusAgreges } from "../src/identity/oidc/deconnexion";
+import { FabriqueConfigurations } from "../src/identity/oidc/configuration";
+import { lireMetadonnees } from "../src/identity/oidc/metadonnees";
+import { maintenirDecouvertesChaudes, rechaufferDecouvertes } from "../src/identity/oidc/rechauffement";
+import type { DependancesRechauffement } from "../src/identity/oidc/rechauffement";
 import { journalMuet, lignesAuditRecentes, lignesJournal } from "./aides";
 import {
   adresseNeuve,
@@ -18,12 +18,12 @@ import {
   HOTE_PUBLIC,
   ouvrirBancOidc,
   URL_PUBLIQUE,
-} from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { MOTEURS } from "./identite/banc";
-import { OidcFactice, VERS_BOUCLE } from "./identite/oidc-factice";
-import type { PiegesJeton } from "./identite/oidc-factice";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+} from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { MOTEURS } from "./identity/banc";
+import { OidcFactice, VERS_BOUCLE } from "./identity/oidc-factice";
+import type { PiegesJeton } from "./identity/oidc-factice";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 const REGLAGE = { logout: { rp_initiated: true, backchannel: true } };
 const MARQUEUR = "MARQUEUR-DU-JETON-DE-DECONNEXION";

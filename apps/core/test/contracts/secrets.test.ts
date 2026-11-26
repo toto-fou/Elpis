@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { configurerCoffre } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { upsertChat } from "../../src/chats/stockage";
-import { deleteUserFull } from "../../src/comptes/suppression";
+import { upsertChat } from "../../src/chat/stockage";
+import { deleteUserFull } from "../../src/accounts/suppression";
 import { creerSecret, supprimerSecret } from "../../src/secrets/stockage";
 import { CONTRATS_REST } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";

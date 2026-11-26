@@ -15,15 +15,15 @@ import { estDict, HttpError, poserCle, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
-import { getChat, mergeMetaJson } from "../chats/stockage";
-import { stripSummaryMessages } from "../contexte/etat-compression";
+import { getChat, mergeMetaJson } from "../chat/stockage";
+import { stripSummaryMessages } from "../context/etat-compression";
 import { journal } from "../journal";
-import { err } from "../outils/erreur-outil";
-import type { FinFond, InscriptionFond, PortTachesFond } from "../outils/ports";
-import { instantaneTour, isGenerationActive, surFinDeTour } from "../tour/etat";
-import { runTurn } from "../tour/execution";
-import { ouvrirTour } from "../tour/ouverture";
-import type { IssueTour } from "../tour/ports-jobs";
+import { err } from "../tools/erreur-outil";
+import type { FinFond, InscriptionFond, PortTachesFond } from "../tools/ports";
+import { instantaneTour, isGenerationActive, surFinDeTour } from "../turn/etat";
+import { runTurn } from "../turn/execution";
+import { ouvrirTour } from "../turn/ouverture";
+import type { IssueTour } from "../turn/ports-jobs";
 import { HoteIndisponible } from "./hote";
 import type { ParArret, PortHoteJobs } from "./hote";
 import {

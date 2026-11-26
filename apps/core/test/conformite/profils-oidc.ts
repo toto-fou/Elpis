@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/conformite/profils-oidc.ts — profils de produits d'identité joués par le fournisseur factice : chemins, document de découverte, forme des jetons et réglages Elpis de chaque produit, avec les adresses publiques lues. */
-import type { OidcFactice, OptionsFactice, Utilisateur } from "../identite/oidc-factice";
+import type { OidcFactice, OptionsFactice, Utilisateur } from "../identity/oidc-factice";
 
 export type Verdict = "fonctionne" | "reglage" | "non" | "non confirmé";
 export type Sourcage =

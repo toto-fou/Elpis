@@ -22,8 +22,8 @@ import type { Dict } from "@elpis/common";
 
 import { base as baseApp } from "../base";
 import { journal } from "../journal";
-import { LLMCircuitOpen, LLMQueueAborted } from "../llm/ordonnanceur";
-import type { Priorite, Slot } from "../llm/ordonnanceur";
+import { LLMCircuitOpen, LLMQueueAborted } from "../llm/scheduler";
+import type { Priorite, Slot } from "../llm/scheduler";
 import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, imageRequest, QUEUE_MAX_S } from "./base";
 import type { Horloges, ImageProvider, ImageRequest, ImageResult, InfoProgres, SuiviProgres } from "./base";
 import { cleImages } from "./cle";

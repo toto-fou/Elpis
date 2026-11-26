@@ -27,10 +27,10 @@ import {
   setChatTools,
   setTitleIfDefault,
   upsertChat,
-} from "../src/chats/stockage";
-import { creerFamilleChats } from "../src/familles/chats";
-import { creerFamillePrompts } from "../src/familles/prompts";
-import { idGraphiqueSur, nomSur, refsGraphiques } from "../src/graphiques/incrustation";
+} from "../src/chat/stockage";
+import { creerFamilleChats } from "../src/chat/routes-chats";
+import { creerFamillePrompts } from "../src/prompts/routes";
+import { idGraphiqueSur, nomSur, refsGraphiques } from "../src/charts/incrustation";
 import { deleteForChats, root as racineImages } from "../src/images/magasin";
 import { appTest } from "./aides";
 

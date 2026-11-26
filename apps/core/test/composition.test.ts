@@ -18,27 +18,27 @@ import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/secu
 import type { FastifyInstance } from "fastify";
 
 import { composer, configurerAuditDuCore, serviceDuProcess } from "../src/composition";
-import { brancherNettoyageNavigateursEnfants } from "../src/familles/outils";
+import { brancherNettoyageNavigateursEnfants } from "../src/tools/routes";
 import { remplacerBase } from "../src/base";
-import { getChat, upsertChat } from "../src/chats/stockage";
-import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/tour/etat";
+import { getChat, upsertChat } from "../src/chat/stockage";
+import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/turn/etat";
 import { CycleDeVie } from "../src/cycle";
-import { urlMainInterne } from "../src/evenements";
-import { cheminJournalCommun } from "../src/evenements/journal-commun";
+import { urlMainInterne } from "../src/events";
+import { cheminJournalCommun } from "../src/events/journal-commun";
 import { installerCrochetJournal } from "../src/journal";
-import { configurerJournalProcess, oublierJournalProcess } from "../src/observabilite/journal-acces";
+import { configurerJournalProcess, oublierJournalProcess } from "../src/observability/journal-acces";
 import { images, installerDiffusion, installerImages } from "../src/llm/ports";
 import { traitementImages } from "../src/images/ports";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";
 import { annulerRechargement } from "../src/ops/redemarrage";
-import { AUCUN_HOTE, PREVIEW_PREFIXES, RELAY_PREFIXES } from "../src/relais";
-import { oublierHotes } from "../src/relais/hotes";
-import { FileAttente } from "../src/evenements/file";
-import type { ElementSysteme } from "../src/evenements/systeme";
+import { AUCUN_HOTE, PREVIEW_PREFIXES, RELAY_PREFIXES } from "../src/relay";
+import { oublierHotes } from "../src/relay/hotes";
+import { FileAttente } from "../src/events/file";
+import type { ElementSysteme } from "../src/events/systeme";
 import { installerPublicationNotifications, pousserNotification } from "../src/notifications/envoi";
 import type { Famille } from "../src/routes";
 import { appTest, journalMuet, lignesAuditRecentes, lignesJournal } from "./aides";
-import { FauxToolhost, JETON } from "./relais/aides";
+import { FauxToolhost, JETON } from "./relay/aides";
 
 let t: BaseDeTest;
 let dep: DependancesAuth & DependancesJetons;

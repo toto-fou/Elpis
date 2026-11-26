@@ -12,7 +12,7 @@ import {
   metaDe,
   TITRE_PAR_DEFAUT,
   upsertChat,
-} from "../chats/stockage";
+} from "../chat/stockage";
 import { ErreurSecret } from "./erreurs";
 import { COLONNES_SECRET, journaliser, lireLigneParNom, vueSecret } from "./stockage";
 import type { Acteur, LigneSecret } from "./stockage";

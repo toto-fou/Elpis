@@ -97,8 +97,8 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
   `PERF_PORT=8940 node tests/frontend/tailwind-verify.mjs`.
 - Invariants vérifiés par des tests nommés : séparation main/admin
   (`apps/core/test/separation-processus.test.ts`), autorité des tokens
-  (`apps/core/test/contexte/tokens-autorite.test.ts`), annulation hors
-  événements (`apps/core/test/tour/annulation-hors-evenements.test.ts`), ordre
-  du flux (`apps/core/test/tour/goldens-flux-route.test.ts`,
+  (`apps/core/test/context/tokens-autorite.test.ts`), annulation hors
+  événements (`apps/core/test/turn/annulation-hors-evenements.test.ts`), ordre
+  du flux (`apps/core/test/turn/goldens-flux-route.test.ts`,
   `readme-flux.test.ts`), réglages vifs (`packages/config/test/reglages-vifs.test.ts`),
   `/work` jamais touché depuis l'hôte (`vitest.garde-travail.mts`).

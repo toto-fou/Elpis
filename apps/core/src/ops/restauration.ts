@@ -23,7 +23,7 @@ import Database from "better-sqlite3";
 
 import { MIGRATIONS_DU_CORE } from "../base";
 import type { Journal } from "../journal";
-import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memoire/portee";
+import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { portsMigrationsDuCore } from "../secrets/reprise";
 import { estErreurOs, texteErreurPy } from "./erreurs-os";
 import {

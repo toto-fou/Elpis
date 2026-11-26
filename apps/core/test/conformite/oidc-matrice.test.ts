@@ -2,11 +2,11 @@
 /** apps/core/test/conformite/oidc-matrice.test.ts — interopérabilité OIDC transversale : algorithmes de signature, secrets du client à caractères spéciaux (RFC 6749 §2.3.1), méthodes d'authentification annoncées, PAR, fin de session annoncée ou absente. */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { MOTEURS } from "../identite/banc";
-import type { OptionsFactice } from "../identite/oidc-factice";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { ELPIS, HOTE_PUBLIC, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { MOTEURS } from "../identity/banc";
+import type { OptionsFactice } from "../identity/oidc-factice";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import { codeRefus, departRefuse, ouvrir } from "./aides-oidc";
 
 let b: BancOidc | undefined;

@@ -14,7 +14,7 @@ import type { Base, Migration, RapportInit } from "@elpis/db";
 
 import { journal } from "./journal";
 import type { ModeApp } from "./mode";
-import { purgeOldMetrics } from "./observabilite/metriques-evenements";
+import { purgeOldMetrics } from "./observability/metriques-evenements";
 import { repriseAxDuCore } from "./secrets/import-ax";
 import { MIGRATION_MCP, reprendreMcpAuDemarrage } from "./secrets/migration-mcp";
 import { portsMigrationsDuCore, reprendreAuDemarrage, retirerCleImagesParLaConsole } from "./secrets/reprise";

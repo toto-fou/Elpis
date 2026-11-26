@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { JETONS_PERSO, verifierSkinPerso } from "../src/apparence/perso";
+import { JETONS_PERSO, verifierSkinPerso } from "../src/appearance/perso";
 
 const DOSSIER = resolve(__dirname, "../../../skills/apparence");
 const lire = (rel: string): string => readFileSync(resolve(DOSSIER, rel), "utf8");

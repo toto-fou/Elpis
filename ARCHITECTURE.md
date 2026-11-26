@@ -35,35 +35,35 @@ starts in each sandbox when its account first uses it);
 A chat turn, from the request to the last event:
 
 1. **Entry.** The interface sends `POST /api/chat-saved-stream3`
-   (`apps/core/src/familles/chat.ts`). Admission (`apps/core/src/tour/ouverture.ts`,
+   (`apps/core/src/chat/routes.ts`). Admission (`apps/core/src/turn/ouverture.ts`,
    `admission.ts`) authenticates, then refuses if a compaction or a
    generation is already running on this conversation (409) or if the account has too
-   many runs in progress (429). Preparation (`tour/preparation.ts`) then decides
+   many runs in progress (429). Preparation (`turn/preparation.ts`) then decides
    the whole turn: target, tools, history, compaction, title.
 2. **Target.** `apps/core/src/llm/cible.ts` resolves the engine: the built-in
    `llama-server` by default, or a connector (enabled, readable key, allowed
    provider). MCP server addresses are resolved on the server side,
    never taken from the client.
 3. **Lock and stream.** An in-memory presence lock per conversation
-   (main is a single process, `tour/etat.ts`); the route takes it, the turn
-   claims it. The response is an NDJSON stream (`tour/execution.ts`) pumped by
-   `tour/evenements.ts`, tokens batched every 25 ms. The order of
+   (main is a single process, `turn/etat.ts`); the route takes it, the turn
+   claims it. The response is an NDJSON stream (`turn/execution.ts`) pumped by
+   `turn/evenements.ts`, tokens batched every 25 ms. The order of
    events and the stream invariants are written in
-   [apps/core/src/tour/README.md](apps/core/src/tour/README.md).
-4. **Scheduling.** For a llama.cpp target, `apps/core/src/llm/ordonnanceur/`
+   [apps/core/src/turn/README.md](apps/core/src/turn/README.md).
+4. **Scheduling.** For a llama.cpp target, `apps/core/src/llm/scheduler/`
    applies model exclusivity, slots and the circuit breaker.
 5. **Loop.** A single path, with tools: the orchestrator
-   (`apps/core/src/boucle/orchestrateur.ts`) collects the tools from the MCP
+   (`apps/core/src/loop/orchestrateur.ts`) collects the tools from the MCP
    pool and assembles the system head, then, at each iteration, an LLM turn
-   (`boucle/tour-llm.ts`): compaction gate, periodic pruning,
+   (`loop/tour-llm.ts`): compaction gate, periodic pruning,
    fitting to the context, model call (native Anthropic or OpenAI-compatible).
    Then the execution of the batch of tool calls, the same for native calls
-   and calls written in text (`boucle/dispatch-outils.ts`,
+   and calls written in text (`loop/dispatch-outils.ts`,
    `execution-outils.ts`): mutating tools one by one, the others in
    bounded parallel, results returned in order; traits of each tool in
-   `apps/core/src/outils/traits.ts`. The final answer, the synthesis on limit and
-   the error exit are in `boucle/sortie.ts`.
-6. **Tools.** The MCP pool (`apps/core/src/outils/mcp/clients.ts`) reaches the
+   `apps/core/src/tools/traits.ts`. The final answer, the synthesis on limit and
+   the error exit are in `loop/sortie.ts`.
+6. **Tools.** The MCP pool (`apps/core/src/tools/mcp/clients.ts`) reaches the
    **tool host** (`apps/toolhost`, :8765, a required service: the core never
    launches it itself); the account's identity travels in `_meta`. The
    account-bound families (memory, tasks, skills, charts) are served
@@ -74,38 +74,38 @@ A chat turn, from the request to the last event:
    (`sandbox-agent/`, client `@elpis/fichiers`), under the same
    UID; network Git operations launched by Elpis go through the host's
    authenticating relay (`packages/fichiers/src/relais-git.ts`).
-8. **End of turn.** The turn is recorded (`tour/persistance.ts` then
-   `apps/core/src/chats/stockage.ts`, optimistic check on `updated_at`: a
+8. **End of turn.** The turn is recorded (`turn/persistance.ts` then
+   `apps/core/src/chat/stockage.ts`, optimistic check on `updated_at`: a
    conflict is reported, nothing is overwritten), then the `kv_cache` and
    `final` events go out. Consumption goes into `usage_events`, tool calls
    into `tool_call_metrics`, counters into `metric_events`.
 9. **Stop and resume.** `POST /api/chat/cancel`
-   (`apps/core/src/familles/chat-controle.ts`) stops the turn through its
+   (`apps/core/src/chat/routes-controle.ts`) stops the turn through its
    AbortSignal. If the browser disconnects, the run continues detached
    (as soon as a tool has run, or if resume is enabled) or stops
    after recording the partial output; you rejoin it through `GET /api/chat/{id}/run/events`,
-   even after a restart (`tour/journal-run.ts`).
+   even after a restart (`turn/journal-run.ts`).
 
 ## Code map
 
 ### `apps/core/` — the TypeScript core
 
 - `src/main.ts` (process, signals), `composition.ts` (assembly),
-  `familles/` (HTTP routes by family, mounted according to `APP_MODE`; list in
-  `familles.ts`).
-- **Chat**: `tour/` (admission, preparation, execution, NDJSON pump,
-  persistence, a turn's history), `boucle/` (agent loop: tool
+  `routes*.ts` per feature folder (HTTP routes by family, mounted according to `APP_MODE`; list in
+  `modules.ts`).
+- **Chat**: `turn/` (admission, preparation, execution, NDJSON pump,
+  persistence, a turn's history), `loop/` (agent loop: tool
   dispatch, calls written in text, stream tags, result contract),
-  `chats/` (storage, prompts, templates).
+  `chat/` (storage, prompts, templates).
 - **LLM**: `llm/` (providers, per-request target, parameters, health,
-  capabilities, `ordonnanceur/`), `contexte/` (budget, pruning, assembly,
+  capabilities, `scheduler/`), `context/` (budget, pruning, assembly,
   compression).
-- **Tools**: `outils/` (catalog, categories, MCP, OpenAPI, built-in
-  tools), `relais/` (to the tool host), `memoire/`, `skills/`,
-  `graphiques/`, `images/`, `rag/`, `voix/`.
-- **Operations**: `admin/` and `administration/` (console), `ops/`
-  (backups, database switchover, maintenance, restart), `observabilite/`,
-  `evenements/`, `routines/`, `executions/`, `notifications/`, `interface/`
+- **Tools**: `tools/` (catalog, categories, MCP, OpenAPI, built-in
+  tools), `relay/` (to the tool host), `memory/`, `skills/`,
+  `charts/`, `images/`, `rag/`, `voice/`.
+- **Operations**: `admin/` (console), `ops/`
+  (backups, database switchover, maintenance, restart), `observability/`,
+  `events/`, `routines/`, `executions/`, `notifications/`, `web/`
   (pages, static files).
 - `packages/`: packages shared with the tool host (`contracts` for the stream
   events, `db` for the schema and engines, `http` for the Fastify
@@ -138,7 +138,7 @@ container (`/opt/elpis/agent`) and started on demand by the host
 - npm workspace `@elpis/web` (TypeScript, Vue 3.5, Vite): `npm run build:web`
   writes `frontend/dist/`; two entries `src/entries/main.ts` (application) and
   `admin.ts` (console), placed in `index.html` and `admin.html` by
-  `<!-- @entree … -->` (manifest read by `apps/core/src/interface/pages.ts`).
+  `<!-- @entree … -->` (manifest read by `apps/core/src/web/pages.ts`).
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
   `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
   admin, reglages, routines, studio, images, voix, mascotte, skills),
@@ -231,14 +231,14 @@ token and signed identity).
 The sandbox tool families are served by the **tool host**
 (`apps/toolhost`; Office by a Python worker), over MCP per family
 (`/mcp/<family>`). External clients reach it through the app's origin:
-the **relay** `apps/core/src/familles/pont-mcp.ts` (`/api/mcp-bridge[/<family>]`)
+the **relay** `apps/core/src/relay/routes.ts` (`/api/mcp-bridge[/<family>]`)
 verifies the client's token — personal token (`packages/auth/src/jetons.ts`,
 stored as a fingerprint) or OAuth token (`packages/auth/src/oauth.ts`,
-`apps/core/src/familles/oauth.ts`: Elpis is its own authorization
+`apps/core/src/tools/mcp/routes-oauth.ts`: Elpis is its own authorization
 server) — then presents the host with a signed delegation token
 (`packages/mcp/src/delegation.ts`) that carries the account and its families: the
 client's token never leaves the relay. The account-bound families
-(memory, tasks, skills, charts) are served by main itself. The **OpenAPI facade** (`apps/core/src/outils/openapi.ts`)
+(memory, tasks, skills, charts) are served by main itself. The **OpenAPI facade** (`apps/core/src/tools/openapi.ts`)
 exposes the same tools over plain HTTP. The **browser** (`browser-service/`)
 runs inside each account's sandbox: its local filtering relay (`proxy_guard.js`)
 reaches the sandbox loopback directly and sends everything else to the account's
@@ -251,12 +251,12 @@ secret relay in the tool host (`packages/browser/src/relais.ts`).
   is not a runtime check. The admin process runs under the same
   unprivileged account, never as root.
 - **Byte-stable system head.** A single `role: system` message, in a fixed
-  order (`apps/core/src/contexte/assemblage.ts`), for the engine's prefix cache;
+  order (`apps/core/src/context/assemblage.ts`), for the engine's prefix cache;
   the set of tools does not vary from one message to the next; compaction
   summaries are never merged into the base.
-- **A single counting authority**: `apps/core/src/contexte/tokens.ts`.
+- **A single counting authority**: `apps/core/src/context/tokens.ts`.
   No decision relies on a characters/token ratio.
-- **Pruning** (`apps/core/src/contexte/elagage.ts`): never modifies the
+- **Pruning** (`apps/core/src/context/elagage.ts`): never modifies the
   working messages, never separates a tool call from its result, does not
   truncate the last desktop perception, keeps the system messages and
   the most recent ones.

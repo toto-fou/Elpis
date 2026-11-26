@@ -7,7 +7,7 @@ import { setUserGroups } from "@elpis/auth";
 import { ClientQdrant } from "@elpis/rag";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/comptes/suppression";
+import { deleteUserFull } from "../../src/accounts/suppression";
 import { CycleDeVie } from "../../src/cycle";
 import { appliquerPublication, invaliderAccesRag } from "../../src/rag/acces";
 import { creerOutilsChatRag } from "../../src/rag/outils-chat";

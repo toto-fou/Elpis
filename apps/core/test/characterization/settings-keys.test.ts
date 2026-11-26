@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getUserSettings } from "@elpis/auth";
 import { creerCompte, demarrerCore } from "../contracts/aides";
 import type { CoreDeTest } from "../contracts/aides";
-import { USER_SETTINGS_ALLOWED } from "../../src/comptes/reglages";
+import { USER_SETTINGS_ALLOWED } from "../../src/accounts/reglages";
 
 // One probe value per key a client may send (the writable ones plus the server-owned ones), deliberately not always of the declared type (1 for a boolean, a string for a number).
 const SAMPLES: Record<string, unknown> = {

@@ -17,8 +17,8 @@ import { neutraliserJetonsRole } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
-import type { OutilIntegre } from "../outils/catalogue";
-import { err } from "../outils/erreur-outil";
+import type { OutilIntegre } from "../tools/catalogue";
+import { err } from "../tools/erreur-outil";
 import { collectionsActivesRag, lireReglageRagChat } from "./chat";
 import type { CollectionActiveRag } from "./chat";
 import { ragActif } from "./depot";

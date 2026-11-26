@@ -2,11 +2,11 @@
 /** apps/core/test/conformite/oidc-produits.test.ts — interopérabilité OIDC : le parcours complet (découverte, départ, retour, compte, groupes, déconnexion) joué avec la forme propre à chaque produit d'identité ; le verdict de chaque produit repose sur ces tests. */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MOTEURS } from "../identite/banc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { ELPIS, HOTE_PUBLIC } from "../identite/banc-oidc";
-import type { OidcFactice } from "../identite/oidc-factice";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { MOTEURS } from "../identity/banc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { ELPIS, HOTE_PUBLIC } from "../identity/banc-oidc";
+import type { OidcFactice } from "../identity/oidc-factice";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import { codeRefus, departRefuse, ouvrirProfil as ouvrirProfilAide } from "./aides-oidc";
 import { PROFILS } from "./profils-oidc";
 

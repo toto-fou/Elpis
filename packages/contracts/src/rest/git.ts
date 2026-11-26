@@ -19,6 +19,8 @@ export const schemaConnecteurGit = z.object({
   updated_at: horodatage,
   last_used: horodatage.nullable(),
   has_token: z.boolean(),
+  /** The vault holds a token for this connector but cannot decrypt it (key changed): not the same as no token. */
+  token_unreadable: z.boolean(),
   /** Jeton importé du bac, à vérifier par son propriétaire avant de servir. */
   to_verify: z.boolean().optional(),
 });

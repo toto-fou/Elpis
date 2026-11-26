@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/ouverture-rapide.ts — palette « Ouvrir un fichier » (Ctrl+P) : recherche floue dans l'arbre chargé, fichiers récents d'abord sans saisie, navigation au clavier. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -73,8 +74,8 @@ export function creerFichiersRecents(user: Ref<{ id?: string | number } | null>)
     recentFiles.value = liste;
     try {
       localStorage.setItem(cle(), JSON.stringify(liste));
-    } catch {
-      /* stockage plein ou interdit */
+    } catch (err) {
+      journal.debug("[editor] recent files not persisted:", err);
     }
   }
   return { recentFiles, _rememberRecent };

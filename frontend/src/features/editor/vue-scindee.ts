@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/vue-scindee.ts — vue scindée (deux éditeurs, aperçu web ou rendu Markdown/SVG à droite, diviseur), aperçu Markdown/SVG en direct et visionneuse d'image (zoom). */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, ref, watch } from "vue";
 
 import { purifierSvg } from "../chat/render/instance";
@@ -37,8 +38,8 @@ export function setupEditorSplit(e: EtatEditeur, s: ServicesEditeur, l: LiensEdi
     try {
       const m = p ? models[p] : undefined;
       (m ? l.editeurDroit() : monacoRef.instance2)?.setModel(m ?? null);
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] split model not set:", err);
     }
   };
 
@@ -60,8 +61,8 @@ export function setupEditorSplit(e: EtatEditeur, s: ServicesEditeur, l: LiensEdi
       l.robustLayout();
       try {
         monacoRef.instance2?.focus();
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] split focus skipped:", err);
       }
     });
   }

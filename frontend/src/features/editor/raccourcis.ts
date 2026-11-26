@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/raccourcis.ts — raccourcis clavier de l'éditeur, écoutés en capture (avant Monaco, qui arrête la propagation de ses touches) : Ctrl+S, Ctrl+Maj+T, Ctrl+Maj+F, Ctrl+`, Ctrl+Alt+S, Ctrl+B, Alt+W/PgPréc/PgSuiv/L/←/→ ; Échap laissé à Monaco quand un de ses widgets est ouvert. */
+import { journal } from "../../platform/journal";
 import { nextTick } from "vue";
 import type { Ref } from "vue";
 
@@ -42,8 +43,8 @@ export function setupEditorShortcuts(
       try {
         if (ed && ed.getContainerDomNode().contains(cible) && (ed.getSelections() ?? []).length > 1)
           return true;
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] multi-selection check skipped:", err);
       }
     }
     return false;

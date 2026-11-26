@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/outils-editeur.ts — menu contextuel du code (édition, IA, chat), ponts éditeur ↔ chat (sélection, pièces jointes, liens de chemins), exécution dans le terminal et liens cliquables de sa sortie, « Localiser » dans l'arbre. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, watch } from "vue";
 import type { Ref } from "vue";
 import type { ILink, Terminal } from "@xterm/xterm";
@@ -104,7 +105,13 @@ export function setupEditorTools(
       navigator.clipboard
         .writeText(code)
         .then(() => showToast("Copié !"))
-        .catch(() => undefined);
+        .catch((err: unknown) => {
+          journal.avertir("[editor] clipboard write failed:", err);
+          showToast(
+            "Copie impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+            "error",
+          );
+        });
   }
 
   /** Sélection insérée dans le chat, avec chemin, lignes et langage. */
@@ -201,8 +208,8 @@ export function setupEditorTools(
     for (const p of fichiers) {
       try {
         await ctx.attachFileToChat(p);
-      } catch {
-        /* pièce jointe refusée */
+      } catch (err) {
+        journal.avertir("[editor] chat attachment failed:", err);
       }
     }
     if (fichiers.length < cibles.length)
@@ -218,8 +225,8 @@ export function setupEditorTools(
     if (!sandboxFiles.value.length) {
       try {
         await s.fs.loadSandboxFiles();
-      } catch {
-        /* arbre indisponible */
+      } catch (err) {
+        journal.avertir("[editor] file tree load failed:", err);
       }
     }
     const cible = _resolveSandboxPath(chemin);
@@ -244,8 +251,8 @@ export function setupEditorTools(
         _scheduleTreeRefreshAfterCommand();
         try {
           st.term.focus();
-        } catch {
-          /* terminal démonté */
+        } catch (err) {
+          journal.debug("[editor] terminal focus skipped:", err);
         }
         return true;
       }
@@ -355,8 +362,8 @@ export function setupEditorTools(
           rendre(liens.length ? liens : undefined);
         },
       });
-    } catch {
-      /* terminal sans liens */
+    } catch (err) {
+      journal.debug("[editor] terminal links not registered:", err);
     }
   }
 

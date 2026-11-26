@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/instances.ts — éditeurs Monaco de l'éditeur (principal, puis diff et panneau droit à leur premier besoin) : options issues des réglages, abonnements et observateur possédés puis libérés ensemble, préférences et thème appliqués à chaud. */
+import { journal } from "../../platform/journal";
 import type { UserSettings } from "@elpis/contracts";
 import { markRaw } from "vue";
 
@@ -215,8 +216,8 @@ export function prechaufferEditeurs(
     document.body.appendChild(hote);
     try {
       creer(hote).dispose();
-    } catch {
-      /* préchauffage facultatif */
+    } catch (err) {
+      journal.debug("[editor] warm-up skipped:", err);
     } finally {
       hote.remove();
     }
@@ -262,13 +263,13 @@ export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMona
       monaco.languages.registerDocumentFormattingEditProvider("python", {
         provideDocumentFormattingEdits: (m: Mo) => r.formaterPython(m),
       });
-    } catch {
-      /* langue absente */
+    } catch (err) {
+      journal.debug("[editor] python formatter not registered:", err);
     }
     try {
       monaco.editor.onDidChangeMarkers(() => r.problemes());
-    } catch {
-      /* API absente */
+    } catch (err) {
+      journal.debug("[editor] markers listener not registered:", err);
     }
   }
   garder(instance.onDidBlurEditorText(r.flouPrincipal));
@@ -349,8 +350,8 @@ export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMona
       for (const ed of [instance, instance2, diff]) {
         try {
           ed?.updateOptions(ed === diff ? prefs : { ...prefs, ...optionsMouvement(s, ed === instance) });
-        } catch {
-          /* éditeur libéré */
+        } catch (err) {
+          journal.debug("[editor] options update skipped:", err);
         }
       }
     },
@@ -359,8 +360,8 @@ export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMona
       try {
         instance.layout();
         diff?.layout();
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] layout skipped:", err);
       }
     },
     liberer() {
@@ -371,15 +372,15 @@ export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMona
       for (const j of jetables.splice(0)) {
         try {
           j.dispose();
-        } catch {
-          /* déjà libéré */
+        } catch (err) {
+          journal.debug("[editor] already disposed:", err);
         }
       }
       for (const j of [originalModel, instance, instance2, diff]) {
         try {
           if (j && !("isDisposed" in j && j.isDisposed())) j.dispose();
-        } catch {
-          /* déjà libéré */
+        } catch (err) {
+          journal.debug("[editor] already disposed:", err);
         }
       }
     },

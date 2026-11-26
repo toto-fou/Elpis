@@ -85,8 +85,8 @@ export function setupEditorAssistantWrites(
   const arretAnnulation = (m: Modele | undefined): void => {
     try {
       if (m && !m.isDisposed()) m.pushStackElement();
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] undo stop skipped:", err);
     }
   };
 
@@ -112,7 +112,8 @@ export function setupEditorAssistantWrites(
     let ids: string[] = [];
     try {
       ids = ed.deltaDecorations([], decos);
-    } catch {
+    } catch (err) {
+      journal.debug("[editor] highlight skipped:", err);
       return;
     }
     setTimeout(() => {
@@ -120,8 +121,8 @@ export function setupEditorAssistantWrites(
         const cur = monacoRef.instance;
         if (!cur || !ids.length || m.isDisposed() || cur.getModel() !== m) return;
         cur.deltaDecorations(ids, []);
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] highlight clear skipped:", err);
       }
     }, 3200);
   }
@@ -169,8 +170,8 @@ export function setupEditorAssistantWrites(
     if (m && modelOk(chemin)) {
       try {
         ed.setModel(m);
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] editor already disposed:", err);
       }
     }
     l.robustLayout();
@@ -216,8 +217,8 @@ export function setupEditorAssistantWrites(
     if (m && modelOk(chemin)) {
       try {
         ed.setModel(m);
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] editor already disposed:", err);
       }
     }
     l.robustLayout();
@@ -241,8 +242,8 @@ export function setupEditorAssistantWrites(
         if (plage) cur.revealLineInCenter(plage.startLine);
         else cur.revealPositionInCenter({ lineNumber: 1, column: 1 });
       }
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] reveal skipped:", err);
     }
     apercu.refreshPreview();
     if (chemin.toLowerCase().endsWith(".html")) apercu.previewPath.value = chemin;
@@ -270,16 +271,16 @@ export function setupEditorAssistantWrites(
     try {
       actionInterne(etat);
       ed.revealPosition({ lineNumber: etat.curLine, column: etat.curCol });
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] reveal skipped:", err);
     }
   }
   function libererEtat(chemin: string, etat: EtatFlux | undefined): void {
     if (!etat) return;
     try {
       etat._scrollDisp?.dispose();
-    } catch {
-      /* déjà libéré */
+    } catch (err) {
+      journal.debug("[editor] scroll listener already disposed:", err);
     }
     etat._scrollDisp = null;
     etat.active = false;
@@ -294,8 +295,8 @@ export function setupEditorAssistantWrites(
     try {
       actionInterne(etat);
       monacoRef.instance?.revealPositionInCenter({ lineNumber: debutLigne, column: debutCol });
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] reveal skipped:", err);
     }
   }
 
@@ -327,7 +328,8 @@ export function setupEditorAssistantWrites(
           const r = range(1, 1, derniere, m.getLineMaxColumn(derniere));
           if (!r) return false;
           pousser(m, [{ range: r, text: "" }]);
-        } catch {
+        } catch (err) {
+          journal.avertir("[editor] stream reset write failed:", err);
           return false;
         }
         ligne = 1;
@@ -425,7 +427,8 @@ export function setupEditorAssistantWrites(
         } else {
           return false;
         }
-      } catch {
+      } catch (err) {
+        journal.avertir("[editor] stream start failed:", err);
         return false;
       }
       demarrer(
@@ -533,16 +536,16 @@ export function setupEditorAssistantWrites(
           if (dernier) {
             try {
               await l.switchTab(dernier.path);
-            } catch {
-              /* onglet disparu */
+            } catch (err) {
+              journal.debug("[editor] tab switch skipped:", err);
             }
           } else {
             activeTabPath.value = null;
             e.editorFilePath.value = "";
             try {
               monacoRef.instance?.setModel(null);
-            } catch {
-              /* éditeur libéré */
+            } catch (err) {
+              journal.debug("[editor] editor already disposed:", err);
             }
           }
         }
@@ -579,8 +582,8 @@ export function setupEditorAssistantWrites(
         const fin = Math.min(Math.max(etat.curLine, etat.startLineStream || 1), m.getLineCount());
         const debut = Math.max(1, Math.min(etat.startLineStream || 1, fin));
         _flashChangedLines(m, { startLine: debut, endLine: fin });
-      } catch {
-        /* modèle libéré */
+      } catch (err) {
+        journal.debug("[editor] flash skipped:", err);
       }
       if (activeTabPath.value === chemin || apercu.previewPath.value === chemin) apercu.refreshPreview();
       if (activeTabPath.value === chemin && chemin.toLowerCase().endsWith(".html"))
@@ -606,7 +609,8 @@ export function setupEditorAssistantWrites(
     if (!m || m.isDisposed()) return null;
     try {
       return m.getValue();
-    } catch {
+    } catch (err) {
+      journal.avertir("[editor] model read failed:", err);
       return null;
     }
   }

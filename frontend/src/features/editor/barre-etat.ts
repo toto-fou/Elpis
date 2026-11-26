@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/barre-etat.ts — barre d'état de l'éditeur (curseur, sélection, langage, indentation réelle, encodage, fins de ligne) et liste des problèmes (marqueurs Monaco) du fichier actif. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
@@ -90,8 +91,8 @@ export function setupEditorStatusBar(refs: RefsBarreEtat, r: RappelsBarreEtat) {
       let n = 0;
       for (const sel of ed.getSelections() ?? []) n += modele.getValueLengthInRange(sel);
       statusSelection.value = n ? n + " sélectionné" + (n > 1 ? "s" : "") : "";
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] status extras skipped:", err);
     }
   }
 
@@ -103,8 +104,8 @@ export function setupEditorStatusBar(refs: RefsBarreEtat, r: RappelsBarreEtat) {
       if (pos) statusCursor.value = { line: pos.lineNumber, col: pos.column };
       const modele = ed.getModel();
       if (modele) statusLineCount.value = modele.getLineCount();
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] status cursor skipped:", err);
     }
     _updateStatusExtras();
   }
@@ -117,8 +118,8 @@ export function setupEditorStatusBar(refs: RefsBarreEtat, r: RappelsBarreEtat) {
         s.editor_insert_spaces !== false,
         Math.max(1, Math.min(8, Number(s.editor_tab_size) || 4)),
       );
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] indentation detection skipped:", err);
     }
   }
 
@@ -135,8 +136,8 @@ export function setupEditorStatusBar(refs: RefsBarreEtat, r: RappelsBarreEtat) {
       if (activeTabPath.value === chemin) isEditorDirty.value = r.estModifie(chemin);
       _updateStatusExtras();
       r.toast("Fins de ligne : " + (versCrlf ? "CRLF" : "LF") + " (à enregistrer)");
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] line ending change skipped:", err);
     }
   }
 
@@ -165,8 +166,8 @@ export function setupEditorStatusBar(refs: RefsBarreEtat, r: RappelsBarreEtat) {
       ed.setPosition(pos);
       ed.revealPositionInCenter(pos);
       ed.focus();
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] cursor jump skipped:", err);
     }
   }
 

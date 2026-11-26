@@ -1964,24 +1964,9 @@
       "count": 1
     }
   },
-  "frontend/src/features/editor/apercu.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "frontend/src/features/editor/arbre.ts": {
     "elpis/no-silent-failure": {
       "count": 2
-    }
-  },
-  "frontend/src/features/editor/barre-etat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "frontend/src/features/editor/diff.ts": {
-    "elpis/no-silent-failure": {
-      "count": 10
     }
   },
   "frontend/src/features/editor/disque.ts": {
@@ -1992,11 +1977,6 @@
   "frontend/src/features/editor/ecriture-modele.ts": {
     "elpis/no-silent-failure": {
       "count": 3
-    }
-  },
-  "frontend/src/features/editor/editeur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 12
     }
   },
   "frontend/src/features/editor/enregistrement.ts": {
@@ -2014,24 +1994,9 @@
       "count": 14
     }
   },
-  "frontend/src/features/editor/flux-assistant.ts": {
-    "elpis/no-silent-failure": {
-      "count": 15
-    }
-  },
-  "frontend/src/features/editor/git.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
   "frontend/src/features/editor/import-sandbox.ts": {
     "elpis/no-silent-failure": {
       "count": 4
-    }
-  },
-  "frontend/src/features/editor/instances.ts": {
-    "elpis/no-silent-failure": {
-      "count": 7
     }
   },
   "frontend/src/features/editor/lecture.ts": {
@@ -2044,11 +2009,6 @@
       "count": 10
     }
   },
-  "frontend/src/features/editor/mise-en-page.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "frontend/src/features/editor/modeles.ts": {
     "elpis/no-silent-failure": {
       "count": 3
@@ -2057,26 +2017,6 @@
   "frontend/src/features/editor/onglets-ouverts.ts": {
     "elpis/no-silent-failure": {
       "count": 17
-    }
-  },
-  "frontend/src/features/editor/outils-editeur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "frontend/src/features/editor/ouverture-rapide.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/editor/raccourcis.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/editor/redimension.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
     }
   },
   "frontend/src/features/editor/sauvegarde.ts": {
@@ -2092,16 +2032,6 @@
   "frontend/src/features/editor/secours.ts": {
     "elpis/no-silent-failure": {
       "count": 3
-    }
-  },
-  "frontend/src/features/editor/visionneuses.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "frontend/src/features/editor/vue-scindee.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
     }
   },
   "frontend/src/features/images/images.ts": {

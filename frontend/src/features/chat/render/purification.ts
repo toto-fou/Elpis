@@ -4,6 +4,7 @@ import type DOMPurify from "dompurify";
 
 import { estUrlHttp } from "../../../utils/url-sure.ts";
 import { escapeHtml } from "../../../utils/utils-purs.ts";
+import { journal } from "../../../platform/journal";
 
 const BALISES_INTERDITES = ["script", "style", "iframe", "object", "embed", "link", "meta", "base", "form"];
 const ATTRIBUTS_INTERDITS = ["onerror", "onload", "onclick", "onmouseover", "onfocus", "onblur"];
@@ -87,7 +88,8 @@ export function estMediaDistant(valeur: unknown): boolean {
     const u = new URL(s, window.location.href);
     if (u.protocol === "http:" || u.protocol === "https:") return u.origin !== window.location.origin;
     return true;
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] media URL unparsable, treated as remote", err);
     return true;
   }
 }
@@ -138,7 +140,8 @@ export function neutraliserMediasDistants(html: string): string {
       if (/url\s*\(/i.test(el.getAttribute("style") ?? "")) el.removeAttribute("style");
     }
     return racine.innerHTML;
-  } catch {
+  } catch (err) {
+    journal.avertirLimite("media-filter", "[chat] external media filter failed", err);
     return html;
   }
 }
@@ -208,7 +211,8 @@ export function creerPurificateur(purify: Purify | undefined): (html: unknown) =
             FORBID_ATTR: ATTRIBUTS_INTERDITS,
           }),
         );
-      } catch {
+      } catch (err) {
+        journal.avertirLimite("sanitizer", "[chat] sanitizer failed, text escaped", err);
         return escapeHtml(brut);
       }
     }

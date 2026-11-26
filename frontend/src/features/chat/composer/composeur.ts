@@ -6,6 +6,7 @@ import { creerMenuSlash } from "./slash.ts";
 import type { CtxSlash, VueSlash } from "./slash.ts";
 import { creerTemplates } from "./templates.ts";
 import type { VueTemplates } from "./templates.ts";
+import { journal } from "../../../platform/journal";
 
 export interface PieceJointe {
   name: string;
@@ -68,7 +69,8 @@ function lireRecents(): string[] {
     if (!raw) return [];
     const arr: unknown = JSON.parse(raw);
     return Array.isArray(arr) ? arr.filter((p): p is string => typeof p === "string") : [];
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] recent mentions unreadable", err);
     return [];
   }
 }
@@ -78,8 +80,8 @@ function ajouterRecent(path: string): void {
     const cur = lireRecents().filter((p) => p !== path);
     cur.unshift(path);
     localStorage.setItem(CLE_RECENTS, JSON.stringify(cur.slice(0, RECENTS_MAX)));
-  } catch {
-    /* stockage désactivé ou plein : sans conséquence */
+  } catch (err) {
+    journal.debug("[chat] recent mentions not stored", err);
   }
 }
 
@@ -134,6 +136,18 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
     if (ctx.autoResize) ctx.autoResize();
   }
 
+  // Un seul avis tant que l'arbre n'a pas pu être relu.
+  let arbreSignale = false;
+  function signalerArbre(cause: unknown): void {
+    journal.avertir("[chat] file tree for mentions failed", cause);
+    if (arbreSignale) return;
+    arbreSignale = true;
+    showToast(
+      "La liste des fichiers n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   // Relit l'arbre au-delà de 30 s ; pendant la lecture, la liste montrée reste celle en mémoire.
   function chargerFichiers(): Promise<void> {
     if (tous.length > 0 && Date.now() - dateCache < 30000) return Promise.resolve();
@@ -147,9 +161,10 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
           tous = aplatir((data && data.items) || []);
           tries = null;
           dateCache = Date.now();
-        }
-      } catch {
-        /* arbre indisponible : liste vide */
+          arbreSignale = false;
+        } else signalerArbre(res ? `HTTP ${res.status}` : "no response");
+      } catch (err) {
+        signalerArbre(err);
       } finally {
         isMentionLoading.value = false;
         enVol = null;

@@ -2,6 +2,7 @@
 /** frontend/src/features/chat/composer/liste-serveur.ts — liste lue au serveur pour les menus du composeur (skills, prompts, gabarits) : gardée 30 s, périmée par l'événement de changement des Paramètres. */
 import { getCurrentScope, onScopeDispose, ref } from "vue";
 import type { Ref } from "vue";
+import { journal } from "../../../platform/journal";
 
 const CACHE_MS = 30000;
 
@@ -12,10 +13,15 @@ export interface ListeServeur<T> {
   charger(force?: boolean): Promise<T[]>;
 }
 
-export function listeServeur<T>(evenement: string, lire: () => Promise<T[] | null>): ListeServeur<T> {
+export function listeServeur<T>(
+  evenement: string,
+  lire: () => Promise<T[] | null>,
+  surEchec?: () => void,
+): ListeServeur<T> {
   const items = ref<T[] | null>(null) as Ref<T[] | null>;
   let lueA = 0;
   let enVol: Promise<T[]> | null = null;
+  let signale = false;
   const perimer = (): void => {
     lueA = 0;
   };
@@ -26,10 +32,16 @@ export function listeServeur<T>(evenement: string, lire: () => Promise<T[] | nul
     let liste: T[] | null = null;
     try {
       liste = await lire();
-    } catch {
-      /* échec : liste gardée (vide si inconnue), relue au prochain appel */
+    } catch (err) {
+      journal.avertir(`[chat] server list "${evenement}" failed`, err);
     }
-    if (liste) lueA = Date.now();
+    if (liste) {
+      lueA = Date.now();
+      signale = false;
+    } else if (!signale) {
+      signale = true;
+      surEchec?.();
+    }
     items.value = liste ?? items.value ?? [];
     return items.value;
   }

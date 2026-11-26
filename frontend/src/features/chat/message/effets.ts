@@ -4,6 +4,7 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 
 import type { DetailEffet, LigneEffet } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 export interface EtapeEffet {
   _kind?: string;
@@ -83,7 +84,8 @@ function resultat(step: EtapeEffet): Record<string, unknown> | null {
   try {
     const o: unknown = JSON.parse(r);
     return o && typeof o === "object" ? (o as Record<string, unknown>) : null;
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] memory result is not JSON", err);
     return null;
   }
 }
@@ -158,7 +160,8 @@ const enregistrement = (x: unknown): x is Record<string, unknown> => !!x && type
 async function corps(r: Response): Promise<unknown> {
   try {
     return (await r.json()) as unknown;
-  } catch {
+  } catch (err) {
+    journal.avertir("[chat] memory response unreadable", err);
     return null;
   }
 }
@@ -245,8 +248,8 @@ export function creerCartesMemoire(
         details[op] = { state: "ok", data: j.op as DetailEffet["data"], error: "" };
         try {
           ctx?.onMemoryChanged?.();
-        } catch {
-          /* rafraîchissement best-effort */
+        } catch (err) {
+          journal.debug("[chat] memory change callback failed", err);
         }
       } else {
         const msg = enregistrement(j) && j.detail ? String(j.detail) : "Annulation impossible";
@@ -254,8 +257,8 @@ export function creerCartesMemoire(
         try {
           const r2 = await lire("/api/memory/ops/" + encodeURIComponent(op));
           if (r2 && r2.ok) data = (await r2.json()) as DetailEffet["data"];
-        } catch {
-          /* on garde le détail connu */
+        } catch (err) {
+          journal.avertir("[chat] memory operation detail refresh failed", err);
         }
         details[op] = {
           state: "ok",

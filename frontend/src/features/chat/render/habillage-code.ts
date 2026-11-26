@@ -5,6 +5,7 @@ import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import { escapeHtml } from "../../../utils/utils-purs.ts";
 import { ouvrirApercu } from "./apercu.ts";
 import { ressembleASvg } from "./svg.ts";
+import { journal } from "../../../platform/journal";
 
 /** Attribut des commandes de l'habillage : hors liste blanche de DOMPurify, donc absent de tout HTML écrit par le modèle. */
 export const ATTRIBUT_ACTION = "elpis-act";
@@ -21,6 +22,7 @@ const ENTITES: Readonly<Record<string, string>> = {
   "#x27": "'",
 };
 const ICONE_COPIER = '<i class="ph ph-copy"></i><span class="sr-only">Copier</span>';
+const ICONE_COPIE_ECHEC = '<i class="ph ph-warning"></i><span class="sr-only">Copie impossible</span>';
 const ICONE_COPIE = '<i class="ph ph-check text-green-400"></i><span class="sr-only">Copié</span>';
 const ICONE_APERCU = '<i class="ph ph-eye"></i><span>Aperçu</span>';
 const ICONE_CODE = '<i class="ph ph-code"></i><span>Code</span>';
@@ -122,8 +124,12 @@ export async function copierTexte(brut: string, bouton: HTMLElement): Promise<vo
     setTimeout(() => {
       bouton.innerHTML = ICONE_COPIER;
     }, 2000);
-  } catch {
-    /* presse-papiers refusé */
+  } catch (err) {
+    journal.avertir("[chat] code copy failed", err);
+    bouton.innerHTML = ICONE_COPIE_ECHEC;
+    setTimeout(() => {
+      bouton.innerHTML = ICONE_COPIER;
+    }, 2000);
   }
 }
 

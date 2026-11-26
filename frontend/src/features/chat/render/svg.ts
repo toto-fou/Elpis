@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { journal } from "../../../platform/journal";
 /** frontend/src/features/chat/render/svg.ts — nettoyage SVG par DOMPurify (profil SVG, analyse HTML comme l'innerHTML qui suit) et retrait des médias distants ; sans import, chargeable tel quel par Node et le navigateur. */
 
 export interface PurifySvg {
@@ -27,7 +28,8 @@ export function sanitizeSvg(rawText: unknown, purify: PurifySvg | null | undefin
       ADD_TAGS: ["use"],
       RETURN_DOM_FRAGMENT: true,
     });
-  } catch {
+  } catch (err) {
+    journal.avertirLimite("svg", "[chat] svg sanitizer failed", err);
     return null;
   }
   const root = (frag as DocumentFragment | null)?.firstElementChild;

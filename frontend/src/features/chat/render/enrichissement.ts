@@ -12,6 +12,7 @@ import { agirSurHabillage, creerBoutonCopier } from "./habillage-code.ts";
 import { ouvrirZoomDiagramme } from "./zoom-diagramme.ts";
 import { ressembleASvg, sanitizeSvg } from "./svg.ts";
 import type { PurifySvg } from "./svg.ts";
+import { journal } from "../../../platform/journal";
 
 interface Mermaid {
   initialize(config: Readonly<Record<string, unknown>>): void;
@@ -58,7 +59,8 @@ function nettoyerSvg(raw: unknown): string | null {
 function surfaceSombre(): boolean {
   try {
     return document.body.classList.contains("elpis-dark-surface");
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] theme probe failed", err);
     return false;
   }
 }
@@ -457,7 +459,7 @@ function blocSvg(pre: HTMLElement, rawText: string): void {
     try {
       await navigator.clipboard.writeText(safeSvg);
       copie();
-    } catch {
+    } catch (err) {
       try {
         const ta = document.createElement("textarea");
         ta.value = safeSvg;
@@ -467,8 +469,13 @@ function blocSvg(pre: HTMLElement, rawText: string): void {
         document.execCommand("copy");
         ta.remove();
         copie();
-      } catch {
-        /* presse-papiers indisponible */
+      } catch (err2) {
+        journal.avertir("[chat] diagram copy failed", err, err2);
+        const orig = copyBtn.innerHTML;
+        copyBtn.innerHTML = '<i class="ph ph-warning text-xs"></i> Copie impossible';
+        setTimeout(() => {
+          copyBtn.innerHTML = orig;
+        }, 1500);
       }
     }
   };
@@ -587,11 +594,11 @@ export function rethemerVisuels(): void {
           target.innerHTML = safe;
           brancherZoom(target, wrap, safe);
         },
-        () => {},
+        (err: unknown) => journal.debug("[chat] diagram re-render failed, previous theme kept", err),
       );
     });
-  } catch {
-    /* re-thème au mieux : un visuel non re-rendu garde l'ancien thème */
+  } catch (err) {
+    journal.debug("[chat] theme refresh skipped", err);
   }
 }
 
@@ -637,8 +644,8 @@ export function cibleAncre(href: string, conteneur: ParentNode): Element | null 
   let id = href.substring(1);
   try {
     id = decodeURIComponent(id);
-  } catch {
-    /* ancre mal encodée : gardée telle quelle */
+  } catch (err) {
+    journal.debug("[chat] anchor not decodable", err);
   }
   const el = document.getElementById(id);
   if (el) return el;

@@ -3,6 +3,7 @@
 import { ansiToHtml, escapeHtml } from "../../../utils/ansi.ts";
 import { fmtTokenCount } from "../../../utils/utils-purs.ts";
 import type { EtapeOutil, GroupeSegment, StatsCompression } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 /** Une valeur d'argument : JSON indenté, chaîne JSON re-indentée, chaîne simple telle quelle (vrais retours à la ligne). */
 export function fmtToolArgVal(val: unknown): string {
@@ -13,7 +14,8 @@ export function fmtToolArgVal(val: unknown): string {
     if ((t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"))) {
       try {
         return JSON.stringify(JSON.parse(t), null, 2);
-      } catch {
+      } catch (err) {
+        journal.debug("[chat] value is not JSON", err);
         return val;
       }
     }
@@ -32,7 +34,8 @@ export function formatToolResult(raw: unknown): string {
   let obj: unknown;
   try {
     obj = JSON.parse(raw as string);
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] value is not JSON", err);
     return raw as string;
   }
   if (typeof obj === "string") return obj;

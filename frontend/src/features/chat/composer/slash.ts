@@ -7,6 +7,7 @@ import { ANCIENS_ONGLETS } from "../../settings/rail.ts";
 import type { JobsSlash } from "../jobs/jobs.ts";
 import { listeServeur } from "./liste-serveur.ts";
 import type { ResultatCommande, TemplatesChat } from "./templates.ts";
+import { journal } from "../../../platform/journal";
 
 export interface EnvSlash {
   chatId?: string | null;
@@ -245,28 +246,49 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
   }
 
   // Une seule liste de skills et de prompts pour le menu « / » et le « + ».
-  const skills = listeServeur<Skill>("skills:changed", async () => {
-    const data = await lireJson("/api/skills");
-    return data ? (Array.isArray(data.skills) ? (data.skills as Skill[]) : []) : null;
-  });
+  const skills = listeServeur<Skill>(
+    "skills:changed",
+    async () => {
+      const data = await lireJson("/api/skills");
+      return data ? (Array.isArray(data.skills) ? (data.skills as Skill[]) : []) : null;
+    },
+    () =>
+      showToast(
+        "La liste des skills n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      ),
+  );
   // Prompts personnels et reçus en partage : deux routes lues ensemble, une liste.
-  const prompts = listeServeur<PromptSlash>("prompts:changed", async () => {
-    const lus = await Promise.all(
-      ["/api/prompts", "/api/prompts/shared"].map((u) => lireJson(u).catch(() => null)),
-    );
-    if (lus.every((d) => d === null)) return null;
-    return lus.flatMap((data, partage) =>
-      (data && Array.isArray(data.items) ? data.items : [])
-        .filter((p): p is Record<string, unknown> => objet(p) && !!p.content)
-        .map((p) => ({
-          id: partage ? "s" + String(p.id) : (p.id as string),
-          title: String(p.title || ""),
-          content: String(p.content),
-          shared: !!partage,
-          ...(partage ? { from: String(p.from_username || "") } : {}),
-        })),
-    );
-  });
+  const prompts = listeServeur<PromptSlash>(
+    "prompts:changed",
+    async () => {
+      const lus = await Promise.all(
+        ["/api/prompts", "/api/prompts/shared"].map((u) =>
+          lireJson(u).catch((err: unknown) => {
+            journal.avertir("[chat] prompts request failed", err);
+            return null;
+          }),
+        ),
+      );
+      if (lus.every((d) => d === null)) return null;
+      return lus.flatMap((data, partage) =>
+        (data && Array.isArray(data.items) ? data.items : [])
+          .filter((p): p is Record<string, unknown> => objet(p) && !!p.content)
+          .map((p) => ({
+            id: partage ? "s" + String(p.id) : (p.id as string),
+            title: String(p.title || ""),
+            content: String(p.content),
+            shared: !!partage,
+            ...(partage ? { from: String(p.from_username || "") } : {}),
+          })),
+      );
+    },
+    () =>
+      showToast(
+        "La liste des prompts n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      ),
+  );
 
   function prechargerCatalogue(relire?: boolean): void {
     void skills.charger(relire);
@@ -573,7 +595,8 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     if (typeof cmd.hidden !== "function") return false;
     try {
       return !!cmd.hidden(env());
-    } catch {
+    } catch (err) {
+      journal.avertir("[chat] slash command hidden() failed", err);
       return false;
     }
   }
@@ -587,7 +610,8 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     if (!cmd || typeof cmd.when !== "function") return true;
     try {
       return !!cmd.when(env());
-    } catch {
+    } catch (err) {
+      journal.avertir("[chat] slash command when() failed", err);
       return true;
     }
   }

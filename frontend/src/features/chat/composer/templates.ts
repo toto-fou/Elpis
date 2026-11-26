@@ -4,6 +4,7 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 
 import { listeServeur } from "./liste-serveur.ts";
+import { journal } from "../../../platform/journal";
 
 export interface VariableTemplate {
   name: string;
@@ -96,8 +97,8 @@ function valeur(brut: unknown): string | string[] {
     try {
       const a: unknown = JSON.parse(v);
       if (Array.isArray(a)) return a.map(String);
-    } catch {
-      /* liste non JSON : découpée à la main */
+    } catch (err) {
+      journal.debug("[chat] template list is not JSON", err);
     }
     return v
       .slice(1, v.endsWith("]") ? -1 : undefined)
@@ -209,8 +210,8 @@ export function systemValues(
   let jour = "";
   try {
     jour = now.toLocaleDateString("fr-FR", { weekday: "long" });
-  } catch {
-    /* locale absente */
+  } catch (err) {
+    journal.debug("[chat] weekday locale unavailable", err);
   }
   return {
     date,
@@ -246,6 +247,7 @@ export interface RefsTemplates {
 
 export interface CtxTemplates {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
+  showToast(message: string, type?: string): void;
   readonly userName?: string;
   readonly autoResize?: (() => void) | undefined;
   openSettingsTab?: (onglet: string) => unknown;
@@ -308,6 +310,11 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
       const items = corps && typeof corps === "object" ? (corps as { items?: unknown }).items : null;
       return Array.isArray(items) ? (items as Template[]) : [];
     },
+    () =>
+      ctx.showToast(
+        "La liste des gabarits n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      ),
   );
 
   const templateFill = reactive<SaisieTemplate>(VIDE()) as SaisieTemplate;
@@ -328,8 +335,8 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
         inputRef.value.focus();
         try {
           inputRef.value.setSelectionRange(pos, pos);
-        } catch {
-          /* champ sans sélection */
+        } catch (err) {
+          journal.debug("[chat] selection range unsupported", err);
         }
       }
       ctx.autoResize?.();
@@ -340,8 +347,8 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
     try {
       const lire = fenetre.navigator?.clipboard?.readText;
       if (lire) return await lire.call(fenetre.navigator?.clipboard);
-    } catch {
-      /* contexte non sécurisé ou refus */
+    } catch (err) {
+      journal.debug("[chat] clipboard read refused", err);
     }
     return null;
   }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/message/captures-web.ts — carrousel des captures web d'un message assistant et libération de leurs URL blob (porté de `chat/_webshot.js`). */
 import type { Ref } from "vue";
+import { journal } from "../../../platform/journal";
 
 export interface CaptureMutable {
   blobUrl?: string | null;
@@ -23,8 +24,8 @@ export function revoquerCaptures(messages: readonly unknown[]): void {
       if (s && s.blobUrl) {
         try {
           URL.revokeObjectURL(s.blobUrl);
-        } catch {
-          /* déjà libérée */
+        } catch (err) {
+          journal.debug("[chat] blob URL already revoked", err);
         }
         s.blobUrl = null;
       }
@@ -49,8 +50,8 @@ export function setupChatWebshot(_vue: unknown, refs: { messages: Ref<readonly u
   function _revokeAllWebShotBlobs(): void {
     try {
       revoquerCaptures(messages.value);
-    } catch {
-      /* liste en cours de remplacement */
+    } catch (err) {
+      journal.debug("[chat] capture revoke skipped while list is replaced", err);
     }
   }
 

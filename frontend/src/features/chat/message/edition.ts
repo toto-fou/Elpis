@@ -4,6 +4,7 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 
 import { revoquerCaptures } from "./captures-web.ts";
+import { journal } from "../../../platform/journal";
 
 export type VueEdition = Pick<typeof Vue, "ref" | "nextTick">;
 
@@ -53,8 +54,8 @@ export function setupChatMessageEdit(vue: VueEdition, refs: RefsEdition, ctx: Ct
       el.focus();
       try {
         el.setSelectionRange(el.value.length, el.value.length);
-      } catch {
-        /* champ non textuel */
+      } catch (err) {
+        journal.debug("[chat] selection range unsupported", err);
       }
     });
   }

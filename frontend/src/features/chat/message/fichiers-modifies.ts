@@ -6,6 +6,7 @@ import type { Ref } from "vue";
 import { canonPath } from "../../../utils/utils-purs.ts";
 import { decoderTexte } from "../../editor/lecture.ts";
 import type { FichierModifie, LigneDiff } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 export const MAX_DIFF_LINES = 2000;
 const MAX_CELLULES = 4000000;
@@ -367,7 +368,8 @@ export function creerCarteFichiers(
       if (blobs.size > 64) blobs.clear();
       blobs.set(sha, texte);
       return texte;
-    } catch {
+    } catch (err) {
+      journal.avertir("[chat] blob read failed", err);
       return null;
     }
   }
@@ -376,14 +378,14 @@ export function creerCarteFichiers(
     try {
       const modele = ctx.models?.[path];
       if (modele && !modele.isDisposed()) return modele.getValue();
-    } catch {
-      /* repli sur l'API */
+    } catch (err) {
+      journal.debug("[chat] editor model unavailable, falling back to download", err);
     }
     try {
       const res = await fetchAuth("/api/sandbox/download?path=" + encodeURIComponent(path), {}, true);
       if (res && res.ok) return decoder(new Uint8Array(await res.arrayBuffer()));
-    } catch {
-      /* non fatal */
+    } catch (err) {
+      journal.avertir("[chat] sandbox file download failed", err);
     }
     return null;
   }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { journal } from "../../../platform/journal";
 /** frontend/src/features/chat/render/graphiques.ts — graphiques du chat (outils chart_<type>) avec ECharts : jetons de couleur clair/sombre, mise en forme posée côté client, carte (morphose, tableau, PNG, agrandir), KPI et tableaux HTML échappés. */
 
 type Option = Record<string, unknown>;
@@ -178,7 +179,8 @@ const echarts = (): Echarts | undefined => (globalThis as { echarts?: Echarts })
 export function isDark(): boolean {
   try {
     return document.body.classList.contains("elpis-dark-surface");
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] theme probe failed", err);
     return false;
   }
 }
@@ -458,8 +460,8 @@ export function render(hote: Hote, raw: OptionBrute, opts: OptionsRendu = {}): G
   if (hote.__chart) {
     try {
       hote.__chart.dispose();
-    } catch {
-      /* instance déjà libérée */
+    } catch (err) {
+      journal.debug("[chat] chart already disposed", err);
     }
     hote.__chart = null;
   }
@@ -497,14 +499,14 @@ export function render(hote: Hote, raw: OptionBrute, opts: OptionsRendu = {}): G
 function liberer(hote: Hote): void {
   try {
     hote.__chart?.dispose();
-  } catch {
-    /* déjà libérée */
+  } catch (err) {
+    journal.debug("[chat] chart already disposed", err);
   }
   try {
     hote.__ro?.disconnect();
     vue?.unobserve(hote);
-  } catch {
-    /* déjà déconnecté */
+  } catch (err) {
+    journal.debug("[chat] chart observer already disconnected", err);
   }
   hote.__chart = null;
   hote.__ro = null;

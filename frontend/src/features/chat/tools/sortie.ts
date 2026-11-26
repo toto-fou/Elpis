@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/tools/sortie.ts — ce qu'une étape a produit, dit court : dernières lignes de sa sortie vivante, résumé de son résultat. */
 import type { EtapeOutil } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 const LONGUEUR = 90;
 const court = (t: string): string => (t.length > LONGUEUR ? t.slice(0, LONGUEUR - 1) + "…" : t);
@@ -27,7 +28,8 @@ export function enObjet(r: unknown): Record<string, unknown> | null {
   try {
     const o: unknown = JSON.parse(r);
     return o && typeof o === "object" ? (o as Record<string, unknown>) : null;
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] output is not JSON", err);
     return null;
   }
 }

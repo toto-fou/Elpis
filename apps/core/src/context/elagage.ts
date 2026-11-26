@@ -7,16 +7,14 @@ import {
   estEntierPy,
   FlottantPy,
   intPy,
-  longueurPy,
   nonVidePy,
   poserCle,
-  prefixePy,
+  safeSlice,
   splitPy,
   pyJsonDumps,
   suffixSignatureJson,
   pyJsonLoads,
   strPy,
-  suffixePy,
   utf8Remplace,
   veritePy,
   estDict,
@@ -43,14 +41,11 @@ import {
 
 const log = journal("uvicorn.error");
 
-/** Points de code (`len`, tranches et recherches Python). */
-function cp(s: string): string[] {
-  return Array.from(s);
-}
-
-/** `len(s)` sans parcourir le texte quand il n'a aucune demi-paire (cas courant). */
-export function longueurCp(s: string): number {
-  return /[\uD800-\uDFFF]/.test(s) ? longueurPy(s) : s.length;
+/** Length, 48 first and 48 last code points of a text: prune keys are stored in chats (`ctx_pruned_keys`), so they keep counting code points. */
+function keyEdges(s: string): { length: number; head: string; tail: string } {
+  if (!/[\uD800-\uDFFF]/.test(s)) return { length: s.length, head: s.slice(0, 48), tail: s.slice(-48) };
+  const pts = Array.from(s);
+  return { length: pts.length, head: pts.slice(0, 48).join(""), tail: pts.slice(-48).join("") };
 }
 
 /** Clé d'ensemble ou de dict à l'égalité Python (`True == 1 == 1.0`). */
@@ -69,25 +64,20 @@ export function chargerJson(texte: string): { ok: true; valeur: unknown } | { ok
   }
 }
 
-function rfindNl(c: readonly string[]): number {
-  return c.lastIndexOf("\n");
-}
-
 /** `content` coupé à ≤ `limit` chars en gardant tête (≈70 %) et queue, coupes sur un saut de ligne proche. */
 export function truncateHeadTail(content: string, limit: number, reason = "tool history compaction"): string {
-  const c = cp(content);
-  const markerReserve = cp(`\n…[${c.length} chars omitted — ${reason}]…\n`).length;
+  const markerReserve = `\n…[${content.length} chars omitted — ${reason}]…\n`.length;
   const eff = Math.max(2, limit - markerReserve);
   const headBudget = Math.max(1, intPy(eff * BUDGET.headSplit));
   const tailBudget = Math.max(1, eff - headBudget);
-  let head = c.slice(0, headBudget);
-  let tail = c.slice(Math.max(0, c.length - tailBudget));
-  let nl = rfindNl(head);
+  let head = safeSlice(content, 0, headBudget);
+  let tail = safeSlice(content, Math.max(0, content.length - tailBudget));
+  let nl = head.lastIndexOf("\n");
   if (nl > headBudget * 0.5) head = head.slice(0, nl);
   nl = tail.indexOf("\n");
   if (nl >= 0 && nl < tailBudget * 0.5) tail = tail.slice(nl + 1);
-  const omitted = c.length - head.length - tail.length;
-  return `${head.join("")}\n…[${omitted} chars omitted — ${reason}]…\n${tail.join("")}`;
+  const omitted = content.length - head.length - tail.length;
+  return `${head}\n…[${omitted} chars omitted — ${reason}]…\n${tail}`;
 }
 
 /** Marqueur fixe du Python : encore reconnu (historiques, vecteurs), plus émis. */
@@ -145,7 +135,7 @@ export function estCleArguments(k: unknown): boolean {
 
 function enLigne(v: string, n: number): string {
   const s = splitPy(v).join(" ");
-  return longueurCp(s) > n ? `${prefixePy(s, n)}…` : s;
+  return s.length > n ? `${safeSlice(s, 0, n)}…` : s;
 }
 
 function argumentsDict(appel: unknown): Dict | null {
@@ -204,7 +194,7 @@ export function condensePrunedOutput(content: string, appel: unknown): string {
     ? ARG_PRINCIPAL.find((k) => typeof args[k] === "string" && (args[k] as string).trim())
     : undefined;
   if (args && cle) parts.push(`${cle}=${enLigne(args[cle] as string, 80)}`);
-  parts.push(`${longueurCp(content)} chars`, ...faits);
+  parts.push(`${content.length} chars`, ...faits);
   return `${MARQUEUR_TETE}: ${parts.join(", ")} — ${MARQUEUR_QUEUE}`;
 }
 
@@ -222,16 +212,15 @@ export function argsPruneKey(tc: unknown): string | null {
   const id = lire(tc, "id");
   const args = lire(lire(tc, "function"), "arguments");
   if (!veritePy(id) || typeof args !== "string" || args.length <= ARGS_ELISION_MIN_CHARS) return null;
-  const n = longueurCp(args);
-  if (n <= ARGS_ELISION_MIN_CHARS) return null;
-  return `${ARGS_CLE_PREFIXE}${strPy(id)}|${n}|${prefixePy(args, 48)}|${suffixePy(args, 48)}`;
+  const { length, head, tail } = keyEdges(args);
+  if (length <= ARGS_ELISION_MIN_CHARS) return null;
+  return `${ARGS_CLE_PREFIXE}${strPy(id)}|${length}|${head}|${tail}`;
 }
 
 function eliderChamps(d: Dict): void {
   for (const k of clesOrdonnees(d)) {
     const v = d[k];
-    if (typeof v === "string" && !ARGS_GARDES.has(k) && longueurCp(v) > ARGS_CHAMP_MIN)
-      d[k] = contenuElide(v);
+    if (typeof v === "string" && !ARGS_GARDES.has(k) && v.length > ARGS_CHAMP_MIN) d[k] = contenuElide(v);
     else if (Array.isArray(v)) for (const e of v) if (estDict(e)) eliderChamps(e);
   }
 }
@@ -288,9 +277,8 @@ export function pruneKey(m: Dict): string | null {
   const c = sansJalonHarnais(brut);
   if (!c) return null;
   const id = lire(m, "tool_call_id");
-  const demi = /[\uD800-\uDFFF]/.test(c);
-  const bords = demi ? `${prefixePy(c, 48)}|${suffixePy(c, 48)}` : `${c.slice(0, 48)}|${c.slice(-48)}`;
-  return `${veritePy(id) ? strPy(id) : ""}|${demi ? longueurPy(c) : c.length}|${bords}`;
+  const { length, head, tail } = keyEdges(c);
+  return `${veritePy(id) ? strPy(id) : ""}|${length}|${head}|${tail}`;
 }
 
 /** Contenu d'une question augmenté d'un suffixe réservé au modèle ; mêmes octets à l'injection et au rejeu. */
@@ -574,7 +562,7 @@ export function compactDesktopElements(contentStr: unknown): unknown {
     const se: Dict = {};
     for (const k of DESKTOP_EL_KEEP) if (Object.hasOwn(e, k) && nonVidePy(e[k])) se[k] = e[k];
     const v = se["value"];
-    if (typeof v === "string" && longueurCp(v) > 300) se["value"] = prefixePy(v, 300) + "…";
+    if (typeof v === "string" && v.length > 300) se["value"] = safeSlice(v, 0, 300) + "…";
     const st = lire(e, "states");
     if (Array.isArray(st) && st.length) se["states"] = st.map(strPy).slice(0, 6);
     slim.push(se);
@@ -748,12 +736,12 @@ export function prepareToolResultForModel(
     texte = stripModelDiff(texte);
   }
   texte = neutraliserResultat(toolName, neutraliserMarqueursTour(texte));
-  const longueur = texte.length > cap ? longueurCp(texte) : texte.length;
-  if (longueur > cap) {
+  if (texte.length > cap) {
     if (prune === "head_tail" || toolName === "task" || (!prune && toolName === "execute_shell")) {
       texte = truncateHeadTail(texte, cap, "result truncated at emission, tail preserved");
     } else {
-      texte = prefixePy(texte, cap) + noteCoupeEmission(toolName, longueur - cap);
+      const gardee = safeSlice(texte, 0, cap);
+      texte = gardee + noteCoupeEmission(toolName, texte.length - gardee.length);
     }
   }
   return texte;
@@ -816,11 +804,7 @@ export function sanitizeMessageHistory(messages: unknown[]): unknown[] {
         tcid = anonOpen.shift();
       }
       let content = lire(m, "content") ?? null;
-      if (
-        typeof content === "string" &&
-        content.length > maxToolContent &&
-        longueurCp(content) > maxToolContent
-      ) {
+      if (typeof content === "string" && content.length > maxToolContent) {
         content = truncateHeadTail(content, maxToolContent, "oversized tool result");
       }
       const nt: Dict = clesInternes(m);

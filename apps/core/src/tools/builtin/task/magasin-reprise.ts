@@ -24,7 +24,6 @@ import {
   estDict,
   pyJsonDumps,
   pyJsonLoads,
-  stripPy,
   warnThrottled,
   isErrno,
   ErreurLecturePy,
@@ -42,9 +41,9 @@ const refusesSignales = new Set<string>();
 
 /** `runtime_path("task_resume", "ELPIS_TASK_RESUME_DIR", "/tmp/elpis_task_resume")`, relu à chaque appel. */
 export function storeDir(): string {
-  const dedie = stripPy(process.env["ELPIS_TASK_RESUME_DIR"] ?? "");
+  const dedie = (process.env["ELPIS_TASK_RESUME_DIR"] ?? "").trim();
   if (dedie) return dedie;
-  const racine = stripPy(process.env["ELPIS_RUNTIME_DIR"] ?? "");
+  const racine = (process.env["ELPIS_RUNTIME_DIR"] ?? "").trim();
   return racine ? path.join(racine, "task_resume") : "/tmp/elpis_task_resume";
 }
 

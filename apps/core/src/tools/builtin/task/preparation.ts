@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/preparation.ts — ce qu'un enfant reçoit à son départ : sources d'outils, messages (neuf ou repris), échantillonnage et réflexion fixés à son lancement. */
-import { estDict, estErreurAnnulation, stripPy, strPy } from "@elpis/common";
+import { estDict, estErreurAnnulation, strPy } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -73,7 +73,7 @@ async function systemeEnfant(c: Cadre): Promise<string> {
   const { s, t } = c;
   const persona = s.personaText !== null ? s.personaText : await loadAgentPersona(s.personaStem);
   if (!persona) log.warn(`[task_tool] persona '${s.personaStem}' introuvable — enfant sans tête dédiée`);
-  let systeme = stripPy(persona + "\n\n" + subagentRulesBlock());
+  let systeme = (persona + "\n\n" + subagentRulesBlock()).trim();
   const userId = t.o.userId;
   if (userId !== null && userId !== undefined && (s.filterCategories ?? []).includes("skill")) {
     let index: string | null;

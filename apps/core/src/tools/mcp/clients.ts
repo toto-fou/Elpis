@@ -17,19 +17,18 @@ import {
   port as portPy,
   pyJsonDumps,
   reseauPy,
-  rstripPy,
   strPy,
-  stripPy,
   urlsplit,
   urlunsplit,
   veritePy,
   estDict,
   lire,
-  prefixePy,
   splitlinesPy,
   warnThrottled,
   ErreurLecturePy,
   poserCle,
+  safeSlice,
+  trimEndChars,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import {
@@ -183,12 +182,12 @@ export function friendlyMcpError(e: unknown): string {
     if (nom === "ConnectTimeout" || nom === "ReadTimeout")
       return "Délai de connexion dépassé : adresse injoignable ou filtrée.";
   }
-  let msg = stripPy(messageDe(e) || (e instanceof Error ? e.name : typeof e));
+  let msg = (messageDe(e) || (e instanceof Error ? e.name : typeof e)).trim();
   if (msg.startsWith("MCP HTTP ") && msg.includes(" — ")) msg = msg.slice(msg.indexOf(" — ") + 3);
   if (msg.startsWith("ConnectError")) return "Connexion impossible : serveur injoignable à cette adresse.";
   if (msg.startsWith("ConnectTimeout") || msg.startsWith("ReadTimeout"))
     return "Délai de connexion dépassé : adresse injoignable ou filtrée.";
-  return prefixePy(msg, 300);
+  return safeSlice(msg, 0, 300);
 }
 
 /** Cause d'un échec d'ouverture HTTP streamable, au format du diagnostic Python (`_diagnose`). */
@@ -227,7 +226,7 @@ function motifLitteral(texte: string): string {
 
 /** Message montré aux comptes : l'adresse d'un serveur partagé (URL, sans identifiants, hôte:port, hôte borné) n'y paraît jamais, casse ignorée ; le journal la garde. */
 export function masquerAdresse(texte: string, url: unknown): string {
-  const brute = typeof url === "string" ? stripPy(url) : "";
+  const brute = typeof url === "string" ? url.trim() : "";
   if (!texte || !brute) return texte;
   const formes = new Set([brute, urlSansSecret(brute)]);
   let hote: string | null;
@@ -586,7 +585,9 @@ abstract class ClientMcpReseau implements ClientMcp {
       erreur = sousDelai(() => meilleureErreur(valider, sortie.schema, contenu), DELAI_VALIDATION_SORTIE_MS);
     } catch (e) {
       sortie.valider = null;
-      log.warn(`[MCP] sortie de l'outil ${prefixePy(nom, 64)} non validée : ${prefixePy(messageDe(e), 300)}`);
+      log.warn(
+        `[MCP] sortie de l'outil ${safeSlice(nom, 0, 64)} non validée : ${safeSlice(messageDe(e), 0, 300)}`,
+      );
       return;
     }
     if (erreur !== null)
@@ -927,7 +928,7 @@ function urlFamille(url: string, famille: string): string | null {
     if (!(e instanceof RangeError || e instanceof TypeError || e instanceof ErreurPython)) throw e;
     return null;
   }
-  const chemin = rstripPy(u.path, "/");
+  const chemin = trimEndChars(u.path, "/");
   const dernier = chemin.slice(chemin.lastIndexOf("/") + 1);
   if (dernier !== "mcp" && dernier !== "sse") return null;
   return urlunsplit({ ...u, path: `${chemin}/${famille}` });
@@ -947,15 +948,15 @@ export function buildAuthHeaders(cfg: ConfigMcp): Record<string, string> {
   if (estDict(brut)) {
     for (const [k, v] of Object.entries(brut)) {
       if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") continue;
-      const sv = stripPy(strPy(v));
+      const sv = strPy(v).trim();
       if (sv) poserCle(out, k, sv);
     }
   } else if (typeof brut === "string") {
     for (const ligneBrute of splitlinesPy(brut)) {
-      const ligne = stripPy(ligneBrute);
+      const ligne = ligneBrute.trim();
       if (!ligne || !ligne.includes(":")) continue;
       const i = ligne.indexOf(":");
-      poserCle(out, stripPy(ligne.slice(0, i)), stripPy(ligne.slice(i + 1)));
+      poserCle(out, ligne.slice(0, i).trim(), ligne.slice(i + 1).trim());
     }
   }
   const auth = texteNet(lire(cfg, "authorization"));
@@ -972,7 +973,7 @@ export function buildAuthHeaders(cfg: ConfigMcp): Record<string, string> {
 /** `(v or "").strip()` : une valeur vraie qui n'est pas un texte lève comme Python (config corrompue, pas un en-tête deviné). */
 function texteNet(v: unknown): string {
   if (!veritePy(v)) return "";
-  if (typeof v === "string") return stripPy(v);
+  if (typeof v === "string") return v.trim();
   const type =
     typeof v === "boolean"
       ? "bool"
@@ -1076,7 +1077,7 @@ function clientPour(
   for (const [k, v] of Object.entries(h))
     if (!NOM_ENTETE.test(k) || /[\0\r\n]/.test(v))
       throw new Error(
-        `En-tête « ${prefixePy(k, 64)} » du serveur MCP « ${nom || "?"} » invalide (nom ou valeur non transmissible).`,
+        `En-tête « ${safeSlice(k, 0, 64)} » du serveur MCP « ${nom || "?"} » invalide (nom ou valeur non transmissible).`,
       );
   const final = Object.keys(h).length > 0 ? h : null;
   const f = garde ? fetchGarde() : null;
@@ -1124,7 +1125,7 @@ function clientIntegre(cfg: ConfigMcp): ClientMcp | null {
   let entree;
   try {
     const m = chargerManifeste();
-    const nom = stripPy(strPy(veritePy(lire(cfg, "manifest")) ? lire(cfg, "manifest") : ""));
+    const nom = strPy(veritePy(lire(cfg, "manifest")) ? lire(cfg, "manifest") : "").trim();
     entree = nom ? m.get(nom) : null;
     if (entree === null || (entree.role !== ROLE_TOOLHOST && entree.role !== ROLE_APP)) {
       if (nom)
@@ -1135,14 +1136,14 @@ function clientIntegre(cfg: ConfigMcp): ClientMcp | null {
     log.error("[mcp] manifeste illisible : outils intégrés indisponibles", e);
     return null;
   }
-  const url = stripPy(entree !== null && entree.isNetwork ? entree.url : "");
+  const url = (entree !== null && entree.isNetwork ? entree.url : "").trim();
   if (!url || entree === null) {
     log.error(
       "[mcp] aucun service d'outils joignable déclaré (mcp.json ou LOCAL_MCP_URL) : lancer l'hôte d'outils (./elpis start)",
     );
     return null;
   }
-  const type = rstripPy(url, "/").endsWith("/mcp") || entree.type === "http" ? "http" : "sse";
+  const type = trimEndChars(url, "/").endsWith("/mcp") || entree.type === "http" ? "http" : "sse";
   const hote = entree.role === ROLE_TOOLHOST;
   const familles = hote ? FAMILY_NAMES.filter((f) => entree.families.includes(f)) : [];
   const urls = familles.map((f) => [f, urlFamille(url, f)] as const);
@@ -1262,12 +1263,12 @@ export function flattenExceptionMessage(e: unknown, limit = 300): string {
       for (const s of sous) parcourir(s, profondeur + 1);
       return;
     }
-    const m = stripPy(messageDe(x));
+    const m = messageDe(x).trim();
     feuilles.push(m || (x instanceof Error ? x.name : typeof x));
   };
   parcourir(e, 0);
   const texte = [...new Set(feuilles)].join(" | ") || (e instanceof Error ? e.name : typeof e);
-  return prefixePy(texte, limit);
+  return safeSlice(texte, 0, limit);
 }
 
 const logOutils = journal("tools");
@@ -1342,11 +1343,11 @@ export function pickToolPayload(resultat: unknown): unknown {
     const parties = (Array.isArray(contenu) ? contenu : [])
       .filter(aTexte)
       .map((i) => strPy((i as Dict)["text"]));
-    const txt = stripPy(parties.join("\n\n")) || "erreur outil (MCP isError)";
+    const txt = parties.join("\n\n").trim() || "erreur outil (MCP isError)";
     const decode = jsonOuNul(txt);
     if (estDict(decode) && (decode["ok"] === false || Object.hasOwn(decode, "error")))
       return { ...decode, ok: false };
-    return { ok: false, error: prefixePy(txt, 2000) };
+    return { ok: false, error: safeSlice(txt, 0, 2000) };
   }
   if (Object.hasOwn(resultat, "content")) {
     if (Array.isArray(contenu) && contenu.length > 0) {
@@ -1387,13 +1388,13 @@ export interface OptionsExecution {
 /** Panne d'un appel vue par le modèle et le compte : l'adresse d'un serveur partagé y est masquée, le journal garde le message entier. */
 function erreurAppel(cfg: ConfigMcp, toolName: string, e: unknown): string {
   const complet = flattenExceptionMessage(e, Number.MAX_SAFE_INTEGER);
-  if (sharedId(lire(cfg, "id")) === null) return prefixePy(complet, 300);
+  if (sharedId(lire(cfg, "id")) === null) return safeSlice(complet, 0, 300);
   const masque = masquerAdresse(complet, lire(cfg, "url"));
   if (masque !== complet)
     logOutils.warn(
-      `'${toolName}' sur le serveur partagé '${strPy(lire(cfg, "name") ?? "?")}' en échec : ${prefixePy(complet, 300)}`,
+      `'${toolName}' sur le serveur partagé '${strPy(lire(cfg, "name") ?? "?")}' en échec : ${safeSlice(complet, 0, 300)}`,
     );
-  return prefixePy(masque, 300);
+  return safeSlice(masque, 0, 300);
 }
 
 /** Appel d'un outil MCP rendu en JSON : délai, file saturée et pannes deviennent une erreur d'outil ; seule l'annulation traverse. */

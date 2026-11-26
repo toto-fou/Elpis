@@ -8,16 +8,14 @@ import {
   estDict,
   getPy,
   HttpError,
-  lowerPy,
   messageErreurOs,
-  prefixePy,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
   isErrno,
   bestEffort,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, realpathPy } from "@elpis/config";
@@ -177,19 +175,19 @@ export function champsPartage(data: Dict): ChampsPartage {
     const v = Object.hasOwn(data, cle) ? data[cle] : null;
     return strPy(veritePy(v) ? v : defaut);
   };
-  const name = prefixePy(stripPy(texte("name")), 120);
-  const type = lowerPy(stripPy(texte("type", "sse")));
+  const name = safeSlice(texte("name").trim(), 0, 120);
+  const type = texte("type", "sse").trim().toLowerCase();
   if (!(SERVER_TYPES as readonly string[]).includes(type))
     throw new HttpError(400, "type doit être 'sse' ou 'http'");
   if (type === "stdio") throw new HttpError(400, STDIO_REFUSE);
-  const url = prefixePy(stripPy(texte("url")), 2000);
-  const command = prefixePy(stripPy(texte("command")), 2000);
+  const url = safeSlice(texte("url").trim(), 0, 2000);
+  const command = safeSlice(texte("command").trim(), 0, 2000);
   if ((HTTP_TYPES as readonly string[]).includes(type) && !url)
     throw new HttpError(400, "URL requise pour un serveur SSE/HTTP");
-  const mode = lowerPy(stripPy(texte("auth_mode")));
+  const mode = texte("auth_mode").trim().toLowerCase();
   if (!(AUTH_MODES as readonly string[]).includes(mode))
     throw new HttpError(400, "auth_mode doit être '', 'basic', 'bearer', 'raw' ou 'header'");
-  let authUser = prefixePy(stripPy(texte("auth_user")), 200);
+  let authUser = safeSlice(texte("auth_user").trim(), 0, 200);
   if (mode === "header") {
     authUser = authUser || DEFAULT_HEADER_NAME;
     if (!headerNameOk(authUser)) throw new HttpError(400, `Nom d'en-tête invalide : ${authUser}`);
@@ -340,10 +338,12 @@ function verifierPaires(data: Dict): void {
 
 /** Cible d'un serveur (type normalisé, adresse ou commande) : le bouton « Tester » ne joint jamais les secrets enregistrés d'un serveur à une autre cible. */
 function cibleServeur(s: Dict): string {
-  const brut = lowerPy(stripPy(strPy(veritePy(getPy(s, "type")) ? getPy(s, "type") : "sse")));
+  const brut = strPy(veritePy(getPy(s, "type")) ? getPy(s, "type") : "sse")
+    .trim()
+    .toLowerCase();
   const type = (SERVER_TYPES as readonly string[]).includes(brut) ? brut : "sse";
   const lieu = getPy(s, type === "stdio" ? "command" : "url");
-  return `${type}\u0000${prefixePy(strPy(veritePy(lieu) ? lieu : ""), 2000)}`;
+  return `${type}\u0000${safeSlice(strPy(veritePy(lieu) ? lieu : ""), 0, 2000)}`;
 }
 
 async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
@@ -381,7 +381,9 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     if (ancien !== null && cibleServeur(ancien) !== cibleServeur(brouillon)) ancien = null;
     if (ancien !== null) etat = await secretsPerso(dep.base, uid, ancien);
     admin = await estAdmin(dep, uid);
-    const type = lowerPy(stripPy(strPy(veritePy(getPy(brouillon, "type")) ? getPy(brouillon, "type") : "")));
+    const type = strPy(veritePy(getPy(brouillon, "type")) ? getPy(brouillon, "type") : "")
+      .trim()
+      .toLowerCase();
     if (type === "stdio") throw new HttpError(400, STDIO_REFUSE);
     verifierPaires(data);
   }

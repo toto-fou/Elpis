@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/famille-chart.ts — famille `chart` servie en processus : 30 outils `chart_<type>` et ressource `chart://` (port de llm_core/tools/chart_tools.py). */
-import {
-  egalPy,
-  ErreurPython,
-  estDict,
-  intPy,
-  messageErreurOs,
-  pyJsonDumps,
-  stripPy,
-  veritePy,
-} from "@elpis/common";
+import { egalPy, ErreurPython, estDict, intPy, messageErreurOs, pyJsonDumps, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { py } from "@elpis/http";
 import type { SchemaPy } from "@elpis/http";
@@ -46,7 +37,7 @@ export const MAX_CELLS_DEFAUT = 60000;
 /** `max(1, int(os.environ.get(nom, défaut) or défaut))` ; une valeur illisible donne le défaut (Python ne démarrerait pas). */
 function entierEnv(nom: string, defaut: number): number {
   try {
-    return Math.max(1, Number(intPy(stripPy(process.env[nom] ?? "") || defaut)));
+    return Math.max(1, Number(intPy((process.env[nom] ?? "").trim() || defaut)));
   } catch (e) {
     if (e instanceof ErreurPython) return defaut;
     throw e;

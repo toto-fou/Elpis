@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/agent-save.ts — outil `agent_save` du tour : enregistre un agent personnel toujours désactivé, par la validation partagée des réglages (`custom_agents`). */
 import { mergeUserSettings } from "@elpis/auth";
-import { estDict, estErreurPython, pyJsonDumps, stripPy, longueurPy } from "@elpis/common";
+import { estDict, estErreurPython, pyJsonDumps } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { err, ok } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
@@ -119,7 +119,7 @@ function chaines(a: Dict, cle: string, max: number): string[] {
   if (brut == null) return [];
   if (!Array.isArray(brut) || brut.some((v) => typeof v !== "string"))
     throw new Refus("invalid_argument", `${cle} must be a list of strings`);
-  const out = [...new Set(brut.map((v: string) => stripPy(v)).filter(Boolean))];
+  const out = [...new Set(brut.map((v: string) => v.trim()).filter(Boolean))];
   if (out.length > max) throw new Refus("invalid_argument", `${cle}: ${max} at most`);
   return out;
 }
@@ -128,7 +128,9 @@ function chaines(a: Dict, cle: string, max: number): string[] {
 function ficheDemandee(a: Dict, serveurs: readonly Dict[]): Dict {
   const inconnus = Object.keys(a).filter((k) => !CHAMPS.includes(k));
   if (inconnus.length) throw new Refus("invalid_argument", `unexpected argument(s): ${inconnus.join(", ")}`);
-  const name = stripPy(String(a["name"] ?? "")).toLowerCase();
+  const name = String(a["name"] ?? "")
+    .trim()
+    .toLowerCase();
   if (!AGENT_NAME_RE.test(name))
     throw new Refus(
       "invalid_argument",
@@ -136,11 +138,11 @@ function ficheDemandee(a: Dict, serveurs: readonly Dict[]): Dict {
     );
   if (RESERVED_AGENT_NAMES.has(name) || AGENTS.has(name))
     throw new Refus("invalid_argument", `'${name}' is a built-in agent name: choose another name`);
-  const prompt = stripPy(String(a["prompt"] ?? ""));
+  const prompt = String(a["prompt"] ?? "").trim();
   if (!prompt) throw new Refus("invalid_argument", "prompt is required");
-  if (longueurPy(prompt) > CUSTOM_PROMPT_MAX)
+  if (prompt.length > CUSTOM_PROMPT_MAX)
     throw new Refus("invalid_argument", `prompt too long (${CUSTOM_PROMPT_MAX} characters at most)`);
-  const description = stripPy(String(a["description"] ?? ""));
+  const description = String(a["description"] ?? "").trim();
   if (!description) throw new Refus("invalid_argument", "description is required");
   const connues = categoriesRoutine();
   const cats = chaines(a, "tool_categories", CUSTOM_CATS_MAX).map((c) => c.toLowerCase());
@@ -183,7 +185,12 @@ function ficheDemandee(a: Dict, serveurs: readonly Dict[]): Dict {
 }
 
 /** Nom d'une entrée de `custom_agents`, comparé comme la validation des réglages. */
-const nomEntree = (e: unknown): string => (estDict(e) ? stripPy(String(e["name"] ?? "")).toLowerCase() : "");
+const nomEntree = (e: unknown): string =>
+  estDict(e)
+    ? String(e["name"] ?? "")
+        .trim()
+        .toLowerCase()
+    : "";
 
 /** `agent_save` : fiche contrôlée, ajoutée (ou remplacée sur `replace`) dans `custom_agents` du compte, désactivée. */
 export async function agentSave(
@@ -219,7 +226,7 @@ export async function agentSave(
     const { prompt, ...vue } = enregistree;
     return ok({
       ...vue,
-      prompt_chars: longueurPy(String(prompt ?? "")),
+      prompt_chars: String(prompt ?? "").length,
       replaced: remplace,
       note: remplace ? NOTE_REMPLACE : NOTE,
     });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/image.ts — outil `generate_image` du tour : le modèle génère des images, plafonnées par tour, rangées comme celles du tour « Images » (llm_core/tools/image_tool.py). */
-import { bestEffort, intPy, pyJsonDumps, stripPy, strPy, veritePy } from "@elpis/common";
+import { bestEffort, intPy, pyJsonDumps, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -101,7 +101,7 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
       );
     const args: Dict =
       brut !== null && typeof brut === "object" && !Array.isArray(brut) ? (brut as Dict) : {};
-    const prompt = stripPy(strPy(veritePy(args["prompt"]) ? args["prompt"] : ""));
+    const prompt = strPy(veritePy(args["prompt"]) ? args["prompt"] : "").trim();
     let ratio = strPy(veritePy(args["aspect_ratio"]) ? args["aspect_ratio"] : "1:1");
     if (!(RATIOS as readonly string[]).includes(ratio)) ratio = "1:1";
     let n: number;

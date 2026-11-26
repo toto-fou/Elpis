@@ -9,7 +9,6 @@ import {
   pyJsonDumps,
   splitPy,
   strPy,
-  stripPy,
   texteOu,
   veritePy,
   warnThrottled,
@@ -135,11 +134,11 @@ function etape(r: RunEnfant, champs: Dict): Dict {
 
 /** Texte reçu de l'enfant depuis son dernier appel : gardé au déroulé (borné) et, sauf `emettre` faux, envoyé ; ignoré s'il recoupe `dejaRendu`. */
 export async function flushChat(r: RunEnfant, emettre = true, dejaRendu = ""): Promise<void> {
-  let t = stripPy(r.tampon);
+  let t = r.tampon.trim();
   r.tampon = "";
   if (!t) return;
   if (dejaRendu) {
-    const [a, b] = [stripPy(t), stripPy(dejaRendu)];
+    const [a, b] = [t.trim(), dejaRendu.trim()];
     if (a && b && (b.includes(a) || a.includes(b))) return;
   }
   r.dernierTexte = t;

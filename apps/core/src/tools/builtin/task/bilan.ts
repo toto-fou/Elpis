@@ -3,13 +3,11 @@
 import {
   estDict,
   jsonLoads,
-  longueurPy,
-  prefixePy,
   pyJsonDumps,
-  stripPy,
   strPy,
   JSONDecodeError,
   ErreurPython,
+  safeSlice,
 } from "@elpis/common";
 import { masquerSecretsTexte, relatifBac } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -48,8 +46,11 @@ export const BUDGET_WARNINGS_MAX = 20;
 
 /** Texte d'un `<harness_status>` sans ses balises, borné. */
 export function texteAvertissement(ligne: string): string {
-  const t = stripPy(ligne.replace(/^\s*<harness_status>/u, "").replace(/<\/harness_status>\s*$/u, ""));
-  return longueurPy(t) > 600 ? prefixePy(t, 599) + "…" : t;
+  const t = ligne
+    .replace(/^\s*<harness_status>/u, "")
+    .replace(/<\/harness_status>\s*$/u, "")
+    .trim();
+  return t.length > 600 ? safeSlice(t, 0, 599) + "…" : t;
 }
 
 /** Bloc du harnais (forme de `schemaBilanTache` des contrats). */
@@ -203,8 +204,8 @@ export function preparerRapport(rapport: string): {
   masques: number;
 } {
   const { texte, n } = masquerSecretsTexte(rapport);
-  const deborde = longueurPy(texte) > RAPPORT_MAX;
-  return { rendu: deborde ? prefixePy(texte, RAPPORT_MAX) : texte, complet: texte, deborde, masques: n };
+  const deborde = texte.length > RAPPORT_MAX;
+  return { rendu: deborde ? safeSlice(texte, 0, RAPPORT_MAX) : texte, complet: texte, deborde, masques: n };
 }
 
 /** Note de fin d'un rapport coupé, avec le fichier qui garde le texte complet (ou l'échec de la sauvegarde). */

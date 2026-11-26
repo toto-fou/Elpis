@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/statut.ts — statut, verdict et travail restant déclarés en tête du rapport d'un sous-agent (lecture tolérante, jamais `done` par défaut). */
-import { longueurPy, prefixePy, stripPy } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 
 /** Titre `## nom` (un suffixe qui ne commence pas par un mot, `(…)` ou `— 1 item`, peut suivre le nom ; il n'est pas lu) ou ligne de champ `nom:`, tolérants à la casse, au gras, aux puces et aux `#` ; un blanc, `_` ou `-` du nom s'écrit comme l'un des trois. */
 const TITRE = (nom: string): RegExp => {
@@ -146,7 +146,7 @@ export function travailRestant(rapport: string): string | null {
   if (!m) return null;
   const reste = rapport.slice(m.index + m[0].length);
   const fin = /^\s{0,3}#{1,6}\s/mu.exec(reste);
-  const t = stripPy(fin ? reste.slice(0, fin.index) : reste);
+  const t = (fin ? reste.slice(0, fin.index) : reste).trim();
   if (!t || /^[-*`\s]*(?:nothing|none|n\/a|rien|aucun|aucune)[`*\s.!]*$/iu.test(t)) return null;
-  return longueurPy(t) > 2000 ? prefixePy(t, 1999) + "…" : t;
+  return t.length > 2000 ? safeSlice(t, 0, 1999) + "…" : t;
 }

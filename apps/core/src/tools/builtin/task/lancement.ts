@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/lancement.ts — appel `task` : lecture et refus avant lancement, cadre de l'enfant (lecture seule, session web, échéances), inscription parmi les runs actifs, puis run attendu ou détaché en fond. */
-import {
-  estDict,
-  estErreurAnnulation,
-  intPy,
-  longueurPy,
-  prefixePy,
-  pyJsonDumps,
-  strPy,
-  stripPy,
-  texteOu,
-} from "@elpis/common";
+import { estDict, estErreurAnnulation, intPy, pyJsonDumps, strPy, texteOu, safeSlice } from "@elpis/common";
 import type { SessionNavigateur } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -59,16 +49,16 @@ function lireDemande(t: TourTaches, args: Dict, appel: AppelIntegre | undefined)
   const debutMs = performance.now();
   const debutS = Date.now() / 1000;
   const brut = estDict(args) ? args : {};
-  const agentType = stripPy(texteOu(brut["subagent_type"], ""));
+  const agentType = texteOu(brut["subagent_type"], "").trim();
   const fond = brut["background"] === true;
   return {
     debutMs,
     debutS,
     callId: appel?.callId ?? null,
     agentType,
-    prompt: stripPy(texteOu(brut["prompt"], "")),
-    taskId: stripPy(texteOu(brut["task_id"], "")),
-    description: prefixePy(stripPy(texteOu(brut["description"], "")), 90) || agentType,
+    prompt: texteOu(brut["prompt"], "").trim(),
+    taskId: texteOu(brut["task_id"], "").trim(),
+    description: safeSlice(texteOu(brut["description"], "").trim(), 0, 90) || agentType,
     fond,
     delaiMaxS: fond ? reglagesAgents().background_timeout_s : TASK_CHILD_TIMEOUT_S,
     prioriteRun: fond ? "low" : t.priority,
@@ -91,7 +81,7 @@ async function refuser(
       id: "",
       agent: d.agentType,
       label: d.description,
-      prompt: longueurPy(d.prompt) <= 2000 ? d.prompt : prefixePy(d.prompt, 2000) + "…",
+      prompt: d.prompt.length <= 2000 ? d.prompt : safeSlice(d.prompt, 0, 2000) + "…",
       result: "",
       state: "failed",
       steps_total: 0,
@@ -181,7 +171,7 @@ async function refusNavigateur(c: Cadre, d: Demande): Promise<string | null> {
     sante = await c.t.hote.santeNavigateur({ ...c.compte, isolee: c.sessionNavigateur === "isolated" });
   } catch (e) {
     if (estErreurAnnulation(e)) throw e;
-    sante = `health check failed: ${prefixePy(String(e), 200)}`;
+    sante = `health check failed: ${safeSlice(String(e), 0, 200)}`;
   }
   if (sante === null) return null;
   const raison = typeof sante === "string" ? sante : sante.raison;

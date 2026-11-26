@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/voice/micro.ts — micro, détection de parole et WAV : découpe ce qui est dit en énoncés (entre deux silences) rendus en WAV 16 kHz mono, le format attendu par whisper. */
+import { journal } from "../../platform/journal";
 import { voiceCompat } from "./compat.ts";
 
 export type EtatMicro = "arrete" | "demarrage" | "calibrage" | "ecoute" | "parole" | "suspendu";
@@ -245,8 +246,12 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
     etat = nouvel;
     try {
       o.onState(etat);
-    } catch {
-      /* l'appelant ne doit pas nous casser */
+    } catch (err) {
+      journal.warnThrottled(
+        "voice:microphone state callback threw",
+        "[voice] microphone state callback threw:",
+        err,
+      );
     }
   }
 
@@ -282,7 +287,10 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
       const pcm = reechantillonne(brut, tauxSource, o.sampleRate);
       void o.onUtterance(wavDepuisPcm(pcm, o.sampleRate), duree, raison);
     } catch (e) {
-      o.onError(`Découpage audio impossible : ${e instanceof Error ? e.message : String(e)}`);
+      journal.warnThrottled("voice:chunking", "[voice] audio chunking failed:", nomErreur(e));
+      o.onError(
+        "Découpage audio impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      );
     }
   }
 
@@ -290,8 +298,8 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
     if (suspendu) return;
     try {
       o.onLevel(Math.min(1, rms * 8));
-    } catch {
-      /* idem */
+    } catch (err) {
+      journal.warnThrottled("voice:level callback threw", "[voice] level callback threw:", err);
     }
 
     if (msCalibrage < 500) {
@@ -378,8 +386,8 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
       } catch {
         try {
           if (c && c.state !== "closed") await c.close();
-        } catch {
-          /* contexte déjà fermé */
+        } catch (err) {
+          journal.debug("[voice] audio context already closed:", err);
         }
       }
     }
@@ -390,15 +398,15 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
     } catch (e) {
       try {
         await c.close();
-      } catch {
-        /* contexte déjà fermé */
+      } catch (err) {
+        journal.debug("[voice] audio context already closed:", err);
       }
       throw e;
     }
   }
 
-  function messageErreur(e: unknown): string {
-    return e instanceof Error ? e.message : String(e);
+  function nomErreur(e: unknown): string {
+    return e instanceof Error ? e.name : "error";
   }
 
   async function start(): Promise<void> {
@@ -430,6 +438,7 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
       if (maSession !== session) return;
       pose("arrete");
       const nom = (e as { name?: string } | null)?.name || "";
+      journal.warnThrottled("voice:microphone", "[voice] microphone unavailable:", nom || "error");
       o.onError(
         nom === "NotAllowedError"
           ? "Accès au micro refusé. Pour le réautoriser : icône à gauche de l'adresse, puis Micro."
@@ -437,7 +446,7 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
             ? "Aucun micro détecté."
             : nom === "NotReadableError"
               ? "Micro occupé par une autre application."
-              : `Micro indisponible : ${messageErreur(e)}`,
+              : "Micro indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       );
       return;
     }
@@ -452,8 +461,8 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
       if (maSession !== session) {
         try {
           await ouvert.c.close();
-        } catch {
-          /* contexte déjà fermé */
+        } catch (err) {
+          journal.debug("[voice] audio context already closed:", err);
         }
         f.getTracks().forEach((p) => p.stop());
         return;
@@ -472,7 +481,10 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
     } catch (e) {
       if (maSession !== session) return;
       await stop();
-      o.onError(`Capture audio impossible : ${messageErreur(e)}`);
+      journal.warnThrottled("voice:capture", "[voice] audio capture failed:", nomErreur(e));
+      o.onError(
+        "Capture audio impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      );
       return;
     }
     if (maSession !== session) return;
@@ -501,8 +513,8 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
     try {
       const piste = flux?.getAudioTracks()[0];
       if (piste && surFinPiste) piste.removeEventListener("ended", surFinPiste);
-    } catch {
-      /* piste déjà libérée */
+    } catch (err) {
+      journal.debug("[voice] track listener already removed:", err);
     }
     surFinPiste = null;
     suspendu = false;
@@ -511,24 +523,24 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
         noeud.port.postMessage({ op: "stop" });
         noeud.disconnect();
       }
-    } catch {
-      /* nœud déjà détaché */
+    } catch (err) {
+      journal.debug("[voice] audio node already detached:", err);
     }
     try {
       source?.disconnect();
-    } catch {
-      /* source déjà détachée */
+    } catch (err) {
+      journal.debug("[voice] audio source already detached:", err);
     }
     // Pistes arrêtées une par une : fermer le contexte ne les libère pas et l'indicateur micro de l'OS resterait allumé.
     try {
       flux?.getTracks().forEach((p) => p.stop());
-    } catch {
-      /* pistes déjà arrêtées */
+    } catch (err) {
+      journal.debug("[voice] tracks already stopped:", err);
     }
     try {
       if (ctx && ctx.state !== "closed") await ctx.close();
-    } catch {
-      /* contexte déjà fermé */
+    } catch (err) {
+      journal.debug("[voice] audio context already closed:", err);
     }
     noeud = null;
     source = null;
@@ -562,8 +574,8 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
         const piste = flux?.getAudioTracks()[0];
         const r = piste && piste.getSettings ? piste.getSettings() : null;
         if (r && r.echoCancellation !== undefined) aec = !!r.echoCancellation;
-      } catch {
-        /* getSettings absent sur d'anciens navigateurs */
+      } catch (err) {
+        journal.debug("[voice] track settings unavailable:", err);
       }
       return {
         etat,

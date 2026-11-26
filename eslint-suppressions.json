@@ -598,21 +598,6 @@
       "count": 10
     }
   },
-  "frontend/src/features/voice/lecture.ts": {
-    "elpis/no-silent-failure": {
-      "count": 7
-    }
-  },
-  "frontend/src/features/voice/micro.ts": {
-    "elpis/no-silent-failure": {
-      "count": 11
-    }
-  },
-  "frontend/src/features/voice/voix.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "frontend/test/build/precharge-police.test.ts": {
     "no-restricted-imports": {
       "count": 1

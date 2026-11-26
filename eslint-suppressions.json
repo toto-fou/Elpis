@@ -164,61 +164,6 @@
       "count": 3
     }
   },
-  "apps/core/src/identity/essai.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/identity/fournisseurs.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/identity/oidc/configuration.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/identity/oidc/deconnexion.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/identity/oidc/essai-blanc.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/identity/oidc/essai.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/identity/oidc/flux.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/identity/oidc/preuve.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/identity/oidc/rechauffement.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/identity/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/identity/sortant.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
   "apps/core/src/jobs/magasin.ts": {
     "elpis/no-silent-failure": {
       "count": 2

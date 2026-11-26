@@ -167,7 +167,8 @@ function empreinteDuFlux(json: string | null): string | null {
   try {
     const v = (JSON.parse(json) as { settings?: unknown } | null)?.settings;
     return typeof v === "string" ? v : null;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return null;
   }
 }

@@ -130,17 +130,27 @@ export async function supprimerJetonsDuCompte(x: Executeur, uid: number): Promis
   return (await x.run("DELETE FROM tool_tokens WHERE user_id=?", [uid])).changes;
 }
 
-/** Accès OAuth du compte révoqués après l'écriture (au mieux : une panne est journalisée) ; rend leur nombre. */
+/** Accès OAuth du compte révoqués après l'écriture ; une panne est journalisée puis relancée : le rattachement n'aboutit pas. */
 export async function revoquerOauthRattachement(
   dep: Pick<DependancesProvisionnement, "acces" | "journal">,
   uid: number,
 ): Promise<number> {
+  let incident: unknown;
+  const acces = {
+    ...dep.acces,
+    avertir: (message: string, erreur: unknown): void => {
+      incident ??= erreur;
+      dep.acces.avertir?.(message, erreur);
+    },
+  };
   try {
-    return (await revoquerTousAcces(dep.acces, uid)).oauth;
+    const r = await revoquerTousAcces(acces, uid);
+    if (incident === undefined) return r.oauth;
   } catch (e) {
-    dep.journal.error({ err: e }, "[identite] révocation des accès OAuth (rattachement) échouée");
-    return 0;
+    incident = e;
   }
+  dep.journal.error({ err: incident }, "[identite] révocation des accès OAuth (rattachement) échouée");
+  throw new Error("OAuth access revocation failed", { cause: incident });
 }
 
 /** Ligne d'audit d'un rattachement réussi (l'auteur est le compte lui-même) ; `methode` : `proof` ou `waiver`. */

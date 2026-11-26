@@ -8,11 +8,14 @@ import { revoquerSid } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
 import { dechiffrerSecret } from "@elpis/security";
 
+import { journal } from "../../journal";
 import { fournisseursActifs } from "../fournisseurs";
 import { lireReglagesAuth } from "../reglages";
 import type { Fournisseur } from "../reglages";
 import type { FabriqueConfigurations } from "./configuration";
 import { RefusOidc } from "./refus";
+
+const log = journal("sso");
 
 export const EVENEMENT_DECONNEXION = "http://schemas.openid.net/event/backchannel-logout";
 export const CORPS_DECONNEXION_MAX = 16 * 1024;
@@ -211,7 +214,8 @@ async function supprimerPreuvesDuSujet(x: Executeur, providerId: string, sub: st
     let v: Partial<Record<"sub" | "subject", unknown>> = {};
     try {
       v = l.profile_json === null ? {} : ((JSON.parse(l.profile_json) as typeof v | null) ?? {});
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       v = {};
     }
     if (v.sub === sub || v.subject === sub)
@@ -270,8 +274,10 @@ export async function adresseDeFinDeSession(
   if (ligne.id_token_enc !== null) {
     try {
       parametres["id_token_hint"] = dechiffrerSecret(ligne.id_token_enc, `auth-ext-session:${sid}`);
-    } catch {
-      // jeton illisible : l'adresse part sans indice
+    } catch (e) {
+      log.warn(
+        `[sso] stored identity token unreadable, logout URL without hint (${e instanceof Error ? e.name : "non-error"})`,
+      );
     }
   }
   const url = buildEndSessionUrl(new Configuration(metadonnees, f.client_id), parametres);

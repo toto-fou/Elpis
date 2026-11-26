@@ -44,7 +44,8 @@ export async function maintenirDecouvertesChaudes(
     }
     try {
       await dormirMs(periodeS * 1000, signal);
-    } catch {
+    } catch (e) {
+      if (!signal.aborted) dep.journal.warn({ err: e }, "réchauffement des découvertes SSO interrompu");
       return;
     }
   }

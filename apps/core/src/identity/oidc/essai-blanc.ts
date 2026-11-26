@@ -148,7 +148,8 @@ export async function dernierEssai(x: Executeur, providerId: string): Promise<Re
   if (l === undefined) return null;
   try {
     return JSON.parse(l.result_json) as ResultatEssaiBlanc;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return null;
   }
 }

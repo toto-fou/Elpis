@@ -2,7 +2,7 @@
 /** apps/core/src/identity/essai.ts — bouton « Tester » d'un fournisseur : réglages, prérequis, résolution, adresse, TLS, découverte et horloge OIDC, rendus en étapes à liste blanche. */
 import { networkInterfaces } from "node:os";
 
-import { adresseIpOuNul, estDict, HttpError } from "@elpis/common";
+import { adresseIpOuNul, bestEffort, estDict, HttpError } from "@elpis/common";
 import type { JugeHote, VerdictHote } from "@elpis/http";
 import type { ServerMetadata } from "openid-client";
 
@@ -190,7 +190,7 @@ async function etapesDecouverte(
         secretSaisi,
       });
   } finally {
-    await client.fermer().catch(() => undefined);
+    await bestEffort("[sso] test client close", () => client.fermer());
   }
 }
 
@@ -208,7 +208,8 @@ function decouverte(
   let doc: unknown;
   try {
     doc = JSON.parse(texte);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return echec("La réponse n'est pas un document JSON.");
   }
   const v = lireMetadonnees(doc, f.issuer);

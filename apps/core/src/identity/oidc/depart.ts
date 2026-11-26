@@ -11,12 +11,15 @@ import {
 
 import type { Base } from "@elpis/db";
 
+import { journal } from "../../journal";
 import type { FabriqueConfigurations } from "./configuration";
 import { creerFlux, empreinte } from "./flux";
 import type { CibleFlux } from "./flux";
 import { RefusOidc } from "./refus";
 import { empreinteFournisseur } from "../fournisseurs";
 import type { Fournisseur } from "../reglages";
+
+const log = journal("sso");
 
 const OAUTH_NEXT_MAX = 2000;
 const CARACTERES_INTERDITS = /[\p{Cc}\\\s]/u;
@@ -89,7 +92,8 @@ export async function preparerDepart(
           ? buildAuthorizationUrl(ouverte.config, parametres)
           : await buildAuthorizationUrlWithPAR(ouverte.config, parametres);
       return { url: url.href };
-    } catch {
+    } catch (e) {
+      log.warn(`[sso] authorization URL not built (${e instanceof Error ? e.name : "non-error"})`);
       await dep.base.run("DELETE FROM auth_flows WHERE state_hash=?", [empreinte(state)]);
       throw new RefusOidc("unavailable", "authorization_url");
     }

@@ -4,12 +4,12 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Journal } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Journal } from "../../src/journal";
 import { makeBackupZip } from "../../src/ops/sauvegarde";
 import { LecteurZip } from "../../src/ops/zip-disque";
 

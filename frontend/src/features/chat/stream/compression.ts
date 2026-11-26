@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/stream/compression.ts — progression estimée d'une compression de contexte : durées passées par chemin (médiane) et avancée de l'étape « compression » du message (porté de `chat/_compression_ui.js`). */
 import type { Ref } from "vue";
+import { journal } from "../../../platform/journal";
 
 const CLE_HISTORIQUE = "elpis_compression_history_v1";
 const HISTORIQUE_MAX = 10;
@@ -33,7 +34,8 @@ function lireHistorique(): Record<string, number[]> {
     const brut = localStorage.getItem(CLE_HISTORIQUE);
     const obj: unknown = brut ? JSON.parse(brut) : {};
     return obj && typeof obj === "object" ? (obj as Record<string, number[]>) : {};
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] compression history unreadable", err);
     return {};
   }
 }
@@ -60,8 +62,8 @@ export function setupChatCompressionUI(
       const hist = lireHistorique();
       hist[path] = (hist[path] || []).concat([Math.round(ms)]).slice(-HISTORIQUE_MAX);
       localStorage.setItem(CLE_HISTORIQUE, JSON.stringify(hist));
-    } catch {
-      /* stockage indisponible */
+    } catch (err) {
+      journal.debug("[chat] compression history not stored", err);
     }
   }
 
@@ -111,8 +113,8 @@ export function setupChatCompressionUI(
       if (typeof porteur === "number" && porteur >= 0) {
         try {
           avancerEtape(porteur, valeur);
-        } catch {
-          /* non bloquant */
+        } catch (err) {
+          journal.debug("[chat] compression step advance skipped", err);
         }
       }
     }, 250);

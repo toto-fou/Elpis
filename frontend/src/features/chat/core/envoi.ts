@@ -278,8 +278,8 @@ export function creerEnvoi(c: CoeurChat, dep: DependancesEnvoi) {
     try {
       void ctx.closeSettings?.(true);
       void ctx.loadSettingsData?.();
-    } catch {
-      /* réglages absents */
+    } catch (err) {
+      journal.debug("[chat] settings refresh unavailable", err);
     }
     r.currentView.value = "chat";
     await dep.startNewChat();

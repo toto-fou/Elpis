@@ -2,6 +2,7 @@
 /** frontend/src/features/chat/history/recherche.ts — recherche dans la conversation (surlignage différé) et dans l'historique des chats (titres du volet filtrés aussitôt, requête différée qui les complète, seule la dernière s'applique). */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
+import { journal } from "../../../platform/journal";
 
 export type FetchAuth = (
   url: string,
@@ -72,10 +73,10 @@ export function fusionnerResultats<C extends LigneTrouvee, S extends LigneTrouve
 export function creerRechercheChat(
   vue: VueFabrique,
   _refs: unknown,
-  ctx: { fetchAuth: FetchAuth },
+  ctx: { fetchAuth: FetchAuth; showToast(message: string, type?: string): void },
 ): RechercheChat {
   const { ref, watch, nextTick } = vue;
-  const { fetchAuth } = ctx;
+  const { fetchAuth, showToast } = ctx;
   const messageSearch = ref("");
   const messageSearchActive = ref(false);
   // Miroir différé de la saisie : seul lui re-rend les lignes ; l'effacement est immédiat.
@@ -123,15 +124,23 @@ export function creerRechercheChat(
   // Jeton : une réponse lente d'une requête dépassée n'écrit rien et n'éteint pas l'indicateur.
   let sequence = 0;
 
+  function signalerRechercheEchouee(cause: unknown): void {
+    journal.avertir("[chat] chat search failed", cause);
+    showToast(
+      "La recherche n'a pas abouti. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   async function chercher(q: string, seq: number): Promise<void> {
     try {
       const res = await fetchAuth("/api/saved/chats/search?q=" + encodeURIComponent(q), {}, true);
       if (res && res.ok) {
         const corps: unknown = await res.json();
         if (seq === sequence) chatSearchResults.value = lireResultats(corps);
-      }
-    } catch {
-      /* recherche non fatale : les résultats affichés restent */
+      } else if (res && seq === sequence) signalerRechercheEchouee(`HTTP ${res.status}`);
+    } catch (err) {
+      if (seq === sequence) signalerRechercheEchouee(err);
     } finally {
       if (seq === sequence) isSearchingChats.value = false;
     }

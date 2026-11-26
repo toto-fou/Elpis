@@ -5,6 +5,7 @@ import { nextTick, watch } from "vue";
 import { comprSkipLabel } from "./formats.ts";
 import type { CoeurChat } from "./liens.ts";
 import type { Objet } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 interface IssueCompactage {
   ok?: boolean;
@@ -40,8 +41,8 @@ export function creerCompressionManuelle(c: CoeurChat) {
         e.compressionState.value = null;
         e.compressionCapped.value = null;
       }
-    } catch {
-      /* le bouton garde son dernier état */
+    } catch (err) {
+      journal.avertir("[chat] compression state refresh failed", err);
     }
   }
 
@@ -63,8 +64,8 @@ export function creerCompressionManuelle(c: CoeurChat) {
     let estMs = 10000;
     try {
       estMs = l.estimateCompressionMs("self") || 10000;
-    } catch {
-      /* estimation par défaut */
+    } catch (err) {
+      journal.debug("[chat] compression estimate unavailable", err);
     }
     e.compactionNotice.value = { state: "running", chatId: id, pct: 0 };
     const debutPct = Date.now();
@@ -120,14 +121,19 @@ export function creerCompressionManuelle(c: CoeurChat) {
         },
         true,
       );
-      const brut: unknown = res ? await res.json().catch(() => null) : null;
+      const brut: unknown = res
+        ? await res.json().catch((err: unknown) => {
+            journal.debug("[chat] compression response body unreadable", err);
+            return null;
+          })
+        : null;
       const d = estObjet(brut) ? brut : null;
       if (res && res.ok && d && d["compressed"]) {
         const st = estObjet(d["stats"]) ? d["stats"] : {};
         try {
           l.recordCompressionDuration(String(st["path"] || "self"), Date.now() - t0);
-        } catch {
-          /* historique indisponible */
+        } catch (err) {
+          journal.debug("[chat] compression duration not recorded", err);
         }
         if (r.currentChatId.value === id) {
           // La dernière mesure décrit l'historique d'avant compression : la jauge repart masquée.
@@ -169,8 +175,8 @@ export function creerCompressionManuelle(c: CoeurChat) {
     if (ancien)
       try {
         l.voix().cancelVoice();
-      } catch {
-        /* voix absente */
+      } catch (err) {
+        journal.debug("[chat] voice cancel on chat switch", err);
       }
     e.compressionCapped.value = null;
     e.compressionState.value = null;

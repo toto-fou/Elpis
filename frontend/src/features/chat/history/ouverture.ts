@@ -4,6 +4,7 @@ import { ref } from "vue";
 import type { Ref } from "vue";
 
 import type { FetchAuth } from "./recherche";
+import { journal } from "../../../platform/journal";
 
 /** Durée de vie d'une lecture lancée à l'appui et jamais reprise (appui relâché ailleurs, clic trop tardif). */
 export const DELAI_PRECHARGE_MS = 2000;
@@ -29,8 +30,9 @@ export function oublierPrecharge(): void {
   courant = null;
   clearTimeout(p.minuteur);
   void p.reponse.then(
-    (r) => r?.body?.cancel().catch(() => {}),
-    () => {},
+    (r) =>
+      r?.body?.cancel().catch((err: unknown) => journal.debug("[chat] prefetch body not cancelled", err)),
+    (err: unknown) => journal.debug("[chat] prefetch dropped", err),
   );
 }
 
@@ -39,7 +41,7 @@ export function precharger(fetchAuth: FetchAuth, id: string, generation: number)
   if (courant && courant.id === id && courant.generation === generation) return;
   oublierPrecharge();
   const reponse = fetchAuth(urlChat(id), {}, true);
-  reponse.catch(() => {});
+  reponse.catch((err: unknown) => journal.debug("[chat] prefetch failed", err));
   courant = { id, generation, reponse, minuteur: setTimeout(oublierPrecharge, DELAI_PRECHARGE_MS) };
 }
 

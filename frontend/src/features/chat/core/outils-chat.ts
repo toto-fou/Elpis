@@ -23,6 +23,7 @@ export function creerOutilsChat(c: CoeurChat) {
   let minuteriePut: ReturnType<typeof setTimeout> | null = null;
   let putEnAttente: { chatId: string; tools: string[] } | null = null;
   let derniereSignature = "";
+  let dernierAvisOutils = 0;
 
   // Serveurs MCP externes affichables par ce compte (liste du module Paramètres, repli sur les serveurs perso).
   function pinnedServers(): { id?: unknown; name?: string; type?: string; shared?: boolean }[] {
@@ -98,6 +99,18 @@ export function creerOutilsChat(c: CoeurChat) {
     e.toolInfo.value = null;
   }
 
+  /** Les outils choisis ne sont pas gardés pour cette conversation : un avis au plus toutes les 30 s. */
+  function signalerOutilsNonEnregistres(cause: unknown): void {
+    journal.avertir("[chat] chat tools not saved", cause);
+    const maintenant = Date.now();
+    if (maintenant - dernierAvisOutils < 30_000) return;
+    dernierAvisOutils = maintenant;
+    ctx.showToast(
+      "Les outils choisis n'ont pas pu être enregistrés pour cette conversation. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   function envoyerOutils(): void {
     const p = putEnAttente;
     putEnAttente = null;
@@ -117,7 +130,12 @@ export function creerOutilsChat(c: CoeurChat) {
         },
         true,
       )
-      .catch(() => null);
+      .then(
+        (res) => {
+          if (res && !res.ok) signalerOutilsNonEnregistres(`HTTP ${res.status}`);
+        },
+        (err: unknown) => signalerOutilsNonEnregistres(err),
+      );
   }
 
   /** Restauration au chargement : null = chat d'avant la fonction (état courant gardé), [] = tout décoché. */
@@ -181,7 +199,8 @@ export function creerOutilsChat(c: CoeurChat) {
         true,
       );
       if (!res || !res.ok) return false;
-    } catch {
+    } catch (err) {
+      journal.avertir("[chat] plan mode request failed", err);
       return false;
     }
     e.planMode.value = !!on;

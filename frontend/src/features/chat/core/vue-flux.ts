@@ -269,8 +269,8 @@ export function creerVueFlux(c: CoeurChat) {
             }
           }
         }
-      } catch {
-        /* non bloquant */
+      } catch (err) {
+        journal.debug("[chat] tool step update skipped", err);
       }
     }
     l.stopCompressionTick();
@@ -524,8 +524,8 @@ export function creerVueFlux(c: CoeurChat) {
     if (d.chat_id) r.currentChatId.value = d.chat_id;
     try {
       finTodo(!!d["cancelled"]);
-    } catch {
-      /* liste malformée */
+    } catch (err) {
+      journal.debug("[chat] todo finish skipped", err);
     }
     const titre = d["title"];
     if (typeof titre === "string" && titre) {
@@ -831,8 +831,8 @@ export function creerVueFlux(c: CoeurChat) {
         if (cible.blobUrl)
           try {
             URL.revokeObjectURL(cible.blobUrl);
-          } catch {
-            /* déjà libérée */
+          } catch (err) {
+            journal.debug("[chat] blob URL already revoked", err);
           }
         const shots = c2.webScreenshots.slice();
         shots[ti] = { ...cible, blobUrl: blob, pending: false };
@@ -841,8 +841,8 @@ export function creerVueFlux(c: CoeurChat) {
         if (blob)
           try {
             URL.revokeObjectURL(blob);
-          } catch {
-            /* déjà libérée */
+          } catch (err) {
+            journal.debug("[chat] blob URL already revoked", err);
           }
       }
     })();
@@ -867,8 +867,8 @@ export function creerVueFlux(c: CoeurChat) {
             },
           };
         }
-      } catch {
-        /* nouvel essai */
+      } catch (err) {
+        journal.avertir("[chat] web capture fetch failed", err);
       }
     }
     return { texte: null, disque: null };
@@ -918,23 +918,23 @@ export function creerVueFlux(c: CoeurChat) {
       try {
         const p: unknown = JSON.parse(chaine(t.data.result));
         if (estObjet(p) && p["ok"] === false) ok = false;
-      } catch {
-        /* résultat non JSON */
+      } catch (err) {
+        journal.debug("[chat] tool result is not JSON", err);
       }
       // Écriture refusée : le flux est clos tout de suite (modèle rétabli, onglet fantôme retiré).
       if ((!ok || erreur) && ctx.isStreamActive?.(path))
         try {
           await ctx.streamFinalize?.(path, { success: false });
-        } catch {
-          /* éditeur absent */
+        } catch (err) {
+          journal.debug("[chat] editor stream finalize unavailable", err);
         }
       if (ok && r.settings.value.enable_editor) await reconcilierEcriture(t, path);
       else if (ok) {
         carteSansDiff(t.idx, path, t.data.result);
         void ctx.loadSandboxFiles?.();
       }
-    } catch {
-      /* non bloquant */
+    } catch (err) {
+      journal.avertir("[chat] write tool result handling failed", err);
     }
   }
 
@@ -964,8 +964,8 @@ export function creerVueFlux(c: CoeurChat) {
         if (ctx.isStreamActive?.(chemin))
           try {
             await ctx.streamFinalize?.(chemin, { success: false });
-          } catch {
-            /* éditeur absent */
+          } catch (err) {
+            journal.debug("[chat] editor stream finalize unavailable", err);
           }
       } else if ((tn.includes("write") || tn.includes("save") || tn.includes("edit")) && chemin)
         await traiterEcriture(t, chemin, erreur);
@@ -1096,7 +1096,24 @@ export function creerVueFlux(c: CoeurChat) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ child_id: cid }),
       })
-      .catch(() => null);
+      .then(
+        (rep) => {
+          if (rep && rep.status >= 500) {
+            journal.avertir(`[chat] sub-agent cancel refused: HTTP ${rep.status}`);
+            ctx.showToast(
+              "L'arrêt de la tâche n'a pas pu être demandé. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+              "error",
+            );
+          }
+        },
+        (err: unknown) => {
+          journal.avertir("[chat] sub-agent cancel failed", err);
+          ctx.showToast(
+            "L'arrêt de la tâche n'a pas pu être demandé. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+            "error",
+          );
+        },
+      );
   }
 
   // Consommation rapportée par le moteur (étape « tick » à chaque requête, étape finale) ; `tokens` reste le contexte.
@@ -1323,8 +1340,8 @@ export function creerVueFlux(c: CoeurChat) {
       case "annotation_frame":
         try {
           ctx.onAnnotationFrame?.(data);
-        } catch {
-          /* Studio absent */
+        } catch (err) {
+          journal.debug("[chat] annotation frame handler unavailable", err);
         }
         return;
       case "error":

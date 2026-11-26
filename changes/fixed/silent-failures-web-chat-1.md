@@ -1,0 +1,1 @@
+- Chat (core, history, stream, jobs): failures that were swallowed are now traced in the console, and the ones that affect the user are shown: stop request refused or unsent, sub-agent stop, chat tool selection not saved, chat list refresh refused, chat search failed.

@@ -3,6 +3,7 @@
 import type { Ref } from "vue";
 
 import { canonPath } from "../../../utils/utils-purs.ts";
+import { journal } from "../../../platform/journal";
 
 export type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
@@ -34,8 +35,8 @@ export function setupChatHelpersMisc(
     try {
       const res = await ctx.fetchAuth("/api/sandbox/download?path=" + encodeURIComponent(path), {}, true);
       if (res && res.ok) return await res.text();
-    } catch {
-      /* non bloquant */
+    } catch (err) {
+      journal.avertir("[chat] sandbox prefetch failed", err);
     }
     return null;
   }

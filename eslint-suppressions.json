@@ -617,21 +617,6 @@
       "count": 4
     }
   },
-  "apps/core/src/observability/providers/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/moteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/usage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/observability/fuseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -655,6 +640,21 @@
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-silent-failure": {
       "count": 1
+    }
+  },
+  "apps/core/src/observability/providers/base.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/moteur.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/usage.ts": {
+    "elpis/no-silent-failure": {
+      "count": 2
     }
   },
   "apps/core/src/observability/rapports.ts": {
@@ -1784,81 +1784,6 @@
       "count": 4
     }
   },
-  "frontend/src/features/chat/core/chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "frontend/src/features/chat/core/compression-manuelle.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "frontend/src/features/chat/core/deltas-outils.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "frontend/src/features/chat/core/envoi.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/chat/core/formats.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/chat/core/generation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 13
-    }
-  },
-  "frontend/src/features/chat/core/outils-chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "frontend/src/features/chat/core/runs.ts": {
-    "elpis/no-silent-failure": {
-      "count": 13
-    }
-  },
-  "frontend/src/features/chat/core/segments-vue.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/chat/core/vue-flux.ts": {
-    "elpis/no-silent-failure": {
-      "count": 11
-    }
-  },
-  "frontend/src/features/chat/details-run.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "frontend/src/features/chat/history/historique.ts": {
-    "elpis/no-silent-failure": {
-      "count": 12
-    }
-  },
-  "frontend/src/features/chat/history/ouverture.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "frontend/src/features/chat/history/recherche.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/chat/jobs/client.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "frontend/src/features/chat/message/captures-web.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -1927,16 +1852,6 @@
   "frontend/src/features/chat/render/svg.ts": {
     "elpis/no-silent-failure": {
       "count": 1
-    }
-  },
-  "frontend/src/features/chat/stream/aides.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/chat/stream/compression.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
     }
   },
   "frontend/src/features/chat/tools/agents.ts": {

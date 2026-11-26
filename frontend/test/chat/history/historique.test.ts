@@ -1227,9 +1227,45 @@ describe("historique : suppression et actions groupées", () => {
   });
 });
 
+describe("visible failures", () => {
+  it("chat list: a refused refresh shows one message until the list loads again", async () => {
+    let ok = false;
+    const { api, toasts } = monter(null, {
+      fetch: async () => (ok ? json({ items: [] }) : json({}, 500)),
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await api.loadChatsList();
+    await api.loadChatsList();
+    expect(toasts.map((t) => t.message)).toEqual([
+      expect.stringContaining("La liste des conversations n'a pas pu être mise à jour"),
+    ]);
+    ok = true;
+    await api.loadChatsList();
+    ok = false;
+    await api.loadChatsList();
+    expect(toasts).toHaveLength(2);
+  });
+});
+
 describe("recherche", () => {
-  const monterRecherche = (fetchAuth: (url: string) => Promise<Response | null>) =>
-    creerRechercheChat(Vue, null, { fetchAuth });
+  const monterRecherche = (
+    fetchAuth: (url: string) => Promise<Response | null>,
+    showToast: (message: string, type?: string) => void = () => undefined,
+  ) => creerRechercheChat(Vue, null, { fetchAuth, showToast });
+
+  it("search: a refused or failed request shows a message", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const messages: string[] = [];
+    const r = monterRecherche(
+      () => Promise.resolve(json({}, 500)),
+      (m) => messages.push(m),
+    );
+    (r.chatSearch as Ref<string | null>).value = "abc";
+    await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    expect(messages).toEqual([expect.stringContaining("La recherche n'a pas abouti")]);
+    expect(r.isSearchingChats.value).toBe(false);
+  });
 
   it("surlignage différé, effacement immédiat, fermeture qui vide", async () => {
     vi.useFakeTimers();

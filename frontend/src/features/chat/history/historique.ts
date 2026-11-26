@@ -18,6 +18,7 @@ import {
   urlChat,
 } from "./ouverture";
 import type { FetchAuth, VueFabrique } from "./recherche";
+import { journal } from "../../../platform/journal";
 
 export interface ResumeChat {
   id: string;
@@ -142,8 +143,8 @@ function appeler(f: Rappel | null | undefined): void {
   if (typeof f !== "function") return;
   try {
     (f as () => unknown)();
-  } catch {
-    /* une remise à zéro d'un sous-module ne bloque pas le changement de chat */
+  } catch (err) {
+    journal.debug("[chat] sub-module reset failed", err);
   }
 }
 
@@ -323,7 +324,10 @@ export function construireMessages(
 }
 
 async function lireJson(res: Response): Promise<Record<string, unknown>> {
-  const corps: unknown = await res.json().catch(() => ({}));
+  const corps: unknown = await res.json().catch((err: unknown) => {
+    journal.avertir("[chat] chat response unreadable", err);
+    return {};
+  });
   return enregistrement(corps) ? corps : {};
 }
 
@@ -373,19 +377,33 @@ export function creerHistoriqueChat(
     appeler(deps.resetMessageSearch);
   }
 
+  // Un seul avis tant que la liste n'a pas pu être relue (le sondage des runs la rappelle souvent).
+  let listeSignalee = false;
+  function signalerListeIllisible(cause: unknown): void {
+    journal.avertir("[chat] chat list load failed", cause);
+    if (listeSignalee) return;
+    listeSignalee = true;
+    showToast(
+      "La liste des conversations n'a pas pu être mise à jour. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   async function loadChatsList(): Promise<void> {
     if (globaux().__ADMIN_ONLY_MODE__) return;
     try {
       const res = await fetchAuth("/api/saved/chats?archived=0", {}, true);
+      if (res && !res.ok) signalerListeIllisible(`HTTP ${res.status}`);
       if (!res || !res.ok) return;
+      listeSignalee = false;
       const items = (await lireJson(res)).items;
       chats.value = Array.isArray(items) ? (items as ResumeChat[]) : [];
       if (currentChatId.value) {
         const cur = chats.value.find((c) => c.id === currentChatId.value);
         if (cur) currentChatTitle.value = cur.title;
       }
-    } catch {
-      /* liste non fatale */
+    } catch (err) {
+      signalerListeIllisible(err);
     }
   }
 
@@ -431,8 +449,8 @@ export function creerHistoriqueChat(
     isUserScrolling.value = false;
     try {
       ctx.clearSavedSession?.();
-    } catch {
-      /* stockage indisponible */
+    } catch (err) {
+      journal.debug("[chat] saved session not cleared", err);
     }
     if (etroit()) showSidebar.value = false;
     void nextTick(() => inputRef.value?.focus());
@@ -449,11 +467,11 @@ export function creerHistoriqueChat(
           if (statut.resumable && statut.run_id && !opts?.noAttach && typeof deps.attachRun === "function")
             deps.attachRun(id, statut);
           else if (deps.followRun) deps.followRun(id, { silent: true });
-        } catch {
-          /* suivi best-effort */
+        } catch (err) {
+          journal.avertir("[chat] run follow failed", err);
         }
       })
-      .catch(() => {});
+      .catch((err: unknown) => journal.debug("[chat] generation status unavailable", err));
   }
 
   /** Pose une conversation lue (réponse du serveur ou lecture gardée) ; `remplacer` remet d'abord le rendu à zéro. */
@@ -572,7 +590,12 @@ export function creerHistoriqueChat(
   /** Désarchive après « Annuler » : la conversation reprend sa place, ou la liste est relue si le serveur refuse. */
   async function desarchiver(ids: readonly string[], remettre: () => void): Promise<void> {
     const reponses = await Promise.all(
-      ids.map((i) => fetchAuth("/api/saved/chats/" + i + "/unarchive", { method: "POST" }).catch(() => null)),
+      ids.map((i) =>
+        fetchAuth("/api/saved/chats/" + i + "/unarchive", { method: "POST" }).catch((err: unknown) => {
+          journal.avertir("[chat] unarchive request failed", err);
+          return null;
+        }),
+      ),
     );
     if (reponses.every((r) => r && r.ok)) {
       remettre();
@@ -596,7 +619,10 @@ export function creerHistoriqueChat(
     const etaitCourant = String(currentChatId.value) === idStr;
     const envoi = fetchAuth("/api/saved/chats/" + id + "/archive", { method: "POST" }).then(
       (r) => !!r && r.ok,
-      () => false,
+      (err: unknown) => {
+        journal.avertir("[chat] archive request failed", err);
+        return false;
+      },
     );
     if (idx >= 0) chats.value.splice(idx, 1);
     if (etaitCourant) void startNewChat();
@@ -632,8 +658,8 @@ export function creerHistoriqueChat(
         body: JSON.stringify({ title }),
       });
       if (res && res.ok) return true;
-    } catch {
-      /* refus traité plus bas */
+    } catch (err) {
+      journal.avertir("[chat] rename request failed", err);
     }
     if (chat && avant !== undefined && chat.title === title) chat.title = avant;
     if (courant && currentChatTitle.value === title) currentChatTitle.value = avantCourant;
@@ -654,7 +680,9 @@ export function creerHistoriqueChat(
     dechargementEcoute = true;
     g.addEventListener("beforeunload", () => {
       for (const pid of suppressionsEnAttente) {
-        fetchAuth("/api/saved/chats/" + pid, { method: "DELETE", keepalive: true }).catch(() => {});
+        fetchAuth("/api/saved/chats/" + pid, { method: "DELETE", keepalive: true }).catch((err: unknown) =>
+          journal.avertir("[chat] deletion on page unload failed", err),
+        );
       }
       suppressionsEnAttente.clear();
     });
@@ -664,7 +692,10 @@ export function creerHistoriqueChat(
   async function avertissementJobs(ids: readonly string[]): Promise<string> {
     let minuteur: ReturnType<typeof setTimeout> | undefined;
     const delai = new Promise<number>((r) => (minuteur = setTimeout(() => r(0), DELAI_TACHES_MS)));
-    const compte = Promise.resolve(deps.compterJobsActifs?.(ids) ?? 0).catch(() => 0);
+    const compte = Promise.resolve(deps.compterJobsActifs?.(ids) ?? 0).catch((err: unknown) => {
+      journal.avertir("[chat] active jobs count failed", err);
+      return 0;
+    });
     const n = await Promise.race([compte, delai]);
     clearTimeout(minuteur);
     return n > 0 ? `${n} ${n > 1 ? "tâches de fond seront arrêtées" : "tâche de fond sera arrêtée"}.` : "";
@@ -688,8 +719,8 @@ export function creerHistoriqueChat(
     if (typeof deps.stopRunForChat === "function") {
       try {
         deps.stopRunForChat(idStr);
-      } catch {
-        /* arrêt best-effort */
+      } catch (err) {
+        journal.debug("[chat] run stop failed", err);
       }
     }
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);

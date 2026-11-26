@@ -419,121 +419,6 @@
       "count": 1
     }
   },
-  "apps/core/src/llm/acces-moteurs.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/cache-modeles.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/capacites.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/cible.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/client-http.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/connecteurs.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/llm/constantes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/fenetre-contexte.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/llama-http.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "apps/core/src/llm/modeles.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/moteurs.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "apps/core/src/llm/parametres.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/providers/anthropic.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/providers/llama-flux.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/providers/llama-modeles.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/providers/llamacpp.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/registre-caches.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/llm/reprises.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "apps/core/src/llm/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/sante.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/llm/scheduler/disjoncteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/scheduler/file.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/sonde-moteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "apps/core/src/loop/analyse-appels.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -617,21 +502,6 @@
       "count": 4
     }
   },
-  "apps/core/src/observability/providers/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/moteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/usage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/observability/fuseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -655,6 +525,21 @@
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-silent-failure": {
       "count": 1
+    }
+  },
+  "apps/core/src/observability/providers/base.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/moteur.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/usage.ts": {
+    "elpis/no-silent-failure": {
+      "count": 2
     }
   },
   "apps/core/src/observability/rapports.ts": {

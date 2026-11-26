@@ -12,6 +12,7 @@ import {
   intPy as entierPy,
   floatPy as flottantPy,
   lowerPy,
+  warnThrottled,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -100,7 +101,8 @@ async function totalSlotsVises(): Promise<number> {
   try {
     const total = getCachedTotalSlots();
     return currentEngine().isBuiltin ? total : await getModelTotalSlots();
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] total slots lookup failed", e);
     return 0;
   }
 }
@@ -132,7 +134,8 @@ export async function plafondParSlots(demande: number): Promise<number> {
     if (!currentEngine().profil.capacites.slots) return demande;
     const total = await totalSlotsVises();
     return total > 0 ? Math.min(demande, Math.max(1, total - 1)) : demande;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] slot clamp failed, using requested slot", e);
     return demande;
   }
 }

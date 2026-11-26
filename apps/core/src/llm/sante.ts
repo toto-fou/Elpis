@@ -16,6 +16,7 @@ import {
   itemPy,
   iterExige,
   poserCle,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -93,7 +94,8 @@ export async function getCurrentlyLoadedModel(): Promise<string | null> {
     loadedModelCache.id = choisi;
     loadedModelCache.ts = maintenant;
     return choisi;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] loaded model lookup failed, using cached value", e);
     return loadedModelCache.id;
   }
 }
@@ -326,7 +328,8 @@ export async function getLlmHealth(engine: EngineRef | null = null): Promise<Dic
       const r = await c.get(eng.baseRoot, { headers: entetesDe(eng) });
       result["server_reachable"] = r.statusCode < 500;
       result["status"] = r.statusCode < 500 ? "ok" : "error";
-    } catch {
+    } catch (e) {
+      warnThrottled("[llm] server reachability probe failed", e);
       return result;
     } finally {
       await c?.aclose();
@@ -336,7 +339,8 @@ export async function getLlmHealth(engine: EngineRef | null = null): Promise<Dic
     if (!profil.capacites.slots) return 0;
     try {
       return intPy((await useEngine(eng.isBuiltin ? null : eng, () => getModelTotalSlots())) || 0);
-    } catch {
+    } catch (e) {
+      warnThrottled("[llm] total slots probe failed", e);
       return 0;
     }
   };

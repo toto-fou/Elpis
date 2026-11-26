@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sonde-moteur.ts — sonde du moteur déclaré (démarrage, bouton « Tester ») : adresses du profil, version, modèle servi, contexte, métriques, options manquantes et drapeau exact à ajouter. */
-import { stripPy, strPy, veritePy, estDict, getPy } from "@elpis/common";
+import { stripPy, strPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { sonderTokenisation } from "../context/tokens";
@@ -178,7 +178,8 @@ export async function capaciteKvConnue(engine: EngineRef): Promise<number> {
   if (engine.profil.type !== "sglang") return 0;
   try {
     return (await infosServeur(engine)).capaciteKv ?? 0;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] KV capacity probe failed", e);
     return 0;
   }
 }
@@ -233,7 +234,8 @@ export function observerUsage(usage: unknown): void {
   let engine: EngineRef;
   try {
     engine = currentEngine();
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] current engine unreadable, observation dropped", e);
     return;
   }
   if (engine.profil.type === "vllm") noterObservation(engine, "jetons_en_cache_absents");
@@ -276,7 +278,8 @@ async function testerJetonsEnCache(engine: EngineRef, modele: string): Promise<b
     if (r.statusCode !== 200) return null;
     const usage = getPy(r.json(), "usage");
     return estDict(usage) && estDict(getPy(usage, "prompt_tokens_details"));
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] cached-tokens probe failed", e);
     return null;
   }
 }

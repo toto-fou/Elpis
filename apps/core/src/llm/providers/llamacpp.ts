@@ -12,6 +12,7 @@ import {
   getPy,
   isdigitPy,
   iterExige,
+  warnThrottled,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -356,8 +357,8 @@ function premierChoix(choix: unknown): unknown {
 async function auMieux(fn: () => unknown): Promise<void> {
   try {
     await fn();
-  } catch {
-    return;
+  } catch (e) {
+    warnThrottled("[llm] stream display callback failed", e);
   }
 }
 
@@ -524,7 +525,8 @@ export function finDeFlux(r: SseStreamResult): void {
 function moteurSansTimings(): boolean {
   try {
     return currentEngine().profil.capacites.timingsMesures;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine timings capability unreadable", e);
     return false;
   }
 }

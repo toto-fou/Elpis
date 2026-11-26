@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cache-modeles.ts — état des modèles du serveur intégré (sondé toutes les 10 s, diffusé s'il change) et crochets du bus d'événements. */
-import { comparePointsDeCode, pyJsonDumps, estDict, getPy } from "@elpis/common";
+import { comparePointsDeCode, pyJsonDumps, estDict, getPy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -120,7 +120,8 @@ export function rafraichirModeles(): void {
 export function peutVoirModeles(uid: number): boolean {
   try {
     return Boolean(accesMoteurs().peutUtiliserMoteur(uid, BUILTIN_KEY));
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] model_status audience check failed, broadcasting", e);
     return true;
   }
 }

@@ -1,0 +1,1 @@
+- LLM layer: failures in provider, engine and health probes that used to be swallowed (fallbacks, display callbacks, cache callbacks, circuit breaker) are now logged with a throttled warning; unexpected errors in body and header parsing are no longer hidden.

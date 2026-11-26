@@ -445,8 +445,9 @@ async function chargerContexte(base: Executeur, uid: number): Promise<Contexte |
 function uidOuNul(userId: unknown): number | null {
   try {
     return intPy(userId);
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof ErreurPython) return null;
+    throw e;
   }
 }
 

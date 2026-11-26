@@ -5,7 +5,14 @@ import * as tls from "node:tls";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { CancelledError, estErreurAnnulation, pyJsonDumps, quotePy, rstripPy } from "@elpis/common";
+import {
+  CancelledError,
+  estErreurAnnulation,
+  pyJsonDumps,
+  quotePy,
+  rstripPy,
+  bestEffort,
+} from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import { autoritesTls } from "@elpis/http";
 
@@ -742,7 +749,7 @@ function evictDedicatedClients(): void {
     const [cle, ancien] = clientsParBase.entries().next().value as [string, ClientHttp];
     clientsParBase.delete(cle);
     if (ancien.isClosed) continue;
-    const f = ancien.aclose().catch(() => undefined);
+    const f = bestEffort("[llm] evicted client close failed", () => ancien.aclose());
     fermeturesEnVol.add(f);
     void f.finally(() => fermeturesEnVol.delete(f));
   }

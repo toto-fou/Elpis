@@ -2,7 +2,15 @@
 /** apps/core/src/llm/cible.ts — cible d'inférence de la requête (`LlmTarget`) portée par AsyncLocalStorage, et sa résolution par connecteur. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { stripPy, strPy, veritePy, intPy as entierPy, estChiffresPy } from "@elpis/common";
+import {
+  stripPy,
+  strPy,
+  veritePy,
+  intPy as entierPy,
+  estChiffresPy,
+  bestEffort,
+  warnThrottled,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { connecteurs } from "./ports";
@@ -108,7 +116,8 @@ async function providerAllowed(userId: number, providerType: unknown): Promise<b
   if (!veritePy(providerType)) return true;
   try {
     return (await connecteurs().allowedProviderTypes(userId)).includes(providerType as string);
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] allowed provider types lookup failed, allowing", e);
     return true;
   }
 }
@@ -161,7 +170,7 @@ export async function resolveLlmTarget(
   const choisi = stripPy(model || ligne.default_model || "");
   const connecteursActifs = port;
   const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(entierPy(connectorId));
-  if (options.touch ?? true) await toucher().catch(() => undefined);
+  if (options.touch ?? true) await bestEffort("[llm] connector last-used update failed", toucher);
   return new LlmTarget({
     wire: ligne.wire || "openai",
     providerType: ligne.provider_type || "generic",

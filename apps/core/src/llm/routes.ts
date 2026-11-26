@@ -17,6 +17,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readConfigJson } from "@elpis/config";
@@ -913,7 +914,7 @@ async function progressionChargement(
       .then((v) => {
         charge = v;
       })
-      .catch(() => undefined)
+      .catch((e: unknown) => warnThrottled("[llm] model load watch failed", e))
       .finally(() => {
         termine = true;
         file.deposer(null);

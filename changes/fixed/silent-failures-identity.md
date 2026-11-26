@@ -1,0 +1,1 @@
+- SSO: swallowed failures are narrowed and traced (client closes, stored JSON, token sealing, authorization URL, external session write, certificate identity check); logs carry a label and the error name only, never tokens or claims.

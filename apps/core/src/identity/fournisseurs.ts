@@ -2,7 +2,7 @@
 /** apps/core/src/identity/fournisseurs.ts — fournisseurs d'identité : liste et actifs (invariants de lecture), secret au coffre, champs figés, empreinte du dernier test réussi. */
 import { createHash, createHmac } from "node:crypto";
 
-import { estDict } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { cleCoffre } from "@elpis/security";
@@ -97,7 +97,9 @@ function lireTest(brut: unknown): { h: string; s: string | null } | null {
     const o = JSON.parse(brut) as { h?: unknown; s?: unknown };
     if (typeof o.h !== "string" || (o.s !== null && typeof o.s !== "string")) return null;
     return { h: o.h, s: o.s };
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    warnThrottled("[sso] stored provider test result unreadable, test not current", e, log);
     return null;
   }
 }

@@ -130,7 +130,8 @@ async function etapeCles(
     let jeu: unknown;
     try {
       jeu = JSON.parse(await rep.text());
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       return echec("Le jeu de clés n'est pas un document JSON.");
     }
     return jugerCles(f, m, jeu, cible);

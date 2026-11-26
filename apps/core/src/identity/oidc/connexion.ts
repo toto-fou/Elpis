@@ -7,6 +7,7 @@ import type { Base } from "@elpis/db";
 
 import { ConnexionRefusee, etablirConnexion } from "../../accounts/ouverture";
 import type { EffetsConnexion } from "../../accounts/ouverture";
+import { journal } from "../../journal";
 import { adminSansPreuve } from "../correspondance";
 import { appliquerDroits } from "../droits";
 import { resoudreIdentite } from "../provisionnement";
@@ -15,6 +16,8 @@ import type { Fournisseur } from "../reglages";
 import type { RetourVerifie } from "./echange";
 import { noterSessionExterne } from "./flux";
 import { RefusOidc } from "./refus";
+
+const log = journal("sso");
 
 export interface DependancesConnexionOidc {
   readonly base: Base;
@@ -95,7 +98,8 @@ export async function ouvrirSessionOidc(
             expire,
             avertir: (m) => dep.provisionnement.journal.warn(m),
           });
-        } catch {
+        } catch (err) {
+          log.warn(`[sso] external session not written (${err instanceof Error ? err.name : "non-error"})`);
           throw new RefusOidc("unavailable", "ext_session_write", e.uid);
         }
       },

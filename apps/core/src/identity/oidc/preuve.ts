@@ -5,9 +5,12 @@ import { randomBytes } from "node:crypto";
 import type { Base } from "@elpis/db";
 import { chiffrerSecret, dechiffrerSecret } from "@elpis/security";
 
+import { journal } from "../../journal";
 import type { Appartenance, ProfilIdentite } from "../provisionnement";
 import { DUREE_FLUX_S, empreinte, empreinteAdresses } from "./flux";
 import type { CibleFlux } from "./flux";
+
+const log = journal("sso");
 
 export interface FluxPreuve {
   readonly stateHash: string;
@@ -56,7 +59,8 @@ function profilDe(
   let v: unknown;
   try {
     v = JSON.parse(json);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return null;
   }
   if (typeof v !== "object" || v === null) return null;
@@ -69,7 +73,10 @@ function profilDe(
   if (texte(idTokenEnc)) {
     try {
       idToken = dechiffrerSecret(idTokenEnc, contexteJeton(stateHash));
-    } catch {
+    } catch (e) {
+      log.warn(
+        `[sso] stored identity token unreadable, dropped (${e instanceof Error ? e.name : "non-error"})`,
+      );
       idToken = null;
     }
   }
@@ -104,7 +111,10 @@ export async function ouvrirFluxPreuve(
   if (e.idToken !== null) {
     try {
       idTokenEnc = chiffrerSecret(e.idToken, contexteJeton(stateHash));
-    } catch {
+    } catch (err) {
+      log.warn(
+        `[sso] identity token not sealed, not stored (${err instanceof Error ? err.name : "non-error"})`,
+      );
       idTokenEnc = null;
     }
   }

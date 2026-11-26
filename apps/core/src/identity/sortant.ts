@@ -4,7 +4,7 @@ import { lookup } from "node:dns/promises";
 import { checkServerIdentity, connect as tlsConnect } from "node:tls";
 import type { PeerCertificate, TLSSocket } from "node:tls";
 
-import { adresseIpOuNul } from "@elpis/common";
+import { adresseIpOuNul, bestEffort, warnThrottled } from "@elpis/common";
 import {
   agentEpingle,
   autoritesTls,
@@ -274,7 +274,8 @@ export function verifierNomServeur(hote: string, cert: PeerCertificate): Error |
       subject: undefined,
       subjectaltname: entrees.filter(entreeAdmise).join(", "),
     } as unknown as PeerCertificate);
-  } catch {
+  } catch (e) {
+    warnThrottled("[sso] certificate identity check failed, refusing", e);
     return illisible;
   }
 }
@@ -314,7 +315,7 @@ function urlDe(entree: Parameters<typeof globalThis.fetch>[0]): string {
 async function lireBorne(rep: Response, max: number): Promise<Uint8Array<ArrayBuffer>> {
   const annonce = Number(rep.headers.get("content-length"));
   if (Number.isFinite(annonce) && annonce > max) {
-    await rep.body?.cancel().catch(() => undefined);
+    await bestEffort("[sso] response body cancel", async () => rep.body?.cancel());
     throw new ErreurSortant("taille");
   }
   const morceaux: Uint8Array[] = [];
@@ -325,7 +326,7 @@ async function lireBorne(rep: Response, max: number): Promise<Uint8Array<ArrayBu
     if (done) break;
     total += value.byteLength;
     if (total > max) {
-      await lecteur.cancel().catch(() => undefined);
+      await bestEffort("[sso] response reader cancel", () => lecteur.cancel());
       throw new ErreurSortant("taille");
     }
     morceaux.push(value);
@@ -368,7 +369,7 @@ export function clientHttps(o: OptionsSortant = {}): ClientHttps {
       ]);
       const rep = await pareFeu(entree, { ...init, redirect: "manual", signal });
       if ((rep.status >= 300 && rep.status < 400) || rep.type === "opaqueredirect") {
-        await rep.body?.cancel().catch(() => undefined);
+        await bestEffort("[sso] response body cancel", async () => rep.body?.cancel());
         throw new ErreurSortant("redirection");
       }
       const octets = await lireBorne(rep, max);

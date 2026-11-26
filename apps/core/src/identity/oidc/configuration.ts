@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/identity/oidc/configuration.ts — configuration de la bibliothèque OIDC pour un fournisseur : découverte faite ici (mise en cache une heure), authentification du client choisie, signature du jeton d'identité exigée, client sortant borné, clés relues au plus une fois par minute. */
+import { bestEffort } from "@elpis/common";
 import {
   ClientSecretBasic,
   ClientSecretPost,
@@ -122,7 +123,7 @@ export class FabriqueConfigurations {
       this.cles.set(f.id, { empreinte, cache: { jwks: { keys }, uat: t } });
       return keys;
     } finally {
-      await client.fermer().catch(() => undefined);
+      await bestEffort("[sso] provider client close", () => client.fermer());
     }
   }
 
@@ -139,7 +140,8 @@ export class FabriqueConfigurations {
     if (rep.status !== 200) throw new RefusOidc("unavailable", `${prefixe}:status_${rep.status}`);
     try {
       return JSON.parse(texte);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       throw new RefusOidc("unavailable", `${prefixe}:json`);
     }
   }
@@ -161,7 +163,7 @@ export class FabriqueConfigurations {
     try {
       await this.decouvrir(f, publicUrl, client);
     } finally {
-      await client.fermer().catch(() => undefined);
+      await bestEffort("[sso] provider client close", () => client.fermer());
     }
   }
 
@@ -239,11 +241,11 @@ export class FabriqueConfigurations {
           const lues = getJwksCache(config);
           if (lues !== undefined)
             this.cles.set(f.id, { empreinte: empreinteFournisseur(f, publicUrl), cache: lues });
-          await client.fermer().catch(() => undefined);
+          await bestEffort("[sso] provider client close", () => client.fermer());
         },
       };
     } catch (e) {
-      await client.fermer().catch(() => undefined);
+      await bestEffort("[sso] provider client close", () => client.fermer());
       throw e;
     }
   }

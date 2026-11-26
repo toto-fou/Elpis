@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { cleAdresse, cleAdresseExacte, compteSuspendu, dureeMaxSession, ipDuClient } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { estDict, HttpError } from "@elpis/common";
+import { bestEffort, estDict, HttpError, warnThrottled } from "@elpis/common";
 import type { ResultatEssaiBlanc } from "@elpis/contracts";
 import { auditEvent } from "@elpis/security";
 import { corpsJson, corpsLu, entete, parametreChemin } from "@elpis/http";
@@ -33,12 +33,7 @@ import {
 } from "./oidc/deconnexion";
 import { oauthNextAdmis, preparerDepart } from "./oidc/depart";
 import type { FabriqueConfigurations } from "./oidc/configuration";
-import {
-  RAISON_REGLAGES_CHANGES,
-  resultatEssaiBlanc,
-  resultatEssaiEchoue,
-  ranger,
-} from "./oidc/essai-blanc";
+import { RAISON_REGLAGES_CHANGES, resultatEssaiBlanc, resultatEssaiEchoue, ranger } from "./oidc/essai-blanc";
 import {
   consommerFlux,
   empreinte,
@@ -172,11 +167,8 @@ export function creerFamilleIdentite(dep: DependancesIdentite): Famille {
 
   /** Nom du compte pour l'audit, `null` s'il ne se lit pas. */
   async function nomDe(uid: number): Promise<string | null> {
-    try {
-      return String((await ligneUtilisateur(base, uid))?.username ?? "") || null;
-    } catch {
-      return null;
-    }
+    const ligne = await bestEffort("[sso] audit username lookup", () => ligneUtilisateur(base, uid));
+    return String(ligne?.username ?? "") || null;
   }
 
   const refusDuRetour = new RefusAgreges((raison, n) =>
@@ -226,7 +218,8 @@ export function creerFamilleIdentite(dep: DependancesIdentite): Famille {
     try {
       const l = await ligneUtilisateur(base, attendu);
       return l !== undefined && l !== null && Number(l.is_admin) === 1 && !compteSuspendu(l);
-    } catch {
+    } catch (e) {
+      warnThrottled("[sso] trial administrator check failed, refusing", e);
       return false;
     }
   }

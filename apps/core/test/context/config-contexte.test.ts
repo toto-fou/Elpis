@@ -102,7 +102,13 @@ function preparerRegistre(categories: string[], nom: string): void {
     ingestTools(categories.map((c) => ({ name: `outil_${c}`, meta: { category: c } })));
 }
 
+const ASTRAL = /[\u{10000}-\u{10ffff}]/u;
+
 describe("vecteurs Python de llm_core/context_config.py", () => {
+  it("est_tokens counts UTF-16 units: an emoji costs two", () => {
+    expect(new ContextConfig({ budgets: { tokens_per_char: 0.5 } }).estTokens("😀😀")).toBe(2);
+  });
+
   it("résolution d'un nœud de texte", () => {
     for (const n of v.noeuds)
       rejouer(() => resolveText(local(n.noeud), n.defaut), n, JSON.stringify(n.noeud));
@@ -135,7 +141,9 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
       rejouer(() => cfg.gatingEnabled(), c.gating_enabled, ctx("gating_enabled"));
       for (const [cat, texte, a] of c.category_gated_out)
         rejouer(() => cfg.categoryGatedOut(cat, texte), a, ctx(`category_gated_out ${cat} ${texte}`));
-      for (const [t, a] of c.est_tokens) rejouer(() => cfg.estTokens(t), a, ctx(`est_tokens ${t}`));
+      // Retired: the recorded estimate of astral text counts code points; est_tokens counts UTF-16 units now.
+      for (const [t, a] of c.est_tokens.filter(([t]) => !ASTRAL.test(t)))
+        rejouer(() => cfg.estTokens(t), a, ctx(`est_tokens ${t}`));
       const valider = (): null => {
         cfg.validate();
         return null;

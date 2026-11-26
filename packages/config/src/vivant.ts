@@ -221,7 +221,7 @@ export function sandboxImportMaxPct(): number {
   return Math.max(1, Math.min(100, pct));
 }
 
-/** `APP_DB_PASSWORD`, sinon `.db_password` du dossier de la base (relu à chaque connexion), sinon `""`. */
+/** `APP_DB_PASSWORD`, sinon `.db_password` du dossier de la base (relu à chaque connexion), sinon `""`. `trim()` natif suffit : le fichier est `ELPIS_` + hex écrit par deploy/configure.py. */
 export function dbPassword(): string {
   const explicite = process.env["APP_DB_PASSWORD"];
   if (explicite) return explicite;

@@ -161,11 +161,6 @@ function borner(bas: number, haut: number, x: number): number {
   return maxPy(bas, minPy(haut, x));
 }
 
-/** Nombre de points de code, le `len()` de Python. */
-function longueurPy(s: string): number {
-  return [...s].length;
-}
-
 /** `_coerce_desktop_targets` : un dict seul devient une liste, une entrée sans nom ou sans URL est ignorée. */
 export function coerceDesktopTargets(brut: unknown): CibleDesktop[] {
   const liste = estDict(brut) ? [brut] : brut;
@@ -284,7 +279,7 @@ export function normaliserUrlCompression(url: string): string {
   return `${trimEndChars(url, "/")}/v1/chat/completions`;
 }
 
-/** `_read_local_mcp_token_file` : première ligne du fichier de jeton, `""` s'il manque ou se lit mal. */
+/** `_read_local_mcp_token_file` : première ligne du fichier de jeton, `""` s'il manque ou se lit mal ; `trim()` natif suffit, le jeton est `ELPIS_` + hex écrit par deploy/configure.py. */
 export function lireJetonLocal(fichier: string): string {
   return withFallback(
     "[config] read local token file",
@@ -320,15 +315,15 @@ function chargerPrompt(chemin: string): string {
 
 function avertirSecretFaible(secret: string, source: string): void {
   const s = secret.trim();
-  if (!WEAK_SESSION_SECRETS.has(s.toLowerCase()) && longueurPy(s) >= 32) return;
+  if (!WEAK_SESSION_SECRETS.has(s.toLowerCase()) && s.length >= 32) return;
   process.stderr.write(
-    `\n[CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (source=${source}, len=${longueurPy(s)}) — cookies de ` +
+    `\n[CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (source=${source}, len=${s.length}) — cookies de ` +
       "session FORGEABLES. Définissez un APP_SESSION_SECRET fort en environnement et faites-le tourner (retirez " +
       "toute valeur committée de config.json / config.json.bak).\n\n",
   );
 }
 
-/** Secret lu (blancs retirés), `null` si le fichier manque ; un fichier qui n'est pas de l'UTF-8 lève comme Python. */
+/** Secret lu (blancs retirés par `trim()` natif : `ELPIS_` + hex écrit par configure.py et `creerSecretExclusif`), `null` si le fichier manque ; un fichier qui n'est pas de l'UTF-8 lève comme Python. */
 function lireSecret(fichier: string): string | null {
   try {
     return lireTextePy(fichier).trim();
@@ -373,7 +368,7 @@ function creerSecretExclusif(fichier: string): string {
       if (!estErreurSysteme(e)) throw e;
     }
     const autre = lireSecret(fichier);
-    if (autre !== null && longueurPy(autre) >= 40) return autre;
+    if (autre !== null && autre.length >= 40) return autre;
     if (autre === null && existsSync(fichier)) throw new Error(`${fichier} illisible pour ce compte`);
     renameSync(temporaire, fichier);
     return secret;
@@ -390,7 +385,7 @@ function secretEphemere(): string {
 function chargerOuCreerSecret(dossier: string): string | null {
   const fichier = pyJoin(dossier, ".session_secret");
   const existant = lireSecret(fichier);
-  if (existant !== null && longueurPy(existant) >= 40) {
+  if (existant !== null && existant.length >= 40) {
     durcirModeSecret(fichier);
     return existant;
   }
@@ -407,7 +402,7 @@ function chargerOuCreerSecret(dossier: string): string | null {
   try {
     return avecVerrouSync(`${fichier}.lock`, {}, () => {
       const relu = lireSecret(fichier);
-      return relu !== null && longueurPy(relu) >= 40 ? relu : creerSecretExclusif(fichier);
+      return relu !== null && relu.length >= 40 ? relu : creerSecretExclusif(fichier);
     });
   } catch (e) {
     process.stderr.write(
@@ -433,7 +428,7 @@ function lireSecretExplicite(fichier: string): string {
     return refuser(`illisible (${String(e)})`);
   }
   if (secret === null) return refuser("introuvable ou illisible");
-  if (longueurPy(secret) < 40) return refuser("trop court (moins de 40 caractères)");
+  if (secret.length < 40) return refuser("trop court (moins de 40 caractères)");
   return secret;
 }
 

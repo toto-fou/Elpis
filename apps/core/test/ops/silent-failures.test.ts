@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brancherJournal } from "@elpis/common";
+import type { Journal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CycleDeVie } from "../../src/cycle";
@@ -69,7 +70,7 @@ describe("generations count", () => {
 
   it("a rejecting generations source is logged by the reload planner, not left unhandled", async () => {
     const warn = vi.fn();
-    const journal = { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() };
+    const journal = { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() } as unknown as Journal;
     planifierRechargement(new CycleDeVie(journalMuet), journal, 60_000, () =>
       Promise.reject(new Error("source down")),
     );

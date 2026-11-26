@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { Journal } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -56,7 +57,7 @@ describe("backup of an unreadable folder", () => {
         const { chemin, nom } = await makeBackupZip(base, "db", {
           dossier: R,
           maintenant: () => 1_800_000_000,
-          journal: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
+          journal: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() } as unknown as Journal,
         });
         const zf = await LecteurZip.ouvrir(chemin);
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("entrée(s) ignorée(s)"));

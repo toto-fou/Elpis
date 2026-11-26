@@ -95,9 +95,9 @@ beforeAll(async () => {
   qdrant.url = await ecouter(
     createServer((req, res) => {
       if (!qdrant.ok) return void res.writeHead(500).end();
-      if (!qdrant.liste && req.url !== "/" && req.url !== "/healthz") return void res.writeHead(500).end();
       res.writeHead(200, { "content-type": "application/json" });
-      if (req.url === "/") res.end(JSON.stringify({ title: "qdrant", version: "1.16.3" }));
+      if (!qdrant.liste && req.url !== "/" && req.url !== "/healthz") res.end("not json");
+      else if (req.url === "/") res.end(JSON.stringify({ title: "qdrant", version: "1.16.3" }));
       else if (req.url === "/healthz") res.end("ok");
       else res.end(JSON.stringify({ result: { collections: qdrant.noms.map((name) => ({ name })) } }));
     }),

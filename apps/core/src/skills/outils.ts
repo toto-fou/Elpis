@@ -2,7 +2,7 @@
 /** apps/core/src/skills/outils.ts — corps des outils skill_save, skill_add_file, skill_get et skill_read_file (llm_core/tools/skill_tools.py, register_library) sur la bibliothèque de skills. */
 import { open, stat } from "node:fs/promises";
 
-import { getCloseMatches, messageErreurOs, prefixePy } from "@elpis/common";
+import { getCloseMatches, messageErreurOs, safeSlice } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy, safeSandboxName } from "@elpis/config";
 import { asList, asStr } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
@@ -13,7 +13,7 @@ import {
   ensureUserSkillsStore,
   MAX_BODY_LEN,
   MAX_DESC_LEN,
-  MAX_NAME_LEN,
+  cutName,
   saveUserSkill,
   SkillSaveError,
   syncUserSkillsMirror,
@@ -80,13 +80,13 @@ export async function magasinPerso(username: string): Promise<string> {
 }
 
 export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dict> {
-  const nom = prefixePy(asStr(args.name), MAX_NAME_LEN);
-  const description = prefixePy(asStr(args.description), MAX_DESC_LEN);
-  const corps = prefixePy(asStr(args.body), MAX_BODY_LEN);
+  const nom = cutName(asStr(args.name));
+  const description = safeSlice(asStr(args.description), 0, MAX_DESC_LEN);
+  const corps = safeSlice(asStr(args.body), 0, MAX_BODY_LEN);
   const tags = asList(args.tags)
     .map((t) => asStr(t))
     .filter((t) => t);
-  const domaine = prefixePy(asStr(args.domain), MAX_NAME_LEN) || null;
+  const domaine = cutName(asStr(args.domain)) || null;
   let magasin: string;
   let chemin: string;
   try {

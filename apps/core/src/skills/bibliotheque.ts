@@ -17,7 +17,8 @@ import {
   sansAccentsPy,
   strPy,
   BLANC_PY,
-  prefixePy,
+  trimChars,
+  trimStartChars,
   bestEffort,
   isErrno,
   warnThrottled,
@@ -101,15 +102,6 @@ function messageOs(e: unknown, chemin: string, chemin2?: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
   const [numero, raison] = ERRNO[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
   return `[Errno ${numero}] ${raison}: ${reprPy(chemin)}${chemin2 === undefined ? "" : ` -> ${reprPy(chemin2)}`}`;
-}
-
-/** `s.strip(jeu)` (ou `lstrip`) sur un jeu de caractères. */
-function stripJeu(s: string, jeu: string, debutSeul = false): string {
-  let debut = 0;
-  let fin = s.length;
-  while (debut < fin && jeu.includes(s.charAt(debut))) debut++;
-  while (!debutSeul && fin > debut && jeu.includes(s.charAt(fin - 1))) fin--;
-  return s.slice(debut, fin);
 }
 
 /** `a or b` sur une valeur de frontmatter. */
@@ -268,6 +260,8 @@ export class SkillExistsError extends SkillSaveError {
 }
 
 export const MAX_NAME_LEN = 80;
+/** The name is cut in code points, not UTF-16 units: the slug is a stored folder name and existing skills keep the folder they got. */
+export const cutName = (name: string): string => [...name].slice(0, MAX_NAME_LEN).join("");
 export const MAX_DESC_LEN = 300;
 export const MAX_BODY_LEN = 20000;
 export const MAX_TAGS = 20;
@@ -301,7 +295,7 @@ export function preparerChamps(
   body: string | null | undefined,
   tags: unknown,
 ): [string, string, string, string[]] {
-  const slug = slugifyName(prefixePy(name || "", MAX_NAME_LEN));
+  const slug = slugifyName(cutName(name || ""));
   if (!slug)
     throw new SkillSaveError(
       "name invalide (vide après normalisation)",
@@ -315,8 +309,8 @@ export function preparerChamps(
     );
   return [
     slug,
-    prefixePy((description || "").trim(), MAX_DESC_LEN),
-    prefixePy(corps, MAX_BODY_LEN),
+    safeSlice((description || "").trim(), 0, MAX_DESC_LEN),
+    safeSlice(corps, 0, MAX_BODY_LEN),
     assainirTags(tags),
   ];
 }
@@ -439,7 +433,7 @@ async function trouverEntree(
   ident: string | null | undefined,
   exclusions: readonly string[] = [],
 ): Promise<SkillSpec | null> {
-  const id = stripJeu((ident || "").trim(), "/");
+  const id = trimChars((ident || "").trim(), "/");
   if (!id || !racine || !(await estDossier(racine))) return null;
   const specs = await scanTree(racine, source, exclusions);
   const exact = specs.find((sp) => sp.id === id);
@@ -538,7 +532,7 @@ async function supprimerEntreesSlug(
   exclureApprises = false,
 ): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
-  const id = stripJeu((ident || "").trim(), "/");
+  const id = trimChars((ident || "").trim(), "/");
   if (!id) return false;
   if (id.includes("/")) {
     const spec = await trouverEntree(racine, source, id, exclureApprises ? ["learned"] : []);
@@ -935,7 +929,7 @@ export async function addUserSkillFile(
   relpath: string,
   content: string,
 ): Promise<string> {
-  const rel = stripJeu((relpath || "").replaceAll("\\", "/").trim(), "/", true);
+  const rel = trimStartChars((relpath || "").replaceAll("\\", "/").trim(), "/");
   const parts = rel.split("/").filter((p) => p);
   if (parts.length === 0 || rel.length > 300 || parts.some((p) => p.startsWith(".")))
     throw new SkillSaveError(
@@ -988,7 +982,7 @@ const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 export function slugFromSkillMd(octets: Uint8Array): string {
   try {
     const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(octets));
-    return slugifyName(prefixePy(strFrontmatter(ou(fm.get("name"), "")), MAX_NAME_LEN));
+    return slugifyName(cutName(strFrontmatter(ou(fm.get("name"), ""))));
   } catch (e) {
     if (e instanceof ErreurPython) return "";
     throw e;

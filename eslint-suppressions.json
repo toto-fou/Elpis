@@ -1266,21 +1266,6 @@
       "count": 2
     }
   },
-  "frontend/src/features/auth/auth.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "frontend/src/features/auth/sse-systeme.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "frontend/src/features/auth/sso.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "frontend/src/features/chat/composer/composeur.ts": {
     "elpis/no-silent-failure": {
       "count": 3

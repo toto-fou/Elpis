@@ -1616,11 +1616,6 @@
       "count": 2
     }
   },
-  "frontend/src/features/images/images.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
   "frontend/src/features/mascot/accueil.ts": {
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 2
@@ -1639,26 +1634,6 @@
   "frontend/src/features/rag/visionneuse.ts": {
     "elpis/no-silent-failure": {
       "count": 1
-    }
-  },
-  "frontend/src/features/routines/journal.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/routines/routines.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/secrets/chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/skills/skills.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
     }
   },
   "frontend/src/features/studio/api.ts": {

@@ -71,11 +71,13 @@ export function creerApiImages(http: ClientHttp): ApiImages {
       return r.type === "requete" && r.statut === 404 ? "absente" : "echec";
     },
     async enregistrerPreferences(prefs) {
-      await http.requete("/api/settings", {
+      const r = await http.requete("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image_prefs: prefs }),
       });
+      if (r.type !== "ok" && r.type !== "perime" && r.type !== "annulation" && r.type !== "expiration")
+        throw new Error(`[images] preferences not saved (${r.type})`);
     },
   };
 }

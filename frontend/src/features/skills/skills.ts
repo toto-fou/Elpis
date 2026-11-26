@@ -20,6 +20,7 @@ import {
   slugClient,
 } from "./arbre";
 import type { InventaireSkills, NoeudSkill, Portee } from "./arbre";
+import { journal } from "../../platform/journal";
 
 export interface FormulaireSkill {
   scope: Portee;
@@ -104,8 +105,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
   function notifierChangement(): void {
     try {
       window.dispatchEvent(new CustomEvent("skills:changed"));
-    } catch {
-      /* aucun écouteur à prévenir */
+    } catch (err) {
+      journal.debug("[skills] change event not dispatched", err);
     }
   }
 
@@ -147,8 +148,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
     nextTick(() => {
       try {
         importMenuBtn.value?.focus();
-      } catch {
-        /* déclencheur retiré du DOM */
+      } catch (err) {
+        journal.debug("[skills] import menu focus not restored", err);
       }
     });
   }
@@ -169,7 +170,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
         const t = skillsTreeByScope.value;
         collapsedSkills.value = clesDepliables([...t.user, ...t.learned, ...t.global]);
       }
-    } catch {
+    } catch (err) {
+      journal.avertir("[skills] inventory load failed", err);
       skillsError.value = "Impossible de charger les skills.";
       showToast("Erreur chargement des skills", "error");
     } finally {
@@ -399,8 +401,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
   function viderChamp(cible: EventTarget | null): void {
     try {
       if (cible) (cible as HTMLInputElement).value = "";
-    } catch {
-      /* champ de fichier en lecture seule */
+    } catch (err) {
+      journal.debug("[skills] file input not reset", err);
     }
   }
 
@@ -516,7 +518,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
     let raw: string;
     try {
       raw = await file.text();
-    } catch {
+    } catch (err) {
+      journal.avertir("[skills] file read failed", err);
       showToast("Lecture du fichier impossible", "error");
       return;
     }
@@ -528,8 +531,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
       const types = event.dataTransfer?.types;
       if (!types) return false;
       for (let i = 0; i < types.length; i++) if (types[i] === "Files") return true;
-    } catch {
-      /* transfert illisible */
+    } catch (err) {
+      journal.debug("[skills] drag transfer unreadable", err);
     }
     return false;
   }
@@ -602,7 +605,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
       const collectes: EntreeImport[] = [];
       try {
         await collecterDossier(entry as FileSystemDirectoryEntry, entry.name, collectes);
-      } catch {
+      } catch (err) {
+        journal.avertir("[skills] dropped folder read failed", err);
         showToast("Lecture du dossier déposé impossible", "error");
         return;
       }
@@ -637,7 +641,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
       let raw: string;
       try {
         raw = await f.text();
-      } catch {
+      } catch (err) {
+        journal.avertir("[skills] file read failed", err);
         showToast("Lecture du fichier impossible", "error");
         return;
       }
@@ -662,7 +667,8 @@ export function creerSkills(api: ApiSkills, refs: RefsSkills, ctx: CtxSkills) {
       document.body.appendChild(a);
       a.click();
       a.remove();
-    } catch {
+    } catch (err) {
+      journal.avertir("[skills] download failed", err);
       showToast("Téléchargement impossible", "error");
     }
   }

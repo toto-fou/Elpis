@@ -3,16 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  stripPy,
-  BLANC_PY,
-  longueurPy,
-  lowerPy,
-  prefixePy,
-  splitPy,
-  isErrno,
-  warnThrottled,
-} from "@elpis/common";
+import { BLANC_PY, splitPy, isErrno, warnThrottled, safeSlice, trimChars } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -50,7 +41,7 @@ function fragment(nom: string): string {
   if (connu !== undefined && connu[0] === mtime) return connu[1];
   let texte: string;
   try {
-    texte = stripPy(readFileSync(chemin, "utf-8").replace(/\r\n?/g, "\n"));
+    texte = readFileSync(chemin, "utf-8").replace(/\r\n?/g, "\n").trim();
   } catch (e) {
     warnThrottled("[images] prompt fragment read", e);
     texte = "";
@@ -64,27 +55,17 @@ export function systemPrompt(): string {
   return fragment(PROMPT_NAME) || FALLBACK;
 }
 
-/** `s.strip(caracteres)`. */
-function stripCaracteres(s: string, c: string): string {
-  let [debut, fin] = [0, s.length];
-  while (debut < fin && s.charAt(debut) === c) debut++;
-  while (fin > debut && s.charAt(fin - 1) === c) fin--;
-  return s.slice(debut, fin);
-}
-
 /** Sortie du modèle → prompt utilisable, ou `null` si douteuse. */
 export function clean(output: string, original: string): string | null {
-  let t = stripPy((output || "").replace(THINK, ""));
-  if (lowerPy(t).includes("<think")) return null;
-  t = stripPy(t.replace(PREAMBULE, ""));
-  t = stripPy(stripCaracteres(t, "`"));
-  const points = Array.from(t);
-  const premier = points[0] ?? "";
-  if (points.length >= 2 && premier === points[points.length - 1] && GUILLEMETS.has(premier))
-    t = stripPy(points.slice(1, -1).join(""));
+  let t = (output || "").replace(THINK, "").trim();
+  if (t.toLowerCase().includes("<think")) return null;
+  t = t.replace(PREAMBULE, "").trim();
+  t = trimChars(t, "`").trim();
+  const premier = t[0] ?? "";
+  if (t.length >= 2 && premier === t[t.length - 1] && GUILLEMETS.has(premier)) t = t.slice(1, -1).trim();
   t = splitPy(t).join(" ");
-  if (longueurPy(t) < Math.max(8, Math.trunc(Math.min(longueurPy(original), 20) / 2))) return null;
-  return prefixePy(t, MAX_CHARS);
+  if (t.length < Math.max(8, Math.trunc(Math.min(original.length, 20) / 2))) return null;
+  return safeSlice(t, 0, MAX_CHARS);
 }
 
 export type ResultatEnrichissement = { prompt: string | null; raison: string };
@@ -96,7 +77,7 @@ export async function enhancePrompt(
 ): Promise<ResultatEnrichissement> {
   const msgs: MessageLlm[] = [
     { role: "system", content: systemPrompt() },
-    { role: "user", content: prefixePy(prompt, 4000) },
+    { role: "user", content: safeSlice(prompt, 0, 4000) },
   ];
   const appel = options.llmCall ?? appelEnrichissement();
   if (options.signal?.aborted) throw options.signal.reason;

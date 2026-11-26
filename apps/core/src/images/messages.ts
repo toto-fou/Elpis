@@ -31,7 +31,7 @@ const ERROR_CODES: readonly string[] = [
 /** Légende persistée : le fil la montre sous l'image, le modèle la lit aux tours suivants à la place de l'image. */
 export function caption(prompt: string, n: number): string {
   let p = splitPy(prompt || "").join(" ");
-  if (Array.from(p).length > CAPTION_PROMPT_MAX) p = safeSlice(p, 0, CAPTION_PROMPT_MAX).trimEnd() + "…";
+  if (p.length > CAPTION_PROMPT_MAX) p = safeSlice(p, 0, CAPTION_PROMPT_MAX).trimEnd() + "…";
   const tete = n <= 1 ? "Image générée" : `${n} images générées`;
   return `[${tete} : « ${p} »]`;
 }

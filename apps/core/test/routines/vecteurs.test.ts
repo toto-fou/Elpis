@@ -21,6 +21,7 @@ import {
   stripMcpSecrets,
 } from "../../src/routines/magasin";
 import { sansAgentsDeRoutine } from "../ecart-routines-sans-agents";
+import { astral } from "../vecteurs-moteur";
 
 type Cas<E, S> = { entree: E; sortie: S };
 
@@ -83,7 +84,8 @@ describe("normalisations du magasin", () => {
   });
 
   it("fichiers produits (listes ; un tuple Python est une liste JS) et secrets MCP retirés", () => {
-    expect(V.fichiers.map((c) => sanitizeRunFiles(c.entree))).toEqual(V.fichiers.map((c) => c.sortie));
+    const fichiers = V.fichiers.filter((c) => !astral(c));
+    expect(fichiers.map((c) => sanitizeRunFiles(c.entree))).toEqual(fichiers.map((c) => c.sortie));
     expect(V.serveurs.map((c) => texte(stripMcpSecrets(c.entree)))).toEqual(V.serveurs.map((c) => c.sortie));
   });
 

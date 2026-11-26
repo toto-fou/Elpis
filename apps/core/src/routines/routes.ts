@@ -9,13 +9,11 @@ import {
   HttpError,
   intPy,
   lire,
-  lowerPy,
   ouPy,
-  prefixePy,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -93,12 +91,12 @@ async function champsModifies(
   const a = (k: string): boolean => Object.hasOwn(data, k);
   const f: Record<string, unknown> = {};
   if (a("name")) {
-    const nom = stripPy(reqStr(data, "name"));
+    const nom = reqStr(data, "name").trim();
     if (!nom) throw new HttpError(400, "Nom requis");
-    f["name"] = prefixePy(nom, 200);
+    f["name"] = safeSlice(nom, 0, 200);
   }
   if (a("cron_expr") || a("cron")) {
-    const brut = stripPy(reqStr(data, "cron_expr") || reqStr(data, "cron"));
+    const brut = (reqStr(data, "cron_expr") || reqStr(data, "cron")).trim();
     f["cron_expr"] = brut ? validateCron(brut) : "";
   }
   if (a("system_prompt")) f["system_prompt"] = reqStr(data, "system_prompt", PROMPT_MAX);
@@ -123,7 +121,7 @@ export function filtreWebhook(data: Dict): Dict {
   if (!Array.isArray(events)) throw new HttpError(400, "events doit être une liste");
   const norm: string[] = [];
   for (const brut of events) {
-    const e = lowerPy(stripPy(strPy(brut)));
+    const e = strPy(brut).trim().toLowerCase();
     if (!e) continue;
     if (!EVENEMENT_WEBHOOK.test(e))
       throw new HttpError(400, `event invalide : ${reprPy(e)} (minuscules, chiffres, . _ : - ; 64 car. max)`);
@@ -131,7 +129,7 @@ export function filtreWebhook(data: Dict): Dict {
   }
   if (norm.length > EVENEMENTS_WEBHOOK_MAX)
     throw new HttpError(400, `trop d'events (max ${EVENEMENTS_WEBHOOK_MAX})`);
-  const borne = (k: string): string => prefixePy(stripPy(strPy(ouPy(lire(data, k), ""))), 200);
+  const borne = (k: string): string => safeSlice(strPy(ouPy(lire(data, k), "")).trim(), 0, 200);
   return { events: norm, branch: borne("branch"), repo: borne("repo") };
 }
 

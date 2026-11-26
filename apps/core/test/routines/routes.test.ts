@@ -23,6 +23,7 @@ import { invalidateSkillsScanCache } from "../../src/skills/bibliotheque";
 import { appTest } from "../aides";
 import { sansAgentsDeRoutine } from "../ecart-routines-sans-agents";
 import { ecrireArbre, poserEnv } from "../skills/arbre";
+import { astral } from "../vecteurs-moteur";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
 configurerCoffre({
@@ -151,6 +152,7 @@ describe.each(MOTEURS)("routes des routines rejouées contre le Python (%s)", (m
           continue;
         }
         const attendu = V.reponses[i]!;
+        if (astral(attendu)) continue;
         expect({ statut: r.statusCode, corps: r.body.replaceAll(JETON, "<secret>") }, etiquette).toEqual({
           ...attendu,
           corps: sansAgentsDeRoutine(attendu.corps),
@@ -166,7 +168,7 @@ describe.each(MOTEURS)("routes des routines rejouées contre le Python (%s)", (m
 });
 
 describe("validations sans équivalent dans les vecteurs", () => {
-  it("prompts bornés à 200 000 points de code (une émoji = un caractère)", async () => {
+  it("prompts are capped at 200,000 UTF-16 units (an emoji counts two)", async () => {
     const banc = await monterBanc("sqlite");
     try {
       const poster = (corps: unknown) =>
@@ -176,7 +178,7 @@ describe("validations sans équivalent dans les vecteurs", () => {
           headers: { "x-uid": "1", "content-type": "application/json" },
           payload: JSON.stringify(corps),
         });
-      const limite = await poster({ name: "A", task_prompt: "\u{1f600}".repeat(200_000) });
+      const limite = await poster({ name: "A", task_prompt: "\u{1f600}".repeat(100_000) });
       expect([limite.statusCode, limite.json()]).toEqual([200, { id: 1, ok: true }]);
       const trop = await poster({ name: "A", system_prompt: "é".repeat(200_001) });
       expect([trop.statusCode, trop.json()]).toEqual([

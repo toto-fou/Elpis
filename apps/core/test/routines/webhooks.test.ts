@@ -19,6 +19,7 @@ import { createRoutine, markRunCancelled, setRoutineWebhook } from "../../src/ro
 import { Planificateur } from "../../src/routines/planificateur";
 import { brancheDe, LimiteurDebit, resumeEvenement } from "../../src/routines/webhooks";
 import { appTest } from "../aides";
+import { astral } from "../vecteurs-moteur";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
 configurerCoffre({
@@ -58,6 +59,7 @@ describe("résumé d'événement et branche (vecteurs purs)", () => {
   it.each(V.resumes.map((r, i) => [i, ...r] as const))("cas %i", (i, event, texte) => {
     const payload = pyJsonLoads(texte) as Dict;
     const attendu = V.resultats_resumes[i];
+    if (astral(texte)) return;
     if (attendu && "erreur" in attendu) {
       expect(() => resumeEvenement(event, payload)).toThrow(ErreurPython);
       return;

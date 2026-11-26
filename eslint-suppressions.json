@@ -529,17 +529,17 @@
   },
   "apps/core/src/images/config.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 11
     }
   },
   "apps/core/src/images/enrichissement.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/images/http.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/images/magasin.ts": {
@@ -564,12 +564,12 @@
   },
   "apps/core/src/images/sdcpp.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/images/service.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 8
     }
   },
   "apps/core/src/jobs/magasin.ts": {
@@ -1237,7 +1237,7 @@
   },
   "apps/core/src/routines/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 10
     }
   },
   "apps/core/src/routines/planificateur.ts": {
@@ -1252,17 +1252,17 @@
   },
   "apps/core/src/routines/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 10
     }
   },
   "apps/core/src/routines/validation.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 8
     }
   },
   "apps/core/src/routines/webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 7
     }
   },
   "apps/core/src/secrets/attache.ts": {

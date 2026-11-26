@@ -260,7 +260,8 @@ export function setupConnexions(ctx: CtxConnexions | null | undefined, http: Cli
     if (!ts) return "";
     try {
       return new Date(Number(ts) * 1000).toLocaleDateString("fr-FR");
-    } catch {
+    } catch (err) {
+      if (!(err instanceof RangeError)) throw err;
       return "";
     }
   }

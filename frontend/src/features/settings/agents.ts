@@ -21,6 +21,7 @@ import { lireSchema } from "../../utils/lecture-json";
 import type { Persistance } from "./persistance";
 import { clonerValeur } from "./types";
 import type { AgentPerso, CtxReglages, ReglagesApp, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 const NOM_AGENT = /^[a-z0-9]([a-z0-9_-]{0,30}[a-z0-9])?$/;
 export const CUSTOM_AGENTS_MAX = 30;
@@ -347,8 +348,8 @@ export function creerAgents(
         modelesCharges = true;
         return;
       }
-    } catch {
-      /* repli ci-dessous */
+    } catch (err) {
+      journal.avertir("[settings] agent templates failed, fallback used", err);
     }
     showToast("Modèles d'agents indisponibles : capacités affichées comme inconnues.", "error");
     if (!agentTemplates.value.length) {

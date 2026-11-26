@@ -10,6 +10,7 @@ import { analyse } from "@elpis/common/couleurs";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { shallowRef } from "vue";
 
+import { journal } from "../../platform/journal";
 import { corpsJson, estObjet, lireSchema } from "../../utils/lecture-json";
 
 export type FetchSkins = (url: string, init?: RequestInit) => Promise<Response | null>;
@@ -20,6 +21,16 @@ export const EVT_SKINS_PERSO = "elpis:skins-perso";
 export const EVT_SKIN_CORRECTION = "elpis:skin-correction";
 
 let lire: FetchSkins = (url, init) => fetch(url, { credentials: "same-origin", ...init });
+
+/** Requête par le client branché : un rejet est tracé et vaut « pas de réponse » (les appelants le disent à l'utilisateur). */
+async function lireTracee(quoi: string, url: string, init?: RequestInit): Promise<Response | null> {
+  try {
+    return await lire(url, init);
+  } catch (err) {
+    journal.avertir("[settings] personal skins: " + quoi + " request failed", err);
+    return null;
+  }
+}
 
 /** Branche le client HTTP authentifié (appelé avec celui du rendu du chat). */
 export function configurerSkinsPerso(f: FetchSkins): void {
@@ -70,11 +81,11 @@ function corpsEnvoye(corps: CorpsPerso): Record<string, unknown> {
 
 /** Interroge `/api/skins/perso/verifier` : le rapport est toujours rendu avec 200, un échec réseau est un message. */
 export async function verifierSkin(corps: CorpsPerso): Promise<ResultatVerification> {
-  const r = await lire("/api/skins/perso/verifier", {
+  const r = await lireTracee("verify", "/api/skins/perso/verifier", {
     method: "POST",
     headers: ENTETES_JSON,
     body: JSON.stringify(corpsEnvoye(corps)),
-  }).catch(() => null);
+  });
   if (!r) return { ok: false, message: "Vérification impossible (réseau ou session)." };
   if (r.status === 403) return { ok: false, message: "Les habillages personnels sont désactivés." };
   const rapport = await lireSchema(r, schemaRapportPerso);
@@ -94,11 +105,11 @@ export async function importerSkin(
   corps: CorpsPerso,
   options: { overwrite?: boolean; appliquer?: boolean } = {},
 ): Promise<ResultatImport> {
-  const r = await lire("/api/skins/perso", {
+  const r = await lireTracee("import", "/api/skins/perso", {
     method: "POST",
     headers: ENTETES_JSON,
     body: JSON.stringify({ ...corpsEnvoye(corps), ...(options.overwrite ? { overwrite: true } : {}) }),
-  }).catch(() => null);
+  });
   if (!r) return { type: "echec", message: "Import impossible (réseau ou session)." };
   if (r.ok) {
     const ok = await lireSchema(r, schemaReponseEnregistrementPerso);
@@ -132,15 +143,18 @@ export function libelleImport(r: ResultatImport): string {
   return r.message;
 }
 
-/** Habillages du compte et plafond ; `null` quand la fonction est coupée (403) ou la lecture échoue. */
+/** Habillages du compte et plafond ; `null` quand la fonction est coupée (403) ; toute autre lecture en échec lève. */
 export async function listerSkinsPerso(): Promise<{ nombre: number; max: number } | null> {
-  const d = await lireSchema(await lire("/api/skins/perso").catch(() => null), schemaReponseListePerso);
-  return d ? { nombre: d.skins.length, max: d.max } : null;
+  const r = await lireTracee("list", "/api/skins/perso");
+  if (r?.status === 403) return null;
+  const d = await lireSchema(r, schemaReponseListePerso);
+  if (!d) throw new Error("[settings] personal skins list unavailable");
+  return { nombre: d.skins.length, max: d.max };
 }
 
 /** Supprime un habillage du compte (id sans préfixe) ; prévient la racine. */
 export async function supprimerSkinPerso(id: string): Promise<boolean> {
-  const r = await lire("/api/skins/perso/" + encodeURIComponent(id), { method: "DELETE" }).catch(() => null);
+  const r = await lireTracee("delete", "/api/skins/perso/" + encodeURIComponent(id), { method: "DELETE" });
   if (!r || !r.ok) return false;
   window.dispatchEvent(new CustomEvent(EVT_SKINS_PERSO, { detail: {} }));
   return true;
@@ -221,7 +235,7 @@ export async function ouvrirApercuEnregistre(skin: {
   darkBase?: boolean;
   css_url?: string;
 }): Promise<boolean> {
-  const r = skin.css_url ? await lire(skin.css_url).catch(() => null) : null;
+  const r = skin.css_url ? await lireTracee("preview", skin.css_url) : null;
   if (!r || !r.ok) return false;
   apercuSkin.value = {
     nom: skin.label,
@@ -248,9 +262,7 @@ export function oublierArtefactApercu(): void {
 /** Maquette `assets/apercu.html` du skill livré `apparence` (lue une fois) ; `null` si introuvable. */
 export async function lireArtefactApercu(): Promise<string | null> {
   if (artefactApercu !== null) return artefactApercu;
-  const r = await lire("/api/skills/file?id=apparence&path=assets/apercu.html&scope=global").catch(
-    () => null,
-  );
+  const r = await lireTracee("mockup", "/api/skills/file?id=apparence&path=assets/apercu.html&scope=global");
   if (!r || !r.ok) return null;
   const d = await corpsJson(r);
   const contenu = estObjet(d) ? d["content"] : null;

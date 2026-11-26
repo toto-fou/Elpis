@@ -2,6 +2,7 @@
 /** frontend/src/features/settings/affichage-chat.ts — préférences d'affichage du chat (déroulé du tour, contexte, réflexions, métriques, densité) : valeurs fermées, lecture normalisée, seul point de lecture des composants, fourni par la racine. */
 import { computed, inject, provide, reactive, watch } from "vue";
 import type { InjectionKey } from "vue";
+import { journal } from "../../platform/journal";
 
 export const DEROULES = ["classic", "work_block", "timeline", "terminal"] as const;
 export const CONTEXTES = ["tokens", "fill", "percent", "ring"] as const;
@@ -77,8 +78,8 @@ export function fournirPreferencesChat(lire: () => unknown): PreferencesChat {
     (densite) => {
       try {
         document.body.classList.toggle(CLASSE_FIL_COMPACT, densite === "compact");
-      } catch {
-        /* DOM indisponible */
+      } catch (err) {
+        journal.debug("[settings] chat density class not applied", err);
       }
     },
     { immediate: true },

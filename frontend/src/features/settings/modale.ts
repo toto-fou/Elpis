@@ -10,6 +10,7 @@ import { clesDifferentes } from "./persistance";
 import type { Persistance } from "./persistance";
 import { ANCIENS_ONGLETS, entreeRail } from "./rail";
 import type { CtxReglages, ReglagesApp, RefsReglages, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 const MOT_DE_PASSE_VIDE = { old_password: "", new_password: "", confirm_password: "" };
@@ -121,7 +122,11 @@ export function creerModale(
     const compte = user.value?.username ?? null;
     try {
       const res = await fetchAuth("/api/settings", {}, true);
-      if (!res?.ok) return null;
+      if (res && !res.ok) {
+        ctx.showToast("Réglages non rechargés : demandez à votre administrateur.", "error");
+        return null;
+      }
+      if (!res) return null;
       const recu = completerDefauts(objet(await corpsJson(res)) as ReglagesApp);
       compteDocument = compte;
       const instantane = JSON.stringify(recu);
@@ -138,7 +143,9 @@ export function creerModale(
       if (modeles) void ctx.loadAvailableModels?.();
       if (!window.__ADMIN_ONLY_MODE__) void dep.loadSharedMcpServers();
       return instantane;
-    } catch {
+    } catch (err) {
+      journal.avertir("[settings] settings load failed", err);
+      ctx.showToast("Réglages non rechargés : demandez à votre administrateur.", "error");
       return null;
     }
   }
@@ -158,8 +165,9 @@ export function creerModale(
   async function chargerOnglet(id: string): Promise<void> {
     try {
       await chargeursOnglet[ANCIENS_ONGLETS[id]?.onglet ?? id]?.();
-    } catch {
-      /* onglet ouvert avec ses données précédentes */
+    } catch (err) {
+      journal.avertir("[settings] tab data failed for " + id, err);
+      ctx.showToast("Données de l'onglet non actualisées : demandez à votre administrateur.", "error");
     }
   }
 
@@ -222,8 +230,8 @@ export function creerModale(
     dep.cancelMemoryEdit();
     try {
       dep.cnxReset();
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[settings] connections reset failed", err);
     }
     void persistance.viderEnAttente().then(() => (saute ? null : loadSettingsData()));
   }
@@ -295,8 +303,11 @@ export function creerModale(
     try {
       const res = await fetchAuth("/api/settings/avatar", { method: "DELETE" });
       if (res?.ok && user.value) user.value.avatar = "";
-    } catch {
-      /* avatar inchangé */
+      else if (res)
+        showToast("Suppression de la photo impossible : demandez à votre administrateur.", "error");
+    } catch (err) {
+      journal.avertir("[settings] avatar delete failed", err);
+      showToast("Suppression de la photo impossible : demandez à votre administrateur.", "error");
     }
   }
   return {

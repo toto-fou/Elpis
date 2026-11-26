@@ -6,6 +6,7 @@ import type { Ref } from "vue";
 
 import { corpsJson, lireSchema, nombre, objet } from "../../utils/lecture-json";
 import type { CtxReglages, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
@@ -20,8 +21,9 @@ export function creerArchives(vue: VueReglages, ctx: CtxReglages) {
     try {
       const d = await lireSchema(await fetchAuth("/api/saved/chats?archived=1", {}, true), schemaListeChats);
       if (d) archivesList.value = d.items;
-    } catch {
-      /* liste inchangée */
+    } catch (err) {
+      journal.avertir("[settings] archives list failed", err);
+      showToast("Liste des archives indisponible : rechargez la page.", "error");
     }
   }
 
@@ -32,8 +34,9 @@ export function creerArchives(vue: VueReglages, ctx: CtxReglages) {
         void loadArchives();
         void ctx.loadChatsList?.();
       }
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[settings] restore archive failed", err);
+      showToast("Restauration impossible : réessayez ou demandez à votre administrateur.", "error");
     }
   }
 
@@ -48,8 +51,9 @@ export function creerArchives(vue: VueReglages, ctx: CtxReglages) {
     try {
       const res = await fetchAuth(`/api/saved/chats/${id}`, { method: "DELETE" });
       if (res?.ok) void loadArchives();
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[settings] delete archive failed", err);
+      showToast("Suppression impossible : réessayez ou demandez à votre administrateur.", "error");
     }
   }
 
@@ -68,8 +72,8 @@ export function creerArchives(vue: VueReglages, ctx: CtxReglages) {
       try {
         const res = await fetchAuth(`/api/saved/chats/${id}/unarchive`, { method: "POST" });
         if (res?.ok) ok++;
-      } catch {
-        /* compté comme échec */
+      } catch (err) {
+        journal.avertir("[settings] bulk restore step failed, counted as failure", err);
       }
     }
     showToast(

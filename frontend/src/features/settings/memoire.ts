@@ -8,6 +8,7 @@ import type { Ref } from "vue";
 import type { ClientHttp } from "../../platform/http/client";
 import { valeurOuNull } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
+import { journal } from "../../platform/journal";
 
 export type GenreMemoire = "user" | "memory";
 const CLE: Record<GenreMemoire, "user_md" | "memory_md"> = { user: "user_md", memory: "memory_md" };
@@ -237,8 +238,8 @@ export function setupMemoire(ctx: CtxMemoire | null | undefined, dep: Dependance
       const s = JSON.parse(dep.snapshot.value || "{}") as Record<string, unknown>;
       s.memory_enabled = val;
       dep.snapshot.value = JSON.stringify(s);
-    } catch {
-      /* instantané au mieux */
+    } catch (err) {
+      journal.avertir("[settings] settings snapshot unreadable", err);
     }
     toast(val ? "Mémoire long-terme activée." : "Mémoire long-terme désactivée.");
   }

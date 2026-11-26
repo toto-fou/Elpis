@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 import { corpsJson, detailErreur, objet } from "../../utils/lecture-json";
 import { clonerValeur } from "./types";
 import type { CtxReglages, OptionsPersistance, ReglagesApp, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
@@ -35,8 +36,8 @@ export function creerPersistance(vue: VueReglages, settings: Ref<ReglagesApp>, c
       const s = objet(JSON.parse(snapshot.value || "{}"));
       maj(s);
       snapshot.value = JSON.stringify(s);
-    } catch {
-      /* instantané best-effort */
+    } catch (err) {
+      journal.avertir("[settings] snapshot not updated", err);
     }
   }
 
@@ -58,7 +59,8 @@ export function creerPersistance(vue: VueReglages, settings: Ref<ReglagesApp>, c
       const res: Record<string, unknown> = {};
       for (const k of keys) res[k] = clonerValeur(s[k]);
       return res;
-    } catch {
+    } catch (err) {
+      journal.avertir("[settings] snapshot values unreadable", err);
       return {};
     }
   }
@@ -124,7 +126,8 @@ export function creerPersistance(vue: VueReglages, settings: Ref<ReglagesApp>, c
   function clesModifiees(): string[] {
     try {
       return clesDifferentes(objet(JSON.parse(snapshot.value || "{}")), settings.value);
-    } catch {
+    } catch (err) {
+      journal.avertir("[settings] snapshot unreadable, no changed keys", err);
       return [];
     }
   }
@@ -187,8 +190,8 @@ export function creerPersistance(vue: VueReglages, settings: Ref<ReglagesApp>, c
     if (!ok) {
       try {
         opts.rollback?.();
-      } catch {
-        /* rejouer au mieux */
+      } catch (err) {
+        journal.avertir("[settings] rollback failed", err);
       }
       return false;
     }

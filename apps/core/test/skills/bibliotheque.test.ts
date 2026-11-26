@@ -221,6 +221,13 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
   });
 });
 
+describe("slug of a skill name (a stored folder name)", () => {
+  it("cuts the name at 80 code points before slugifying, so existing folder names do not change", () => {
+    const [slug] = preparerChamps("a😀".repeat(50), "d", "b", []);
+    expect(slug).toBe("a".repeat(40));
+  });
+});
+
 describe("slugs, jetons et rendus (vecteurs Python)", () => {
   it("slugify_name, _tokenize et _strip_accents", () => {
     for (const c of V.slugs) expect(slugifyName(c.texte), json(c.texte)).toBe(c.slug);

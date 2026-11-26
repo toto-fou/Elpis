@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/lecture.ts — lecture fidèle des fichiers du bac : décodage UTF-8 strict (BOM mémorisé, fins de ligne relevées, perte signalée), détection d'un binaire au premier bloc, tête d'un flux et vidage hexadécimal. */
+import { journal } from "../../platform/journal";
 import { SNIFF_BYTES, looksBinary } from "../../utils/office-model.ts";
 
 export type FinDeLigne = "lf" | "crlf" | "cr" | "mixed" | null;
@@ -65,7 +66,7 @@ export async function lireTete(res: Response, n: number): Promise<Uint8Array> {
       taille += value.length;
     }
   } finally {
-    lecteur.cancel().catch(() => {});
+    lecteur.cancel().catch((err: unknown) => journal.debug("[editor] stream cancel failed:", err));
   }
   return concatener(morceaux, Math.min(taille, n));
 }
@@ -124,7 +125,7 @@ export async function lireTexteOuBinaire(res: Response): Promise<TexteDecode | {
     if (!sonde && taille >= SNIFF_BYTES) {
       sonde = true;
       if (looksBinary(concatener(morceaux, SNIFF_BYTES))) {
-        lecteur.cancel().catch(() => {});
+        lecteur.cancel().catch((err: unknown) => journal.debug("[editor] stream cancel failed:", err));
         return { binary: true };
       }
     }

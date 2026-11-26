@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/fichiers.ts — fichiers du bac pour l'explorateur de l'éditeur : arbre, quota, création, renommage, déplacement, suppression, recherche, remplacement, import et instantanés (porté de `editor/_sandbox_fs.js`). */
+import { journal } from "../../platform/journal";
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 
 import { lireNdjson } from "../../platform/streams/ndjson";
 import { arbre as arbreDeLaPage, partagerArbre } from "./arbre";
 import { importeur } from "./importeur";
+import { sessionVivante } from "./session-garde";
+import type { GardeSession } from "./session-garde";
 import {
   detailErreur,
   lireJson,
@@ -28,6 +31,7 @@ interface Choix {
 }
 
 export interface CtxFichiers {
+  session?: GardeSession | undefined;
   showToast: Toast;
   fetchAuth: FetchAuth;
   openConfirm(
@@ -132,14 +136,22 @@ const PROGRESSION_VIDE: Progression = {
   phase: "",
 };
 
+const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+const MESSAGE_ACTUALISATION = "Arborescence non actualisée. " + SUITE_ECHEC;
+
 const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" } } as const;
+
+function nomErreur(cause: unknown): string {
+  return cause instanceof Error ? cause.name : String(cause);
+}
 
 function sansErreur(fn: () => unknown): void {
   try {
     const r = fn();
-    if (r instanceof Promise) r.catch(() => undefined);
-  } catch {
-    /* rappel de l'éditeur : son échec n'interrompt pas l'opération de fichiers */
+    if (r instanceof Promise)
+      r.catch((err: unknown) => journal.avertir("[editor] editor callback rejected:", err));
+  } catch (err) {
+    journal.avertir("[editor] editor callback threw:", err);
   }
 }
 
@@ -238,20 +250,34 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     return arbreEnVol;
   }
 
+  let arbreEnEchec = false;
+  /** Shows the refresh failure once per streak, until a refresh succeeds again. */
+  function signalerArbreEnEchec(cause: unknown, res: Response | null, gen: number | undefined): void {
+    journal.warnThrottled(
+      "editor:tree refresh failed",
+      "[editor] file tree refresh failed:",
+      nomErreur(cause),
+    );
+    if (!sessionVivante(ctx.session, gen)) return;
+    if (arbreEnEchec || (res !== null && !res.ok && res.status < 500)) return;
+    arbreEnEchec = true;
+    showToast(MESSAGE_ACTUALISATION, "error");
+  }
+
   async function chargerArbreUneFois(): Promise<void> {
     isLoadingFiles.value = true;
+    const gen = ctx.session?.generation();
     try {
       const url = cache() ? sbUrl("tree") + "?include_hidden=1" : sbUrl("tree");
       const res = await fetchAuth(url, {}, true);
-      if (res && res.ok) {
-        const data = await lireJson(res, schemaArbre);
-        if (data) {
-          sandboxFiles.value = partagerArbre(sandboxFiles.value, data.items ?? []);
-          treeTruncated.value = data.truncated ? { max: data.max_entries ?? 0 } : null;
-        }
-      }
-    } catch {
-      /* arbre gardé tel quel */
+      const data = res && res.ok ? await lireJson(res, schemaArbre) : null;
+      if (data) {
+        sandboxFiles.value = partagerArbre(sandboxFiles.value, data.items ?? []);
+        treeTruncated.value = data.truncated ? { max: data.max_entries ?? 0 } : null;
+        arbreEnEchec = false;
+      } else signalerArbreEnEchec(res ? `HTTP ${res.status}` : "no response", res, gen);
+    } catch (err) {
+      signalerArbreEnEchec(err, null, gen);
     } finally {
       isLoadingFiles.value = false;
     }
@@ -263,8 +289,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     showHiddenFiles.value = !showHiddenFiles.value;
     try {
       localStorage.setItem("elpis.showHiddenFiles", showHiddenFiles.value ? "1" : "0");
-    } catch {
-      /* stockage indisponible */
+    } catch (err) {
+      journal.debug("[editor] hidden files preference not stored:", err);
     }
     void loadSandboxFiles();
   }
@@ -277,8 +303,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
         const q = await lireJson(res, schemaQuota);
         if (q) sandboxQuota.value = q;
       }
-    } catch {
-      /* quota gardé tel quel */
+    } catch (err) {
+      journal.warnThrottled("editor:quota refresh failed", "[editor] quota refresh failed:", err);
     }
   }
 
@@ -432,7 +458,7 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     dernierDeplacement = { cle, a: Date.now() };
     chaineDeplacements = chaineDeplacements
       .then(() => deplacerUn(oldPath, newParentPath))
-      .catch(() => undefined);
+      .catch((err: unknown) => journal.avertir("[editor] move chain step failed:", err));
     return chaineDeplacements;
   }
 
@@ -486,13 +512,13 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
           if (openTabs.value.some((t) => t.path === oldPath)) {
             try {
               await closeTab(oldPath, null, !isPathDirty(oldPath));
-            } catch {
-              /* onglet déjà fermé */
+            } catch (err) {
+              journal.debug("[editor] tab already closed:", err);
             }
             try {
               await openFile(newPath, true);
-            } catch {
-              /* réouverture best-effort */
+            } catch (err) {
+              journal.avertir("[editor] reopen after rename failed:", err);
             }
           }
           await loadSandboxFiles();
@@ -526,8 +552,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       for (const p of condamnes) {
         try {
           await closeTab(p, null, true);
-        } catch {
-          /* onglet déjà fermé */
+        } catch (err) {
+          journal.debug("[editor] tab already closed:", err);
         }
       }
     }
@@ -603,6 +629,11 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   const searchGlob = ref("");
   const searchTruncated = ref(false);
   const searchError = ref("");
+  function signalerRechercheEnEchec(cause: unknown, gen: number | undefined): void {
+    journal.warnThrottled("editor:name search failed", "[editor] name search failed:", nomErreur(cause));
+    if (!sessionVivante(ctx.session, gen)) return;
+    searchError.value = "Recherche impossible. " + SUITE_ECHEC;
+  }
   const showReplace = ref(false);
   const replaceText = ref("");
   const replacePreview: Ref<ApercuRemplacement | null> = ref(null);
@@ -619,6 +650,7 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       return;
     }
     const seq = ++sequenceRecherche;
+    const gen = ctx.session?.generation();
     isSearchingSandbox.value = true;
     searchError.value = "";
     replacePreview.value = null;
@@ -665,12 +697,12 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
         true,
       );
       if (seq !== sequenceRecherche) return;
-      if (res && res.ok) {
-        const d = await lireJson(res, schemaRechercheNoms);
-        if (seq === sequenceRecherche && d) sandboxSearchResults.value = d.items ?? [];
-      }
-    } catch {
-      /* résultats gardés */
+      const d = res && res.ok ? await lireJson(res, schemaRechercheNoms) : null;
+      if (seq !== sequenceRecherche) return;
+      if (d) sandboxSearchResults.value = d.items ?? [];
+      else signalerRechercheEnEchec(res ? `HTTP ${res.status}` : "no response", gen);
+    } catch (err) {
+      if (seq === sequenceRecherche) signalerRechercheEnEchec(err, gen);
     } finally {
       if (seq === sequenceRecherche) isSearchingSandbox.value = false;
     }
@@ -866,8 +898,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
           ed.revealPositionInCenter(pos);
           ed.setPosition(pos);
           ed.focus();
-        } catch {
-          /* modèle remplacé entre-temps */
+        } catch (err) {
+          journal.debug("[editor] cursor reveal skipped:", err);
         }
       }, 150);
     });
@@ -918,18 +950,33 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   }
 
   async function loadSnapshots(): Promise<void> {
+    const gen = ctx.session?.generation();
     try {
       const res = await fetchAuth("/api/sandbox/snapshots", {}, true);
-      if (res && res.ok) {
-        const data = await lireJson(res, schemaInstantanes);
-        if (!data) return;
-        snapshots.value = data.items ?? [];
-        snapshotsMax.value = data.max || 10;
-        restoreIncomplete.value = data.last_restore_incomplete ?? null;
+      const data = res && res.ok ? await lireJson(res, schemaInstantanes) : null;
+      if (!data) {
+        signalerInstantanesEnEchec(res ? `HTTP ${res.status}` : "no response", res, gen);
+        return;
       }
-    } catch {
-      /* liste gardée */
+      instantanesEnEchec = false;
+      snapshots.value = data.items ?? [];
+      snapshotsMax.value = data.max || 10;
+      restoreIncomplete.value = data.last_restore_incomplete ?? null;
+    } catch (err) {
+      signalerInstantanesEnEchec(err, null, gen);
     }
+  }
+  let instantanesEnEchec = false;
+  function signalerInstantanesEnEchec(cause: unknown, res: Response | null, gen: number | undefined): void {
+    journal.warnThrottled(
+      "editor:snapshots list failed",
+      "[editor] snapshots list failed:",
+      nomErreur(cause),
+    );
+    if (!sessionVivante(ctx.session, gen)) return;
+    if (instantanesEnEchec || (res !== null && !res.ok && res.status < 500)) return;
+    instantanesEnEchec = true;
+    showToast("Liste des instantanés non actualisée. " + SUITE_ECHEC, "error");
   }
 
   async function dismissRestoreIncomplete(): Promise<void> {
@@ -952,7 +999,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     if (!ts) return "";
     try {
       return new Date(ts * 1000).toLocaleString("fr-FR");
-    } catch {
+    } catch (err) {
+      journal.debug("[editor] date format failed:", err);
       return "";
     }
   }
@@ -1087,8 +1135,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     for (const p of openTabs.value.map((t) => t.path)) {
       try {
         await closeTab(p, null, true);
-      } catch {
-        /* onglet déjà fermé */
+      } catch (err) {
+        journal.debug("[editor] tab already closed:", err);
       }
     }
     const fin = await executerInstantane(

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/onglets-ouverts.ts — onglets de l'éditeur : ouverture (texte, visionneuses, .docx), changement, fermeture (modifications et copie de secours protégées), états de vue par onglet, menu d'onglet, débordement, navigation Alt+←/→. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
 import { isViewerMode } from "../../utils/office-model";
-import { editionMinimale, remplacerContenu } from "./ecriture-modele";
+import { appliquerEdition, remplacerContenu } from "./ecriture-modele";
 import type { CtxEditeur, EtatEditeur } from "./etat";
 import { poserDans } from "./etat";
 import type { ReglagesEditeur } from "./instances";
@@ -36,7 +37,8 @@ export function copierSecours(texte: string): boolean {
     const ok = document.execCommand("copy");
     document.body.removeChild(ta);
     return ok;
-  } catch {
+  } catch (err) {
+    journal.debug("[editor] clipboard fallback failed:", err);
     return false;
   }
 }
@@ -65,8 +67,8 @@ export function setupEditorTabs(
     try {
       const vs = ed.saveViewState();
       if (vs) tabViewStates[chemin] = vs;
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] view state not saved:", err);
     }
   }
 
@@ -86,14 +88,16 @@ export function setupEditorTabs(
         if (pos.top) ed.setScrollTop(pos.top);
         else ed.revealLineInCenter(ligne);
         return true;
-      } catch {
+      } catch (err) {
+        journal.debug("[editor] view state not restored:", err);
         return false;
       }
     }
     try {
       ed.restoreViewState(vs);
       return true;
-    } catch {
+    } catch (err) {
+      journal.debug("[editor] view state not restored:", err);
       return false;
     }
   }
@@ -108,7 +112,8 @@ export function setupEditorTabs(
     try {
       const original = originalFileContent[chemin];
       return original !== undefined && models[chemin]?.getValue() !== original;
-    } catch {
+    } catch (err) {
+      journal.debug("[editor] dirty check on disposed model:", err);
       return false;
     }
   }
@@ -120,8 +125,8 @@ export function setupEditorTabs(
     for (const t of openTabs.value) {
       try {
         if (_tabIsDirty(t.path)) n.add(t.path);
-      } catch {
-        /* modèle libéré */
+      } catch (err) {
+        journal.debug("[editor] dirty check on disposed model:", err);
       }
     }
     const cur = e.dirtyTabs.value;
@@ -175,8 +180,8 @@ export function setupEditorTabs(
     for (const p of chemins) {
       try {
         await closeTab(p, null);
-      } catch {
-        /* fermeture refusée */
+      } catch (err) {
+        journal.debug("[editor] tab close refused:", err);
       }
     }
   }
@@ -215,7 +220,8 @@ export function setupEditorTabs(
   function tabIcon(nom: string | { name?: string }): MetaFichier {
     try {
       return metaFichier(typeof nom === "string" ? nom : nom.name || "");
-    } catch {
+    } catch (err) {
+      journal.debug("[editor] tab icon lookup failed:", err);
       return { icon: "ph-file", color: "text-slate-400" };
     }
   }
@@ -251,8 +257,8 @@ export function setupEditorTabs(
           col = pos.column;
         }
       }
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] cursor position unreadable:", err);
     }
     return { path: p, line, col };
   }
@@ -281,8 +287,8 @@ export function setupEditorTabs(
         ed.setPosition(p);
         ed.revealPositionInCenterIfOutsideViewport(p);
         ed.focus();
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] cursor move skipped:", err);
       }
     }
   }
@@ -371,8 +377,8 @@ export function setupEditorTabs(
           const m = models[chemin];
           if (m) ed.setModel(m);
           ed.updateOptions({ readOnly: true });
-        } catch {
-          /* éditeur libéré */
+        } catch (err) {
+          journal.debug("[editor] editor already disposed:", err);
         }
       }
       l.robustLayout();
@@ -426,9 +432,17 @@ export function setupEditorTabs(
               }
             } else {
               disque._syncModelEol(m, lu.eol);
-              if (m.getValue() !== contenu && !l.isStreamActive(chemin))
-                editionMinimale(m, m.getValue(), contenu);
-              realigne = true;
+              if (m.getValue() !== contenu && !l.isStreamActive(chemin)) {
+                if (appliquerEdition(m, m.getValue(), contenu)) realigne = true;
+                else {
+                  // Le tampon n'a pas pris le disque : conflit gardé, base inchangée, rien n'est écrasé à l'enregistrement.
+                  poserDans(e.diskConflicts, chemin, { mtime: mtimeDisque, missing: false });
+                  showToast(
+                    "Rechargement impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+                    "error",
+                  );
+                }
+              } else realigne = true;
             }
             if (m.getLanguageId() !== lang) window.monaco?.editor.setModelLanguage(m, lang);
           }
@@ -465,8 +479,8 @@ export function setupEditorTabs(
             try {
               const m = models[chemin];
               if (m) ed.setModel(m);
-            } catch {
-              /* éditeur libéré */
+            } catch (err) {
+              journal.debug("[editor] editor already disposed:", err);
             }
             _restoreViewStateFor(chemin);
             l.updateDiffView();
@@ -491,8 +505,8 @@ export function setupEditorTabs(
               const m = models[actif];
               if (m) ed.setModel(m);
             } else if (!actif) ed.setModel(null);
-          } catch {
-            /* éditeur libéré */
+          } catch (err) {
+            journal.debug("[editor] editor already disposed:", err);
           }
         }
         return;
@@ -510,8 +524,8 @@ export function setupEditorTabs(
       try {
         const m = models[chemin];
         if (m) ed.setModel(m);
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] editor already disposed:", err);
       }
       _restoreViewStateFor(chemin);
       l.updateDiffView();
@@ -534,7 +548,10 @@ export function setupEditorTabs(
           modeles.liberer(chemin);
           modeles.assurer(chemin, texte, "plaintext");
         } else {
-          remplacerContenu(m, texte);
+          if (!remplacerContenu(m, texte)) {
+            showToast("Lecture .docx échouée", "error");
+            return;
+          }
           window.monaco?.editor.setModelLanguage(m, "plaintext");
         }
         showToast("Lecture seule (fichier .docx)");
@@ -582,8 +599,8 @@ export function setupEditorTabs(
       if (m) monacoRef.instance?.setModel(m);
       _restoreViewStateFor(chemin);
       if (e.isDiffView.value) l.updateDiffView();
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] editor already disposed:", err);
     }
     if (chemin.toLowerCase().endsWith(".html")) s.apercu.previewPath.value = chemin;
     l.robustLayout();
@@ -658,13 +675,13 @@ export function setupEditorTabs(
         activeTabPath.value = null;
         try {
           monacoRef.instance?.setModel(null);
-        } catch {
-          /* éditeur libéré */
+        } catch (err) {
+          journal.debug("[editor] editor already disposed:", err);
         }
         try {
           monacoRef.diff?.setModel(null);
-        } catch {
-          /* éditeur libéré */
+        } catch (err) {
+          journal.debug("[editor] diff editor already disposed:", err);
         }
       }
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/arbre.ts — état partagé de l'arbre de fichiers (dossiers dépliés mémorisés par compte, sélection multiple, fichier actif, pastilles Git, « Localiser »), navigation clavier et chemins d'un glisser-déposer interne (porté de `utils.js`). */
+import { journal } from "../../platform/journal";
 import { reactive } from "vue";
 
 import { marquerDepotTraite } from "../../utils/depot";
@@ -84,8 +85,8 @@ export function creerArbre(
     minuterie = setTimeout(() => {
       try {
         stockage()?.setItem(cle(), JSON.stringify(Array.from(S().open).slice(0, 5000)));
-      } catch {
-        /* stockage plein ou interdit */
+      } catch (err) {
+        journal.debug("[editor] expanded folders not persisted:", err);
       }
     }, 250);
   }
@@ -250,8 +251,8 @@ export function cheminsGlisses(dt: DataTransfer | null | undefined): string[] {
       if (Array.isArray(liste) && liste.length)
         return liste.filter((p): p is string => typeof p === "string" && !!p);
     }
-  } catch {
-    /* charge illisible */
+  } catch (err) {
+    journal.debug("[editor] drag payload unreadable:", err instanceof Error ? err.name : "error");
   }
   const un = dt?.getData("text/plain");
   return un ? [un] : [];

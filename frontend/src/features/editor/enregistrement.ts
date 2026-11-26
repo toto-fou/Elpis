@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/enregistrement.ts — enregistrement des onglets (retard automatique, précondition disque, refus 409/412/503 et fenêtre de conflit), « Tout enregistrer », formatage et lint Python (ruff), historique de la session (comparer, restaurer). */
+import { sessionVivante } from "./session-garde";
+import { journal } from "../../platform/journal";
 import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
 
@@ -68,7 +70,8 @@ export function heureHistorique(ts: number | null | undefined): string {
       minute: "2-digit",
       second: "2-digit",
     });
-  } catch {
+  } catch (err) {
+    journal.debug("[editor] time format failed:", err);
     return "";
   }
 }
@@ -326,8 +329,8 @@ export function setupEditorSave(
     for (const p of modifies) {
       try {
         await saveEditorContent({ path: p, silent: true });
-      } catch {
-        /* cause affichée plus bas */
+      } catch (err) {
+        journal.avertir("[editor] save of a modified tab failed:", err);
       }
     }
     const restants = modifies.filter((p) => l.tabIsDirty(p));
@@ -410,8 +413,8 @@ export function setupEditorSave(
           source: "ruff",
         })),
       );
-    } catch {
-      /* lint indisponible */
+    } catch (err) {
+      journal.warnThrottled("editor:lint request failed", "[editor] lint request failed:", err);
     }
   }
 
@@ -434,14 +437,30 @@ export function setupEditorSave(
   const historyLoading = ref(false);
   const textesHistorique = new Map<string, string>();
 
+  function signalerHistoriqueEnEchec(cause: unknown, gen: number | undefined): void {
+    journal.warnThrottled(
+      "editor:history load failed",
+      "[editor] session history load failed:",
+      cause instanceof Error ? cause.name : cause,
+    );
+    if (!sessionVivante(ctx.session, gen)) return;
+    showToast(
+      "Historique indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   async function loadHistorySession(): Promise<void> {
     historyLoading.value = true;
+    const gen = ctx.session?.generation();
     try {
       const res = await fetchAuth("/api/sandbox/history", {}, true);
-      if (res && res.ok) historySession.value = await lireJson(res, schemaSessionHistorique);
+      const d = res && res.ok ? await lireJson(res, schemaSessionHistorique) : null;
+      if (d) historySession.value = d;
+      else signalerHistoriqueEnEchec(res ? `HTTP ${res.status}` : "no response", gen);
       for (const p of Object.keys(historyEntries.value)) void lireEntree(p);
-    } catch {
-      /* historique indisponible */
+    } catch (err) {
+      signalerHistoriqueEnEchec(err, gen);
     } finally {
       historyLoading.value = false;
     }

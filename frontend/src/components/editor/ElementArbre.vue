@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/editor/ElementArbre.vue — ligne récursive de l'arbre de fichiers (et de l'arbre Git) : sélection, clavier, glisser-déposer, pastilles Git ; remplace le x-template `tree-item-template`. -->
 <script setup lang="ts">
+import { journal } from "../../platform/journal";
 import { computed, nextTick, ref, watch } from "vue";
 
 import { arbre, depotSurDossier, MIME_GLISSER } from "../../features/editor/arbre";
@@ -50,8 +51,8 @@ watch(
     void nextTick(() => {
       try {
         rowRef.value?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      } catch {
-        /* ligne démontée */
+      } catch (err) {
+        journal.debug("[editor] row scroll into view skipped:", err);
       }
     });
   },

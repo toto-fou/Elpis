@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/sauvegarde.ts — sauvegardes de l'éditeur : retard par panneau lié au fichier d'origine, une écriture en vol par fichier, jamais d'écrasement par une version plus ancienne. */
+import { journal } from "../../platform/journal";
 
 export interface Instantane {
   readonly texte: string;
@@ -21,6 +22,8 @@ export interface DepsSauvegarde {
   annuler?: (jeton: unknown) => void;
   /** Échéance d'un retard : par défaut `sauvegarder(chemin)` ; l'éditeur y repasse par ses gardes (onglet modifié, lecture seule). */
   echeance?: (chemin: string) => Promise<unknown>;
+  /** Appelé une fois par série d'échecs d'une échéance (l'onglet reste modifié, rien n'est perdu). */
+  surEchec?: (chemin: string) => void;
 }
 
 const AUTO: OptionsSauvegarde = { silencieux: true, force: false };
@@ -42,6 +45,8 @@ export class ServiceSauvegarde {
   private readonly retards = new Map<string, Retard>();
 
   private readonly deps: DepsSauvegarde;
+  /** One report per streak of failed scheduled saves. */
+  private echecSignale = false;
 
   constructor(deps: DepsSauvegarde) {
     this.deps = deps;
@@ -68,7 +73,18 @@ export class ServiceSauvegarde {
   }
 
   private echeance(chemin: string): Promise<unknown> {
-    return this.deps.echeance ? this.deps.echeance(chemin).catch(() => undefined) : this.sauvegarder(chemin);
+    if (!this.deps.echeance) return this.sauvegarder(chemin);
+    return this.deps.echeance(chemin).then(
+      () => {
+        this.echecSignale = false;
+      },
+      (err: unknown) => {
+        journal.avertir("[editor] scheduled save failed:", err instanceof Error ? err.name : "error");
+        if (this.echecSignale) return;
+        this.echecSignale = true;
+        this.deps.surEchec?.(chemin);
+      },
+    );
   }
 
   enCours(chemin: string): boolean {

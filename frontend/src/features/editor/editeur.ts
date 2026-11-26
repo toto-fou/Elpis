@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/editeur.ts — composant éditeur (porté d'`app-editor.js`) : crée l'état et les services, relie ses parties, initialise et libère Monaco, et rend la surface lue par la racine historique et les gabarits. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 
 import { canonPath } from "../../utils/utils-purs";
@@ -11,7 +12,7 @@ import { setupEditorStatusBar } from "./barre-etat";
 import { chargerMonaco } from "./chargeur";
 import { setupEditorDiff } from "./diff";
 import { setupEditorDisk } from "./disque";
-import { editionMinimale, remplacerContenu } from "./ecriture-modele";
+import { appliquerEdition, remplacerContenu } from "./ecriture-modele";
 import { setupEditorSave } from "./enregistrement";
 import { creerEtatEditeur, poserDans } from "./etat";
 import type { CtxEditeur, Modele, RefsPartagees } from "./etat";
@@ -59,8 +60,15 @@ function borne(v: unknown, bas: number, haut: number, defaut: number): number {
   return Number.isFinite(n) ? Math.max(bas, Math.min(haut, n)) : defaut;
 }
 
-export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, ctx: CtxEditeur) {
+export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, ctxEntree: CtxEditeur) {
   const { user, settings } = refs;
+  const ctx: CtxEditeur = {
+    ...ctxEntree,
+    session: {
+      generation: () => session.generation,
+      vivante: (generation) => session.estCourante(generation) && session.compte !== null,
+    },
+  };
   const { showToast, fetchAuth, openConfirm } = ctx;
   const e = creerEtatEditeur();
   const { monacoRef, showEditor, openTabs, activeTabPath, originalFileContent, isEditorDirty } = e;
@@ -144,11 +152,17 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     },
     langue: langageDe,
     ecrire: (m, texte) => {
+      let ecrit = false;
       try {
-        remplacerContenu(m, texte);
-      } catch {
-        /* modèle libéré */
+        ecrit = remplacerContenu(m, texte);
+      } catch (err) {
+        journal.avertir("[editor] model write failed:", err instanceof Error ? err.name : "error");
       }
+      if (!ecrit)
+        showToast(
+          "Rechargement impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+          "error",
+        );
     },
     editeurs: () => monacoRef,
   });
@@ -177,7 +191,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       estModifie: (p) => onglets._tabIsDirty(p),
       modeVue: (p) => vis._resolveFileViewMode(p),
       lireTexte: lireTexteOuBinaire,
-      editionMinimale: (m, a, b) => editionMinimale(m, a, b),
+      editionMinimale: (m, a, b) => appliquerEdition(m, a, b),
       fermerOnglet: (p, ev, force) => onglets.closeTab(p, ev, force),
       ouvrirOffice: (p, o) => vis.officeOpen(p, o),
       ouvrirFichier: (p, force) => onglets.openFile(p, force),
@@ -277,6 +291,11 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     echeance: async (p) => {
       if (p && onglets._tabIsDirty(p)) await enr.saveEditorContent({ silent: true, path: p });
     },
+    surEchec: () =>
+      showToast(
+        "Enregistrement automatique impossible. Vos modifications restent dans l'onglet. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      ),
   });
   const fs = setupEditorSandboxFs(
     {
@@ -412,11 +431,11 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       estModifie: (p) => onglets._tabIsDirty(p),
       lectureSeule: (p) => vis._isReadOnlyTab(p),
       ouvrirFichier: (p) => onglets.openFile(p, true, { quiet: true }),
-      editionMinimale: (m, a, b) => editionMinimale(m, a, b),
+      editionMinimale: (m, a, b) => appliquerEdition(m, a, b),
       poserBase: (p, mt, sha) => disque._setBase(p, mt, sha),
       confirmer: (t, x) => openConfirm(t, x, false, "Restaurer"),
       rafraichirModifies: () => onglets._scheduleDirtyRefresh(),
-      toast: (m) => showToast(m),
+      toast: (m, t) => showToast(m, t),
     },
   );
   const touches = setupEditorShortcuts(e, s, l, settings, {
@@ -783,7 +802,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       } catch {
         /* éditeur libéré */
       }
-      const gardes = rescueDirtyBuffers();
+      const gardes = rescueDirtyBuffers().saved;
       if (gardes)
         showToast(
           gardes + " fichier(s) non enregistré(s) mis de côté — proposés à la réactivation de l'éditeur",

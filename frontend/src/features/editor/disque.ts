@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/disque.ts — synchronisation des onglets avec le disque du bac : base (mtime, sha256, format) de chaque onglet, sondage des modifications externes (`/check-mtimes`), rechargement, bandeaux de conflit et de copie de l'assistant. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, reactive, ref } from "vue";
 import type { ComputedRef, Ref } from "vue";
 
@@ -7,6 +8,9 @@ import { lireJson, schemaVerification } from "./schemas-bac";
 import type { Perime } from "./schemas-bac";
 
 type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
+
+const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+const MESSAGE_RECHARGEMENT = "Rechargement impossible. " + SUITE_ECHEC;
 
 export interface LectureDisque {
   binary?: boolean;
@@ -76,6 +80,7 @@ export interface RappelsDisque<Mo extends ModeleTexte = ModeleTexte> {
   estModifie(chemin: string): boolean;
   modeVue(chemin: string): string;
   lireTexte(res: Response): Promise<LectureDisque>;
+  /** Faux si le tampon n'a pas pris le texte demandé. */
   editionMinimale(modele: Mo, ancien: string, nouveau: string): unknown;
   fermerOnglet(chemin: string, ev: null, force: boolean): unknown;
   ouvrirOffice(chemin: string, opts: { force: boolean }): unknown;
@@ -102,7 +107,8 @@ export function mtimeDe(res: Response | null): number | null {
   try {
     const mt = res?.headers.get("X-Mtime");
     return mt ? parseFloat(mt) : null;
-  } catch {
+  } catch (err) {
+    journal.avertir("[editor] X-Mtime header unreadable:", err);
     return null;
   }
 }
@@ -112,7 +118,8 @@ export function shaDe(res: Response | null): string | null {
   try {
     const h = res?.headers.get("X-Sha256");
     return h && /^[0-9a-f]{64}$/.test(h) ? h : null;
-  } catch {
+  } catch (err) {
+    journal.avertir("[editor] X-Sha256 header unreadable:", err);
     return null;
   }
 }
@@ -177,8 +184,8 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       const voulu = eol === "crlf" ? fins.CRLF : fins.LF;
       const courant = modele.getEOL() === "\r\n" ? fins.CRLF : fins.LF;
       if (courant !== voulu) modele.pushEOL(voulu);
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] end-of-line change skipped:", err);
     }
   }
   /** Le modèle reflète exactement la version disque décrite : référence, base de précondition, format, conflit levé. */
@@ -254,8 +261,12 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
           "info",
         );
       }
-    } catch {
-      /* silencieux */
+    } catch (err) {
+      journal.warnThrottled(
+        "editor:external change check failed",
+        "[editor] external change check failed:",
+        err,
+      );
     }
   }
 
@@ -333,7 +344,11 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       _syncModelEol(modele, lu.eol);
       const courant = modele.getValue();
       const texte = lu.text ?? "";
-      if (courant !== texte) r.editionMinimale(modele, courant, texte);
+      if (courant !== texte && r.editionMinimale(modele, courant, texte) === false) {
+        // Le tampon n'a pas pris la version disque : base et conflit restent, la prochaine sauvegarde verra l'écart.
+        showToast(MESSAGE_RECHARGEMENT, "error");
+        return false;
+      }
       _adoptDisk(chemin, { ...lu, mtime: mt, sha });
       if (activeTabPath.value === chemin) {
         isEditorDirty.value = false;
@@ -355,7 +370,8 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       if (!res || !res.ok) return res && res.status === 404 ? "" : null;
       const lu = await r.lireTexte(res);
       return lu.binary ? null : (lu.text ?? "");
-    } catch {
+    } catch (err) {
+      journal.avertir("[editor] disk content unreadable:", err);
       return null;
     }
   }
@@ -415,7 +431,10 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       _mapSet(assistantStash, p, null);
       return;
     }
-    r.editionMinimale(modele, modele.getValue(), copie.content);
+    if (r.editionMinimale(modele, modele.getValue(), copie.content) === false) {
+      showToast("Restauration impossible. " + SUITE_ECHEC, "error");
+      return;
+    }
     _mapSet(assistantStash, p, null);
     if (activeTabPath.value === p) isEditorDirty.value = r.estModifie(p);
     if (isDiffView.value && activeTabPath.value === p) isDiffView.value = false;

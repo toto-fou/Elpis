@@ -10,5 +10,5 @@ export function parseYamlDocuments(text: string): Document.Parsed[] {
 
 /** JS value of a document (maps as `Map`: keys keep their type); throws on a bad merge source, an alias bomb, excess nesting. */
 export function yamlValue(doc: Document): unknown {
-  return doc.toJS({ mapAsMap: true, maxAliasCount: 10_000 });
+  return doc.toJS({ mapAsMap: true });
 }

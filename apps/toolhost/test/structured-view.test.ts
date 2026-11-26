@@ -70,7 +70,20 @@ describe("jsonView: anything that would not read back as written gives the raw t
   });
 });
 
+/** Classic alias bomb: 9 levels of 9 aliases each (9^9 values once expanded). */
+const ALIAS_BOMB = ['a: &a0 ["x","x","x","x","x","x","x","x","x"]']
+  .concat(Array.from({ length: 9 }, (_, i) => `a${i + 1}: &a${i + 1} [${Array(9).fill(`*a${i}`).join(",")}]`))
+  .join("\n");
+
 describe("yamlView", () => {
+  it("an alias bomb is refused quickly: raw text and a note", () => {
+    const t0 = performance.now();
+    const v = yamlView(ALIAS_BOMB);
+    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(v).toMatchObject({ kind: "raw", valid: true });
+    if (v.kind === "raw") expect(v.note).toMatch(/Excessive alias count/u);
+  });
+
   it("dumps in the file's key order, yes/no stay text (YAML 1.2)", () => {
     const text = "# comment\nzeta: 1\nalpha:\n  - x\n  - yes\n  - 1.5\nnested: {b: null, a: off}\n";
     expect(pretty(yamlView(text))).toBe(
@@ -134,14 +147,10 @@ describe("code tool outline of a YAML file", () => {
     expect(names("x: !vault |\n  s\n")).toEqual([["error", "yaml_error", 1]]);
   });
 
-  it("an alias bomb stops with an error element", () => {
-    const lines = ['a: &a ["x","x","x","x","x","x","x","x","x"]'];
-    for (let i = 1; i < 12; i++) {
-      const p = String.fromCharCode(97 + i - 1);
-      const q = String.fromCharCode(97 + i);
-      lines.push(`${q}: &${q} [${Array(9).fill(`*${p}`).join(",")}]`);
-    }
-    const items = outline(lines.join("\n"), "yaml");
-    expect(items.length).toBeGreaterThan(0);
+  it("an alias bomb is refused quickly with a yaml_error element", () => {
+    const t0 = performance.now();
+    const items = outline(ALIAS_BOMB, "yaml");
+    expect(performance.now() - t0).toBeLessThan(2000);
+    expect(items).toMatchObject([{ kind: "error", name: "yaml_error" }]);
   });
 });

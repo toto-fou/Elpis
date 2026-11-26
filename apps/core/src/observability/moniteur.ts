@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/moniteur.ts — moniteur de fond : CPU, RAM, débit disque, charge et ressources du process toutes les 2 s, 300 points gardés (BackgroundMonitor). */
-import { arrondiPy } from "@elpis/common";
+import { arrondiPy, bestEffort } from "@elpis/common";
+
+import { isFsAbsent } from "./expected-errors";
 
 import type { Journal } from "../journal";
 import {
@@ -45,11 +47,7 @@ function monotone(): number {
 
 /** Une mesure en échec ne casse pas le tour : la valeur par défaut est gardée. */
 function auMieux<T>(f: () => T, defaut: T): T {
-  try {
-    return f();
-  } catch {
-    return defaut;
-  }
+  return bestEffort("[observability] system metric", f, isFsAbsent) ?? defaut;
 }
 
 export class MoniteurFond {

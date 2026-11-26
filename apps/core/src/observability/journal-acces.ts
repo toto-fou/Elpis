@@ -4,15 +4,11 @@ import type { ServerResponse } from "node:http";
 
 import { ipDuClient } from "@elpis/auth";
 import type { Reseau, Session } from "@elpis/auth";
-import { estErreurPython, intPy, prefixePy, reprPy } from "@elpis/common";
+import { bestEffort, estErreurPython, intPy, prefixePy, reprPy } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
-import {
-  cheminJournalCommun,
-  ecrivainJournalCommun,
-  masquerJetonsApercu,
-} from "../events/journal-commun";
+import { cheminJournalCommun, ecrivainJournalCommun, masquerJetonsApercu } from "../events/journal-commun";
 import type { EcrivainJournal } from "../events/journal-commun";
 import type { EcrireJournal } from "../events/systeme";
 import { installerCrochetJournal } from "../journal";
@@ -166,13 +162,13 @@ export interface OptionsJournalAcces {
 
 /** `request.session.get("user_id")` lu après le traitement (connexion et déconnexion comprises) ; illisible → aucun. */
 function compteDeSession(requete: FastifyRequest): number | null {
-  try {
-    const s = (requete as { session?: Session | null }).session;
-    const sid = s?.contenu()["user_id"];
-    return sid === undefined || sid === null ? null : intPy(sid);
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort("[observability] access log session account", () => {
+      const s = (requete as { session?: Session | null }).session;
+      const sid = s?.contenu()["user_id"];
+      return sid === undefined || sid === null ? null : intPy(sid);
+    }) ?? null
+  );
 }
 
 function niveauAcces(statut: number, chemin: string, service: string): string {
@@ -225,11 +221,9 @@ export function journalAcces(o: OptionsJournalAcces): (app: FastifyInstance) => 
       const terminer = (): void => {
         if (fait) return;
         fait = true;
-        try {
-          journaliserRequete(requete, reponse.raw, chemin, debut, o);
-        } catch {
-          return;
-        }
+        bestEffort("[observability] access log line", () =>
+          journaliserRequete(requete, reponse.raw, chemin, debut, o),
+        );
       };
       reponse.raw.once("finish", terminer);
       reponse.raw.once("close", terminer);

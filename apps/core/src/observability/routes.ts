@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { exigerRole } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import {
+  bestEffort,
   ErreurPython,
   floatPy,
   FlottantPy,
@@ -112,22 +113,23 @@ function corpsOuVide(corps: unknown): Dict {
 function corpsTolere(req: FastifyRequest): unknown {
   try {
     return corpsJson(req);
-  } catch {
-    return {};
+  } catch (e) {
+    if (e instanceof HttpError && e.statusCode === 400) return {};
+    throw e;
   }
 }
 
 /** `_scrape_token` : jeton de scrape configuré, vide sinon. */
 function jetonScrape(): string {
-  try {
-    const metrics = readConfigJson()["metrics"];
-    const m = veritePy(metrics) ? metrics : {};
-    if (!estDict(m)) return "";
-    const jeton = m["scrape_token"];
-    return stripPy(strPy(veritePy(jeton) ? jeton : ""));
-  } catch {
-    return "";
-  }
+  return (
+    bestEffort("[observability] read scrape token", () => {
+      const metrics = readConfigJson()["metrics"];
+      const m = veritePy(metrics) ? metrics : {};
+      if (!estDict(m)) return "";
+      const jeton = m["scrape_token"];
+      return stripPy(strPy(veritePy(jeton) ? jeton : ""));
+    }) ?? ""
+  );
 }
 
 /** `_purge_where` : clauses paramétrées, les seuls fragments interpolés viennent de la liste fermée. */
@@ -468,7 +470,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
               event_types: corps["event_types"] ?? null,
               sources: corps["sources"] ?? null,
             });
-            await walCheckpoint(base).catch(() => undefined);
+            await bestEffort("[observability] metrics purge wal checkpoint", () => walCheckpoint(base));
           }
           void rep.headers(SANS_CACHE);
           return { dry_run: simulation, counted: comptes, deleted: supprimees };

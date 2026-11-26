@@ -5,11 +5,12 @@ import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { arrondiPy, estErreurPython, FlottantPy, intPy, veritePy } from "@elpis/common";
+import { arrondiPy, bestEffort, estErreurPython, FlottantPy, intPy, isErrno, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 
+import { isFsAbsent } from "../expected-errors";
 import type { PointSysteme } from "../moniteur";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../sondes";
 
@@ -217,19 +218,16 @@ export async function distinctUsers(x: Executeur, hours: number): Promise<number
 
 /** `_db_size_bytes` : fichier SQLite et ses fichiers -wal et -shm ; 0 si illisible. */
 export function dbSizeBytes(chemin: string): number {
-  try {
-    let total = 0;
-    for (const suffixe of ["", "-wal", "-shm"]) {
-      try {
-        total += statSync(chemin + suffixe).size;
-      } catch (e) {
-        if ((e as { code?: unknown }).code !== "ENOENT") throw e;
-      }
-    }
-    return total;
-  } catch {
-    return 0;
+  let total = 0;
+  for (const suffixe of ["", "-wal", "-shm"]) {
+    total +=
+      bestEffort(
+        "[observability] db file size",
+        () => statSync(chemin + suffixe).size,
+        (e) => isErrno(e, "ENOENT"),
+      ) ?? 0;
   }
+  return total;
 }
 
 /** `_dir_size_bytes` : parcours comme `os.walk` (liens vers des dossiers ni suivis ni comptés), arrêt dès 32 000 entrées lues (dossiers compris), 4 000 dossiers ouverts ou 1 s de parcours, la valeur partielle est alors rendue ; E/S asynchrones par lots, la boucle n'est jamais gelée. */
@@ -245,38 +243,43 @@ export async function dirSizeBytes(racine: string): Promise<number> {
     const entrees: Dirent[] = [];
     let plein = false;
     if (++ouverts > MAX_DOSSIERS || performance.now() > limite) return false;
-    try {
-      for await (const e of await opendir(dossier, { bufferSize: 1024 })) {
-        entrees.push(e);
-        if (++vus >= PLAFOND) {
-          plein = true;
-          break;
+    await bestEffort(
+      "[observability] read folder size",
+      async () => {
+        for await (const e of await opendir(dossier, { bufferSize: 1024 })) {
+          entrees.push(e);
+          if (++vus >= PLAFOND) {
+            plein = true;
+            break;
+          }
         }
-      }
-    } catch {
-      // dossier illisible : on garde ce qui a été lu
-    }
+      },
+      isFsAbsent,
+    );
     const sousDossiers: string[] = [];
     const fichiers: string[] = [];
     for (const e of entrees) {
       const p = path.join(dossier, e.name);
       let estDossier = e.isDirectory();
       if (!estDossier && e.isSymbolicLink())
-        estDossier = await stat(p).then(
-          (x) => x.isDirectory(),
-          () => false,
-        );
+        estDossier =
+          (await bestEffort(
+            "[observability] stat symlink",
+            () => stat(p).then((x) => x.isDirectory()),
+            isFsAbsent,
+          )) ?? false;
       if (!estDossier) fichiers.push(p);
       else if (!e.isSymbolicLink()) sousDossiers.push(p);
     }
     for (let i = 0; i < fichiers.length; i += 64) {
       const tailles = await Promise.all(
-        fichiers.slice(i, i + 64).map((f) =>
-          lstat(f).then(
-            (x) => x.size,
-            () => 0,
+        fichiers
+          .slice(i, i + 64)
+          .map((f) =>
+            bestEffort("[observability] lstat file", () => lstat(f).then((x) => x.size), isFsAbsent).then(
+              (taille) => taille ?? 0,
+            ),
           ),
-        ),
       );
       for (const t of tailles) total += t;
     }

@@ -3,6 +3,10 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { bestEffort } from "@elpis/common";
+
+import { isFsAbsent } from "./expected-errors";
+
 export const TZPATH = [
   "/usr/share/zoneinfo",
   "/usr/lib/zoneinfo",
@@ -355,12 +359,16 @@ function regleGlibc(nom: string): Regle {
 
 /** Fichier TZif nommé par `TZ` (chemin absolu ou clé de TZPATH) ; `null` s'il manque ou est invalide (lu alors comme une règle POSIX). */
 function zoneDuFichier(nom: string): Zone | null {
-  try {
-    const fichier = path.isAbsolute(nom) ? (existsSync(nom) ? nom : null) : fichierZone(nom);
-    return fichier === null ? null : new Zone(readFileSync(fichier));
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort(
+      "[observability] read TZ zone file",
+      () => {
+        const fichier = path.isAbsolute(nom) ? (existsSync(nom) ? nom : null) : fichierZone(nom);
+        return fichier === null ? null : new Zone(readFileSync(fichier));
+      },
+      isFsAbsent,
+    ) ?? null
+  );
 }
 
 /** Fuseau du process comme la glibc : `TZ` (fichier, `:fichier` ou règle POSIX, vide = « Universal »), sinon /etc/localtime, UTC à défaut. */
@@ -368,11 +376,13 @@ export function zoneDuProcess(env: NodeJS.ProcessEnv = process.env): Zone | Regl
   const tz = env["TZ"];
   const utc: Regle = { fixe: { decalage: 0, dst: false, abbr: "UTC" } };
   if (tz === undefined) {
-    try {
-      return new Zone(readFileSync("/etc/localtime"));
-    } catch {
-      return utc;
-    }
+    return (
+      bestEffort(
+        "[observability] read /etc/localtime",
+        () => new Zone(readFileSync("/etc/localtime")),
+        isFsAbsent,
+      ) ?? utc
+    );
   }
   let nom = tz === "" ? "Universal" : tz;
   if (nom.startsWith(":")) nom = nom.slice(1);

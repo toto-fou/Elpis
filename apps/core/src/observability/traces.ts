@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/traces.ts — erreurs volontairement avalées, comptées et journalisées sans changer le flot (shared_infra/observability/tracing.py). */
-import { comparePointsDeCode, estErreurAnnulation, estErreurPython, prefixePy, strPy } from "@elpis/common";
+import {
+  bestEffort,
+  comparePointsDeCode,
+  estErreurAnnulation,
+  estErreurPython,
+  prefixePy,
+  strPy,
+} from "@elpis/common";
 
 import { journal } from "../journal";
 
@@ -27,7 +34,7 @@ function nomType(e: unknown): string {
 
 /** `record` : comptabilise une erreur avalée ; ne lève jamais. */
 export function record(tag: string, e: unknown): void {
-  try {
+  bestEffort("[observability] swallow counter", () => {
     let compte = comptes.get(tag);
     if (compte === undefined) {
       const cle = comptes.size >= MAX_TAGS ? "__overflow__" : tag;
@@ -39,9 +46,7 @@ export function record(tag: string, e: unknown): void {
     compte.last_ts = Date.now() / 1000;
     compte.last_type = nomType(e);
     compte.last_msg = prefixePy(e instanceof Error ? e.message : strPy(e), 200);
-  } catch {
-    return;
-  }
+  });
 }
 
 function journaliser(tag: string, e: unknown, niveau: "debug" | "warn"): void {

@@ -3,6 +3,7 @@
 import {
   arrondiEntierPy,
   arrondiPy,
+  bestEffort,
   estChiffresPy,
   fixePy,
   floatPy,
@@ -19,6 +20,7 @@ import { greatest, localPartInt } from "@elpis/db";
 import type { Dialecte, Executeur } from "@elpis/db";
 
 import { lastHeartbeatAt } from "../echantillonneur";
+import { isBadValue } from "../expected-errors";
 import { aggregateSeries, couleur, granularityFor, planBuckets, resolveTz, toChart } from "../series";
 import type { Agregat } from "../series";
 import { tokenBreakdown, usageCacheTotals, usageGroup, usageTotals } from "../usage-registre";
@@ -71,12 +73,12 @@ function since(hours: number): number {
 
 /** `_fmt_tokens` : « 845 », « 12,3 k », « 245 k », « 1,2 M » (même format que le front). */
 export function fmtTokens(v: unknown): string {
-  let n: number;
-  try {
-    n = maxPy(0.0, floatPy(veritePy(v) ? v : 0));
-  } catch {
-    return "0";
-  }
+  const n = bestEffort(
+    "[observability] format tokens",
+    () => maxPy(0.0, floatPy(veritePy(v) ? v : 0)),
+    isBadValue,
+  );
+  if (n === undefined) return "0";
   const dec = (x: number, chiffres: number): string => {
     let s = fixePy(x, chiffres);
     if (s.includes(".")) s = s.replace(/0+$/u, "").replace(/\.$/u, "");
@@ -89,13 +91,13 @@ export function fmtTokens(v: unknown): string {
 
 /** `_usernames` : id → nom en une requête ; table illisible = aucun nom. */
 async function usernames(x: Executeur): Promise<Map<number, string>> {
-  try {
-    return new Map(
-      (await x.valeurs("SELECT id, username FROM users")).map((r) => [intPy(r[0]), strPy(r[1])]),
-    );
-  } catch {
-    return new Map();
-  }
+  const lignes = await bestEffort("[observability] usage usernames", async () =>
+    (await x.valeurs("SELECT id, username FROM users")).map((r): [number, string] => [
+      intPy(r[0]),
+      strPy(r[1]),
+    ]),
+  );
+  return new Map(lignes ?? []);
 }
 
 /** `business_hours_cfg` : début, fin et jours ISO de la plage de bureau (lundi à vendredi par défaut). */

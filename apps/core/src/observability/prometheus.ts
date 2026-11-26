@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/prometheus.ts — exposition Prometheus de `/api/admin/metrics/prometheus` : jauges de la base, de l'usage par fenêtre, du système, du process et du serveur LLM (routes/admin/metrics.py). */
-import { arrondiPy, intPy, prefixePy, reprFlottant, stripPy, strPy, veritePy } from "@elpis/common";
+import {
+  arrondiPy,
+  bestEffort,
+  intPy,
+  prefixePy,
+  reprFlottant,
+  stripPy,
+  strPy,
+  veritePy,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 import { egauxEnTempsConstant } from "@elpis/security";
@@ -240,17 +249,12 @@ export async function textePrometheus(s: SourcesPrometheus): Promise<string> {
   lignes.push(`elpis_disk_total_bytes ${disque.total}`);
   lignes.push("# HELP elpis_proc Per-process resource & app counters (live)", "# TYPE elpis_proc gauge");
   for (const [nom, accesseur] of s.echantillons) {
-    let valeur: number;
-    try {
-      valeur = Number(accesseur());
-    } catch {
-      continue;
-    }
+    const valeur = bestEffort(`[observability] prometheus sample ${nom}`, () => Number(accesseur()));
+    if (valeur === undefined) continue;
     lignes.push(`elpis_proc{metric="${nom}",pid="${s.pid}"} ${reprFlottant(valeur)}`);
   }
-  await s
-    .santeLlm()
-    .then((h) => jaugesLlm(h, lignes))
-    .catch(() => undefined);
+  await bestEffort("[observability] prometheus llm gauges", async () =>
+    jaugesLlm(await s.santeLlm(), lignes),
+  );
   return lignes.join("\n") + "\n";
 }

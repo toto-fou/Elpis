@@ -1073,7 +1073,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 - **Interleaved chat**: text and tools alternate in their actual order (`segTexts` +
   `step.seg`); `tool_history` is sent as a **delta**, not cumulatively.
 - **Frozen messages**: persisted messages are not made reactive
-  (`features/chat/historique/historique.ts`); mutations go through `setMsgUi`
+  (`features/chat/history/historique.ts`); mutations go through `setMsgUi`
   only.
 - **Single serialization**: one serializer per complex payload (e.g.
   `execConfigPayload()` in the console).
@@ -1148,7 +1148,7 @@ keep their own policy.
 A document `about:srcdoc`, `about:blank`, `blob:` or `data:` opened by the page
 inherits this policy: its inline scripts are blocked there. Two cases:
 
-- **HTML preview of a code block** (`features/chat/rendu/enrichissement.ts`):
+- **HTML preview of a code block** (`features/chat/render/enrichissement.ts`):
   the iframe (`sandbox="allow-scripts"`, opaque origin) loads `/apercu-code`,
   a fixed core page with its own policy (`POLITIQUE_APERCU_CODE`: sandboxed
   even when opened alone, `default-src 'none'`, inline scripts and styles,
@@ -1899,7 +1899,7 @@ Shipped library: only the assistant skills (`creer-un-skill`, `creer-une-routine
 business skills are those of the accounts or the admin. ⚠ Do not bundle an orphan `.md`; purge the
 `__pycache__` before packaging.
 
-**Creation assistants.** On the frontend, `features/chat/coeur/assistants.ts` describes each assistant (scoping
+**Creation assistants.** On the frontend, `features/chat/core/assistants.ts` describes each assistant (scoping
 fields, tool categories, pinned skill, opener); a single `FormulaireAssistant` and a single `lancerAssistant`
 serve them. In the core, `routine_save` and `ask_user` are **built-in tools of the turn** (like `generate_image`,
 `task` and `rag_*`), with no MCP family: `outils/integres/routine.ts` creates a routine **always paused** through the

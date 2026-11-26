@@ -20,7 +20,7 @@
 //  2. LE MIROIR ENTRE DEUX MODULES — la même règle « qu'est-ce qu'une
 //     sauvegarde mémoire » existe en DEUX copies :
 //        * ``features/chat/message/effets.ts`` ``estEcritureMemoire``
-//        * ``features/chat/outils/segments.ts`` ``genreEtape``
+//        * ``features/chat/tools/segments.ts`` ``genreEtape``
 //     Elles doivent reconnaître exactement le même ensemble d'actions
 //     (``add|replace|remove|rewrite``). Si elles divergent, un step
 //     reconstruit au rechargement d'une conversation est taggé

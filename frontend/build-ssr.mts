@@ -7,7 +7,7 @@ import { build } from "esbuild";
 const ici = (chemin: string): string => fileURLToPath(new URL(chemin, import.meta.url));
 
 await build({
-  entryPoints: [ici("./src/features/chat/rendu/echarts-ssr.ts")],
+  entryPoints: [ici("./src/features/chat/render/echarts-ssr.ts")],
   outfile: ici("./dist/echarts-ssr.cjs"),
   bundle: true,
   platform: "node",

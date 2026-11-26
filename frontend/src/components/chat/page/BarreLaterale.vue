@@ -366,7 +366,7 @@ const courante = (id: string): boolean =>
 
         <!-- Recherche : déclenchée par la loupe de la section (ou par le
                    rail réduit). Pas de barre permanente au-dessus des chats — le
-                   champ n'apparaît QUE quand searchOpen. État : src/features/chat/historique/recherche.ts. -->
+                   champ n'apparaît QUE quand searchOpen. État : src/features/chat/history/recherche.ts. -->
         <div v-show="b.searchOpen" class="px-2 pt-2 pb-1 shrink-0">
           <div class="relative">
             <!-- Requête au serveur en cours : la loupe devient une roue, les résultats restent en place. -->

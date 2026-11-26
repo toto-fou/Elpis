@@ -9,7 +9,7 @@
 //   narration → round B (1 tool) → content → final.
 // - GET /api/saved/chats/c1 : chat PERSISTÉ avec DEUX messages assistant
 //   tooled dont le 2e porte une tool_history CUMULATIVE (préfixe = celle du
-//   1er) → teste la reconstruction sans duplication (features/chat/outils/segments.ts).
+//   1er) → teste la reconstruction sans duplication (features/chat/tools/segments.ts).
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -99,7 +99,7 @@ const SAVED_CHAT = {
         { role: 'user', content: 'Fais B' },
         { role: 'assistant', content: 'Réponse 2 finale.', tool_history: TH2 },
         { role: 'user', content: 'Fais C' },
-        // thinking : seul le DERNIER assistant le garde au reload (features/chat/historique)
+        // thinking : seul le DERNIER assistant le garde au reload (features/chat/history)
         // → valide « thinking EN TÊTE » sur un message tooled reconstruit.
         { role: 'assistant', content: 'Réponse 3 finale.', tool_history: TH3,
           tool_history_delta: true,

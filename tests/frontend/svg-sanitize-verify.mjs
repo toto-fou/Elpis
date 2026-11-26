@@ -32,7 +32,7 @@ for (const f of ['../node_modules/dompurify/dist/purify.min.js'])
     await p.addScriptTag({ content: fs.readFileSync(F + f, 'utf8') });
 // Nettoyeur porté en TS (frontend/src/features/chat/render/svg.ts, sans import) : types effacés par Node, posé
 // sous son nom historique comme le fait l'entrée du chat.
-const svgTs = stripTypeScriptTypes(fs.readFileSync(F + 'src/features/chat/rendu/svg.ts', 'utf8')).replace(/^export /gm, '');
+const svgTs = stripTypeScriptTypes(fs.readFileSync(F + 'src/features/chat/render/svg.ts', 'utf8')).replace(/^export /gm, '');
 await p.addScriptTag({ content: svgTs + '\nwindow.elpisSvg = { sanitizeSvg: (s) => sanitizeSvg(s, window.DOMPurify) };' });
 
 for (const [nom, svg] of Object.entries(PAYLOADS)) {

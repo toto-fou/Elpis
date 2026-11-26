@@ -32,7 +32,7 @@ function json(res, obj, status = 200) {
 // Chat « Demo reprise » : 1er tour = boucle d'outils stoppée (variante 1), 2e
 // tour = texte coupé par plafond de tokens (variante 2). Les marqueurs de
 // troncature sont persistés SUR le message (comme le fait la route) →
-// l'historique (features/chat/historique) les réhydrate au chargement. Le 1er tour, suivi d'un autre, n'est
+// l'historique (features/chat/history) les réhydrate au chargement. Le 1er tour, suivi d'un autre, n'est
 // PLUS reprenable : son bandeau ne doit pas s'afficher (2026-09-24 — il restait
 // affiché et son bouton ne faisait rien). « Demo outils » porte la variante 1
 // sur sa DERNIÈRE bulle.

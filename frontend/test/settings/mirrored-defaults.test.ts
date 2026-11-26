@@ -27,7 +27,7 @@ describe("settings defaults on the front", () => {
 
   it("the tools switch has the same default (on) in the settings and in the chat", () => {
     expect(read("features", "settings", "modale.ts")).toContain("d.enable_mcp ??= true;");
-    expect(read("features", "chat", "coeur", "generation.ts")).toContain(
+    expect(read("features", "chat", "core", "generation.ts")).toContain(
       "const mcp = r.settings.value.enable_mcp !== false;",
     );
   });

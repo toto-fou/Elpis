@@ -86,7 +86,7 @@ function surFichiers(e: Event): void {
                            sans lui ils s'ancraient sur la bande pleine largeur et
                            ne suivaient pas la largeur de la barre de prompt. -->
       <!-- ref composeColRef : hauteur observée (ResizeObserver,
-                           features/chat/coeur) pour caler le spacer de fin de chat et le
+                           features/chat/core) pour caler le spacer de fin de chat et le
                            bouton « descendre » au-dessus de la pile de widgets. -->
       <div
         :ref="(el) => (p.composeColRef = el as HTMLElement | null)"

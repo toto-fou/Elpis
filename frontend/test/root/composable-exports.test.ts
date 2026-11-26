@@ -9,7 +9,7 @@ const SRC = join(import.meta.dirname, "../../src");
 
 // Modules flattened together into the root object; add one here at the same time as its spread.
 const COMPOSABLES = [
-  "features/chat/coeur/chat.ts",
+  "features/chat/core/chat.ts",
   "features/settings/reglages.ts",
   "features/editor/editeur.ts",
   "features/auth/auth.ts",

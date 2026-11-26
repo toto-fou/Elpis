@@ -3,7 +3,7 @@
 // backend : au chargement d'un chat dont ``GET /api/saved/chats/{id}`` porte
 // ``ctx_usage``, la puce « ctx » sous le composeur affiche l'occupation
 // restaurée ; un chat SANS ctx_usage n'en affiche pas ; aucune erreur JS.
-// Couvre AUSSI les seuils de couleur de la jauge (kvColor, `features/chat/modeles/modeles.ts`) : le
+// Couvre AUSSI les seuils de couleur de la jauge (kvColor, `features/chat/models/modeles.ts`) : le
 // palier « accent » — recoloré en or/terracotta par le skin Elpis, donc lu
 // comme un avertissement — ne s'allume qu'à partir de 65 %.
 //

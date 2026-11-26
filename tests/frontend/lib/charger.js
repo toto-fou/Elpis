@@ -104,7 +104,7 @@ function apiImagesInerte() {
     };
 }
 
-/** Moteur Markdown porté (features/chat/rendu), sans marked : texte échappé, comme la page sans vendor. */
+/** Moteur Markdown porté (features/chat/render), sans marked : texte échappé, comme la page sans vendor. */
 function moteurMarkdownSansMarked() {
     return require('../../../frontend/src/features/chat/render/markdown.ts').creerMoteurMarkdown({ analyseur: undefined });
 }

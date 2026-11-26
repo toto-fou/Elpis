@@ -29,10 +29,10 @@ const COLOR_PREFIXES = [
   "placeholder",
 ];
 const LITERAL_TABLES: readonly [string, string][] = [
-  ["KV_TONES", "src/features/chat/modeles/modeles.ts"],
-  ["MCP_CAT_STYLES", "src/features/chat/coeur/formats.ts"],
+  ["KV_TONES", "src/features/chat/models/modeles.ts"],
+  ["MCP_CAT_STYLES", "src/features/chat/core/formats.ts"],
   ["SANDBOX_TONES", "src/features/settings/sandbox.ts"],
-  ["HEADER_ICON", "src/features/chat/composeur/slash.ts"],
+  ["HEADER_ICON", "src/features/chat/composer/slash.ts"],
 ];
 // Light shades only: beyond, the colour is already dark.
 const LIGHT_SHADE_MAX = 300;
@@ -93,7 +93,7 @@ describe("no Tailwind class composed on the fly", () => {
   });
 
   it("KV_TONES values are complete classes", () => {
-    const src = read(join(SRC, "features", "chat", "modeles", "modeles.ts"));
+    const src = read(join(SRC, "features", "chat", "models", "modeles.ts"));
     const start = src.indexOf("KV_TONES");
     const block = src.slice(start, src.indexOf("}", src.indexOf("{", start)) + 1);
     const classes = [...block.matchAll(/['"]([a-z-]+(?:-\d+)?(?:\/\d+)?)['"]/g)].map((m) => m[1] ?? "");

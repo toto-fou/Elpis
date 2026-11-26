@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { journal } from "../../../platform/journal";
 /** frontend/src/features/chat/render/graphiques.ts — graphiques du chat (outils chart_<type>) avec ECharts : jetons de couleur clair/sombre, mise en forme posée côté client, carte (morphose, tableau, PNG, agrandir), KPI et tableaux HTML échappés. */
+import { journal } from "../../../platform/journal";
 
 type Option = Record<string, unknown>;
 

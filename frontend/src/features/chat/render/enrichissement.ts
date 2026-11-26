@@ -444,15 +444,15 @@ function blocSvg(pre: HTMLElement, rawText: string): void {
   const copyBtn = document.createElement("button");
   copyBtn.className =
     "text-[10px] text-slate-400 hover:text-rose-600 flex items-center gap-1 transition-colors font-medium";
-  copyBtn.innerHTML = '<i class="ph ph-copy text-xs"></i> Copier';
+  const libelleCopier = '<i class="ph ph-copy text-xs"></i> Copier';
+  copyBtn.innerHTML = libelleCopier;
   copyBtn.title = "Copier le code SVG";
   hdr.appendChild(copyBtn);
   wrapper.appendChild(hdr);
   const copie = (): void => {
-    const orig = copyBtn.innerHTML;
     copyBtn.innerHTML = '<i class="ph ph-check text-xs text-green-500"></i> Copié';
     setTimeout(() => {
-      copyBtn.innerHTML = orig;
+      copyBtn.innerHTML = libelleCopier;
     }, 1500);
   };
   copyBtn.onclick = async () => {
@@ -471,10 +471,9 @@ function blocSvg(pre: HTMLElement, rawText: string): void {
         copie();
       } catch (err2) {
         journal.avertir("[chat] diagram copy failed", err, err2);
-        const orig = copyBtn.innerHTML;
         copyBtn.innerHTML = '<i class="ph ph-warning text-xs"></i> Copie impossible';
         setTimeout(() => {
-          copyBtn.innerHTML = orig;
+          copyBtn.innerHTML = libelleCopier;
         }, 1500);
       }
     }

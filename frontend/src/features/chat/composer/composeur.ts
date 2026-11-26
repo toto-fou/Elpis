@@ -7,6 +7,7 @@ import type { CtxSlash, VueSlash } from "./slash.ts";
 import { creerTemplates } from "./templates.ts";
 import type { VueTemplates } from "./templates.ts";
 import { journal } from "../../../platform/journal";
+import { captureSessionGuard } from "../core/session-guard";
 
 export interface PieceJointe {
   name: string;
@@ -42,6 +43,7 @@ export interface RefsComposeur {
 export interface ContexteComposeur {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
   showToast(message: string, type?: string): void;
+  readonly readUser?: (() => unknown) | undefined;
   sendMessage(): unknown;
   readonly autoResize?: (() => void) | undefined;
   [cle: string]: unknown;
@@ -138,9 +140,9 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
 
   // Un seul avis tant que l'arbre n'a pas pu être relu.
   let arbreSignale = false;
-  function signalerArbre(cause: unknown): void {
+  function signalerArbre(cause: unknown, sessionActive: () => boolean): void {
     journal.avertir("[chat] file tree for mentions failed", cause);
-    if (arbreSignale) return;
+    if (arbreSignale || !sessionActive()) return;
     arbreSignale = true;
     showToast(
       "La liste des fichiers n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
@@ -153,6 +155,7 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
     if (tous.length > 0 && Date.now() - dateCache < 30000) return Promise.resolve();
     if (enVol) return enVol;
     isMentionLoading.value = tous.length === 0;
+    const sessionActive = captureSessionGuard(ctx.readUser);
     enVol = (async () => {
       try {
         const res = await fetchAuth("/api/sandbox/tree", {}, true);
@@ -162,9 +165,9 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
           tries = null;
           dateCache = Date.now();
           arbreSignale = false;
-        } else signalerArbre(res ? `HTTP ${res.status}` : "no response");
+        } else signalerArbre(res ? `HTTP ${res.status}` : "no response", sessionActive);
       } catch (err) {
-        signalerArbre(err);
+        signalerArbre(err, sessionActive);
       } finally {
         isMentionLoading.value = false;
         enVol = null;

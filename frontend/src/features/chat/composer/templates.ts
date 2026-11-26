@@ -248,6 +248,7 @@ export interface RefsTemplates {
 export interface CtxTemplates {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
   showToast(message: string, type?: string): void;
+  readonly readUser?: (() => unknown) | undefined;
   readonly userName?: string;
   readonly autoResize?: (() => void) | undefined;
   openSettingsTab?: (onglet: string) => unknown;
@@ -315,6 +316,7 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
         "La liste des gabarits n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
         "error",
       ),
+    ctx.readUser,
   );
 
   const templateFill = reactive<SaisieTemplate>(VIDE()) as SaisieTemplate;

@@ -121,6 +121,7 @@ export interface AgentsSlash {
 export interface CtxSlash {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
   showToast(message: string, type?: string): void;
+  readonly readUser?: (() => unknown) | undefined;
   readonly autoResize?: (() => void) | undefined;
   readonly env?: EnvSlash;
   manualCompress?: () => unknown;
@@ -257,6 +258,7 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
         "La liste des skills n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
         "error",
       ),
+    ctx.readUser,
   );
   // Prompts personnels et reçus en partage : deux routes lues ensemble, une liste.
   const prompts = listeServeur<PromptSlash>(
@@ -288,6 +290,7 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
         "La liste des prompts n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
         "error",
       ),
+    ctx.readUser,
   );
 
   function prechargerCatalogue(relire?: boolean): void {

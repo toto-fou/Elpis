@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { journal } from "../../../platform/journal";
 /** frontend/src/features/chat/render/fin-de-bloc.ts — répare la fin inachevée du texte affiché du bloc actif (marqueurs Markdown sans fermeture) avant son analyse. */
+import { journal } from "../../../platform/journal";
 
 const BLANC = /\s/;
 const PONCTUATION = /[\p{P}\p{S}]/u;

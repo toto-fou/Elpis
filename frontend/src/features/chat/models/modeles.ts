@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 
 import type { FetchAuth } from "../stream/aides.ts";
 import { journal } from "../../../platform/journal";
+import { captureSessionGuard } from "../core/session-guard";
 
 export type VueModeles = Pick<typeof Vue, "watch" | "ref" | "nextTick" | "computed"> &
   Partial<Pick<typeof Vue, "onScopeDispose">>;
@@ -210,7 +211,12 @@ export function fmtPropVal(val: unknown): string {
 
 const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxModeles) {
+export function setupChatModels(
+  vue: VueModeles,
+  refs: RefsModeles,
+  ctx: CtxModeles,
+  readUser?: () => unknown,
+) {
   const { watch, ref, nextTick, computed } = vue;
   const onScopeDispose = vue.onScopeDispose ?? ((_fn: () => void): void => undefined);
   const {
@@ -281,9 +287,9 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
 
   // Un seul avis tant que les connecteurs n'ont pas pu être relus.
   let connecteursSignales = false;
-  function signalerConnecteurs(cause: unknown): void {
+  function signalerConnecteurs(cause: unknown, sessionActive: () => boolean): void {
     journal.avertir("[chat] model connectors load failed", cause);
-    if (connecteursSignales) return;
+    if (connecteursSignales || !sessionActive()) return;
     connecteursSignales = true;
     showToast(
       "La liste des modèles n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
@@ -293,10 +299,11 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
 
   async function loadLlmConnectors(): Promise<void> {
     if (modeConsole()) return;
+    const sessionActive = captureSessionGuard(readUser);
     try {
       const res = await fetchAuth("/api/llm/connectors", {}, true);
       if (!res || !res.ok) {
-        signalerConnecteurs(res ? `HTTP ${res.status}` : "no response");
+        signalerConnecteurs(res ? `HTTP ${res.status}` : "no response", sessionActive);
         return;
       }
       connecteursSignales = false;
@@ -323,7 +330,7 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
       if (!builtinAllowed.value && !connecteurChoisi()) premierConnecteurAutorise();
       for (const c of pickerConnectors.value) void loadConnModels(c.id);
     } catch (err) {
-      signalerConnecteurs(err);
+      signalerConnecteurs(err, sessionActive);
     }
   }
 

@@ -4,7 +4,7 @@ import type { Base } from "@elpis/db";
 import { ouvrirBase, reglagesBase } from "@elpis/db";
 
 import { Journal } from "../journal";
-import type { Lecture } from "./arguments";
+import type { Exit } from "./arguments";
 
 /** Sorties d'une commande (le processus, ou des tampons dans les tests). */
 export interface Sorties {
@@ -17,9 +17,8 @@ export const sortiesProcessus: Sorties = {
   erreur: (t) => process.stderr.write(t),
 };
 
-/** Aide ou erreur d'argparse écrite telle quelle ; `null` si la ligne de commande est lue. */
-export function sortieArguments(lu: Lecture, s: Sorties): number | null {
-  if ("valeurs" in lu) return null;
+/** Help or usage error written as is; returns its exit code. */
+export function sortieArguments(lu: Exit, s: Sorties): number {
   if (lu.stdout) s.sortie(lu.stdout);
   if (lu.stderr) s.erreur(lu.stderr);
   return lu.code;

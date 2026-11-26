@@ -10,6 +10,7 @@ import {
   comparePointsDeCode,
   intPy,
   strPy,
+  safeSlice,
   veritePy,
 } from "@elpis/common";
 
@@ -127,7 +128,7 @@ export function typeDe(jeton: string): TypeJeton | null {
   return (TYPES.find((t) => PREFIXES[t] === p) ?? null) as TypeJeton | null;
 }
 
-/** `s.split()` de Python : coupe sur les blancs Unicode de `str.isspace`. */
+/** Mots de `s`, séparés par les blancs de `trim()` (jeu JavaScript, qui n'inclut pas U+001C..U+001F ni U+0085). */
 function motsPy(s: string): string[] {
   const mots: string[] = [];
   let mot = "";
@@ -144,9 +145,7 @@ function motsPy(s: string): string[] {
 }
 
 export function nomPropre(nom: unknown, defaut: string): string {
-  const n = Array.from(motsPy(strPy(veritePy(nom) ? nom : "")).join(" "))
-    .slice(0, NOM_MAX)
-    .join("");
+  const n = safeSlice(motsPy(strPy(veritePy(nom) ? nom : "")).join(" "), 0, NOM_MAX);
   return n || defaut;
 }
 
@@ -298,7 +297,7 @@ export async function resoudreJeton(
 ): Promise<JetonResolu | null> {
   const tok = String(jeton ?? "").trim();
   const type = typeDe(tok);
-  if (!type || !types.includes(type) || Array.from(tok).length < 20) return null;
+  if (!type || !types.includes(type) || tok.length < 20) return null;
   const config = dep.config();
   const pol = politique(config);
   if (!typeActif(type, pol)) return null;

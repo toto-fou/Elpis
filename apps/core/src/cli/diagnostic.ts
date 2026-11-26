@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/cli/diagnostic.ts — contrôles de `./elpis doctor` faits par le core : dossiers de données sur disque local (verrou_fichier fs-local), réglages lus dans la configuration. */
-import { pyPath, rstripPy, stripPy } from "@elpis/common";
+import { pyPath, trimEndChars } from "@elpis/common";
 import { config, configRag, DB_BACKENDS_RETIRED, pyJoin, pyParent } from "@elpis/config";
 import { systemesDistants } from "@elpis/locks";
 
@@ -16,7 +16,7 @@ export function cheminsDeDonnees(env: NodeJS.ProcessEnv = process.env): string[]
     config.USER_SKILLS_DIR,
     env["APP_FILE_HISTORY_DIR"] || pyJoin(config.PROJECT_ROOT, "user_db/file_history"),
   ].map(pyPath);
-  const execution = stripPy(env["ELPIS_RUNTIME_DIR"] ?? "");
+  const execution = (env["ELPIS_RUNTIME_DIR"] ?? "").trim();
   if (execution) out.push(pyPath(execution));
   return out;
 }
@@ -35,8 +35,8 @@ export function fsLocal(chemins: readonly string[], s: Sorties, montages?: strin
 /** Dossiers du RAG que le lanceur donne au core et à l'extracteur : magasin (`RAG_STORE_DIR` > `rag.store_dir` > `<base>/rag`), cache (`RAG_CACHE_DIR` > `<magasin>-cache`). */
 export function dossiersRag(env: NodeJS.ProcessEnv = process.env): { magasin: string; cache: string } {
   const magasin = configRag().store_dir;
-  const cache = stripPy(env["RAG_CACHE_DIR"] ?? "");
-  return { magasin, cache: cache ? pyPath(cache) : `${rstripPy(magasin, "/")}-cache` };
+  const cache = (env["RAG_CACHE_DIR"] ?? "").trim();
+  return { magasin, cache: cache ? pyPath(cache) : `${trimEndChars(magasin, "/")}-cache` };
 }
 
 /** `config NOM` : réglage texte de la configuration (SANDBOX_DIR, LLAMA_URL, RAG_STORE_DIR, RAG_CACHE_DIR…) ; `base-retiree` : « oui » si le moteur est retiré. */

@@ -2,7 +2,7 @@
 /** apps/core/src/ecoute.ts — adresse d'écoute d'un process du core. */
 import { existsSync, readFileSync } from "node:fs";
 
-import { stripPy, strPy, veritePy } from "@elpis/common";
+import { strPy, veritePy } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 
 import type { Journal } from "./journal";
@@ -24,7 +24,7 @@ export function hotePourConfig(cfg: Record<string, unknown>): string {
   if (veritePy((https as Record<string, unknown>)["enabled"] ?? false)) return "127.0.0.1";
   const listen = s["listen"];
   if (listen === undefined || listen === null) return "0.0.0.0";
-  return stripPy(strPy(listen)).toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
+  return strPy(listen).trim().toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
 }
 
 /** Hôte par défaut selon `config.json` : absent ou illisible → boucle locale (prudence), `BIND` reste le recours. */

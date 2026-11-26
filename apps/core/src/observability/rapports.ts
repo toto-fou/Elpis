@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/rapports.ts — rapport quotidien d'usage : instantané des widgets curés, stockage par jour, digest idempotent notifié aux admins (daily_report.py, daily_reports_store.py). */
-import { bestEffort, FlottantPy, intPy, pyJsonDumps, pyJsonLoads, stripPy, strPy } from "@elpis/common";
+import { bestEffort, FlottantPy, intPy, pyJsonDumps, pyJsonLoads, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getAllUsers } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
@@ -155,7 +155,7 @@ function valeurAffichee(widgets: unknown, wid: string): string {
   const w = d as Dict;
   if (Object.hasOwn(w, "error") || w["value"] === null || w["value"] === undefined) return "—";
   const unit = w["unit"] ? strPy(w["unit"]) : "";
-  return stripPy(`${strPy(w["value"])} ${unit}`);
+  return `${strPy(w["value"])} ${unit}`.trim();
 }
 
 /** `_summary_text` : corps court de la notification aux admins. */
@@ -173,8 +173,7 @@ export function summaryText(payload: Dict): string {
 /** `_date_to_ref_id` : `AAAA-MM-JJ` → `AAAAMMJJ` (lien vers ce rapport), `null` si la date est inattendue. */
 export function dateToRefId(date: string): number | null {
   return (
-    bestEffort("[observability] report date ref", () => intPy(strPy(date).replaceAll("-", "")), isBadValue) ??
-    null
+    bestEffort("[observability] report date ref", () => intPy(date.replaceAll("-", "")), isBadValue) ?? null
   );
 }
 

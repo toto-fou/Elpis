@@ -2,17 +2,7 @@
 /** apps/core/src/observability/usage-contexte.ts — qui consomme, pour le compte de quoi : contexte d'usage porté par l'appel et enregistrement d'un tour (shared_infra/observability/usage_ctx.py). */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import {
-  bestEffort,
-  estDict,
-  estErreurPython,
-  intPy,
-  maxPy,
-  minPy,
-  stripPy,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { bestEffort, estDict, estErreurPython, intPy, veritePy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { cacheRapporte } from "../loop/usage-requete";
@@ -44,7 +34,7 @@ export interface OptionsPorteeUsage {
 }
 
 function nomSource(source: string | null | undefined): string {
-  return stripPy(source || "unknown") || "unknown";
+  return (source || "unknown").trim() || "unknown";
 }
 
 /** Contexte d'un `usage_scope` imbriqué : compte hérité, origine et parent gardés tant qu'aucune origine n'est donnée. */
@@ -111,7 +101,7 @@ export function normalizeUsage(usage: unknown): UsageNormalise {
   if (estDict(det)) {
     try {
       const brut = Object.hasOwn(det, "reasoning_tokens") ? det["reasoning_tokens"] : null;
-      raisonnement = maxPy(0, intPy(veritePy(brut) ? brut : 0));
+      raisonnement = Math.max(0, intPy(veritePy(brut) ? brut : 0));
     } catch (e) {
       if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
       raisonnement = 0;
@@ -162,12 +152,12 @@ function execution(): ExecutionPourUsage | null {
 
 /** `_engine_key` : `builtin`, `conn:<id>` ou `url:<racine>`, vide si le moteur est illisible. */
 function cleMoteur(): string {
-  return bestEffort("[observability] usage engine key", () => strPy(currentEngine().key || "")) ?? "";
+  return bestEffort("[observability] usage engine key", () => currentEngine().key || "") ?? "";
 }
 
 function explicite(v: number | null | undefined, defaut: number): number {
   if (v === null || v === undefined) return defaut;
-  return maxPy(0, intPy(veritePy(v) ? v : 0));
+  return Math.max(0, intPy(veritePy(v) ? v : 0));
 }
 
 export interface TourUsage {
@@ -198,10 +188,10 @@ export function recordTurnUsage(x: Executeur, t: TourUsage): Promise<boolean> {
     const inT = explicite(t.inputTokens, norm.input_tokens);
     const outT = explicite(t.outputTokens, norm.output_tokens);
     let thinkT = explicite(t.thinkingTokens, norm.thinking_tokens);
-    if (outT) thinkT = minPy(thinkT, outT);
-    const toolT = minPy(norm.tool_tokens, inT);
+    if (outT) thinkT = Math.min(thinkT, outT);
+    const toolT = Math.min(norm.tool_tokens, inT);
     const mesurees = explicite(t.cacheReportedCalls, inT > 0 && cacheRapporte(t.usage) ? 1 : 0);
-    const servies = minPy(explicite(t.cacheHitCalls, norm.cache_read_tokens > 0 ? 1 : 0), mesurees);
+    const servies = Math.min(explicite(t.cacheHitCalls, norm.cache_read_tokens > 0 ? 1 : 0), mesurees);
     const status = t.status ?? "ok";
     const errorKind = t.errorKind ?? "";
     const run = execution();

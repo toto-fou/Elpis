@@ -12,7 +12,6 @@ import {
   modePartage,
   pyJsonDumps,
   pyJsonLoads,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
@@ -205,11 +204,18 @@ export function savePassword(motDePasse: string, pending = false): void {
 /** Mot de passe de la cible enregistrée sans bascule (aucun pour un moteur retiré), ou "". */
 export function pendingPassword(): string {
   const pending = get(get(readConfigJson(), "database") ?? {}, "pending") ?? {};
-  if (DB_BACKENDS_RETIRED.includes(stripPy(strPy(get(pending, "backend") || "")).toLowerCase())) return "";
+  if (
+    DB_BACKENDS_RETIRED.includes(
+      strPy(get(pending, "backend") || "")
+        .trim()
+        .toLowerCase(),
+    )
+  )
+    return "";
   return (
     bestEffort(
       "[db-switch] read pending password file",
-      () => stripPy(readFileSync(cheminMotDePasse(true), "utf-8")),
+      () => readFileSync(cheminMotDePasse(true), "utf-8").trim(),
       (e) => isErrno(e, "ENOENT"),
     ) ?? ""
   );

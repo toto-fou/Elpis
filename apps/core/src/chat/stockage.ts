@@ -12,17 +12,15 @@ import {
   getOu,
   intPy,
   iterExige,
-  longueurPy,
   nomTypePy,
   poserCle,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
   versFlottantPy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict, FlottantPy } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
@@ -270,7 +268,7 @@ export async function mergeMetaJson(
 function outilsPropres(tools: unknown, max: number): string[] {
   const propres: string[] = [];
   for (const t of veritePy(tools) ? iterExige(tools) : []) {
-    if (typeof t === "string" && stripPy(t)) propres.push(prefixePy(t, 64));
+    if (typeof t === "string" && t.trim()) propres.push(safeSlice(t, 0, 64));
   }
   return propres.slice(0, max);
 }
@@ -348,7 +346,7 @@ export function cleanCtxUsage(brut: unknown): Dict | null {
     used,
     total,
     pct,
-    model: typeof modele === "string" && modele ? prefixePy(modele, 120) : "",
+    model: typeof modele === "string" && modele ? safeSlice(modele, 0, 120) : "",
     ts: versFlottantPy(ts),
   };
 }
@@ -392,7 +390,7 @@ function fusionnerSuffixes(
       if (!k) continue;
       delete fusion[k];
       const v = ajouts[k];
-      if (typeof v === "string" && v) poserCle(fusion, prefixePy(k, 64), prefixePy(v, SUFFIXE_LLM_MAX));
+      if (typeof v === "string" && v) poserCle(fusion, safeSlice(k, 0, 64), safeSlice(v, 0, SUFFIXE_LLM_MAX));
     }
   }
   const garde: Dict = {};
@@ -436,13 +434,13 @@ export async function setChatTodos(
   for (const t of iterExige(liste).slice(0, 50)) {
     if (!estDict(t)) continue;
     const contenu = getOu(t, "content", null);
-    if (!stripPy(strPy(veritePy(contenu) ? contenu : ""))) continue;
+    if (!strPy(veritePy(contenu) ? contenu : "").trim()) continue;
     const statut = getOu(t, "status", null);
     const priorite = getOu(t, "priority", null);
     propres.push({
-      content: prefixePy(strPy(contenu), 300),
-      status: prefixePy(strPy(veritePy(statut) ? statut : "pending"), 16),
-      priority: prefixePy(strPy(veritePy(priorite) ? priorite : "medium"), 8),
+      content: safeSlice(strPy(contenu), 0, 300),
+      status: safeSlice(strPy(veritePy(statut) ? statut : "pending"), 0, 16),
+      priority: safeSlice(strPy(veritePy(priorite) ? priorite : "medium"), 0, 8),
     });
   }
   return mergeMetaJson(base, uid, chatId, (meta) => poserCle(meta, "todos", propres));
@@ -511,7 +509,7 @@ function titrePropre(title: unknown): string {
   const t = veritePy(title) ? title : "";
   if (typeof t !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(t)}' object has no attribute 'strip'`);
-  return prefixePy(stripPy(t), 60);
+  return safeSlice(t.trim(), 0, 60);
 }
 
 export async function renameChat(
@@ -576,12 +574,12 @@ export async function searchChats(
   archived = 0,
   deep = false,
 ): Promise<ResumeChat[]> {
-  const q = stripPy(query || "");
+  const q = (query || "").trim();
   if (!q) return [];
   const cap = Math.max(50, maxRecentChats());
   const motif = `%${q}%`;
   const lignes =
-    deep && longueurPy(q) >= 3
+    deep && q.length >= 3
       ? await x.all<LigneResume>(
           "SELECT id, title, updated_at, archived FROM chats " +
             `WHERE user_id=? AND archived=? AND (${ciLike("title", x.dialecte)} OR ${ciLike("messages_json", x.dialecte)}) ` +

@@ -9,7 +9,7 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy, ErreurPython } from "@elpis/common";
+import { estDict, getPy, HttpError, intPy, ouPy, strPy, ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
@@ -146,7 +146,7 @@ function texteDe(v: unknown): string {
 /** Hôte d'un identifiant enregistré au clone de l'éditeur : détecté, sinon saisi nu, en minuscules ; `""` s'il ne se lit pas. */
 function hoteSaisi(cible: string): string {
   try {
-    return lowerPy(detectProvider(cible)?.host || normalizeHost(cible) || "");
+    return (detectProvider(cible)?.host || normalizeHost(cible) || "").toLowerCase();
   } catch (e) {
     if (e instanceof RangeError || e instanceof ErreurPython) return "";
     throw e;
@@ -170,7 +170,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
           } catch {
             corps = {};
           }
-          const jeton = stripPy(strPy(ouPy(getPy(ouPy(corps, {}), "token"), "")));
+          const jeton = strPy(ouPy(getPy(ouPy(corps, {}), "token"), "")).trim();
           if (!jeton) throw new HttpError(400, "token requis");
           const d = await resoudreJeton(dep.auth, jeton, ["tools"]);
           if (!d) return { ok: false };
@@ -188,7 +188,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
           const q = entrees(req, {
             query: { username: py.str().defaut(""), canonical: py.str().defaut("") },
           }).query;
-          const nom = stripPy(q.username || "");
+          const nom = (q.username || "").trim();
           if (!nom) throw new HttpError(400, "username requis");
           const ligne = await getUser(base, nom);
           const id = ligne ? intPy(ligne.id) : q.canonical === "1" ? await idCanonique(base, nom) : null;
@@ -218,9 +218,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
           return {
             ok: true,
             credential: {
-              username: strPy(cred.username || ""),
-              token: strPy(cred.token || ""),
-              host: strPy(cred.host || ""),
+              username: cred.username || "",
+              token: cred.token || "",
+              host: cred.host || "",
             },
           };
         },
@@ -379,9 +379,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
               base,
               uid,
               cible,
-              stripPy(texteDe(c["username"])),
+              texteDe(c["username"]).trim(),
               texteDe(c["token"]),
-              stripPy(texteDe(c["provider_type"])),
+              texteDe(c["provider_type"]).trim(),
               { userId: uid, username, ip: null },
               typeof c["scope"] === "string" ? c["scope"] : null,
             );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/placement.ts — placement `by_user` des comptes sur les hôtes d'outils (lecture et affectation automatique de placement.py). */
-import { intPy, strPy, stripPy, lire, texteOu } from "@elpis/common";
+import { intPy, strPy, lire, texteOu } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { base } from "../base";
@@ -25,7 +25,7 @@ export async function countsByHost(): Promise<Map<string, number>> {
 
 /** Hôte le moins peuplé, l'ordre de déclaration départageant ; `defaut` si aucun hôte n'a d'URL. */
 export async function leastLoaded(hotes: ReadonlyMap<string, Dict>, defaut = ""): Promise<string> {
-  const ids = [...hotes].filter(([, spec]) => stripPy(texteOu(lire(spec, "url"), ""))).map(([id]) => id);
+  const ids = [...hotes].filter(([, spec]) => texteOu(lire(spec, "url"), "").trim()).map(([id]) => id);
   if (ids.length === 0) return defaut;
   if (ids.length === 1) return ids[0] ?? defaut;
   const comptes = await countsByHost();

@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/prometheus.ts — exposition Prometheus de `/api/admin/metrics/prometheus` : jauges de la base, de l'usage par fenêtre, du système, du process et du serveur LLM (routes/admin/metrics.py). */
-import {
-  arrondiPy,
-  bestEffort,
-  intPy,
-  prefixePy,
-  reprFlottant,
-  stripPy,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { arrondiPy, bestEffort, intPy, reprFlottant, strPy, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 import { egauxEnTempsConstant } from "@elpis/security";
@@ -33,8 +24,8 @@ export function scrapeAutorise(
 ): boolean {
   if (!jeton) return false;
   let presente = "";
-  if (authorization.toLowerCase().startsWith("bearer ")) presente = stripPy(authorization.slice(7));
-  if (!presente) presente = stripPy(tokenRequete ?? "");
+  if (authorization.toLowerCase().startsWith("bearer ")) presente = authorization.slice(7).trim();
+  if (!presente) presente = (tokenRequete ?? "").trim();
   if (!presente) return false;
   const ascii = (t: string): boolean => [...t].every((c) => c.charCodeAt(0) < 0x80);
   if (!ascii(jeton) || !ascii(presente)) return false;
@@ -43,12 +34,13 @@ export function scrapeAutorise(
 
 /** `_esc` : valeur de label sans antislash ni guillemet, retours et caractères de contrôle remplacés par une espace (une métrique par ligne), « unknown » si vide, 120 caractères au plus. */
 function echapper(v: unknown): string {
-  return prefixePy(
+  return safeSlice(
     strPy(veritePy(v) ? v : "unknown")
       .replaceAll("\\", "")
       .replaceAll('"', "")
       // eslint-disable-next-line no-control-regex -- retours et caractères de contrôle retirés d'une étiquette
       .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/gu, " "),
+    0,
     120,
   );
 }

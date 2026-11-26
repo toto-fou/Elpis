@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ErreurPython } from "@elpis/common";
+import { ErreurPython, urlsplit } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { identityToDict } from "@elpis/security";
 import { initialiserBase } from "@elpis/db";
@@ -244,7 +244,18 @@ describe("fermeture WebSocket", () => {
 describe("hôtes d'outils", () => {
   it("URL WebSocket, boucle locale, entrée d'hôte, origine d'une URL MCP, profil réseau", () => {
     for (const w of V.ws_url) expect(wsUrl(w.url)).toBe(w.ws);
-    for (const l of V.loopback) expect(isLoopback(l.url), l.url).toBe(l.loopback);
+    for (const l of V.loopback) {
+      // Écart voulu : une URL illisible n'est plus prise pour locale (le Python répondait vrai).
+      const illisible = ((): boolean => {
+        try {
+          urlsplit(l.url);
+          return false;
+        } catch {
+          return true;
+        }
+      })();
+      expect(isLoopback(l.url), l.url).toBe(illisible ? false : l.loopback);
+    }
     for (const s of V.specs) expect(hostFromSpec("h", s.spec), JSON.stringify(s.spec)).toEqual(s.hote);
     for (const s of V.strip_mcp_path) {
       expect(resultat(() => stripMcpPath(s.url))).toEqual(

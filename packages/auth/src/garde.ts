@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/garde.ts — require_user_id, rôles, et gardes d'accès du socle (session, staff, admin, loopback, service, interne). */
 
-import { HttpError, bestEffort, intPy, veritePy } from "@elpis/common";
+import { HttpError, bestEffort, intPy, stripPy, veritePy } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -196,8 +196,8 @@ export async function exigerRole(
 
 /** `Authorization: Bearer <jeton>` comparé à temps constant (`hmac.compare_digest`). */
 function bearerAccepte(requete: FastifyRequest, jeton: string): boolean {
-  const auth = String(requete.headers.authorization ?? "").trim();
-  const recu = Buffer.from(auth.slice(7).trim());
+  const auth = stripPy(String(requete.headers.authorization ?? ""));
+  const recu = Buffer.from(stripPy(auth.slice(7)));
   const attendu = Buffer.from(jeton);
   return auth.toLowerCase().startsWith("bearer ") && egauxEnTempsConstant(recu, attendu);
 }

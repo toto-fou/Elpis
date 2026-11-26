@@ -1064,7 +1064,7 @@ function contexteParent(rec: RunRecord): ContexteParent {
 
 /** Relit l'état du compte avant un outil : suspendu = arrêt comme une annulation ; une lecture en échec est journalisée, le contrôle suivant tranchera. */
 async function arretSiCompteSuspendu(userId: number | null | undefined): Promise<void> {
-  if (await compteSuspenduLu(userId, (m) => log.warn(m))) throw new CancelledError("compte suspendu");
+  if (await compteSuspenduLu(userId, (m) => log.error(m))) throw new CancelledError("compte suspendu");
 }
 
 /** Noyau commun aux deux canaux : annulation, `tool_call`, exécution (série ou parallèle), post-traitement dans l'ordre du modèle, anti-boucle. */

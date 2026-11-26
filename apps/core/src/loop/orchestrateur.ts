@@ -461,9 +461,9 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
     );
   };
 
-  /** Compte suspendu (état relu en base) : arrêt propre comme une annulation ; une lecture en échec est journalisée, le contrôle suivant tranchera. */
+  /** Compte suspendu (état relu en base) : arrêt propre comme une annulation ; une lecture en échec compte comme suspendu (fail closed) et est journalisée en erreur. */
   const arretSiSuspendu = async (): Promise<void> => {
-    if (!(await compteSuspenduLu(o.userId, (m) => log.warn(m)))) return;
+    if (!(await compteSuspenduLu(o.userId, (m) => log.error(m)))) return;
     log.info(`[run_chat_multi_mcp] compte suspendu (user=${o.userId}) → arrêt`);
     await rec.emitPartialSnapshot(onEvent);
     throw new CancelledError("compte suspendu");

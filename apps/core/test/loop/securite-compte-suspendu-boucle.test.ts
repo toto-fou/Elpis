@@ -266,12 +266,20 @@ describe("boucle : compte suspendu relu à chaque étape, sans événement", () 
     expect(lances).toEqual([]);
   });
 
-  it("lecture de l'état en échec : le compte actif continue", async () => {
+  it("lecture de l'état en échec : fail closed, le compte est traité comme suspendu et l'outil n'est pas lancé", async () => {
     lectureEnPanne = true;
     const client = new FauxClient([dit(BLOC), dit("Fait.")]);
-    await lancer(client);
-    expect(client.nStream).toBe(2);
-    expect(lances).toEqual(["ls"]);
+    await expect(lancer(client)).rejects.toBeInstanceOf(CancelledError);
+    expect(lances).toEqual([]);
+  });
+
+  it("compteSuspenduLu : lecture en échec = suspendu, erreur journalisée sans le message", async () => {
+    installerCompteSuspendu(() => Promise.reject(new TypeError("secret detail")));
+    const messages: string[] = [];
+    expect(await compteSuspenduLu(5, (m) => messages.push(m))).toBe(true);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("TypeError");
+    expect(messages[0]).not.toContain("secret detail");
   });
 
   it("compte inconnu de l'appelant (userId absent) : aucune lecture", async () => {

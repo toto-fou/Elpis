@@ -289,7 +289,7 @@ export function installerCompteSuspendu(f: ((uid: number) => Promise<boolean>) |
   compteSuspenduPort = f;
 }
 
-/** Vrai si le compte est suspendu ; faux sans port ni compte, et faux avec avertissement si la lecture échoue (le contrôle suivant tranchera). */
+/** Vrai si le compte est suspendu ; faux sans port ni compte ; vrai (fail closed) avec erreur journalisée si la lecture échoue. */
 export async function compteSuspenduLu(
   userId: number | null | undefined,
   avertir: (message: string) => void,
@@ -298,7 +298,9 @@ export async function compteSuspenduLu(
   try {
     return await compteSuspenduPort(userId);
   } catch (e) {
-    avertir(`[run_chat_multi_mcp] état du compte illisible (user=${userId}) : ${String(e)}`);
-    return false;
+    avertir(
+      `[run_chat_multi_mcp] état du compte illisible (user=${userId}, ${e instanceof Error ? e.name : "non-error"}) : compte traité comme suspendu`,
+    );
+    return true;
   }
 }

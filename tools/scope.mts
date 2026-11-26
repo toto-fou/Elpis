@@ -15,11 +15,12 @@ const FREE = [
 ];
 /** Test folders that test no single source folder: they belong to their app as a whole. */
 const TEST_ONLY = "vecteurs|parite|conformite|interop";
+/** Route files of a core feature (`<feature>/routes.ts`, `routes-<x>.ts`, `http-routes.ts`). */
+const CORE_ROUTES = /^apps\/core\/src\/(?:[^/]+\/)+(?:routes(?:-[^/]+)?|http-routes)\.ts$/;
 /** First matching rule wins; its result is the component. */
 const RULES: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
   [/^packages\/contracts\/src\/rest\/([^/.]+)\.ts$/, (m) => `contracts:${m[1]}`],
   [/^packages\/([^/]+)\//, (m) => m[1]!],
-  [/^apps\/core\/src\/familles\//, () => "core:routes"],
   [new RegExp(`^apps/([^/]+)/test/(?:${TEST_ONLY})/.+`), (m) => m[1]!],
   [/^apps\/([^/]+)\/test\/[^/]+$/, (m) => m[1]!],
   [/^apps\/([^/]+)\/(?:src|test)\/([^/]+)\/.+/, (m) => `${m[1]}:${m[2]}`],
@@ -71,9 +72,16 @@ export function evaluate(paths: readonly string[], labels: readonly string[], ct
       .map(componentOf)
       .filter((c): c is string => c !== null),
   );
+  // A contract change explains the core features whose route files it touches, not their neighbours.
+  const routed = new Set(
+    paths
+      .filter((p) => CORE_ROUTES.test(p))
+      .map(componentOf)
+      .filter((c): c is string => c !== null),
+  );
   const explains = (from: string, c: string): boolean => {
     if (from === c) return true;
-    if (owner(from) === "contracts") return c === "core:routes" || owner(c) === "web";
+    if (owner(from) === "contracts") return routed.has(c) || owner(c) === "web";
     if (from.includes(":") && owner(from) === owner(c)) return true;
     return ctx.dependencies?.[owner(c)]?.includes(owner(from)) ?? false;
   };

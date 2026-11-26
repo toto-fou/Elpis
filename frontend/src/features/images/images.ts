@@ -237,7 +237,10 @@ export function creerImages(api: ApiImages, refs: RefsImages, ctx: CtxImages) {
     if (minuteriePrefs) clearTimeout(minuteriePrefs);
     minuteriePrefs = setTimeout(() => {
       minuteriePrefs = null;
-      void api.enregistrerPreferences(p);
+      api.enregistrerPreferences(p).catch((err: unknown) => {
+        journal.avertir("[images] preferences not saved", err);
+        showToast("Préférences d'images non enregistrées : demandez à votre administrateur.", "error");
+      });
     }, 600);
   }
 

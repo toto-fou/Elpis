@@ -244,17 +244,23 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     schedule.value.weekdays = w;
   }
 
-  const routineModelOptions = computed<Array<{ id: string; label: string }>>(() => {
+  const routineModelListe = computed<{
+    options: Array<{ id: string; label: string }>;
+    indisponible: boolean;
+  }>(() => {
     try {
       const liste = ctx.engineModels?.(routineForm.value.connector_id) || [];
-      return liste.map((m) =>
+      const options = liste.map((m) =>
         typeof m === "string" ? { id: m, label: m } : { id: m.id ?? "", label: m.name || m.id || "" },
       );
+      return { options, indisponible: false };
     } catch (err) {
       journal.avertir("[routines] model list failed", err);
-      return [];
+      return { options: [], indisponible: true };
     }
   });
+  const routineModelOptions = computed(() => routineModelListe.value.options);
+  const routineModelsUnavailable = computed(() => routineModelListe.value.indisponible);
   function onRoutineConnectorChange(): void {
     routineForm.value.model = "";
   }
@@ -854,6 +860,7 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     copyWebhookText,
     routineNameById,
     routineModelOptions,
+    routineModelsUnavailable,
     onRoutineConnectorChange,
     isLocalCatOn,
     toggleRoutineLocalCat,

@@ -70,7 +70,9 @@ export function creerApiSkills(http: ClientHttp): ApiSkills {
   return {
     async parPortee(scope) {
       const r = await http.requete(`/api/skills?scope=${scope}`, {}, { schema: schemaReponseListeSkills });
-      return r.type === "ok" ? r.valeur.skills : [];
+      if (r.type === "ok") return r.valeur.skills;
+      if (r.type === "perime" || r.type === "annulation" || r.type === "expiration") return [];
+      throw new Error(`[skills] ${scope} inventory unavailable (${r.type})`);
     },
     async corpsComplet(id, scope) {
       const r = await http.requete(

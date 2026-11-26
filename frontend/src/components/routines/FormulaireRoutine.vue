@@ -420,7 +420,13 @@ async function versAssistantSkill(): Promise<void> {
             <div>
               <label class="text-[11px] font-medium text-slate-500 block mb-1">Modèle</label>
               <select v-model="rt.routineForm.model" class="set-select w-full">
-                <option value="">(modèle par défaut)</option>
+                <option value="">
+                  {{
+                    rt.routineModelsUnavailable
+                      ? "(liste indisponible : modèle par défaut)"
+                      : "(modèle par défaut)"
+                  }}
+                </option>
                 <option v-for="m in rt.routineModelOptions" :key="m.id" :value="m.id">
                   {{ m.label }}
                 </option>

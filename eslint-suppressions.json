@@ -461,12 +461,12 @@
   },
   "apps/core/src/executions/chronologie.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/executions/registre.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/executions/routes.ts": {
@@ -484,37 +484,32 @@
   },
   "apps/core/src/git/connecteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 7
-    }
-  },
-  "apps/core/src/git/detection.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
+      "count": 4
     }
   },
   "apps/core/src/git/fournisseurs.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 10
     }
   },
   "apps/core/src/git/http.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/git/pr.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/git/resolveur.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 7
     }
   },
   "apps/core/src/git/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 10
     }
   },
   "apps/core/src/identity/oidc/metadonnees.ts": {
@@ -899,7 +894,7 @@
   },
   "apps/core/src/memory/journal.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/memory/magasin.ts": {
@@ -919,7 +914,7 @@
   },
   "apps/core/src/memory/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 18
+      "count": 17
     }
   },
   "apps/core/src/memory/portee.ts": {
@@ -929,7 +924,7 @@
   },
   "apps/core/src/memory/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 22
+      "count": 20
     }
   },
   "apps/core/src/memory/sessions.ts": {
@@ -1312,7 +1307,7 @@
   },
   "apps/core/src/skills/bibliotheque.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 14
     }
   },
   "apps/core/src/skills/chemins.ts": {
@@ -1327,12 +1322,12 @@
   },
   "apps/core/src/skills/outils.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/skills/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 19
+      "count": 17
     }
   },
   "apps/core/src/skills/validation.ts": {

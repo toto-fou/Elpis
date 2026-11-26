@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/fichiers/src/ecritures.ts — écritures de l'éditeur dans le bac, faites par son agent (sandbox/exec_bridge.py : agent_http, sandbox_write_*, mkdir, delete, rename, copy, clear, stat_mtime) ; refus de l'agent traduits en erreurs HTTP de l'éditeur. */
-import { getPy, HttpError, intPy, journalDe, stripPy, veritePy } from "@elpis/common";
+import { getPy, HttpError, intPy, journalDe, veritePy, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
@@ -59,9 +59,9 @@ export async function parAgent<A, T>(agent: A, libelle: string, op: (a: A) => Pr
 
 /** `_validate_rel_path` : vue conteneur ramenée au relatif ; vide, absolu ou `..` refusés avant tout appel à l'agent. */
 export function validateRelPath(rel: unknown): string {
-  if (typeof rel !== "string" || !stripPy(rel)) throw new HttpError(400, "Chemin requis");
+  if (typeof rel !== "string" || !rel.trim()) throw new HttpError(400, "Chemin requis");
   const rp = stripWorkPrefix(rel);
-  if (!stripPy(rp)) throw new HttpError(400, "Chemin requis");
+  if (!rp.trim()) throw new HttpError(400, "Chemin requis");
   if (rp.startsWith("/") || rp.startsWith("\\"))
     throw new HttpError(400, "Chemin absolu refusé — utiliser un chemin relatif");
   if (rp.replaceAll("\\", "/").split("/").includes("..")) throw new HttpError(403, "Chemin avec '..' refusé");
@@ -104,10 +104,10 @@ export async function sandboxMkdir(agent: AgentClient, rel: string): Promise<voi
 
 /** `sandbox_delete` : fichier, lien (lui-même) ou dossier (récursivement) ; absent : rien ; la racine est refusée. */
 export async function sandboxDelete(agent: AgentClient, rel: string): Promise<void> {
-  const r = stripPy(stripWorkPrefix(rel));
+  const r = stripWorkPrefix(rel).trim();
   if (r === "" || r === ".") throw new HttpError(400, "Cible invalide pour suppression");
   const rp = validateRelPath(rel);
-  const norm = stripPy(rp, "/");
+  const norm = trimChars(rp, "/");
   if (!norm || norm === "." || norm === "/work" || norm === "work")
     throw new HttpError(400, "Cible invalide pour suppression");
   await parAgent(agent, "Suppression", (a) =>

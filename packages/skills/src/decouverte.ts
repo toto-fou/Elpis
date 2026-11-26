@@ -7,10 +7,8 @@ import {
   comparePointsDeCode,
   ErreurPython,
   isErrno,
-  lowerPy,
   reprPy,
   sansAccentsPy,
-  stripPy,
   warnThrottled,
 } from "@elpis/common";
 import { pyJoin, pyParent, pyPath, racineDepot, realpathPy } from "@elpis/config";
@@ -59,14 +57,14 @@ function ou(a: unknown, b: unknown): unknown {
 
 /** `str(x or "").strip()`. */
 function texteFm(v: unknown): string {
-  return stripPy(strFrontmatter(ou(v, "")));
+  return strFrontmatter(ou(v, "")).trim();
 }
 
 // ── Racines ───────────────────────────────────────────────────────────────
 
 /** `_global_skills_root()` : `APP_SKILLS_DIR`, sinon `<dépôt>/skills` s'il existe, sinon `skills` (cwd). */
 export function racineSkillsGlobale(): string {
-  const surcharge = stripPy(process.env["APP_SKILLS_DIR"] ?? "");
+  const surcharge = (process.env["APP_SKILLS_DIR"] ?? "").trim();
   if (surcharge) return pyPath(surcharge);
   const candidat = pyJoin(racineDepot(), "skills");
   try {
@@ -128,9 +126,9 @@ export class SkillSpec {
 
 /** `_is_skill_file` : `.md` hors README, _TEMPLATE, `_…` et cachés. */
 function estFichierSkill(p: string): boolean {
-  if (lowerPy(suffixeDe(p)) !== ".md") return false;
+  if (suffixeDe(p).toLowerCase() !== ".md") return false;
   const nom = stemDe(p);
-  if (lowerPy(nom) === "readme" || lowerPy(nom) === "_template") return false;
+  if (nom.toLowerCase() === "readme" || nom.toLowerCase() === "_template") return false;
   return !nom.startsWith("_") && !nom.startsWith(".");
 }
 
@@ -145,9 +143,9 @@ export function parseTags(brut: unknown): string[] {
   if (typeof brut === "string")
     return brut
       .split(",")
-      .map((x) => stripPy(x))
+      .map((x) => x.trim())
       .filter((t) => t);
-  if (Array.isArray(brut)) return brut.map((t) => stripPy(strFrontmatter(t))).filter((t) => t);
+  if (Array.isArray(brut)) return brut.map((t) => strFrontmatter(t).trim()).filter((t) => t);
   return [];
 }
 
@@ -160,12 +158,12 @@ async function chargerFichier(p: string, source: string, domaine = ""): Promise<
     return null;
   }
   const [fm, brut] = splitFrontmatter(contenu);
-  const body = stripPy(brut);
+  const body = brut.trim();
   if (!body) {
     log().debug(`corps vide pour ${nomDe(p)}`);
     return null;
   }
-  const name = stripPy(strFrontmatter(ou(fm.get("name"), stemDe(p))));
+  const name = strFrontmatter(ou(fm.get("name"), stemDe(p))).trim();
   if (!name) return null;
   return new SkillSpec({
     name,
@@ -173,7 +171,7 @@ async function chargerFichier(p: string, source: string, domaine = ""): Promise<
     body,
     tags: parseTags(fm.get("tags")),
     source,
-    domain: stripPy(strFrontmatter(ou(fm.get("domain"), ou(domaine, "")))),
+    domain: strFrontmatter(ou(fm.get("domain"), ou(domaine, ""))).trim(),
     path: p,
   });
 }
@@ -189,7 +187,7 @@ async function chargerDossier(d: string, source: string, domaine = ""): Promise<
     return null;
   }
   const [fm, brut] = splitFrontmatter(contenu);
-  const name = stripPy(nomDe(d));
+  const name = nomDe(d).trim();
   if (!name) return null;
   const md = fm.get("metadata");
   const files: string[] = [];
@@ -217,17 +215,17 @@ async function chargerDossier(d: string, source: string, domaine = ""): Promise<
   return new SkillSpec({
     name,
     description: texteFm(fm.get("description")),
-    body: stripPy(brut),
+    body: brut.trim(),
     tags: parseTags(fm.get("tags")),
     source,
-    domain: stripPy(strFrontmatter(ou(fm.get("domain"), ou(domaine, "")))),
+    domain: strFrontmatter(ou(fm.get("domain"), ou(domaine, ""))).trim(),
     path: skillmd,
     skillDir: d,
     files,
     license: texteFm(fm.get("license")),
     compatibility: texteFm(fm.get("compatibility")),
     metadata: md instanceof Map ? new Map(md) : new Map(),
-    allowedTools: stripPy(strFrontmatter(ou(fm.get("allowed-tools"), ou(fm.get("allowed_tools"), "")))),
+    allowedTools: strFrontmatter(ou(fm.get("allowed-tools"), ou(fm.get("allowed_tools"), ""))).trim(),
   });
 }
 
@@ -346,7 +344,9 @@ export async function discoverSkillsBySource(
 
 /** Slug sûr pour un nom de dossier ou de fichier. */
 export function slugifyName(name: string | null | undefined): string {
-  const s = lowerPy(stripPy(sansAccentsPy(name || "")))
+  const s = sansAccentsPy(name || "")
+    .trim()
+    .toLowerCase()
     .replaceAll(" ", "-")
     .replace(/[^a-z0-9_-]+/g, "")
     .replace(/-{2,}/g, "-");

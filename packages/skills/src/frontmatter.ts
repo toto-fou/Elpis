@@ -4,12 +4,8 @@ import {
   BLANC_PY,
   ErreurPython,
   FlottantPy,
-  lowerPy,
-  lstripPy,
   reprPy,
-  rstripPy,
   splitlinesPy,
-  stripPy,
   veritePy,
   floatPy,
   intPy,
@@ -61,27 +57,27 @@ export function veriteFrontmatter(v: unknown): boolean {
 
 /** Valeur simple : texte, entier, flottant, booléen, nul, liste `[a, b]` ou dict `{a: b}` en ligne. */
 export function parseValue(raw: string): ValeurFrontmatter {
-  const r = stripPy(raw);
+  const r = raw.trim();
   if (!r) return "";
-  const bas = lowerPy(r);
+  const bas = r.toLowerCase();
   if (bas === "true" || bas === "yes") return true;
   if (bas === "false" || bas === "no") return false;
   if (bas === "null" || bas === "none" || bas === "~") return null;
   if (r.startsWith("[") && r.endsWith("]")) {
-    const interieur = stripPy(r.slice(1, -1));
+    const interieur = r.slice(1, -1).trim();
     if (!interieur) return [];
     return interieur
       .split(",")
-      .map((s) => stripCaracteres(stripPy(s), "'\""))
+      .map((s) => stripCaracteres(s.trim(), "'\""))
       .filter((it) => it !== "");
   }
   if (r.startsWith("{") && r.endsWith("}")) {
-    const interieur = stripPy(r.slice(1, -1));
+    const interieur = r.slice(1, -1).trim();
     const out: Frontmatter = new Map();
     for (const partie of interieur ? interieur.split(",") : []) {
       const i = partie.indexOf(":");
       if (i < 0) continue;
-      out.set(stripCaracteres(stripPy(partie.slice(0, i)), "'\""), parseValue(partie.slice(i + 1)));
+      out.set(stripCaracteres(partie.slice(0, i).trim(), "'\""), parseValue(partie.slice(i + 1)));
     }
     return out;
   }
@@ -99,12 +95,12 @@ export function parseFrontmatterBlock(block: string): Frontmatter {
   const out: Frontmatter = new Map();
   let parentPossible: string | null = null;
   for (const brute of splitlinesPy(block)) {
-    const ligne = rstripPy(brute);
-    if (!ligne || lstripPy(ligne).startsWith("#")) continue;
+    const ligne = brute.trimEnd();
+    if (!ligne || ligne.trimStart().startsWith("#")) continue;
     if (ligne.startsWith(" ") || ligne.startsWith("\t")) {
-      const s = stripPy(ligne);
+      const s = ligne.trim();
       const i = s.indexOf(":");
-      const k = i < 0 ? "" : stripPy(s.slice(0, i));
+      const k = i < 0 ? "" : s.slice(0, i).trim();
       if (parentPossible !== null && k) {
         let parent = out.get(parentPossible);
         if (!(parent instanceof Map)) {
@@ -117,7 +113,7 @@ export function parseFrontmatterBlock(block: string): Frontmatter {
     }
     const i = ligne.indexOf(":");
     if (i < 0) continue;
-    const cle = stripPy(ligne.slice(0, i));
+    const cle = ligne.slice(0, i).trim();
     if (!cle) continue;
     const valeur = parseValue(ligne.slice(i + 1));
     out.set(cle, valeur);
@@ -142,7 +138,7 @@ function decouper(contenu: string): string[] {
 
 /** Frontmatter et corps ; `[vide, contenu]` sans bloc `---` ouvert et fermé. */
 export function splitFrontmatter(content: string): [Frontmatter, string] {
-  if (!lstripPy(content).startsWith("---")) return [new Map(), content];
+  if (!content.trimStart().startsWith("---")) return [new Map(), content];
   const parties = decouper(content);
   if (parties.length < 3) return [new Map(), content];
   return [parseFrontmatterBlock(parties[1] ?? ""), stripCaracteres(parties[2] ?? "", "\n", true)];

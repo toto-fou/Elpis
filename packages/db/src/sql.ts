@@ -33,14 +33,14 @@ export function splitStatements(script: string): string[] {
       buf += script.slice(i, fin);
       i = fin - 1;
     } else if (ch === ";") {
-      const instr = stripPy(buf);
+      const instr = buf.trim();
       if (instr) out.push(instr);
       buf = "";
     } else {
       buf += ch;
     }
   }
-  const instr = stripPy(buf);
+  const instr = buf.trim();
   if (instr) out.push(instr);
   return out;
 }

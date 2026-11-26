@@ -12,7 +12,6 @@ import {
   pyJsonDumps,
   reprFlottant,
   strPy,
-  stripPy,
   encoderUtf8Py,
   estDict,
   estErreurPython,
@@ -84,7 +83,7 @@ export function identityFromDict(d: Record<string, unknown>): Identity | null {
   let username: string;
   try {
     userId = intPy(getPy(d, "user_id"));
-    username = stripPy(strPy(ouPy(getPy(d, "username"), "")));
+    username = strPy(ouPy(getPy(d, "username"), "")).trim();
   } catch (e) {
     if (estErreurPython(e, "TypeError", "ValueError")) return null;
     throw e;
@@ -168,7 +167,7 @@ export function resolveUsername(userId: unknown): string | null {
 }
 
 export function resolveUser(username: unknown): Identity | null {
-  const nom = stripPy(strPy(ouPy(username, "")));
+  const nom = strPy(ouPy(username, "")).trim();
   if (!nom) return null;
   const courant = current();
   if (courant !== null && courant.username === nom) return courant;
@@ -364,7 +363,7 @@ function lireMeta(meta: unknown, cle: string): unknown {
 /** Identité du `_meta` d'un appel MCP : `username` requis, `user_id` à 0 s'il manque ou ne se lit pas, sous-agent (type, id, session de navigateur) s'il est porté. */
 export function fromMeta(meta: unknown): Identity | null {
   if (meta === null || meta === undefined) return null;
-  const username = stripPy(strPy(ouPy(lireMeta(meta, "username"), "")));
+  const username = strPy(ouPy(lireMeta(meta, "username"), "")).trim();
   if (!username) return null;
   let userId: number;
   try {

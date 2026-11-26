@@ -2,7 +2,14 @@
 /** packages/locks/src/distants.ts — dossiers de données sur un système de fichiers réseau, où O_EXCL et les verrous ne tiennent pas (verrou_fichier.systemes_distants, `./elpis doctor`). */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, comparePointsDeCode, realpathPy, rstripPy, splitlinesPy, splitPy } from "@elpis/common";
+import {
+  bestEffort,
+  comparePointsDeCode,
+  realpathPy,
+  splitlinesPy,
+  splitPy,
+  trimEndChars,
+} from "@elpis/common";
 
 export const SYSTEMES_DISTANTS: ReadonlySet<string> = new Set([
   "nfs",
@@ -54,13 +61,13 @@ export function systemesDistants(
   for (const c of chemins) {
     const reel = realpathPy(c);
     for (const [point, fs] of points) {
-      if (reel === point || reel.startsWith(`${rstripPy(point, "/")}/`)) {
+      if (reel === point || reel.startsWith(`${trimEndChars(point, "/")}/`)) {
         if (SYSTEMES_DISTANTS.has(fs)) ajouter(c, fs);
         break;
       }
     }
     for (const [point, fs] of points)
-      if (SYSTEMES_DISTANTS.has(fs) && point.startsWith(`${rstripPy(reel, "/")}/`)) ajouter(point, fs);
+      if (SYSTEMES_DISTANTS.has(fs) && point.startsWith(`${trimEndChars(reel, "/")}/`)) ajouter(point, fs);
   }
   return [...out.values()].sort((a, b) => comparePointsDeCode(a[0], b[0]) || comparePointsDeCode(a[1], b[1]));
 }

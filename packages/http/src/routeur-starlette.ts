@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/routeur-starlette.ts — route introuvable comme le routeur Starlette : 405 + Allow si seule la méthode diffère, 307 vers la forme avec ou sans barre finale, sinon 404. */
-import { quotePy, rstripPy, stripPy } from "@elpis/common";
+import { quotePy, trimEndChars } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { RouteMontee } from "./routes";
@@ -92,7 +92,7 @@ function schema(requete: FastifyRequest): string {
   const lignes =
     (requete.raw.headersDistinct as NodeJS.Dict<string[]> | undefined)?.["x-forwarded-proto"] ??
     (entete === undefined ? undefined : [entete].flat());
-  const proto = lignes === undefined ? undefined : stripPy(lignes[lignes.length - 1] ?? "");
+  const proto = lignes === undefined ? undefined : (lignes[lignes.length - 1] ?? "").trim();
   if (proto !== undefined && MANDATAIRES.includes(pair) && SCHEMAS_MANDATAIRE.has(proto)) return proto;
   return socket?.encrypted ? "https" : "http";
 }
@@ -134,7 +134,7 @@ export function routeIntrouvable(requete: FastifyRequest, reponse: FastifyReply)
       .send({ detail: "Method Not Allowed" });
   }
   if (partielle === undefined && chemin !== "/") {
-    const autre = chemin.endsWith("/") ? rstripPy(chemin, "/") : `${chemin}/`;
+    const autre = chemin.endsWith("/") ? trimEndChars(chemin, "/") : `${chemin}/`;
     if (autre.startsWith("/") && candidats.some((m) => m.regex.test(autre))) {
       return reponse
         .code(307)

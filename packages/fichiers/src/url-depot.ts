@@ -2,7 +2,7 @@
 /** packages/fichiers/src/url-depot.ts — analyse d'une URL de dépôt Git (`amont`) et refus avant tout transfert (`RelayRefused`), sans accès réseau (feuille partagée). */
 import { domainToASCII } from "node:url";
 
-import { adresseIpOuNul, hostname, port, rstripPy, stripPy, urlsplit } from "@elpis/common";
+import { adresseIpOuNul, hostname, port, urlsplit, trimEndChars } from "@elpis/common";
 import type { UrlDecoupee } from "@elpis/common";
 
 /** Opération réseau refusée avant tout transfert (URL, schéma, dépôt). */
@@ -23,7 +23,7 @@ export function amont(url: string): [string, string, string] {
   let p: UrlDecoupee;
   let n: number | null;
   try {
-    p = urlsplit(stripPy(url || ""));
+    p = urlsplit((url || "").trim());
     n = port(p);
   } catch {
     throw new RelayRefused("malformed_url", "URL de dépôt mal formée");
@@ -41,7 +41,7 @@ export function amont(url: string): [string, string, string] {
   const hote = hostname(p);
   if (identifiants || !hote || p.query || p.fragment)
     throw new RelayRefused("malformed_url", "URL de dépôt invalide (identifiants, requête ou hôte)");
-  let depot = rstripPy(p.path, "/");
+  let depot = trimEndChars(p.path, "/");
   if (depot.endsWith(".git")) depot = depot.slice(0, -4);
   if (!depot || SEGMENT_INTERDIT.test(depot) || /[\\\0\r\n\t ]/u.test(depot))
     throw new RelayRefused("malformed_url", "Chemin de dépôt invalide");

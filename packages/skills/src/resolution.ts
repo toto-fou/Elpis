@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/resolution.ts — un skill désigné par le modèle (llm_core/tools/skill_tools.py `_resolve_skill_spec`, `_safe_skill_file`) : commun aux outils skill_get, skill_read_file (core) et skill_run_script (hôte d'outils). */
-import { ErreurPython, stripPy } from "@elpis/common";
+import { ErreurPython } from "@elpis/common";
 import { asStr } from "@elpis/mcp-tools";
 import { pyJoin, realpathPy } from "@elpis/config";
 
@@ -32,7 +32,7 @@ export function fichierSousSkill(
   dossier: string,
   rel: unknown,
 ): { chemin: string } | { erreur: string } | { tropLong: string } {
-  const brut = stripPy(asStr(rel)).replace(/^\/+/u, "");
+  const brut = asStr(rel).trim().replace(/^\/+/u, "");
   if (!brut || brut.includes("\0")) return { erreur: "path required" };
   const base = realpathPy(dossier);
   if (Buffer.byteLength(`${base}/${brut}`) > PATH_MAX) return { tropLong: pyJoin(base, brut) };

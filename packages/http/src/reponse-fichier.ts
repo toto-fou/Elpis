@@ -5,7 +5,7 @@ import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { Readable } from "node:stream";
 
-import { ErreurPython, intPy, lowerPy, quotePy, reprFlottant, stripPy } from "@elpis/common";
+import { ErreurPython, intPy, quotePy, reprFlottant } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -101,10 +101,10 @@ function entierPlage(texte: string): number | null {
 function plages(texte: string, taille: number): [number, number][] {
   const out: [number, number][] = [];
   for (const brut of texte.split(",")) {
-    const part = stripPy(brut);
+    const part = brut.trim();
     if (!part || part === "-" || !part.includes("-")) continue;
     const tiret = part.indexOf("-");
-    const [debutTexte, finTexte] = [stripPy(part.slice(0, tiret)), stripPy(part.slice(tiret + 1))];
+    const [debutTexte, finTexte] = [part.slice(0, tiret).trim(), part.slice(tiret + 1).trim()];
     const debut = debutTexte ? entierPlage(debutTexte) : finTexte ? entierPlage(finTexte) : null;
     if (debut === null) continue;
     const start = debutTexte ? debut : taille - debut;
@@ -123,7 +123,7 @@ function plages(texte: string, taille: number): [number, number][] {
 export function parseRangeHeader(httpRange: string, taille: number): [number, number][] {
   const egal = httpRange.indexOf("=");
   if (egal < 0) throw new PlageMalformee();
-  if (lowerPy(stripPy(httpRange.slice(0, egal))) !== "bytes")
+  if (httpRange.slice(0, egal).trim().toLowerCase() !== "bytes")
     throw new PlageMalformee("Only support bytes range");
   const ranges = plages(httpRange.slice(egal + 1), taille);
   if (ranges.length === 0) throw new PlageMalformee("Range header: range must be requested");

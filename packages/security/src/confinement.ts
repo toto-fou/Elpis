@@ -22,7 +22,7 @@ import {
 import { lstat, open, readdir, rmdir, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import { bestEffort, pyPath, realpathPy, reprPy, stripPy } from "@elpis/common";
+import { bestEffort, pyPath, realpathPy, reprPy, trimChars } from "@elpis/common";
 
 import { errnoIn } from "./trace";
 
@@ -412,7 +412,7 @@ const WORK_ROOTS: ReadonlySet<string> = new Set(["/work", "./work", "work"]);
 /** `strip_work_prefix` : vue conteneur (`/work`, `work`, `./work`, suivis ou non d'un chemin) ramenée à un chemin relatif ; le reste, blancs retirés. */
 export function stripWorkPrefix(chemin: string | null | undefined): string {
   if (!chemin) return "";
-  const p = stripPy(chemin);
+  const p = chemin.trim();
   if (WORK_ROOTS.has(p)) return "";
   for (const prefixe of WORK_PREFIXES) if (p.startsWith(prefixe)) return p.slice(prefixe.length);
   return p;
@@ -420,7 +420,7 @@ export function stripWorkPrefix(chemin: string | null | undefined): string {
 
 /** `to_container` : `""`/`"."` → `/work`, `src/x` → `/work/src/x`. */
 export function toContainer(rel: string | null | undefined): string {
-  const r = stripPy(stripPy(rel || ""), "/");
+  const r = trimChars((rel || "").trim(), "/");
   return r === "" || r === "." ? CONTAINER_ROOT : `${CONTAINER_ROOT}/${r}`;
 }
 

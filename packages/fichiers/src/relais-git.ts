@@ -26,9 +26,9 @@ import {
   isErrno,
   journalDe,
   port,
-  rstripPy,
   urlsplit,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import type { UrlDecoupee } from "@elpis/common";
 import { O_PATH } from "@elpis/security";
@@ -134,7 +134,7 @@ function entrer(jeton: string): Ticket | null {
 export function montrer(url: string, amont = ""): string {
   try {
     let p: UrlDecoupee = urlsplit(url);
-    if (!p.scheme) p = urlsplit(rstripPy(amont, "/") + "/" + url.replace(/^\/+/u, ""));
+    if (!p.scheme) p = urlsplit(trimEndChars(amont, "/") + "/" + url.replace(/^\/+/u, ""));
     const chemin = p.path.replace(/\/(info\/refs|git-upload-pack|git-receive-pack)$/u, "");
     let hote = hostname(p) ?? "";
     hote = hote.includes(":") ? `[${hote}]` : hote;

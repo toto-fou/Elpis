@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/comptes.ts — comptes (accounts/users.py, hors suppression complète) et groupes d'un compte (groups.py). */
-import { ErreurLecturePy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
+import { ErreurLecturePy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
@@ -91,7 +91,7 @@ export function nomCanonique(username: string | null | undefined): string {
 
 /** `validate_username` : charset canonique, et aucun compte existant de même forme canonique (dossier partagé). */
 export async function validerNomUtilisateur(x: Executeur, username: string): Promise<void> {
-  if (!username || !stripPy(username)) throw new ErreurNomUtilisateur("username vide");
+  if (!username || !username.trim()) throw new ErreurNomUtilisateur("username vide");
   if (!NOM_CANONIQUE.test(username)) {
     throw new ErreurNomUtilisateur(
       "username invalide : seuls les caractères A-Z a-z 0-9 _ - sont autorisés (pas d'espace ni d'accent — ils créeraient une collision de dossier avec un autre compte).",

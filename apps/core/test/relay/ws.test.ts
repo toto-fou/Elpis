@@ -393,6 +393,15 @@ describe("relais WebSocket : session revalidée par main", () => {
     expect(await hote.ws[0]?.fermeture).toEqual({ code: 4001, raison: "session expired" });
   });
 
+  it("revalidation en échec : session_expired puis 4001, comme une session révoquée", async () => {
+    const c = await ouvrirWs(banc, "/ws/terminal/s1", { cookie });
+    await attendreQue(() => c.messages.length === 1);
+    await banc.base.base.exec("DROP TABLE revoked_sessions");
+    expect(await c.fermeture).toEqual({ code: 4001, raison: "session expired" });
+    expect(c.messages.at(-1)).toBe('{"type": "session_expired"}');
+    expect(await hote.ws[0]?.fermeture).toEqual({ code: 4001, raison: "session expired" });
+  });
+
   it("session valide : le terminal reste ouvert au fil des revalidations", async () => {
     const c = await ouvrirWs(banc, "/ws/terminal/s1", { cookie });
     await attendre(450);

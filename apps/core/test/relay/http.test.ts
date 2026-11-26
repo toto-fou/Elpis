@@ -759,6 +759,14 @@ describe("relais HTTP : session revalidée sur les flux SSE", () => {
     await attendreQue(() => hote.requetes[0]?.fermee === true);
   });
 
+  it("terminal : une revalidation en échec ferme le flux comme une session expirée", async () => {
+    const casser = (): Promise<unknown> => banc.base.base.exec("DROP TABLE revoked_sessions");
+    const r = await lire("/api/terminal/stream", { cookie }, 3_000, casser);
+    expect([r.fini, r.complet]).toEqual([true, true]);
+    expect(r.corps.endsWith("data: [SESSION_EXPIRED]\n\n")).toBe(true);
+    await attendreQue(() => hote.requetes[0]?.fermee === true);
+  });
+
   it("autre flux SSE relayé : fin propre sans marqueur", async () => {
     const r = await lire("/api/sandbox/evenements", { cookie }, 3_000, revoquer);
     expect([r.fini, r.complet]).toEqual([true, true]);

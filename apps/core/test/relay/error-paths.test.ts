@@ -13,7 +13,8 @@ import { isLoopback, lireHotes, oublierHotes, sandboxHostFor } from "../../src/r
 import { countsByHost, placementOf } from "../../src/relay/placement";
 
 const warn = vi.fn();
-brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+const error = vi.fn();
+brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error }));
 
 const dossier = mkdtempSync(join(tmpdir(), "elpis-relay-errors-"));
 const precedent = process.env["APP_MCP_MANIFEST"];
@@ -28,6 +29,7 @@ function manifeste(contenu: string): void {
 beforeEach(() => oublierHotes());
 afterEach(() => {
   warn.mockClear();
+  error.mockClear();
   remplacerBase(undefined);
 });
 afterAll(() => {
@@ -48,13 +50,13 @@ describe("host manifest", () => {
     manifeste("{ not json");
     expect(lireHotes().hotes.size).toBe(0);
     expect(await sandboxHostFor(null, false)).toBeNull();
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[relay] hosts manifest unreadable"));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("[relay] hosts manifest unreadable"));
   });
 });
 
 describe("loopback test", () => {
-  it("treats an unparsable URL as local without raising", () => {
-    expect(isLoopback("http://[::1")).toBe(true);
+  it("treats an unparsable URL as not local without raising", () => {
+    expect(isLoopback("http://[::1")).toBe(false);
     expect(isLoopback("https://tools.example.org")).toBe(false);
   });
 });
@@ -63,13 +65,25 @@ describe("placement table", () => {
   const broken = {
     get: () => Promise.reject(new Error("db down")),
     all: () => Promise.reject(new Error("db down")),
+    run: vi.fn(() => Promise.resolve({})),
   } as unknown as Base;
-  it("logs a failing placement read and count", async () => {
+  it("a failing placement read or count raises instead of reading as no assignment", async () => {
     remplacerBase(broken);
-    expect(await placementOf(1)).toBeNull();
-    expect((await countsByHost()).size).toBe(0);
-    const lignes = warn.mock.calls.map((c) => String(c[0]));
-    expect(lignes).toContainEqual(expect.stringContaining("[relay] placement read: Error: db down"));
-    expect(lignes).toContainEqual(expect.stringContaining("[relay] placement counts read: Error: db down"));
+    await expect(placementOf(1)).rejects.toThrow("db down");
+    await expect(countsByHost()).rejects.toThrow("db down");
+  });
+  it("never overwrites a placement when the table cannot be read", async () => {
+    manifeste(
+      JSON.stringify({
+        mcpServers: {},
+        sandboxHosts: { a: { url: "http://a.lan:1", token: "t" }, b: { url: "http://b.lan:1", token: "t" } },
+        placement: { strategy: "by_user", host: "a" },
+      }),
+    );
+    remplacerBase(broken);
+    expect(await sandboxHostFor(1)).toBeNull();
+    expect(await sandboxHostFor(1, false)).toBeNull();
+    expect((broken as unknown as { run: ReturnType<typeof vi.fn> }).run).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("[relay] placement unreadable"));
   });
 });

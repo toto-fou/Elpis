@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/tools/silent-failures.test.ts — tool-side failures that used to vanish are traced; an absent record stays silent. */
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { brancherJournal } from "@elpis/common";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { peekTs } from "../../src/tools/builtin/task/magasin-reprise";
+import { chargerPrecedente } from "../../src/tools/todo/ecriture";
+import type { DependancesTodo } from "../../src/tools/todo/ecriture";
+
+const warn = vi.fn();
+brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+
+afterEach(() => warn.mockClear());
+
+const messages = (): string[] => warn.mock.calls.map((c) => String(c[0]));
+
+const enPanne = (): DependancesTodo => ({
+  idUtilisateur: () => Promise.reject(new Error("db down")),
+  lireTodos: () => Promise.reject(new Error("db down")),
+  ecrireTodos: () => Promise.resolve(false),
+});
+
+describe("todo store", () => {
+  it("traces an unreadable previous list and starts empty", async () => {
+    await expect(chargerPrecedente(enPanne(), 1, "chat-1")).resolves.toEqual([]);
+    expect(messages().some((m) => m.includes("[todo] previous list unreadable"))).toBe(true);
+  });
+});
+
+describe("task resume store", () => {
+  it("stays silent for a record that does not exist", () => {
+    const racine = mkdtempSync(path.join(tmpdir(), "elpis-silent-"));
+    process.env["ELPIS_TASK_RESUME_DIR"] = path.join(racine, "store");
+    try {
+      expect(peekTs("alice", "child-1")).toBeNull();
+      expect(messages()).toEqual([]);
+    } finally {
+      delete process.env["ELPIS_TASK_RESUME_DIR"];
+      rmSync(racine, { recursive: true, force: true });
+    }
+  });
+});

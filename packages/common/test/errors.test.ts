@@ -3,7 +3,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CancelledError } from "../src/annulation";
-import { bestEffort, isErrno, redactMessage, warnThrottled } from "../src/errors";
+import {
+  bestEffort,
+  bestEffortDetached,
+  isErrno,
+  redactMessage,
+  resetWarnThrottle,
+  warnThrottled,
+} from "../src/errors";
 import { brancherJournal } from "../src/journal";
 
 const debug = vi.fn();
@@ -191,5 +198,59 @@ describe("warning throttle", () => {
     warnThrottled("throttle-d", new Error("e"), logger);
     expect(logger.warn).toHaveBeenCalledTimes(1);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("bestEffortDetached", () => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (e: unknown): void => {
+    unhandled.push(e);
+  };
+  afterEach(() => {
+    process.off("unhandledRejection", onUnhandled);
+    unhandled.length = 0;
+  });
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+
+  it("starts fn synchronously", () => {
+    let ran = false;
+    bestEffortDetached("detached start", () => {
+      ran = true;
+    });
+    expect(ran).toBe(true);
+  });
+  it("absorbs an async cancellation at debug, with no unhandled rejection", async () => {
+    process.on("unhandledRejection", onUnhandled);
+    bestEffortDetached("detached cancel", () => Promise.reject(new CancelledError("stop")));
+    await settle();
+    expect(unhandled).toEqual([]);
+    expect(debug).toHaveBeenCalledWith(expect.stringContaining("detached cancel: cancelled"));
+    expect(warn).not.toHaveBeenCalled();
+  });
+  it("absorbs a sync cancellation", () => {
+    expect(() =>
+      bestEffortDetached("detached sync cancel", () => {
+        throw new CancelledError("stop");
+      }),
+    ).not.toThrow();
+    expect(debug).toHaveBeenCalledWith(expect.stringContaining("detached sync cancel: cancelled"));
+  });
+  it("warns on any other async failure", async () => {
+    process.on("unhandledRejection", onUnhandled);
+    bestEffortDetached("detached failure", () => Promise.reject(new TypeError("boom")));
+    await settle();
+    expect(unhandled).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("detached failure: TypeError: boom"));
+  });
+});
+
+describe("resetWarnThrottle", () => {
+  it("lets the same cause warn again", () => {
+    warnThrottled("reset label", new Error("a"));
+    warnThrottled("reset label", new Error("a"));
+    expect(warn).toHaveBeenCalledTimes(1);
+    resetWarnThrottle();
+    warnThrottled("reset label", new Error("a"));
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 });

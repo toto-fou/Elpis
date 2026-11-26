@@ -6,6 +6,7 @@ import {
   estDict,
   estErreurAnnulation,
   getOu,
+  bestEffort,
   HttpError,
   intPy,
   longueurPy,
@@ -369,7 +370,7 @@ class TourImage {
           : veritePy(ev["image_error"])
             ? "error"
             : "done";
-        void j.close(statut).catch(() => undefined);
+        void bestEffort("[image] run journal close", () => j.close(statut));
       }
     }
     if (this.detache) return;
@@ -427,7 +428,7 @@ class TourImage {
     } finally {
       const j = this.journalRun;
       this.journalRun = null;
-      if (j !== null) await j.close("error").catch(() => undefined);
+      if (j !== null) await bestEffort("[image] run journal close", () => j.close("error"));
     }
   }
 
@@ -583,7 +584,7 @@ class TourImage {
       sortie = ouvrirFlux(rep, { "content-type": "application/x-ndjson; charset=utf-8" }, arret);
     } catch (e) {
       verrousChat.release(reclamerVerrou(uid, chatId)?.jeton ?? null);
-      await this.journalRun?.close("error").catch(() => undefined);
+      await bestEffort("[image] run journal close", async () => this.journalRun?.close("error"));
       throw e;
     }
     const claimed = reclamerVerrou(uid, chatId);

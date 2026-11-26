@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { uidPourNomMetrique, viderCacheNomsMetriques } from "../../src/observability/metriques-evenements";
 import { textePrometheus } from "../../src/observability/prometheus";
+import { isFsAbsent } from "../../src/observability/expected-errors";
 import { dbSizeBytes } from "../../src/observability/providers/base";
 import { fmtTokens } from "../../src/observability/providers/usage";
 import { dateToRefId, getDailyReport } from "../../src/observability/rapports";
@@ -80,7 +81,7 @@ describe("observability tolerated failures", () => {
     expect(texte).toContain('metric="ok"');
     const w = warns().join("\n");
     expect(w).toContain("[observability] prometheus sample boom");
-    expect(w).toContain("[observability] prometheus llm gauges");
+    expect(w).not.toContain("prometheus llm");
   });
 
   it("a user lookup failure is traced and not cached", async () => {
@@ -96,5 +97,15 @@ describe("observability tolerated failures", () => {
     expect(await uidPourNomMetrique(casse, "alice")).toBeNull();
     expect(appels).toBe(2);
     expect(warns().join("\n")).toContain("[observability] metric event user lookup");
+  });
+
+  it("a permission error is not an absence", () => {
+    const err = (code: string): Error => Object.assign(new Error(code), { code });
+    expect([
+      isFsAbsent(err("ENOENT")),
+      isFsAbsent(err("ENOTDIR")),
+      isFsAbsent(err("EACCES")),
+      isFsAbsent(err("EPERM")),
+    ]).toEqual([true, true, false, false]);
   });
 });

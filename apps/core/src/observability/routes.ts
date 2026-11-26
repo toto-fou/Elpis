@@ -17,6 +17,7 @@ import {
   strPy,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readConfigJson, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
@@ -114,8 +115,8 @@ function corpsTolere(req: FastifyRequest): unknown {
   try {
     return corpsJson(req);
   } catch (e) {
-    if (e instanceof HttpError && e.statusCode === 400) return {};
-    throw e;
+    if (!(e instanceof HttpError)) warnThrottled("[observability] undecodable request body", e);
+    return {};
   }
 }
 

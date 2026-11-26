@@ -253,8 +253,8 @@ export async function textePrometheus(s: SourcesPrometheus): Promise<string> {
     if (valeur === undefined) continue;
     lignes.push(`elpis_proc{metric="${nom}",pid="${s.pid}"} ${reprFlottant(valeur)}`);
   }
-  await bestEffort("[observability] prometheus llm gauges", async () =>
-    jaugesLlm(await s.santeLlm(), lignes),
-  );
+  const sante = await bestEffort("[observability] prometheus llm health", s.santeLlm, () => true);
+  if (sante !== undefined)
+    bestEffort("[observability] prometheus llm gauges", () => jaugesLlm(sante, lignes));
   return lignes.join("\n") + "\n";
 }

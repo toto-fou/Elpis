@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { longueurPy, lstripPy, prefixePy, stripPy } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 
 import * as Analyse from "../../src/loop/analyse-appels";
 import { extractThinking } from "../../src/loop/chat-commun";
@@ -12,7 +12,7 @@ import { emit } from "../../src/loop/evenements";
 import { MARKUP_ONLY_REPLY } from "../../src/loop/sortie";
 import { LIVE_HOLDBACK_CHARS, LIVE_MARKUP_SUSPECT_RE, LiveText } from "../../src/loop/texte-direct";
 
-/** LiveText d'avant la retenue au balisage : les 48 derniers points de code attendent toujours. */
+/** LiveText d'avant la retenue au balisage : les 48 dernières unités UTF-16 attendent toujours (sans couper une paire). */
 class Ancien extends LiveText {
   override async onToken(tok: string): Promise<void> {
     this.parts.push(tok);
@@ -25,13 +25,13 @@ class Ancien extends LiveText {
       chunk = this.pend.slice(0, m.index);
       this.pend = "";
     } else {
-      const cut = longueurPy(this.pend) - LIVE_HOLDBACK_CHARS;
+      const cut = this.pend.length - LIVE_HOLDBACK_CHARS;
       if (cut <= 0) return;
-      chunk = prefixePy(this.pend, cut);
+      chunk = safeSlice(this.pend, 0, cut);
       this.pend = this.pend.slice(chunk.length);
     }
     if (chunk) {
-      this.n += longueurPy(chunk);
+      this.n += chunk.length;
       await emit(this.onEvent, { type: "content_token", text: chunk });
     }
   }
@@ -91,7 +91,7 @@ const PROSE = [
   "x > y",
   "a=b",
 ];
-const BLANCS = [" ", " ", " ", "  ", "\n", "\n\n", "\t", " ", "　", " ", "\x1c", "​", "﻿"];
+const BLANCS = [" ", " ", " ", "  ", "\n", "\n\n", "\t", " ", "　", " ", "​"];
 const BALISES = [
   "<tool_call>",
   "</tool_call>",
@@ -181,7 +181,6 @@ const AVANTS = [
   "<tool_call>",
   "Je cherche. ",
   "OK ",
-  "﻿",
   "​",
   "`",
 ];
@@ -236,7 +235,7 @@ type Issue = "finishOk" | "purge" | "texte" | "relance";
 
 /** Fin d'itération sans appel natif : callLlm (réflexion dans le texte), classifyTextReply, relance, finishOk. */
 async function finTexte(live: Live): Promise<Issue> {
-  let rawContent = stripPy(live.parts.join(""));
+  let rawContent = live.parts.join("").trim();
   const [th, cl] = extractThinking(rawContent, { truncated: false });
   if (th) {
     await live.remplacer(cl);
@@ -263,7 +262,7 @@ async function finTexte(live: Live): Promise<Issue> {
   if (streame) finalClean = extractThinking(streame)[1] || finalClean || iterClean || "";
   const avant = finalClean;
   finalClean = Analyse.stripToolCallMarkup(finalClean);
-  if (!stripPy(finalClean || "") && stripPy(avant || "")) finalClean = MARKUP_ONLY_REPLY;
+  if (!(finalClean || "").trim() && (avant || "").trim()) finalClean = MARKUP_ONLY_REPLY;
   if (finalClean) await live.emitRest(finalClean, { replaceOnDivergence: true });
   return "finishOk";
 }
@@ -290,15 +289,14 @@ describe("LiveText contre la fenêtre fixe de 48 caractères", () => {
       if (a.live.gated !== b.live.gated) noter("portail", jetons);
       if (a.live.gated && visible(a.evs) !== visible(b.evs)) noter("emis au portail", jetons);
       if (JSON.stringify(a.live.parts) !== JSON.stringify(b.live.parts)) noter("parts", jetons);
-      if (a.live.n + longueurPy(a.live.pend) !== b.live.n + longueurPy(b.live.pend))
-        noter("n + pend", jetons);
+      if (a.live.n + a.live.pend.length !== b.live.n + b.live.pend.length) noter("n + pend", jetons);
       const eventuelA = a.live.gated ? visible(a.evs) : visible(a.evs) + a.live.pend;
       for (let i = 0; i < jetons.length; i++)
         if (!b.etapes[i]!.startsWith(a.etapes[i]!) || !eventuelA.startsWith(b.etapes[i]!)) {
           noter("pas entre l'ancien et son texte retenu", { jetons, i });
           break;
         }
-      const debut = lstripPy(s);
+      const debut = s.trimStart();
       if (debut && PRUDENT.test(debut) && JSON.stringify(a.evs) !== JSON.stringify(b.evs))
         noter("prudent", jetons);
       for (const fin of ["flush", "natif", "texte", "abandon"] as const) {
@@ -326,7 +324,7 @@ describe("LiveText contre la fenêtre fixe de 48 caractères", () => {
           noter(`remplacement (${issue})`, s);
         const va = visible(a2.evs);
         const vb = visible(b2.evs);
-        if (lstripPy(va) === lstripPy(vb)) continue;
+        if (va.trimStart() === vb.trimStart()) continue;
         // Texte retenu jeté (canal texte, abandon) : le nouveau n'en a montré que la part sans `<` ni `{`.
         const jete = issue === "texte" || issue === "abandon";
         if (!jete || !vb.startsWith(va) || /[<{]/u.test(vb.slice(va.length)))

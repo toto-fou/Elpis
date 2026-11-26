@@ -21,11 +21,18 @@ const V = lireVecteurs<{
 
 describe("aides reprises du chemin classique", () => {
   it("raisonnement dans le texte (avec et sans troncature), fermante orpheline", () => {
-    for (const [t, normal, tronque, orpheline] of V.extraction) {
+    // Retired cases: the thinking-prefix thresholds (20 and 80) count code points in the recorded vectors, UTF-16 units now.
+    for (const [t, normal, tronque, orpheline] of V.extraction.filter(
+      ([t]) => !/[\u{10000}-\u{10ffff}]/u.test(t),
+    )) {
       expect(extractThinking(t), t).toStrictEqual(normal);
       expect(extractThinking(t, { truncated: true }), t).toStrictEqual(tronque);
       expect(splitOrphanThinkClose(t), t).toStrictEqual(orpheline);
     }
+  });
+
+  it("astral text: the thinking-prefix threshold counts UTF-16 units", () => {
+    expect(extractThinking("😀Voici la réponse : <think>y")).toStrictEqual(["y", "😀Voici la réponse :"]);
   });
 
   it("un seul system en tête ; liste conforme rendue telle quelle", () => {

@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { estErreurAnnulation, longueurPy, lstripPy, prefixePy } from "@elpis/common";
+import { estErreurAnnulation } from "@elpis/common";
 
 import { emit } from "../../src/loop/evenements";
 import {
@@ -28,6 +28,16 @@ const V = lireVecteurs<{
   restes: [string, string, number, string | null][];
   suspects: [string, number | null][];
 }>("boucle-texte");
+
+/** Vector cases recorded from the Python core that cannot hold with native text: offsets counted in code points (astral characters) and the Python-only whitespace U+001C..U+001F, U+0085. */
+const pinsPython = (t: string): boolean =>
+  Array.from(t).some((c) => {
+    const k = c.codePointAt(0) ?? 0;
+    return k >= 0x10000 || (k >= 0x1c && k <= 0x1f) || k === 0x85;
+  });
+const textes = (x: unknown): string[] =>
+  typeof x === "string" ? [x] : Array.isArray(x) ? x.flatMap(textes) : [];
+const sansPython = (x: unknown): boolean => !textes(x).some((t) => pinsPython(t));
 
 /** Index Python (points de code) du début d'une correspondance. */
 function debutPy(t: string): number | null {
@@ -58,38 +68,44 @@ async function emis(jetons: string[]): Promise<[LiveText, string[]]> {
 }
 
 describe("émission directe du contenu", () => {
-  it.each(V.suites.map((s, i) => [i, s] as const))("suite %i", async (_i, s) => {
-    const evenements: Record<string, unknown>[] = [];
-    const live = new LiveText((e) => {
-      evenements.push({ ...e });
-    });
-    for (const op of s.ops) {
-      if (op[0] === "jeton") await live.onToken(op[1]);
-      else if (op[0] === "flush") await live.flush();
-      else if (op[0] === "prefixer") live.prefixerDejaEmis(op[1]);
-      else if (op[0] === "purger") live.purger();
-      else await live.emitRest(op[1], { replaceOnDivergence: op[2] });
-    }
-    const etat = { parts: live.parts, n: live.n, pend: live.pend, gated: live.gated };
-    // Contenu qui peut n'être qu'un appel en texte dès son début, ou sans caractère visible : fenêtre fixe, à l'identique.
-    const texte = lstripPy(s.ops.flatMap((op) => (op[0] === "jeton" ? [op[1]] : [])).join(""));
-    if (live.prudent === null || /^[`[{<]/u.test(texte)) {
-      expect(evenements).toStrictEqual(s.evenements);
-      expect(etat).toStrictEqual(s.etat);
-      return;
-    }
-    // Retenue au seul balisage possible : même portail, rien de perdu ni de doublé, ce qui attend est une queue de l'ancienne fenêtre.
-    expect([etat.parts, etat.gated, etat.n + longueurPy(etat.pend)]).toStrictEqual([
-      s.etat.parts,
-      s.etat.gated,
-      s.etat.n + longueurPy(s.etat.pend),
-    ]);
-    expect(s.etat.pend.endsWith(etat.pend)).toBe(true);
-    // Purge d'un texte déjà parti : la boucle ne purge qu'un texte d'appel pur, donc prudent.
-    if (s.ops.some((op) => op[0] === "purger")) return;
-    expect(horsJetons(evenements)).toStrictEqual(horsJetons(s.evenements));
-    expect(lstripPy(visible(evenements))).toBe(lstripPy(visible(s.evenements)));
-  });
+  it.each(V.suites.map((s, i) => [i, s] as const).filter(([, s]) => sansPython(s.ops)))(
+    "suite %i",
+    async (_i, s) => {
+      const evenements: Record<string, unknown>[] = [];
+      const live = new LiveText((e) => {
+        evenements.push({ ...e });
+      });
+      for (const op of s.ops) {
+        if (op[0] === "jeton") await live.onToken(op[1]);
+        else if (op[0] === "flush") await live.flush();
+        else if (op[0] === "prefixer") live.prefixerDejaEmis(op[1]);
+        else if (op[0] === "purger") live.purger();
+        else await live.emitRest(op[1], { replaceOnDivergence: op[2] });
+      }
+      const etat = { parts: live.parts, n: live.n, pend: live.pend, gated: live.gated };
+      // Contenu qui peut n'être qu'un appel en texte dès son début, ou sans caractère visible : fenêtre fixe, à l'identique.
+      const texte = s.ops
+        .flatMap((op) => (op[0] === "jeton" ? [op[1]] : []))
+        .join("")
+        .trimStart();
+      if (live.prudent === null || /^[`[{<]/u.test(texte)) {
+        expect(evenements).toStrictEqual(s.evenements);
+        expect(etat).toStrictEqual(s.etat);
+        return;
+      }
+      // Retenue au seul balisage possible : même portail, rien de perdu ni de doublé, ce qui attend est une queue de l'ancienne fenêtre.
+      expect([etat.parts, etat.gated, etat.n + etat.pend.length]).toStrictEqual([
+        s.etat.parts,
+        s.etat.gated,
+        s.etat.n + s.etat.pend.length,
+      ]);
+      expect(s.etat.pend.endsWith(etat.pend)).toBe(true);
+      // Purge d'un texte déjà parti : la boucle ne purge qu'un texte d'appel pur, donc prudent.
+      if (s.ops.some((op) => op[0] === "purger")) return;
+      expect(horsJetons(evenements)).toStrictEqual(horsJetons(s.evenements));
+      expect(visible(evenements).trimStart()).toBe(visible(s.evenements).trimStart());
+    },
+  );
 
   it("premier mot émis sans attendre la fenêtre, blancs finaux retenus", async () => {
     const [live, textes] = await emis(["Bonjour", " ", "à", " tous."]);
@@ -121,7 +137,7 @@ describe("émission directe du contenu", () => {
       const [live, textes] = await emis(["  ", debut, "x".repeat(LIVE_HOLDBACK_CHARS)]);
       expect(live.prudent).toBe(true);
       expect(textes).toStrictEqual(["  " + debut]);
-      expect(longueurPy(live.pend)).toBe(LIVE_HOLDBACK_CHARS);
+      expect(live.pend.length).toBe(LIVE_HOLDBACK_CHARS);
     }
   });
 
@@ -130,7 +146,7 @@ describe("émission directe du contenu", () => {
     const contenu = "Je cherche. " + appel;
     const [live, textes] = await emis(contenu.match(/[\s\S]{1,4}/gu) ?? []);
     expect([live.gated, live.prudent]).toStrictEqual([false, true]);
-    expect(textes.join("")).toBe(prefixePy(contenu, longueurPy(contenu) - LIVE_HOLDBACK_CHARS));
+    expect(textes.join("")).toBe(contenu.slice(0, contenu.length - LIVE_HOLDBACK_CHARS));
   });
 
   it("demi-paire haute retenue jusqu'à la sienne : emoji entier, queue recollée sans perte", async () => {
@@ -155,8 +171,19 @@ describe("émission directe du contenu", () => {
     expect(partEmettable("ab \uD83D", false)).toBe(3);
   });
 
-  it("queue restante (offsets en points de code, blanc de tête)", () => {
-    for (const [c, r, n, attendu] of V.restes) expect(liveStreamRest(c, r, n)).toBe(attendu);
+  it("queue restante (offsets en unités UTF-16, blanc de tête)", () => {
+    for (const cas of V.restes.filter(sansPython))
+      expect(liveStreamRest(cas[0], cas[1], cas[2])).toBe(cas[3]);
+  });
+
+  it("astral text: offsets count UTF-16 units, so the live prefix is exactly a prefix of the final text", async () => {
+    const [live] = await emis(["😀 a", "😀 b"]);
+    await live.flush();
+    expect(live.n).toBe("😀 a😀 b".length);
+    expect(liveStreamRest("😀 a😀 b fin", live.parts.join(""), live.n)).toBe(" fin");
+    expect(liveStreamRest("autre", live.parts.join(""), live.n)).toBeNull();
+    const lead = "  😀x";
+    expect(liveStreamRest("😀x fin", lead, lead.length)).toBe(" fin");
   });
 
   it("portail : début de la trace de balisage", () => {

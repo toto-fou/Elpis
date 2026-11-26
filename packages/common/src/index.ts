@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/index.ts — point d'entrée des utilitaires partagés. */
 export { canonicalJson, suffixSignatureJson } from "./canonical-json";
-export { codePointLength, trimKeyText, truncateCodePoints } from "./code-points";
+export { trimKeyText } from "./code-points";
 export { parseJsonExactInts, parseStoredJson } from "./json-parse";
 export { comparePointsDeCode, FlottantPy, pyJsonDumps, reprFlottant, versFlottantPy } from "./json";
 export type { OptionsDumps } from "./json";
@@ -190,3 +190,4 @@ export {
 export type { AdresseIp, Reseau } from "./adresse-ip";
 export { sansFormule } from "./csv";
 export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottled } from "./errors";
+export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/code-points.ts — key-text trimming and code point counting, the exact semantics persisted data depends on. */
+/** packages/common/src/code-points.ts — key-text trimming, the exact semantics persisted data depends on. */
 
 function isStrippedWhitespace(code: number): boolean {
   return (
@@ -24,28 +24,4 @@ export function trimKeyText(text: string): string {
   while (start < end && isStrippedWhitespace(text.charCodeAt(start))) start++;
   while (end > start && isStrippedWhitespace(text.charCodeAt(end - 1))) end--;
   return text.slice(start, end);
-}
-
-const SURROGATE = /[\ud800-\udfff]/;
-
-/** Number of code points (an astral character counts once, a lone surrogate counts as one). */
-export function codePointLength(text: string): number {
-  if (!SURROGATE.test(text)) return text.length;
-  let count = 0;
-  for (const _ of text) count++;
-  return count;
-}
-
-/** The first `n` code points of `text` (never splits a surrogate pair; a lone surrogate counts as one); a negative `n` drops the last `-n` code points, like `s[:n]`; a non-integer `n` behaves as it always did. */
-export function truncateCodePoints(text: string, n: number): string {
-  if (n < 0) return Array.from(text).slice(0, n).join("");
-  if (!SURROGATE.test(text.slice(0, n))) return text.slice(0, n);
-  let end = 0;
-  let count = 0;
-  for (const c of text) {
-    if (count === n) break;
-    end += c.length;
-    count++;
-  }
-  return text.slice(0, end);
 }

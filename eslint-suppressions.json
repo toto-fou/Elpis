@@ -617,21 +617,6 @@
       "count": 4
     }
   },
-  "apps/core/src/observability/providers/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/moteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/usage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/observability/fuseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -655,6 +640,21 @@
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-silent-failure": {
       "count": 1
+    }
+  },
+  "apps/core/src/observability/providers/base.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/moteur.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/usage.ts": {
+    "elpis/no-silent-failure": {
+      "count": 2
     }
   },
   "apps/core/src/observability/rapports.ts": {
@@ -1594,36 +1594,6 @@
       "count": 1
     }
   },
-  "frontend/src/app/page.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/app/root/chrome.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "frontend/src/app/root/notifications.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
-  "frontend/src/app/root/racine.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
-  "frontend/src/app/root/session-onglet.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
-  "frontend/src/components/chat/modals/ModaleAide.vue": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "frontend/src/components/editor/ElementArbre.vue": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -1959,11 +1929,6 @@
       "count": 1
     }
   },
-  "frontend/src/features/common/volet.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "frontend/src/features/editor/apercu.ts": {
     "elpis/no-silent-failure": {
       "count": 3
@@ -2107,11 +2072,6 @@
   "frontend/src/features/images/images.ts": {
     "elpis/no-silent-failure": {
       "count": 4
-    }
-  },
-  "frontend/src/features/mascot/accueil.ts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 2
     }
   },
   "frontend/src/features/rag/collections-chat.ts": {
@@ -2267,61 +2227,6 @@
   "frontend/src/features/voice/voix.ts": {
     "elpis/no-silent-failure": {
       "count": 3
-    }
-  },
-  "frontend/src/models/scenario-model.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "frontend/src/platform/differe.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "frontend/src/platform/http/client.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "frontend/src/platform/http/resultat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/platform/mouvement.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "frontend/src/platform/repos.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/platform/streams/ndjson.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/utils/focus.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/utils/lecture-json.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/utils/office-model.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "frontend/src/utils/url-sure.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
     }
   },
   "frontend/test/build/precharge-police.test.ts": {

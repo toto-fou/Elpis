@@ -3,6 +3,7 @@
 import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
 
+import { journal } from "../../platform/journal";
 import { gardeFocus, piegerTab } from "../../utils/focus";
 
 export interface OptionsToast {
@@ -176,8 +177,8 @@ export function creerToasts() {
     if (avecExpiration && t?.onExpire) {
       try {
         t.onExpire();
-      } catch {
-        /* rappel d'expiration fautif */
+      } catch (err) {
+        journal.avertir("[app] toast expiry callback failed", err);
       }
     }
   }
@@ -243,7 +244,10 @@ export function creerFenetre() {
         modalCancelRef,
       );
       void suite
-        ?.catch(() => "")
+        ?.catch((err: unknown) => {
+          journal.avertir("[app] confirmation note unavailable", err);
+          return "";
+        })
         .then((t) => {
           const m = modalState.value;
           if (!m.isOpen || m.resolve !== fin) return;

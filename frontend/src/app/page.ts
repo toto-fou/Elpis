@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/app/page.ts — drapeaux de la page posés par l'entrée avant le montage : console seule, adresse de l'autre processus (mode séparé). */
 
+import { journal } from "../platform/journal";
+
 declare global {
   interface Window {
     __ADMIN_ONLY_MODE__?: unknown;
@@ -15,8 +17,8 @@ export function installerPageChat(): void {
   try {
     const u = new URL(window.location.href);
     if (u.port === "8001") window.__ADMIN_APP_URL__ = `${u.protocol}//${u.hostname}:8002/admin`;
-  } catch {
-    /* URL illisible : aucune adresse supposée */
+  } catch (err) {
+    journal.debug("[app] page URL unreadable, no admin address assumed", err);
   }
 }
 
@@ -28,7 +30,8 @@ export function installerPageConsole(): void {
     if (u.port === "8002") window.__MAIN_APP_URL__ = `${u.protocol}//${u.hostname}:8001/`;
     else if (u.port === "" || u.port === "80" || u.port === "443") window.__MAIN_APP_URL__ = `${u.origin}/`;
     else window.__MAIN_APP_URL__ = `${u.protocol}//${u.hostname}/`;
-  } catch {
+  } catch (err) {
+    journal.debug("[app] page URL unreadable, main address defaults to root", err);
     window.__MAIN_APP_URL__ = "/";
   }
 }

@@ -4,6 +4,7 @@ import type { ZodType } from "zod";
 
 import type { GestionnaireSession } from "../../features/auth/session";
 import { noterHeureServeur } from "../horloge";
+import { journal } from "../journal";
 import { decoderErreur } from "./resultat";
 import type { ApiResult } from "./resultat";
 
@@ -14,6 +15,11 @@ export interface OptionsRequete<T> {
   readonly schema?: ZodType<T>;
   /** Un 401 ne termine pas la session (connexion : identifiants refusés). */
   readonly sans401?: boolean;
+}
+
+/** Path of a URL without its query string (safe to log). */
+function chemin(url: string): string {
+  return url.split(/[?#]/)[0] ?? "";
 }
 
 export function estAbandon(e: unknown): boolean {
@@ -62,7 +68,8 @@ export class ClientHttp {
     let brut: unknown;
     try {
       brut = JSON.parse(texte);
-    } catch {
+    } catch (e) {
+      journal.avertir(`[http] unreadable JSON from ${chemin(url)}`, e);
       return { type: "invalide", statut: rep.status, raison: "JSON illisible" };
     }
     const r = opts.schema.safeParse(brut);
@@ -71,7 +78,10 @@ export class ClientHttp {
   }
 
   async #echec<T>(rep: Response, generation: number): Promise<ApiResult<T>> {
-    const texte = await rep.text().catch(() => "");
+    const texte = await rep.text().catch((e: unknown) => {
+      journal.debug(`[http] error body unreadable from ${chemin(rep.url)}`, e);
+      return "";
+    });
     if (!this.session.estCourante(generation)) return { type: "perime" };
     const erreur = decoderErreur(texte, rep.headers.get("content-type"));
     if (rep.status === 401) return { type: "requete", statut: 401, erreur };

@@ -1559,7 +1559,7 @@ export function montrerAccueil(hote: HTMLElement, options: OptionsAccueil = {}):
             persosScene.set(nomA, q);
             appliquerPerso();
           })
-          .catch((err) => journal.avertir(`[accueil] ${nomA} illisible : ${String(err)}`));
+          .catch((err: unknown) => journal.avertir(`[accueil] ${nomA} illisible : ${String(err)}`));
       appliquerPerso();
 
       if (p.grandir && p.grandir !== 1) {
@@ -1579,7 +1579,8 @@ export function montrerAccueil(hote: HTMLElement, options: OptionsAccueil = {}):
         relancer();
       }
     })
-    .catch((err) => {
+    .catch((err: unknown) => {
+      journal.avertir(`[accueil] mascotte ${nomPerso} illisible`, err);
       hote.classList.add("accueil-erreur");
       hote.setAttribute("data-erreur", `mascotte « ${nomPerso} » illisible : ${err}`);
     });

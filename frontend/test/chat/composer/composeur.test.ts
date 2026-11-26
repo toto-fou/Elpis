@@ -41,7 +41,10 @@ const CATALOGUE: Record<string, object> = {
   "/api/prompt-templates": { items: [{ name: "bug", content: "{{x}}" }] },
 };
 
-function monterComposeur(lireArbre: () => Promise<object> = () => Promise.resolve(ARBRE)) {
+function monterComposeur(
+  lireArbre: () => Promise<object> = () => Promise.resolve(ARBRE),
+  arbreSansReponse = false,
+) {
   const ta = document.createElement("textarea");
   document.body.appendChild(ta);
   const inputRef = ref<HTMLTextAreaElement | null>(ta);
@@ -57,6 +60,7 @@ function monterComposeur(lireArbre: () => Promise<object> = () => Promise.resolv
     {
       fetchAuth: async (url: string) => {
         urls.push(url);
+        if (arbreSansReponse && url.startsWith("/api/sandbox/tree")) return null;
         const json = CATALOGUE[url];
         if (json) return new Response(JSON.stringify(json));
         const corps = url.startsWith("/api/sandbox/tree") ? JSON.stringify(await lireArbre()) : "print(1)\n";
@@ -78,6 +82,16 @@ function monterComposeur(lireArbre: () => Promise<object> = () => Promise.resolv
 }
 
 describe("creerComposeur", () => {
+  it("shows one message when the file tree for @ cannot be read", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const m = monterComposeur(() => Promise.resolve({}), true);
+    await m.taper("@a");
+    await m.taper("@ab");
+    expect(m.toasts.filter((t) => t.includes("La liste des fichiers n'a pas pu être chargée"))).toHaveLength(
+      1,
+    );
+  });
+
   it("@ ouvre la liste filtrée ; le choix retire @requête et joint le fichier", async () => {
     const m = monterComposeur();
     await m.taper("voir @mai");

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/test/chat/composer/liste-serveur.test.ts — liste des menus du composeur : une lecture en échec ne la laisse pas inconnue (pas de squelette sans fin), garde l'ancienne liste ; un premier échec est relu au prochain appel. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { listeServeur } from "../../../src/features/chat/composer/liste-serveur";
 
@@ -22,5 +22,27 @@ describe("listeServeur", () => {
     expect(l.items.value).toEqual(["a"]);
     await l.charger(true);
     expect([l.items.value, lectures]).toEqual([["b"], 4]);
+  });
+
+  it("reports a failing read once, until a read succeeds again", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const reponses: (string[] | null | Error)[] = [null, new Error("network"), ["a"], null];
+    let reads = 0;
+    let reports = 0;
+    const l = listeServeur<string>(
+      "report:changed",
+      async () => {
+        const r = reponses[reads++];
+        if (r instanceof Error) throw r;
+        return r ?? null;
+      },
+      () => reports++,
+    );
+    await l.charger(true);
+    await l.charger(true);
+    expect(reports).toBe(1);
+    await l.charger(true);
+    await l.charger(true);
+    expect(reports).toBe(2);
   });
 });

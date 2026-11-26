@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+/** frontend/test/chat/models/connectors-failure.test.ts — a failing connector list is shown once to the user. */
+import * as Vue from "vue";
+import { ref } from "vue";
+import { describe, expect, it, vi } from "vitest";
+
+import { setupChatModels } from "../../../src/features/chat/models/modeles";
+import { json } from "../../aides";
+
+function mount(connectors: () => Promise<Response | null>, toasts: string[]) {
+  const refs = {
+    availableModels: ref<string[]>([]),
+    selectedModel: ref(""),
+    activeModelIds: ref<string[]>([]),
+    llmHealth: ref(null),
+    isLoadingModel: ref(false),
+    showModelProps: ref(false),
+    modelPropsData: ref(null),
+    modelPropsLoading: ref(false),
+    showModelManager: ref(false),
+    selectedConnector: ref(""),
+    selectedEngineMeta: ref({ key: "builtin", llamacpp: true, loaded: [] }),
+  };
+  const fetchAuth = (url: string): Promise<Response | null> =>
+    url === "/api/llm/connectors" ? connectors() : Promise.resolve(json({ models: [] }));
+  const modeles = setupChatModels(
+    Vue as never,
+    refs as never,
+    {
+      showToast: (m: string) => void toasts.push(m),
+      fetchAuth,
+      openConfirm: () => Promise.resolve(true),
+    } as never,
+  );
+  return { modeles, refs };
+}
+
+describe("model connectors failure", () => {
+  it("shows one message for a refused or failed read, again after a success", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const toasts: string[] = [];
+    const answers = [
+      () => Promise.resolve(json({}, 500)),
+      () => Promise.resolve(null),
+      () => Promise.resolve(json({ connectors: [] })),
+      () => Promise.resolve(json({}, 500)),
+    ];
+    let n = 0;
+    const { modeles } = mount(() => (answers[n++] as () => Promise<Response>)(), toasts);
+    for (let i = 0; i < 4; i++) await modeles.loadLlmConnectors();
+    expect(toasts.filter((t) => t.includes("La liste des modèles n'a pas pu être chargée"))).toHaveLength(2);
+  });
+});

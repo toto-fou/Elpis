@@ -47,7 +47,7 @@ Qwen, gpt-oss Harmony or Llama 3, DeepSeek's `<｜User｜>`, Gemma's `<start_of_
 `[INST]`, `<think>`…) that llama.cpp, vLLM and SGLang read as real special
 tokens once the template is rendered: a document could close the tool's
 turn and open a `system` one. `prepareToolResultForModel`
-(`contexte/elagage.ts`), the single point before the emission cap, passes every
+(`context/elagage.ts`), the single point before the emission cap, passes every
 result through `neutraliserMarqueursTour` (`packages/common/src/marqueurs-tour.ts`,
 re-exported by `@elpis/security`; dependency-free, the interface reuses its
 restoration): a zero-width U+2060 word joiner after the first character of the
@@ -67,7 +67,7 @@ copy removes it (response, code block, subagent report, routine output). The
 assistant's text is never restored before its Markdown rendering, neither live nor
 reloaded: a `<s>` or a `<think>` it quotes stays the same text in both cases. Results of an interrupted batch and job events
 go through the same function. Token counting sees the text as sent (one more character
-per marker, `contexte/tokens.ts` needs no change). `read_file` is
+per marker, `context/tokens.ts` needs no change). `read_file` is
 neutralized like the rest (a cloned repository is the most common injection path).
 **Argument restoration**: what the model copies from a result into a tool
 must get its text back, otherwise the file, command or page written carries an

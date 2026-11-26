@@ -207,6 +207,24 @@ describe("routine_save", () => {
     expect(r["ok"]).toBe(true);
     expect(String(r["note"])).toContain("choose a server in the Routines page");
   });
+
+  it("note : un contrôle d'accès au moteur en échec compte pour un refus", async () => {
+    const uid = (await t.base.get<{ id: number }>("SELECT id FROM users WHERE username='bob'"))!.id;
+    const enPanne = new Proxy(t.base, {
+      get(cible, prop, recepteur) {
+        const v: unknown = Reflect.get(cible, prop, recepteur);
+        if (typeof v !== "function") return v;
+        return (...a: unknown[]): unknown => {
+          if (typeof a[0] === "string" && a[0].includes("llm_engine_policies")) throw new Error("db down");
+          return (v as (...x: unknown[]) => unknown).apply(cible, a);
+        };
+      },
+    });
+    const outils = buildRoutineBuiltinTool({ base: enPanne, userId: uid });
+    const r = JSON.parse(String(await outils["routine_save"]!.handler(BON))) as Dict;
+    expect(r["ok"]).toBe(true);
+    expect(String(r["note"])).toContain("choose a server in the Routines page");
+  });
 });
 
 describe("typage des arguments", () => {

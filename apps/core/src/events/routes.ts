@@ -5,6 +5,7 @@ import type { DependancesAuth, LigneUtilisateur } from "@elpis/auth";
 import type { FastifyRequest } from "fastify";
 
 import type { Journal } from "../journal";
+import { guardRevalidation } from "../relay/revalidation-guard";
 import { LIVE_BODY_MAX } from "../notifications/envoi";
 import type { DefinitionRoute, Famille } from "../routes";
 import { servirCanal } from "./canal";
@@ -31,7 +32,7 @@ function estStaff(ligne: LigneUtilisateur | undefined): boolean {
   return ligne !== undefined && [1, 2].includes(Number(ligne.is_admin));
 }
 
-/** `api_system_events` : compte vérifié par la garde, staff relu en base ; revalidation `stream_session_still_valid`, rôle staff compris. */
+/** `api_system_events` : compte vérifié par la garde, staff relu en base ; revalidation `stream_session_still_valid`, rôle staff compris ; pannes tolérées par `guardRevalidation`. */
 export function identiteDeSession(dep: DependancesAuth): ResoudreIdentite {
   return async (requete) => {
     const uid = requete.utilisateur?.id ?? (await exigerUtilisateur(requete, dep));
@@ -39,12 +40,13 @@ export function identiteDeSession(dep: DependancesAuth): ResoudreIdentite {
     const loginTs = requete.session.get("_login_ts");
     const sid = requete.session.get("_sid");
     const meta = metaSession(requete.session);
+    const sessionStillValid = guardRevalidation(() => revaliderFlux(dep, uid, loginTs, sid, meta));
     return {
       uid,
       sid: typeof sid === "string" && sid !== "" ? sid : null,
       staff,
       encoreValide: async () => {
-        if (!(await revaliderFlux(dep, uid, loginTs, sid, meta))) return false;
+        if (!(await sessionStillValid())) return false;
         return !staff || estStaff(await ligneUtilisateur(dep.base, uid));
       },
     };

@@ -29,6 +29,7 @@ import { compactionActive, resolveThreshold, resumeFenetre } from "../context/po
 import type { ResumeFenetre } from "../context/porte-compaction";
 import { ABANDON, DELAI, FileAttente } from "../events/file";
 import type { Journal } from "../journal";
+import { guardRevalidation } from "../relay/revalidation-guard";
 import {
   BUILTIN_KEY,
   canManageModels,
@@ -994,19 +995,14 @@ async function fluxFile(
   const sid = req.session.get("_sid");
   const meta = metaSession(req.session);
   const sortie = ouvrirFlux(rep, ENTETES_FILE, dep.arret);
+  const sessionStillValid = guardRevalidation(() => revaliderFlux(dep.auth, uid, loginTs, sid, meta));
   const file = diffuseur.abonner();
   let controle = performance.now();
   try {
     while (!sortie.signal.aborted) {
       if (performance.now() - controle >= reglagesLlm.revalidationMs) {
         controle = performance.now();
-        let encore = true;
-        try {
-          encore = await revaliderFlux(dep.auth, uid, loginTs, sid, meta);
-        } catch {
-          encore = true;
-        }
-        if (!encore) {
+        if (!(await sessionStillValid())) {
           await sortie.ecrire('data: {"type": "session_expired"}\n\n');
           break;
         }

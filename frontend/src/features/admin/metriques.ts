@@ -434,16 +434,19 @@ export function creerMetriques(b: BaseAdmin) {
     dashboardData.value = { ...dashboardData.value, data: { ...dashboardData.value.data, ...recues } };
   };
 
+  let graphiquesSignales = false;
+  /** Bibliothèque de graphiques absente : tracée et montrée une seule fois par ouverture de la page. */
+  function signalerGraphiques(err: unknown): void {
+    if (graphiquesSignales) return;
+    graphiquesSignales = true;
+    journal.avertir("[admin-metriques] chart library failed to load", err);
+    showToast("Graphiques indisponibles : demandez à votre administrateur.", "error");
+  }
+
   /** Mise en page demandée une fois, puis les seuls widgets visibles (Chart.js chargé en parallèle) ; les graphes live suivent ensuite leur propre cadence. */
   async function loadAdminStats(): Promise<void> {
     const maSequence = ++sequenceStats;
-    ensureVendor("chart").catch((err: unknown) => {
-      journal.avertir("[admin-metriques] chart library failed to load", err);
-      showToast(
-        "Graphiques indisponibles : bibliothèque non chargée. Demandez à votre administrateur.",
-        "error",
-      );
-    });
+    ensureVendor("chart").catch(signalerGraphiques);
     const echec = (raison: string): void => {
       echecMaj.value = true;
       chargementEchoue("loadAdminStats", raison, loadAdminStats);
@@ -621,9 +624,7 @@ export function creerMetriques(b: BaseAdmin) {
   function renderDynamicDashboard(): void {
     const Constructeur = window.Chart;
     if (!Constructeur) {
-      ensureVendor("chart").then(renderDynamicDashboard, (err: unknown) => {
-        journal.avertir("[admin-metriques] chart library failed to load", err);
-      });
+      ensureVendor("chart").then(renderDynamicDashboard, signalerGraphiques);
       return;
     }
     for (const id of Object.keys(instances)) {

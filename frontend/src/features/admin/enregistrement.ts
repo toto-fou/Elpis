@@ -228,7 +228,8 @@ export function creerEnregistrement(b: BaseAdmin) {
         let ok = false;
         try {
           ok = id === "prompt" ? !!(await lien.savePrompt()) : await BLOCS[id].save();
-        } catch {
+        } catch (err) {
+          journal.avertir("[admin-enregistrement] save failed for " + id, err);
           ok = false;
         }
         if (ok && id !== "prompt") markAdminStoreClean(id);
@@ -253,13 +254,14 @@ export function creerEnregistrement(b: BaseAdmin) {
     const sales = adminDirtyStores.value.slice();
     e.adminChangesOpen.value = false;
     if (!sales.length) return;
+    let echecs = 0;
     for (const id of sales) {
       if (id === "prompt") {
         try {
           await lien.reloadPrompt();
         } catch (err) {
           journal.avertir("[admin-enregistrement] prompt reload failed", err);
-          ctx.showToast("Rechargement impossible : actualisez la page pour voir l'état enregistré.", "error");
+          echecs += 1;
         }
         continue;
       }
@@ -267,11 +269,13 @@ export function creerEnregistrement(b: BaseAdmin) {
         await BLOCS[id].reload();
       } catch (err) {
         journal.avertir("[admin-enregistrement] reload failed for " + id, err);
-        ctx.showToast("Rechargement impossible : actualisez la page pour voir l'état enregistré.", "error");
+        echecs += 1;
       }
       markAdminStoreClean(id);
     }
-    if (silencieux !== true) ctx.showToast("Modifications annulées");
+    if (echecs) {
+      ctx.showToast("Rechargement impossible : actualisez la page pour voir l'état enregistré.", "error");
+    } else if (silencieux !== true) ctx.showToast("Modifications annulées");
   }
 
   /** Garde de sortie : vrai si l'on peut quitter la page. */

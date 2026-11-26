@@ -374,17 +374,25 @@ export function creerConfig(b: BaseAdmin) {
       }
       if (d.content === dernierContenu && e.adminPristine.value.config !== null) return;
       dernierContenu = d.content;
+      let sur: Record<string, unknown>;
       try {
-        // Copie de ce qui est sur disque, avant tout défaut rempli : c'est la valeur « from » du PATCH.
-        try {
-          e.configRaw = objet(JSON.parse(d.content));
-        } catch {
-          e.configRaw = {};
-        }
-        configForm.value = completerConfig(objet(JSON.parse(d.content)));
-      } catch {
-        configForm.value = {} as ConfigAdmin;
+        sur = objet(JSON.parse(d.content));
+      } catch (err) {
+        journal.avertir("[admin-config] config file unparsable, form kept unavailable", err);
+        configForm.value = null;
+        e.adminPristine.value.config = null;
+        dernierContenu = null;
+        luA = 0;
+        chargementEchoue(
+          "loadAdminConfig",
+          "Le fichier de configuration est illisible : rien ne peut être enregistré. Demandez à votre administrateur.",
+          () => loadAdminConfig("main"),
+        );
+        return;
       }
+      // Copie de ce qui est sur disque, avant tout défaut rempli : c'est la valeur « from » du PATCH.
+      e.configRaw = sur;
+      configForm.value = completerConfig(sur);
       // Référence « propre » après remplissage des défauts : toute divergence ultérieure est une modification.
       lien.markAdminStoreClean("config");
     } catch {

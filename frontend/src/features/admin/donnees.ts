@@ -373,7 +373,8 @@ export function creerDonnees(b: BaseAdmin) {
         true,
       );
       res = r?.ok ? objet(await corpsJson(r)) : null;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-donnees] voice models request failed", err);
       res = null;
     }
     if (seq !== sequenceVoix[section]) return;
@@ -451,10 +452,15 @@ export function creerDonnees(b: BaseAdmin) {
       if (r?.ok) {
         const d = objet(await corpsJson(r));
         imageKey.value = { ...imageKey.value, has: !!d["has_key"], stale: !!d["stale"] };
+      } else {
+        showToast(
+          "État de la clé du moteur d'images indisponible : demandez à votre administrateur.",
+          "error",
+        );
       }
     } catch (err) {
       journal.avertir("[admin-donnees] image key state failed", err);
-      showToast("État de la clé du moteur d'images indisponible : rechargez la page.", "error");
+      showToast("État de la clé du moteur d'images indisponible : demandez à votre administrateur.", "error");
     }
   }
   /** Ligne d'état du test : « ✓ Qwen-Image · 42 ms · max 2048 · 8/lot ». */
@@ -539,7 +545,8 @@ export function creerDonnees(b: BaseAdmin) {
         true,
       );
       res = r ? objet(await r.json()) : null;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-donnees] image models request failed", err);
       res = null;
     }
     if (seq !== sequenceImages) return;

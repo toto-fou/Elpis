@@ -7,7 +7,7 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
+import { corpsJson, detailErreur, lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
 import type { BaseAdmin, PromptSysteme } from "./etat";
 import { journal } from "../../platform/journal";
 
@@ -216,14 +216,15 @@ export function creerPrompts(b: BaseAdmin) {
     const cats = promptsPreviewCats.value || [];
     const qs = cats.length ? `?categories=${encodeURIComponent(cats.join(","))}` : "";
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth(`/api/admin/system-prompts/_preview${qs}`),
         schemaReponseApercuPrompt,
+        () => showToast("Aperçu indisponible : demandez à votre administrateur.", "error"),
       );
       if (d) promptsPreview.value = d;
     } catch (err) {
       journal.avertir("[admin-prompts] preview failed", err);
-      showToast("Aperçu indisponible : rechargez la page ou demandez à votre administrateur.", "error");
+      showToast("Aperçu indisponible : demandez à votre administrateur.", "error");
     }
   }
 

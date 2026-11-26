@@ -7,7 +7,15 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema, nombre, objet, texte } from "../../utils/lecture-json";
+import {
+  corpsJson,
+  detailErreur,
+  lireSchema,
+  lireSchemaOuSignaler,
+  nombre,
+  objet,
+  texte,
+} from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
 import type { BaseAdmin } from "./etat";
 import { formateurDate } from "./horodatage";
@@ -391,9 +399,10 @@ export function creerTransferts(b: BaseAdmin) {
   let sauvegardeDistantePropre = "";
   async function loadRemoteBackup(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/admin/backup/remote", {}, true),
         schemaReponseSauvegardeDistante,
+        () => showToast("Sauvegarde distante indisponible : demandez à votre administrateur.", "error"),
       );
       if (d) {
         remoteBackup.value = d as unknown as ConfigSauvegardeDistante;
@@ -402,7 +411,7 @@ export function creerTransferts(b: BaseAdmin) {
       }
     } catch (err) {
       journal.avertir("[admin-transferts] remote backup config failed", err);
-      showToast("Sauvegarde distante : configuration illisible, rechargez la page.", "error");
+      showToast("Sauvegarde distante indisponible : demandez à votre administrateur.", "error");
     }
   }
   declarerBrouillon({

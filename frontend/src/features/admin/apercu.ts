@@ -158,6 +158,13 @@ export function creerApercu(b: BaseAdmin) {
   }
 
   // ── « Redémarrage nécessaire » ───────────────────────────────────────────
+  let restartObsoleteSignale = false;
+  /** L'indicateur « Redémarrage nécessaire » peut être périmé : une alerte par série d'échecs. */
+  function signalerRedemarrageObsolete(): void {
+    if (restartObsoleteSignale) return;
+    restartObsoleteSignale = true;
+    ctx.showToast("État du redémarrage non actualisé : demandez à votre administrateur.", "error");
+  }
   async function loadRestartStatus(): Promise<void> {
     if (!b.estAdmin()) return;
     try {
@@ -166,9 +173,11 @@ export function creerApercu(b: BaseAdmin) {
       if (d) {
         e.restartPaths.value = new Set(d.paths);
         e.restartPending.value = d.pending;
-      }
+        restartObsoleteSignale = false;
+      } else signalerRedemarrageObsolete();
     } catch (err) {
       journal.avertir("[admin-apercu] restart status failed", err);
+      signalerRedemarrageObsolete();
     }
   }
   const adminChangeNeedsRestart = (c: { store: string; path: string } | null | undefined): boolean =>

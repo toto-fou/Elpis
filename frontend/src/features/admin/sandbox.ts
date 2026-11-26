@@ -13,7 +13,7 @@ import type { CompteProfilReseau, MachineReseau } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { copierTexte } from "../../utils/dom";
-import { lireSchema } from "../../utils/lecture-json";
+import { lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
 import { DISQUE_PAR_DEFAUT, JOBS_PAR_DEFAUT } from "./etat";
 import type { BaseAdmin, ConfigExecEditee, ProfilReseauEdite } from "./etat";
 import { pluriel } from "./formats";
@@ -598,9 +598,15 @@ export function creerSandboxAdmin(b: BaseAdmin) {
 
   async function loadSandboxContainers(): Promise<void> {
     try {
-      const d = await lireSchema(await fetchAuth("/api/admin/sandbox/containers"), schemaReponseConteneurs);
+      const d = await lireSchemaOuSignaler(
+        await fetchAuth("/api/admin/sandbox/containers"),
+        schemaReponseConteneurs,
+        () => showToast("Liste des conteneurs indisponible : demandez à votre administrateur.", "error"),
+      );
       sandboxContainers.value = d ? d.containers : [];
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-sandbox] containers failed", err);
+      showToast("Liste des conteneurs indisponible : demandez à votre administrateur.", "error");
       sandboxContainers.value = [];
     }
   }

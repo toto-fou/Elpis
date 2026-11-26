@@ -14,7 +14,7 @@ import {
 import type { ConnecteurLlm, RapportMoteur, ReponseConnecteursPartages } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
+import { corpsJson, detailErreur, lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
 import type { BaseAdmin } from "./etat";
 import { journal } from "../../platform/journal";
 import { gardeFocus as creerGardeFocus, piegerTab } from "../../utils/focus";
@@ -195,19 +195,27 @@ export function creerInference(b: BaseAdmin) {
   const admLlmTest: Ref<Record<string, ResultatTest>> = ref({});
 
   async function loadAdminLlmConnectors(): Promise<void> {
+    let signale = false;
+    const signaler = (): void => {
+      if (signale) return;
+      signale = true;
+      showToast("Connecteurs indisponibles : demandez à votre administrateur.", "error");
+    };
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/admin/llm/connectors", {}, true),
         schemaReponseConnecteursPartages,
+        signaler,
       );
       if (d) {
         admLlmConnectors.value = d.connectors;
         admLlmPresets.value = d.presets;
         admLlmAllProviders.value = d.all_provider_types;
       }
-      const a = await lireSchema(
+      const a = await lireSchemaOuSignaler(
         await fetchAuth("/api/admin/llm/allowed-providers", {}, true),
         schemaReponseFournisseursAutorises,
+        signaler,
       );
       if (a) {
         admLlmAllowed.value = a.allowed;
@@ -216,7 +224,7 @@ export function creerInference(b: BaseAdmin) {
       }
     } catch (err) {
       journal.avertir("[admin-inference] connectors load failed", err);
-      showToast("Connecteurs indisponibles : rechargez la page ou demandez à votre administrateur.", "error");
+      signaler();
     }
   }
   const admLlmLabel = (pt: string): string => admLlmPresets.value[pt]?.label || pt;

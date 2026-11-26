@@ -5,7 +5,7 @@ import type { EtatJournal, ReglagesJournal } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { copierTexte } from "../../utils/dom";
-import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
+import { corpsJson, detailErreur, lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
 import { confirmerParMot } from "./confirmation";
 import type { BaseAdmin } from "./etat";
@@ -133,14 +133,18 @@ export function creerJournalisation(b: BaseAdmin) {
   /** Relit l'état seul (après un gel ou une levée) sans toucher au formulaire ; la conservation de la réponse du PUT prime sur un état relu plus ancien. */
   async function rafraichirEtat(apresPut?: ReglagesJournal): Promise<void> {
     try {
-      const etat = await lireSchema(await fetchAuth("/api/admin/audit/status"), schemaEtatJournal);
+      const etat = await lireSchemaOuSignaler(
+        await fetchAuth("/api/admin/audit/status"),
+        schemaEtatJournal,
+        () => showToast("État du journal indisponible : demandez à votre administrateur.", "error"),
+      );
       if (etat) {
         auditEtat.value = etat;
         if (apresPut) appliquerRetention(apresPut);
       }
     } catch (err) {
       journal.avertir("[admin-journalisation] status refresh failed", err);
-      showToast("État du journal indisponible : rechargez la page.", "error");
+      showToast("État du journal indisponible : demandez à votre administrateur.", "error");
     }
   }
 

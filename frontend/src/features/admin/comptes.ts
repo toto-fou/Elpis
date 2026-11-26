@@ -11,7 +11,14 @@ import {
 import type { CompteConsole, schemaMoteurChoisissable } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, listeObjets, lireSchema, objet } from "../../utils/lecture-json";
+import {
+  corpsJson,
+  detailErreur,
+  listeObjets,
+  lireSchema,
+  lireSchemaOuSignaler,
+  objet,
+} from "../../utils/lecture-json";
 import { confirmerParMot } from "./confirmation";
 import { heureLocale } from "./horodatage";
 import type { BaseAdmin, GroupeAffiche } from "./etat";
@@ -27,7 +34,7 @@ const ENTETES_JSON = { "Content-Type": "application/json" };
 /** Corps de réponse illisible après un succès : trace, avertit l'administrateur, valeur vide. */
 function corpsIllisible(toast: (message: string, type?: string) => void, quoi: string, err: unknown): object {
   journal.avertir("[admin-comptes] unreadable response for " + quoi, err);
-  toast("Réponse du serveur illisible : rechargez la liste pour vérifier l'état.", "error");
+  toast("Opération non confirmée : vérifiez la liste ou demandez à votre administrateur.", "error");
   return {};
 }
 const TAILLE_PAGE = 25;
@@ -294,13 +301,12 @@ export function creerComptes(b: BaseAdmin) {
           objet(await corpsJson(res))["engines"],
         ) as MoteurChoisissable[];
         optionsChargees = true;
+      } else {
+        showToast("Liste des moteurs indisponible : demandez à votre administrateur.", "error");
       }
     } catch (err) {
       journal.avertir("[admin-comptes] engine options failed", err);
-      showToast(
-        "Liste des moteurs indisponible : rechargez la page ou demandez à votre administrateur.",
-        "error",
-      );
+      showToast("Liste des moteurs indisponible : demandez à votre administrateur.", "error");
     }
   }
   const libelleMoteur = (cle: string): string =>
@@ -394,6 +400,8 @@ export function creerComptes(b: BaseAdmin) {
         }
         void loadUsers();
         void lien.loadAdminStats();
+      } else if (res) {
+        showToast(detailErreur(await corpsJson(res)) || "Suppression impossible", "error");
       }
     } catch (err) {
       journal.avertir("[admin-comptes] delete user failed", err);
@@ -563,14 +571,15 @@ export function creerComptes(b: BaseAdmin) {
   }
   async function loadAllUsersWithGroups(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/admin/users-with-groups"),
         schemaReponseComptesConsole,
+        () => showToast("Liste des membres indisponible : demandez à votre administrateur.", "error"),
       );
       if (d) allUsersWithGroups.value = d.users;
     } catch (err) {
       journal.avertir("[admin-comptes] users with groups failed", err);
-      showToast("Liste des membres indisponible : rechargez la page.", "error");
+      showToast("Liste des membres indisponible : demandez à votre administrateur.", "error");
     }
   }
   function openCreateGroup(): void {
@@ -715,11 +724,13 @@ export function creerComptes(b: BaseAdmin) {
   async function loadUserAccess(id: number): Promise<void> {
     try {
       const r = await fetchAuth(`/api/admin/users/${id}/access`, {}, true);
-      const d = (await lireSchema(r, schemaReponseAccesCompte)) ?? { tokens: [], grants: [] };
-      if (userEdit.value && userEdit.value.id === id) userEdit.value = { ...userEdit.value, access: d };
+      const d = await lireSchemaOuSignaler(r, schemaReponseAccesCompte, () =>
+        showToast("Accès par jeton indisponibles : demandez à votre administrateur.", "error"),
+      );
+      if (d && userEdit.value && userEdit.value.id === id) userEdit.value = { ...userEdit.value, access: d };
     } catch (err) {
       journal.avertir("[admin-comptes] user access failed", err);
-      showToast("Accès par jeton illisibles : rechargez la page.", "error");
+      showToast("Accès par jeton indisponibles : demandez à votre administrateur.", "error");
     }
   }
   async function revokeUserAccess(u: CompteConsole): Promise<void> {

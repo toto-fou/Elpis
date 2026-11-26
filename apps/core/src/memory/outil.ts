@@ -313,7 +313,7 @@ export async function memory(
     return errEnvelope("bad_action", `unknown action: ${reprPy(args.action ?? null)}`, {
       fix: "Use add, replace, remove or rewrite.",
     });
-  const tgt = (target || oldText || "").trim();
+  const tgt = trimKeyText(target || oldText || "");
   if ((act === "replace" || act === "remove") && !tgt)
     return errEnvelope("target_required", `${act} requires target`, {
       fix: "Pass target = the [xxxx] id shown before the entry, or an exact excerpt.",

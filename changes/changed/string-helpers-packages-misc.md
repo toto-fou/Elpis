@@ -1,0 +1,1 @@
+- Internal: packages/skills, auth, fichiers, security, http, db, locks call sites of the Python-emulation string helpers now use native string forms (`trim`, `toLowerCase`, `Math.max`, `safeSlice`, `trimChars`), mechanically.

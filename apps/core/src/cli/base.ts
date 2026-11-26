@@ -4,7 +4,15 @@ import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-import { ecrireSecret, intPy, modePartage, nomTypePy, pyJsonDumps, versFlottantPy } from "@elpis/common";
+import {
+  bestEffort,
+  ecrireSecret,
+  intPy,
+  modePartage,
+  nomTypePy,
+  pyJsonDumps,
+  versFlottantPy,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   config,
@@ -215,11 +223,7 @@ async function info(s: Sorties): Promise<number> {
 
 /** Moteur d'une cible pour le journal (jamais l'adresse ni le mot de passe) ; `null` si elle est illisible. */
 function moteurDe(texte: string): string | null {
-  try {
-    return parseTarget(texte).backend;
-  } catch {
-    return null;
-  }
+  return bestEffort("[cli] parse database target", () => parseTarget(texte).backend) ?? null;
 }
 
 async function transfert(

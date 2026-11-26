@@ -51,8 +51,11 @@ function ecrire(action: string, details: Record<string, unknown>, code: number, 
       details: { ...details, os_user: r.utilisateurOs ?? (env["SUDO_USER"] || userInfo().username) },
     });
     arreterAudit();
-  } catch {
-    /* l'audit ne change pas le résultat de la commande */
+  } catch (e) {
+    // l'audit ne change pas le code de sortie, mais son échec est dit
+    process.stderr.write(
+      `journal de sécurité : ligne ${action} non écrite (${e instanceof Error ? e.name : "erreur"}) ; voir ./elpis doctor\n`,
+    );
   }
 }
 

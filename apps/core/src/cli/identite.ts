@@ -69,8 +69,8 @@ async function statut(s: Sorties, base: Base): Promise<number> {
       const e = await etatFournisseur(base, f, r.public_url, securise);
       actif = actifDe(f.enabled && e.ecart === null, f.enabled);
       teste = oui(e.tested);
-    } catch {
-      /* base ou coffre illisible : état inconnu */
+    } catch (e) {
+      s.erreur(`${propre(`état du fournisseur ${f.id} illisible : ${message(e)}`)}\n`);
     }
     ligne(`Fournisseur ${f.id}  type ${f.type}  activé ${oui(f.enabled)}  actif ${actif}  testé ${teste}`);
   }

@@ -157,7 +157,8 @@ export function decoderCurseur(
   f: FiltresJournal,
 ): { jour: string; offset: number; saut: boolean } {
   try {
-    const d = JSON.parse(Buffer.from(c, "base64url").toString("utf8")) as {
+    const brut: unknown = JSON.parse(Buffer.from(c, "base64url").toString("utf8"));
+    const d = (typeof brut === "object" && brut !== null ? brut : {}) as {
       j?: unknown;
       o?: unknown;
       s?: unknown;
@@ -182,8 +183,9 @@ export function decoderCurseur(
 export async function fichiersDeLaPeriode(dossier: string, du: string, au: string): Promise<string[]> {
   return (
     await readdir(dossier).catch((e: unknown) => {
-      if (!isErrno(e, "ENOENT")) warnThrottled("[audit] audit folder unreadable, search sees no files", e);
-      return [] as string[];
+      if (isErrno(e, "ENOENT")) return [] as string[];
+      warnThrottled("[audit] audit folder unreadable", e);
+      throw new HttpError(503, "Journal de sécurité momentanément illisible.");
     })
   )
     .filter((n) => {
@@ -303,6 +305,7 @@ export async function chercherJournal(o: OptionsRecherche): Promise<PageJournal>
     unreadable: 0,
     last_ts: null,
   };
+  const sautes: string[] = [];
   let ecartees: Buffer[] = [];
   const relire = (): void => {
     for (let i = ecartees.length - 1; i >= 0; i--) {
@@ -316,6 +319,7 @@ export async function chercherJournal(o: OptionsRecherche): Promise<PageJournal>
   };
   const rendre = (): PageJournal => {
     relire();
+    if (sautes.length > 0) page.skipped_files = sautes;
     return page;
   };
   const epuise = (): boolean => page.scanned_bytes >= budgetOctets || Date.now() >= echeance;
@@ -332,9 +336,13 @@ export async function chercherJournal(o: OptionsRecherche): Promise<PageJournal>
       fh = await ouvrirFichierJournal(join(o.dossier, nom));
     } catch (e) {
       warnThrottled("[audit] audit file not opened, skipped by the search", e);
+      sautes.push(nom);
       continue;
     }
-    if (fh === null) continue;
+    if (fh === null) {
+      sautes.push(nom);
+      continue;
+    }
     try {
       const taille = (await fh.stat()).size;
       let pos = taille;

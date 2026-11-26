@@ -1,1 +1,2 @@
 - Audit log: an unreadable hold witness now keeps the hold instead of reading as no hold; unreadable audit files and folders, retention failures and witness write failures are traced instead of silently skipped.
+- Audit log: settings and hold witnesses that cannot be read or are not regular files are handled explicitly (retention suspended, hold kept); search results list `skipped_files`, an unreadable folder gives a 503 and a console alert, exports write an `admin.audit.export_done` event with the skipped count, and a malformed cursor is a 400.

@@ -325,8 +325,10 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
   const dossier = ecriture.dossier;
   const reglages = o.reglages ?? lireReglagesJournal(dossier);
   const lire = o.lire ?? ((chemin: string) => readFile(chemin, "utf8"));
+  let dossierIllisible = false;
   const noms = (
     await readdir(dossier).catch((e: unknown) => {
+      if (!isErrno(e, "ENOENT")) dossierIllisible = true;
       warnThrottled("[audit] audit folder unreadable, listed as empty", e);
       return [] as string[];
     })
@@ -393,7 +395,15 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
     writers,
     generated_at: t,
   };
-  const valeur: EtatJournal = { ...base, alerts: alertesDe(base, t) };
+  const alertes = alertesDe(base, t);
+  if (dossierIllisible)
+    alertes.unshift({
+      id: "audit-folder-unreadable",
+      level: "danger",
+      title: "Dossier du journal de sécurité illisible",
+      detail: "Le contenu du dossier ne peut pas être lu : les volumes affichés sont incomplets.",
+    });
+  const valeur: EtatJournal = { ...base, alerts: alertes };
   if (partage && debutGeneration === generation) cache = { valeur, expire: Date.now() + DUREE_CACHE_MS };
   return valeur;
 }

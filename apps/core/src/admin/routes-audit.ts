@@ -207,6 +207,13 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
   async function* flux(): AsyncGenerator<Buffer> {
     try {
       yield* exporterJournal(dossier, filtres, format, bilan, arret.signal);
+      auditerRequete(req, "admin.audit.export_done", {
+        from: filtres.du,
+        to: filtres.au,
+        format,
+        lines: bilan.lignes,
+        skipped: bilan.sautes.length,
+      });
       if (bilan.sautes.length)
         journal.warn(
           `[audit] export du journal de sécurité incomplet : ${bilan.sautes.length} fichier(s) illisible(s) (${bilan.sautes.slice(0, 5).join(", ")})`,

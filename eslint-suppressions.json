@@ -159,16 +159,6 @@
       "count": 2
     }
   },
-  "apps/core/src/charts/incrustation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/charts/moteur/cache.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
   "apps/core/src/chat/routes-controle.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -617,21 +607,6 @@
       "count": 4
     }
   },
-  "apps/core/src/observability/providers/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/moteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/usage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/observability/fuseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -655,6 +630,21 @@
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-silent-failure": {
       "count": 1
+    }
+  },
+  "apps/core/src/observability/providers/base.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/moteur.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/usage.ts": {
+    "elpis/no-silent-failure": {
+      "count": 2
     }
   },
   "apps/core/src/observability/rapports.ts": {
@@ -885,11 +875,6 @@
       "count": 2
     }
   },
-  "apps/core/src/skills/bibliotheque.ts": {
-    "elpis/no-silent-failure": {
-      "count": 9
-    }
-  },
   "apps/core/src/tools/builtin/routine.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -1014,36 +999,6 @@
     }
   },
   "apps/core/src/turn/suivi-run.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/voice/client.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/web/compression.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/web/pages.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/web/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/web/statiques.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/web/urls-publiques.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }

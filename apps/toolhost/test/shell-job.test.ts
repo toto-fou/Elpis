@@ -178,7 +178,8 @@ describe("validation de shell_job (sans agent)", () => {
     expect(code(() => verifierDeclencheurs(["port:70000"], r))).toBe("invalid_argument");
     expect(code(() => verifierDeclencheurs(["regex:(a+)+$"], r))).toBe("invalid_argument");
     expect(code(() => verifierDeclencheurs(["regex:a*b*c*"], r))).toBe("invalid_argument");
-    expect(code(() => verifierDeclencheurs(["regex:(unclosed"], r))).toBe("invalid_argument");
+    // la syntaxe de `re` est jugée par l'agent du bac : l'hôte ne pré-valide plus que la taille et les quantificateurs
+    expect(code(() => verifierDeclencheurs(["regex:(unclosed"], r))).toBe("ok");
     expect(code(() => verifierDeclencheurs(["match:" + "x".repeat(400)], r))).toBe("invalid_argument");
     expect(code(() => verifierDeclencheurs(["bogus"], r))).toBe("invalid_argument");
     expect(

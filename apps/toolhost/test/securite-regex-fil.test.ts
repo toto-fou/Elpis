@@ -4,7 +4,6 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import path from "node:path";
 
-import { chercher, compilerPy, ErreurRe, subn, trouverTout } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   checkExpect,
@@ -20,6 +19,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
 import * as calcul from "../src/files/calcul-execution";
+import {
+  compilePattern,
+  findAll,
+  matcher,
+  parseTemplate,
+  PatternError,
+  substitute,
+} from "../src/mcp/fs/pattern";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";
 import { familleGit } from "../src/mcp/git/famille";
@@ -351,7 +358,7 @@ describe("desktop_wait(match=true)", () => {
 
 describe("SessionCalcul : recherches de motifs", () => {
   it("le thread en plein calcul est tué à l'échéance ; l'appel ne relance plus rien, le suivant repart", async () => {
-    const m = compilerPy(LENT);
+    const m = compilePattern(LENT);
     const fil = new calcul.SessionCalcul();
     try {
       expect(await fil.present(m, "!")).toBe(true);
@@ -373,37 +380,46 @@ describe("SessionCalcul : recherches de motifs", () => {
     await expect(calcul.avecFilCalcul((f) => f.present(m, "!"))).resolves.toBe(true);
   }, 60_000);
 
-  it("mêmes résultats que sur place sur les vecteurs de Python (recherche, finditer, subn, lignes, refus)", async () => {
+  it("mêmes résultats que sur place sur les vecteurs de motifs (recherche, occurrences, remplacement, lignes, refus)", async () => {
     calcul.installerDelaiRegex(30_000);
     const V = JSON.parse(readFileSync(new URL("./vecteurs/fs-regex.json", import.meta.url), "utf-8")) as {
       cas: { motif: string; flags: number; textes?: { texte: string }[] }[];
     };
+    const IGNORECASE = 2;
+    const MULTILINE = 8;
+    const DOTALL = 16;
     let vus = 0;
     await calcul.avecFilCalcul(async (fil) => {
       for (const cas of V.cas) {
-        if (cas.textes === undefined) continue;
+        if (cas.textes === undefined || (cas.flags & ~(IGNORECASE | MULTILINE | DOTALL)) !== 0) continue;
         let m;
         try {
-          m = compilerPy(cas.motif, cas.flags);
+          m = compilePattern(cas.motif, {
+            ignoreCase: (cas.flags & IGNORECASE) !== 0,
+            multiline: (cas.flags & MULTILINE) !== 0,
+            dotAll: (cas.flags & DOTALL) !== 0,
+          });
         } catch (e) {
-          if (e instanceof ErreurRe) continue;
+          if (e instanceof PatternError) continue;
           throw e;
         }
+        const gabarit = parseTemplate("<\\g<0>>", m);
+        const un = parseTemplate("X", m);
         for (const { texte } of cas.textes) {
           vus++;
-          expect(await fil.present(m, texte)).toBe(chercher(m, texte) !== null);
+          expect(await fil.present(m, texte)).toBe(matcher(m)(texte));
           expect([...(await fil.occurrences(m, texte))]).toEqual(
-            [...trouverTout(m, texte)].flatMap((c) => [c.debut, c.fin]),
+            [...findAll(m, texte)].flatMap((c) => [c.index, c.index + c[0].length]),
           );
-          expect(await fil.subn(m, "<\\g<0>>", texte)).toEqual(subn(m, "<\\g<0>>", texte));
-          expect(await fil.subn(m, "X", texte, 1)).toEqual(subn(m, "X", texte, 1));
+          expect(await fil.subn(m, "<\\g<0>>", texte)).toEqual(substitute(m, gabarit, texte));
+          expect(await fil.subn(m, "X", texte, 1)).toEqual(substitute(m, un, texte, 1));
           const lignes = texte.split("\n");
-          const sur = lignes.flatMap((l, k) => (chercher(m, l) !== null ? [k] : []));
+          const sur = lignes.flatMap((l, k) => (matcher(m)(l) ? [k] : []));
           expect([...(await fil.lignes(m, lignes))]).toEqual(sur);
         }
       }
-      await expect(fil.subn(compilerPy("a"), "\\9", "a")).rejects.toThrow(ErreurRe);
-      expect([...(await fil.lignes(compilerPy("a"), []))]).toEqual([]);
+      await expect(fil.subn(compilePattern("a"), "\\9", "a")).rejects.toThrow(PatternError);
+      expect([...(await fil.lignes(compilePattern("a"), []))]).toEqual([]);
     });
     expect(vus).toBeGreaterThan(500);
   }, 120_000);

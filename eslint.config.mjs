@@ -270,10 +270,41 @@ const ERREURS = [
 ].map((selector) => ({ selector, message: MESSAGE_ERREURS }));
 ERREURS.push({
   selector: `UnaryExpression[operator="void"] > CallExpression[callee.name="bestEffort"]`,
-  message: "An unawaited bestEffort() rejects on cancellation (unhandled rejection): await it, or use bestEffortDetached() from @elpis/common.",
+  message:
+    "An unawaited bestEffort() rejects on cancellation (unhandled rejection): await it, or use bestEffortDetached() from @elpis/common.",
 });
 const regleErreurs = builtinRules.get("no-restricted-syntax");
-const PLUGIN_ELPIS = { rules: { "reglages-vifs": regleReglagesVifs, "no-silent-failure": regleErreurs } };
+
+/** Python-emulation helpers (own rule id: the baseline in eslint-suppressions.json counts what is left and only shrinks). */
+const CALES_SANS_SUFFIXE = [
+  "getOu lire texteOu texteNet poserCle iterExige exigerDict ErreurCle",
+  "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul serialiserReponse",
+  "corpsJsonValeurs valeursFormulaire chargerTout ErreurYaml lireArguments erreurValidation",
+  "trouverTout compilerRe compilerReGroupes chercherRe ErreurRe RegexNonGeree",
+  "clesOrdonnees noterOrdreDesCles objetNu",
+].flatMap((ligne) => ligne.split(" "));
+const REGLE_CALES = {
+  "elpis/no-python-shim": [
+    "error",
+    {
+      patterns: [
+        {
+          regex: "^(@elpis/|\\.{1,2}/)",
+          importNamePattern: `Py(?![a-z])|Python|Pydantic|^py([A-Z]|$)|^(${CALES_SANS_SUFFIXE.join("|")})$`,
+          message:
+            "Python-emulation helper: no new use. Write the native form, or a Zod schema where unknown input enters (AGENTS.md › TypeScript › No Python emulation).",
+        },
+      ],
+    },
+  ],
+};
+const PLUGIN_ELPIS = {
+  rules: {
+    "reglages-vifs": regleReglagesVifs,
+    "no-silent-failure": regleErreurs,
+    "no-python-shim": builtinRules.get("no-restricted-imports"),
+  },
+};
 const REGLES_ERREURS = {
   "elpis/no-silent-failure": ["error", ...ERREURS],
   "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
@@ -319,6 +350,7 @@ export default defineConfig(
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
       ...REGLES_ERREURS,
+      ...REGLE_CALES,
     },
   },
   {
@@ -416,6 +448,7 @@ export default defineConfig(
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
       ...REGLES_ERREURS,
+      ...REGLE_CALES,
       "vue/html-self-closing": "off",
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",
@@ -423,4 +456,6 @@ export default defineConfig(
       "vue/html-closing-bracket-newline": "off",
     },
   },
+  // The helpers' own definitions are not uses.
+  { files: ["packages/common/src/**"], rules: { "elpis/no-python-shim": "off" } },
 );

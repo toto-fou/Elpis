@@ -4,9 +4,1122 @@
       "count": 1
     }
   },
+  "apps/core/src/accounts/aides.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/accounts/http-routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/accounts/reglages.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/core/src/accounts/routes-jetons.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/accounts/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/accounts/suppression.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/admin/aides.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/admin/bac.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/admin/comptes.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/admin/config-sous-verrou.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/admin/config.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/admin/executeurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 19
+    }
+  },
+  "apps/core/src/admin/hotes-outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/admin/journaux.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/admin/pilote-bac.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/admin/prompts-systeme.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/admin/routes-agents.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/admin/routes-audit.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/admin/routes-base.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/admin/routes-comptes.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/core/src/admin/routes-config.ts": {
+    "elpis/no-python-shim": {
+      "count": 25
+    }
+  },
+  "apps/core/src/admin/routes-executeurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/core/src/admin/routes-identite.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/admin/routes-images.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/core/src/admin/routes-integrations.ts": {
+    "elpis/no-python-shim": {
+      "count": 17
+    }
+  },
+  "apps/core/src/admin/routes-llm.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/core/src/admin/routes-rattachement.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/admin/routes-runs.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/admin/routes-sauvegarde.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/admin/routes-securite.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/core/src/admin/routes-skins.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/admin/routes-vue.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/admin/securite.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/admin/trafic-llm.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/admin/voix.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/core/src/admin/vue.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/appearance/comptes-perso.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/appearance/ecritures.ts": {
+    "elpis/no-python-shim": {
+      "count": 21
+    }
+  },
+  "apps/core/src/appearance/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/appearance/skins.ts": {
+    "elpis/no-python-shim": {
+      "count": 21
+    }
+  },
+  "apps/core/src/audit-log/centralisation.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/audit-log/diff-config.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/audit-log/etat.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/audit-log/reglages.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/bureau.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/charts/incrustation.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/charts/moteur/cache.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/charts/moteur/compile/cartesien.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/charts/moteur/compile/commun.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/charts/moteur/compile/hierarchie.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/charts/moteur/compile/parts.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/charts/moteur/compile/polaires.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/charts/moteur/compile/reseaux.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/charts/moteur/compile/statistiques.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/core/src/charts/moteur/compile/temporel.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/charts/moteur/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/charts/moteur/normalise.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/core/src/charts/moteur/py.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/charts/moteur/spec.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/charts/moteur/temps.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/charts/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/chat/gabarits.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/chat/prompts.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/chat/routes-chats.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/core/src/chat/routes-compression.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/chat/routes-controle.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/chat/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/chat/stockage.ts": {
+    "elpis/no-python-shim": {
+      "count": 21
+    }
+  },
+  "apps/core/src/cli/arguments.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/cli/base.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/cli/diagnostic.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/cli/identite.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/cli/lanceur.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/cli/sauvegarde.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/context/assemblage.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/context/budget.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/context/compresseur.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/core/src/context/compression/serialiseur.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/context/config-contexte.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/context/elagage.ts": {
+    "elpis/no-python-shim": {
+      "count": 22
+    }
+  },
+  "apps/core/src/context/etat-compression.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/context/porte-compaction.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/context/tokens.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/ecoute.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/erreur-bilingue.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/events/canal.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/events/cron.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/events/journal-commun.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/events/journal-staff.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/events/redemarrage.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/events/revocation.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/events/systeme.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/executions/chronologie.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/executions/registre.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/executions/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
   "apps/core/src/familles/bureau.ts": {
+    "elpis/no-python-shim": {
+      "count": 19
+    },
     "elpis/no-silent-failure": {
       "count": 3
+    }
+  },
+  "apps/core/src/git/connecteurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/git/detection.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/git/fournisseurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/git/http.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/git/pr.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/git/resolveur.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/git/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/identity/oidc/metadonnees.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identity/reglages.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/identity/service-token.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/images/acces.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/images/base.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/images/cle.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/images/config.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "apps/core/src/images/enrichissement.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/images/http.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/images/magasin.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/core/src/images/messages.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/images/openai.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/images/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/images/sdcpp.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/images/service.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/jobs/magasin.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/jobs/reglages.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/jobs/rendu.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/jobs/routes-interne.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/jobs/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/jobs/service.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/acces-moteurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/llm/cache-modeles.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/capacites.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/llm/cible.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/llm/client-http.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/llm/connecteurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/llm/constantes.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/llm/cycle-modeles.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/llm/fenetre-contexte.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/llm/infill.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/llm/jetons-raisonnement.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/llm/llama-http.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/llm/metriques-moteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/modeles.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/llm/moteurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/llm/parametres.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/llm/profils.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/llm/providers/anthropic.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/llm/providers/decouverte.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/llm/providers/llama-capacites.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/llm/providers/llama-flux.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/llm/providers/llama-modeles.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/llm/providers/llamacpp.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/llm/providers/openai-compat.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/llm/reprises.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/core/src/llm/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/llm/sante.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/llm/scheduler/disjoncteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/llm/scheduler/process.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/llm/scheduler/python.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/llm/sonde-moteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/llm/vision.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/loop/analyse-appels.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/loop/appels-uniques.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/loop/balises-flux.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/loop/chat-commun.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/loop/dispatch-outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/core/src/loop/execution-outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/loop/flux-llm.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/loop/journal-llm.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/loop/json-errors.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/loop/metriques.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/loop/orchestrateur.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/loop/reconciliation-raisonnement.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/loop/reprise-raisonnement.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/loop/reprise.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/loop/run.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/loop/sortie.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/loop/surveillance.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/loop/texte-direct.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/loop/tour-llm.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/loop/travail.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/memory/gestionnaire.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/memory/http-routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/memory/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/memory/journal.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/memory/magasin.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/core/src/memory/mcp.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/memory/migration.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/memory/outil.ts": {
+    "elpis/no-python-shim": {
+      "count": 18
+    }
+  },
+  "apps/core/src/memory/portee.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/memory/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 22
+    }
+  },
+  "apps/core/src/memory/sessions.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/notifications/envoi.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/notifications/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/notifications/stockage.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/observability/echantillonneur.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observability/expected-errors.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observability/journal-acces.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/metriques-evenements.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/observability/moniteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/observability/outils-metriques.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/observability/prometheus.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/observability/providers/base.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/observability/providers/moteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/observability/providers/outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/observability/providers/usage.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/observability/rapports.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/observability/routes-usage.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/observability/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/observability/series.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/observability/sondes.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/observability/traces.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/observability/usage-compte.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/observability/usage-contexte.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/observability/usage-registre.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/ops/bascule.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/ops/entretien.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/ops/erreurs-os.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/ops/redemarrage.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/ops/restauration.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/ops/sauvegarde-distante.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "apps/core/src/ops/sauvegarde.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/ops/transfert.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/ops/travail-hote.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/ops/zip-disque.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/prompts/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/prompts/systeme.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
     }
   },
   "apps/core/src/rag/acces.ts": {
@@ -15,11 +1128,17 @@
     }
   },
   "apps/core/src/rag/admin.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
   "apps/core/src/rag/client.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    },
     "elpis/no-silent-failure": {
       "count": 4
     }
@@ -55,6 +1174,9 @@
     }
   },
   "apps/core/src/rag/extracteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "elpis/no-silent-failure": {
       "count": 4
     }
@@ -65,13 +1187,29 @@
     }
   },
   "apps/core/src/rag/outils-chat.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    },
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
+  "apps/core/src/rag/qdrant.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "apps/core/src/rag/rendu.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "elpis/no-silent-failure": {
       "count": 6
+    }
+  },
+  "apps/core/src/rag/sources-message.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
     }
   },
   "apps/core/src/rag/sources.ts": {
@@ -85,13 +1223,499 @@
     }
   },
   "apps/core/src/rag/vision.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
+  "apps/core/src/relay/apercu.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/relay/dict.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/relay/hotes.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/relay/http-routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/relay/http.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/relay/identite.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/relay/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/relay/placement.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/relay/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/relay/services.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/routines/cron.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/routines/magasin.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/routines/planificateur.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "apps/core/src/routines/routes-webhooks.ts": {
+    "elpis/no-python-shim": {
+      "count": 17
+    }
+  },
+  "apps/core/src/routines/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/src/routines/validation.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/core/src/routines/webhooks.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/secrets/attache.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/secrets/migration-mcp.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/skills/bibliotheque.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/core/src/skills/chemins.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/skills/frontmatter.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/skills/outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/skills/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 19
+    }
+  },
+  "apps/core/src/skills/validation.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/skills/verrou.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tools/builtin/agent-save.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/tools/builtin/format-todo.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tools/builtin/image.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/tools/builtin/question.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/tools/builtin/routine.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tools/builtin/task/bilan.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/tools/builtin/task/brief.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/tools/builtin/task/canal.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/tools/builtin/task/conclusion.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tools/builtin/task/controles.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/tools/builtin/task/echeances.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tools/builtin/task/evenements.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/tools/builtin/task/execution.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/tools/builtin/task/fiche-agent.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/tools/builtin/task/fond.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/tools/builtin/task/lancement.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/tools/builtin/task/magasin-reprise.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/tools/builtin/task/preparation.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tools/builtin/task/reglages.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/tools/builtin/task/reprise.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/tools/builtin/task/roster.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/tools/builtin/task/statut.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/tools/builtin/task/tour.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tools/catalogue.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/tools/categories.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/core/src/tools/delais.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tools/mcp/clients.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/core/src/tools/mcp/en-processus.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tools/mcp/famille-chart.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/tools/mcp/famille-skill.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tools/mcp/routes-oauth.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "apps/core/src/tools/mcp/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/tools/openapi.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/tools/routes-openapi.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/tools/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/tools/todo/ecriture.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/tools/todo/mcp.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tools/todo/normalisation.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/core/src/tools/todo/resultat.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/tools/traits.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/turn/admission.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/turn/enfants-interrompus.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/src/turn/etat.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/turn/evenements.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/src/turn/execution.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/turn/fichiers-joints.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/turn/historique.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/turn/image.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/turn/journal-etapes.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/turn/journal-run.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/src/turn/ndjson.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/turn/ouverture.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/turn/persistance.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/src/turn/preparation.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/src/turn/suivi-run.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/voice/audio.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/src/voice/client.ts": {
+    "elpis/no-python-shim": {
+      "count": 18
+    }
+  },
+  "apps/core/src/voice/config.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/src/voice/filtre.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/src/voice/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/core/src/voice/texte.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/src/web/pages.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/src/web/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/src/web/urls-publiques.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/admin-aides.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/admin-comptes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/admin-config.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/admin-vue.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
   "apps/core/test/admin/admin-executeurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    },
     "no-restricted-imports": {
       "count": 3
+    }
+  },
+  "apps/core/test/admin/admin-integrations.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/admin/admin-llm.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
     }
   },
   "apps/core/test/admin/aides-bac.ts": {
@@ -100,6 +1724,9 @@
     }
   },
   "apps/core/test/administration-reseau-vue.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 4
     }
@@ -114,9 +1741,124 @@
       "count": 1
     }
   },
+  "apps/core/test/apparence.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/bureau/agent-lan.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/bureau/lan.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/test/bureau/outils-desktop.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/bureau/regex-py.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/test/bureau/routes-bureau.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/bureau/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/charts/frozen-office-options.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/charts/moteur-cache.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/charts/moteur-erreurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/charts/moteur-graphiques.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/test/charts/moteur-primitives.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/test/charts/vecteurs-moteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/chat/revalidation-echecs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/chats.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/test/cli/admin-base.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/cli/admin-cycle.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/cli/admin-skins-runs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/cli/audit-cli-echec.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/cli/bascule.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/cli/cli-arguments.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/cli/cli-lanceur.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "apps/core/test/cli/corps-publics.test.ts": {
     "no-restricted-imports": {
       "count": 3
+    }
+  },
+  "apps/core/test/cli/failure-paths.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
     }
   },
   "apps/core/test/cli/frontal-caddy.test.ts": {
@@ -124,9 +1866,74 @@
       "count": 1
     }
   },
+  "apps/core/test/cli/fs-local-illisible.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "apps/core/test/cli/inventaire-routes.test.ts": {
     "no-restricted-imports": {
       "count": 3
+    }
+  },
+  "apps/core/test/cli/sauvegarde-echecs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/cli/sauvegarde.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/comptes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/config-compte.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/context/assemblage.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/context/budget.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/context/compresseur.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/test/context/compression.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/context/elagage-condenses.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/context/elagage-index.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/context/elagage.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/context/tokens.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
     }
   },
   "apps/core/test/contracts/admin-executeurs.test.ts": {
@@ -139,9 +1946,239 @@
       "count": 4
     }
   },
+  "apps/core/test/ecart-aide.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/ecart-avatar-assistant.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/ecart-cache-trois-parts.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/ecart-longueur-explicite.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/erreurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/events/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/faux-lan.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/format-py.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/git/garde.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/git/purs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/git/routes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/graphiques.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/groupes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/images/magasin.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/images/moteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/images/routes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/images/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
   "apps/core/test/interface-durcissement.test.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "apps/core/test/interne-toolhost.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/jobs/ancre.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/llm/acces-moteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/llm/connecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/llm/constantes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/llm/file-process.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/llm/part-compte.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/llm/providers/payload-octets.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/test/llm/raisonnement-infill.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/llm/reprises.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/llm/vllm-reel.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/loop/aides.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/loop/analyse-appels.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/loop/balises-flux.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/loop/dispatch-outils.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/loop/echeance.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/test/loop/flux-llm.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/test/loop/goldens-boucle.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/test/loop/harnais-boucle.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/loop/journal-llm.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/test/loop/moteurs-vllm-sglang.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/test/loop/orchestrateur.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/loop/reprise-raisonnement.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/loop/requetes-cache.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/test/loop/securite-compte-suspendu-boucle.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/core/test/loop/securite-texte-outils.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/test/loop/texte-direct-differentiel.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/test/loop/texte-direct.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/loop/tour-llm.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
     }
   },
   "apps/core/test/mcp/chart-scenarios.ts": {
@@ -149,13 +2186,226 @@
       "count": 1
     }
   },
+  "apps/core/test/mcp/chart-vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
   "apps/core/test/mcp/chart.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    },
     "no-restricted-imports": {
       "count": 4
     }
   },
+  "apps/core/test/mcp/en-processus.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/mcp/routes-mcp.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/core/test/mcp/securite-origine.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/memory/aides-sessions.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/memory/magasin.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/memory/outil.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/memory/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/core/test/multipart.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/notifications.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/oauth.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/observability/admin.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/observability/journaux-surs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/observability/journaux.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/observability/metriques.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/observability/percentiles.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/observability/series.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/observability/usage.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/openapi.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/parite/capture.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/parite/capture.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/core/test/pont-mcp.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/prompts/systeme.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/test/python.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "apps/core/test/reglages.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/core/test/relay/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/reponses-py.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
   "apps/core/test/robustesse.test.ts": {
     "@typescript-eslint/only-throw-error": {
+      "count": 1
+    }
+  },
+  "apps/core/test/routes-memoire.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/routines/goldens-runs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/routines/magasin.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/routines/planificateur-boucle.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/routines/planificateur.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/core/test/routines/securite-webhook-contexte.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/routines/silent-failures.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/routines/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/routines/webhooks.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/scheduler/disjoncteur.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/scheduler/etat.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/scheduler/proprietes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/secrets/failure-paths.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/securite-auth-editeur.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/securite-connexion-locale.test.ts": {
+    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -164,9 +2414,589 @@
       "count": 1
     }
   },
+  "apps/core/test/securite-oidc-preuve-avertissement.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/skills/arbre.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/skills/bibliotheque.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/core/test/skills/frontmatter.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/skills/vecteurs-skill.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/stylesheet.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tools/builtin/task/controles.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tools/builtin/task/fond.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/tools/builtin/task/lancement.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tools/builtin/task/magasin-reprise.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tools/builtin/task/prefixe.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tools/builtin/task/roster.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/tools/builtin/task/sous-agents.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/tools/builtin/task/tour.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
   "apps/core/test/tools/mcp/familles-hote.test.ts": {
     "no-restricted-imports": {
       "count": 3
+    }
+  },
+  "apps/core/test/tools/mcp/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/turn/echec-worker.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/turn/goldens-flux-route.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/core/test/turn/goldens-rattachement.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/turn/historique.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/turn/journal-run.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/turn/routes-compression.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/turn/routes-controle.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/turn/tour-image.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/urls.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/core/test/validation.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/core/test/vecteurs-moteur.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/core/test/voice/voix.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/apercu-fichiers.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/apercu-reecriture.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/captures.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/config.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "apps/toolhost/src/files/aides.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/files/archives.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/toolhost/src/files/calcul-execution.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/files/calcul-fil.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/files/commun.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/files/ecriture.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/toolhost/src/files/lecture.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/toolhost/src/files/metrique.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/files/outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/toolhost/src/files/quota.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/files/recherche.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/toolhost/src/files/remplacement.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/toolhost/src/files/tar.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/git/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/toolhost/src/mandataire-apercu.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/manifeste.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/mcp/browser/appel.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/mcp/browser/elements.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/mcp/browser/essais.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/browser/fichiers.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/browser/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/browser/login.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/browser/memoire.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/browser/page.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/browser/session.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "apps/toolhost/src/mcp/changements.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/mcp/desktop.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/facade.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/fs/acces.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/mcp/fs/code/autres.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/toolhost/src/mcp/fs/code/expr-py.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/fs/code/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "apps/toolhost/src/mcp/fs/code/python.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/toolhost/src/mcp/fs/ecriture.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/toolhost/src/mcp/fs/edition.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/toolhost/src/mcp/fs/famille.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/fs/gestion.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/toolhost/src/mcp/fs/lecture.ts": {
+    "elpis/no-python-shim": {
+      "count": 17
+    }
+  },
+  "apps/toolhost/src/mcp/fs/liste.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/toolhost/src/mcp/fs/navigation.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "apps/toolhost/src/mcp/fs/texte.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/fs/yaml-emission.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/fs/yaml-py.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/git/action.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/git/clone.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/mcp/git/commun.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/toolhost/src/mcp/git/ecriture.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/toolhost/src/mcp/git/famille.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/git/requete.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/toolhost/src/mcp/git/rf.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/toolhost/src/mcp/git/travail.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/toolhost/src/mcp/office/cadres.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/office/famille.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/office/rappels.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/mcp/office/worker.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/shell/budget.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/toolhost/src/mcp/shell/jobs/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/mcp/shell/outil.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/toolhost/src/mcp/shell/pont.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/mcp/skill-run/archive.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/mcp/skill-run/outil.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "apps/toolhost/src/office/apercu.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/toolhost/src/office/archive.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/src/office/conversion.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/toolhost/src/office/docx.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/office/elagage.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/src/office/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/office/xlsx.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "apps/toolhost/src/porte.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/src/rappel.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "apps/toolhost/src/reponse-agent.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/toolhost/src/sandbox/console.ts": {
+    "elpis/no-python-shim": {
+      "count": 14
+    }
+  },
+  "apps/toolhost/src/sandbox/instantanes.ts": {
+    "elpis/no-python-shim": {
+      "count": 20
+    }
+  },
+  "apps/toolhost/src/sandbox/interne.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/sandbox/routes-me.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "apps/toolhost/src/socle.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "apps/toolhost/src/terminal/pty.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/terminal/quota.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/terminal/routes.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "apps/toolhost/src/terminal/sessions.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "apps/toolhost/src/terminal/ws.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "apps/toolhost/src/trames.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/aides-skill-run.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/apercu-vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
     }
   },
   "apps/toolhost/test/browser-actions.test.ts": {
@@ -203,6 +3033,9 @@
     }
   },
   "apps/toolhost/test/contracts/fichiers.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 1
     }
@@ -238,6 +3071,9 @@
     }
   },
   "apps/toolhost/test/fichiers-routes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "no-restricted-imports": {
       "count": 1
     }
@@ -247,14 +3083,39 @@
       "count": 1
     }
   },
+  "apps/toolhost/test/fichiers-vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "apps/toolhost/test/fs-chemins-contexte.test.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
+  "apps/toolhost/test/fs-codecs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
   "apps/toolhost/test/fs-contenu-elide.test.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "apps/toolhost/test/fs-edition.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/test/fs-regex.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "apps/toolhost/test/fs-yaml.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
     }
   },
   "apps/toolhost/test/fs.test.ts": {
@@ -337,6 +3198,16 @@
       "count": 1
     }
   },
+  "apps/toolhost/test/office-cadres.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "apps/toolhost/test/office-rappels.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "apps/toolhost/test/office-soffice.test.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -344,6 +3215,11 @@
   },
   "apps/toolhost/test/office-vecteurs.test.ts": {
     "elpis/no-silent-failure": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/office-worker-reel.test.ts": {
+    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -378,8 +3254,16 @@
     }
   },
   "apps/toolhost/test/securite-regex-fil.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    },
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "apps/toolhost/test/securite-regex-sans-fil.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
     }
   },
   "apps/toolhost/test/shell-detache.test.ts": {
@@ -397,6 +3281,11 @@
       "count": 3
     }
   },
+  "apps/toolhost/test/silent-failures-infra.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
   "apps/toolhost/test/sous-agents.test.ts": {
     "no-restricted-imports": {
       "count": 1
@@ -404,6 +3293,16 @@
   },
   "apps/toolhost/test/terminal.test.ts": {
     "elpis/no-silent-failure": {
+      "count": 1
+    }
+  },
+  "apps/toolhost/test/vecteurs-terminal.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "browser-service/src/routes/page.ts": {
+    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -415,6 +3314,11 @@
   "browser-service/test/aides/service.ts": {
     "elpis/no-silent-failure": {
       "count": 3
+    }
+  },
+  "browser-service/test/result_util.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
     }
   },
   "browser-service/test/securite-valeurs-mot-de-passe.integration.test.ts": {
@@ -429,6 +3333,26 @@
   },
   "browser-service/test/session_securisee.integration.test.ts": {
     "elpis/no-silent-failure": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/config.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/admin/sandbox.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/chat/core/chat.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/src/features/editor/clonage.ts": {
+    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -453,6 +3377,9 @@
     }
   },
   "frontend/src/features/studio/automatisation.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    },
     "elpis/no-silent-failure": {
       "count": 24
     }
@@ -467,8 +3394,78 @@
       "count": 10
     }
   },
+  "frontend/src/features/terminal/xterm.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/src/platform/http/resultat.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/automation-model.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
   "frontend/test/build/precharge-police.test.ts": {
     "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  "frontend/test/chat/render/coloration.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/chat/render/contenu-markdown-enrichissement.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "frontend/test/common/recadrage-image.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/editor/arbre.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/line-diff.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/minimal-edit.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/office-model.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/rag/rag.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/rag/renvois-composant.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/scenario-model.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "frontend/test/settings/aide-rendu.test.ts": {
+    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -477,57 +3474,247 @@
       "count": 1
     }
   },
+  "frontend/test/studio/audit-indexe.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
   "migration-kit/goldens_check.mts": {
     "@typescript-eslint/use-unknown-in-catch-callback-variable": {
       "count": 1
     }
   },
+  "packages/auth/src/comptes.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/auth/src/cookie.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/csrf.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/defaut.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/dict.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/auth/src/garde.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/auth/src/groupes.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "packages/auth/src/ip-client.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/auth/src/jetons.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "packages/auth/src/oauth.ts": {
+    "elpis/no-python-shim": {
+      "count": 19
+    }
+  },
+  "packages/auth/src/ouverture.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/auth/src/revocations.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/auth/src/session.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/auth/test/comptes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/auth/test/oauth.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/browser/src/autorite.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/ax-actions.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/browser/src/ax.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "packages/browser/src/client.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "packages/browser/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/browser/src/mode.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/browser/src/session.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "packages/browser/src/url-session.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/browser/src/url.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "packages/browser/test/client.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/browser/test/silent-failures-owner.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/browser/test/url.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
   "packages/bureau/src/agent.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    },
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
   "packages/bureau/src/ancres.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    },
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
   "packages/bureau/src/automatisation.ts": {
+    "elpis/no-python-shim": {
+      "count": 21
+    },
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
   "packages/bureau/src/detection.ts": {
+    "elpis/no-python-shim": {
+      "count": 21
+    },
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
   "packages/bureau/src/gestionnaires.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    },
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
+  "packages/bureau/src/image.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/bureau/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
   "packages/bureau/src/outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 21
+    },
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
   "packages/bureau/src/paquets.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    },
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
+  "packages/bureau/src/ports.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "packages/bureau/src/rejeu.ts": {
+    "elpis/no-python-shim": {
+      "count": 20
+    },
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
   "packages/bureau/src/requetes.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    },
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
   "packages/bureau/src/session.ts": {
+    "elpis/no-python-shim": {
+      "count": 18
+    },
     "elpis/no-silent-failure": {
       "count": 8
     }
@@ -542,6 +3729,386 @@
       "count": 1
     }
   },
+  "packages/common/test/annulation.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/common/test/barres.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/common/test/dict.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "packages/common/test/failure-paths.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/common/test/json-lecture.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 16
+    }
+  },
+  "packages/common/test/json.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/common/test/marqueurs-tour.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/common/test/mimetypes.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/common/test/nombres.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/common/test/python-texte.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "packages/common/test/python.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "packages/common/test/url.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/config/src/brut.ts": {
+    "elpis/no-python-shim": {
+      "count": 17
+    }
+  },
+  "packages/config/src/config-json.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/config/src/contexte.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/config/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "packages/config/src/instance.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/config/src/rag.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/config/src/reglages.ts": {
+    "elpis/no-python-shim": {
+      "count": 17
+    }
+  },
+  "packages/config/src/vivant.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "packages/config/test/brut.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "packages/config/test/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/config/test/vivant.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/contracts/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 59
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-agents.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-audit.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-base.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-comptes.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-config.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-cycle.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-executeurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-identite.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-images.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-integrations.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-llm.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-metriques.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-rattachement.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-runs.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-sauvegarde.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-secrets.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-securite.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-skins.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/admin-vue.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/apercu-bac.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/apparence.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/ax.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/bureau.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/chats.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/contracts/src/rest/routes/config.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/git.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/images.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/jetons.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/jobs.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/llm.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/mcp.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/memoire.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/notifications.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/prompts.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/rag-admin.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/rag.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/reglages.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/routines.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/runs.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/secrets.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/session.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/contracts/src/rest/routes/skills.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/toolhost/bac-fichiers.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/toolhost/bac-git.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/toolhost/bac-instantanes.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/toolhost/bac-office.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/toolhost/bac-terminal.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/usage.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/voix.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/rest/routes/webhooks.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/contracts/src/schemas.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "packages/contracts/src/systeme.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -552,9 +4119,574 @@
       "count": 1
     }
   },
+  "packages/contracts/test/rag.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/db/src/base.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/db/src/demarrage.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/db/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "packages/db/src/schema/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/db/src/sql.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/db/test/contrat.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/db/test/dialecte.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/db/test/failure-paths.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/fichiers/src/agent.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "packages/fichiers/src/ecritures.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/fichiers/src/git.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "packages/fichiers/src/historique.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "packages/fichiers/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/fichiers/src/relais-git.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/fichiers/src/url-depot.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/fichiers/src/verrou-ecriture.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/fichiers/test/git.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/fichiers/test/regle-git.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/fichiers/test/vecteurs.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/http/src/app.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/http/src/corps.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "packages/http/src/erreurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/http/src/gestion-erreurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/http/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 23
+    }
+  },
+  "packages/http/src/multipart.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/http/src/pydantic.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/http/src/reponse-fichier.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "packages/http/src/reponses.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/http/src/routeur-starlette.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/http/src/validation.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/images/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/images/src/traitement.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/locks/src/distants.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/locks/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/locks/src/verrou.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "packages/locks/test/verrou.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/mcp-tools/src/arguments.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "packages/mcp-tools/src/boite.ts": {
+    "elpis/no-python-shim": {
+      "count": 19
+    }
+  },
+  "packages/mcp-tools/src/contenu-elide.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/mcp-tools/src/goldens.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/mcp-tools/src/http.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "packages/mcp-tools/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "packages/mcp-tools/src/jetons.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/mcp-tools/src/limites.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/mcp-tools/src/portee.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/mcp-tools/src/serveur.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "packages/mcp-tools/src/texte.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/mcp-tools/test/aides.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/mcp-tools/test/arguments.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/mcp-tools/test/boite.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/mcp-tools/test/familles-test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/mcp-tools/test/hote-goldens.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/mcp-tools/test/protocole.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/mcp-tools/test/ressources-arguments.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/mcp-tools/test/serveur.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/mcp-tools/test/vecteurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/mcp/src/delegation.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/mcp/src/familles.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/mcp/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "packages/mcp/src/invalidation.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/mcp/src/manifeste.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "packages/mcp/src/origines.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/mcp/src/outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 9
+    }
+  },
+  "packages/mcp/src/pool.ts": {
+    "elpis/no-python-shim": {
+      "count": 8
+    }
+  },
+  "packages/mcp/src/registre-local.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/mcp/src/serveurs.ts": {
+    "elpis/no-python-shim": {
+      "count": 10
+    }
+  },
+  "packages/mcp/test/aides.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/mcp/test/manifeste.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/rag/src/embeddings.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/rag/src/qdrant.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/rag/src/reranker.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
   "packages/rag/src/reseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
+    }
+  },
+  "packages/sandbox/src/bwrap.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/sandbox/src/capture.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/sandbox/src/chargeur-image.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/sandbox/src/conteneur.ts": {
+    "elpis/no-python-shim": {
+      "count": 15
+    }
+  },
+  "packages/sandbox/src/cycle.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/sandbox/src/image.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/sandbox/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 13
+    }
+  },
+  "packages/sandbox/src/montages.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/sandbox/src/navigateur.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/sandbox/src/options-run.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/sandbox/src/profils.ts": {
+    "elpis/no-python-shim": {
+      "count": 18
+    }
+  },
+  "packages/sandbox/src/registre.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "packages/sandbox/src/reseau.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/sandbox/src/seuils-disque.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/sandbox/src/suppression.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/sandbox/src/travail.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/sandbox/src/usage.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/sandbox/test/durcissement.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/sandbox/test/protections.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/security/src/audit.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/security/src/base64.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/security/src/chiffrement.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/security/src/confinement.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/security/src/identite.ts": {
+    "elpis/no-python-shim": {
+      "count": 12
+    }
+  },
+  "packages/security/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "packages/security/src/machine.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/security/src/mots-de-passe.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/security/src/outils.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/security/src/ssrf.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/security/test/aides.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
+    }
+  },
+  "packages/security/test/audit-serialisation.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/security/test/garde-travail.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/security/test/outils.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
+    }
+  },
+  "packages/security/test/ssrf.test.ts": {
+    "elpis/no-python-shim": {
+      "count": 2
+    }
+  },
+  "packages/skills/src/chemins.ts": {
+    "elpis/no-python-shim": {
+      "count": 5
+    }
+  },
+  "packages/skills/src/decouverte.ts": {
+    "elpis/no-python-shim": {
+      "count": 7
+    }
+  },
+  "packages/skills/src/frontmatter.ts": {
+    "elpis/no-python-shim": {
+      "count": 11
+    }
+  },
+  "packages/skills/src/index.ts": {
+    "elpis/no-python-shim": {
+      "count": 6
+    }
+  },
+  "packages/skills/src/resolution.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/skills/src/validation.ts": {
+    "elpis/no-python-shim": {
+      "count": 3
+    }
+  },
+  "packages/skills/src/verrou.ts": {
+    "elpis/no-python-shim": {
+      "count": 4
     }
   },
   "tools/generate_tailwind_css.mts": {

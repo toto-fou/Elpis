@@ -85,14 +85,22 @@ route family in `src/routes`, shared state in `src/contexte.ts`), bundled
 into `browser-service/dist/main.mjs` by `npm run build:browser`.
 
 <!-- REUSE-IgnoreStart -->
+
 - **Code**: header `// SPDX-License-Identifier: MIT` then `/** path — role */`;
   comments kept to a minimum: at most one line per function, in English,
   with no audit trail (the long why goes in the commit message or `docs/`);
   ESM, strict TypeScript, erasable syntax only (no `enum` or `namespace`),
   `import type` for types; no floating promises (lint).
+
 <!-- REUSE-IgnoreEnd -->
+
 - **Shared contracts**: `@elpis/contracts` (Zod schemas of the routes and the stream;
   `npm run generer -w @elpis/contracts` writes `.d.ts` and JSON schemas to `dist/`).
+- **No Python emulation**: the helpers that imitate Python (`veritePy`,
+  `strPy`, `getPy`, `pyJsonDumps`, `py.*` validators…) are being removed; lint
+  refuses a new import of one (`elpis/no-python-shim`, baseline in
+  `eslint-suppressions.json`). Write the native form, and a Zod schema where
+  unknown input enters.
 - **JSON**: `@elpis/common` writes like Python's `json.dumps` (`pyJsonDumps`)
   where the on-disk or on-the-wire form is shared with the remaining
   Python; `JSON.stringify` neither writes nor sorts like Python.
@@ -101,7 +109,7 @@ into `browser-service/dist/main.mjs` by `npm run build:browser`.
   for non-distributed development tools only; the build rejects a
   shipped package outside the policy of `THIRD_PARTY_LICENSES/policy.json`. npm 11
   blocks unapproved install scripts: `npm install-scripts approve
-  <package>` after review (`allowScripts` field). A runtime dependency
+<package>` after review (`allowScripts` field). A runtime dependency
   is listed in `THIRD_PARTY_NOTICES.md` (`npm run licences` rewrites
   `THIRD_PARTY_LICENSES/npm-*.txt`).
 
@@ -156,9 +164,12 @@ enforce it, with a suppression baseline that only shrinks.
 **Python code** (remaining: RAG, Office engine, desktop-agent, sandbox agent, deploy)
 
 <!-- REUSE-IgnoreStart -->
+
 - New source file: first line `# SPDX-License-Identifier: MIT`,
   then a one-line header docstring "path — role".
+
 <!-- REUSE-IgnoreEnd -->
+
 - Comments in English, in the present tense, at most one line per function: the
   rule, its reason. No audit trail in the code (date of finding, batch
   identifier, story of the old behavior): history goes in the commit

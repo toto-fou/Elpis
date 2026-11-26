@@ -18,7 +18,7 @@ import {
   lire,
   prefixePy,
   bestEffort,
-  warnThrottled,
+  journalDe,
 } from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
@@ -46,7 +46,9 @@ function magasinSysteme(): readonly string[] {
   try {
     return getCACertificates("system");
   } catch (e) {
-    warnThrottled("[images] system CA store unavailable, bundled roots used", e);
+    journalDe("images").error(
+      `[images] system CA store unavailable, bundled roots used (${e instanceof Error ? e.name : "non-error"})`,
+    );
     return rootCertificates;
   }
 }

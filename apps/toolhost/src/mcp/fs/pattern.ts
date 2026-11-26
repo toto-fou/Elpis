@@ -9,7 +9,7 @@ export class PatternError extends Error {
 /** A compiled pattern as plain data (posted to the calculation thread, which rebuilds the RegExp). */
 export interface ModelPattern {
   readonly source: string;
-  /** Flags without `g` (always contains `u`). */
+  /** Flags without `g`. */
   readonly flags: string;
   /** Number of capturing groups, as counted by the engine. */
   readonly groups: number;
@@ -39,7 +39,7 @@ const NOT_WORD_BOUNDARY = `(?:(?<=${WORD})(?=${WORD})|(?<!${WORD})(?!${WORD}))`;
 
 function unsupported(construct: string, token: string, position: number, advice: string): PatternError {
   return new PatternError(
-    `unsupported Python-only construct: ${construct} "${token}" at position ${position}. This tool takes a JavaScript regular expression; ${advice}`,
+    `unsupported construct: ${construct} "${token}" at position ${position}. This tool takes a JavaScript regular expression; ${advice}`,
   );
 }
 
@@ -225,12 +225,14 @@ export function compilePattern(source: string, options: PatternOptions = {}): Mo
   if (options.multiline) t.flags.add("m");
   if (options.dotAll) t.flags.add("s");
   const flags = `${[...t.flags].sort().join("")}u`;
+  let probe: RegExpExecArray | null;
   try {
     new RegExp(t.out, flags);
+    // The empty alternative comes first, so the model's pattern is compiled (to count its groups) but never run here.
+    probe = new RegExp(`|(?:${t.out})`, flags).exec("");
   } catch (e) {
     throw new PatternError(engineMessage(e));
   }
-  const probe = new RegExp(`(?:${t.out})|`, flags).exec("");
   return {
     source: t.out,
     flags,

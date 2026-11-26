@@ -6,6 +6,8 @@ import {
   FlottantPy,
   reprPy,
   splitlinesPy,
+  trimChars,
+  trimStartChars,
   veritePy,
   floatPy,
   intPy,
@@ -20,14 +22,6 @@ export type Frontmatter = Map<string, ValeurFrontmatter>;
 
 /** `re.split(r"^---\s*$", texte, maxsplit=2, flags=re.M)` : `^`/`$` de ligne au sens de `\n` seul, `\s` Unicode de `re`. */
 const DELIMITEUR = new RegExp(`(?<=^|\\n)---${BLANC_PY}*(?=\\n|$)`, "g");
-
-function stripCaracteres(s: string, jeu: string, debutSeul = false): string {
-  let debut = 0;
-  let fin = s.length;
-  while (debut < fin && jeu.includes(s.charAt(debut))) debut++;
-  while (!debutSeul && fin > debut && jeu.includes(s.charAt(fin - 1))) fin--;
-  return s.slice(debut, fin);
-}
 
 /** `str(valeur)` de Python : texte tel quel, `repr` sinon (dict compris). */
 export function strFrontmatter(v: unknown): string {
@@ -68,7 +62,7 @@ export function parseValue(raw: string): ValeurFrontmatter {
     if (!interieur) return [];
     return interieur
       .split(",")
-      .map((s) => stripCaracteres(s.trim(), "'\""))
+      .map((s) => trimChars(s.trim(), "'\""))
       .filter((it) => it !== "");
   }
   if (r.startsWith("{") && r.endsWith("}")) {
@@ -77,7 +71,7 @@ export function parseValue(raw: string): ValeurFrontmatter {
     for (const partie of interieur ? interieur.split(",") : []) {
       const i = partie.indexOf(":");
       if (i < 0) continue;
-      out.set(stripCaracteres(partie.slice(0, i).trim(), "'\""), parseValue(partie.slice(i + 1)));
+      out.set(trimChars(partie.slice(0, i).trim(), "'\""), parseValue(partie.slice(i + 1)));
     }
     return out;
   }
@@ -141,5 +135,5 @@ export function splitFrontmatter(content: string): [Frontmatter, string] {
   if (!content.trimStart().startsWith("---")) return [new Map(), content];
   const parties = decouper(content);
   if (parties.length < 3) return [new Map(), content];
-  return [parseFrontmatterBlock(parties[1] ?? ""), stripCaracteres(parties[2] ?? "", "\n", true)];
+  return [parseFrontmatterBlock(parties[1] ?? ""), trimStartChars(parties[2] ?? "", "\n")];
 }

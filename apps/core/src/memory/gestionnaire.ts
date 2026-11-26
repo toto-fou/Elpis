@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/gestionnaire.ts — orchestrateur des fournisseurs de mémoire (bloc système, crochets, index des sessions), port de llm_core/memory/_manager.py. */
-import { ErreurPython, stripPy, bestEffort } from "@elpis/common";
+import { ErreurPython, bestEffort } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -68,7 +68,7 @@ export class MemoryManager {
     const blocs: string[] = [];
     for (const p of this.fournisseurs) {
       try {
-        const b = stripPy((await p.systemPromptBlock()) || "");
+        const b = ((await p.systemPromptBlock()) || "").trim();
         if (b) blocs.push(b);
       } catch (e) {
         log().warn(`system_prompt_block(${p.name}) failed: ${texte(e)}`);
@@ -91,7 +91,7 @@ export class MemoryManager {
   }
 
   private async indexerMessage(role: string, content: string): Promise<void> {
-    const contenu = stripPy(content || "");
+    const contenu = (content || "").trim();
     if (!contenu) return;
     const uid = await this.resoudreIdUtilisateur();
     if (uid === null) return;

@@ -2,7 +2,7 @@
 /** apps/core/src/memory/portee.ts — portées et chemins du magasin par compte (USER.md par compte, MEMORY.md par portée), port de llm_core/memory/_scope.py. */
 import { createHash } from "node:crypto";
 
-import { stripPy } from "@elpis/common";
+import { trimKeyText } from "@elpis/common";
 
 import { exigerUtf8, MarkdownStore } from "./magasin";
 
@@ -45,7 +45,8 @@ export function resolvePaths(
   sandboxDir: string,
 ): [string, string] {
   const base = cheminPy(sandboxDir, safeUsername(username), MEMORY_SUBDIR);
-  const portee = stripPy(scopeKey || "");
+  // `trimKeyText`: the stored scope folder name (`scopes/<sha1[:12]>`) depends on it.
+  const portee = trimKeyText(scopeKey || "");
   const memoire = PORTEES_RACINE.has(portee)
     ? cheminPy(base, "MEMORY.md")
     : cheminPy(base, "scopes", scopeHash(portee), "MEMORY.md");

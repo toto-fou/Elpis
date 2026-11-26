@@ -7,21 +7,19 @@ import {
   estAlnumPy,
   FlottantPy,
   floatPy,
-  longueurPy,
-  prefixePy,
   pyJsonDumps,
   reprPy,
-  rstripPy,
   splitlinesPy,
   splitPy,
   strPy,
-  stripPy,
   texteOu,
   utf8Remplace,
   bestEffort,
   ErreurPython,
   estErreurAnnulation,
   journalDe,
+  safeSlice,
+  trimKeyText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -91,13 +89,13 @@ export interface DependancesSessionSearch {
 /** `_toolkit.unquote` : retire les guillemets dont un modèle entoure une valeur, couches imbriquées comprises. */
 export function unquote(s: unknown): string {
   if (s === null || s === undefined) return "";
-  let t = stripPy(strPy(s));
+  let t = strPy(s).trim();
   let change = true;
   while (change && t.length >= 2) {
     change = false;
     for (const [a, b] of PAIRES_DE_GUILLEMETS) {
       if (t.startsWith(a) && t.endsWith(b)) {
-        t = stripPy(t.slice(a.length, t.length - b.length));
+        t = t.slice(a.length, t.length - b.length).trim();
         change = true;
         break;
       }
@@ -182,11 +180,11 @@ export function errEnvelope(
 
 /** `_fmt_entry` : `[id] (Nc) première ligne tronquée`. */
 export function fmtEntry(eid: string, text: unknown, maxChars = ENTRY_EXCERPT_CHARS): string {
-  const full = stripPy(texteOu(text, ""));
+  const full = texteOu(text, "").trim();
   let first = full ? (splitlinesPy(full)[0] ?? "") : "";
-  if (longueurPy(first) > maxChars) first = rstripPy(prefixePy(first, maxChars)) + "…";
+  if (first.length > maxChars) first = safeSlice(first, 0, maxChars).trimEnd() + "…";
   else if (full.includes("\n")) first += " …";
-  return `[${eid}] (${longueurPy(full)}c) ${first}`;
+  return `[${eid}] (${full.length}c) ${first}`;
 }
 
 function fmtEntries(res: StoreOpResult): string[] {
@@ -234,7 +232,8 @@ function savedResult(
 ): Dict {
   let eid = "";
   if (act === "add" || act === "replace") {
-    const txt = sanitizeEntryText(stripPy(content ?? ""));
+    // `trimKeyText`: looked up among stored entries, which the store trimmed the same way.
+    const txt = sanitizeEntryText(trimKeyText(content ?? ""));
     const i = res.entries.indexOf(txt);
     if (i >= 0) eid = res.entry_ids[i] ?? "";
   }
@@ -314,12 +313,12 @@ export async function memory(
     return errEnvelope("bad_action", `unknown action: ${reprPy(args.action ?? null)}`, {
       fix: "Use add, replace, remove or rewrite.",
     });
-  const tgt = stripPy(target || oldText || "");
+  const tgt = trimKeyText(target || oldText || "");
   if ((act === "replace" || act === "remove") && !tgt)
     return errEnvelope("target_required", `${act} requires target`, {
       fix: "Pass target = the [xxxx] id shown before the entry, or an exact excerpt.",
     });
-  if (act === "rewrite" && !stripPy(content || ""))
+  if (act === "rewrite" && !trimKeyText(content || ""))
     return errEnvelope("content_required", "rewrite requires content", {
       fix: "Pass the ENTIRE new store content in content, entries separated by a --- line.",
     });
@@ -419,7 +418,7 @@ export async function sessionSearch(
   args: ArgsSessionSearch,
 ): Promise<Dict> {
   const [username] = identiteMemoire(identite);
-  const q = stripPy(optStr(args.query) ?? "");
+  const q = (optStr(args.query) ?? "").trim();
   const ref = entierPur(args.ref) ? args.ref : null;
   if (ref !== null) {
     let hit;

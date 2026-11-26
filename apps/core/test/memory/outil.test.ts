@@ -30,7 +30,8 @@ import {
 } from "../../src/memory/outil";
 import type { DependancesMemoire } from "../../src/memory/outil";
 import { storeFor } from "../../src/memory/portee";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { astral, lireVecteurs } from "../vecteurs-moteur";
+import { sansCompteurs } from "./aides-astral";
 import { remplirSessions } from "./aides-sessions";
 import type { SpecSessions } from "./aides-sessions";
 
@@ -104,6 +105,7 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
   it("chaque appel rend le même résultat (clés dans le même ordre), les mêmes fichiers, les mêmes messages d'information ; journal et audit identiques", async () => {
     expect(V.spec.etapes.length).toBe(V.etapes.length);
     const comptes: string[] = [];
+    const comptesAstral = new Set<string>();
     for (const [i, e] of V.spec.etapes.entries()) {
       const attendu = V.etapes[i];
       if (!attendu) throw new Error(`étape ${i} absente du vecteur`);
@@ -163,9 +165,15 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
         dump["op"] = "OP";
       }
       const obtenu = enJson(dump) as Record<string, unknown>;
-      expect(obtenu, `étape ${i} ${JSON.stringify(e)}`).toEqual(attendu.resultat);
+      if (astral(attendu.fichiers))
+        expect(sansCompteurs(obtenu), `étape ${i} ${JSON.stringify(e)}`).toEqual(
+          sansCompteurs(attendu.resultat),
+        );
+      else expect(obtenu, `étape ${i} ${JSON.stringify(e)}`).toEqual(attendu.resultat);
       expect(Object.keys(obtenu), `étape ${i} : ordre des clés`).toEqual(Object.keys(attendu.resultat));
-      expect(infos, `étape ${i} : info`).toEqual(attendu.info);
+      if (astral(attendu.fichiers))
+        expect(sansCompteurs(infos), `étape ${i} : info`).toEqual(sansCompteurs(attendu.info));
+      else expect(infos, `étape ${i} : info`).toEqual(attendu.info);
       if (e.outil === "memory") {
         const fichiers: Record<string, string | null> = {};
         for (const nom of ["MEMORY.md", "USER.md"])
@@ -175,6 +183,7 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
           });
         expect(fichiers, `étape ${i} : fichiers`).toEqual(attendu.fichiers);
       }
+      if (astral(attendu.fichiers)) comptesAstral.add(attendu.compte);
       if (!comptes.includes(attendu.compte)) comptes.push(attendu.compte);
     }
     for (const c of comptes) {
@@ -182,7 +191,13 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
       expect(await lignes(path.join(dossier, ".journal.jsonl")), `journal de ${c}`).toEqual(
         V.journaux[c] ?? [],
       );
-      expect(await lignes(path.join(dossier, ".audit.jsonl")), `audit de ${c}`).toEqual(V.audits[c] ?? []);
+      const audit = await lignes(path.join(dossier, ".audit.jsonl"));
+      if (comptesAstral.has(c))
+        expect(
+          audit.map((l) => sansCompteurs(JSON.parse(l))),
+          `audit de ${c}`,
+        ).toEqual((V.audits[c] ?? []).map((l) => sansCompteurs(JSON.parse(l))));
+      else expect(audit, `audit de ${c}`).toEqual(V.audits[c] ?? []);
     }
   });
 });
@@ -217,7 +232,7 @@ describe("aides des outils (vecteurs Python)", () => {
 
   it("_fmt_entry et _iso_day", () => {
     for (const c of V.aides.fmt_entry)
-      expect(fmtEntry(c.id, c.texte), JSON.stringify(c.texte)).toBe(c.sortie);
+      if (!astral(c.texte)) expect(fmtEntry(c.id, c.texte), JSON.stringify(c.texte)).toBe(c.sortie);
     for (const c of V.aides.jours) expect(isoDay(c.entree), JSON.stringify(c.entree)).toBe(c.sortie);
   });
 

@@ -3,15 +3,12 @@
 import {
   casefoldPy,
   ErreurPython,
-  findPy,
   floatPy,
   intPy,
-  longueurPy,
-  prefixePy,
   splitPy,
-  stripPy,
   texteOu,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
@@ -27,7 +24,7 @@ export type MessageAIndexer = Partial<Omit<MessageIndexe, "user_id" | "ts">> & {
 
 /** Indexe un message de session ; best-effort : 0 si le contenu est vide, le compte inconnu ou l'écriture en échec. */
 export async function sessionIndexMessage(x: Executeur, m: MessageAIndexer): Promise<number> {
-  const contenu = stripPy(m.content || "");
+  const contenu = (m.content || "").trim();
   if (!contenu || m.user_id === null) return 0;
   try {
     return await x.insertId(
@@ -59,7 +56,7 @@ export async function sessionIndexMessages(
   for (const r of lignes ?? []) {
     if (r === null || typeof r !== "object" || Array.isArray(r)) continue;
     const l = r as Record<string, unknown>;
-    const contenu = stripPy(texteOu(l["content"], ""));
+    const contenu = texteOu(l["content"], "").trim();
     const uid = l["user_id"];
     if (!contenu || uid === null || uid === undefined) continue;
     const ts = l["ts"];
@@ -240,9 +237,9 @@ export async function sessionSearchFts(
   query: string,
   limit: unknown = 10,
 ): Promise<LigneSession[]> {
-  if (!query || !stripPy(query) || userId === null || userId === undefined) return [];
+  if (!query || !query.trim() || userId === null || userId === undefined) return [];
   const lim = Math.max(1, Math.min(100, intPy(limit)));
-  const brut = splitPy(query).filter((t) => stripPy(t));
+  const brut = splitPy(query).filter((t) => t.trim());
   if (!brut.length) return [];
   try {
     const [sql, params] = ftsSearchSql(brut, intPy(userId), lim, x.dialecte);
@@ -253,7 +250,7 @@ export async function sessionSearchFts(
       const rows = await x.all(
         "SELECT app, session_id, scope_key, role, content, ts FROM session_messages " +
           `WHERE user_id = ? AND ${ciLike("content", x.dialecte)} ORDER BY ts DESC LIMIT ?`,
-        [intPy(userId), `%${stripPy(query)}%`, lim],
+        [intPy(userId), `%${query.trim()}%`, lim],
       );
       return rows.map(ligneSession);
     } catch (e2) {
@@ -269,15 +266,14 @@ export function manualExcerpt(content: unknown, tokens: readonly string[]): stri
   const low = casefoldPy(text);
   let pos = -1;
   for (const t of tokens) {
-    pos = findPy(low, casefoldPy(t));
+    pos = low.indexOf(casefoldPy(t));
     if (pos >= 0) break;
   }
   if (pos < 0) pos = 0;
-  const points = Array.from(text);
   const start = Math.max(0, pos - Math.floor(EXCERPT_CHARS / 2));
-  const end = Math.min(points.length, start + EXCERPT_CHARS);
-  const out = stripPy(points.slice(start, end).join(""));
-  return (start > 0 ? "… " : "") + out + (end < points.length ? " …" : "");
+  const end = Math.min(text.length, start + EXCERPT_CHARS);
+  const out = safeSlice(text, start, end).trim();
+  return (start > 0 ? "… " : "") + out + (end < text.length ? " …" : "");
 }
 
 /** Titres des chats de ce compte parmi `ids` ; `{}` si la table manque ou la requête échoue. */
@@ -306,9 +302,9 @@ export async function sessionSearchSnippets(
   limit: unknown = 5,
   roles: readonly string[] | null = SEARCH_ROLES,
 ): Promise<ExtraitSession[]> {
-  if (!query || !stripPy(query) || userId === null || userId === undefined) return [];
+  if (!query || !query.trim() || userId === null || userId === undefined) return [];
   const lim = Math.max(1, Math.min(50, intPy(limit)));
-  const brut = splitPy(query).filter((t) => stripPy(t));
+  const brut = splitPy(query).filter((t) => t.trim());
   if (!brut.length) return [];
   const rolesRetenus = roles && roles.length ? roles : SEARCH_ROLES;
   let uid: number;
@@ -333,7 +329,7 @@ export async function sessionSearchSnippets(
         "SELECT id, app, session_id, role, content, ts FROM session_messages " +
           `WHERE user_id = ? AND ${ciLike("content", x.dialecte)} AND role IN (${rolesRetenus.map(() => "?").join(",")}) ` +
           "ORDER BY ts DESC LIMIT ?",
-        [uid, `%${stripPy(query)}%`, ...rolesRetenus, lim],
+        [uid, `%${query.trim()}%`, ...rolesRetenus, lim],
       );
       out.length = 0;
       for (const r of rows) out.push(ligne(r, manualExcerpt(r["content"], brut)));
@@ -393,8 +389,8 @@ export async function sessionMessageByRef(
     session_id: r["session_id"] as string,
     role: r["role"] as string,
     ts: r["ts"] as number,
-    content: prefixePy(content, MESSAGE_MAX_CHARS),
-    truncated: longueurPy(content) > MESSAGE_MAX_CHARS,
+    content: safeSlice(content, 0, MESSAGE_MAX_CHARS),
+    truncated: content.length > MESSAGE_MAX_CHARS,
     title,
   };
 }

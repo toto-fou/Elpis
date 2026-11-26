@@ -19,6 +19,8 @@ import {
 } from "@elpis/common";
 
 import { CTX } from "../../src/context/config-contexte";
+import { sansCompteurs } from "./aides-astral";
+import { astral } from "../vecteurs-moteur";
 import * as journalMemoire from "../../src/memory/journal";
 import type { Ecriture } from "../../src/memory/journal";
 import {
@@ -177,7 +179,10 @@ describe("magasin : scénarios d'écriture (résultats et octets du fichier)", (
         expect(levee, contexte).toBeInstanceOf(Error);
         expect((levee as ErreurPython).type, contexte).toBe(TYPES[etape.erreur] ?? etape.erreur);
       } else {
-        expect(json(await appliquer(store, etape.op)), contexte).toBe(json(etape.resultat));
+        const obtenu = await appliquer(store, etape.op);
+        if (astral(sc))
+          expect(json(sansCompteurs(obtenu)), contexte).toBe(json(sansCompteurs(etape.resultat)));
+        else expect(json(obtenu), contexte).toBe(json(etape.resultat));
       }
       expect(await octets(chemin), contexte).toBe(etape.fichier);
     }
@@ -194,9 +199,9 @@ describe("magasin : bloc du prompt système", () => {
         );
         const chemin = path.join(await dossierTemporaire(), c.label);
         if (c.brut) await writeFile(chemin, c.brut, "utf8");
-        expect(await new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock(), json(c)).toBe(
-          c.rendu,
-        );
+        const rendu = await new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock();
+        if (astral(c)) expect(sansCompteurs(rendu), json(c)).toBe(sansCompteurs(c.rendu));
+        else expect(rendu, json(c)).toBe(c.rendu);
       }
     } finally {
       espion.mockRestore();

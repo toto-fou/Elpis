@@ -65,6 +65,17 @@ const existe = (p: string): Promise<boolean> =>
     },
   );
 
+describe("magasin : limite de caractères", () => {
+  it("counts the serialized store in UTF-16 units, like the memory routes and the settings page", async () => {
+    const s = new MarkdownStore(path.join(await tmp(), "MEMORY.md"), 10, { label: "MEMORY.md" });
+    expect((await s.add("😀😀😀")).ok).toBe(true);
+    expect(await s.charCount()).toBe(6);
+    const refus = await s.add("😀😀");
+    expect(refus.ok).toBe(false);
+    expect(refus.error_code).toBe("over_limit");
+  });
+});
+
 describe("magasin : verrous bornés", () => {
   it("un verrou tenu par un autre détenteur lève StoreBusyError, puis l'écriture repasse", async () => {
     const s = new MarkdownStore(path.join(await tmp(), "MEMORY.md"), 200, {

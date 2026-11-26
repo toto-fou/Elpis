@@ -20,7 +20,8 @@ import {
   sessionSearchFts,
   sessionSearchSnippets,
 } from "../../src/memory/sessions";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { astral, lireVecteurs } from "../vecteurs-moteur";
+
 import { degraderPleinTexte, rejouerRecherches, remplirSessions } from "./aides-sessions";
 import type { Reponse, SpecSessions } from "./aides-sessions";
 
@@ -69,7 +70,8 @@ describe("termes et SQL de la recherche de sessions (vecteurs Python)", () => {
 
   it("_manual_excerpt (repli sans plein texte) identique, positions de la forme repliée appliquées au texte comme Python", () => {
     for (const c of V.extraits)
-      expect(manualExcerpt(c.contenu, c.tokens), JSON.stringify(c.contenu).slice(0, 60)).toBe(c.extrait);
+      if (!astral(c.contenu))
+        expect(manualExcerpt(c.contenu, c.tokens), JSON.stringify(c.contenu).slice(0, 60)).toBe(c.extrait);
   });
 
   it("aucun mot de la requête ne sort de sa phrase : guillemets doublés en FTS5, aucun guillemet en PostgreSQL", () => {

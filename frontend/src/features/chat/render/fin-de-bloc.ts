@@ -75,7 +75,7 @@ export function reparerFinDeBloc(texte: string): string {
     }
     return courant;
   } catch (err) {
-    journal.avertirLimite("block-end", "[chat] block end repair failed, text kept", err);
+    journal.warnThrottled("block-end", "[chat] block end repair failed, text kept", err);
     return texte;
   }
 }

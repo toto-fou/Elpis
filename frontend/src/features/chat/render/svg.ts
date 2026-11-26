@@ -29,7 +29,7 @@ export function sanitizeSvg(rawText: unknown, purify: PurifySvg | null | undefin
       RETURN_DOM_FRAGMENT: true,
     });
   } catch (err) {
-    journal.avertirLimite("svg", "[chat] svg sanitizer failed", err);
+    journal.warnThrottled("svg", "[chat] svg sanitizer failed", err);
     return null;
   }
   const root = (frag as DocumentFragment | null)?.firstElementChild;

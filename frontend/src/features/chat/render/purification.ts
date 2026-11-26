@@ -141,7 +141,7 @@ export function neutraliserMediasDistants(html: string): string {
     }
     return racine.innerHTML;
   } catch (err) {
-    journal.avertirLimite("media-filter", "[chat] external media filter failed", err);
+    journal.warnThrottled("media-filter", "[chat] external media filter failed", err);
     return html;
   }
 }
@@ -212,7 +212,7 @@ export function creerPurificateur(purify: Purify | undefined): (html: unknown) =
           }),
         );
       } catch (err) {
-        journal.avertirLimite("sanitizer", "[chat] sanitizer failed, text escaped", err);
+        journal.warnThrottled("sanitizer", "[chat] sanitizer failed, text escaped", err);
         return escapeHtml(brut);
       }
     }

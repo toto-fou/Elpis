@@ -246,7 +246,7 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
       }
       return messages.ecrire(text, html);
     } catch (err) {
-      journal.avertirLimite("markdown", "[chat] markdown render failed, text escaped", err);
+      journal.warnThrottled("markdown", "[chat] markdown render failed, text escaped", err);
       return escapeHtml(text);
     }
   }
@@ -329,7 +329,7 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
       if (md.length > PROSE_MAX) return renderGrosActif(md, liens);
       return rendreProse(reparerFinDeBloc(md), liens) ?? echapperFlux(md);
     } catch (err) {
-      journal.avertirLimite("markdown", "[chat] markdown render failed, text escaped", err);
+      journal.warnThrottled("markdown", "[chat] markdown render failed, text escaped", err);
       return echapperFlux(md);
     }
   }

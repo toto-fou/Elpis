@@ -417,7 +417,7 @@ function texteSortie(schema: Dict): string | null {
     const texte = JSON.stringify(schema);
     return texte.length > SCHEMA_SORTIE_MAX ? null : texte;
   } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
+    if (!(e instanceof TypeError || e instanceof RangeError)) throw e;
     return null;
   }
 }

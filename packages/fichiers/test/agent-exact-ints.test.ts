@@ -38,6 +38,13 @@ describe("agent JSON answers", () => {
     expect(objetJson(bytes("{"))).toBeNull();
     expect(objetJson(Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]))).toBeNull();
   });
+  it("refuses a bare NaN as an invalid frame (the agent is untrusted)", () => {
+    expect(objetJson(bytes('{"a":NaN}'))).toBeNull();
+    expect(objetJson(bytes('{"a":Infinity}'))).toBeNull();
+  });
+  it("reads a float-spelled integer as the plain number", () => {
+    expect(objetJson(bytes('{"size":1.0}'))).toEqual({ size: 1 });
+  });
   it("decodes a UTF-8 BOM and UTF-16 frames", () => {
     expect(objetJson(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes('{"a":2}')]))).toEqual({ a: 2 });
     expect(objetJson(Buffer.from('{"a":1}', "utf16le"))).toEqual({ a: 1 });

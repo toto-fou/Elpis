@@ -4156,7 +4156,7 @@
   },
   "packages/fichiers/src/agent.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "packages/fichiers/src/ecritures.ts": {

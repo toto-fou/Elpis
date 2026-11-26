@@ -27,7 +27,7 @@ import {
   journalDe,
   pyJoin,
   pyJsonDumps,
-  pyJsonLoads,
+  parseJsonExactInts,
   pyParent,
   pyPath,
   rstripPy,
@@ -154,7 +154,7 @@ export function relSous(p: unknown, base: string): boolean {
 /** `_objet` : objet JSON (entiers exacts), sinon `null`. */
 export function objetJson(brut: Uint8Array): Dict | null {
   try {
-    const d = pyJsonLoads(texteJsonPy(brut));
+    const d = parseJsonExactInts(texteJsonPy(brut));
     return estDict(d) ? d : null;
   } catch (e) {
     warnNameOnly("[files] agent response is not a JSON object", e);

@@ -3,6 +3,7 @@
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { open, readdir } from "node:fs/promises";
+import type { FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 
 import { bestEffort, isErrno, rstripPy, warnThrottled } from "@elpis/common";
@@ -58,7 +59,7 @@ function serviceActif(unite: string): Promise<boolean | null> {
 
 /** Début (256 Kio au plus) d'un fichier ordinaire, ouvert sans attendre (FIFO) ; `null` pour un autre type de fichier ou en cas d'erreur. */
 export async function lireFichierBorne(chemin: string): Promise<string | null> {
-  let fichier;
+  let fichier: FileHandle | undefined;
   try {
     fichier = await open(chemin, constants.O_RDONLY | constants.O_NONBLOCK);
     if (!(await fichier.stat()).isFile()) return null;

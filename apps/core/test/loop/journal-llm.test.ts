@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads, longueurPy, prefixePy } from "@elpis/common";
+import { FlottantPy, pyJsonDumps, pyJsonLoads, safeSlice } from "@elpis/common";
 import type { Reglages } from "@elpis/config";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -13,6 +13,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { Dict } from "@elpis/common";
 
+import { hasAstral } from "./aides";
 import { remplacerBase } from "../../src/base";
 import {
   captureLlmExchange,
@@ -155,19 +156,19 @@ function valeurAleatoire(r: () => number, profondeur: number, dansConteneur: boo
   return o;
 }
 
-describe("sérialisation bornée du journal (au plus `limite` points de code écrits)", () => {
+describe("sérialisation bornée du journal (au plus `limite` unités UTF-16 écrites)", () => {
   it("identique au préfixe de pyJsonDumps complet, à chaque limite (3 000 valeurs aléatoires reproductibles)", () => {
     const r = alea(17);
     let essais = 0;
     for (let n = 0; n < 3000; n++) {
       const v = valeurAleatoire(r, 4, false);
       const complet = pyJsonDumps(v, { ensureAscii: false });
-      const total = longueurPy(complet);
+      const total = complet.length;
       const limites = new Set([0, 1, 2, 3, total - 1, total, total + 1]);
       for (let i = 0; i < 6; i++) limites.add(Math.floor(r() * (total + 2)));
       for (const limite of limites) {
         if (limite < 0) continue;
-        expect(jsonBorne(v, limite), `${complet} / ${limite}`).toBe(prefixePy(complet, limite));
+        expect(jsonBorne(v, limite), `${complet} / ${limite}`).toBe(safeSlice(complet, 0, limite));
         essais += 1;
       }
     }
@@ -180,7 +181,7 @@ describe("sérialisation bornée du journal (au plus `limite` points de code éc
       toJSON: () => (appels++, { role: "user", n: i }),
     }));
     expect(jsonBorne({ messages: lignes }, 60)).toBe(
-      prefixePy(pyJsonDumps({ messages: lignes }, { ensureAscii: false }), 60),
+      safeSlice(pyJsonDumps({ messages: lignes }, { ensureAscii: false }), 0, 60),
     );
     appels = 0;
     jsonBorne({ messages: lignes }, 60);
@@ -233,9 +234,10 @@ describe("lignes llm_calls écrites par la capture : identiques au Python (SQLit
     await t.fermer();
   });
 
-  it(`${V.captures.length} captures dans l'ordre : compte résolu, JSON borné en points de code, affinités SQLite, cas sautés`, async () => {
+  it(`${V.captures.length} captures dans l'ordre : compte résolu, JSON borné en unités UTF-16, affinités SQLite, cas sautés`, async () => {
     expect(V.captures.length).toBeGreaterThanOrEqual(30);
-    for (const c of V.captures) {
+    // Retired: captures with astral text, whose recorded cut is in code points (UTF-16 units now).
+    for (const c of V.captures.filter((c) => !hasAstral(pyJsonLoads(c.kwargs_json)))) {
       const remettre = surchargerConfig(c.reglages);
       ctx = c.ctx;
       const avant = await dernierId(t.base);

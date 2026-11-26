@@ -764,7 +764,7 @@
   },
   "apps/core/src/loop/analyse-appels.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 7
     }
   },
   "apps/core/src/loop/appels-uniques.ts": {
@@ -799,7 +799,7 @@
   },
   "apps/core/src/loop/journal-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/loop/json-errors.ts": {
@@ -817,14 +817,9 @@
       "count": 3
     }
   },
-  "apps/core/src/loop/reconciliation-raisonnement.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/loop/reprise-raisonnement.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/loop/reprise.ts": {
@@ -834,7 +829,7 @@
   },
   "apps/core/src/loop/run.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/loop/sortie.ts": {
@@ -844,7 +839,7 @@
   },
   "apps/core/src/loop/surveillance.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/core/src/loop/texte-direct.ts": {
@@ -2078,7 +2073,7 @@
   },
   "apps/core/test/loop/journal-llm.test.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/test/loop/moteurs-vllm-sglang.test.ts": {

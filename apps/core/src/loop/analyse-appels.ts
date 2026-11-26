@@ -10,11 +10,10 @@ import {
   jsonLoads,
   motifPy,
   poserCle,
-  prefixePy,
   pyJsonDumps,
   rawDecodePy,
   splitlinesPy,
-  stripPy,
+  safeSlice,
 } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -38,11 +37,11 @@ const NOM = "[\\p{L}\\p{N}_.\\-]";
 const FIN_PY = "(?=\\n?$)";
 const GLM_NAME_RE = new RegExp(`^${NOM}{1,128}$`, "u");
 const GLM_ARG_RE = new RegExp(
-  `${motifPy("<arg_key>")}${B}*(.*?)${B}*${motifPy("</arg_key>")}${B}*${motifPy("<arg_value>")}${B}*(.*?)${B}*${motifPy("</arg_value>")}`,
+  `${motifPy("<arg_key>")}(.*?)${motifPy("</arg_key>")}\\s*${motifPy("<arg_value>")}(.*?)${motifPy("</arg_value>")}`,
   "gsu",
 );
 const ARG_KEY_RE = new RegExp(motifPy("<arg_key>"), "u");
-const TOOL_CALL_BLOCK_RE = new RegExp(`<tool_call>${B}*(.*?)${B}*</tool_call>`, "gsu");
+const TOOL_CALL_BLOCK_RE = /<tool_call>(.*?)<\/tool_call>/gsu;
 const FUNCTION_RE = new RegExp(`<function=(${NOM}+)>(.*?)(?:</function>|${FIN_PY})`, "gsu");
 const PARAMETER_RE = new RegExp(`<parameter=(${NOM}+)>(.*?)(?:</parameter>|${FIN_PY})`, "gsu");
 const DEBUT_APPEL_JSON = new RegExp(`^\\{${B}*"(?:name|tool_call)"`, "u");
@@ -54,12 +53,12 @@ function estErreurValeur(e: unknown): boolean {
 /** Corps GLM-4.5/4.6 : `nom <arg_key>k</arg_key><arg_value>v</arg_value>…`, valeurs dé-JSON-ifiées si possible. */
 export function parseGlmToolBlock(block: string): AppelTexte | null {
   const m = ARG_KEY_RE.exec(block);
-  const head = stripPy(m ? block.slice(0, m.index) : block);
-  const name = head ? stripPy(splitlinesPy(head)[0] ?? "") : "";
+  const head = (m ? block.slice(0, m.index) : block).trim();
+  const name = head ? (splitlinesPy(head)[0] ?? "").trim() : "";
   if (!name || !GLM_NAME_RE.test(name)) return null;
   const args: Record<string, unknown> = {};
   for (const [, k, v] of block.matchAll(GLM_ARG_RE)) {
-    const valeur = stripPy(v ?? "");
+    const valeur = (v ?? "").trim();
     let lu: unknown;
     try {
       lu = jsonLoads(valeur);
@@ -67,14 +66,14 @@ export function parseGlmToolBlock(block: string): AppelTexte | null {
       if (!estErreurValeur(e)) throw e;
       lu = valeur;
     }
-    poserCle(args, stripPy(k ?? ""), lu);
+    poserCle(args, (k ?? "").trim(), lu);
   }
   return [name, args];
 }
 
 /** Un seul `\n` (ou `\r\n`) retiré en tête et en fin ; une valeur sans saut de ligne est strippée. */
 export function stripParamValue(v: string): string {
-  if (!v.includes("\n")) return stripPy(v);
+  if (!v.includes("\n")) return v.trim();
   let s = v.startsWith("\r\n") ? v.slice(2) : v.startsWith("\n") ? v.slice(1) : v;
   s = s.endsWith("\r\n") ? s.slice(0, -2) : s.endsWith("\n") ? s.slice(0, -1) : s;
   return s;
@@ -87,7 +86,7 @@ const BORDS_JSON = "` \n\r\t";
 
 /** Texte libre prêt pour la lecture JSON : clôture ```json et balises `<tool_call>` retirées. */
 export function cleanJsonText(text: string): string {
-  let s = stripPy(text);
+  let s = text.trim();
   s = s.replace(CLOTURE_DEBUT, "");
   s = s.replace(CLOTURE_FIN, "");
   s = s.replace(BALISE_TOOL_CALL, "");
@@ -149,7 +148,7 @@ function argumentsDeBloc(obj: Record<string, unknown>): unknown {
 function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
   const trouves: AppelTexte[] = [];
   for (const [, brut] of text.matchAll(TOOL_CALL_BLOCK_RE)) {
-    const block = stripPy(brut ?? "");
+    const block = (brut ?? "").trim();
     let lu = false;
     try {
       const obj = jsonLoads(block);
@@ -170,7 +169,7 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
     if (!lu) {
       blocsRates.push(block);
       log.warn(
-        `[tool_parsing] bloc <tool_call> non parsable (ni JSON ni GLM-XML) ignoré (${Array.from(block).length} chars): ${prefixePy(block, 120)}…`,
+        `[tool_parsing] bloc <tool_call> non parsable (ni JSON ni GLM-XML) ignoré (${block.length} chars): ${safeSlice(block, 0, 120)}…`,
       );
     }
   }
@@ -180,7 +179,7 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
     const params: Record<string, unknown> = {};
     for (const [, cle, valeur] of (corps ?? "").matchAll(PARAMETER_RE))
       poserCle(params, cle ?? "", stripParamValue(valeur ?? ""));
-    const plein = stripPy(corps ?? "");
+    const plein = (corps ?? "").trim();
     trouves.push([nom, Object.keys(params).length === 0 && plein ? { input: plein } : params]);
   }
   return trouves;
@@ -190,7 +189,7 @@ const SEPARATEUR_JSON = new RegExp(`(?:${B}|;)*`, "uy");
 
 /** Appels d'une réponse qui n'est que JSON nu (objets séparés par des blancs ou `;`) ; un seul morceau étranger, clôture de code comprise, en fait du texte. */
 function lireJsonEntier(text: string): { appels: AppelTexte[]; debutRate: boolean } {
-  const nu = stripPy(text.replace(BALISE_TOOL_CALL, ""));
+  const nu = text.replace(BALISE_TOOL_CALL, "").trim();
   const appels: AppelTexte[] = [];
   let pos = 0;
   for (;;) {
@@ -204,7 +203,7 @@ function lireJsonEntier(text: string): { appels: AppelTexte[]; debutRate: boolea
       pos = fin;
     } catch (e) {
       if (!(e instanceof JSONDecodeError)) throw e;
-      return { appels: [], debutRate: DEBUT_APPEL_JSON.test(prefixePy(nu.slice(pos), 40)) };
+      return { appels: [], debutRate: DEBUT_APPEL_JSON.test(safeSlice(nu.slice(pos), 0, 40)) };
     }
   }
 }
@@ -215,14 +214,14 @@ export function extractToolCalls(text: string | null | undefined): AppelTexte[] 
   if (!text) return null;
   const blocsRates: string[] = [];
   const debut = debutBalisageFinal(text);
-  if (debut !== null && !stripPy(text.slice(0, debut))) {
+  if (debut !== null && !text.slice(0, debut).trim()) {
     const trouves = lireBalisage(text, blocsRates);
     if (trouves.length) return trouves;
   }
   const { appels, debutRate } = lireJsonEntier(text);
   if (appels.length) return appels;
   if (debutRate)
-    log.warn(`[tool_parsing] appel JSON non parsable, aucun tool-call extrait (${prefixePy(text, 120)}…)`);
+    log.warn(`[tool_parsing] appel JSON non parsable, aucun tool-call extrait (${safeSlice(text, 0, 120)}…)`);
   if (blocsRates.length || debutRate) LAST_PARSE_DIAGNOSTIC = PARSE_DIAGNOSTIC_MSG;
   return null;
 }
@@ -256,10 +255,10 @@ function debutBalisageFinal(text: string): number | null {
   let debut: number | null = null;
   let fin = 0;
   for (const m of text.matchAll(SEGMENT_APPEL)) {
-    if (debut === null || stripPy(text.slice(fin, m.index))) debut = m.index;
+    if (debut === null || text.slice(fin, m.index).trim()) debut = m.index;
     fin = m.index + m[0].length;
   }
-  return debut !== null && !stripPy(text.slice(fin)) ? debut : null;
+  return debut !== null && !text.slice(fin).trim() ? debut : null;
 }
 
 /** Appels du balisage explicite qui termine une prose (réflexion, moteur sans parseur d'outils) ; suivi d'autre chose, c'est une citation. */
@@ -309,7 +308,7 @@ const PUR_FUNCTION = new RegExp(`^${B}*<${FN}=[^>]+>.*?</${FN}>${B}*$`, "su");
 /** Texte qui n'est qu'une tentative d'appel (bloc `<tool_call>`, `<function=…>`, ou JSON pur). */
 export function looksLikePureToolCallText(rawText: string | null | undefined): boolean {
   if (!rawText) return false;
-  const s = stripPy(rawText);
+  const s = rawText.trim();
   if (!s) return false;
   if (PUR_TOOL_CALL.test(s) || PUR_FUNCTION.test(s)) return true;
   try {

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reconciliation-raisonnement.ts — règle unique de fin de flux : une réponse piégée dans le raisonnement remonte dans la bulle, jamais un raisonnement tronqué (pur). */
-import { stripPy, longueurPy } from "@elpis/common";
 
 /** En dessous, c'est probablement du vrai raisonnement. */
 const MIN_THINKING_FOR_APPEND = 200;
@@ -19,8 +18,8 @@ export function reconcileThinkingContent(
   contentEntree: string | null | undefined,
   o: OptionsReconciliation = {},
 ): [string, string] {
-  const thinking = stripPy(thinkingEntree || "");
-  const content = stripPy(contentEntree || "");
+  const thinking = (thinkingEntree || "").trim();
+  const content = (contentEntree || "").trim();
   const finish = o.finish ?? "";
   if (thinking && !content && !o.hadToolCalls) {
     if (finish === "length") return [thinking, content];
@@ -32,8 +31,8 @@ export function reconcileThinkingContent(
     o.inThink &&
     !o.hadToolCalls &&
     finish !== "length" &&
-    longueurPy(thinking) >= MIN_THINKING_FOR_APPEND &&
-    longueurPy(thinking) >= RATIO_THINKING_OVER_CONTENT * longueurPy(content)
+    thinking.length >= MIN_THINKING_FOR_APPEND &&
+    thinking.length >= RATIO_THINKING_OVER_CONTENT * content.length
   )
     return [thinking, content + "\n\n" + thinking];
   return [thinking, content];

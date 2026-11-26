@@ -11,19 +11,17 @@ import {
   getPy,
   iterPy,
   maxPy,
-  minPy,
   nomTypePy,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
-  rstripPy,
-  stripPy,
   strPy,
   texteJsonPy,
   veritePy,
   versFlottantPy,
   bestEffort,
   warnThrottled,
+  safeSlice,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
@@ -76,13 +74,13 @@ function texte(v: unknown): string {
 
 /** `max(timeout_sec, 10 + 3 × durée)`, la part proportionnelle plafonnée à 180 s. */
 export function delaiStt(timeoutSec: number, dureeMs: number): number {
-  const proportionnel = STT_DELAI_FIXE_SEC + (STT_DELAI_PAR_SEC * maxPy(dureeMs, 0.0)) / 1000.0;
-  return Math.trunc(maxPy(Math.trunc(timeoutSec), minPy(proportionnel, STT_DELAI_PLAFOND_SEC)));
+  const proportionnel = STT_DELAI_FIXE_SEC + (STT_DELAI_PAR_SEC * Math.max(dureeMs, 0.0)) / 1000.0;
+  return Math.trunc(Math.max(Math.trunc(timeoutSec), Math.min(proportionnel, STT_DELAI_PLAFOND_SEC)));
 }
 
 /** `_url` : base ou route complète, `/v1` jamais doublé ; adresse vide = fonction désactivée. */
 export function urlMoteur(base: string | null | undefined, suffixe: string): string {
-  const b = rstripPy(base ?? "", "/");
+  const b = trimEndChars(base ?? "", "/");
   if (!b) throw new VoiceDesactive("Aucune adresse configurée pour le moteur vocal.");
   if (b.endsWith(suffixe)) return b;
   if (suffixe.startsWith("/v1/") && b.endsWith("/v1")) return b + suffixe.slice(3);
@@ -136,16 +134,17 @@ export function detailHttp(r: ReponseHttp): string {
       const corps = jsonReponse(r);
       const err = estDict(corps) ? getPy(corps, "error") : null;
       if (estDict(err))
-        return prefixePy(texte(veritePy(getPy(err, "message")) ? getPy(err, "message") : ""), 200);
-      if (veritePy(err)) return prefixePy(strPy(err), 200);
-      if (estDict(corps) && veritePy(getPy(corps, "detail"))) return prefixePy(strPy(corps["detail"]), 200);
+        return safeSlice(texte(veritePy(getPy(err, "message")) ? getPy(err, "message") : ""), 0, 200);
+      if (veritePy(err)) return safeSlice(strPy(err), 0, 200);
+      if (estDict(corps) && veritePy(getPy(corps, "detail")))
+        return safeSlice(strPy(corps["detail"]), 0, 200);
       return null;
     } catch (e) {
       if (estErreurJson(e)) return null;
       throw e;
     }
   })();
-  return lu ?? prefixePy(stripPy(texteHttpx(r)), 200);
+  return lu ?? safeSlice(texteHttpx(r).trim(), 0, 200);
 }
 
 /** `_message_http` : ce que veut dire un code du moteur, et le geste qui le corrige. */
@@ -347,8 +346,8 @@ export function confiance(charge: Dict): [number | null, number | null] {
 }
 
 function texteTranscrit(charge: unknown): string {
-  if (estDict(charge)) return stripPy(texte(veritePy(getPy(charge, "text")) ? getPy(charge, "text") : ""));
-  return stripPy(texte(veritePy(charge) ? charge : ""));
+  if (estDict(charge)) return texte(veritePy(getPy(charge, "text")) ? getPy(charge, "text") : "").trim();
+  return texte(veritePy(charge) ? charge : "").trim();
 }
 
 export type Transcription = { text: string; avg_logprob: number | null; no_speech_prob: number | null };
@@ -404,7 +403,7 @@ export async function transcribe(wav: Uint8Array, cfg: SectionVoix, dureeMs: num
     charge = jsonReponse(reponse);
   } catch (e) {
     if (!estErreurJson(e)) throw e;
-    return { text: stripPy(texteHttpx(reponse)), avg_logprob: null, no_speech_prob: null };
+    return { text: texteHttpx(reponse).trim(), avg_logprob: null, no_speech_prob: null };
   }
   const [logprob, silence] = confiance(estDict(charge) ? charge : {});
   return { text: texteTranscrit(charge), avg_logprob: logprob, no_speech_prob: silence };
@@ -470,8 +469,8 @@ async function transcribeLlama(
         return t;
       })
       .join(" ");
-  let resultat = stripPy(strPy(contenu).replace(THINK, ""));
-  if (resultat.startsWith("```")) resultat = stripPy(resultat.replace(FENCES, ""));
+  let resultat = strPy(contenu).replace(THINK, "").trim();
+  if (resultat.startsWith("```")) resultat = resultat.replace(FENCES, "").trim();
   return { text: resultat, avg_logprob: null, no_speech_prob: null };
 }
 
@@ -484,7 +483,7 @@ export async function synthesize(
   const timeout = Math.trunc(Number(cfg["timeout_sec"]));
   const tete = entetes(cfg["token"] ?? "");
   const verify = cfg["verify"] !== false;
-  const nomVoix = stripPy(voix || texte(cfg["voice"]));
+  const nomVoix = (voix || texte(cfg["voice"])).trim();
   const vitesse = versFlottantPy(Number(cfg["speed"]));
   let reponse: ReponseHttp;
   if (cfg["format"] === "piper-http") reponse = await synthesePiper(texteADire, cfg, nomVoix, timeout, tete);
@@ -509,7 +508,7 @@ export async function synthesize(
   }
   const audio = reponse.content;
   if (audio.length === 0) throw new VoiceRefus("Le moteur de synthèse a rendu un son vide.");
-  let mime = stripPy((reponse.headers.get("content-type") || "audio/wav").split(";")[0] ?? "");
+  let mime = ((reponse.headers.get("content-type") || "audio/wav").split(";")[0] ?? "").trim();
   if (!mime.startsWith("audio/")) mime = "audio/wav";
   return [audio, mime];
 }
@@ -522,7 +521,7 @@ async function synthesePiper(
   timeout: number,
   tete: Record<string, string>,
 ): Promise<ReponseHttp> {
-  const base = rstripPy(cfg.endpoint_url || "", "/");
+  const base = trimEndChars(cfg.endpoint_url || "", "/");
   if (!base) throw new VoiceDesactive("Aucune adresse configurée pour le moteur vocal.");
   const corps: Dict = { text: texteADire };
   if (nomVoix) corps["voice"] = nomVoix;
@@ -591,9 +590,10 @@ export async function voixDisponibles(cfg: SectionVoix): Promise<string[]> {
 
 /** `_racine` : la base sans une route d'appel collée par l'administrateur. */
 export function racineMoteur(base: string | null | undefined): string {
-  const b = rstripPy(base ?? "", "/");
+  const b = trimEndChars(base ?? "", "/");
   if (!b) throw new VoiceDesactive("Aucune adresse renseignée.");
-  for (const route of ROUTES_CONNUES) if (b.endsWith(route)) return rstripPy(b.slice(0, -route.length), "/");
+  for (const route of ROUTES_CONNUES)
+    if (b.endsWith(route)) return trimEndChars(b.slice(0, -route.length), "/");
   return b;
 }
 
@@ -602,7 +602,7 @@ function jsonAttendu(r: ReponseHttp): unknown {
     return jsonReponse(r);
   } catch {
     throw new VoiceRefus("Réponse inattendue du moteur vocal (JSON attendu).", {
-      detail: prefixePy(texteHttpx(r), 200),
+      detail: safeSlice(texteHttpx(r), 0, 200),
     });
   }
 }
@@ -622,7 +622,7 @@ function identifiant(m: unknown): string {
   const brut = estDict(m)
     ? ([getPy(m, "id"), getPy(m, "model"), getPy(m, "name")].find((x) => veritePy(x)) ?? getPy(m, "name"))
     : m;
-  return stripPy(texte(veritePy(brut) ? brut : ""));
+  return texte(veritePy(brut) ? brut : "").trim();
 }
 
 async function modelesOpenai(cfg: SectionVoix): Promise<Dict> {
@@ -696,7 +696,7 @@ async function voixElpis(cfg: SectionVoix): Promise<Dict> {
   const modeles: Dict[] = [];
   for (const v of elements) {
     if (!estDict(v) || !veritePy(getPy(v, "name"))) continue;
-    const qualite = stripPy(texte(veritePy(getPy(v, "quality")) ? getPy(v, "quality") : ""));
+    const qualite = texte(veritePy(getPy(v, "quality")) ? getPy(v, "quality") : "").trim();
     const nom = strPy(v["name"]);
     modeles.push({ id: nom, label: qualite ? `${nom} (${qualite})` : nom });
   }
@@ -715,7 +715,7 @@ async function voixPiper(cfg: SectionVoix): Promise<Dict> {
       const audio = veritePy(getPy(conf, "audio")) ? getPy(conf, "audio") : {};
       qualite = getPy(audio, "quality");
     }
-    const n = strPy(nom);
+    const n = nom;
     modeles.push({ id: n, label: veritePy(qualite) ? `${n} (${strPy(qualite)})` : n });
   }
   let annonce: string | null = null;

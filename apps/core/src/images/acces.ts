@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/acces.ts — qui peut générer (instance, groupes autorisés, cases du compte) et préférences ramenées aux limites du moteur (shared_infra/image/access.py). */
 import { getUserGroups, getUserSettings, ligneUtilisateur } from "@elpis/auth";
-import { ErreurPython, estDict, getOu, intPy, stripPy, strPy, veritePy } from "@elpis/common";
+import { ErreurPython, estDict, getOu, intPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
@@ -78,7 +78,7 @@ export function cleanPrefs(raw: unknown, cfg?: ConfigImage | null): PrefsImage {
   const c = cfg ?? getImageConfig();
   const brut: Dict = estDict(raw) ? raw : {};
   const choix = getOu(brut, "ratio", null);
-  let ratio = stripPy(strPy(veritePy(choix) ? choix : ""));
+  let ratio = strPy(veritePy(choix) ? choix : "").trim();
   if (!(RATIOS as readonly string[]).includes(ratio)) ratio = PREFS_DEFAULTS.ratio;
   const cotes = sidesFor(c);
   const brutCote = getOu(brut, "side", null);

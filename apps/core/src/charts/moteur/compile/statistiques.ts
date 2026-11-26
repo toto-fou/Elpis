@@ -7,10 +7,7 @@ import {
   ErreurPython,
   fixePy,
   formatValeur,
-  minPy,
-  maxPy,
   strPy,
-  stripPy,
   versFlottantPy,
 } from "@elpis/common";
 
@@ -202,9 +199,9 @@ function splitDim(vals: readonly unknown[]): [string[], string[], string] | null
       const i = s.indexOf(sep);
       return [s.slice(0, i), s.slice(i + sep.length)];
     });
-    if (!parts.every((p) => p !== null && stripPy(p[0]) !== "" && stripPy(p[1]) !== "")) continue;
-    const a = parts.map((p) => stripPy(p?.[0] ?? ""));
-    const b = parts.map((p) => stripPy(p?.[1] ?? ""));
+    if (!parts.every((p) => p !== null && p[0].trim() !== "" && p[1].trim() !== "")) continue;
+    const a = parts.map((p) => (p?.[0] ?? "").trim());
+    const b = parts.map((p) => (p?.[1] ?? "").trim());
     const [na, nb] = [new Set(a).size, new Set(b).size];
     const paires = new Set(a.map((x, i) => JSON.stringify([x, b[i]])));
     if (na >= 2 && nb >= 2 && paires.size === vals.length && na * nb <= 2 * vals.length) return [a, b, sep];
@@ -293,8 +290,8 @@ export function cHeatmap(spec: Spec): [Opt, string] {
   const [lo, hi] = [minListe(vals), maxListe(vals)];
   const o = base(spec);
   const diverging = lo < 0 && 0 < hi;
-  const vmin = diverging ? -maxPy(Math.abs(lo), hi) : lo;
-  const vmax = diverging ? maxPy(Math.abs(lo), hi) : hi;
+  const vmin = diverging ? -Math.max(Math.abs(lo), hi) : lo;
+  const vmax = diverging ? Math.max(Math.abs(lo), hi) : hi;
   o["visualMap"] = {
     min: versFlottantPy(vmin),
     max: versFlottantPy(vmax),
@@ -736,10 +733,10 @@ export function cCandlestick(spec: Spec): [Opt, string] {
     }
     let lv = lv0;
     let hv2 = hv;
-    if (!(lv <= minPy(ov, cv) && hv >= maxPy(ov, cv))) {
+    if (!(lv <= Math.min(ov, cv) && hv >= Math.max(ov, cv))) {
       bad += 1;
-      lv = minPy(ov, cv, lv);
-      hv2 = maxPy(ov, cv, hv);
+      lv = Math.min(ov, cv, lv);
+      hv2 = Math.max(ov, cv, hv);
     }
     data.push([ov, cv, lv, hv2]);
   }

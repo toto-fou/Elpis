@@ -5,9 +5,9 @@ import {
   ErreurPython,
   FlottantPy,
   formatValeur,
-  rstripPy,
   strPy,
   versFlottantPy,
+  trimEndChars,
 } from "@elpis/common";
 
 import type { Column } from "../normalise";
@@ -82,7 +82,7 @@ export function fr(v: number | null, unit = "", digits = 2): string {
   else if (a >= 1e6) [s, suf] = [v / 1e6, " M"];
   else if (a >= 1e4) [s, suf] = [v / 1e3, " k"];
   let txt = digits
-    ? rstripPy(rstripPy(formatValeur(versFlottantPy(s), `,.${digits}f`), "0"), ".")
+    ? trimEndChars(trimEndChars(formatValeur(versFlottantPy(s), `,.${digits}f`), "0"), ".")
     : formatValeur(versFlottantPy(s), ",.0f");
   txt = txt.replaceAll(",", ESPACE_FINE).replaceAll(".", ",").replaceAll("-", "−");
   const sep = unit ? ESPACE_FINE : "";

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/audio.ts — en-tête WAV d'un énoncé de dictée lu sans décoder l'audio, et contexte d'encodeur de whisper. */
-import { fixePy, maxPy } from "@elpis/common";
+import { fixePy } from "@elpis/common";
 
 export const TAUX_ATTENDU = 16000;
 export const CANAUX_ATTENDUS = 1;
@@ -85,7 +85,7 @@ export function valideWavDictee(donnees: Uint8Array, maxUtteranceSec: number): E
 
 /** Contexte d'encodeur juste suffisant (marge 1,6), arrondi au multiple de 256 supérieur, borné à [256, 1500]. */
 export function audioCtxPour(dureeMs: number): number {
-  const besoin = (maxPy(dureeMs, 1.0) / 1000.0) * POSITIONS_PAR_SECONDE * AUDIO_CTX_MARGE;
+  const besoin = (Math.max(dureeMs, 1.0) / 1000.0) * POSITIONS_PAR_SECONDE * AUDIO_CTX_MARGE;
   const arrondi = Math.ceil(besoin / AUDIO_CTX_PAS) * AUDIO_CTX_PAS;
   return arrondi > AUDIO_CTX_MAX ? AUDIO_CTX_MAX : Math.max(AUDIO_CTX_MIN, arrondi);
 }

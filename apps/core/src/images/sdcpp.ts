@@ -2,7 +2,7 @@
 /** apps/core/src/images/sdcpp.ts — API native `/sdcpp/v1` de sd-server : soumission, sondage du job (file, avancée réelle), annulation. */
 import { randomInt } from "node:crypto";
 
-import { arrondiPy, FlottantPy, maxPy, minPy, rstripPy, strPy, veritePy, estDict, lire } from "@elpis/common";
+import { arrondiPy, FlottantPy, strPy, veritePy, estDict, lire, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -85,7 +85,7 @@ export function progressInfo(job: Dict): InfoJob {
   }
   if (pct === null && estNombrePy(step) && estNombrePy(steps) && valeurPy(steps) > 0)
     pct = (100.0 * valeurPy(step)) / valeurPy(steps);
-  if (pct !== null) out.pct = maxPy(0.0, minPy(100.0, pct));
+  if (pct !== null) out.pct = Math.max(0.0, Math.min(100.0, pct));
   let prev: unknown = lire(job, "preview") ?? null;
   if (prev === null && estDict(prog)) prev = lire(prog, "preview") ?? null;
   if (estDict(prev)) prev = veritePy(lire(prev, "b64_json")) ? lire(prev, "b64_json") : lire(prev, "data");
@@ -152,7 +152,7 @@ export class SdcppProvider implements ImageProvider {
   private readonly tirerGraine: () => number;
 
   constructor(url: string, options: OptionsSdcpp = {}) {
-    this.url = rstripPy(url || "", "/");
+    this.url = trimEndChars(url || "", "/");
     this.timeoutSec = Math.trunc(options.timeoutSec ?? 180);
     this.verify = options.verify ?? true;
     this.caPem = options.caPem ?? "";

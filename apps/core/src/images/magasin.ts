@@ -20,15 +20,13 @@ import {
   FlottantPy,
   getPy,
   intPy,
-  maxPy,
-  minPy,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   strPy,
   veritePy,
   bestEffort,
   isErrno,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy } from "@elpis/config";
@@ -219,7 +217,7 @@ export async function saveImages(
         chatId,
         prompt || "",
         pyJsonDumps(p, { ensureAscii: false }),
-        prefixePy(lot.model || "", MODEL_MAX),
+        safeSlice(lot.model || "", 0, MODEL_MAX),
         res.mime,
         Math.trunc(res.width),
         Math.trunc(res.height),
@@ -360,7 +358,7 @@ export type Galerie = [items: Dict[], suivant: FlottantPy | null, total: number]
 
 /** Galerie : images (plus récentes d'abord), curseur suivant (`created_at` de la dernière rendue) et total du compte. */
 export async function listImages(base: Executeur, userId: number, o: OptionsGalerie = {}): Promise<Galerie> {
-  const limite = maxPy(1, minPy(Math.trunc(o.limit ?? 50), 100));
+  const limite = Math.max(1, Math.min(Math.trunc(o.limit ?? 50), 100));
   const ou = ["user_id=?"];
   const params: (string | number)[] = [Math.trunc(userId)];
   if (o.chatId) {
@@ -463,7 +461,7 @@ export async function sweepOrphans(
       const p = absolu(strPy(r.rel_path));
       if (!(p !== null && estFichier(p))) old.push(r);
     }
-    old.push(...(await auDelaDeLaRetention(tx, maxPy(1, intPy(keep)))));
+    old.push(...(await auDelaDeLaRetention(tx, Math.max(1, intPy(keep)))));
     if (old.length > 0)
       await supprimerIds(
         tx,

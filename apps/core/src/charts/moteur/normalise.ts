@@ -9,13 +9,10 @@ import {
   estDict,
   floatPy,
   getCloseMatches,
-  lowerPy,
-  lstripPy,
   pyJsonLoads,
   sansAccentsPy,
   splitlinesPy,
   strPy,
-  stripPy,
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -27,7 +24,8 @@ import type { Ligne } from "./py";
 /** « Polar Area », « polarArea », « polar-area » → « polar_area ». */
 export function fold(s: unknown): string {
   const texte = strPy(veritePy(s) ? s : "").replace(/([a-z0-9])([A-Z])/g, "$1_$2");
-  return lowerPy(sansAccentsPy(texte))
+  return sansAccentsPy(texte)
+    .toLowerCase()
     .replace(/[^0-9a-zA-Z]+/g, "_")
     .replace(/^_+|_+$/g, "");
 }
@@ -302,26 +300,26 @@ export function toNumber(v: unknown): Num {
     return new Num(Number.isFinite(f) ? f : null, null, !Number.isFinite(f));
   }
   if (typeof v !== "string") return new Num(null);
-  let s = stripPy(v);
-  if (NULLS.has(lowerPy(s))) return new Num(null, null, true);
+  let s = v.trim();
+  if (NULLS.has(s.toLowerCase())) return new Num(null, null, true);
   let unit: string | null = null;
   s = s.replaceAll("−", "-").replaceAll(" ", " ").replaceAll(" ", " ");
   let neg = false;
   if (s.startsWith("(") && s.endsWith(")")) {
     neg = true;
-    s = stripPy(s.slice(1, -1));
+    s = s.slice(1, -1).trim();
   }
   if (s.includes("%")) {
     unit = "%";
-    s = stripPy(s.replaceAll("%", ""));
+    s = s.replaceAll("%", "").trim();
   }
-  const low = lowerPy(s);
+  const low = s.toLowerCase();
   for (const [sym, u] of CURRENCIES_TRIEES) {
     if (low.endsWith(sym) || low.startsWith(sym)) {
       unit = unit !== null && unit !== "" ? unit : u;
       const n = Array.from(sym).length;
       s = low.startsWith(sym) ? sansDebut(s, n) : sansFin(s, n);
-      s = stripPy(s);
+      s = s.trim();
       break;
     }
   }
@@ -329,10 +327,10 @@ export function toNumber(v: unknown): Num {
   const separe = separerValeurUnite(s);
   if (separe !== null) {
     const [valeur, lettres] = separe;
-    const echelle = SCALES.get(lowerPy(lettres));
+    const echelle = SCALES.get(lettres.toLowerCase());
     if (echelle !== undefined) mult = echelle;
     else unit = unit !== null && unit !== "" ? unit : lettres;
-    s = stripPy(valeur);
+    s = valeur.trim();
   }
   s = s.replaceAll(" ", "").replaceAll("'", "");
   if (s.startsWith("+")) s = s.slice(1);
@@ -436,7 +434,7 @@ function isoAccepte(m: RegExpExecArray): boolean {
 /** « AAAA-MM-JJ » (ou avec l'heure) si la valeur est une date complète. */
 export function toDate(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  const s = stripPy(v);
+  const s = v.trim();
   const iso = RE_ISO.exec(s);
   if (iso !== null) return isoAccepte(iso) ? s.replaceAll(" ", "T") : null;
   const fr = RE_JJMMAAAA.exec(s);
@@ -462,7 +460,7 @@ function dateIsoTexte(y: number, m: number, d: number): string {
 /** « 2024-03 », « mars 2024 », « Mar 2024 » → « 2024-03 » (tri chronologique). */
 export function monthKey(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  const s = stripPy(v);
+  const s = v.trim();
   if (RE_MOIS_AN.test(s)) return s.split("-").every((p) => entierOuNulPy(p) !== null) ? s : null;
   const m = RE_NOM_MOIS_AN.exec(s);
   const mo = m === null ? undefined : MONTHS.get(fold(m[1]));
@@ -594,7 +592,7 @@ function lireCsv(lignes: readonly string[], delim: string): string[][] {
 }
 
 function rowsWithHeader(rows: readonly (readonly unknown[])[]): Ligne[] {
-  const header = el(rows, 0).map((h, i) => stripPy(strPy(h)) || `col${i + 1}`);
+  const header = el(rows, 0).map((h, i) => strPy(h).trim() || `col${i + 1}`);
   const out: Ligne[] = [];
   for (const r of rows.slice(1)) {
     if (!Array.isArray(r) || !r.some((x) => x !== null && x !== "")) continue;
@@ -606,16 +604,16 @@ function rowsWithHeader(rows: readonly (readonly unknown[])[]): Ligne[] {
 }
 
 function parseTextTable(s: string, notes: Notes): Ligne[] | null {
-  const lines = splitlinesPy(stripPy(s)).filter((ln) => stripPy(ln) !== "");
+  const lines = splitlinesPy(s.trim()).filter((ln) => ln.trim() !== "");
   if (lines.length < 2) return null;
-  if (lstripPy(el(lines, 0)).startsWith("|")) {
+  if (el(lines, 0).trimStart().startsWith("|")) {
     const rows: string[][] = [];
     for (const ln of lines) {
       if (RE_LIGNE_SEPARATEUR.test(ln)) continue;
       rows.push(
-        stripCaracteres(stripPy(ln), "|")
+        stripCaracteres(ln.trim(), "|")
           .split("|")
-          .map((c) => stripPy(c)),
+          .map((c) => c.trim()),
       );
     }
     notes.fix("Markdown table read as data");
@@ -662,7 +660,7 @@ function fromChartjs(labels: unknown, datasets: readonly (Dict | Ligne)[], notes
 export function toRecords(data: unknown, notes: Notes, labels: unknown = null): Ligne[] {
   if (data === null || data === undefined) return [];
   if (typeof data === "string") {
-    const s = stripPy(data);
+    const s = data.trim();
     if (s === "" || s.startsWith("[") || s.startsWith("{")) {
       let analysee: unknown;
       let lue = true;
@@ -719,7 +717,7 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
       dicts.every((r) => Array.isArray(getCi(r, "data")))
     )
       return fromChartjs(labels, dicts, notes);
-    return dicts.map((r) => new Map(paires(r).map(([k, v]) => [stripPy(k), v] as [string, unknown])));
+    return dicts.map((r) => new Map(paires(r).map(([k, v]) => [k.trim(), v] as [string, unknown])));
   }
   if (data.every((r) => Array.isArray(r))) {
     const listes = data as unknown[][];

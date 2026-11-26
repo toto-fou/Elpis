@@ -7,15 +7,13 @@ import {
   arrondiPy,
   ErreurPython,
   floatPy,
-  stripPy,
   strPy,
   veritePy,
   estDict,
   lire,
-  longueurPy,
-  prefixePy,
   warnThrottled,
   intPy,
+  safeSlice,
 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
@@ -134,10 +132,9 @@ export async function buildRequest(
   caps: Readonly<Dict> | null = null,
   source: Uint8Array | null = null,
 ): Promise<ImageRequest> {
-  const texte = stripPy(strPy(veritePy(prompt) ? prompt : ""));
+  const texte = strPy(veritePy(prompt) ? prompt : "").trim();
   if (!texte) throw refus("Décrivez l'image à générer.");
-  if (longueurPy(texte) > PROMPT_MAX)
-    throw refus(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
+  if (texte.length > PROMPT_MAX) throw refus(`Description trop longue (${PROMPT_MAX} caractères au plus).`);
   const cote = veritePy(cfg["default_side"]) ? cfg["default_side"] : 1024;
   const wh = parseSize(veritePy(opts["size"]) ? opts["size"] : `${strPy(cote)}x${strPy(cote)}`);
   if (wh === null) throw refus("Format d'image invalide.");
@@ -190,7 +187,7 @@ export async function buildRequest(
   }
   if (traits.negative) {
     const negatif = opts["negative_prompt"];
-    req.negativePrompt = prefixePy(stripPy(strPy(veritePy(negatif) ? negatif : "")), NEGATIVE_MAX);
+    req.negativePrompt = safeSlice(strPy(veritePy(negatif) ? negatif : "").trim(), 0, NEGATIVE_MAX);
   }
   if (traits.steps) {
     const etapes = entierOu(opts["steps"] ?? null, 0);

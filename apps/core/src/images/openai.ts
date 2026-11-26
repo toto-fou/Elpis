@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/openai.ts — moteur « OpenAI-compatible » : `/v1/images/generations` et `/edits`, appel synchrone sans file visible. */
-import { comparePointsDeCode, rstripPy, strPy, veritePy, estDict, lire } from "@elpis/common";
+import { comparePointsDeCode, strPy, veritePy, estDict, lire, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { CancelledError } from "../llm/client-http";
@@ -17,7 +17,7 @@ const MAX_DOWNLOAD = 40 * 1024 * 1024;
 
 /** Base « http://h:port », « …/v1 » ou route complète. */
 export function endpoint(base: string, suffix: string): string {
-  const b = rstripPy(base || "", "/");
+  const b = trimEndChars(base || "", "/");
   if (b.endsWith(suffix)) return b;
   if (b.endsWith("/v1")) return b + suffix.slice(3);
   return b + suffix;
@@ -44,7 +44,7 @@ export class OpenAIProvider implements ImageProvider {
   private readonly horloges: Horloges;
 
   constructor(url: string, options: OptionsOpenAI = {}) {
-    this.url = rstripPy(url || "", "/");
+    this.url = trimEndChars(url || "", "/");
     this.model = options.model ?? "";
     this.timeoutSec = Math.trunc(options.timeoutSec ?? 180);
     this.verify = options.verify ?? true;

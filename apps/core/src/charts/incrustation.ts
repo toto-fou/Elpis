@@ -12,7 +12,6 @@ import {
   estAlnumPy,
   estDict,
   getOu,
-  lowerPy,
   poserCle,
   pyJsonLoads,
   strPy,
@@ -63,7 +62,7 @@ function configsIncrustees(messages: unknown): Map<string, unknown> {
     if (!estDict(charts)) continue;
     for (const cid of clesOrdonnees(charts)) {
       const cfg = charts[cid];
-      if (cfg !== null && cfg !== undefined) out.set(lowerPy(strPy(cid)), cfg);
+      if (cfg !== null && cfg !== undefined) out.set(cid.toLowerCase(), cfg);
     }
   }
   return out;

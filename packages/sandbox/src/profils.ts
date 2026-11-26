@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import {
   adresseIpOuNul,
+  canonicalJson,
   comparePointsDeCode,
   ErreurPython,
   estDict,
@@ -16,7 +17,6 @@ import {
   lowerPy,
   ouPy,
   prefixePy,
-  pyJsonDumps,
   reprPy,
   reseauPy,
   rstripPy,
@@ -353,6 +353,12 @@ export function chargerConfigBac(avertir: Avertir = signalerUneFois): ConfigBac 
   return configBacDepuis(ouPy(getPy(configView(), "executors"), {}), avertir);
 }
 
+/** Label text is ASCII by construction (domain regex, IPv4 text, ports, fixed modes); anything else would change the hash and recreate every container, so it is refused. */
+export function asciiLabelText(text: string): string {
+  if (/[^\x20-\x7e]/u.test(text)) throw new RangeError("sandbox label text holds a non-ASCII character");
+  return text;
+}
+
 /** `elpis.resolved` : adresses épinglées à la création pour chaque domaine résolu d'un profil en liste blanche (JSON compact, trié). */
 export function etiquetteDomaines(resolus: Readonly<Record<string, readonly string[]>>): string {
   const tries: Record<string, string[]> = {};
@@ -360,7 +366,7 @@ export function etiquetteDomaines(resolus: Readonly<Record<string, readonly stri
     const ips = [...(resolus[dom] ?? [])].sort(comparePointsDeCode);
     if (ips.length > 0) tries[dom] = ips;
   }
-  return pyJsonDumps(tries, { sortKeys: true, separators: [",", ":"] });
+  return asciiLabelText(canonicalJson(tries));
 }
 
 /** Adresses épinglées lues sur l'étiquette `elpis.resolved` ; absente ou illisible : `null`. */
@@ -414,16 +420,15 @@ export function protectionsDe(
 export function netcfgHash(p: ProfilReseau): string {
   const tries = (l: readonly unknown[]): string[] => l.map((x) => x as string).sort(comparePointsDeCode);
   const protections = protectionsDe(p);
-  const charge = pyJsonDumps(
-    {
+  const charge = asciiLabelText(
+    canonicalJson({
       mode: p.mode,
       ips: tries(p.ips),
       domains: tries(p.domains),
       ports: p.ports.map((x) => intPy(x)).sort((a, b) => a - b),
       dns: tries(p.dns),
       ...(protections.length > 0 ? { blocks: protections } : {}),
-    },
-    { sortKeys: true, separators: [",", ":"] },
+    }),
   );
   return createHash("sha256").update(charge, "utf8").digest("hex").slice(0, 12);
 }

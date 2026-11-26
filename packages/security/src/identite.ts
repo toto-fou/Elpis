@@ -3,17 +3,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
-import {
-  estErreurAnnulation,
-  comparePointsDeCode,
-  ErreurPython,
-  floatPy,
-  intPy,
-  pyJsonDumps,
-  reprFlottant,
-  strPy,
-  stripPy,
-} from "@elpis/common";
+import { canonicalJson, estErreurAnnulation, ErreurPython, intPy, strPy, stripPy } from "@elpis/common";
 
 import { urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
 import { compareDigest } from "./mots-de-passe";
@@ -234,22 +224,9 @@ function maintenant(): number {
   return Date.now() / 1000;
 }
 
-const COMPACT = { separators: [",", ":"], sortKeys: true } as const;
-
-/** `float` dans `json.dumps` : `repr` (`2.0`, `1e+16`, `-0.0`), et NaN/Infinity comme Python. */
-function flottantJson(x: number): string {
-  return Number.isFinite(x) ? reprFlottant(x) : pyJsonDumps(x);
-}
-
-/** `json.dumps(corps | {"ts": float(now)}, separators=(",", ":"), sort_keys=True)`, ASCII seulement. */
+/** Corps signé : JSON canonique de `corps` et de `ts`, clés triées. */
 function corpsSigne(corps: Record<string, unknown>, ts: number): string {
-  const cles = Object.keys(corps).filter((c) => c !== "ts" && corps[c] !== undefined);
-  cles.push("ts");
-  cles.sort(comparePointsDeCode);
-  const parties = cles.map(
-    (c) => `${pyJsonDumps(c)}:${c === "ts" ? flottantJson(ts) : pyJsonDumps(corps[c], COMPACT)}`,
-  );
-  return `{${parties.join(",")}}`;
+  return canonicalJson({ ...corps, ts });
 }
 
 function signer(corps: Record<string, unknown>, key: string, now: number | undefined): string {
@@ -294,14 +271,9 @@ function corpsVerifie(
     );
     return null;
   }
-  if (!estDict(corps) || (aud !== null && getPy(corps, "aud") !== aud)) return null;
-  let ts: number;
-  try {
-    ts = floatPy(getPy(corps, "ts"));
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return null;
-    throw e;
-  }
+  if (!estDict(corps) || (aud !== null && corps["aud"] !== aud)) return null;
+  const ts = corps["ts"];
+  if (typeof ts !== "number" || !Number.isFinite(ts)) return null;
   if (Math.abs((now ?? maintenant()) - ts) > maxSkewS) return null;
   return corps;
 }

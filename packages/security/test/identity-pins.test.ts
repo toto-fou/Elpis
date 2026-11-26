@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { creerIdentite, sign, signClaims, verify, verifyClaims } from "../src/identite";
 import { BODIES, envelope, KEY, NOW } from "./pin-identity-cases";
 
-const SIGNED = {
+/** Envelopes written by the previous version (ASCII-escaped JSON, `N.0` times): they still verify while versions mix. */
+const LEGACY = {
   ascii:
     "eyJjaGF0X2lkIjoiYy0xIiwiaXNfYWRtaW4iOmZhbHNlLCJuZXR3b3JrX3Byb2ZpbGVfaWQiOiJsYW4iLCJyb2xlcyI6WyJhZG1pbiIsInVzZXIiXSwidHMiOjE3NjQwMDAwMDAuNSwidHlwIjoiaWRlbnRpdGUiLCJ1c2VyX2lkIjo3LCJ1c2VybmFtZSI6Imh1Z28ifQ.ev9PPI_6Nsj1vgrm-a68_EAD5vs4mahVlkvDfhxJFeM",
   nonAscii:
@@ -23,6 +24,19 @@ const SIGNED = {
     "eyJhdWQiOiJlbHBpcy1tY3AiLCJuIjoxMTgwNTkxNjIwNzE3NDExMzAzNDI0LCJ0cyI6MTc2NDAwMDAwMC41fQ.yuD049Mxe_ftxC8n2yFQmOFfpAPzkQBrstpL24TNqVg",
 };
 
+const SIGNED = {
+  ascii:
+    "eyJjaGF0X2lkIjoiYy0xIiwiaXNfYWRtaW4iOmZhbHNlLCJuZXR3b3JrX3Byb2ZpbGVfaWQiOiJsYW4iLCJyb2xlcyI6WyJhZG1pbiIsInVzZXIiXSwidHMiOjE3NjQwMDAwMDAuNSwidHlwIjoiaWRlbnRpdGUiLCJ1c2VyX2lkIjo3LCJ1c2VybmFtZSI6Imh1Z28ifQ.ev9PPI_6Nsj1vgrm-a68_EAD5vs4mahVlkvDfhxJFeM",
+  nonAscii:
+    "eyJjaGF0X2lkIjoiIiwiaXNfYWRtaW4iOmZhbHNlLCJuZXR3b3JrX3Byb2ZpbGVfaWQiOiJpc29sYXRlZCIsInJvbGVzIjpbXSwidHMiOjE3NjQwMDAwMDAuNSwidHlwIjoiaWRlbnRpdGUiLCJ1c2VyX2lkIjo4LCJ1c2VybmFtZSI6Ilpvw6sg5pel5pysIPCfmIAifQ.gewBo_BK0W21ceBftrFv5oeF5ccACDPpludl-etuGw4",
+  integralTs:
+    "eyJjaGF0X2lkIjoiYy0xIiwiaXNfYWRtaW4iOmZhbHNlLCJuZXR3b3JrX3Byb2ZpbGVfaWQiOiJsYW4iLCJyb2xlcyI6WyJhZG1pbiIsInVzZXIiXSwidHMiOjE3NjQwMDAwMDAsInR5cCI6ImlkZW50aXRlIiwidXNlcl9pZCI6NywidXNlcm5hbWUiOiJodWdvIn0.h1dTUWNkW-Gbxeusanqf7SRZm0hqCJJWMo4XDCSJZDw",
+  claimsNonAscii:
+    "eyJhdWQiOiJlbHBpcy1tY3AiLCJuYW1lIjoiw6nwn5iAIiwidHMiOjE3NjQwMDAwMDAuNX0.W52N8h8lbUMgUL1Ua_TnLT4Y_nLKNsPw1ksbxvCXh7Q",
+  claims:
+    "eyJhdWQiOiJlbHBpcy1tY3AiLCJuIjoxLjUsInNjb3BlcyI6WyJhIiwiYiJdLCJ0cyI6MTc2NDAwMDAwMC41LCJ1c2VyX2lkIjo3LCJ1c2VybmFtZSI6Imh1Z28ifQ.3mNqhXCSQ3D9ysmlLwiG3MHtj1YLZBK5UP5KVkTdNOs",
+};
+
 const hugo = creerIdentite({
   user_id: 7,
   username: "hugo",
@@ -37,12 +51,9 @@ const VERIFIED: Record<string, string | null> = {
     '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
   "ts float":
     '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
-  "ts numeric string":
-    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
-  "ts numeric string with spaces":
-    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
-  "ts string nan":
-    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
+  "ts numeric string": null,
+  "ts numeric string with spaces": null,
+  "ts string nan": null,
   "ts string inf": null,
   "ts string hex": null,
   "ts string empty": null,
@@ -68,7 +79,7 @@ const VERIFIED: Record<string, string | null> = {
   "audience missing": null,
   "audience is a number": null,
   "audience empty asked empty": '{"ts":1764000000.5,"aud":"","x":1}',
-  "audience matches, ts string": '{"ts":"1764000000.5","aud":"elpis-mcp","x":1}',
+  "audience matches, ts string": null,
 };
 
 describe("signer output for fixed inputs", () => {
@@ -107,15 +118,22 @@ describe("verifier outcomes for signed bodies", () => {
     });
   }
 
-  it("a boolean ts is read as 1 or 0", () => {
-    expect(verify(envelope('{"ts":true,"username":"hugo","user_id":7}'), KEY, { now: 1 })?.username).toBe(
-      "hugo",
-    );
-  });
-  it("a string ts that reads as NaN passes the skew check", () => {
+  it("a boolean ts or a string ts is refused whatever the clock says", () => {
+    expect(verify(envelope('{"ts":true,"username":"hugo","user_id":7}'), KEY, { now: 1 })).toBeNull();
     expect(
-      verify(envelope('{"ts":"nan","username":"hugo","user_id":7}'), KEY, { now: 1764000000 })?.username,
-    ).toBe("hugo");
+      verify(envelope('{"ts":"nan","username":"hugo","user_id":7}'), KEY, { now: 1764000000 }),
+    ).toBeNull();
+  });
+  it("envelopes written by the previous version still verify", () => {
+    for (const e of [LEGACY.ascii, LEGACY.nonAscii, LEGACY.integralTs])
+      expect(verify(e, KEY, { now: NOW })).not.toBeNull();
+    expect(verify(LEGACY.nonAscii, KEY, { now: NOW })?.username).toBe("Zoë 日本 😀");
+    for (const e of [LEGACY.claims, LEGACY.claimsNonAscii, LEGACY.loneSurrogate, LEGACY.bigint])
+      expect(verifyClaims(e, KEY, { now: NOW, aud: "elpis-mcp" })).not.toBeNull();
+  });
+  it("a body that cannot be written as canonical JSON is not signed", () => {
+    expect(() => signClaims({ n: Number.NaN }, KEY, { aud: "elpis-mcp", now: NOW })).toThrow(RangeError);
+    expect(() => signClaims({ name: "a\ud800" }, KEY, { aud: "elpis-mcp", now: NOW })).toThrow(RangeError);
   });
   it("an envelope that is not signed with the key, or is not base64, is refused", () => {
     expect(

@@ -161,24 +161,10 @@ export function clipMarked(s: unknown, cap = 2000): string {
   return `${gardee}… [+${t.length - gardee.length} chars omitted]`;
 }
 
-function demiPaire(c: string): boolean {
-  const u = c.charCodeAt(0);
-  return c.length === 1 && u >= 0xd800 && u <= 0xdfff;
-}
-
-/** `str.encode("utf-8")` : une suite de demi-paires lève avec le message de Python (positions en points de code). */
+/** `str.encode("utf-8")` : un texte à demi-paire isolée est refusé, avec l'indice (en unités UTF-16) de la première. */
 export function encoderStdin(s: string): Buffer {
-  if (!s.isWellFormed()) {
-    const points = Array.from(s);
-    const i = points.findIndex(demiPaire);
-    let j = i + 1;
-    while (j < points.length && demiPaire(points[j] ?? "")) j++;
-    const quoi =
-      j - i === 1
-        ? `character '\\u${(points[i] ?? "").charCodeAt(0).toString(16)}' in position ${i}`
-        : `characters in position ${i}-${j - 1}`;
-    throw new Error(`'utf-8' codec can't encode ${quoi}: surrogates not allowed`);
-  }
+  if (!s.isWellFormed())
+    throw new Error(`stdin holds a lone surrogate at index ${s.search(/[\ud800-\udfff]/u)}`);
   return Buffer.from(s, "utf8");
 }
 

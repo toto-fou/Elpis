@@ -187,6 +187,8 @@ export class FluxShell {
   }
 
   ajouter(flux: "stdout" | "stderr", data: Uint8Array): void {
+    // A cut that rounded down by one unit leaves one unit of room: nothing may be glued after it.
+    if (this.tronque) return;
     if (this.envoyes >= reglagesPont.fluxPlafond) {
       this.tronque = true;
       return;

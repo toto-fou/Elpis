@@ -10,14 +10,15 @@ import type { Dispatcher } from "undici";
 import {
   chargerJsonPy,
   reprPy,
+  stripPy,
   strPy,
   texteJsonPy,
   veritePy,
   estDict,
   lire,
+  prefixePy,
   bestEffort,
   journalDe,
-  safeSlice,
 } from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
@@ -55,7 +56,7 @@ function magasinSysteme(): readonly string[] {
 /** Contexte TLS : magasin du système (PKI interne) plus la CA de la console ; `false` si la vérification est décochée. */
 export function tls(verify: boolean, caPem = ""): ContexteTls | false {
   if (!verify) return false;
-  const ca = (caPem || "").trim();
+  const ca = stripPy(caPem || "");
   const connu = contextes.get(ca);
   if (connu !== undefined) return connu;
   let autorites: readonly string[];
@@ -274,14 +275,14 @@ export function errorExcerpt(reply: Reply): string {
   }
   if (estDict(body)) {
     const err = lire(body, "error");
-    if (estDict(err) && veritePy(lire(err, "message"))) return safeSlice(strPy(lire(err, "message")), 0, 300);
-    if (typeof err === "string") return safeSlice(err, 0, 300);
+    if (estDict(err) && veritePy(lire(err, "message"))) return prefixePy(strPy(lire(err, "message")), 300);
+    if (typeof err === "string") return prefixePy(err, 300);
     for (const k of ["message", "detail"]) {
       const v = lire(body, k);
-      if (veritePy(v)) return safeSlice(strPy(v), 0, 300);
+      if (veritePy(v)) return prefixePy(strPy(v), 300);
     }
   }
-  return safeSlice(reply.text.trim(), 0, 300);
+  return prefixePy(stripPy(reply.text), 300);
 }
 
 /** Code HTTP du moteur → `ImageError` avec le geste utile ; le détail du moteur va au journal. */

@@ -8,10 +8,13 @@ import {
   HttpError,
   intPy,
   lire,
+  longueurPy,
+  lowerPy,
   ouPy,
+  prefixePy,
+  stripPy,
   strPy,
   veritePy,
-  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -39,7 +42,7 @@ export function reqStr(data: Dict, cle: string, max = 0): string {
   if (v === undefined || v === null) return "";
   if (typeof v !== "string")
     throw new HttpErrorEn(400, `${cle} doit être une chaîne`, `${cle} must be a string`);
-  if (max && v.length > max)
+  if (max && longueurPy(v) > max)
     throw new HttpErrorEn(
       400,
       `${cle} trop long (max ${max} caractères)`,
@@ -96,14 +99,14 @@ export async function validerSkills(data: Dict, uid: number): Promise<string[]> 
     );
   const out: string[] = [];
   for (const s0 of brut) {
-    if (typeof s0 !== "string" || !s0.trim())
+    if (typeof s0 !== "string" || !stripPy(s0))
       throw new HttpErrorEn(
         400,
         "skills : identifiants (strings) non vides attendus",
         "skills: non-empty string identifiers expected",
       );
-    const s = s0.trim();
-    if (s.length > 200)
+    const s = stripPy(s0);
+    if (longueurPy(s) > 200)
       throw new HttpErrorEn(400, "skills : identifiant trop long", "skills: identifier too long");
     if (!out.includes(s)) out.push(s);
   }
@@ -140,19 +143,19 @@ export function referencesMcp(mcp: unknown): Dict[] {
     }
     const entree: Dict = {};
     if (veritePy(lire(raw, "id"))) {
-      entree["id"] = safeSlice(strPy(lire(raw, "id")), 0, 120);
+      entree["id"] = prefixePy(strPy(lire(raw, "id")), 120);
       if (veritePy(lire(raw, "shared"))) entree["shared"] = true;
     } else if (veritePy(lire(raw, "manifest"))) {
-      entree["manifest"] = safeSlice(strPy(lire(raw, "manifest")), 0, 120);
+      entree["manifest"] = prefixePy(strPy(lire(raw, "manifest")), 120);
       const cats = lire(raw, "filter_categories");
       if (Array.isArray(cats))
         entree["filter_categories"] = cats.filter((c) => typeof c === "string").slice(0, 64);
     } else if (veritePy(lire(raw, "url")) || veritePy(lire(raw, "name"))) {
-      if (veritePy(lire(raw, "url"))) entree["url"] = safeSlice(strPy(lire(raw, "url")), 0, 2000);
+      if (veritePy(lire(raw, "url"))) entree["url"] = prefixePy(strPy(lire(raw, "url")), 2000);
     } else continue;
-    if (veritePy(lire(raw, "name"))) entree["name"] = safeSlice(strPy(lire(raw, "name")), 0, 120);
+    if (veritePy(lire(raw, "name"))) entree["name"] = prefixePy(strPy(lire(raw, "name")), 120);
     const type = lire(raw, "type");
-    if (typeof type === "string") entree["type"] = safeSlice(type, 0, 16);
+    if (typeof type === "string") entree["type"] = prefixePy(type, 16);
     out.push(entree);
   }
   return out;
@@ -170,7 +173,7 @@ export function validerHistorique(data: Dict): Record<string, number | string> {
     let n: number | bigint;
     if (typeof v === "string") {
       try {
-        n = intPy(v.trim());
+        n = intPy(stripPy(v));
       } catch {
         throw new HttpErrorEn(400, `${k} : entier attendu`, `${k}: integer expected`);
       }
@@ -192,7 +195,7 @@ export function validerHistorique(data: Dict): Record<string, number | string> {
         "notify_on invalide (all | error | none)",
         "notify_on invalid (all | error | none)",
       );
-    const on = v.trim().toLowerCase();
+    const on = lowerPy(stripPy(v));
     if (!NOTIFY_ON_VALUES.includes(on))
       throw new HttpErrorEn(
         400,
@@ -225,7 +228,7 @@ export async function validerAval(
       throw new HttpErrorEn(404, "Routine amont introuvable", "Upstream routine not found");
   }
   const onBrut = lire(data, "trigger_after_on");
-  const on = veritePy(onBrut) ? strPy(onBrut).trim().toLowerCase() : "ok";
+  const on = veritePy(onBrut) ? lowerPy(stripPy(strPy(onBrut))) : "ok";
   if (!["ok", "error", "always"].includes(on))
     throw new HttpErrorEn(
       400,
@@ -259,9 +262,9 @@ export function mcpDuCorps(data: Dict): unknown {
 
 /** `_routine_payload` : champs d'une création, validés dans l'ordre de Python. */
 export async function chargeRoutine(base: Base, data: Dict, uid: number): Promise<ChampsRoutine> {
-  const name = reqStr(data, "name").trim();
+  const name = stripPy(reqStr(data, "name"));
   if (!name) throw new HttpErrorEn(400, "Nom requis", "Name required");
-  const brutCron = (reqStr(data, "cron_expr") || reqStr(data, "cron")).trim();
+  const brutCron = stripPy(reqStr(data, "cron_expr") || reqStr(data, "cron"));
   const cronExpr = brutCron ? validateCron(brutCron) : "";
   const mcp = referencesMcp(mcpDuCorps(data));
   const [afterId, afterOn] = await validerAval(base, data, uid, null);
@@ -272,7 +275,7 @@ export async function chargeRoutine(base: Base, data: Dict, uid: number): Promis
   const taskPrompt = reqStr(data, "task_prompt", PROMPT_MAX);
   const skills = await validerSkills(data, uid);
   return {
-    name: safeSlice(name, 0, 200),
+    name: prefixePy(name, 200),
     cron_expr: cronExpr,
     model,
     connector_id: connectorId,

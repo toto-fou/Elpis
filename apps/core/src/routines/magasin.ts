@@ -7,13 +7,15 @@ import {
   ErreurLecturePy,
   estDict,
   intPy,
+  lowerPy,
+  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
+  stripPy,
   strPy,
   veritePy,
   versFlottantPy,
-  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { aadWebhookRoutine, castInt, hasTable } from "@elpis/db";
@@ -83,16 +85,14 @@ export function sanitizeSkills(value: unknown): string[] {
   if (!Array.isArray(value)) return out;
   for (const brut of value) {
     if (typeof brut !== "string") continue;
-    const s = brut.trim();
+    const s = stripPy(brut);
     if (s && !out.includes(s)) out.push(s);
   }
   return out;
 }
 
 export function normNotifyOn(value: unknown): string {
-  const v = strPy(veritePy(value) ? value : "all")
-    .trim()
-    .toLowerCase();
+  const v = lowerPy(stripPy(strPy(veritePy(value) ? value : "all")));
   return NOTIFY_ON_VALUES.includes(v) ? v : "all";
 }
 
@@ -109,7 +109,7 @@ export function routineNotificationTitle(
   routineId: number,
   ok: boolean,
 ): string {
-  const label = (name || "").trim() || `Routine #${intPy(routineId)}`;
+  const label = stripPy(name || "") || `Routine #${intPy(routineId)}`;
   return ok ? `Routine « ${label} » terminée` : `Routine « ${label} » en échec`;
 }
 
@@ -119,7 +119,7 @@ export function sanitizeRunFiles(value: unknown): string[] {
   if (!Array.isArray(value)) return out;
   for (const brut of value) {
     if (typeof brut !== "string") continue;
-    const p = safeSlice(brut.trim(), 0, RUN_FILE_PATH_MAX);
+    const p = prefixePy(stripPy(brut), RUN_FILE_PATH_MAX);
     if (p && !out.includes(p)) out.push(p);
     if (out.length >= RUN_FILES_MAX) break;
   }
@@ -450,7 +450,7 @@ export async function recordWebhookDelivery(
     const r = await tx.run(
       "INSERT INTO editor_webhook_deliveries(delivery_id, routine_id, received_at) VALUES(?,?,?) " +
         "ON CONFLICT(delivery_id, routine_id) DO NOTHING",
-      [safeSlice(deliveryId, 0, 128), intPy(routineId), t],
+      [prefixePy(deliveryId, 128), intPy(routineId), t],
     );
     return r.changes > 0;
   });
@@ -462,7 +462,7 @@ export async function forgetWebhookDelivery(
   deliveryId: string,
   routineId: number,
 ): Promise<boolean> {
-  const id = safeSlice(deliveryId, 0, 128);
+  const id = prefixePy(deliveryId, 128);
   try {
     const r = await base.run("DELETE FROM editor_webhook_deliveries WHERE delivery_id=? AND routine_id=?", [
       id,
@@ -616,7 +616,7 @@ export async function insertSkippedRun(
       "INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, " +
         '"trigger", started_at, ended_at, duration_ms, error) ' +
         "VALUES(?,?,'skipped',?,?,?,0,?)",
-      [intPy(routineId), intPy(ownerUserId), o.trigger, t, t, safeSlice(o.reason || "", 0, 500)],
+      [intPy(routineId), intPy(ownerUserId), o.trigger, t, t, prefixePy(o.reason || "", 500)],
     );
     await enforceRunsKeep(tx, runId);
     return runId;
@@ -676,7 +676,7 @@ export async function markRunOk(
       intPy(b.durationMs ?? 0),
       intPy(b.inputTokens ?? 0),
       intPy(b.outputTokens ?? 0),
-      safeSlice(b.summary || "", 0, 4000),
+      prefixePy(b.summary || "", 4000),
       b.toolLimitReached ? 1 : 0,
       dumps(sanitizeRunFiles(b.files ?? null)),
       intPy(runId),
@@ -699,8 +699,8 @@ export async function markRunError(
     [
       maintenant(),
       intPy(b.durationMs ?? 0),
-      safeSlice(b.error || "", 0, 1000),
-      safeSlice(b.summary || "", 0, 4000),
+      prefixePy(b.error || "", 1000),
+      prefixePy(b.summary || "", 4000),
       intPy(b.inputTokens ?? 0),
       intPy(b.outputTokens ?? 0),
       dumps(sanitizeRunFiles(b.files ?? null)),
@@ -719,7 +719,7 @@ export async function markRunSkipped(
     base,
     runId,
     "UPDATE editor_routine_runs SET status='skipped', ended_at=?, duration_ms=?, error=? WHERE id=? AND status='running'",
-    [maintenant(), intPy(o.durationMs ?? 0), safeSlice(o.reason || "", 0, 500), intPy(runId)],
+    [maintenant(), intPy(o.durationMs ?? 0), prefixePy(o.reason || "", 500), intPy(runId)],
   );
 }
 

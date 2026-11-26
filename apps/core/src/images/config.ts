@@ -11,13 +11,16 @@ import {
   port,
   pyJsonDumps,
   pyJsonLoads,
+  rstripPy,
+  stripPy,
   strPy,
   urlsplit,
   veritePy,
   estDict,
   lire,
+  longueurPy,
+  lowerPy,
   intPy,
-  trimEndChars,
 } from "@elpis/common";
 import {
   cheminCopieConfigJson,
@@ -106,13 +109,13 @@ const chaine = (x: unknown): string => strPy(veritePy(x) ? x : "");
 
 function texte(valeur: unknown, defaut: string): string {
   if (valeur === null || valeur === undefined) return defaut;
-  return strPy(valeur).trim() || defaut;
+  return stripPy(strPy(valeur)) || defaut;
 }
 
 function booleen(valeur: unknown, defaut: boolean): boolean {
   if (valeur === null || valeur === undefined) return defaut;
   if (typeof valeur === "boolean") return valeur;
-  const t = strPy(valeur).trim().toLowerCase();
+  const t = lowerPy(stripPy(strPy(valeur)));
   if (!t) return defaut;
   return !["false", "0", "non", "no", "off"].includes(t);
 }
@@ -132,7 +135,7 @@ function entier(cle: string, valeur: unknown, defaut: number): number {
 
 /** `"1024x768"` → `[1024, 768]` ; `null` si la forme est invalide. */
 export function parseSize(size: unknown): [number, number] | null {
-  const m = SIZE_RE.exec(chaine(size).trim().toLowerCase());
+  const m = SIZE_RE.exec(lowerPy(stripPy(chaine(size))));
   if (!m) return null;
   let w: number;
   let h: number;
@@ -165,8 +168,8 @@ function membresRatio(r: string): [number, number] {
 
 /** `("16:9", 1024)` → `[1024, 576]` ; ratio inconnu → carré. */
 export function sizeForRatio(ratio: unknown, longSide: number): [number, number] {
-  const brut = chaine(ratio).trim();
-  const r = Object.hasOwn(ALIAS, brut.toLowerCase()) ? (ALIAS[brut.toLowerCase()] ?? brut) : brut;
+  const brut = stripPy(chaine(ratio));
+  const r = Object.hasOwn(ALIAS, lowerPy(brut)) ? (ALIAS[lowerPy(brut)] ?? brut) : brut;
   const [a, b] = membresRatio(r);
   if (a >= b) return [roundStep(longSide), roundStep((longSide * b) / a)];
   return [roundStep((longSide * a) / b), roundStep(longSide)];
@@ -203,24 +206,24 @@ export function getImageConfig(vue: unknown = configView()): ConfigImage {
   const section = estDict(vue) ? lire(vue, "image") : undefined;
   const brut: Dict = estDict(section) ? section : {};
   const d = IMAGE_DEFAULTS;
-  let provider = texte(brut["provider"], d.provider).toLowerCase();
+  let provider = lowerPy(texte(brut["provider"], d.provider));
   if (!(PROVIDERS as readonly string[]).includes(provider)) provider = d.provider;
-  let editMode = texte(brut["edit_mode"], d.edit_mode).toLowerCase();
+  let editMode = lowerPy(texte(brut["edit_mode"], d.edit_mode));
   if (!(EDIT_MODES as readonly string[]).includes(editMode)) editMode = d.edit_mode;
-  let policy = texte(brut["size_policy"], d.size_policy).toLowerCase();
+  let policy = lowerPy(texte(brut["size_policy"], d.size_policy));
   if (!(SIZE_POLICIES as readonly string[]).includes(policy)) policy = d.size_policy;
   if (provider === "sdcpp") policy = "free";
   const maxSide = entier("max_side", brut["max_side"], d.max_side);
-  const ca = chaine(brut["ca_pem"]).trim();
+  const ca = stripPy(chaine(brut["ca_pem"]));
   const fixes = tailles(brut["sizes"]);
   return {
     enabled: brut["enabled"] === true,
     provider,
-    url: trimEndChars(texte(brut["url"], ""), "/"),
+    url: rstripPy(texte(brut["url"], ""), "/"),
     model: texte(brut["model"], ""),
-    api_key_enc: chaine(brut["api_key_enc"]).trim(),
+    api_key_enc: stripPy(chaine(brut["api_key_enc"])),
     verify: booleen(brut["verify"], d.verify),
-    ca_pem: ca.length <= CA_MAX ? ca : "",
+    ca_pem: longueurPy(ca) <= CA_MAX ? ca : "",
     timeout_sec: entier("timeout_sec", brut["timeout_sec"], d.timeout_sec),
     max_concurrent:
       provider === "openai" ? entier("max_concurrent", brut["max_concurrent"], d.max_concurrent) : 1,
@@ -243,7 +246,7 @@ export function engineOrigin(url: unknown): string {
   let host: string;
   let p: number | null;
   try {
-    const parts = urlsplit(chaine(url).trim());
+    const parts = urlsplit(stripPy(chaine(url)));
     scheme = parts.scheme.toLowerCase();
     host = (hostname(parts) ?? "").toLowerCase();
     p = port(parts) || ({ http: 80, https: 443 } as Readonly<Record<string, number>>)[scheme] || null;

@@ -15,17 +15,15 @@ import {
   groupeDonnees,
   reprPy,
   sansAccentsPy,
-  stripPy,
   strPy,
   BLANC_PY,
-  longueurPy,
-  lowerPy,
   prefixePy,
   bestEffort,
   isErrno,
   warnThrottled,
   intPy,
   poserCle,
+  safeSlice,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
 import { config, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
@@ -139,8 +137,8 @@ export function resumeSkill(s: SkillSpec): Dict {
     source: s.source,
     domain: s.domain,
     path: s.path,
-    body_preview: prefixePy(s.body, 500),
-    body_length: longueurPy(s.body),
+    body_preview: safeSlice(s.body, 0, 500),
+    body_length: s.body.length,
     is_folder: s.skillDir !== null,
     skill_dir: s.skillDir,
     files: [...s.files],
@@ -172,9 +170,11 @@ const PREFIXE_MIN = 4;
 const LONGUEUR_RADICAL_MIN = 4;
 
 export function tokenize(texte: string | null | undefined): string[] {
-  return (lowerPy(sansAccentsPy(texte || "")).match(JETON) ?? []).filter(
-    (t) => t.length >= 2 && !MOTS_VIDES.has(t),
-  );
+  return (
+    sansAccentsPy(texte || "")
+      .toLowerCase()
+      .match(JETON) ?? []
+  ).filter((t) => t.length >= 2 && !MOTS_VIDES.has(t));
 }
 
 function prefixeCommun(a: string, b: string): number {
@@ -280,7 +280,7 @@ const CROCHETS_VIRGULES = /[[\],]+/g;
 
 /** `_one_line` : valeur de frontmatter aplatie sur une ligne. */
 export function uneLigne(v: unknown): string {
-  return stripPy(strFrontmatter(ou(v, "")).replace(COUPURES, " ").replace(BLANCS_REPETES, " "));
+  return strFrontmatter(ou(v, "")).replace(COUPURES, " ").replace(BLANCS_REPETES, " ").trim();
 }
 
 /** `_sanitize_tags` : coupures, crochets et virgules neutralisés, bornés en nombre et en longueur. */
@@ -288,7 +288,7 @@ export function assainirTags(tags: unknown): string[] {
   const out: string[] = [];
   for (const t of parseTags(tags)) {
     const u = uneLigne(t.replace(CROCHETS_VIRGULES, " "));
-    if (u) out.push(prefixePy(u, MAX_TAG_LEN));
+    if (u) out.push(safeSlice(u, 0, MAX_TAG_LEN));
     if (out.length >= MAX_TAGS) break;
   }
   return out;
@@ -307,7 +307,7 @@ export function preparerChamps(
       "name invalide (vide après normalisation)",
       "invalid name (empty after normalisation)",
     );
-  const corps = stripPy(body || "");
+  const corps = (body || "").trim();
   if (!corps)
     throw new SkillSaveError(
       "body requis (la procédure ne peut pas être vide)",
@@ -315,7 +315,7 @@ export function preparerChamps(
     );
   return [
     slug,
-    prefixePy(stripPy(description || ""), MAX_DESC_LEN),
+    prefixePy((description || "").trim(), MAX_DESC_LEN),
     prefixePy(corps, MAX_BODY_LEN),
     assainirTags(tags),
   ];
@@ -337,7 +337,7 @@ export function rendreSkillMd(
   ];
   if (domaineSlug) lignes.push(`domain: ${domaineSlug}`);
   lignes.push("---");
-  return `${lignes.join("\n")}\n\n${stripPy(body)}\n`;
+  return `${lignes.join("\n")}\n\n${body.trim()}\n`;
 }
 
 /** `_atomic_write` : temporaire `<nom>.md.tmp` puis remplacement, jamais de temporaire orphelin. */
@@ -429,7 +429,7 @@ async function majSkillMd(
     if (domain) fm.set("domain", domain);
     else fm.delete("domain");
   }
-  await ecrireAtomique(skillmd, `${rendreFrontmatter(fm)}\n${stripPy(body)}\n`);
+  await ecrireAtomique(skillmd, `${rendreFrontmatter(fm)}\n${body.trim()}\n`);
 }
 
 /** `_find_entry` : id qualifié, nom exact, puis slug du dernier segment (dossier avant legacy, moins profond, id). */
@@ -439,7 +439,7 @@ async function trouverEntree(
   ident: string | null | undefined,
   exclusions: readonly string[] = [],
 ): Promise<SkillSpec | null> {
-  const id = stripJeu(stripPy(ident || ""), "/");
+  const id = stripJeu((ident || "").trim(), "/");
   if (!id || !racine || !(await estDossier(racine))) return null;
   const specs = await scanTree(racine, source, exclusions);
   const exact = specs.find((sp) => sp.id === id);
@@ -538,7 +538,7 @@ async function supprimerEntreesSlug(
   exclureApprises = false,
 ): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
-  const id = stripJeu(stripPy(ident || ""), "/");
+  const id = stripJeu((ident || "").trim(), "/");
   if (!id) return false;
   if (id.includes("/")) {
     const spec = await trouverEntree(racine, source, id, exclureApprises ? ["learned"] : []);
@@ -669,7 +669,7 @@ async function enregistrerEntree(
     ["description", desc],
     ["tags", etiquettes],
   ]);
-  await ecrireAtomique(dest, `${rendreFrontmatter(fm)}\n${stripPy(corps)}\n`);
+  await ecrireAtomique(dest, `${rendreFrontmatter(fm)}\n${corps.trim()}\n`);
   return finir(dest);
 }
 
@@ -901,7 +901,7 @@ export async function findUserSkillDir(userSkillsDir: string, ident: unknown): P
   const store = pyPath(userSkillsDir);
   const parts = strPy(veriteFrontmatter(ident) ? ident : "")
     .split("/")
-    .filter((p) => stripPy(p))
+    .filter((p) => p.trim())
     .map((p) => slugifyName(p));
   const feuille = parts.at(-1);
   if (feuille === undefined || !(await estDossier(store))) return null;
@@ -935,9 +935,9 @@ export async function addUserSkillFile(
   relpath: string,
   content: string,
 ): Promise<string> {
-  const rel = stripJeu(stripPy((relpath || "").replaceAll("\\", "/")), "/", true);
+  const rel = stripJeu((relpath || "").replaceAll("\\", "/").trim(), "/", true);
   const parts = rel.split("/").filter((p) => p);
-  if (parts.length === 0 || longueurPy(rel) > 300 || parts.some((p) => p.startsWith(".")))
+  if (parts.length === 0 || rel.length > 300 || parts.some((p) => p.startsWith(".")))
     throw new SkillSaveError(
       "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cachés",
       "invalid path: relative to the skill folder (e.g. scripts/run.sh), without '..' or hidden segments",
@@ -1085,7 +1085,7 @@ export async function installSkillZip(
   if (!membres.some(([arc]) => arc === "SKILL.md" || arc.endsWith("/SKILL.md"))) {
     const remappes = membres.map(([arc, info]): [string, MembreZip] => {
       const parts = arc.split("/");
-      if (lowerPy(parts.at(-1) ?? "") === "skill.md") parts[parts.length - 1] = "SKILL.md";
+      if ((parts.at(-1) ?? "").toLowerCase() === "skill.md") parts[parts.length - 1] = "SKILL.md";
       return [parts.join("/"), info];
     });
     if (new Set(remappes.map(([a]) => a)).size !== remappes.length)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/pr.ts — ouverture d'une PR pour l'hôte d'outils (bloc PR de `git_submit`, git_tools.py) : identifiant du compte résolu par hôte, dépôt et branches vérifiés avant l'API, api_base gardée en `critical_only`, appel par le client durci sous échéance, URL de repli ; le jeton de l'API ne quitte jamais main. */
-import { ErreurPython, getPy, prefixePy, strPy, veritePy } from "@elpis/common";
+import { ErreurPython, getPy, strPy, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { GIT_REMOTE_SCHEMES } from "@elpis/security";
@@ -58,7 +58,7 @@ function sansIdentifiants(url: string): string {
 /** `api_response` : corps texte tronqué à 400, sinon son `str()` tronqué. */
 function reponseApi(r: Dict): string {
   const b = getPy(r, "body");
-  return prefixePy(typeof b === "string" ? b : strPy(b), 400);
+  return safeSlice(typeof b === "string" ? b : strPy(b), 0, 400);
 }
 
 /** Issue de la PR (`outcome` : fallback, blocked_api_base, no_api, failed, opened, error), messages composés par l'hôte ; écart : connecteur générique → `no_api` direct (le Python butait sur `empty_url`). */
@@ -97,7 +97,7 @@ export async function ouvrirPrPourHote(
         message: "unsafe_pr_target",
         hint: `Pushed, but origin (${cmp.owner}/${cmp.repo}) or the branches (${d.head} → ${d.base}) contain characters refused by the PR API: open the PR manually.`,
       };
-    const apiBase = strPy(cred.api_base || "");
+    const apiBase = cred.api_base || "";
     const permis = host ? [host] : [];
     const resolution = o.resoudre ? { resoudre: o.resoudre } : {};
     const verdict = await gardeGit(apiBase, {

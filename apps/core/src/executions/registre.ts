@@ -10,15 +10,14 @@ import {
   estErreurAnnulation,
   floatPy,
   intPy,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
-  stripPy,
   strPy,
   texteOu,
   veritePy,
   versFlottantPy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TABLES } from "@elpis/db";
@@ -159,8 +158,8 @@ export class Execution {
     this.thinking_tokens += entier(o.thinking_tokens);
     this.tool_tokens += entier(o.tool_tokens);
     if ((SOURCES[this.kind] ?? []).includes(o.source)) {
-      this.statutLlm = stripPy(o.status || "ok") || "ok";
-      if (o.error_kind) this.error_kind = prefixePy(strPy(o.error_kind), 120);
+      this.statutLlm = (o.status || "ok").trim() || "ok";
+      if (o.error_kind) this.error_kind = safeSlice(o.error_kind, 0, 120);
     }
   }
 
@@ -188,7 +187,7 @@ export class Execution {
 
   addToolCall(category: string, status: string): void {
     this.tool_calls += 1;
-    const cat = prefixePy(category || "other", 64);
+    const cat = safeSlice(category || "other", 0, 64);
     this.tool_families.set(cat, (this.tool_families.get(cat) ?? 0) + 1);
     if (status !== "success") this.tool_errors += 1;
   }
@@ -212,7 +211,7 @@ export class Execution {
   finish(status?: string | null, errorKind = ""): void {
     if (this.status !== "running") return;
     this.status = status || this.statutLlm || "ok";
-    if (errorKind) this.error_kind = prefixePy(strPy(errorKind), 120);
+    if (errorKind) this.error_kind = safeSlice(errorKind, 0, 120);
     this.ended_at = horloge();
   }
 
@@ -226,14 +225,14 @@ export class Execution {
       id: this.id,
       kind: this.kind,
       user_id: this.user_id,
-      chat_id: prefixePy(this.chat_id, TEXTE_MAX),
+      chat_id: safeSlice(this.chat_id, 0, TEXTE_MAX),
       routine_id: this.routine_id,
-      parent_id: prefixePy(this.parent_id, TEXTE_MAX),
+      parent_id: safeSlice(this.parent_id, 0, TEXTE_MAX),
       model: this.model,
       engine: this.engine,
       started_at: this.started_at,
       ended_at: this.ended_at,
-      status: prefixePy(this.status, TEXTE_MAX),
+      status: safeSlice(this.status, 0, TEXTE_MAX),
       error_kind: this.error_kind,
       input_tokens: this.input_tokens,
       output_tokens: this.output_tokens,

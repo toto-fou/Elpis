@@ -14,8 +14,6 @@ import {
   HttpError,
   iterPy,
   lire,
-  longueurPy,
-  lowerPy,
   messageErreurPy,
   messageRmtree,
   nomTypePy,
@@ -139,7 +137,7 @@ async function etatFichier(p: string): Promise<Dict> {
       (e) => isErrno(e, "ENOENT"),
     )) ?? "";
   const entries = parseEntries(brut);
-  const chars = longueurPy(brut);
+  const chars = brut.length;
   return {
     exists: true,
     path: p,
@@ -293,7 +291,7 @@ function listePy(x: unknown): unknown[] {
 
 /** `len(x)` de Python sur une valeur JSON. */
 function longueurValeurPy(x: unknown): number {
-  if (typeof x === "string") return longueurPy(x);
+  if (typeof x === "string") return x.length;
   if (Array.isArray(x)) return x.length;
   if (estDict(x)) return Object.keys(x).length;
   throw new ErreurPython("TypeError", `object of type '${nomTypePy(x)}' has no len()`);
@@ -334,7 +332,7 @@ async function vueOp(dossier: string, username: string, rec: Dict): Promise<Dict
 
 /** `_valid_op` : 4 à 16 chiffres hexadécimaux, sinon 404. */
 function opValide(brut: string): string {
-  const op = lowerPy(stripPy(brut));
+  const op = stripPy(brut).toLowerCase();
   if (!/^[0-9a-f]{4,16}$/u.test(op)) throw new HttpError(404, "écriture inconnue");
   return op;
 }
@@ -372,7 +370,7 @@ function resumeAudit(entries: readonly unknown[]): Dict {
       const brut = ouPy(lire(e, "error") ?? null, "");
       if (typeof brut !== "string")
         throw new ErreurPython("AttributeError", `'${nomTypePy(brut)}' object has no attribute 'lower'`);
-      const err = lowerPy(brut);
+      const err = brut.toLowerCase();
       if (err.includes("over char limit")) c = "over_limit";
       else if (err.includes("ambiguous")) c = "ambiguous";
       else if (err.includes("no entry")) c = "no_match";
@@ -444,7 +442,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           if (!Array.isArray(brut)) throw new HttpError(400, "champ « entries » manquant (liste attendue)");
           if (brut.length > MAX_ENTREES) throw new HttpError(400, `trop d'entrées (max ${MAX_ENTREES})`);
           const entries = brut.map((e) => stripPy(strPy(ouPy(e, "")))).filter((e) => e !== "");
-          if (entries.reduce((n, e) => n + longueurPy(e), 0) > MAX_CARACTERES)
+          if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
             throw new HttpError(400, "contenu démesuré");
           const dossier = await dossierMemoire(username);
           const chemin = join(dossier, kind === "user" ? "USER.md" : "MEMORY.md");

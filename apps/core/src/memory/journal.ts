@@ -14,7 +14,6 @@ import {
   estDict,
   iterPy,
   lire,
-  lowerPy,
   splitlinesPy,
   isErrno,
   bestEffort,
@@ -75,7 +74,7 @@ export async function records(memDir: string): Promise<Dict[]> {
 }
 
 export async function get(memDir: string, op: unknown): Promise<Dict | null> {
-  const cle = lowerPy(stripPy(veritePy(op) ? strPy(op) : ""));
+  const cle = stripPy(veritePy(op) ? strPy(op) : "").toLowerCase();
   if (!cle) return null;
   return (await records(memDir)).findLast((r) => lire(r, "op") === cle) ?? null;
 }

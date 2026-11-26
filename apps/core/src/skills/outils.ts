@@ -2,7 +2,7 @@
 /** apps/core/src/skills/outils.ts — corps des outils skill_save, skill_add_file, skill_get et skill_read_file (llm_core/tools/skill_tools.py, register_library) sur la bibliothèque de skills. */
 import { open, stat } from "node:fs/promises";
 
-import { getCloseMatches, longueurPy, messageErreurOs, prefixePy, stripPy } from "@elpis/common";
+import { getCloseMatches, messageErreurOs, prefixePy } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy, safeSandboxName } from "@elpis/config";
 import { asList, asStr } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
@@ -136,7 +136,7 @@ export async function skillAddFile(
   }
   await syncUserSkillsMirror(magasin, racineSandboxDuCompte(a.username));
   pousserMiroirDuCompte(a.username, magasin, a.login ?? null);
-  const relatif = stripPy(asStr(args.path).replaceAll("\\", "/")).replace(/^\/+/u, "");
+  const relatif = asStr(args.path).replaceAll("\\", "/").trim().replace(/^\/+/u, "");
   await a.info(`skill_add_file: ${relatif} written to user store`);
   const nom = asStr(args.name);
   return {
@@ -195,7 +195,7 @@ export async function skillGet(args: { name: string }, a: AppelSkill): Promise<D
     note = note !== null ? `${note}\n${sous}` : sous;
   }
   await a.info(
-    `skill_get: loaded '${spec.name}' (${longueurPy(spec.body)} chars, ${spec.isFolder ? "folder" : "file"})`,
+    `skill_get: loaded '${spec.name}' (${spec.body.length} chars, ${spec.isFolder ? "folder" : "file"})`,
   );
   return {
     ok: true,

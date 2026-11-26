@@ -1026,7 +1026,7 @@ describe("rapport du sous-agent rendu au parent", () => {
     );
     await appeler({ subagent_type: "web", prompt: "x" });
     expect(recus[3]!.subagent?.browser_session).toBe("isolated");
-    expect(T.validateCustomAgents([{ name: "web", user_browser_session: true }])).toEqual([
+    expect(T.validateCustomAgents([{ name: "web", user_browser_session: true }], [])).toEqual([
       {
         name: "web",
         description: "",
@@ -1036,7 +1036,7 @@ describe("rapport du sous-agent rendu au parent", () => {
         user_browser_session: true,
       },
     ]);
-    expect(() => T.validateCustomAgents([{ name: "web", user_browser_session: "oui" }])).toThrow(
+    expect(() => T.validateCustomAgents([{ name: "web", user_browser_session: "oui" }], [])).toThrow(
       /user_browser_session doit être un booléen/u,
     );
   });

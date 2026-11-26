@@ -9,6 +9,7 @@ import { ratio } from "@elpis/common";
 import {
   buildResult,
   coerce,
+  MAX_CONTENT_CHARS,
   normalize,
   normStatus,
   normText,
@@ -19,7 +20,7 @@ import {
   todowrite,
 } from "../../../src/tools/todo";
 import type { DependancesTodo } from "../../../src/tools/todo";
-import { lireVecteurs } from "../../vecteurs-moteur";
+import { astral, lireVecteurs } from "../../vecteurs-moteur";
 
 type Cas = { items: unknown[] | null; prev: unknown[] | null };
 
@@ -51,15 +52,20 @@ const V = lireVecteurs<{
   };
 }>("outils-todo");
 
-/** Retired vector cases: they pin Python code-point counts; the caps now count UTF-16 units, so a case with an astral character is not comparable. */
-const ASTRAL = /[\u{10000}-\u{10FFFF}]/u;
-const astral = (x: unknown): boolean => ASTRAL.test(JSON.stringify(x));
+/** Retired vector cases: an item content with an astral character that is cut at 300 code points in the vector but at 300 UTF-16 units now. */
+function contentCutDiffers(items: unknown): boolean {
+  if (!Array.isArray(items)) return false;
+  return items.some((it: unknown) => {
+    const content = typeof it === "string" ? it : (it as { content?: unknown } | null)?.content;
+    return typeof content === "string" && content.trim().length > MAX_CONTENT_CHARS && astral(content);
+  });
+}
 
 describe("normalisation de la liste de tâches", () => {
   it("normalize et coerce identiques au Python sur chaque cas", () => {
     expect(V.normalisation.length).toBeGreaterThan(250);
     V.normalisation.forEach((c, i) => {
-      if (astral(c.items)) return;
+      if (contentCutDiffers(c.items)) return;
       expect(normalize(c.items, c.prev), `cas ${i}`).toEqual([c.todos, c.notes]);
       expect(coerce(c.items), `cas ${i}`).toEqual(c.coerce);
     });
@@ -120,7 +126,7 @@ describe("résultat de todowrite", () => {
     expect(V.resultats.length).toBeGreaterThan(300);
     for (const r of V.resultats) {
       const c = V.normalisation[r.cas] as Cas;
-      if (astral(c.items)) continue;
+      if (contentCutDiffers(c.items)) continue;
       const appels: unknown[] = [];
       const persistance =
         r.mode === "aucune" ? null : (lst: unknown[]): boolean => (appels.push(lst), r.mode === "vrai");

@@ -14,7 +14,7 @@ import type { Dict } from "@elpis/common";
 import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
 import * as T from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
-import { lireVecteurs } from "../../../vecteurs-moteur";
+import { astral, lireVecteurs } from "../../../vecteurs-moteur";
 import { deplier } from "../../../loop/aides";
 import { ecartDefinitionTache } from "./ecart-tache";
 
@@ -71,24 +71,31 @@ afterEach(() => {
   delete process.env["ELPIS_TASK_RESUME_DIR"];
 });
 
-/** Retired vector cases: they pin Python code-point counts; the caps now count UTF-16 units, so a case with an astral character is not comparable. */
-const ASTRAL = /[\u{10000}-\u{10FFFF}]/u;
-const astral = (x: unknown): boolean => ASTRAL.test(JSON.stringify(x));
+/** Retired vector cases: an astral prompt over 16000 UTF-16 units is refused or cut now, while the vector counted 16000 code points. */
+function promptOverCap(entree: unknown): boolean {
+  return (
+    Array.isArray(entree) &&
+    entree.some((e: unknown) => {
+      const prompt = (e as { prompt?: unknown } | null)?.prompt;
+      return typeof prompt === "string" && prompt.trim().length > 16000 && astral(prompt);
+    })
+  );
+}
 
 describe("agents du compte et définition (vecteurs Python)", () => {
   it("validation des custom_agents : liste canonique ou ValueError au message exact", () => {
     expect(T.customDefaultCategories()).toEqual(V.defaut);
     for (const v of V.validations) {
-      if (astral(v.entree)) continue;
+      if (promptOverCap(v.entree)) continue;
       installerTokenHex(compteurHex());
       if (v.erreur === null)
-        expect(T.validateCustomAgents(structuredClone(v.entree)), JSON.stringify(v.entree)).toStrictEqual(
+        expect(T.validateCustomAgents(structuredClone(v.entree), []), JSON.stringify(v.entree)).toStrictEqual(
           v.sortie,
         );
       else {
         let leve: unknown = null;
         try {
-          T.validateCustomAgents(structuredClone(v.entree));
+          T.validateCustomAgents(structuredClone(v.entree), []);
         } catch (e) {
           leve = e;
         }
@@ -100,7 +107,7 @@ describe("agents du compte et définition (vecteurs Python)", () => {
 
   it("roster effectif, définition de l'outil et présence d'agents", () => {
     for (const r of V.rosters) {
-      if (astral(r.entree)) continue;
+      if (promptOverCap(r.entree)) continue;
       installerTokenHex(compteurHex());
       const roster = T.agentsRoster(structuredClone(r.entree));
       expect([...roster].map(([n, s]) => [n, versPython(s)])).toStrictEqual(
@@ -116,7 +123,20 @@ describe("agents du compte et définition (vecteurs Python)", () => {
     ).toBe(false);
   });
 
+  it("the prompt cap counts UTF-16 units on a new or edited prompt, never on a stored one", () => {
+    const long = "😀".repeat(9000);
+    expect(() => T.validateCustomAgents([{ name: "mon-agent", prompt: long }], [])).toThrow(
+      /prompt too long|prompt trop long/u,
+    );
+    const stored = [{ name: "mon-agent", prompt: long }];
+    expect(T.validateCustomAgents(stored, stored)[0]?.["prompt"]).toBe(long);
+    expect(() => T.validateCustomAgents([{ name: "mon-agent", prompt: `${long}!` }], stored)).toThrow(
+      /prompt too long|prompt trop long/u,
+    );
+  });
+
   it("aperçus, noms libres, budgets", () => {
+    // Retired: the four astral previews cut a 150-emoji text at a code-point count that is now a UTF-16 count.
     for (const [v, m, attendu] of V.apercus) if (!astral(v)) expect(T.preview(v, m)).toBe(attendu);
     for (const [b, t, attendu] of V.noms_libres) {
       installerTokenHex(compteurHex());
@@ -129,7 +149,7 @@ describe("agents du compte et définition (vecteurs Python)", () => {
     for (const v of ["abc", Number.NaN, [], {}, "1e3"]) expect(T.normMaxIters(v), String(v)).toBeNull();
     for (const v of [Infinity, -Infinity])
       expect(() => T.normMaxIters(v), String(v)).toThrow(expect.objectContaining({ type: "OverflowError" }));
-    expect(() => T.validateCustomAgents([{ name: "explore", max_iters: Infinity }])).toThrow(
+    expect(() => T.validateCustomAgents([{ name: "explore", max_iters: Infinity }], [])).toThrow(
       expect.objectContaining({ type: "OverflowError" }),
     );
   });

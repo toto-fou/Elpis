@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/voix/lecture.ts — lecture des réponses en file : synthèses demandées au plus deux à la fois, jouées sans trou ni chevauchement, arrêt en fondu. */
+/** frontend/src/features/voice/lecture.ts — lecture des réponses en file : synthèses demandées au plus deux à la fois, jouées sans trou ni chevauchement, arrêt en fondu. */
 
 export interface ReponseVocale {
   ok: boolean;

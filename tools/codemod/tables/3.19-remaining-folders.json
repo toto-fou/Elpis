@@ -1,0 +1,14 @@
+[
+  {
+    "from": "frontend/src/components/voix",
+    "to": "frontend/src/components/voice"
+  },
+  {
+    "from": "frontend/src/features/voix",
+    "to": "frontend/src/features/voice"
+  },
+  {
+    "from": "apps/core/src/observability/fournisseurs",
+    "to": "apps/core/src/observability/providers"
+  }
+]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/voix/micro.ts — micro, détection de parole et WAV : découpe ce qui est dit en énoncés (entre deux silences) rendus en WAV 16 kHz mono, le format attendu par whisper. */
+/** frontend/src/features/voice/micro.ts — micro, détection de parole et WAV : découpe ce qui est dit en énoncés (entre deux silences) rendus en WAV 16 kHz mono, le format attendu par whisper. */
 import { voiceCompat } from "./compat.ts";
 
 export type EtatMicro = "arrete" | "demarrage" | "calibrage" | "ecoute" | "parole" | "suspendu";

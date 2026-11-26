@@ -34,7 +34,7 @@ import { exigerLectureConsole } from "../admin/garde-console";
 import { clauseTri, conditionRecherche, decalage } from "../admin/liste-paginee";
 import { echantillonsDuProcess } from "./echantillonneur";
 import type { Echantillons } from "./echantillonneur";
-import type { ContexteMetriques } from "./fournisseurs/base";
+import type { ContexteMetriques } from "./providers/base";
 import { scrapeAutorise, textePrometheus } from "./prometheus";
 import {
   aujourdhui,

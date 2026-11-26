@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/fournisseurs/moteur.ts — widgets historiques du tableau de bord : activité, volume, performance, système et graphiques (shared_infra/observability/metrics/engine.py). */
+/** apps/core/src/observability/providers/moteur.ts — widgets historiques du tableau de bord : activité, volume, performance, système et graphiques (shared_infra/observability/metrics/engine.py). */
 import {
   arrondiEntierPy,
   arrondiPy,

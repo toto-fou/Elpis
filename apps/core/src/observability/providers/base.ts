@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/fournisseurs/base.ts — contrat d'un widget du tableau de bord et requêtes communes : fenêtre, compteurs, moyennes, percentiles, tailles (shared_infra/observability/metrics/engine.py). */
+/** apps/core/src/observability/providers/base.ts — contrat d'un widget du tableau de bord et requêtes communes : fenêtre, compteurs, moyennes, percentiles, tailles (shared_infra/observability/metrics/engine.py). */
 import { statSync } from "node:fs";
 import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";

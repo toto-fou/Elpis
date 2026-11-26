@@ -9,7 +9,7 @@ import type { ModeApp } from "../mode";
 import { planificateurDuProcess } from "../routines/planificateur";
 import { nombreTachesChat } from "../turn/etat";
 import { Echantillonneur, installerCompteurProcessus } from "./echantillonneur";
-import type { ContexteMetriques } from "./fournisseurs/base";
+import type { ContexteMetriques } from "./providers/base";
 import { MoniteurFond } from "./moniteur";
 import { contexteMetriques } from "./registre";
 

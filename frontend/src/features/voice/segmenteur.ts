@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/voix/segmenteur.ts — découpage en phrases prononçables d'un flux de texte en cours de génération, code retiré, abréviations et listes numérotées respectées. */
+/** frontend/src/features/voice/segmenteur.ts — découpage en phrases prononçables d'un flux de texte en cours de génération, code retiré, abréviations et listes numérotées respectées. */
 
 export interface ReglagesSegmenteur {
   premier?: number;

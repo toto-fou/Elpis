@@ -4,11 +4,11 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { getLlmHealthSync } from "../llm/sante";
-import { dbSizeBytes, dirSizeBytes } from "./fournisseurs/base";
-import type { ContexteMetriques, Fournisseur, SystemeMetriques } from "./fournisseurs/base";
-import { fournisseursMoteur } from "./fournisseurs/moteur";
-import { fournisseursOutils } from "./fournisseurs/outils";
-import { fournisseursUsage } from "./fournisseurs/usage";
+import { dbSizeBytes, dirSizeBytes } from "./providers/base";
+import type { ContexteMetriques, Fournisseur, SystemeMetriques } from "./providers/base";
+import { fournisseursMoteur } from "./providers/moteur";
+import { fournisseursOutils } from "./providers/outils";
+import { fournisseursUsage } from "./providers/usage";
 import type { MoniteurFond } from "./moniteur";
 import { cpuCountCores, cpuCountLogical, cpuFreq, diskUsage, SondeProcessus, virtualMemory } from "./sondes";
 import type { Executeur } from "@elpis/db";

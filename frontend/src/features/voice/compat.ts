@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/voix/compat.ts — compatibilité navigateur de la voix : identification, détection des capacités, contournements connus. */
+/** frontend/src/features/voice/compat.ts — compatibilité navigateur de la voix : identification, détection des capacités, contournements connus. */
 
 export interface Navigateur {
   nom: string;

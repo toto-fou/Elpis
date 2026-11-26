@@ -8,7 +8,7 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { maintenant, percentileMetric, percentilesMetric } from "../../src/observability/fournisseurs/base";
+import { maintenant, percentileMetric, percentilesMetric } from "../../src/observability/providers/base";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const PS = [0, 1, 50, 75, 95, 99, 100];

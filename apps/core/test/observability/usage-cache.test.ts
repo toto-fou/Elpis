@@ -6,9 +6,9 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { ContexteMetriques, Fournisseur } from "../../src/observability/fournisseurs/base";
-import { fournisseursMoteur } from "../../src/observability/fournisseurs/moteur";
-import { fournisseursUsage } from "../../src/observability/fournisseurs/usage";
+import type { ContexteMetriques, Fournisseur } from "../../src/observability/providers/base";
+import { fournisseursMoteur } from "../../src/observability/providers/moteur";
+import { fournisseursUsage } from "../../src/observability/providers/usage";
 import { recordUsage } from "../../src/observability/usage-registre";
 
 const MAINTENANT = 1_800_000_000;

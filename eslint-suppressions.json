@@ -617,17 +617,17 @@
       "count": 4
     }
   },
-  "apps/core/src/observability/fournisseurs/base.ts": {
+  "apps/core/src/observability/providers/base.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/observability/fournisseurs/moteur.ts": {
+  "apps/core/src/observability/providers/moteur.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/observability/fournisseurs/usage.ts": {
+  "apps/core/src/observability/providers/usage.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -2254,17 +2254,17 @@
       "count": 21
     }
   },
-  "frontend/src/features/voix/lecture.ts": {
+  "frontend/src/features/voice/lecture.ts": {
     "elpis/no-silent-failure": {
       "count": 7
     }
   },
-  "frontend/src/features/voix/micro.ts": {
+  "frontend/src/features/voice/micro.ts": {
     "elpis/no-silent-failure": {
       "count": 11
     }
   },
-  "frontend/src/features/voix/voix.ts": {
+  "frontend/src/features/voice/voix.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }

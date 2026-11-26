@@ -29,7 +29,7 @@ import type {
   RefsEchantillonnage,
   SurfaceEchantillonnage,
 } from "../../settings/echantillonnage";
-import type { CtxVoix, RefsVoix, SurfaceVoix } from "../../voix/voix";
+import type { CtxVoix, RefsVoix, SurfaceVoix } from "../../voice/voix";
 import type { DepsHistorique, RefsHistorique } from "../history/historique";
 import { creerRechercheChat } from "../history/recherche";
 import { creerDefilementVirtuel } from "../list/defilement-virtuel";

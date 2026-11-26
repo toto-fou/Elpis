@@ -17,7 +17,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleMetriques, ligneCsvPy } from "../../src/observability/routes";
-import type { ContexteMetriques } from "../../src/observability/fournisseurs/base";
+import type { ContexteMetriques } from "../../src/observability/providers/base";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 import { ACTIONS_PROPRES_AU_TS, appTest } from "../aides";
 import { layoutTroisParts, masquerWidgets, verifierCorps } from "../ecart-cache-trois-parts";

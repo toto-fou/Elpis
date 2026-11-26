@@ -19,7 +19,7 @@ import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-c
 import { prefsDeroule } from "../preferences";
 import { appelsDe, demonter, etat, monter, noms } from "./montage";
 
-vi.mock("../../../src/components/voix/BoutonMicro.vue", async () => {
+vi.mock("../../../src/components/voice/BoutonMicro.vue", async () => {
   const { defineComponent, h } = await import("vue");
   return { default: defineComponent({ render: () => h("button", { "data-stub": "micro" }) }) };
 });

@@ -14,7 +14,7 @@ const { bouchon } = vi.hoisted(() => ({
   },
 }));
 vi.mock("../../../src/components/mascot/MascottePerchee.vue", () => bouchon("MascottePerchee"));
-vi.mock("../../../src/components/voix/BoutonMicro.vue", () => bouchon("BoutonMicro"));
+vi.mock("../../../src/components/voice/BoutonMicro.vue", () => bouchon("BoutonMicro"));
 vi.mock("../../../src/components/chat/composer/MenuMention.vue", () => bouchon("MenuMention"));
 vi.mock("../../../src/components/chat/composer/PiecesJointes.vue", () => bouchon("PiecesJointes"));
 vi.mock("../../../src/components/chat/composer/ZoneSaisie.vue", () => bouchon("ZoneSaisie"));

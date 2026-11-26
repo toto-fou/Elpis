@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/enregistrement.ts — enregistrement des onglets (retard automatique, précondition disque, refus 409/412/503 et fenêtre de conflit), « Tout enregistrer », formatage et lint Python (ruff), historique de la session (comparer, restaurer). */
+import { sessionVivante } from "./session-garde";
 import { journal } from "../../platform/journal";
 import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
@@ -436,8 +437,13 @@ export function setupEditorSave(
   const historyLoading = ref(false);
   const textesHistorique = new Map<string, string>();
 
-  function signalerHistoriqueEnEchec(cause: unknown): void {
-    journal.warnThrottled("editor:history load failed", "[editor] session history load failed:", cause);
+  function signalerHistoriqueEnEchec(cause: unknown, gen: number | undefined): void {
+    journal.warnThrottled(
+      "editor:history load failed",
+      "[editor] session history load failed:",
+      cause instanceof Error ? cause.name : cause,
+    );
+    if (!sessionVivante(ctx.session, gen)) return;
     showToast(
       "Historique indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       "error",
@@ -446,13 +452,15 @@ export function setupEditorSave(
 
   async function loadHistorySession(): Promise<void> {
     historyLoading.value = true;
+    const gen = ctx.session?.generation();
     try {
       const res = await fetchAuth("/api/sandbox/history", {}, true);
-      if (res && res.ok) historySession.value = await lireJson(res, schemaSessionHistorique);
-      else signalerHistoriqueEnEchec(res ? `HTTP ${res.status}` : "no response");
+      const d = res && res.ok ? await lireJson(res, schemaSessionHistorique) : null;
+      if (d) historySession.value = d;
+      else signalerHistoriqueEnEchec(res ? `HTTP ${res.status}` : "no response", gen);
       for (const p of Object.keys(historyEntries.value)) void lireEntree(p);
     } catch (err) {
-      signalerHistoriqueEnEchec(err);
+      signalerHistoriqueEnEchec(err, gen);
     } finally {
       historyLoading.value = false;
     }

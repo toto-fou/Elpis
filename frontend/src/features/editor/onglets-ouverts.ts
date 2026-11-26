@@ -5,7 +5,7 @@ import { computed, nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
 import { isViewerMode } from "../../utils/office-model";
-import { editionMinimale, remplacerContenu } from "./ecriture-modele";
+import { appliquerEdition, remplacerContenu } from "./ecriture-modele";
 import type { CtxEditeur, EtatEditeur } from "./etat";
 import { poserDans } from "./etat";
 import type { ReglagesEditeur } from "./instances";
@@ -432,9 +432,17 @@ export function setupEditorTabs(
               }
             } else {
               disque._syncModelEol(m, lu.eol);
-              if (m.getValue() !== contenu && !l.isStreamActive(chemin))
-                editionMinimale(m, m.getValue(), contenu);
-              realigne = true;
+              if (m.getValue() !== contenu && !l.isStreamActive(chemin)) {
+                if (appliquerEdition(m, m.getValue(), contenu)) realigne = true;
+                else {
+                  // Le tampon n'a pas pris le disque : conflit gardé, base inchangée, rien n'est écrasé à l'enregistrement.
+                  poserDans(e.diskConflicts, chemin, { mtime: mtimeDisque, missing: false });
+                  showToast(
+                    "Rechargement impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+                    "error",
+                  );
+                }
+              } else realigne = true;
             }
             if (m.getLanguageId() !== lang) window.monaco?.editor.setModelLanguage(m, lang);
           }
@@ -540,7 +548,10 @@ export function setupEditorTabs(
           modeles.liberer(chemin);
           modeles.assurer(chemin, texte, "plaintext");
         } else {
-          remplacerContenu(m, texte);
+          if (!remplacerContenu(m, texte)) {
+            showToast("Lecture .docx échouée", "error");
+            return;
+          }
           window.monaco?.editor.setModelLanguage(m, "plaintext");
         }
         showToast("Lecture seule (fichier .docx)");

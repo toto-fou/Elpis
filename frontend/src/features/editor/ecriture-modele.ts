@@ -64,3 +64,14 @@ export function editionMinimale(
   }
   return { startLine: edition.startLine, endLine: edition.endLine, changed: edition.changed };
 }
+
+/** Édition minimale puis vérification : faux si le tampon ne vaut pas `nouveau` (fins de ligne près), qu'il n'ait pas été adopté. */
+export function appliquerEdition(modele: ModeleEditable, ancien: string, nouveau: string): boolean {
+  try {
+    editionMinimale(modele, ancien, nouveau);
+    return normaliser(modele.getValue()) === normaliser(nouveau);
+  } catch (err) {
+    journal.avertir("[editor] edit could not be applied:", err instanceof Error ? err.name : "error");
+    return false;
+  }
+}

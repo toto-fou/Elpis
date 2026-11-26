@@ -208,7 +208,7 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
       if (!brut) return;
       saved = JSON.parse(brut) as Partial<DonneesOnglets> | null;
     } catch (err) {
-      journal.avertir("[editor] saved tabs unreadable:", err);
+      journal.avertir("[editor] saved tabs unreadable:", err instanceof Error ? err.name : "error");
       return;
     }
     if (!saved || !Array.isArray(saved.paths) || saved.paths.length === 0) return;

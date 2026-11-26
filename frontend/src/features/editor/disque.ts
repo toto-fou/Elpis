@@ -9,6 +9,9 @@ import type { Perime } from "./schemas-bac";
 
 type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
+const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+const MESSAGE_RECHARGEMENT = "Rechargement impossible. " + SUITE_ECHEC;
+
 export interface LectureDisque {
   binary?: boolean;
   text?: string;
@@ -77,6 +80,7 @@ export interface RappelsDisque<Mo extends ModeleTexte = ModeleTexte> {
   estModifie(chemin: string): boolean;
   modeVue(chemin: string): string;
   lireTexte(res: Response): Promise<LectureDisque>;
+  /** Faux si le tampon n'a pas pris le texte demandé. */
   editionMinimale(modele: Mo, ancien: string, nouveau: string): unknown;
   fermerOnglet(chemin: string, ev: null, force: boolean): unknown;
   ouvrirOffice(chemin: string, opts: { force: boolean }): unknown;
@@ -340,7 +344,11 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       _syncModelEol(modele, lu.eol);
       const courant = modele.getValue();
       const texte = lu.text ?? "";
-      if (courant !== texte) r.editionMinimale(modele, courant, texte);
+      if (courant !== texte && r.editionMinimale(modele, courant, texte) === false) {
+        // Le tampon n'a pas pris la version disque : base et conflit restent, la prochaine sauvegarde verra l'écart.
+        showToast(MESSAGE_RECHARGEMENT, "error");
+        return false;
+      }
       _adoptDisk(chemin, { ...lu, mtime: mt, sha });
       if (activeTabPath.value === chemin) {
         isEditorDirty.value = false;
@@ -423,7 +431,10 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       _mapSet(assistantStash, p, null);
       return;
     }
-    r.editionMinimale(modele, modele.getValue(), copie.content);
+    if (r.editionMinimale(modele, modele.getValue(), copie.content) === false) {
+      showToast("Restauration impossible. " + SUITE_ECHEC, "error");
+      return;
+    }
     _mapSet(assistantStash, p, null);
     if (activeTabPath.value === p) isEditorDirty.value = r.estModifie(p);
     if (isDiffView.value && activeTabPath.value === p) isDiffView.value = false;

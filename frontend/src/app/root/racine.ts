@@ -506,7 +506,7 @@ function creerCtx(l: LiensCtx) {
       l.session().purgerSession(refs.user.value);
     },
     rescueEditorBuffers(): unknown {
-      return m.editeur ? m.editeur.rescueDirtyBuffers() : 0;
+      return m.editeur ? m.editeur.rescueDirtyBuffers().saved : 0;
     },
     resetEditorOnLogout(): unknown {
       return m.editeur?.resetOnLogout();

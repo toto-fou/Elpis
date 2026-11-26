@@ -252,7 +252,7 @@ export function cheminsGlisses(dt: DataTransfer | null | undefined): string[] {
         return liste.filter((p): p is string => typeof p === "string" && !!p);
     }
   } catch (err) {
-    journal.debug("[editor] drag payload unreadable:", err);
+    journal.debug("[editor] drag payload unreadable:", err instanceof Error ? err.name : "error");
   }
   const un = dt?.getData("text/plain");
   return un ? [un] : [];

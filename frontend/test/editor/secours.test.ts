@@ -66,7 +66,7 @@ describe("fin de session avec des tampons modifiés", () => {
     w.ouvrir("a.py", "v1").texte = "v1 modifié";
     w.ouvrir("b.py", "propre");
     w.ouvrir("ro.docx", "x").texte = "y";
-    expect(w.s.rescueDirtyBuffers()).toBe(1);
+    expect(w.s.rescueDirtyBuffers().saved).toBe(1);
     const garde = JSON.parse(localStorage.getItem("elpis.editor.rescue.alice") ?? "[]") as unknown[];
     expect(garde).toMatchObject([
       { path: "a.py", content: "v1 modifié", sha: "sha-a", mtime: 100, bom: true },

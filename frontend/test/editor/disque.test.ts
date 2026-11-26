@@ -190,3 +190,38 @@ describe("synchronisation avec le disque", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("rechargement refusé par le modèle", () => {
+  it("a failed reload keeps the old base and the conflict, and says so", async () => {
+    const w = (courant = monde());
+    const a = w.ouvrir("a.py", "v1");
+    remplacerContenu(a, "v1 + frappe");
+    w.refs.diskConflicts.value = { "a.py": { mtime: 150, missing: false } };
+    w.disque.set("a.py", "v2 disque");
+    a.pushEditOperations = () => {
+      throw new Error("refused");
+    };
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await w.d._reloadFromDisk("a.py")).toBe(false);
+    consoleWarn.mockRestore();
+    // The base a later save sends as precondition is still the old one: the server will report the conflict.
+    expect(w.d.fileMtimes.value["a.py"]).toBe(100);
+    expect(w.d.fileShas["a.py"]).toBe(SHA_A);
+    expect(w.refs.diskConflicts.value["a.py"]).toEqual({ mtime: 150, missing: false });
+    expect(w.toasts.at(-1)).toMatch(/^Rechargement impossible\. .*administrateur/);
+  });
+
+  it("restoring the assistant copy keeps it when the model refuses", () => {
+    const w = (courant = monde());
+    const a = w.ouvrir("a.py", "v1");
+    w.refs.assistantStash.value = { "a.py": { content: "copie" } as CopieAssistant };
+    a.pushEditOperations = () => {
+      throw new Error("refused");
+    };
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    w.d.stashRestore("a.py");
+    consoleWarn.mockRestore();
+    expect(w.refs.assistantStash.value["a.py"]).toBeDefined();
+    expect(w.toasts.at(-1)).toMatch(/^Restauration impossible\./);
+  });
+});

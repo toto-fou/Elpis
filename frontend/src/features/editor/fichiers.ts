@@ -7,6 +7,8 @@ import type { Ref } from "vue";
 import { lireNdjson } from "../../platform/streams/ndjson";
 import { arbre as arbreDeLaPage, partagerArbre } from "./arbre";
 import { importeur } from "./importeur";
+import { sessionVivante } from "./session-garde";
+import type { GardeSession } from "./session-garde";
 import {
   detailErreur,
   lireJson,
@@ -29,6 +31,7 @@ interface Choix {
 }
 
 export interface CtxFichiers {
+  session?: GardeSession | undefined;
   showToast: Toast;
   fetchAuth: FetchAuth;
   openConfirm(
@@ -138,6 +141,10 @@ const MESSAGE_ACTUALISATION = "Arborescence non actualisée. " + SUITE_ECHEC;
 
 const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" } } as const;
 
+function nomErreur(cause: unknown): string {
+  return cause instanceof Error ? cause.name : String(cause);
+}
+
 function sansErreur(fn: () => unknown): void {
   try {
     const r = fn();
@@ -245,8 +252,13 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
 
   let arbreEnEchec = false;
   /** Shows the refresh failure once per streak, until a refresh succeeds again. */
-  function signalerArbreEnEchec(cause: unknown, res: Response | null = null): void {
-    journal.warnThrottled("editor:tree refresh failed", "[editor] file tree refresh failed:", cause);
+  function signalerArbreEnEchec(cause: unknown, res: Response | null, gen: number | undefined): void {
+    journal.warnThrottled(
+      "editor:tree refresh failed",
+      "[editor] file tree refresh failed:",
+      nomErreur(cause),
+    );
+    if (!sessionVivante(ctx.session, gen)) return;
     if (arbreEnEchec || (res !== null && !res.ok && res.status < 500)) return;
     arbreEnEchec = true;
     showToast(MESSAGE_ACTUALISATION, "error");
@@ -254,6 +266,7 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
 
   async function chargerArbreUneFois(): Promise<void> {
     isLoadingFiles.value = true;
+    const gen = ctx.session?.generation();
     try {
       const url = cache() ? sbUrl("tree") + "?include_hidden=1" : sbUrl("tree");
       const res = await fetchAuth(url, {}, true);
@@ -262,9 +275,9 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
         sandboxFiles.value = partagerArbre(sandboxFiles.value, data.items ?? []);
         treeTruncated.value = data.truncated ? { max: data.max_entries ?? 0 } : null;
         arbreEnEchec = false;
-      } else signalerArbreEnEchec(res ? `HTTP ${res.status}` : "no response", res);
+      } else signalerArbreEnEchec(res ? `HTTP ${res.status}` : "no response", res, gen);
     } catch (err) {
-      signalerArbreEnEchec(err);
+      signalerArbreEnEchec(err, null, gen);
     } finally {
       isLoadingFiles.value = false;
     }
@@ -616,8 +629,9 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   const searchGlob = ref("");
   const searchTruncated = ref(false);
   const searchError = ref("");
-  function signalerRechercheEnEchec(cause: unknown): void {
-    journal.warnThrottled("editor:name search failed", "[editor] name search failed:", cause);
+  function signalerRechercheEnEchec(cause: unknown, gen: number | undefined): void {
+    journal.warnThrottled("editor:name search failed", "[editor] name search failed:", nomErreur(cause));
+    if (!sessionVivante(ctx.session, gen)) return;
     searchError.value = "Recherche impossible. " + SUITE_ECHEC;
   }
   const showReplace = ref(false);
@@ -636,6 +650,7 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       return;
     }
     const seq = ++sequenceRecherche;
+    const gen = ctx.session?.generation();
     isSearchingSandbox.value = true;
     searchError.value = "";
     replacePreview.value = null;
@@ -685,9 +700,9 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       const d = res && res.ok ? await lireJson(res, schemaRechercheNoms) : null;
       if (seq !== sequenceRecherche) return;
       if (d) sandboxSearchResults.value = d.items ?? [];
-      else signalerRechercheEnEchec(res ? `HTTP ${res.status}` : "no response");
+      else signalerRechercheEnEchec(res ? `HTTP ${res.status}` : "no response", gen);
     } catch (err) {
-      if (seq === sequenceRecherche) signalerRechercheEnEchec(err);
+      if (seq === sequenceRecherche) signalerRechercheEnEchec(err, gen);
     } finally {
       if (seq === sequenceRecherche) isSearchingSandbox.value = false;
     }
@@ -935,11 +950,12 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   }
 
   async function loadSnapshots(): Promise<void> {
+    const gen = ctx.session?.generation();
     try {
       const res = await fetchAuth("/api/sandbox/snapshots", {}, true);
       const data = res && res.ok ? await lireJson(res, schemaInstantanes) : null;
       if (!data) {
-        signalerInstantanesEnEchec(res ? `HTTP ${res.status}` : "no response", res);
+        signalerInstantanesEnEchec(res ? `HTTP ${res.status}` : "no response", res, gen);
         return;
       }
       instantanesEnEchec = false;
@@ -947,12 +963,17 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       snapshotsMax.value = data.max || 10;
       restoreIncomplete.value = data.last_restore_incomplete ?? null;
     } catch (err) {
-      signalerInstantanesEnEchec(err);
+      signalerInstantanesEnEchec(err, null, gen);
     }
   }
   let instantanesEnEchec = false;
-  function signalerInstantanesEnEchec(cause: unknown, res: Response | null = null): void {
-    journal.warnThrottled("editor:snapshots list failed", "[editor] snapshots list failed:", cause);
+  function signalerInstantanesEnEchec(cause: unknown, res: Response | null, gen: number | undefined): void {
+    journal.warnThrottled(
+      "editor:snapshots list failed",
+      "[editor] snapshots list failed:",
+      nomErreur(cause),
+    );
+    if (!sessionVivante(ctx.session, gen)) return;
     if (instantanesEnEchec || (res !== null && !res.ok && res.status < 500)) return;
     instantanesEnEchec = true;
     showToast("Liste des instantanés non actualisée. " + SUITE_ECHEC, "error");

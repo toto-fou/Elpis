@@ -61,7 +61,11 @@ export async function lireJson<S extends z.ZodType>(res: Response, schema: S): P
   try {
     brut = await res.json();
   } catch (err) {
-    journal.warnThrottled("editor:response body is not JSON", "[editor] response body is not JSON:", err);
+    journal.warnThrottled(
+      "editor:response body is not JSON",
+      "[editor] response body is not JSON:",
+      err instanceof Error ? err.name : "error",
+    );
     return null;
   }
   const r = schema.safeParse(brut);

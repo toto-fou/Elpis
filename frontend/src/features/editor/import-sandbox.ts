@@ -222,7 +222,7 @@ export function creerImportSandbox(dep: DependancesImport) {
       if (!brut || typeof brut !== "object") return { fits: true };
       d = brut as Record<string, unknown>;
     } catch (err) {
-      journal.avertir("[editor] upload pre-check unreadable:", err);
+      journal.avertir("[editor] upload pre-check unreadable:", err instanceof Error ? err.name : "error");
       return { fits: true };
     }
     if (d["fits"] !== false) return { fits: true };

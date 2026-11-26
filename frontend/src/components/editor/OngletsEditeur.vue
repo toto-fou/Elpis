@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/editor/OngletsEditeur.vue — barre d'onglets de l'éditeur : onglets (clavier, glisser-déposer, menu), badge « +X » des onglets hors de vue et sa liste ; possède l'observateur de taille de la barre. -->
 <script setup lang="ts">
+import { journal } from "../../platform/journal";
 import { onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 
 import { deplacerOnglet, partiesLibelle } from "../../features/editor/onglets";
@@ -60,7 +61,8 @@ function defiler(chemin: string | null): void {
     onglet = el.querySelector(
       `[data-path="${typeof CSS !== "undefined" && CSS.escape ? CSS.escape(chemin) : chemin}"]`,
     );
-  } catch {
+  } catch (err) {
+    journal.debug("[editor] tab lookup failed:", err);
     return;
   }
   if (!onglet) return;
@@ -98,8 +100,8 @@ function debutGlisser(e: DragEvent, chemin: string): void {
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("application/x-elpis-tab", chemin);
     }
-  } catch {
-    /* dataTransfer indisponible */
+  } catch (err) {
+    journal.debug("[editor] tab drag data unavailable:", err);
   }
 }
 function survol(e: DragEvent, chemin: string): void {

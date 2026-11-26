@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/etat.ts — état du composant éditeur : refs de l'interface, éditeurs Monaco (non réactifs), tables par chemin (contenu disque, états de vue, flux en cours). */
+import { journal } from "../../platform/journal";
 import { computed, markRaw, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
@@ -118,8 +119,8 @@ export function creerEtatEditeur() {
   const showHiddenFiles = ref(false);
   try {
     showHiddenFiles.value = localStorage.getItem("elpis.showHiddenFiles") === "1";
-  } catch {
-    /* stockage interdit */
+  } catch (err) {
+    journal.debug("[editor] hidden files preference unreadable:", err);
   }
   return {
     showEditor: ref(false),

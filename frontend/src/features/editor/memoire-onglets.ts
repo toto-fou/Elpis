@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/memoire-onglets.ts — onglets mémorisés par compte (chemins, actif, épinglés, positions) : écriture regroupée, restauration à la première ouverture, réouverture différée après un échec passager, pile des onglets fermés (Ctrl+Maj+T). */
+import { journal } from "../../platform/journal";
 import { nextTick, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -80,7 +81,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
       const pos = c ? c.position || c.selectionStart : null;
       if (!vs || !pos) return null;
       return { line: pos.lineNumber, col: pos.column, top: vs.viewState?.scrollTop || 0 };
-    } catch {
+    } catch (err) {
+      journal.debug("[editor] view position unreadable:", err);
       return null;
     }
   }
@@ -112,8 +114,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
   function ecrire(cle: string, donnees: DonneesOnglets): void {
     try {
       localStorage.setItem(cle, JSON.stringify(donnees));
-    } catch {
-      /* stockage plein ou bloqué */
+    } catch (err) {
+      journal.warnThrottled("editor:open tabs not persisted", "[editor] open tabs not persisted:", err);
     }
   }
   /** Écriture regroupée (150 ms) : données et clé capturées à la planification (la clé suivait le compte courant au tir). */
@@ -121,8 +123,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
     if (!_tabsPersistEnabled()) {
       try {
         localStorage.removeItem(_tabsStorageKey());
-      } catch {
-        /* stockage bloqué */
+      } catch (err) {
+        journal.debug("[editor] tabs key not removed:", err);
       }
       return;
     }
@@ -159,8 +161,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
       if (openTabs.value.some((t) => t.path === p)) continue;
       try {
         await r.ouvrirFichier(p, false, { quiet: true });
-      } catch {
-        /* nouvel essai plus tard */
+      } catch (err) {
+        journal.debug("[editor] deferred tab reopen failed:", err);
       }
     }
     differes = differes.filter(
@@ -170,8 +172,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
     if (garde && garde !== activeTabPath.value && openTabs.value.some((t) => t.path === garde)) {
       try {
         await r.basculer(garde);
-      } catch {
-        /* onglet fermé entre-temps */
+      } catch (err) {
+        journal.debug("[editor] tab switch skipped:", err);
       }
     }
     _schedulePersistTabs();
@@ -195,8 +197,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
     if (!_tabsPersistEnabled()) {
       try {
         localStorage.removeItem(_tabsStorageKey());
-      } catch {
-        /* stockage bloqué */
+      } catch (err) {
+        journal.debug("[editor] tabs key not removed:", err);
       }
       return;
     }
@@ -205,7 +207,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
       const brut = localStorage.getItem(_tabsStorageKey());
       if (!brut) return;
       saved = JSON.parse(brut) as Partial<DonneesOnglets> | null;
-    } catch {
+    } catch (err) {
+      journal.avertir("[editor] saved tabs unreadable:", err);
       return;
     }
     if (!saved || !Array.isArray(saved.paths) || saved.paths.length === 0) return;
@@ -226,8 +229,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
       }
       try {
         await r.ouvrirFichier(p, false, { quiet: true });
-      } catch {
-        /* fichier disparu */
+      } catch (err) {
+        journal.debug("[editor] saved tab could not be reopened:", err);
       }
     }
     differes = chemins.filter(
@@ -260,8 +263,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
     if (saved.active && vivants.has(saved.active) && !actifAvant && activeTabPath.value !== saved.active) {
       try {
         await r.basculer(saved.active);
-      } catch {
-        /* onglet fermé entre-temps */
+      } catch (err) {
+        journal.debug("[editor] tab switch skipped:", err);
       }
     }
   }
@@ -315,8 +318,8 @@ export function setupEditorTabMemory(refs: RefsMemoire, r: RappelsMemoire) {
       try {
         await r.ouvrirFichier(dernier.path, false);
         return;
-      } catch {
-        /* fichier disparu : le suivant */
+      } catch (err) {
+        journal.debug("[editor] closed tab could not be reopened:", err);
       }
     }
     r.toast("Aucun onglet à ré-ouvrir");

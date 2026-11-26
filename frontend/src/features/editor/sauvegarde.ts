@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/sauvegarde.ts — sauvegardes de l'éditeur : retard par panneau lié au fichier d'origine, une écriture en vol par fichier, jamais d'écrasement par une version plus ancienne. */
+import { journal } from "../../platform/journal";
 
 export interface Instantane {
   readonly texte: string;
@@ -68,7 +69,11 @@ export class ServiceSauvegarde {
   }
 
   private echeance(chemin: string): Promise<unknown> {
-    return this.deps.echeance ? this.deps.echeance(chemin).catch(() => undefined) : this.sauvegarder(chemin);
+    return this.deps.echeance
+      ? this.deps
+          .echeance(chemin)
+          .catch((err: unknown) => journal.avertir("[editor] scheduled save failed:", err))
+      : this.sauvegarder(chemin);
   }
 
   enCours(chemin: string): boolean {

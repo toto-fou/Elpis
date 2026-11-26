@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/import-sandbox.ts — import de fichiers et dossiers dans le bac : pré-contrôle d'espace, lots multipart, gros fichiers par morceaux, progression annulable, imports en file. */
+import { journal } from "../../platform/journal";
 import { ref } from "vue";
 
 import type { GestionnaireSession } from "../auth/session";
@@ -127,13 +128,13 @@ export function creerImportSandbox(dep: DependancesImport) {
     ctl.cancelled = true;
     try {
       ctl.xhr?.abort();
-    } catch {
-      /* envoi déjà fini */
+    } catch (err) {
+      journal.debug("[editor] upload abort skipped:", err);
     }
     try {
       ctl.fetchAbort?.abort();
-    } catch {
-      /* pré-contrôle déjà fini */
+    } catch (err) {
+      journal.debug("[editor] pre-check abort skipped:", err);
     }
   }
 
@@ -220,7 +221,8 @@ export function creerImportSandbox(dep: DependancesImport) {
       const brut: unknown = await res.json();
       if (!brut || typeof brut !== "object") return { fits: true };
       d = brut as Record<string, unknown>;
-    } catch {
+    } catch (err) {
+      journal.avertir("[editor] upload pre-check unreadable:", err);
       return { fits: true };
     }
     if (d["fits"] !== false) return { fits: true };
@@ -251,7 +253,7 @@ export function creerImportSandbox(dep: DependancesImport) {
       if (ep !== epoque) return undefined;
       return executer(preparer, dossier);
     });
-    file = run.catch(() => undefined);
+    file = run.catch((err: unknown) => journal.debug("[editor] queued upload failed:", err));
     return run;
   }
 

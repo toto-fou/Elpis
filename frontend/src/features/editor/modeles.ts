@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/modeles.ts — registre des modèles Monaco de l'éditeur : création (URI stable par chemin), partage d'un modèle existant, libération (détaché des éditeurs puis `dispose`). */
+import { journal } from "../../platform/journal";
 import { markRaw } from "vue";
 
 export interface ModeleRegistre {
@@ -81,8 +82,8 @@ export class RegistreModeles<M extends ModeleRegistre> {
       if (diff && dm && (dm.original === m || dm.modified === m)) diff.setModel(null);
       if (instance2 && instance2.getModel() === m) instance2.setModel(null);
       if (!m.isDisposed()) m.dispose();
-    } catch {
-      /* éditeur déjà libéré */
+    } catch (err) {
+      journal.debug("[editor] model already disposed:", err);
     }
     delete this.table[chemin];
   }
@@ -104,7 +105,8 @@ export class RegistreModeles<M extends ModeleRegistre> {
     } catch {
       try {
         uri = monaco.Uri.parse(`inmemory://model/${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
-      } catch {
+      } catch (err) {
+        journal.avertir("[editor] model uri creation failed:", err);
         return null;
       }
     }
@@ -129,7 +131,8 @@ export class RegistreModeles<M extends ModeleRegistre> {
     } catch {
       try {
         modele = monaco.editor.createModel(texte, lang);
-      } catch {
+      } catch (err) {
+        journal.avertir("[editor] model creation failed:", err);
         return null;
       }
     }

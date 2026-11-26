@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/secours.ts — tampons non enregistrés mis de côté par compte à la fin de session (ou à la désactivation de l'éditeur) et proposés à la prochaine ouverture ; l'enregistrement repasse par la précondition disque habituelle. */
+import { journal } from "../../platform/journal";
 import { watch } from "vue";
 import type { Ref } from "vue";
 
@@ -45,7 +46,8 @@ function lireListe(cle: string): unknown[] {
   try {
     const v: unknown = JSON.parse(localStorage.getItem(cle) || "[]");
     return Array.isArray(v) ? v : [];
-  } catch {
+  } catch (err) {
+    journal.avertir("[editor] recovery buffers unreadable:", err);
     return [];
   }
 }
@@ -99,7 +101,8 @@ export function setupEditorRescue<Mo extends ModeleTexte>(refs: RefsSecours<Mo>,
       localStorage.setItem(cle, JSON.stringify(gardes.concat(tampons)));
       verifie = false;
       return tampons.length;
-    } catch {
+    } catch (err) {
+      journal.avertir("[editor] recovery buffers not stored:", err);
       return 0;
     }
   }
@@ -121,8 +124,8 @@ export function setupEditorRescue<Mo extends ModeleTexte>(refs: RefsSecours<Mo>,
     );
     try {
       localStorage.removeItem(cle);
-    } catch {
-      /* stockage bloqué */
+    } catch (err) {
+      journal.debug("[editor] recovery key not removed:", err);
     }
     if (!ok) return;
     let n = 0;

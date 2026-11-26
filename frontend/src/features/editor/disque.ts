@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/disque.ts — synchronisation des onglets avec le disque du bac : base (mtime, sha256, format) de chaque onglet, sondage des modifications externes (`/check-mtimes`), rechargement, bandeaux de conflit et de copie de l'assistant. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, reactive, ref } from "vue";
 import type { ComputedRef, Ref } from "vue";
 
@@ -102,7 +103,8 @@ export function mtimeDe(res: Response | null): number | null {
   try {
     const mt = res?.headers.get("X-Mtime");
     return mt ? parseFloat(mt) : null;
-  } catch {
+  } catch (err) {
+    journal.avertir("[editor] X-Mtime header unreadable:", err);
     return null;
   }
 }
@@ -112,7 +114,8 @@ export function shaDe(res: Response | null): string | null {
   try {
     const h = res?.headers.get("X-Sha256");
     return h && /^[0-9a-f]{64}$/.test(h) ? h : null;
-  } catch {
+  } catch (err) {
+    journal.avertir("[editor] X-Sha256 header unreadable:", err);
     return null;
   }
 }
@@ -177,8 +180,8 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       const voulu = eol === "crlf" ? fins.CRLF : fins.LF;
       const courant = modele.getEOL() === "\r\n" ? fins.CRLF : fins.LF;
       if (courant !== voulu) modele.pushEOL(voulu);
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] end-of-line change skipped:", err);
     }
   }
   /** Le modèle reflète exactement la version disque décrite : référence, base de précondition, format, conflit levé. */
@@ -254,8 +257,12 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
           "info",
         );
       }
-    } catch {
-      /* silencieux */
+    } catch (err) {
+      journal.warnThrottled(
+        "editor:external change check failed",
+        "[editor] external change check failed:",
+        err,
+      );
     }
   }
 
@@ -355,7 +362,8 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       if (!res || !res.ok) return res && res.status === 404 ? "" : null;
       const lu = await r.lireTexte(res);
       return lu.binary ? null : (lu.text ?? "");
-    } catch {
+    } catch (err) {
+      journal.avertir("[editor] disk content unreadable:", err);
       return null;
     }
   }

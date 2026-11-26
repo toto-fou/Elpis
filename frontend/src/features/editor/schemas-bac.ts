@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/schemas-bac.ts — schémas des routes du bac de l'éditeur (`/api/sandbox/*`, connecteurs git) : ceux du registre `@elpis/contracts`, sous les noms de l'éditeur, plus la lecture JSON validée. */
+import { journal } from "../../platform/journal";
 import {
   schemaErreurApi,
   schemaEvenementInstantane as schemaEvenementInstantaneContrat,
@@ -59,7 +60,8 @@ export async function lireJson<S extends z.ZodType>(res: Response, schema: S): P
   let brut: unknown;
   try {
     brut = await res.json();
-  } catch {
+  } catch (err) {
+    journal.warnThrottled("editor:response body is not JSON", "[editor] response body is not JSON:", err);
     return null;
   }
   const r = schema.safeParse(brut);

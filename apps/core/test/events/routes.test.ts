@@ -233,6 +233,21 @@ describe("/api/system-events avec de vraies sessions", () => {
     expect(b.evt.systemEvents.nombreClients).toBe(0);
   });
 
+  it("a non-transient lookup failure closes the stream on the first check", async () => {
+    const b = await banc({ attenteMs: 20, revalidationMs: 30 });
+    const f = await flux(`${b.base}/api/system-events`, await session(b, ALICE));
+    await attendreQue(() => b.evt.systemEvents.nombreClients === 1);
+    const broken = failSessionLookups(
+      b.env.dep.base,
+      () => true,
+      () => new Error("no such table: users"),
+    );
+    await f.fini;
+    expect(f.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(broken.count()).toBe(1);
+    broken.restore();
+  });
+
   it("arrêt gracieux : worker_recycling puis fin du flux ; un flux ouvert pendant l'arrêt est évacué aussitôt", async () => {
     const b = await banc();
     const entetes = await session(b, ALICE);

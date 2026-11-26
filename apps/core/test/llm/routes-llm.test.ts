@@ -1107,5 +1107,20 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       expect(persistent.count()).toBe(3);
       persistent.restore();
     });
+
+    it("a non-transient lookup failure closes the stream on the first check", async () => {
+      Object.assign(reglagesLlm, { intervalleMs: 60_000, keepaliveMs: 20, revalidationMs: 40 });
+      const flux = await ouvrirFlux(await ecouter(), { cookie: cookie(BOB) });
+      await flux.attendreTexte(": keep-alive\n\n");
+      const broken = failSessionLookups(
+        t.base,
+        () => true,
+        () => new Error("no such table: users"),
+      );
+      await flux.fini;
+      expect(flux.texte().endsWith('data: {"type": "session_expired"}\n\n')).toBe(true);
+      expect(broken.count()).toBe(1);
+      broken.restore();
+    });
   });
 });

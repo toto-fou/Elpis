@@ -260,11 +260,21 @@ describe("suivi : ping, revalidation de session, déconnexion", () => {
   const busy = (): Promise<boolean> =>
     Promise.reject(Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" }));
 
-  it("guarded: one transient failure keeps the follow, three in a row end it with session_expired", async () => {
+  it("guarded: one transient failure keeps the follow, three in a row end it on the third check", async () => {
     const [kept] = await suivre(guardRevalidation(busy), 70);
     expect(kept.map((e) => e["type"])).not.toContain("session_expired");
-    const [closed] = await suivre(guardRevalidation(busy), 250);
+    let checks = 0;
+    const [closed, instants] = await suivre(
+      guardRevalidation(() => {
+        checks += 1;
+        return busy();
+      }),
+      400,
+    );
     expect(closed.at(-1)?.["type"]).toBe("session_expired");
+    expect(checks).toBe(3);
+    expect(instants.at(-1)).toBeGreaterThan(180);
+    expect(instants.at(-1)).toBeLessThan(200);
   });
 
   it("guarded: a success resets the count", async () => {

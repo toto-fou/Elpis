@@ -156,7 +156,7 @@ describe("revalidation d'un flux", () => {
       (v) => v,
       (e: unknown) => (e instanceof Error ? e.message : "non-error"),
     );
-    if (c.panne && lookedUp && (c.valide || c.sid === "revoque")) expect(outcome).toBe("base verrouillée");
+    if (c.panne && lookedUp) expect(outcome).toBe("base verrouillée");
     else expect(outcome).toBe(c.valide);
   });
 });

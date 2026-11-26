@@ -142,7 +142,7 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
       for (const [cat, texte, a] of c.category_gated_out)
         rejouer(() => cfg.categoryGatedOut(cat, texte), a, ctx(`category_gated_out ${cat} ${texte}`));
       // Retired: the recorded estimate of astral text counts code points; est_tokens counts UTF-16 units now.
-      for (const [t, a] of c.est_tokens.filter(([t]) => !ASTRAL.test(t)))
+      for (const [t, a] of c.est_tokens.filter(([t]) => t === null || !ASTRAL.test(t)))
         rejouer(() => cfg.estTokens(t), a, ctx(`est_tokens ${t}`));
       const valider = (): null => {
         cfg.validate();

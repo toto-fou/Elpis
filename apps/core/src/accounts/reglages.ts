@@ -482,7 +482,7 @@ export async function ecrireReglages(
   }
   if (a("custom_agents")) {
     try {
-      poserCle(data, "custom_agents", validateCustomAgents(data["custom_agents"]));
+      poserCle(data, "custom_agents", validateCustomAgents(data["custom_agents"], current["custom_agents"]));
     } catch (e) {
       if (estErreurPython(e, "ValueError")) throw new HttpError(400, e.message);
       throw e;

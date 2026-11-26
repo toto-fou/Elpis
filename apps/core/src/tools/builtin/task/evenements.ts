@@ -4,7 +4,6 @@ import {
   estDict,
   estErreurAnnulation,
   intPy,
-  longueurPy,
   safeSlice,
   pyJsonDumps,
   splitPy,
@@ -142,8 +141,7 @@ export async function flushChat(r: RunEnfant, emettre = true, dejaRendu = ""): P
     if (a && b && (b.includes(a) || a.includes(b))) return;
   }
   r.dernierTexte = t;
-  // Code-point guard: truncateHeadTail counts code points.
-  if (longueurPy(t) > 1500) t = truncateHeadTail(t, 1500, "task transcript bound");
+  if (t.length > 1500) t = truncateHeadTail(t, 1500, "task transcript bound");
   if (r.chat.length < 120) r.chat.push({ text: t });
   if (emettre) await emit(r.relais, etape(r, { status: "text", text: t }));
 }

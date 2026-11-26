@@ -1377,7 +1377,7 @@
   },
   "apps/core/src/tools/builtin/task/evenements.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/tools/builtin/task/execution.ts": {

@@ -65,7 +65,7 @@ const GENERIC_DISPLAY = { icon: "ph-package", color: "slate", hidden: false } as
 const POLICY_KEYS = ["timeout_s", "serial", "replay_safe", "prune", "deny_for"] as const;
 const DISK_TTL_SEC = 5;
 
-/** `" ".join(s.split())[:n]`, en points de code. */
+/** `" ".join(s.split())[:n]`, cut in UTF-16 units (never inside a surrogate pair). */
 function resumer(s: string, n: number): string {
   return safeSlice(splitPy(s).join(" "), 0, n);
 }

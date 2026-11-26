@@ -219,7 +219,7 @@ export async function agentSave(
       remplace = idx >= 0;
       if (remplace) liste[idx] = fiche;
       else liste.push(fiche);
-      const canon = validateCustomAgents(liste);
+      const canon = validateCustomAgents(liste, s["custom_agents"]);
       s["custom_agents"] = canon;
       enregistree = canon.find((e) => nomEntree(e) === nom) ?? fiche;
     });

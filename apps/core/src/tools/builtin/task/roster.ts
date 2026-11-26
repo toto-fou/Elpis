@@ -135,8 +135,16 @@ export const AGENTS: ReadonlyMap<string, AgentSpec> = new Map([
   ],
 ]);
 
-/** Liste `custom_agents` canonique pour PUT /api/settings ; lève (`ValueError`) les seules fautes saisissables. */
-export function validateCustomAgents(raw: unknown): Dict[] {
+/** Trimmed prompts of the agents already stored for the account. */
+function storedPrompts(stored: unknown): Set<string> {
+  const out = new Set<string>();
+  if (Array.isArray(stored))
+    for (const e of stored as unknown[]) if (estDict(e)) out.add(texteOu(e["prompt"], "").trim());
+  return out;
+}
+
+/** Canonical `custom_agents` list for PUT /api/settings (`ValueError` on typed faults); the prompt cap applies to new or edited prompts, not to one identical to a `stored` prompt. */
+export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
   if (raw === null || raw === undefined) return [];
   if (!Array.isArray(raw))
     throw new ValueErrorEn("custom_agents doit être une liste.", "custom_agents must be a list.");
@@ -148,6 +156,7 @@ export function validateCustomAgents(raw: unknown): Dict[] {
     );
   const sortie: Dict[] = [];
   const vus = new Set<string>();
+  const dejaStockes = storedPrompts(stored);
   const demandes = new Set(entrees.filter(estDict).map((e) => nomDe(e["name"])));
   entrees.forEach((entry, idx) => {
     const i = idx + 1;
@@ -183,7 +192,7 @@ export function validateCustomAgents(raw: unknown): Dict[] {
         `agent ${i} (${name}) : prompt système requis.`,
         `agent ${i} (${name}): system prompt required.`,
       );
-    if (prompt.length > CUSTOM_PROMPT_MAX)
+    if (prompt.length > CUSTOM_PROMPT_MAX && !dejaStockes.has(prompt))
       throw new ValueErrorEn(
         `agent ${i} (${name}) : prompt trop long (${prompt.length} > ${CUSTOM_PROMPT_MAX} caractères).`,
         `agent ${i} (${name}): prompt too long (${prompt.length} > ${CUSTOM_PROMPT_MAX} characters).`,

@@ -14,7 +14,17 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { modePartage, prefixePy, pyJsonDumps, reprPy, versFlottantPy } from "@elpis/common";
+import {
+  bestEffort,
+  ErreurPython,
+  isErrno,
+  modePartage,
+  prefixePy,
+  pyJsonDumps,
+  reprPy,
+  versFlottantPy,
+  warnThrottled,
+} from "@elpis/common";
 
 import type { EcrireJournal, LigneJournal } from "./systeme";
 
@@ -49,12 +59,13 @@ export function cheminJournalCommun(racine: string, env: NodeJS.ProcessEnv = pro
 
 /** `_rotate_if_needed` : `.3` supprimé, `.2` → `.3`, `.1` → `.2`, le journal → `.1` ; vrai si le journal a été tourné. */
 export function tournerSiPlein(chemin: string, maxOctets = LOG_MAX_BYTES): boolean {
-  try {
-    if (statSync(chemin).size < maxOctets) return false;
-  } catch {
-    return false;
-  }
-  try {
+  const taille = bestEffort(
+    "[events] stat log file",
+    () => statSync(chemin).size,
+    (e) => isErrno(e, "ENOENT"),
+  );
+  if (taille === undefined || taille < maxOctets) return false;
+  const tourne = bestEffort("[events] rotate log file", () => {
     for (let i = KEPT_ROTATIONS; i > 0; i--) {
       const source = `${chemin}.${i}`;
       if (i === KEPT_ROTATIONS) {
@@ -65,17 +76,16 @@ export function tournerSiPlein(chemin: string, maxOctets = LOG_MAX_BYTES): boole
     }
     renameSync(chemin, `${chemin}.1`);
     return true;
-  } catch {
-    return false;
-  }
+  });
+  return tourne === true;
 }
 
 function supprimerAuMieux(chemin: string): void {
-  try {
-    unlinkSync(chemin);
-  } catch {
-    return;
-  }
+  bestEffort(
+    "[events] remove oldest log rotation",
+    () => unlinkSync(chemin),
+    (e) => isErrno(e, "ENOENT"),
+  );
 }
 
 /** `extras` rendus sûrs pour JSON : une valeur non sérialisable devient son `repr` borné à 200 caractères. */
@@ -85,7 +95,8 @@ function extrasSurs(extras: Readonly<Record<string, unknown>>): Record<string, u
     try {
       pyJsonDumps(valeur);
       surs[cle] = valeur;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurPython || e instanceof TypeError || e instanceof RangeError)) throw e;
       surs[cle] = prefixePy(reprPy(valeur), 200);
     }
   }
@@ -134,14 +145,14 @@ class Descripteur {
       mkdirSync(path.dirname(this.chemin), { recursive: true });
       this.fd = openSync(this.chemin, "a", modePartage(0o640));
       // Adresses IP et comptes : jamais lisible par tous, même un fichier créé en 0644 par une ancienne version ; main et la console y ajoutent sous le groupe des données.
-      try {
-        const st = fstatSync(this.fd);
-        if (st.mode & 0o007 && st.uid === process.getuid?.()) fchmodSync(this.fd, modePartage(0o640));
-      } catch {
-        /* au mieux */
-      }
+      const fd = this.fd;
+      bestEffort("[events] restrict log file mode", () => {
+        const st = fstatSync(fd);
+        if (st.mode & 0o007 && st.uid === process.getuid?.()) fchmodSync(fd, modePartage(0o640));
+      });
       return true;
-    } catch {
+    } catch (e) {
+      warnThrottled("[events] open log file", e);
       this.fd = null;
       return false;
     }
@@ -151,11 +162,7 @@ class Descripteur {
     const fd = this.fd;
     this.fd = null;
     if (fd === null) return;
-    try {
-      closeSync(fd);
-    } catch {
-      return;
-    }
+    bestEffort("[events] close log file", () => closeSync(fd));
   }
 
   /** Fermeture définitive (arrêt du process, écrivain remplacé) : les écritures suivantes sont ignorées. */
@@ -167,26 +174,30 @@ class Descripteur {
   /** `_write_line_locked` : une seule reprise sur un descripteur frais. */
   private ajouter(octets: Buffer): boolean {
     if (this.clos) return false;
+    let derniere: unknown;
     for (let essai = 0; essai < 2; essai++) {
       if ((this.fd === null || essai === 1) && !this.ouvrir()) return false;
       try {
         writeSync(this.fd as number, octets);
         return true;
-      } catch {
-        continue;
+      } catch (e) {
+        derniere = e;
       }
     }
+    warnThrottled("[events] write log line", derniere);
     return false;
   }
 
   /** `_revalidate_log_fd` : le chemin pointe un autre inode (rotation d'un autre process) → réouverture. */
   private revalider(): void {
     if (this.fd === null) return;
-    try {
-      if (fstatSync(this.fd).ino !== statSync(this.chemin).ino) this.ouvrir();
-    } catch {
-      this.ouvrir();
-    }
+    const fd = this.fd;
+    const autre = bestEffort(
+      "[events] revalidate log file",
+      () => fstatSync(fd).ino !== statSync(this.chemin).ino,
+      (e) => isErrno(e, "ENOENT"),
+    );
+    if (autre !== false) this.ouvrir();
   }
 
   /** `_maybe_rotate` : taille contrôlée toutes les 256 lignes, inode revalidé à la même cadence ou après 2 s. */
@@ -213,7 +224,8 @@ export function ecrivainJournalCommun(
     let ligne: string;
     try {
       ligne = ligneJournal(entree, service);
-    } catch {
+    } catch (e) {
+      warnThrottled("[events] format log line", e);
       return;
     }
     fd.ecrire(ligne);

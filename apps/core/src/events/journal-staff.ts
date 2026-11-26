@@ -2,7 +2,7 @@
 /** apps/core/src/events/journal-staff.ts — journal JSONL commun relayé en direct au staff (`_staff_log_tail_loop`). */
 import { open, stat } from "node:fs/promises";
 
-import { strPy, veritePy } from "@elpis/common";
+import { bestEffort, isErrno, strPy, veritePy } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import type { Message, SystemEvents } from "./systeme";
@@ -42,18 +42,21 @@ function decoderLigne(octets: Buffer): Message | undefined {
     return valeur !== null && typeof valeur === "object" && !Array.isArray(valeur)
       ? (valeur as Message)
       : undefined;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return undefined;
   }
 }
 
 async function etat(chemin: string): Promise<{ ino: bigint; taille: number } | undefined> {
-  try {
-    const s = await stat(chemin, { bigint: true });
-    return { ino: s.ino, taille: Number(s.size) };
-  } catch {
-    return undefined;
-  }
+  return bestEffort(
+    "[events] stat staff log",
+    async () => {
+      const s = await stat(chemin, { bigint: true });
+      return { ino: s.ino, taille: Number(s.size) };
+    },
+    (e) => isErrno(e, "ENOENT"),
+  );
 }
 
 /** Lit de `position` jusqu'au DERNIER `\n` : une ligne en cours d'écriture attend le tour suivant. */
@@ -117,7 +120,11 @@ export class FileTail {
     if (this.ino !== undefined && e.ino !== this.ino) {
       const ancien = await etat(this.chemin + ".1");
       if (ancien !== undefined && ancien.ino === this.ino) {
-        const lu = await lireComplet(this.chemin + ".1", this.pos).catch(() => undefined);
+        const lu = await bestEffort(
+          "[events] read rotated staff log",
+          () => lireComplet(this.chemin + ".1", this.pos),
+          (e) => isErrno(e, "ENOENT"),
+        );
         if (lu !== undefined) brutes.push(...lu.lignes);
       }
       this.ino = e.ino;
@@ -127,7 +134,11 @@ export class FileTail {
     }
     if (e.taille < this.pos) this.pos = 0;
     if (e.taille > this.pos) {
-      const lu = await lireComplet(this.chemin, this.pos).catch(() => undefined);
+      const lu = await bestEffort(
+        "[events] read staff log",
+        () => lireComplet(this.chemin, this.pos),
+        (e) => isErrno(e, "ENOENT"),
+      );
       if (lu !== undefined) {
         this.pos = lu.position;
         brutes.push(...lu.lignes);

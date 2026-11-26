@@ -239,31 +239,6 @@
       "count": 4
     }
   },
-  "apps/core/src/events/canal.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/events/cron.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/events/journal-commun.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "apps/core/src/events/journal-staff.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/events/systeme.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/executions/chronologie.ts": {
     "elpis/no-silent-failure": {
       "count": 2

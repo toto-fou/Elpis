@@ -2,7 +2,7 @@
 /** apps/core/src/events/canal.ts — canal interne main → admin (décision 4) : SSE à tampon circulaire, reprise par `Last-Event-ID`. */
 import { randomBytes } from "node:crypto";
 
-import { pyJsonDumps, rstripPy } from "@elpis/common";
+import { bestEffort, pyJsonDumps, rstripPy } from "@elpis/common";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";
@@ -290,7 +290,7 @@ export class AbonnementCanal {
       );
       const type = reponse.headers.get("content-type") ?? "";
       if (reponse.status !== 200 || reponse.body === null || !type.startsWith("text/event-stream")) {
-        await reponse.body?.cancel().catch(() => undefined);
+        await bestEffort("[events] cancel internal channel body", async () => reponse.body?.cancel());
         const configuration = reponse.status < 500 || reponse.status === 503;
         this.echec(`HTTP ${reponse.status} ${type || "sans type"}`.trim(), configuration);
         return false;
@@ -333,7 +333,8 @@ export class AbonnementCanal {
     let message: unknown;
     try {
       message = JSON.parse(evenement.donnees);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       this.options.journal?.debug("canal interne : événement illisible ignoré");
       return;
     }
@@ -361,7 +362,7 @@ export async function publierVersMain(evenement: Message, appel: AppelInterne): 
       body: pyJsonDumps(evenement),
       signal: AbortSignal.timeout(appel.delaiMs ?? 5_000),
     });
-    await reponse.body?.cancel().catch(() => undefined);
+    await bestEffort("[events] cancel publish response body", async () => reponse.body?.cancel());
     if (reponse.ok) return true;
     appel.journal?.warn(
       `publication vers main refusée (HTTP ${reponse.status}, type=${String(evenement["type"])})`,
@@ -380,7 +381,7 @@ export async function lireStatutMain(appel: AppelInterne): Promise<StatutMain | 
       signal: AbortSignal.timeout(appel.delaiMs ?? 5_000),
     });
     if (!reponse.ok) {
-      await reponse.body?.cancel().catch(() => undefined);
+      await bestEffort("[events] cancel status response body", async () => reponse.body?.cancel());
       return null;
     }
     const statut = (await reponse.json()) as Partial<StatutMain> | null;

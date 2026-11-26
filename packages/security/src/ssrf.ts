@@ -11,7 +11,6 @@ import {
   estNonSpecifieeIp,
   hostname,
   port,
-  stripPy,
   texteIp,
   urlsplit,
 } from "@elpis/common";
@@ -68,7 +67,7 @@ export async function blockRemoteUrlReason(
   url: string,
   options: OptionsGardeUrl = {},
 ): Promise<string | null> {
-  const u = stripPy(url || "");
+  const u = (url || "").trim();
   if (!u) return "empty_url";
   let p: UrlDecoupee;
   try {

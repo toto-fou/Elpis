@@ -10,14 +10,12 @@ import {
   hostname,
   ipv4Mappee,
   journalDe,
-  lowerPy,
   port,
   reseauPy,
-  rstripPy,
-  stripPy,
   strPy,
   texteIp,
   urlsplit,
+  trimEndChars,
 } from "@elpis/common";
 import type { AdresseIp, Dict, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
@@ -191,8 +189,8 @@ export async function gardeDepot(
     resoudre: async (h, p) => (vues = await resoudre(h, p)),
   });
   if (motif) return { motif, adresses: null };
-  const p = urlsplit(stripPy(url));
-  const hote = lowerPy(hostname(p) ?? "");
+  const p = urlsplit(url.trim());
+  const hote = (hostname(p) ?? "").toLowerCase();
   const n = port(p);
   const protege = protections.local || protections.machine || protections.metadonnees;
   const schema = p.scheme === "https" ? "https" : "http";
@@ -273,7 +271,7 @@ export async function credential(
   const jeton = getPy(cred, "token");
   if (typeof jeton !== "string" || !jeton) return ["", ""];
   const attendu = hoteJoint(url);
-  if (lowerPy(strPy(getPy(cred, "host") ?? "")) !== attendu) {
+  if (strPy(getPy(cred, "host") ?? "").toLowerCase() !== attendu) {
     journalDe("git").warn(`[git] identifiant écarté : connecteur d'un autre hôte que ${attendu}`);
     return ["", ""];
   }
@@ -366,7 +364,7 @@ export async function remoteUrls(
   });
   return r.ok
     ? lignesPy(r.stdout)
-        .map((x) => stripPy(x))
+        .map((x) => x.trim())
         .filter(Boolean)
     : [];
 }
@@ -497,7 +495,7 @@ export async function runNetwork(
   const r = new GitResult(d as unknown as ResultatGitAgent, refus);
   r.identifiantsDemandes = demandes;
   if (refus.length && !r.ok)
-    r.stderr = (rstripPy(r.stderr, "\n") + "\n" + refus.join("\n")).replace(/^\n+/u, "");
+    r.stderr = (trimEndChars(r.stderr, "\n") + "\n" + refus.join("\n")).replace(/^\n+/u, "");
   return r;
 }
 

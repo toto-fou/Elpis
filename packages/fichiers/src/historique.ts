@@ -23,7 +23,6 @@ import {
   poserCle,
   pyJsonDumps,
   pyJsonLoads,
-  stripPy,
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -250,7 +249,7 @@ export type ContenuHistorique = Uint8Array | null | typeof TOO_BIG | typeof UNKN
 
 /** `norm_rel` : clé POSIX sans `/` initial, `./` ni `work/` ; `..` refusé (`""`) ; `\\` reste un caractère de nom. */
 export function normRel(rel: string | null | undefined): string {
-  let s = stripPy(rel || "");
+  let s = (rel || "").trim();
   while (s.startsWith("/")) s = s.slice(1);
   const parts = s.split("/").filter((p) => p !== "" && p !== ".");
   if (parts[0] === "work") parts.shift();

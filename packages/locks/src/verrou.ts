@@ -15,7 +15,6 @@ import {
   modePartage,
   pyJsonDumps,
   pyJsonLoads,
-  stripPy,
   strPy,
   warnThrottled,
 } from "@elpis/common";
@@ -115,7 +114,7 @@ function exigerFilPrincipal(): void {
 }
 
 export function definirProcessus(nom: string | null | undefined): void {
-  etat.processus = stripPy(nom ?? "") || null;
+  etat.processus = (nom ?? "").trim() || null;
 }
 
 /** Nom déclaré, sinon `APP_SERVICE` ou `APP_MODE`, sinon « node ». */
@@ -145,7 +144,7 @@ function lireTexteAscii(chemin: string): string {
       "locks: read of an identity file",
       () => {
         const octets = readFileSync(chemin);
-        return octets.some((o) => o > 0x7f) ? "" : stripPy(octets.toString("latin1"));
+        return octets.some((o) => o > 0x7f) ? "" : octets.toString("latin1").trim();
       },
       (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES") || isErrno(e, "ENOTDIR"),
     ) ?? ""

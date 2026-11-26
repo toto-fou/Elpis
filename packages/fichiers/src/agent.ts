@@ -30,10 +30,10 @@ import {
   parseJsonExactInts,
   pyParent,
   pyPath,
-  rstripPy,
   strPy,
   texteJsonPy,
   veritePy,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { O_PATH } from "@elpis/security";
@@ -148,7 +148,7 @@ export function surchargerVersionAttendue(v: string | null): void {
 export function relSous(p: unknown, base: string): boolean {
   if (typeof p !== "string" || !p || p.includes("\0") || p.startsWith("/")) return false;
   if (p.split("/").some((c) => c === "" || c === "." || c === "..")) return false;
-  return !base || p.startsWith(rstripPy(base, "/") + "/");
+  return !base || p.startsWith(trimEndChars(base, "/") + "/");
 }
 
 /** `_objet` : objet JSON (entiers exacts), sinon `null`. */

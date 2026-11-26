@@ -285,7 +285,7 @@ export function creerDeltasOutils(c: CoeurChat) {
       const p: unknown = JSON.parse(typeof o.resultStr === "string" && o.resultStr ? o.resultStr : "{}");
       if (p && typeof p === "object" && (p as { ok?: unknown }).ok === false) ok = false;
     } catch (err) {
-      journal.debug("[chat] tool result is not JSON", err);
+      journal.debug("[chat] tool result is not JSON", err instanceof Error ? err.name : "unknown");
     }
     const preSnapshot = meilleur.preSnapshot || null;
     const chemin = meilleur.path || "";

@@ -919,7 +919,7 @@ export function creerVueFlux(c: CoeurChat) {
         const p: unknown = JSON.parse(chaine(t.data.result));
         if (estObjet(p) && p["ok"] === false) ok = false;
       } catch (err) {
-        journal.debug("[chat] tool result is not JSON", err);
+        journal.debug("[chat] tool result is not JSON", err instanceof Error ? err.name : "unknown");
       }
       // Écriture refusée : le flux est clos tout de suite (modèle rétabli, onglet fantôme retiré).
       if ((!ok || erreur) && ctx.isStreamActive?.(path))

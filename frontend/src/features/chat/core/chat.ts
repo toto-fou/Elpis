@@ -101,7 +101,11 @@ export function setupChat(
     { _getStreamMsgs: () => l.getStreamMsgs(), _patch: (i, p) => l.patch(i, p) },
   );
   const manuelle = creerCompressionManuelle(c);
-  const recherche = creerRechercheChat(Vue, {}, { fetchAuth: ctx.fetchAuth, showToast: ctx.showToast });
+  const recherche = creerRechercheChat(
+    Vue,
+    {},
+    { fetchAuth: ctx.fetchAuth, showToast: ctx.showToast, readUser: () => user.value, session },
+  );
   const echantillonnage = modules.echantillonnage(
     {
       selectedModel: e.selectedModel,
@@ -502,7 +506,7 @@ export function setupChat(
           },
         });
       } catch (err) {
-        journal.debug("[chat] tool result is not JSON", err);
+        journal.debug("[chat] tool result is not JSON", err instanceof Error ? err.name : "unknown");
       }
     },
     recordDiffForMessage: aides._recordDiffForMessage,

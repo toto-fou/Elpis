@@ -5,6 +5,7 @@ import { nextTick, watch } from "vue";
 
 import type { CategorieMcp, ServeurManifeste } from "./etat.ts";
 import type { CoeurChat } from "./liens.ts";
+import { captureSessionGuard } from "./session-guard.ts";
 import type { Objet } from "./types.ts";
 
 const estObjet = (v: unknown): v is Objet => !!v && typeof v === "object" && !Array.isArray(v);
@@ -100,8 +101,9 @@ export function creerOutilsChat(c: CoeurChat) {
   }
 
   /** Les outils choisis ne sont pas gardés pour cette conversation : un avis au plus toutes les 30 s. */
-  function signalerOutilsNonEnregistres(cause: unknown): void {
+  function signalerOutilsNonEnregistres(cause: unknown, sessionActive: () => boolean): void {
     journal.avertir("[chat] chat tools not saved", cause);
+    if (!sessionActive()) return;
     const maintenant = Date.now();
     if (maintenant - dernierAvisOutils < 30_000) return;
     dernierAvisOutils = maintenant;
@@ -120,6 +122,7 @@ export function creerOutilsChat(c: CoeurChat) {
     }
     if (!p || !p.chatId) return;
     derniereSignature = p.chatId + "|" + p.tools.join(",");
+    const sessionActive = captureSessionGuard(() => r.user.value);
     void ctx
       .fetchAuth(
         "/api/saved/chats/" + encodeURIComponent(p.chatId) + "/tools",
@@ -132,9 +135,10 @@ export function creerOutilsChat(c: CoeurChat) {
       )
       .then(
         (res) => {
-          if (!res || !res.ok) signalerOutilsNonEnregistres(res ? `HTTP ${res.status}` : "no response");
+          if (!res || !res.ok)
+            signalerOutilsNonEnregistres(res ? `HTTP ${res.status}` : "no response", sessionActive);
         },
-        (err: unknown) => signalerOutilsNonEnregistres(err),
+        (err: unknown) => signalerOutilsNonEnregistres(err, sessionActive),
       );
   }
 

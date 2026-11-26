@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/jetons-raisonnement.ts — tokens brûlés à RÉFLÉCHIR : déclarés par le backend, sinon tokenisés, sinon estimés (bornés par la sortie). */
-import { ErreurPython, intPy, stripPy, estDict, longueurPy, getPy } from "@elpis/common";
+import { ErreurPython, intPy, estDict, getPy } from "@elpis/common";
 
 import { countTokensExact, measuredCharsPerToken } from "../context/tokens";
 import { journal } from "../journal";
@@ -59,7 +59,7 @@ export function estimateThinkingTokens(
   } catch {
     ratio = 3.3;
   }
-  return Math.max(1, intPy(longueurPy(texte) / Math.max(1.0, ratio)));
+  return Math.max(1, intPy(texte.length / Math.max(1.0, ratio)));
 }
 
 /** `[tokens de raisonnement, estimé]` pour UN tour, bornés par `outputTokens` quand il est connu ; ne lève jamais. */
@@ -72,14 +72,14 @@ export async function measureThinkingTokens(
   const borne = (n: number): number => (plafond > 0 ? Math.min(n, plafond) : n);
   const natif = nativeReasoningTokens(options.usage);
   if (natif !== null) return [borne(natif), false];
-  if (!stripPy(texte)) return [0, false];
+  if (!texte.trim()) return [0, false];
   let local: boolean;
   try {
     local = currentTarget().profil.capacites.tokenisation !== null;
   } catch {
     local = false;
   }
-  const longueur = longueurPy(texte);
+  const longueur = texte.length;
   if (local && longueur <= TOKENIZE_MAX_CHARS) {
     try {
       const n = await countTokensExact(texte, options.modelId || null);

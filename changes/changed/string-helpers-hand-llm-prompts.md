@@ -1,0 +1,1 @@
+- Internal: LLM constants, connector field cleaning, reasoning-token estimates and the system prompt assembly use native string forms; the system prompt head is unchanged for ordinary text.

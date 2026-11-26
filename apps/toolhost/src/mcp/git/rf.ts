@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/rf.ts — `git_rf` (git_tools.py) : bibliothèques Robot Framework d'un dépôt (Python lu comme `ast`, .robot/.resource par motifs), recherche d'un mot-clé, bloc *** Settings ***. */
 import type { Dict } from "@elpis/common";
-import {
-  BLANC_PY,
-  comparePointsDeCode,
-  intPy,
-  lowerPy,
-  prefixePy,
-  rstripPy,
-  splitlinesPy,
-  stripPy,
-  warnThrottled,
-} from "@elpis/common";
+import { BLANC_PY, comparePointsDeCode, intPy, splitlinesPy, warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
@@ -65,10 +55,10 @@ const sansDepot = (rp: string, p: string): string => (rp ? p.slice(rp.length + 1
 /** `_is_rf_candidate` : extension RF, ni fichier ni dossier ignorés, ni test. */
 function candidat(relDepot: string): boolean {
   const nom = base(relDepot);
-  if (!RF_LIB_EXTENSIONS.has(lowerPy(suffixe(nom))) || RF_IGNORE_FILES.has(nom)) return false;
+  if (!RF_LIB_EXTENSIONS.has(suffixe(nom).toLowerCase()) || RF_IGNORE_FILES.has(nom)) return false;
   const parties = relDepot.split("/");
   if (parties.some((d) => RF_IGNORE_DIRS.has(d))) return false;
-  const nm = lowerPy(nom);
+  const nm = nom.toLowerCase();
   if (nm.startsWith("test_") || nm.endsWith("_test.py")) return false;
   return !parties.slice(0, -1).some((d) => d === "tests" || d === "test" || d === "spec");
 }
@@ -339,7 +329,7 @@ function motCle(ins: Instr): Dict {
     name: titrePy(nom.replaceAll("_", " ")),
     method: nom,
     args: infos,
-    doc: prefixePy(docstring(ins.corps), 300),
+    doc: safeSlice(docstring(ins.corps), 0, 300),
   };
 }
 
@@ -384,7 +374,7 @@ const IMPORT = new RegExp(`^(Library|Resource)${B}{2,}((?:(?!${B}).)+)`, "u");
 
 /** `str.split()` sans argument. */
 function mots(s: string): string[] {
-  const t = stripPy(s);
+  const t = s.trim();
   return t ? t.split(new RegExp(`${B}+`, "u")) : [];
 }
 
@@ -399,7 +389,7 @@ function motsClesRobot(relDepot: string, contenu: string): Dict | null {
     cur = null;
   };
   for (const brute of splitlinesPy(contenu)) {
-    const ligne = rstripPy(brute);
+    const ligne = brute.trimEnd();
     if (SECTION_MC.test(ligne)) {
       section = "kw";
       fermer();
@@ -417,19 +407,19 @@ function motsClesRobot(relDepot: string, contenu: string): Dict | null {
     }
     if (section === "set") {
       const m = IMPORT.exec(ligne);
-      if (m) imports.push({ type: lowerPy(m[1] ?? ""), path: m[2] });
+      if (m) imports.push({ type: (m[1] ?? "").toLowerCase(), path: m[2] });
     } else if (section === "kw") {
       if (ligne && !" \t#".includes(ligne.charAt(0))) {
         fermer();
-        cur = { name: stripPy(ligne), args: [], doc: "" };
+        cur = { name: ligne.trim(), args: [], doc: "" };
       } else if (cur) {
         const c: Dict = cur;
-        const s = stripPy(ligne);
+        const s = ligne.trim();
         if (s.startsWith("[Documentation]"))
-          c["doc"] = prefixePy(stripPy(s.replaceAll("[Documentation]", "")), 300);
+          c["doc"] = safeSlice(s.replaceAll("[Documentation]", "").trim(), 0, 300);
         else if (s.startsWith("[Arguments]"))
           for (const brut of mots(s.replaceAll("[Arguments]", ""))) {
-            const a = stripPy(brut);
+            const a = brut.trim();
             const i = a.indexOf("=");
             if (i >= 0)
               (c["args"] as Dict[]).push({ name: a.slice(0, i), required: false, default: a.slice(i + 1) });
@@ -445,7 +435,7 @@ function motsClesRobot(relDepot: string, contenu: string): Dict | null {
   return {
     library: nom.slice(0, nom.length - ext.length),
     file: relDepot,
-    type: lowerPy(ext) === ".robot" ? "robot" : "resource",
+    type: ext.toLowerCase() === ".robot" ? "robot" : "resource",
     recommended_import: relDepot,
     imports,
     keywords: kws,
@@ -455,7 +445,7 @@ function motsClesRobot(relDepot: string, contenu: string): Dict | null {
 
 /** `_extract_kw`. */
 function bibliotheque(relDepot: string, contenu: string, init: boolean): Dict | null {
-  return lowerPy(suffixe(base(relDepot))) === ".py"
+  return suffixe(base(relDepot)).toLowerCase() === ".py"
     ? motsClesPython(relDepot, contenu, init)
     : motsClesRobot(relDepot, contenu);
 }
@@ -469,7 +459,7 @@ async function bibliotheques(esp: Espace, scan: string, rp: string): Promise<Dic
   return libs;
 }
 
-const norm = (s: string): string => stripPy(lowerPy(s).replaceAll("_", " ").replaceAll("-", " "));
+const norm = (s: string): string => s.toLowerCase().replaceAll("_", " ").replaceAll("-", " ").trim();
 
 const SELENIUM = new Set(
   [
@@ -567,7 +557,7 @@ async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
     for (const [lib, imp] of requis) {
       if (lib === "SeleniumLibrary") lignes.push("Library    SeleniumLibrary    timeout=10s");
       else {
-        const ext = lowerPy(suffixe(base(imp)));
+        const ext = suffixe(base(imp)).toLowerCase();
         lignes.push(`${ext === ".robot" || ext === ".resource" ? "Resource" : "Library"}    ${imp}`);
       }
     }
@@ -579,7 +569,7 @@ async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
 /** `git_rf`. */
 export async function gitRf(c: CompteGit, a: ArgsRf): Promise<Dict> {
   try {
-    return await rfDepot(c, lowerPy(stripPy(a.action || "")), a);
+    return await rfDepot(c, (a.action || "").trim().toLowerCase(), a);
   } catch (e) {
     if (estErreurValeur(e)) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/python.ts — plan d'un fichier Python sans `ast` : instructions et blocs lus sur les jetons, docstrings, signatures, décorateurs et bases réécrits comme `ast.unparse`, références par `tokenize`. */
 import type { Dict } from "@elpis/common";
-import { prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/common";
+import { splitlinesPy, safeSlice } from "@elpis/common";
 
 import { compilePattern, escapeLiteral, matcher } from "../pattern";
 import { identPy, lireBases, lireExpression, litteral, unparse } from "./expr-py";
@@ -220,9 +220,9 @@ function docstring(corps: readonly Instr[]): string {
   const doc = etendreTabs(lus.map((l) => l.texte).join(""));
   const ligne =
     splitlinesPy(doc)
-      .map((x) => stripPy(x))
+      .map((x) => x.trim())
       .find((x) => x) ?? "";
-  return prefixePy(ligne, 120);
+  return safeSlice(ligne, 0, 120);
 }
 
 function noms(j: readonly Jeton[]): string {
@@ -474,7 +474,7 @@ export function referencesPython(texte: string, nom: string, max: number): Dict[
     const sortie: Dict[] = [];
     for (let i = 0; i < lignes.length; i++)
       if (trouve(lignes[i] as string)) {
-        sortie.push({ line: i + 1, text: rstripPy(prefixePy(lignes[i] as string, 200)) });
+        sortie.push({ line: i + 1, text: safeSlice(lignes[i] as string, 0, 200).trimEnd() });
         if (sortie.length >= max) break;
       }
     return sortie;
@@ -484,7 +484,7 @@ export function referencesPython(texte: string, nom: string, max: number): Dict[
   const noter = (t: Jeton): boolean => {
     if (t.type !== "NAME" || t.texte !== nom || vues.has(t.l1)) return false;
     vues.add(t.l1);
-    sortie.push({ line: t.l1, text: rstripPy(prefixePy(lignes[t.l1 - 1] ?? "", 200)) });
+    sortie.push({ line: t.l1, text: safeSlice(lignes[t.l1 - 1] ?? "", 0, 200).trimEnd() });
     return sortie.length >= max;
   };
   const parcourir = (liste: readonly Jeton[]): boolean => {

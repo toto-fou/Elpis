@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/browser/page.ts — `pw_page` (inspection relevée par la mémoire AX, captures, texte, onglets…), `pw_dialog`, `pw_wait` (pause ou condition sondée par tranches, battement) et `pw_expect`. */
 import { setTimeout as dormir } from "node:timers/promises";
 
-import { estDict, reprPy, stripPy, strPy, veritePy } from "@elpis/common";
+import { estDict, reprPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   axExtractNodesFromInspect,
@@ -39,7 +39,7 @@ const CONDITIONS = [
 
 /** `selector` brut nettoyé, sinon le sélecteur de la cible DSL. */
 function selecteur(a: Dict): string {
-  return stripPy((a["selector"] as string) || "") || dslToSelector(a["target"] as string);
+  return ((a["selector"] as string) || "").trim() || dslToSelector(a["target"] as string);
 }
 
 /** `pw_page` : opérations de page (`action`/`op`) ; l'inspection alimente la mémoire AX (périmés revus ou supprimés). */

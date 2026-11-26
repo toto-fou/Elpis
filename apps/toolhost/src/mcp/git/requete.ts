@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/git/requete.ts — `git_query` (git_tools.py) : requêtes en lecture seule (status, log, diff, show, blame, branches, tags, remotes, conflicts, grep, files, find_text, read, repos). */
 
 import type { Dict } from "@elpis/common";
-import { intPy, longueurPy, lowerPy, prefixePy, splitlinesPy, stripPy, warnThrottled } from "@elpis/common";
+import { intPy, splitlinesPy, warnThrottled, safeSlice } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
 import { globMatch, ok, unquote } from "@elpis/mcp-tools";
 
@@ -56,13 +56,13 @@ const STAT_MAX = 6000;
 
 /** `--stat` borné : premières lignes tenant dans `STAT_MAX`, fichiers omis comptés, ligne de bilan gardée. */
 function statBorne(texte: string): [string, boolean] {
-  const lignes = splitlinesPy(texte).filter((l) => stripPy(l));
-  if (longueurPy(texte) <= STAT_MAX) return [lignes.join("\n"), false];
+  const lignes = splitlinesPy(texte).filter((l) => l.trim());
+  if (texte.length <= STAT_MAX) return [lignes.join("\n"), false];
   const bilan = BILAN_STAT.test(lignes[lignes.length - 1] ?? "") ? (lignes.pop() as string) : "";
   const gardees: string[] = [];
-  let taille = longueurPy(bilan);
+  let taille = bilan.length;
   for (const l of lignes) {
-    taille += longueurPy(l) + 1;
+    taille += l.length + 1;
     if (taille > STAT_MAX) break;
     gardees.push(l);
   }
@@ -77,14 +77,14 @@ async function diffBorne(c: CompteGit, rp: string, args: string[], argsStat: str
   if (!reussi(r)) return r;
   const texte = sortie(r);
   const entier = r["truncated"] !== true;
-  if (entier && longueurPy(texte) <= DIFF_APERCU) return r;
+  if (entier && texte.length <= DIFF_APERCU) return r;
   const st = await lectureGit(c, rp, argsStat, { maxOut: DIFF_LU });
   const [stat, statCoupe] = statBorne(reussi(st) ? sortie(st) : "");
   const bilan = BILAN_STAT.exec(stat.slice(stat.lastIndexOf("\n") + 1));
-  const tete = prefixePy(texte, DIFF_APERCU);
+  const tete = safeSlice(texte, 0, DIFF_APERCU);
   const montre = tete.includes("\n") ? tete.slice(0, tete.lastIndexOf("\n") + 1) : tete;
-  const total = entier ? longueurPy(texte) : null;
-  const n = longueurPy(montre);
+  const total = entier ? texte.length : null;
+  const n = montre.length;
   const taille = total === null ? `more than ${DIFF_LU} characters` : `${total} characters`;
   return ok({
     cmd: r["cmd"],
@@ -112,7 +112,7 @@ async function diffBorne(c: CompteGit, rp: string, args: string[], argsStat: str
 
 /** Requête sortie en erreur : référence inconnue reconnue, sinon `<action>_failed` ; `grep` sans résultat (code 1, rien sur stderr) reste un succès. */
 function echecRequete(act: string, r: Dict): Dict {
-  if (act === "grep" && r["returncode"] === 1 && !stripPy(String(r["stderr"] ?? ""))) return r;
+  if (act === "grep" && r["returncode"] === 1 && !String(r["stderr"] ?? "").trim()) return r;
   if (
     /unknown revision|bad revision|bad object|invalid object name|not a valid object name|needed a single revision/iu.test(
       String(r["stderr"] ?? ""),
@@ -165,7 +165,7 @@ async function depots(c: CompteGit): Promise<Dict> {
       entree["current_branch"] = br || "?";
       entree["default_branch"] = await baseParDefaut(c, rel);
       const st = await lectureGit(c, rel, ["status", "--porcelain=v1"], { timeout: 4, maxOut: 2000 });
-      entree["is_clean"] = st["ok"] === true && !stripPy(sortie(st));
+      entree["is_clean"] = st["ok"] === true && !sortie(st).trim();
     })().catch((e: unknown) => warnThrottled("git: reading a repository summary", redactedCause(e)));
     if (rel.split("/").includes(USER_GIT_SUBDIR)) entree["legacy_layout"] = true;
     trouves.push(entree);
@@ -213,7 +213,7 @@ async function trouverTexte(
   if (cible) args.push(":(glob)" + cible);
   const r = await lectureGit(c, rp, args, { timeout: 15, libres });
   if (r["ok"] !== true) return r;
-  if (r["returncode"] !== 0 && (r["returncode"] !== 1 || stripPy(String(r["stderr"] ?? ""))))
+  if (r["returncode"] !== 0 && (r["returncode"] !== 1 || String(r["stderr"] ?? "").trim()))
     return echecGit(
       r,
       "find_text_failed",
@@ -226,7 +226,7 @@ async function trouverTexte(
     if (j < 0) continue;
     const n = entierPy(ligne.slice(i + 1, j));
     if (n === null) continue;
-    hits.push({ file: ligne.slice(0, i), line: n, text: prefixePy(ligne.slice(j + 1), 260) });
+    hits.push({ file: ligne.slice(0, i), line: n, text: safeSlice(ligne.slice(j + 1), 0, 260) });
     if (hits.length >= cap) break;
   }
   return ok({ hits, count: hits.length, truncated: hits.length >= cap, via: "git_grep" });
@@ -252,7 +252,7 @@ async function requeteDepot(c: CompteGit, act: string, a: ArgsRequete): Promise<
       const rev: string[] = [];
       if (cible && cible2) rev.push(`${refSure(cible)}..${refSure(cible2)}`);
       else if (cible) {
-        const tl = lowerPy(cible);
+        const tl = cible.toLowerCase();
         rev.push(tl.includes("staged") || tl.includes("cached") ? "--staged" : refSure(cible));
       }
       return diffBorne(
@@ -288,7 +288,7 @@ async function requeteDepot(c: CompteGit, act: string, a: ArgsRequete): Promise<
     case "conflicts": {
       const r = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
       if (!reussi(r)) return echecGit(r, "conflicts_failed");
-      const liste = splitlinesPy(sortie(r)).filter((l) => stripPy(l));
+      const liste = splitlinesPy(sortie(r)).filter((l) => l.trim());
       return ok({
         count: liste.length,
         files: liste,
@@ -326,7 +326,7 @@ async function requeteDepot(c: CompteGit, act: string, a: ArgsRequete): Promise<
 /** `git_query` : `ValueError` → enveloppe de son message, toute autre panne → `unexpected: …` ; une commande sortie en erreur n'est jamais un succès. */
 export async function gitQuery(c: CompteGit, a: ArgsRequete): Promise<Dict> {
   try {
-    const act = lowerPy(stripPy(a.action || ""));
+    const act = (a.action || "").trim().toLowerCase();
     if (act === "repos") return await depots(c);
     return echecRequete(act, await requeteDepot(c, act, a));
   } catch (e) {

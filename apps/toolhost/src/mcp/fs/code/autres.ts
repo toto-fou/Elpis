@@ -3,18 +3,7 @@
 import type { Dict } from "@elpis/common";
 
 import { escapeLiteral } from "../pattern";
-import {
-  FlottantPy,
-  longueurPy,
-  lowerPy,
-  pyJsonLoads,
-  reprFlottant,
-  rstripPy,
-  splitlinesPy,
-  splitPy,
-  stripPy,
-  clesOrdonnees,
-} from "@elpis/common";
+import { FlottantPy, pyJsonLoads, reprFlottant, splitlinesPy, splitPy, clesOrdonnees } from "@elpis/common";
 
 function groupe(c: RegExpExecArray, nom: string): string | undefined {
   return c.groups?.[nom];
@@ -170,7 +159,7 @@ function methodesJs(corps: string, decalage: number, texte: string, lignes: Lign
     vues.add(ligne);
     const accolade = decalage + corps.indexOf("{", finDe(c));
     const fin = accolade > decalage ? finDeBloc(texte, accolade, lignes, true) : ligne;
-    const gs = stripPy(groupe(c, "gs") ?? "");
+    const gs = (groupe(c, "gs") ?? "").trim();
     let kind = "method";
     if (gs === "get") kind = "getter";
     else if (gs === "set") kind = "setter";
@@ -181,7 +170,7 @@ function methodesJs(corps: string, decalage: number, texte: string, lignes: Lign
       (groupe(c, "gen") ? "*" : "") +
       nom +
       "(" +
-      stripPy(groupe(c, "args") ?? "") +
+      (groupe(c, "args") ?? "").trim() +
       ")";
     sortie.push({ kind, name: nom, line: ligne, end_line: fin, signature: sig });
   }
@@ -216,7 +205,7 @@ export function outlineJs(texte: string): Dict[] {
         " " +
         groupe(c, "name") +
         "(" +
-        stripPy(groupe(c, "args") ?? "") +
+        (groupe(c, "args") ?? "").trim() +
         ")",
     });
   }
@@ -244,7 +233,7 @@ export function outlineJs(texte: string): Dict[] {
         " = " +
         (groupe(c, "async") ? "async " : "") +
         "(" +
-        stripPy(args) +
+        args.trim() +
         ") => …",
     });
   }
@@ -302,12 +291,12 @@ export function outlineRobot(texte: string): Dict[] {
   };
   splitlinesPy(texte).forEach((ln, k) => {
     const i = k + 1;
-    const net = rstripPy(ln);
+    const net = ln.trimEnd();
     if (!net) return;
     const c = RF_SECTION.exec(net);
     if (c !== null && c.index === 0) {
       vider();
-      let sec = lowerPy(c[1] as string).replaceAll(" ", "");
+      let sec = (c[1] as string).toLowerCase().replaceAll(" ", "");
       if (sec.includes("testcase")) sec = "test_cases";
       else if (sec.includes("keyword")) sec = "keywords";
       else if (sec.includes("variable")) sec = "variables";
@@ -331,7 +320,9 @@ export function outlineRobot(texte: string): Dict[] {
     } else if (courante === "settings" && debut) {
       const s = DEUX_BLANCS.exec(net);
       const premier = s === null ? net : net.slice(0, s.index);
-      const kind = ["library", "resource", "variables"].includes(lowerPy(premier)) ? "import" : "setting";
+      const kind = ["library", "resource", "variables"].includes(premier.toLowerCase())
+        ? "import"
+        : "setting";
       (((noeud as Dict)["children"] ??= []) as Dict[]).push({ kind, name: net, line: i });
     } else if (courante === "variables" && debut) {
       (((noeud as Dict)["children"] ??= []) as Dict[]).push({
@@ -435,7 +426,7 @@ export function localiserNom(texte: string, valeur: string, pres = 1): number {
 function typeJson(v: unknown): string {
   if (v instanceof Map) return `object (${v.size} keys)`;
   if (Array.isArray(v)) return `array (${v.length} items)`;
-  if (typeof v === "string") return `string (${longueurPy(v)} chars)`;
+  if (typeof v === "string") return `string (${v.length} chars)`;
   if (typeof v === "boolean") return `bool (${v ? "True" : "False"})`;
   if (v === null) return "null";
   if (v instanceof FlottantPy) return `float (${v.toString()})`;
@@ -480,7 +471,7 @@ export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dic
   const plats: { niveau: number; kind: string; name: string; line: number }[] = [];
   let code = false;
   splitlinesPy(texte).forEach((ln, k) => {
-    if (stripPy(ln).startsWith("```")) {
+    if (ln.trim().startsWith("```")) {
       code = !code;
       return;
     }
@@ -489,7 +480,7 @@ export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dic
     if (c === null || c.index !== 0) return;
     const niveau = (groupe(c, "hash") as string).length;
     if (niveau > maxDepth) return;
-    plats.push({ niveau, kind: `h${niveau}`, name: stripPy(groupe(c, "text") as string), line: k + 1 });
+    plats.push({ niveau, kind: `h${niveau}`, name: (groupe(c, "text") as string).trim(), line: k + 1 });
   });
   const racine: Dict[] = [];
   const pile: [number, Dict][] = [];

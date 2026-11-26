@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/navigation.ts — outil `code` (fs_tools.py) : plan d'un fichier ou d'un lot, symboles, définitions et références sous un dossier (préfiltre par l'agent, lectures groupées). */
 import { estErreurAgent } from "@elpis/sandbox";
-import { intPy, longueurPy, lowerPy, poserCle, stripPy, strPy, veritePy } from "@elpis/common";
+import { intPy, poserCle, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { asList, getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -51,7 +51,7 @@ export function plusLongFragment(s: string): string {
   }
   morceaux.push(s.slice(debut));
   let meilleur = morceaux[0] as string;
-  for (const x of morceaux) if (longueurPy(x) > longueurPy(meilleur)) meilleur = x;
+  for (const x of morceaux) if (x.length > meilleur.length) meilleur = x;
   return meilleur;
 }
 
@@ -101,7 +101,7 @@ export async function codeOutil(a: ArgsCode, ctx: ContexteAppel): Promise<Dict> 
   let lieu = "";
   try {
     const esp = await Espace.pour(username);
-    const act = lowerPy(stripPy(a.action || ""));
+    const act = (a.action || "").trim().toLowerCase();
     const chemins = asList(a.paths);
     const exclus = asList(a.exclude)
       .filter((e) => veritePy(e))

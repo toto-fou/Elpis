@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
 import type { Dict } from "@elpis/common";
-import { intPy, lowerPy, stripPy, warnThrottled } from "@elpis/common";
+import { intPy, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
@@ -137,7 +137,7 @@ async function ecrireEtNoter(c: CompteGit, rel: string, contenu: string): Promis
 
 async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
   const rp = await depotSur(c.esp, a.repo);
-  const act = lowerPy(stripPy(a.action || ""));
+  const act = (a.action || "").trim().toLowerCase();
   const rel = fichierDuDepot(rp, a.path);
   if (await dansDossierGit(c.esp, rel))
     return errGit(
@@ -146,7 +146,7 @@ async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
       { path: a.path },
     );
   if (act === "write") {
-    const mode = lowerPy(stripPy(a.mode || "overwrite"));
+    const mode = (a.mode || "overwrite").trim().toLowerCase();
     if (mode !== "overwrite" && mode !== "append") return errGit("invalid_mode", "Use: overwrite|append");
     let nouveau = a.content || "";
     const existe = (await c.esp.stat(rel))["kind"] !== "missing";

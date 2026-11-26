@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/clone.ts — `git_clone` (git_tools.py) : clone par le relais authentifiant, avec le jeton du compte git de l'hôte lu par le core pour l'opération réseau seulement (aucun jeton n'est reçu de l'agent). */
 import type { Dict } from "@elpis/common";
-import { prefixePy, reprPy, stripPy, warnThrottled } from "@elpis/common";
+import { reprPy, warnThrottled, safeSlice } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
 
@@ -42,7 +42,7 @@ function cheminPosix(brut: string): { absolu: boolean; parties: string[]; posix:
 /** `git_clone` : dossier déduit de l'URL, clone par le relais (qui demande au core le jeton du compte git de l'hôte) ; la présence d'un jeton, vérifiée sans le lire, choisit le conseil en cas d'échec. */
 export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
   try {
-    const url = stripPy(a.url || "");
+    const url = (a.url || "").trim();
     let dest = a.into_path;
     if (!dest) {
       const m = /\/([^/]+?)(?:\.git)?\/?$/u.exec(url);
@@ -99,13 +99,13 @@ export async function gitClone(c: CompteGit, a: ArgsClone): Promise<Dict> {
         "Only http(s) URLs allowed (no ssh/file/git:, no embedded creds) and the host must not resolve to a loopback or link-local address (SSRF protection).",
       );
     if (!reussi(cl)) {
-      const detail = stripPy(String(cl["stderr"] || cl["stdout"] || cl["fix"] || ""));
+      const detail = String(cl["stderr"] || cl["stdout"] || cl["fix"] || "").trim();
       const conseil = avecJeton
         ? "Check the Git account's token (the user updates it in Settings › Secrets › Git accounts), the URL, or the network connectivity."
         : SANS_COMPTE_GIT;
       return errGit(
         "clone_failed",
-        `git clone failed: ${prefixePy(detail, 400) || "no output"}. ${conseil}`,
+        `git clone failed: ${safeSlice(detail, 0, 400) || "no output"}. ${conseil}`,
         {
           remote: url,
           credentialed: avecJeton,

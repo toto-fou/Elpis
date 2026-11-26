@@ -2,7 +2,6 @@
 /** packages/auth/src/cookie.ts — cookie de session au format TS : base64url(JSON) « . » base64url(HMAC-SHA256), attributs de Starlette. */
 import { createHmac } from "node:crypto";
 
-import { stripPy } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/security";
 
@@ -74,8 +73,8 @@ export function valeurCookie(entete: string | undefined, nom: string): string | 
   let trouvee: string | undefined;
   for (const morceau of (entete ?? "").split(";")) {
     const egal = morceau.indexOf("=");
-    const cle = stripPy(egal >= 0 ? morceau.slice(0, egal) : "");
-    const v = stripPy(egal >= 0 ? morceau.slice(egal + 1) : morceau);
+    const cle = (egal >= 0 ? morceau.slice(0, egal) : "").trim();
+    const v = (egal >= 0 ? morceau.slice(egal + 1) : morceau).trim();
     if ((cle || v) && cle === nom) trouvee = deguillemeter(v);
   }
   return trouvee;

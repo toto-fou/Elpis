@@ -9,8 +9,8 @@ import {
   bestEffort,
   comparePointsDeCode,
   intPy,
-  stripPy,
   strPy,
+  safeSlice,
   veritePy,
 } from "@elpis/common";
 
@@ -92,7 +92,7 @@ export function familles(v: unknown): string[] {
   const items = Array.isArray(v) ? v : strPy(veritePy(v) ? v : "").split(",");
   const out: string[] = [];
   for (const brut of items) {
-    const f = stripPy(strPy(veritePy(brut) ? brut : ""));
+    const f = strPy(veritePy(brut) ? brut : "").trim();
     if (f && FAMILLES_EXTERNES.includes(f) && !out.includes(f)) out.push(f);
   }
   return out;
@@ -124,16 +124,16 @@ function typeActif(type: TypeJeton, pol: Politique): boolean {
 }
 
 export function typeDe(jeton: string): TypeJeton | null {
-  const p = strPy(veritePy(jeton) ? jeton : "").slice(0, 4);
+  const p = (veritePy(jeton) ? jeton : "").slice(0, 4);
   return (TYPES.find((t) => PREFIXES[t] === p) ?? null) as TypeJeton | null;
 }
 
-/** `s.split()` de Python : coupe sur les blancs Unicode de `str.isspace`. */
+/** Mots de `s`, séparés par les blancs de `trim()` (jeu JavaScript, qui n'inclut pas U+001C..U+001F ni U+0085). */
 function motsPy(s: string): string[] {
   const mots: string[] = [];
   let mot = "";
   for (const c of s) {
-    if (stripPy(c)) {
+    if (c.trim()) {
       mot += c;
     } else if (mot) {
       mots.push(mot);
@@ -145,9 +145,7 @@ function motsPy(s: string): string[] {
 }
 
 export function nomPropre(nom: unknown, defaut: string): string {
-  const n = Array.from(motsPy(strPy(veritePy(nom) ? nom : "")).join(" "))
-    .slice(0, NOM_MAX)
-    .join("");
+  const n = safeSlice(motsPy(strPy(veritePy(nom) ? nom : "")).join(" "), 0, NOM_MAX);
   return n || defaut;
 }
 
@@ -165,7 +163,7 @@ export function validerDemandeOutils(
       : fams !== null && typeof fams === "object" && veritePy(fams)
         ? Object.keys(fams)
         : [];
-  const demandees = iterable.map((f) => stripPy(strPy(f))).filter(Boolean);
+  const demandees = iterable.map((f) => strPy(f).trim()).filter(Boolean);
   const refusees = demandees.filter((f) => !permises.includes(f));
   if (refusees.length)
     throw new ErreurJeton(
@@ -297,9 +295,9 @@ export async function resoudreJeton(
   types: readonly string[] = ["tools"],
   toucher = true,
 ): Promise<JetonResolu | null> {
-  const tok = stripPy(String(jeton ?? ""));
+  const tok = String(jeton ?? "").trim();
   const type = typeDe(tok);
-  if (!type || !types.includes(type) || Array.from(tok).length < 20) return null;
+  if (!type || !types.includes(type) || tok.length < 20) return null;
   const config = dep.config();
   const pol = politique(config);
   if (!typeActif(type, pol)) return null;

@@ -3379,11 +3379,6 @@
       "count": 3
     }
   },
-  "packages/auth/src/cookie.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/auth/src/dict.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -3391,7 +3386,7 @@
   },
   "packages/auth/src/garde.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/auth/src/groupes.ts": {
@@ -3411,7 +3406,7 @@
   },
   "packages/auth/src/jetons.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/auth/src/oauth.ts": {

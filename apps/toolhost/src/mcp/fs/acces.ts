@@ -9,9 +9,9 @@ import {
   ErreurPython,
   guessTypePy,
   intPy,
-  prefixePy,
   veritePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -241,7 +241,7 @@ export function errAgent(e: ErreurAgent, rel: string): Dict {
   if (connu === undefined) {
     if (INJOIGNABLE.has(e.code))
       return errFs("sandbox_unavailable", "The sandbox container could not be reached; retry in a moment.", {
-        detail: prefixePy(e.message, 200),
+        detail: safeSlice(e.message, 0, 200),
       });
     const r = errFs(e.code, "", { path: p });
     const texte = agentEnAnglais(e.code, e.message) || e.code.replaceAll("_", " ");

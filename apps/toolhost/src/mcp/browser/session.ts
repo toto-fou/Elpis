@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/session.ts — `pw_session` : ouverture (garde de l'adresse ; quand un secret attaché couvre l'origine, session ordinaire ouverte pour lui avec le TLS de sa politique et un `http-auth` appliqué, liée à ce secret et reprise pour lui ensuite ; propriété posée par l'outil), arrêt, état, liste, nettoyage ; aucun identifiant n'est accepté ni retenu. */
-import {
-  ErreurPython,
-  estDict,
-  intPy,
-  lowerPy,
-  nomTypePy,
-  reprPy,
-  stripPy,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { ErreurPython, estDict, intPy, nomTypePy, reprPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { randomBytes } from "node:crypto";
 
@@ -36,7 +26,7 @@ export const SESSION_DISPARUE = new Set(["session_not_found", "session_expired"]
 
 /** `viewport="LxH"` → `{width, height}`, `null` si illisible. */
 function fenetre(viewport: string): Dict | null {
-  const v = lowerPy(viewport);
+  const v = viewport.toLowerCase();
   const i = v.indexOf("x");
   if (i < 0) return null;
   try {
@@ -155,7 +145,7 @@ async function demarrer(
   if (appel.refus !== null) return appel.refus;
   const { client, username, portee } = appel.appel;
   const url = a["url"] as string;
-  if (!stripPy(url || ""))
+  if (!(url || "").trim())
     return errPw("url_required", "", {
       message: "pw_session(action='start') requires url= — starting IS the navigation.",
       fix: "call pw_session(action='start', url='https://…'). An already-open session is reused and the url opens in a NEW TAB (pw_page action='tabs'/'tab_switch'). On a session you already have, pw_act(action='goto', url='https://…') navigates the current tab.",
@@ -283,7 +273,7 @@ export function pwSession(s: ServicesBrowser) {
       const r = await client.req("GET", "/sessions");
       const filtre = a["url_filter"] as string;
       if (estDict(r) && filtre && Array.isArray(r["sessions"])) {
-        const f = lowerPy(filtre);
+        const f = filtre.toLowerCase();
         const retenues = (r["sessions"] as unknown[]).filter((x) => {
           if (!estDict(x)) throw new TypeError(`'${nomTypePy(x)}' object has no attribute 'get'`);
           return minusculesPy(x["url"] ?? "").includes(f) || minusculesPy(x["origin"] ?? "").includes(f);

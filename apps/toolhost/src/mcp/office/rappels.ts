@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { intPy, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
+import { intPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { MAX_FILE } from "@elpis/fichiers";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
@@ -353,7 +353,7 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
     try {
       const sorties = await d.rendreEcharts(options);
       for (const s of sorties) {
-        const erreur = stripPy(String(s["error"] ?? ""));
+        const erreur = String(s["error"] ?? "").trim();
         if (erreur)
           journalLimite(d.journal, `svg:${erreur.slice(0, 60)}`, `[office] graphique non rendu : ${erreur}`);
       }

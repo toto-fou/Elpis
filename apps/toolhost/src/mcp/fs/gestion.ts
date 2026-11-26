@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/gestion.ts — `manage_files` (fs_tools.py) : copy, move, delete, chmod, mkdir et batch_delete par l'agent, verrous de fichier, historique de session et `files_changed`. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { intPy, lowerPy, rstripPy, stripPy, veritePy } from "@elpis/common";
+import { intPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { TOO_BIG } from "@elpis/fichiers";
 import { getUsername, ok } from "@elpis/mcp-tools";
@@ -57,7 +57,7 @@ export async function manageFiles(a: ArgsGestion, ctx: ContexteAppel): Promise<D
   let rel = "";
   try {
     const esp = await Espace.pour(username);
-    const act = lowerPy(stripPy(a.action || ""));
+    const act = (a.action || "").trim().toLowerCase();
     const suivi = esp.uid > 0;
 
     const enlever = async (r: string, e: Dict, missingOk = false): Promise<Instantane | null> => {
@@ -232,7 +232,7 @@ export async function manageFiles(a: ArgsGestion, ctx: ContexteAppel): Promise<D
       let ed = await esp.stat(drel);
       if (
         !meme(ed) &&
-        (ed["kind"] === "dir" || (rstripPy(a.dest).endsWith("/") && ed["kind"] === "missing"))
+        (ed["kind"] === "dir" || (a.dest.trimEnd().endsWith("/") && ed["kind"] === "missing"))
       ) {
         const nom = rel.slice(rel.lastIndexOf("/") + 1);
         drel = drel ? `${drel}/${nom}` : nom;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/elements.ts — `pw_find`, `pw_act` (crochets de la mémoire AX avant et après le geste) et `pw_chain` : cibles en DSL traduites pour le service. */
-import { estDict, reprPy, stripPy, veritePy } from "@elpis/common";
+import { estDict, reprPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { messageErreur } from "@elpis/mcp";
@@ -308,7 +308,7 @@ function etape(brute: Dict): Dict {
                     ? d["name"]
                     : null;
     // Cible sans clé (`#resultats`, un texte) : lue par le service comme un sélecteur ou un texte, jamais perdue.
-    const nue = Object.keys(d).length === 0 ? stripPy(e["target"] as string) : "";
+    const nue = Object.keys(d).length === 0 ? (e["target"] as string).trim() : "";
     if ((repli !== null || nue) && !Object.hasOwn(e, "selector")) e["selector"] = repli ?? nue;
     delete e["target"];
   }

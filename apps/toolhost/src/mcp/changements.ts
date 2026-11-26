@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/changements.ts — fichiers modifiés par une commande (shell, script de skill, action git) : relevé avant/après par l'agent, historique de session et `files_changed` (llm_core/tools/_work_changes.py). */
-import {
-  estDict,
-  journalDe,
-  longueurPy,
-  rstripPy,
-  splitlinesPy,
-  unifiedDiff,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, journalDe, splitlinesPy, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import {
@@ -88,7 +80,7 @@ export function statsLignes(avant: Uint8Array, apres: Uint8Array): [number, numb
     if (!(e instanceof TypeError)) throw e;
     return null;
   }
-  if (longueurPy(a) + longueurPy(b) > 4 * 1024 * 1024) return null;
+  if (a.length + b.length > 4 * 1024 * 1024) return null;
   const la = splitlinesPy(a);
   const lb = splitlinesPy(b);
   return la.length > MAX_LIGNES_DIFF || lb.length > MAX_LIGNES_DIFF ? null : compterDiff(la, lb);
@@ -142,7 +134,7 @@ export class WorkChanges {
     this.uid = uid;
     this.username = username;
     this.source = source;
-    this.prefixe = rstripPy(containerPrefix, "/");
+    this.prefixe = trimEndChars(containerPrefix, "/");
     this.bac = safeSandboxName(username);
   }
 

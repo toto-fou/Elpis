@@ -10,7 +10,6 @@ import {
   estErreurAnnulation,
   longueurPy,
   prefixePy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
@@ -260,7 +259,7 @@ export function environnementJob(env: Readonly<Record<string, string>>): Record<
 
 /** Libellé : celui donné, sinon les 40 premiers caractères de la commande ; 60 au plus. */
 export function libelle(label: string, commande: string): string {
-  const l = stripPy(label) || Array.from(stripPy(commande)).slice(0, 40).join("");
+  const l = label.trim() || Array.from(commande.trim()).slice(0, 40).join("");
   return Array.from(l).slice(0, MAX_LABEL).join("");
 }
 
@@ -405,7 +404,7 @@ export async function lancer(
   chatId: string,
   ctx: ContexteAppel,
 ): Promise<Lance | { readonly refus: Dict }> {
-  if (typeof args.command !== "string" || !stripPy(args.command))
+  if (typeof args.command !== "string" || !args.command.trim())
     throw invalide("command required", "Provide the command to run.");
   if (longueurPy(args.command) > MAX_COMMANDE || args.command.includes("\0"))
     throw invalide(`command: ${MAX_COMMANDE} characters max, no NUL`);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/index.ts — code_intel.py : langage d'après l'extension, plans, symboles, définitions, références et résumé (Python par un analyseur TS, autres langages par les replis sans tree-sitter). */
 import type { Dict } from "@elpis/common";
-import { estAlnumPy, lowerPy, prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/common";
+import { estAlnumPy, splitlinesPy, safeSlice } from "@elpis/common";
 
 import { compilePattern, escapeLiteral, matcher } from "../pattern";
 import { parseYamlDocuments, yamlValue } from "../yaml-read";
@@ -50,7 +50,7 @@ export function suffixe(p: string): string {
 
 /** `detect_language` : clé du langage d'après l'extension, `unknown` sinon. */
 export function detecterLangage(p: string): string {
-  return EXTENSIONS[lowerPy(suffixe(p))] ?? "unknown";
+  return EXTENSIONS[suffixe(p).toLowerCase()] ?? "unknown";
 }
 
 const META_ANSIBLE = new Set(["name", "when", "with_items", "loop", "tags", "register", "become", "become_user", "delegate_to", "run_once", "ignore_errors", "vars", "notify", "changed_when", "failed_when", "no_log", "block", "rescue", "always"]); // prettier-ignore
@@ -262,7 +262,7 @@ export function trouverDefinition(texte: string, langage: string, nom: string): 
 }
 
 function normRobot(s: string): string {
-  return stripPy(lowerPy(s).replaceAll("_", " ").replaceAll("-", " "));
+  return s.toLowerCase().replaceAll("_", " ").replaceAll("-", " ").trim();
 }
 
 function parLigne(texte: string, nettoye: string, nom: string, max: number): Dict[] {
@@ -272,7 +272,7 @@ function parLigne(texte: string, nettoye: string, nom: string, max: number): Dic
   const sortie: Dict[] = [];
   for (let i = 0; i < Math.min(orig.length, net.length); i++)
     if (trouve(net[i] as string)) {
-      sortie.push({ line: i + 1, text: rstripPy(prefixePy(orig[i] as string, 200)) });
+      sortie.push({ line: i + 1, text: safeSlice(orig[i] as string, 0, 200).trimEnd() });
       if (sortie.length >= max) break;
     }
   return sortie;
@@ -296,7 +296,7 @@ export function trouverReferences(texte: string, langage: string, nom: string, m
     const sortie: Dict[] = [];
     splitlinesPy(texte).forEach((ln, i) => {
       if (sortie.length >= max) return;
-      if (normRobot(ln).includes(cible)) sortie.push({ line: i + 1, text: rstripPy(prefixePy(ln, 200)) });
+      if (normRobot(ln).includes(cible)) sortie.push({ line: i + 1, text: safeSlice(ln, 0, 200).trimEnd() });
     });
     return sortie;
   }

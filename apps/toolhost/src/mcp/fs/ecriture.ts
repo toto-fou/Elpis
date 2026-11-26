@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 
 import { estErreurAgent, which } from "@elpis/sandbox";
-import { estDict, ErreurPython, longueurPy, lowerPy, nomTypePy, stripPy, strPy } from "@elpis/common";
+import { estDict, ErreurPython, nomTypePy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "@elpis/fichiers";
 import { asList, err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
@@ -142,7 +142,7 @@ export async function essayerFormat(
   nom: string,
   contenu: string,
 ): Promise<[string, string, BilanFormat | null]> {
-  const ext = lowerPy(suffixe(nom));
+  const ext = suffixe(nom).toLowerCase();
   const entree = (): Buffer => encoderPy(contenu, "utf-8");
   const choix: readonly [string, readonly string[], string | undefined][] = [
     ["black", ["black", "--quiet", "--stdin-filename", nom, "-"], "/"],
@@ -203,7 +203,7 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
     if (shaRefus !== null) return shaRefus;
     const elide = refusContenuElide(p, a);
     if (elide !== null) return elide;
-    const mode = lowerPy(stripPy(a.mode || "write"));
+    const mode = (a.mode || "write").trim().toLowerCase();
     const jumeau = await esp.jumeauUnicode(rel);
     const jumeauKw: Dict = jumeau ? { warning: jumeau } : {};
     if (mode === "mkdir")
@@ -263,7 +263,7 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
     if (mode !== "write" && mode !== "append")
       return errFs("invalid_mode", "Use: write|append|b64 (mkdir → manage_files).");
     const limite = MAX_WRITE_CHARS;
-    const n = longueurPy(a.content);
+    const n = a.content.length;
     if (n > limite)
       return errFs("too_large", `Max ${limite} chars. Split into multiple writes or use edit_file.`, {
         chars: n,
@@ -304,7 +304,7 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
       ancienTexte = ancien;
     } else if (mode === "write" && ancienBrut !== null && !gros) {
       const brut = ancienBrut as Buffer;
-      const utf8 = ["utf-8", "utf8"].includes(lowerPy(a.encoding).replaceAll("_", "-"));
+      const utf8 = ["utf-8", "utf8"].includes(a.encoding.toLowerCase().replaceAll("_", "-"));
       const bom = utf8 && brut.subarray(0, 3).equals(BOM_UTF8);
       try {
         ancienTexte = decoderPy(brut, bom ? "utf-8-sig" : a.encoding, "strict");
@@ -471,7 +471,7 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
     const lfSeuls = brutTexte.split("\n").length - 1 - nCrlf;
     const fichierCrlf = crlf && lfSeuls === 0;
     const ancien = crlf ? brutTexte.replaceAll("\r\n", "\n") : brutTexte;
-    const act = lowerPy(stripPy(a.action || ""));
+    const act = (a.action || "").trim().toLowerCase();
     let edits = asList(a.edits);
     let avant = textes(a.before_context);
     let apres = textes(a.after_context);

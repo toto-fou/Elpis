@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/appel.ts — appel d'un outil pw_* : compte, refus d'une session d'autrui ou, pour un sous-agent, d'une session ouverte pour un secret qui exclut les sous-agents, client du service au propriétaire du compte, mémoire AX de la base de l'hôte. */
-import { estDict, intPy, lowerPy, nomTypePy, strPy, veritePy } from "@elpis/common";
+import { estDict, intPy, nomTypePy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import {
@@ -151,7 +151,7 @@ export function ouChamps(d: Dict, ...cles: string[]): unknown {
 export function minusculesPy(v: unknown): string {
   if (!veritePy(v)) return "";
   if (typeof v !== "string") throw new TypeError(`'${nomTypePy(v)}' object has no attribute 'lower'`);
-  return lowerPy(v);
+  return v.toLowerCase();
 }
 
 /** URL de la page après l'action : `url` ou `current_url` du résultat, sinon celle du service. */

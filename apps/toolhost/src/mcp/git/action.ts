@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/action.ts — `git_action` (git_tools.py) : init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check ; aucun commit ni push ici. */
 import type { Dict } from "@elpis/common";
-import { lowerPy, reprPy, splitlinesPy, stripPy } from "@elpis/common";
+import { reprPy, splitlinesPy } from "@elpis/common";
 import { AgentError, RelayRefused } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
 
@@ -97,7 +97,7 @@ async function echecFusion(c: CompteGit, rp: string, b: string, courante: string
       { branch: b, current_branch: ici },
     );
   const cr = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflits = splitlinesPy(sortie(cr)).filter((l) => stripPy(l));
+  const conflits = splitlinesPy(sortie(cr)).filter((l) => l.trim());
   if (conflits.length)
     return echecGit(r, "merge_conflict", SORTIE_CONFLIT, {
       branch: b,
@@ -167,7 +167,7 @@ async function initOuClone(c: CompteGit, act: string, a: ArgsActionGit): Promise
       "target required",
       "Pass target='<https-url>' (https:// only). Example: target='https://github.com/user/repo.git'",
     );
-  const url = stripPy(a.target);
+  const url = a.target.trim();
   if (existe)
     return errGit(
       `repo_exists: ${repo}`,
@@ -215,7 +215,7 @@ async function cherryCheck(c: CompteGit, rp: string, cible: string): Promise<Dic
   const ref = refSure(cible);
   const st = await lectureGit(c, rp, ["status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
   if (st["ok"] !== true) return st;
-  const sale = splitlinesPy(sortie(st)).filter((l) => stripPy(l));
+  const sale = splitlinesPy(sortie(st)).filter((l) => l.trim());
   if (sale.length)
     return errGit(
       "dirty_tree",
@@ -224,7 +224,7 @@ async function cherryCheck(c: CompteGit, rp: string, cible: string): Promise<Dic
     );
   const r = await executer(c, rp, ["git", "cherry-pick", "--no-commit", ref]);
   const cr = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflits = splitlinesPy(sortie(cr)).filter((l) => stripPy(l));
+  const conflits = splitlinesPy(sortie(cr)).filter((l) => l.trim());
   await executer(c, rp, ["git", "cherry-pick", "--abort"]);
   await executer(c, rp, ["git", "reset", "--hard", "HEAD"]);
   if (!conflits.length && !reussi(r))
@@ -282,7 +282,7 @@ async function actionDepot(c: CompteGit, act: string, a: ArgsActionGit): Promise
       }
       const mode = (
         { "ff-only": "--ff-only", rebase: "--rebase", merge: "--no-rebase" } as Record<string, string>
-      )[lowerPy(a.strategy || "ff-only")];
+      )[(a.strategy || "ff-only").toLowerCase()];
       if (mode === undefined) return errGit("bad strategy", "ff-only|merge|rebase");
       const ici = b ? (await brancheCourante(c, rp)) || "" : "";
       if (b && b !== ici && estProtegee(ici, await politique(c, rp)))
@@ -320,7 +320,7 @@ async function actionDepot(c: CompteGit, act: string, a: ArgsActionGit): Promise
       const b = brancheValide(a.branch);
       const option = (
         { "ff-only": "--ff-only", "no-ff": "--no-ff", squash: "--squash" } as Record<string, string>
-      )[lowerPy(a.strategy || "ff-only")];
+      )[(a.strategy || "ff-only").toLowerCase()];
       if (option === undefined) return errGit("bad strategy", "ff-only|no-ff|squash");
       const ici = (await brancheCourante(c, rp)) || "";
       if (estProtegee(ici, await politique(c, rp)))
@@ -353,7 +353,7 @@ async function actionDepot(c: CompteGit, act: string, a: ArgsActionGit): Promise
 export function gitAction(c: CompteGit, a: ArgsActionGit): Promise<Dict> {
   return avecChangements("git", releve(c, a.action, a.dry_run), async () => {
     try {
-      const act = lowerPy(stripPy(a.action || ""));
+      const act = (a.action || "").trim().toLowerCase();
       const r =
         act === "init" || act === "clone" ? await initOuClone(c, act, a) : await actionDepot(c, act, a);
       return echecGit(r, `${act}_failed`, CONSEILS[act] ?? "");

@@ -7,13 +7,9 @@ import {
   estDict,
   getCloseMatches,
   intPy,
-  longueurPy,
-  lowerPy,
-  prefixePy,
-  rstripPy,
   splitlinesPy,
-  stripPy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/mcp-tools";
@@ -41,7 +37,7 @@ function occurrencesDe(texte: string, offs: readonly number[]): Dict {
   const occurrences = offs.slice(0, 5).map((o) => {
     const ligne = compterNl(texte, o);
     const t = lignes[ligne] ?? "";
-    return { line: ligne + 1, text: longueurPy(t) > 80 ? prefixePy(t, 80) : t };
+    return { line: ligne + 1, text: t.length > 80 ? safeSlice(t, 0, 80) : t };
   });
   return { occurrences, total: offs.length };
 }
@@ -203,7 +199,7 @@ export function enrichirErreur(r: Dict): Dict {
 }
 /** `_edit_err` : codes stables `old_str_not_found` / `old_str_ambiguous`, sinon `_err`. */
 export function errEdition(e: Error, o: { prefixe?: string; hint?: string; kw?: Dict } = {}): Dict {
-  const ml = lowerPy(e.message);
+  const ml = e.message.toLowerCase();
   const msg = `${o.prefixe ?? ""}${e.message}`;
   const extra = e instanceof ErreurEdition ? e.extra : {};
   if (ml.includes("not found") || ml.includes("matched 0 times"))
@@ -226,8 +222,7 @@ const REDOS_NESTED = /\([^()]*[+*][^()]*\)[+*]/u;
 /** `_check_regex_safe` : motif trop long ou à quantificateur imbriqué refusé avant compilation (`re.error`) ; un refus lisible, la protection de la boucle est le thread tué à l'échéance. */
 export function verifierRegexSure(motif: string): void {
   if (!motif) return;
-  if (longueurPy(motif) > 2000)
-    throw new PatternError("pattern too long (>2000 chars) — denial-of-service risk");
+  if (motif.length > 2000) throw new PatternError("pattern too long (>2000 chars) — denial-of-service risk");
   if (REDOS_NESTED.test(motif))
     throw new PatternError("pattern at risk of catastrophic backtracking (nested quantifier)");
 }
@@ -249,7 +244,7 @@ export function splitlinesGarde(s: string): string[] {
 
 /** `str.count(sous)` sans chevauchement. */
 export function compter(texte: string, sous: string): number {
-  if (!sous) return longueurPy(texte) + 1;
+  if (!sous) return texte.length + 1;
   let n = 0;
   for (let i = texte.indexOf(sous); i >= 0; i = texte.indexOf(sous, i + sous.length)) n++;
   return n;
@@ -276,7 +271,7 @@ function compterNl(texte: string, fin: number): number {
 const BLANCS_PY = new RegExp(`${BLANC_PY}+`, "gu");
 
 function normCtx(s: string): string {
-  return stripPy(s.replace(BLANCS_PY, " "));
+  return s.replace(BLANCS_PY, " ").trim();
 }
 
 /** `_find_str_with_context` : positions (unités UTF-16) de `cible` dont les lignes voisines correspondent au contexte. */
@@ -330,7 +325,7 @@ function indentDe(s: string): string {
 /** `_flexible_block_matches` : blocs alignés sur les lignes, tolérant blancs de fin et décalage d'indentation uniforme. */
 export function blocsSouples(texte: string, cible: string): [number, number, string, string][] {
   let tl = cible.split("\n");
-  if (!tl.some((l) => stripPy(l))) return [];
+  if (!tl.some((l) => l.trim())) return [];
   const finNl = cible.endsWith("\n");
   if (finNl) tl = tl.slice(0, -1);
   const debuts: number[] = [];
@@ -350,8 +345,8 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
     let prefixe = "";
     let ok = true;
     for (let k = 0; k < nt; k++) {
-      const w = rstripPy(corps[i + k] as string);
-      const t = rstripPy(tl[k] as string);
+      const w = (corps[i + k] as string).trimEnd();
+      const t = (tl[k] as string).trimEnd();
       if (w === "" && t === "") continue;
       if (w.replace(/^[ \t]+/u, "") !== t.replace(/^[ \t]+/u, "")) {
         ok = false;
@@ -393,7 +388,7 @@ export function decalerIndent(s: string, op: string, prefixe: string): string {
   return s
     .split("\n")
     .map((l) =>
-      !stripPy(l) ? l : op === "+" ? prefixe + l : l.startsWith(prefixe) ? l.slice(prefixe.length) : l,
+      !l.trim() ? l : op === "+" ? prefixe + l : l.startsWith(prefixe) ? l.slice(prefixe.length) : l,
     )
     .join("\n");
 }
@@ -402,22 +397,23 @@ export function decalerIndent(s: string, op: string, prefixe: string): string {
 export function candidatProche(texte: string, ancien: string): string {
   try {
     const aiguilles = splitlinesPy(ancien)
-      .map((x) => stripPy(x))
+      .map((x) => x.trim())
       .filter((l) => l)
-      .sort((a, b) => longueurPy(b) - longueurPy(a));
+      .sort((a, b) => b.length - a.length);
     if (!aiguilles.length) return "";
     const lignes = splitlinesPy(texte);
     const meilleur = getCloseMatches(
       aiguilles[0] as string,
-      lignes.map((x) => stripPy(x)),
+      lignes.map((x) => x.trim()),
       1,
       0.6,
     );
     if (!meilleur.length) return "";
-    const idx = lignes.findIndex((l) => stripPy(l) === meilleur[0]);
+    const idx = lignes.findIndex((l) => l.trim() === meilleur[0]);
     const [lo, hi] = [Math.max(0, idx - 2), Math.min(lignes.length, idx + 3)];
-    const fenetre = prefixePy(
+    const fenetre = safeSlice(
       Array.from({ length: hi - lo }, (_, k) => `${lo + k + 1}: ${lignes[lo + k] as string}`).join("\n"),
+      0,
       400,
     );
     return `\nClosest match in the file (around line ${idx + 1}):\n${fenetre}\nRe-read that region and provide the exact current text.`;
@@ -463,7 +459,7 @@ const ADRESSEES = ["insert", "delete", "replace", "indent"];
 
 function action(ed: unknown): string {
   if (!estDict(ed)) return "";
-  return lowerPy(stripPy(texteOuVide(ed["action"], "strip")));
+  return texteOuVide(ed["action"], "strip").trim().toLowerCase();
 }
 
 /** `(x or "")` d'une chaîne attendue ; un autre type lève l'AttributeError de la méthode appelée ensuite. */
@@ -539,7 +535,7 @@ export function ordonnerMulti(edits: readonly unknown[]): [number, unknown][] {
     }
   });
   const plages = parLigne
-    .map(([, i, ed, lo, hi]) => [lo, hi, i, lowerPy(texteOuVide(ed["action"]))] as const)
+    .map(([, i, ed, lo, hi]) => [lo, hi, i, texteOuVide(ed["action"]).toLowerCase()] as const)
     .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] < b[3] ? -1 : a[3] > b[3] ? 1 : 0));
   for (let k = 0; k + 1 < plages.length; k++) {
     const [lo1, hi1, i1, a1] = plages[k] as (typeof plages)[number];
@@ -657,7 +653,7 @@ export async function appliquerEdition(
       {
         action: "str_replace_ctx",
         replacements: 1,
-        match_offset: longueurPy(ancien.slice(0, off)),
+        match_offset: ancien.slice(0, off).length,
         match_line: compterNl(ancien, off) + 1,
       },
     ];
@@ -667,7 +663,7 @@ export async function appliquerEdition(
     const repl = texteExige(lire(edit, "replacement", ""), "replacement");
     let count = intPy(lire(edit, "count", 0));
     if (count < 0) count = 0;
-    const drapeaux = lowerPy(texteOuVide(edit["flags"]));
+    const drapeaux = texteOuVide(edit["flags"]).toLowerCase();
     if (!motif) throw new ErreurEdition("regex: pattern required");
     const options = {
       ignoreCase: drapeaux.includes("i"),
@@ -746,7 +742,7 @@ export async function appliquerEdition(
   if (act === "anchor") {
     const ancreStr = texteExige(lire(edit, "anchor_str", ""), "anchor_str");
     const ancreRe = texteExige(lire(edit, "anchor_re", ""), "anchor_re");
-    const position = lowerPy(texteOuVide(edit["position"]) || "after");
+    const position = (texteOuVide(edit["position"]) || "after").toLowerCase();
     const occurrence = intPy(lire(edit, "occurrence", 1));
     let contenu = texteExige(lire(edit, "content", lire(edit, "new_str", "")), "content");
     if (position !== "before" && position !== "after")
@@ -784,12 +780,12 @@ function indenter(ancien: string, debut: number, fin: number, delta: number): [s
   const e = Math.min(fin, total);
   if (delta > 0) {
     const pad = " ".repeat(delta);
-    for (let i = s; i < e; i++) if (stripPy(lignes[i] as string)) lignes[i] = pad + (lignes[i] as string);
+    for (let i = s; i < e; i++) if ((lignes[i] as string).trim()) lignes[i] = pad + (lignes[i] as string);
   } else {
     const besoin = -delta;
     for (let i = s; i < e; i++) {
       const l = lignes[i] as string;
-      if (!stripPy(l)) continue;
+      if (!l.trim()) continue;
       const tete = l.length - l.replace(/^ +/u, "").length;
       if (tete < besoin)
         throw new ErreurEdition(
@@ -798,7 +794,7 @@ function indenter(ancien: string, debut: number, fin: number, delta: number): [s
     }
     for (let i = s; i < e; i++) {
       const l = lignes[i] as string;
-      if (stripPy(l)) lignes[i] = l.slice(besoin);
+      if (l.trim()) lignes[i] = l.slice(besoin);
     }
   }
   return [lignes.join(""), { action: "indent", lines_changed: e - s, delta }];

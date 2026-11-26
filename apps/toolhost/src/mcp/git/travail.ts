@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/travail.ts — outils d'intention de git_tools.py : git_inspect, git_start_work, git_commit, git_submit (push par le relais, PR ouverte par le core), git_abandon. */
 import type { Dict } from "@elpis/common";
-import {
-  BLANC_PY,
-  lowerPy,
-  prefixePy,
-  reprPy,
-  splitlinesPy,
-  stripPy,
-  strPy,
-  warnThrottled,
-} from "@elpis/common";
+import { BLANC_PY, reprPy, splitlinesPy, strPy, warnThrottled, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/fichiers";
 import type { CompteRappel } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
@@ -54,7 +45,7 @@ const DIFF_SCANNE_MAX = 2_000_000;
 
 /** `str.split()` sans argument : mots séparés par les blancs de Python. */
 function motsPy(s: string): string[] {
-  const t = stripPy(s);
+  const t = s.trim();
   return t ? t.split(new RegExp(`${BLANC_PY}+`, "u")) : [];
 }
 
@@ -66,7 +57,7 @@ function sansGuillemets(s: string): string {
 /** `(r.get("stderr", "") or …)[:n]` d'une enveloppe. */
 function champ(r: Dict, cle: string, n: number): string {
   const v = r[cle];
-  return prefixePy(typeof v === "string" ? v : "", n);
+  return safeSlice(typeof v === "string" ? v : "", 0, n);
 }
 
 /** `ValueError` → enveloppe de son message ; toute autre panne → `unexpected: …`. */
@@ -91,9 +82,9 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
     const fichiers: Dict[] = [];
     for (const ligne of splitlinesPy(sortie(st))) {
       if (!ligne) continue;
-      const xy = prefixePy(ligne, 2);
-      let p = sansGuillemets(stripPy([...ligne].slice(3).join("")));
-      if (p.includes(" -> ")) p = sansGuillemets(stripPy(p.slice(p.indexOf(" -> ") + 4)));
+      const xy = safeSlice(ligne, 0, 2);
+      let p = sansGuillemets([...ligne].slice(3).join("").trim());
+      if (p.includes(" -> ")) p = sansGuillemets(p.slice(p.indexOf(" -> ") + 4).trim());
       const [x, y] = [...xy];
       if (x !== " " && x !== "?") indexes++;
       if (y !== undefined && y !== " " && y !== "?") modifies++;
@@ -121,7 +112,7 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
         const p = ligne.split("|");
         if (p.length < 4) continue;
         commits.push({
-          sha: prefixePy(p[0] ?? "", 8),
+          sha: safeSlice(p[0] ?? "", 0, 8),
           subject: p[1],
           author: p[2],
           when: p.slice(3).join("|"),
@@ -160,7 +151,7 @@ export function gitStartWork(
       const intention = intentionValide(a.branch_intent || "");
       const pol = await politique(c, rp);
       await assurerConfig(c, rp);
-      const base = stripPy(a.base || "") || (await baseParDefaut(c, rp));
+      const base = (a.base || "").trim() || (await baseParDefaut(c, rp));
       if (!estProtegee(base, pol))
         return errGit(
           "base_not_protected",
@@ -199,9 +190,9 @@ export function gitStartWork(
         const pl = await tirer(c, rp, "origin", base, "--ff-only", 20);
         noteTirage = reussi(pl)
           ? "ok"
-          : `skipped (${prefixePy(String(pl["stderr"] || pl["fix"] || pl["error"] || "unknown"), 80)})`;
+          : `skipped (${safeSlice(String(pl["stderr"] || pl["fix"] || pl["error"] || "unknown"), 0, 80)})`;
         const sha = await lectureGit(c, rp, ["rev-parse", "HEAD"], { timeout: 3, maxOut: 200 });
-        baseSha = sha["ok"] === true ? prefixePy(stripPy(sortie(sha)), 8) : "";
+        baseSha = sha["ok"] === true ? safeSlice(sortie(sha).trim(), 0, 8) : "";
       }
       const nouvelle = brancheAgent(intention, prefixe);
       const cr = await executer(c, rp, ["git", "switch", "-c", nouvelle], { timeout: 6 });
@@ -227,7 +218,7 @@ export function refusSansRemote(c: CompteGit, repo: string): Promise<Dict | null
   return garder(async () => {
     const rp = await depotSur(c.esp, repo);
     const rem = await lectureGit(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
-    if (stripPy(sortie(rem))) return {};
+    if (sortie(rem).trim()) return {};
     return errGit(
       "no_remote: no 'origin' remote configured; checked before branching or committing, nothing was changed",
       "Return status blocked to the parent: the repository needs an 'origin' remote (added by the user) before a pull request can be opened.",
@@ -241,13 +232,13 @@ export function gitCommit(
   a: { repo: string; message: string; scope: string; paths: string[]; allow_secrets?: boolean },
 ): Promise<Dict> {
   return garder(async () => {
-    if (!a.message || !stripPy(a.message))
+    if (!a.message || !a.message.trim())
       return errGit(
         "message_empty",
         "Commit message required (imperative mood, e.g. 'Fix login redirect on 401').",
       );
-    let msg = stripPy(a.message);
-    if ([...msg].length > 2000) msg = prefixePy(msg, 1997) + "...";
+    let msg = a.message.trim();
+    if ([...msg].length > 2000) msg = safeSlice(msg, 0, 1997) + "...";
     const rp = await depotSur(c.esp, a.repo);
     const pol = await politique(c, rp);
     const br = (await brancheCourante(c, rp)) || "";
@@ -267,7 +258,7 @@ export function gitCommit(
           { branch: br },
         );
     }
-    const scope = lowerPy(a.scope || "auto");
+    const scope = (a.scope || "auto").toLowerCase();
     if (scope === "auto") {
       const stg = await executer(c, rp, ["git", "add", "-A"], { timeout: 10 });
       if (!reussi(stg)) return errGit("stage_failed", `git add -A failed: ${champ(stg, "stderr", 200)}`);
@@ -286,7 +277,7 @@ export function gitCommit(
       if (!reussi(stg)) return errGit("stage_failed", `git add failed: ${champ(stg, "stderr", 200)}`);
     }
     const chk = await lectureGit(c, rp, ["diff", "--cached", "--name-only"], { timeout: 4, maxOut: 10_000 });
-    if (!splitlinesPy(sortie(chk)).some((l) => stripPy(l)))
+    if (!splitlinesPy(sortie(chk)).some((l) => l.trim()))
       return errGit(
         "nothing_to_commit",
         `No staged changes for scope=${reprPy(scope)}. If you expected changes, check git_inspect to see the dirty state. For untracked files, use scope='auto' or stage explicitly via scope='paths'.`,
@@ -335,7 +326,7 @@ export function gitCommit(
       break;
     }
     const out = ok({
-      sha: sha["ok"] === true ? prefixePy(stripPy(sortie(sha)), 8) : "",
+      sha: sha["ok"] === true ? safeSlice(sortie(sha).trim(), 0, 8) : "",
       branch: br,
       files_changed: n,
       insertions: ajouts,
@@ -381,9 +372,8 @@ export function gitSubmit(
   a: { repo: string; title: string; body: string; base: string; draft: boolean },
 ): Promise<Dict> {
   return garder(async () => {
-    if (!a.title || !stripPy(a.title))
-      return errGit("title_required", "PR title is required (max 256 chars).");
-    const titre = prefixePy(stripPy(a.title), 256);
+    if (!a.title || !a.title.trim()) return errGit("title_required", "PR title is required (max 256 chars).");
+    const titre = safeSlice(a.title.trim(), 0, 256);
     const rp = await depotSur(c.esp, a.repo);
     const pol = await politique(c, rp);
     const br = (await brancheCourante(c, rp)) || "";
@@ -404,7 +394,7 @@ export function gitSubmit(
         },
       );
     const rem = await lectureGit(c, rp, ["remote", "get-url", "origin"], { timeout: 3, maxOut: 1000 });
-    const remote = stripPy(sortie(rem));
+    const remote = sortie(rem).trim();
     if (!remote)
       return errGit(
         "no_remote",
@@ -441,22 +431,22 @@ export function gitSubmit(
           `'git push' to ${reprPy(remote)} did not answer within 30s: the remote is probably unreachable (host or network down) or stuck on authentication${note}. Check that origin answers before retrying (retrying unchanged hits the same timeout).`,
           { branch: br, remote, returncode: pu["returncode"] ?? null, timed_out: true },
         );
-      let detail = stripPy(String(pu["stderr"] || pu["stdout"] || pu["fix"] || pu["message"] || ""));
+      let detail = String(pu["stderr"] || pu["stdout"] || pu["fix"] || pu["message"] || "").trim();
       if (!detail) detail = `git returned no output: probably a silent authentication failure${note}`;
       return errGit(
         "push_failed",
-        `git push failed: ${prefixePy(detail, 400)}. Common causes: missing credentials (ask the user to add a Git account for this host in Settings › Secrets › Git accounts), force-push required (NOT enabled automatically), or a remote that refuses.`,
+        `git push failed: ${safeSlice(detail, 0, 400)}. Common causes: missing credentials (ask the user to add a Git account for this host in Settings › Secrets › Git accounts), force-push required (NOT enabled automatically), or a remote that refuses.`,
         { branch: br, remote, returncode: pu["returncode"] ?? null },
       );
     }
-    const base = stripPy(a.base || "") || (await baseParDefaut(c, rp));
+    const base = (a.base || "").trim() || (await baseParDefaut(c, rp));
     const av = await lectureGit(c, rp, ["rev-list", "--count", `origin/${base}..HEAD`], {
       timeout: 4,
       maxOut: 200,
     });
-    const pousses = entierPy(stripPy(sortie(av) || "0")) ?? 0;
+    const pousses = entierPy((sortie(av) || "0").trim()) ?? 0;
     let corps: string;
-    if (!a.body || !stripPy(a.body)) {
+    if (!a.body || !a.body.trim()) {
       const cm = await lectureGit(c, rp, ["log", `origin/${base}..HEAD`, "--pretty=format:* %s"], {
         timeout: 4,
         maxOut: 4000,
@@ -465,7 +455,7 @@ export function gitSubmit(
         "(auto-generated by Elpis git_submit)\n\n" +
         `## Commits in this PR\n${sortie(cm)}\n\n` +
         "## Notes\nEdit this description with context, validation steps, and screenshots if applicable.";
-    } else corps = stripPy(a.body);
+    } else corps = a.body.trim();
     if (!uid)
       return errGit(
         "unknown_account",
@@ -477,7 +467,7 @@ export function gitSubmit(
       head: br,
       base,
       title: titre.toWellFormed(),
-      body: prefixePy(corps, CORPS_MAX).toWellFormed(),
+      body: safeSlice(corps, 0, CORPS_MAX).toWellFormed(),
       draft: a.draft,
     };
     const issue =
@@ -605,8 +595,8 @@ async function sauverAvantAbandon(
   if (!reussi(st)) return refus("git status", st);
   const tete = await lectureGit(c, rp, ["rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!reussi(tete)) return refus("git rev-parse HEAD", tete);
-  const sha = stripPy(sortie(tete));
-  const sale = splitlinesPy(sortie(st)).filter((l) => stripPy(l));
+  const sha = sortie(tete).trim();
+  const sale = splitlinesPy(sortie(st)).filter((l) => l.trim());
   let changes: Dict | null = null;
   if (sale.length) {
     await assurerConfig(c, rp);
@@ -615,17 +605,17 @@ async function sauverAvantAbandon(
     const arbre = await executer(c, rp, ["git", "write-tree"], { timeout: 30 });
     if (!reussi(arbre)) return refus("git write-tree", arbre);
     const msg = `git_abandon: uncommitted changes of ${br}`;
-    const cm = await executer(c, rp, ["git", "commit-tree", stripPy(sortie(arbre)), "-p", sha, "-m", msg], {
+    const cm = await executer(c, rp, ["git", "commit-tree", sortie(arbre).trim(), "-p", sha, "-m", msg], {
       timeout: 30,
       libres: new Set([6]),
     });
     if (!reussi(cm)) return refus("git commit-tree", cm);
-    const sauve = stripPy(sortie(cm));
+    const sauve = sortie(cm).trim();
     const maj = await executer(c, rp, ["git", "update-ref", `${ref}-changes`, sauve, ""], { timeout: 10 });
     if (!reussi(maj)) return refus("git update-ref", maj);
     changes = {
       ref: `${ref}-changes`,
-      sha: prefixePy(sauve, 8),
+      sha: safeSlice(sauve, 0, 8),
       files: sale.slice(0, 50),
       files_total: sale.length,
     };
@@ -636,11 +626,11 @@ async function sauverAvantAbandon(
       timeout: 10,
       maxOut: 200,
     });
-    const enAvance = reussi(n) ? entierPy(stripPy(sortie(n))) : null;
+    const enAvance = reussi(n) ? entierPy(sortie(n).trim()) : null;
     if (enAvance !== 0) {
       const maj = await executer(c, rp, ["git", "update-ref", ref, sha, ""], { timeout: 10 });
       if (!reussi(maj)) return refus("git update-ref", maj);
-      branche = { ref, sha: prefixePy(sha, 8), unmerged_commits: enAvance };
+      branche = { ref, sha: safeSlice(sha, 0, 8), unmerged_commits: enAvance };
     }
   }
   return { changes, branch: branche };

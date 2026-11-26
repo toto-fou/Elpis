@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/essais.ts — outils d'essai d'IHM : `pw_mock`, `pw_recorder`, `pw_observe`, `pw_a11y`, `pw_visual`. */
-import { reprPy, stripPy, veritePy, versFlottantPy } from "@elpis/common";
+import { reprPy, veritePy, versFlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { dslToSelector, errPw, first } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -105,7 +105,7 @@ export function pwVisual(s: ServicesBrowser) {
       ...(typeof a["threshold"] === "number" ? { threshold: versFlottantPy(a["threshold"]) } : {}),
       update: veritePy(a["update"]),
     };
-    const sel = stripPy((a["selector"] as string) || "") || dslToSelector(a["target"] as string);
+    const sel = ((a["selector"] as string) || "").trim() || dslToSelector(a["target"] as string);
     if (sel) corps["selector"] = sel;
     if (Array.isArray(a["mask"]) && a["mask"].length)
       corps["mask"] = (a["mask"] as unknown[]).map((m) => String(m).replace(/^css=/u, ""));

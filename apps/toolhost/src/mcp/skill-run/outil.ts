@@ -9,15 +9,12 @@ import {
   estFichierPy,
   existePy,
   intPy,
-  longueurPy,
-  lowerPy,
   messageErreurOs,
   messageErreurPy,
-  prefixePy,
   reprPy,
-  stripPy,
   veritePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
@@ -155,7 +152,7 @@ function environnement(env: Dict | null): [Dict | null, Record<string, string>] 
         }),
         retenu,
       ];
-    retenu[cle] = prefixePy(asStr(env[k]), SKILL_ENV_VAL_CAP);
+    retenu[cle] = safeSlice(asStr(env[k]), 0, SKILL_ENV_VAL_CAP);
   }
   return [null, retenu];
 }
@@ -180,7 +177,7 @@ async function scriptDuSkill(
     return enveloppe("skill_no_files", "this skill bundles no executable scripts.", {
       fix: "skill_get(name) renvoie le corps (SKILL.md) du skill.",
     });
-  const rel = stripPy(asStr(args.script)).replace(/^\/+/u, "");
+  const rel = asStr(args.script).trim().replace(/^\/+/u, "");
   const sous = fichierSousSkill(spec.skillDir, rel);
   if ("erreur" in sous)
     return enveloppe("skill_run_rejected", sous.erreur, {
@@ -192,7 +189,7 @@ async function scriptDuSkill(
       fix: "Use a path from `files` (skill_get) ending in .py/.sh/.js…",
     });
   const suffixe = suffixeDe(sous.chemin);
-  const interp = SKILL_INTERP[lowerPy(suffixe)];
+  const interp = SKILL_INTERP[suffixe.toLowerCase()];
   if (interp === undefined)
     return enveloppe("skill_run_unsupported", `unsupported script type: ${suffixe || "(no extension)"}`, {
       fix: "Supported extensions: .py .sh .bash .js .pl.",
@@ -236,7 +233,7 @@ export async function skillRunScript(
 ): Promise<Dict> {
   const username = getUsername(ctx);
   const argList = Array.isArray(args.args) ? asList(args.args).map((x) => asStr(x)) : [];
-  const longueur = argList.reduce((n, x) => n + longueurPy(x) + 1, 0);
+  const longueur = argList.reduce((n, x) => n + x.length + 1, 0);
   if (longueur > MAX_COMMANDE)
     return enveloppe("skill_run_rejected", `args too long (${longueur} characters, max ${MAX_COMMANDE}).`, {
       fix: "Pass large inputs in a file under /work and give its path.",

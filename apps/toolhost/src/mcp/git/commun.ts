@@ -11,11 +11,9 @@ import {
   isErrno,
   journalDe,
   longueurPy,
-  lowerPy,
   prefixePy,
   reprPy,
   splitlinesPy,
-  stripPy,
   strPy,
   warnThrottled,
 } from "@elpis/common";
@@ -109,7 +107,8 @@ export const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 export function codeGit(texte: string): string {
   for (const [re, code] of CODES_GIT) if (re.test(texte)) return code;
   const tete = texte.split(FIN_DE_TETE, 1)[0] ?? "";
-  const code = lowerPy(tete)
+  const code = tete
+    .toLowerCase()
     .replace(/[^a-z0-9]+/gu, "_")
     .replace(/^_+|_+$/gu, "")
     .slice(0, 40)
@@ -145,7 +144,7 @@ export function cheminSur(rel: string): string {
     throw erreurValeur(
       "path required — pass a path RELATIVE to the repo root, e.g. path='src/main.py' or path='README.md'",
     );
-  const s = stripPy(rel).replaceAll("\\", "/");
+  const s = rel.trim().replaceAll("\\", "/");
   if (s.startsWith("/"))
     throw erreurValeur(
       `Invalid path: ${reprPy(s)}. Use a path RELATIVE to the repo root, not absolute. Try path='${s.replace(/^\/+/u, "")}' instead.`,
@@ -432,7 +431,7 @@ export async function lectureGit(
   o: OptionsGit = {},
 ): Promise<Dict> {
   if (!args.length) return errGit("args empty");
-  if (!READONLY_SUBS.has(lowerPy(args[0] ?? "")))
+  if (!READONLY_SUBS.has((args[0] ?? "").toLowerCase()))
     return errGit("subcommand_not_allowed", `Read-only allows: ${reprPy([...READONLY_SUBS].sort())}`);
   const libres = new Set([...(o.libres ?? [])].map((i) => i + 1));
   return executer(c, rel, ["git", ...args], { ...o, libres });
@@ -506,7 +505,7 @@ export async function tirer(
 /** Ligne qui dit l'échec d'une commande git : `fatal:`, `error:` ou `CONFLICT` d'abord, sinon la première ligne qui n'est pas un `hint:`. */
 export function ligneEchec(r: Dict): string {
   const lignes = [r["stderr"], r["stdout"]]
-    .flatMap((s) => splitlinesPy(typeof s === "string" ? s : "").map((x) => stripPy(x)))
+    .flatMap((s) => splitlinesPy(typeof s === "string" ? s : "").map((x) => x.trim()))
     .filter((l) => l && !l.startsWith("hint:"));
   const ligne = lignes.find((l) => /^(?:fatal:|error:|CONFLICT\b)/u.test(l)) ?? lignes[0];
   return prefixePy(ligne ?? `exit code ${strPy(r["returncode"])}`, 300);
@@ -540,12 +539,12 @@ export function sortie(r: Dict): string {
 export async function brancheCourante(c: CompteGit, rp: string): Promise<string | null> {
   const r = await lectureGit(c, rp, ["branch", "--show-current"], { maxOut: 2000 });
   if (reussi(r)) {
-    const b = stripPy(sortie(r));
+    const b = sortie(r).trim();
     if (b) return b;
   }
   const r2 = await lectureGit(c, rp, ["rev-parse", "--abbrev-ref", "HEAD"], { maxOut: 2000 });
   if (r2["ok"] !== true) return null;
-  const b = stripPy(sortie(r2));
+  const b = sortie(r2).trim();
   return b && b !== "HEAD" ? b : null;
 }
 
@@ -561,14 +560,14 @@ export async function tetePristine(c: CompteGit, rp: string): Promise<boolean> {
   if (await teteNonNee(c, rp)) return true;
   const n = await lectureGit(c, rp, ["rev-list", "--count", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!reussi(n)) return false;
-  if (entierPy(stripPy(sortie(n)) || "0") !== 1) return false;
+  if (entierPy(sortie(n).trim() || "0") !== 1) return false;
   const s = await lectureGit(c, rp, ["log", "-1", "--pretty=format:%s"], { timeout: 4, maxOut: 500 });
-  return s["ok"] === true && stripPy(sortie(s)) === INIT_SCAFFOLD_MSG;
+  return s["ok"] === true && sortie(s).trim() === INIT_SCAFFOLD_MSG;
 }
 
 /** `int(texte)` de Python (blancs et `_` entre chiffres admis), `null` sinon. */
 export function entierPy(texte: string): number | null {
-  const t = stripPy(texte);
+  const t = texte.trim();
   if (!/^[+-]?\d+(?:_\d+)*$/u.test(t)) return null;
   return Number(t.replaceAll("_", ""));
 }
@@ -627,7 +626,8 @@ export function estBrancheAgent(branche: string, pol: Politique): boolean {
 
 /** Intention mise en slug avant validation (écart voulu au Python, qui refusait) : minuscules, accents ôtés, blancs et `_` en `-`, le reste retiré. */
 export function slugIntention(brut: string): string {
-  return stripPy(brut)
+  return brut
+    .trim()
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
@@ -639,7 +639,7 @@ export function slugIntention(brut: string): string {
 
 /** `_validate_intent_slug` : kebab-case, 3 à 41 caractères, après `slugIntention` ; un refus propose un slug valide s'il en existe un. */
 export function intentionValide(brut: string): string {
-  if (!stripPy(brut))
+  if (!brut.trim())
     throw erreurValeur(
       "branch_intent required — short kebab-case description of what you're about to do, e.g. 'fix-login-validation' or 'add-csv-export'. Must match: ^[a-z0-9][a-z0-9-]{2,40}$",
     );
@@ -664,7 +664,7 @@ export async function baseParDefaut(c: CompteGit, rp: string): Promise<string> {
     maxOut: 200,
   });
   if (reussi(r)) {
-    const ref = stripPy(sortie(r));
+    const ref = sortie(r).trim();
     if (ref.startsWith("refs/remotes/origin/") && longueurPy(ref) > 20) return ref.slice(20);
   }
   for (const cand of ["main", "master", "develop", "trunk"]) {
@@ -681,7 +681,7 @@ export async function baseParDefaut(c: CompteGit, rp: string): Promise<string> {
 export async function assurerConfig(c: CompteGit, rp: string): Promise<void> {
   const present = async (cle: string): Promise<boolean> => {
     const r = await executer(c, rp, ["git", "config", "--local", "--get", cle], { timeout: 3, maxOut: 200 });
-    return reussi(r) && stripPy(sortie(r)) !== "";
+    return reussi(r) && sortie(r).trim() !== "";
   };
   if (!(await present("user.email")))
     await executer(c, rp, ["git", "config", "--local", "user.email", `${c.username}@elpis.local`], {

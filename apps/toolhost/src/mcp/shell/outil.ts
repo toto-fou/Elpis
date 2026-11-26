@@ -9,10 +9,8 @@ import {
   estChiffresPy,
   intPy,
   longueurPy,
-  lowerPy,
   prefixePy,
   splitlinesPy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
@@ -142,7 +140,8 @@ const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 /** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : tête du message en `[a-z0-9_]`, 40 au plus. */
 export function codeErreur(message: string): string {
   if (/codec can't encode/u.test(message)) return "invalid_text";
-  const code = lowerPy(message.split(FIN_DE_TETE, 1)[0] ?? "")
+  const code = (message.split(FIN_DE_TETE, 1)[0] ?? "")
+    .toLowerCase()
     .replace(/[^a-z0-9]+/gu, "_")
     .replace(/^_+|_+$/gu, "")
     .slice(0, 40)
@@ -235,7 +234,7 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     return err(REFUS_FOND_SOUS_AGENT.code, REFUS_FOND_SOUS_AGENT.message, { fix: REFUS_FOND_SOUS_AGENT.fix });
   try {
     const sb = await a.racine(username);
-    if (typeof args.command !== "string" || !stripPy(args.command))
+    if (typeof args.command !== "string" || !args.command.trim())
       return errShell("empty_command", "Provide a command to run.");
     const cmdEcho = args.command.toWellFormed(); // lone surrogates would make the result unencodable
     if (longueurPy(args.command) > MAX_COMMANDE)
@@ -380,11 +379,11 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
       return errShell(`executor unavailable: ${strErreurAnglais(e)}`, REDEMARRER, { cmd: cmdEcho });
     }
     if (args.background) {
-      const lignes = splitlinesPy(stripPy(veritePy(result["stdout"]) ? strPy(result["stdout"]) : ""));
+      const lignes = splitlinesPy((veritePy(result["stdout"]) ? strPy(result["stdout"]) : "").trim());
       let pid: number | null = null;
       for (const l of lignes.reverse()) {
-        if (estChiffresPy(stripPy(l))) {
-          pid = intPy(stripPy(l));
+        if (estChiffresPy(l.trim())) {
+          pid = intPy(l.trim());
           break;
         }
       }
@@ -427,10 +426,10 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     if (saveRel !== null && Object.hasOwn(result, "saved_bytes")) {
       result["saved_to"] = toContainer(saveRel);
       if (reduit)
-        result["hint"] = stripPy(
+        result["hint"] = (
           (veritePy(result["hint"]) ? strPy(result["hint"]) : "") +
-            lireLeReste(toContainer(saveRel), "stdout"),
-        );
+          lireLeReste(toContainer(saveRel), "stdout")
+        ).trim();
     } else if (autoSauve && autoSpill !== null) {
       const ct = toContainer(autoSpill);
       result["saved_to"] = ct;
@@ -442,7 +441,7 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
             ? ` Output truncated — the FULL output was saved to ${ct}. Use read_file with grep/tail on it; do not ` +
               `re-run the command just to see more.`
             : ` Full output also saved to ${ct} (the stdout below is COMPLETE — no need to read the file).`;
-      result["hint"] = stripPy((veritePy(result["hint"]) ? strPy(result["hint"]) : "") + phrase);
+      result["hint"] = ((veritePy(result["hint"]) ? strPy(result["hint"]) : "") + phrase).trim();
     }
     const rc = result["returncode"];
     if (rc === 127 && !Object.hasOwn(result, "fix")) {
@@ -450,16 +449,15 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
         ? "`python` does not exist in the container: use `python3` (or `pip3`)."
         : "Command not found (127). Check the name, or install it (`pip install --user …` / `npm install -g …`).";
     } else if (result["error"] === "timeout" && sousAgent !== null) {
-      result["fix"] = stripPy(
-        `${veritePy(result["hint"]) ? strPy(result["hint"]) : ""} Killed after ${timeout}s. ${FIX_SOUS_AGENT}`,
-      );
+      result["fix"] =
+        `${veritePy(result["hint"]) ? strPy(result["hint"]) : ""} Killed after ${timeout}s. ${FIX_SOUS_AGENT}`.trim();
     } else if (result["error"] === "timeout") {
-      result["fix"] = stripPy(
+      result["fix"] = (
         (veritePy(result["hint"]) ? strPy(result["hint"]) : "") +
-          ' For a server or a long-running process, use shell_job(action="start") instead (immediate return, ' +
-          'woken when it ends, no polling), or retry with on_timeout="detach_and_wake": the command then ' +
-          "keeps running past the timeout and wakes you when it exits.",
-      );
+        ' For a server or a long-running process, use shell_job(action="start") instead (immediate return, ' +
+        'woken when it ends, no polling), or retry with on_timeout="detach_and_wake": the command then ' +
+        "keeps running past the timeout and wakes you when it exits."
+      ).trim();
     }
     if (repli !== null) result["on_timeout_fallback"] = repli;
     const alerte = disque !== null ? await auPlus(disque, ATTENTE_ALERTE_MS) : null;

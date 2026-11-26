@@ -164,7 +164,7 @@ export function ecrireTemoinReglages(dossier: string, r: ReglagesJournal): boole
 
 /** Motif du témoin de gel, `null` sans témoin. */
 export function lireTemoinGel(dossier: string): string | null {
-  let brut: string | null;
+  let brut: ReturnType<typeof lireTemoinBorne>;
   try {
     brut = lireTemoinBorne(join(dossier, TEMOIN_GEL));
     if (brut === NON_ORDINAIRE) {
@@ -178,7 +178,7 @@ export function lireTemoinGel(dossier: string): string | null {
     warnThrottled("[audit] hold witness unreadable, hold assumed", e);
     return "";
   }
-  return brut === null ? null : texteBorne(brut.trim(), MOTIF_GEL_MAX);
+  return typeof brut === "string" ? texteBorne(brut.trim(), MOTIF_GEL_MAX) : null;
 }
 
 /** Témoin posé (motif) ou retiré (`null`) avec le réglage ; ne lève jamais. */

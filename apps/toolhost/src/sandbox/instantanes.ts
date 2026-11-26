@@ -36,14 +36,13 @@ import {
   messageErreurOs,
   nomTypePy,
   ouPy,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   pyJsonLoadsOctets,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, configView, pyJoin, realpathPy } from "@elpis/config";
@@ -365,7 +364,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
     fichier = null;
     const meta: Dict = {
       id: snapId,
-      name: prefixePy(stripPy(nom), NAME_MAX_LEN) || nomParDefaut(),
+      name: safeSlice(nom.trim(), 0, NAME_MAX_LEN) || nomParDefaut(),
       ts: Math.trunc(Date.now() / 1000),
       duration_sec: new FlottantPy(arrondiPy(Date.now() / 1000 - debut, 2)),
       file_count: intPy(ouPy(getPy(fin, "files"), 0)),
@@ -539,7 +538,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       conflicts: intPy(ouPy(getPy(res, "conflicts"), 0)),
       conflict_paths: (Array.isArray(chemins) ? chemins : Array.from(strPy(chemins)))
         .slice(0, 50)
-        .map((x) => prefixePy(strPy(x), 512)),
+        .map((x) => safeSlice(strPy(x), 0, 512)),
     });
   } catch (e) {
     yield ev({

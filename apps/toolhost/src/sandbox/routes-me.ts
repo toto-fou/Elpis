@@ -24,13 +24,11 @@ import {
   HttpError,
   journalDe,
   nomTypePy,
-  prefixePy,
   pyJsonLoadsOctets,
   reprPy,
-  stripPy,
-  suffixePy,
   veritePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
@@ -125,7 +123,7 @@ function texteErreur(e: unknown): string {
 }
 
 function id12(etat: EtatBac): string | null {
-  return etat.container_id ? prefixePy(etat.container_id, 12) : null;
+  return etat.container_id ? safeSlice(etat.container_id, 0, 12) : null;
 }
 
 /** `GET /api/sandbox/me` : mode, limites, état de l'image, profils ; crée le conteneur une fois l'image chargée. */
@@ -135,7 +133,7 @@ async function meGet(requete: FastifyRequest, reponse: FastifyReply, log: Journa
   const reglages = reglagesDuProfil(uid);
   const cfg = loadAdminConfig();
   const sb = await bacDuCompte(uid, username);
-  let impose = stripPy(String(reglages["forced_network_profile_id"] || ""));
+  let impose = String(reglages["forced_network_profile_id"] || "").trim();
   let profilId = resolveNetworkProfileIdReglages(reglages);
   const profils = cfg.network_profiles.map((p) => ({ ...p }));
   if (!profils.some((p) => p.id === profilId)) {
@@ -232,7 +230,8 @@ async function nettoyerConteneursArretes(uid: number, log: Journal): Promise<num
     { binaire: "docker" },
   );
   if (r.delaiDepasse) throw Object.assign(new Error(""), { name: "TimeoutError" });
-  const ids = stripPy(decoderUtf8(r.sortie))
+  const ids = decoderUtf8(r.sortie)
+    .trim()
     .split("\n")
     .filter((x) => x !== "");
   if (ids.length === 0) return 0;
@@ -250,8 +249,8 @@ async function journauxConteneur(username: string, log: Journal): Promise<string
       binaire: "docker",
     });
     if (r.delaiDepasse) throw new Error("");
-    const texte = stripPy(decoderRemplace(Buffer.concat([r.sortie, r.erreur])));
-    if (texte && !texte.includes("No such container")) return suffixePy(texte, 2000);
+    const texte = decoderRemplace(Buffer.concat([r.sortie, r.erreur])).trim();
+    if (texte && !texte.includes("No such container")) return safeSlice(texte, -2000);
   } catch (e) {
     log.warn(`[sandbox] impossible de récupérer logs : ${(e as Error).message}`);
   }
@@ -277,7 +276,7 @@ async function mePost(requete: FastifyRequest, reponse: FastifyReply, log: Journ
   const cfg: ConfigSandbox = loadAdminConfig();
   const ancienMode = "docker";
   const ancienProfil = profilRetenu(uid, resolveNetworkProfileId(uid) || "isolated");
-  let impose = stripPy(String(reglagesDuProfil(uid)["forced_network_profile_id"] || ""));
+  let impose = String(reglagesDuProfil(uid)["forced_network_profile_id"] || "").trim();
   if (impose && !cfg.network_profiles.some((p) => p.id === impose)) impose = "";
   if (profilId === null) profilId = ancienProfil;
   if (impose && profilId !== impose)
@@ -342,7 +341,7 @@ async function mePost(requete: FastifyRequest, reponse: FastifyReply, log: Journ
       log.warn(`[sandbox] bootstrap échec user_id=${uid}: ${texteErreur(e)}`);
       const journaux =
         (e instanceof ExecError ? e.containerLogs : null) || (await journauxConteneur(username, log));
-      if (journaux) log.warn(`[sandbox] container logs (last) :\n${suffixePy(journaux, 1000)}`);
+      if (journaux) log.warn(`[sandbox] container logs (last) :\n${safeSlice(journaux, -1000)}`);
       try {
         const n = estDelai(e) ? 0 : await nettoyerConteneursArretes(uid, log);
         if (n) log.info(`[sandbox] ${n} container(s) zombie(s) nettoyé(s)`);

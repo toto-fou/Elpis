@@ -25,10 +25,9 @@ import {
   journalDe,
   nomTypePy,
   poserCle,
-  prefixePy,
   pyJsonLoads,
   splitlinesPy,
-  stripPy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, pyJoin, safeSandboxName } from "@elpis/config";
@@ -75,10 +74,10 @@ async function controleSante(requete: FastifyRequest, reponse: FastifyReply): Pr
   if (r.code !== 0)
     return reponseJson(reponse, {
       daemon_ok: false,
-      error: prefixePy(stripPy(decoderRemplace(r.erreur)).split("\n")[0] ?? "", 300),
+      error: safeSlice(decoderRemplace(r.erreur).trim().split("\n")[0] ?? "", 0, 300),
       hint: INDICE_DEMON,
     });
-  const version = stripPy(decoderUtf8Py(r.sortie));
+  const version = decoderUtf8Py(r.sortie).trim();
   const r2 = await appelDocker(["image", "inspect", image], delaisDocker.image);
   const chargee = !r2.delaiDepasse && r2.code === 0;
   const archive = chargee ? null : findImageArchive(image);
@@ -115,10 +114,10 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
     delaisDocker.ps,
   );
   if (r.delaiDepasse) throw new HttpError(502, "docker ps timeout");
-  if (r.code !== 0) throw new HttpError(502, prefixePy(stripPy(decoderRemplace(r.erreur)), 300));
+  if (r.code !== 0) throw new HttpError(502, safeSlice(decoderRemplace(r.erreur).trim(), 0, 300));
   const conteneurs: unknown[] = [];
   for (const brute of splitlinesPy(decoderUtf8Py(r.sortie))) {
-    const ligne = stripPy(brute);
+    const ligne = brute.trim();
     if (!ligne) continue;
     let c: unknown;
     try {
@@ -134,7 +133,7 @@ async function listerConteneurs(_requete: FastifyRequest, reponse: FastifyReply)
       ["inspect", "--format", `${labelTpl("user_id")}|${labelTpl("username")}`, nom],
       delaisDocker.inspect,
     );
-    const etiquette = stripPy(decoderUtf8Py(ri.sortie));
+    const etiquette = decoderUtf8Py(ri.sortie).trim();
     const i = etiquette.indexOf("|");
     const [uidTexte, nomCompte] = i < 0 ? [etiquette, ""] : [etiquette.slice(0, i), etiquette.slice(i + 1)];
     let uid: number | null;
@@ -218,11 +217,11 @@ export async function arreterInactifs(
   const echeance = Date.now() + delaisDocker.budgetGc;
   for (const brut of splitlinesPy(decoderUtf8Py(r.sortie))) {
     if (Date.now() >= echeance) break;
-    const nom = stripPy(brut);
+    const nom = brut.trim();
     if (!nom) continue;
     const r2 = await appelDocker(["inspect", "--format", labelTpl("username"), nom], delaisDocker.inspect);
     if (r2.delaiDepasse || r2.code !== 0) continue;
-    const compte = stripPy(decoderUtf8Py(r2.sortie));
+    const compte = decoderUtf8Py(r2.sortie).trim();
     const dernier = derniereActivite(pyJoin(pyJoin(config.SANDBOX_DIR, compte), "work"));
     if (maintenant - dernier > seuil) {
       await appelDocker(["stop", "-t", "5", nom], delaisDocker.stop);

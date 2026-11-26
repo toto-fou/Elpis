@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/recherche.ts — recherche et remplacement multi-fichiers de l'éditeur (routes_files.py `/grep`, `/replace`) : parcours et présélection par l'agent du conteneur, expressions de Python, remplacements dans un thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import {
-  comparePointsDeCode,
-  getPy,
-  HttpError,
-  pyJsonLoadsOctets,
-  reprPy,
-  stripPy,
-  veritePy,
-} from "@elpis/common";
+import { comparePointsDeCode, getPy, HttpError, pyJsonLoadsOctets, reprPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, sha256Bytes } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
@@ -78,7 +70,7 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
   const uid = uidDe(q);
   const d = corps(q);
   const query = ou(d, "query", "");
-  if (typeof query !== "string" || !stripPy(query)) throw new HttpError(400, "Query vide");
+  if (typeof query !== "string" || !query.trim()) throw new HttpError(400, "Query vide");
   if (longueurPy(query) > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
   const regex = veritePy(getPy(d, "regex", false));
   const sensible = veritePy(getPy(d, "case_sensitive", false));

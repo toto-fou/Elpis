@@ -30,7 +30,6 @@ import {
   journalDe,
   realpathPy,
   splitlinesPy,
-  stripPy,
   strPy,
   warnThrottled,
 } from "@elpis/common";
@@ -105,8 +104,8 @@ export function intCfg(cle: string, lo: number, hi: number): number {
 export function sofficeBin(): string {
   const brut = cfg("soffice_bin", "");
   const cand =
-    stripPy(process.env["APP_SOFFICE_BIN"] ?? "") ||
-    stripPy(brut === null || brut === undefined || brut === false || brut === "" ? "" : strPy(brut)) ||
+    (process.env["APP_SOFFICE_BIN"] ?? "").trim() ||
+    (brut === null || brut === undefined || brut === false || brut === "" ? "" : strPy(brut)).trim() ||
     which("soffice") ||
     "";
   if (!cand) return "";
@@ -153,7 +152,7 @@ let averti = false;
 /** `isolation_mode` : `"bwrap"`, ou `"none"` seulement si la configuration le dit ; sinon 503. */
 export async function isolationMode(): Promise<string> {
   const brut = cfg("isolation");
-  const mode = stripPy(veriteTexte(brut, "auto")).toLowerCase();
+  const mode = veriteTexte(brut, "auto").trim().toLowerCase();
   if (mode === "none") {
     if (!averti) {
       averti = true;
@@ -218,11 +217,11 @@ export function surchargerDossierVerrous(d: string | null): void {
 /** `LOCK_DIR` : `ELPIS_OFFICE_LOCK_DIR`, sinon `office_locks` du dossier d'exécution privé de cet hôte (`RUNTIME_DIRECTORY` de son unité, que nul autre service n'écrit), sinon `runtime_path("office_locks", …, "/tmp/elpis_office_locks")`. */
 export function dossierVerrous(): string {
   if (dossierImpose !== null) return dossierImpose;
-  const propre = stripPy(process.env["ELPIS_OFFICE_LOCK_DIR"] ?? "");
+  const propre = (process.env["ELPIS_OFFICE_LOCK_DIR"] ?? "").trim();
   if (propre) return propre;
   const prive = (process.env["RUNTIME_DIRECTORY"] ?? "").split(":")[0] ?? "";
   if (prive) return path.join(prive, "office_locks");
-  const racine = stripPy(process.env["ELPIS_RUNTIME_DIR"] ?? "");
+  const racine = (process.env["ELPIS_RUNTIME_DIR"] ?? "").trim();
   return racine ? path.join(racine, "office_locks") : "/tmp/elpis_office_locks";
 }
 
@@ -485,7 +484,7 @@ export function readLogTail(chemin: string, limite = 400): string {
     return "";
   }
   const texte = data.subarray(Math.max(0, data.length - 4096)).toString("utf8");
-  const lignes = splitlinesPy(texte).filter((l) => !l.includes("javaldx") && stripPy(l));
+  const lignes = splitlinesPy(texte).filter((l) => !l.includes("javaldx") && l.trim());
   const tout = Array.from(lignes.join("\n"));
   return tout.slice(Math.max(0, tout.length - limite)).join("");
 }

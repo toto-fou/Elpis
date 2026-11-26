@@ -10,7 +10,6 @@ import {
   nomTypePy,
   pyJsonLoads,
   reprPy,
-  stripPy,
   strPy,
   texteJsonPy,
   utf8Remplace,
@@ -245,7 +244,7 @@ async function renommer(
     const donne = getPy(corps, "name", null);
     const brut = veritePy(donne) ? donne : "";
     if (typeof brut !== "string") throw attributManquant(brut, "strip");
-    nom = stripPy(brut);
+    nom = brut.trim();
   }
   if (!nom) throw new HttpError(400, "name required");
   if (!(await ctx.sessions.renommer(sid, uid, nom))) throw new HttpError(404, "session not found");

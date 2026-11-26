@@ -4,17 +4,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/sandbox";
-import {
-  arrondiEntierPy,
-  BLANC_PY,
-  getPy,
-  HttpError,
-  intPy,
-  lowerPy,
-  reprFlottant,
-  stripPy,
-  strPy,
-} from "@elpis/common";
+import { arrondiEntierPy, BLANC_PY, getPy, HttpError, intPy, reprFlottant, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "@elpis/fichiers";
 import type { AgentClient } from "@elpis/fichiers";
@@ -150,7 +140,7 @@ export async function fichierAgent(
 /** `_security_headers` : `nosniff` partout, origine opaque pour tout type qu'un navigateur exécute, tout `*+xml` compris (écart : /etc/mime.types en donne des dizaines que le Python laisse actifs). */
 export function entetesSecurite(entetes: Record<string, string>, mediaType: string): void {
   entetes["x-content-type-options"] = "nosniff";
-  const type = lowerPy(stripPy(mediaType.split(";")[0] ?? ""));
+  const type = (mediaType.split(";")[0] ?? "").trim().toLowerCase();
   if (TYPES_ACTIFS.has(type) || type.endsWith("+xml")) entetes["content-security-policy"] = PREVIEW_CSP;
 }
 
@@ -216,7 +206,7 @@ export async function reponseAgent(
       "cache-control": "no-cache, must-revalidate",
     };
     entetesSecurite(entetes, mediaType);
-    const siAucun = (premierEntete(requete, "if-none-match") ?? "").split(",").map((x) => stripPy(x));
+    const siAucun = (premierEntete(requete, "if-none-match") ?? "").split(",").map((x) => x.trim());
     if (siAucun.includes(etag))
       return reponse
         .code(304)

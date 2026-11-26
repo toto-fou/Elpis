@@ -2,7 +2,7 @@
 /** apps/toolhost/src/apercu-fichiers.ts — aperçu « Web » des fichiers du bac (routes_files.py `api_preview_sandbox`) : `/api/sandbox/pv/{token}/…`, identité de l'enveloppe, HTML et CSS réécrits, CORS `*`. */
 import { agentFor, estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
-import { getPy, guessTypePy, HttpError, lowerPy, stripPy } from "@elpis/common";
+import { getPy, guessTypePy, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, parAgent } from "@elpis/fichiers";
 import { cheminDecode } from "@elpis/http";
@@ -107,7 +107,7 @@ async function servirApercu(
   if (trouve === null) throw new HttpError(404, "Not found");
   const [agent, rel, e] = trouve;
   const mt = guessTypePy(rel.slice(rel.lastIndexOf("/") + 1))[0] ?? "text/plain";
-  const genre = lowerPy(stripPy(mt.split(";")[0] ?? ""));
+  const genre = (mt.split(";")[0] ?? "").trim().toLowerCase();
   const taille = getPy(e, "size");
   if ((genre !== "text/html" && genre !== "text/css") || Number(taille || 0) > MAX_REWRITE_BYTES)
     return reponseAgent(requete, reponse, agent, rel, e, mt, () => CORS);

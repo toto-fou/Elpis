@@ -42,7 +42,8 @@ export function formaterHeure(ts: number | null | undefined): string {
   if (!ts) return "—";
   try {
     return new Date(ts * 1000).toLocaleString("fr-FR");
-  } catch {
+  } catch (err) {
+    if (!(err instanceof RangeError)) throw err;
     return "—";
   }
 }

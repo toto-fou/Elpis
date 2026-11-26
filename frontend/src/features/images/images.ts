@@ -26,6 +26,7 @@ import {
 import type { DemandeImage, PreferencesImages } from "./formats.ts";
 import { definirApiImages } from "./partage.ts";
 import type { ImageAffichee, InfosVisionneuse } from "./partage.ts";
+import { journal } from "../../platform/journal";
 
 export interface OptionsToast {
   duration?: number;
@@ -115,9 +116,11 @@ function suppressionsEnAttente(): Set<string> {
             method: "DELETE",
             credentials: "same-origin",
             keepalive: true,
-          }).catch(() => undefined);
-        } catch {
-          /* déchargement : rien à rattraper */
+          }).catch((err: unknown) => {
+            journal.debug("[images] pending delete not sent at page unload", err);
+          });
+        } catch (err) {
+          journal.debug("[images] pending delete not sent at page unload", err);
         }
       }
       ensemble.clear();
@@ -137,7 +140,8 @@ function copieSecours(t: string): boolean {
   let ok: boolean;
   try {
     ok = document.execCommand("copy");
-  } catch {
+  } catch (err) {
+    journal.debug("[images] fallback copy failed", err);
     ok = false;
   }
   document.body.removeChild(ta);
@@ -567,7 +571,8 @@ export function creerImages(api: ApiImages, refs: RefsImages, ctx: CtxImages) {
       try {
         await navigator.clipboard.writeText(t);
         ok = true;
-      } catch {
+      } catch (err) {
+        journal.debug("[images] clipboard write refused, fallback copy used", err);
         ok = false;
       }
     }
@@ -608,8 +613,8 @@ export function creerImages(api: ApiImages, refs: RefsImages, ctx: CtxImages) {
     retourVisionneuse = null;
     try {
       if (el && el.focus) el.focus();
-    } catch {
-      /* élément retiré du DOM */
+    } catch (err) {
+      journal.debug("[images] viewer focus not restored", err);
     }
   }
   function imageViewerStep(delta: number): void {
@@ -732,8 +737,8 @@ export function creerImages(api: ApiImages, refs: RefsImages, ctx: CtxImages) {
     retourGalerie = null;
     try {
       if (el && el.focus) el.focus();
-    } catch {
-      /* élément retiré du DOM */
+    } catch (err) {
+      journal.debug("[images] gallery focus not restored", err);
     }
   }
   function imageGalleryKeydown(e: KeyboardEvent | null | undefined): void {

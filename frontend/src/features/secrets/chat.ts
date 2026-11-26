@@ -7,6 +7,7 @@ import type { Ref } from "vue";
 
 import type { ApiSecrets } from "./api";
 import { estAttachable, resumeSecret } from "./format";
+import { journal } from "../../platform/journal";
 
 /** Ligne d'un menu de la commande (même forme que les valeurs du menu « / »). */
 export interface ValeurMenuSecret {
@@ -112,7 +113,12 @@ export function creerSecretsChat(dep: DepsSecretsChat) {
       () => tache(gen),
       () => tache(gen),
     );
-    file = suite.catch(() => undefined);
+    file = suite.then(
+      () => undefined,
+      (err: unknown) => {
+        journal.debug("[secrets] queued task failed, reported to its caller", err);
+      },
+    );
     return suite;
   }
 

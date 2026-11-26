@@ -39,6 +39,7 @@ import {
   resumerPlanification,
 } from "./planification";
 import type { Planification } from "./planification";
+import { journal } from "../../platform/journal";
 
 export const PLAFOND_CONSERVATION = 500;
 export const MODES_NOTIFICATION: ReadonlyArray<{ id: string; label: string }> = [
@@ -249,7 +250,8 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
       return liste.map((m) =>
         typeof m === "string" ? { id: m, label: m } : { id: m.id ?? "", label: m.name || m.id || "" },
       );
-    } catch {
+    } catch (err) {
+      journal.avertir("[routines] model list failed", err);
       return [];
     }
   });
@@ -691,7 +693,8 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     try {
       await navigator.clipboard.writeText(t);
       showToast("Copié");
-    } catch {
+    } catch (err) {
+      journal.debug("[routines] clipboard write refused", err);
       showToast("Copie impossible", "error");
     }
   }
@@ -776,7 +779,8 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     try {
       await navigator.clipboard.writeText(t);
       showToast("Réponse copiée");
-    } catch {
+    } catch (err) {
+      journal.debug("[routines] clipboard write refused", err);
       showToast("Copie impossible", "error");
     }
   }
@@ -789,7 +793,8 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     closeRoutinesPage();
     try {
       ctx.openFile(path);
-    } catch {
+    } catch (err) {
+      journal.avertir("[routines] open file failed", err);
       showToast("Ouverture impossible", "error");
     }
   }

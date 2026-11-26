@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { longueurPy, prefixePy } from "@elpis/common";
+import { longueurPy, lstripPy, prefixePy, stripPy } from "@elpis/common";
 
 import * as Analyse from "../../src/loop/analyse-appels";
 import { extractThinking } from "../../src/loop/chat-commun";
@@ -236,7 +236,7 @@ type Issue = "finishOk" | "purge" | "texte" | "relance";
 
 /** Fin d'itération sans appel natif : callLlm (réflexion dans le texte), classifyTextReply, relance, finishOk. */
 async function finTexte(live: Live): Promise<Issue> {
-  let rawContent = live.parts.join("").trim();
+  let rawContent = stripPy(live.parts.join(""));
   const [th, cl] = extractThinking(rawContent, { truncated: false });
   if (th) {
     await live.remplacer(cl);
@@ -263,7 +263,7 @@ async function finTexte(live: Live): Promise<Issue> {
   if (streame) finalClean = extractThinking(streame)[1] || finalClean || iterClean || "";
   const avant = finalClean;
   finalClean = Analyse.stripToolCallMarkup(finalClean);
-  if (!(finalClean || "").trim() && (avant || "").trim()) finalClean = MARKUP_ONLY_REPLY;
+  if (!stripPy(finalClean || "") && stripPy(avant || "")) finalClean = MARKUP_ONLY_REPLY;
   if (finalClean) await live.emitRest(finalClean, { replaceOnDivergence: true });
   return "finishOk";
 }
@@ -298,7 +298,7 @@ describe("LiveText contre la fenêtre fixe de 48 caractères", () => {
           noter("pas entre l'ancien et son texte retenu", { jetons, i });
           break;
         }
-      const debut = s.trimStart();
+      const debut = lstripPy(s);
       if (debut && PRUDENT.test(debut) && JSON.stringify(a.evs) !== JSON.stringify(b.evs))
         noter("prudent", jetons);
       for (const fin of ["flush", "natif", "texte", "abandon"] as const) {
@@ -326,7 +326,7 @@ describe("LiveText contre la fenêtre fixe de 48 caractères", () => {
           noter(`remplacement (${issue})`, s);
         const va = visible(a2.evs);
         const vb = visible(b2.evs);
-        if (va.trimStart() === vb.trimStart()) continue;
+        if (lstripPy(va) === lstripPy(vb)) continue;
         // Texte retenu jeté (canal texte, abandon) : le nouveau n'en a montré que la part sans `<` ni `{`.
         const jete = issue === "texte" || issue === "abandon";
         if (!jete || !vb.startsWith(va) || /[<{]/u.test(vb.slice(va.length)))

@@ -5,12 +5,16 @@ import {
   dictPy,
   estChiffresPy,
   estDict,
+  longueurPy,
+  lowerPy,
+  lstripPy,
+  prefixePy,
+  rstripPy,
   splitlinesPy,
   splitPy,
   ErreurPython,
   intPy,
   floatPy,
-  safeSlice,
 } from "@elpis/common";
 
 import { FlottantPy } from "../src/skills/frontmatter";
@@ -53,8 +57,7 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
       if (code >= 0xd800 && code <= 0xdfff) continue;
       const c = String.fromCodePoint(code);
       if (estChiffresPy(c) !== dans(v.chiffres, code)) ecarts.push(`isdigit ${code.toString(16)}`);
-      if (c.toLowerCase() !== (v.minuscules[code.toString(16)] ?? c))
-        ecarts.push(`lower ${code.toString(16)}`);
+      if (lowerPy(c) !== (v.minuscules[code.toString(16)] ?? c)) ecarts.push(`lower ${code.toString(16)}`);
       if (chiffreNode.test(c) && decimaux.has(code) !== Number.isFinite(entierOuNaN(c)))
         ecarts.push(`int ${code.toString(16)}`);
     }
@@ -71,11 +74,11 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
       const ctx = JSON.stringify(t.texte);
       expect(splitlinesPy(t.texte), ctx).toEqual(t.splitlines);
       expect(splitPy(t.texte), ctx).toEqual(t.split);
-      expect(t.texte.trimStart(), ctx).toBe(t.lstrip);
-      expect(t.texte.trimEnd(), ctx).toBe(t.rstrip);
-      expect(t.texte.length, ctx).toBe(t.len);
-      expect(safeSlice(t.texte, 0, 3), ctx).toBe(t.prefixe3);
-      expect(t.texte.toLowerCase(), ctx).toBe(t.lower);
+      expect(lstripPy(t.texte), ctx).toBe(t.lstrip);
+      expect(rstripPy(t.texte), ctx).toBe(t.rstrip);
+      expect(longueurPy(t.texte), ctx).toBe(t.len);
+      expect(prefixePy(t.texte, 3), ctx).toBe(t.prefixe3);
+      expect(lowerPy(t.texte), ctx).toBe(t.lower);
       expect(estChiffresPy(t.texte), ctx).toBe(t.isdigit);
     }
   });

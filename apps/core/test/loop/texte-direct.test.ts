@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { estErreurAnnulation, longueurPy, prefixePy } from "@elpis/common";
+import { estErreurAnnulation, longueurPy, lstripPy, prefixePy } from "@elpis/common";
 
 import { emit } from "../../src/loop/evenements";
 import {
@@ -72,10 +72,7 @@ describe("émission directe du contenu", () => {
     }
     const etat = { parts: live.parts, n: live.n, pend: live.pend, gated: live.gated };
     // Contenu qui peut n'être qu'un appel en texte dès son début, ou sans caractère visible : fenêtre fixe, à l'identique.
-    const texte = s.ops
-      .flatMap((op) => (op[0] === "jeton" ? [op[1]] : []))
-      .join("")
-      .trimStart();
+    const texte = lstripPy(s.ops.flatMap((op) => (op[0] === "jeton" ? [op[1]] : [])).join(""));
     if (live.prudent === null || /^[`[{<]/u.test(texte)) {
       expect(evenements).toStrictEqual(s.evenements);
       expect(etat).toStrictEqual(s.etat);
@@ -91,7 +88,7 @@ describe("émission directe du contenu", () => {
     // Purge d'un texte déjà parti : la boucle ne purge qu'un texte d'appel pur, donc prudent.
     if (s.ops.some((op) => op[0] === "purger")) return;
     expect(horsJetons(evenements)).toStrictEqual(horsJetons(s.evenements));
-    expect(visible(evenements).trimStart()).toBe(visible(s.evenements).trimStart());
+    expect(lstripPy(visible(evenements))).toBe(lstripPy(visible(s.evenements)));
   });
 
   it("premier mot émis sans attendre la fenêtre, blancs finaux retenus", async () => {

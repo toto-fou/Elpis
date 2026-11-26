@@ -22,7 +22,7 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { comparePointsDeCode, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { comparePointsDeCode, longueurPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -241,7 +241,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       const contenu = String((JSON.parse(req.corps) as Dict)["content"]);
       const jetons = contenu.includes("estimation")
         ? "x"
-        : Array.from({ length: Math.floor(contenu.length / 3) + 1 }, (_, i) => i);
+        : Array.from({ length: Math.floor(longueurPy(contenu) / 3) + 1 }, (_, i) => i);
       rep.writeHead(200, { "content-type": "application/json" });
       rep.end(JSON.stringify({ tokens: jetons }));
       return;
@@ -472,14 +472,14 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           {
             ok: true,
             category: "CHATBOT_SYSTEM",
-            size_chars: ecrit.length,
+            size_chars: longueurPy(ecrit),
             path: path.join(dossier(), "CHATBOT_SYSTEM.md"),
           },
         ]);
         expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(ecrit);
         const relu = await appel(V.ids["admin"] ?? 0, "GET", "/api/admin/system-prompts/CHATBOT_SYSTEM");
         const vu = ecrit.replace(/\r\n?/gu, "\n");
-        expect(relu.json()).toEqual({ category: "CHATBOT_SYSTEM", content: vu, size_chars: vu.length });
+        expect(relu.json()).toEqual({ category: "CHATBOT_SYSTEM", content: vu, size_chars: longueurPy(vu) });
       }
     });
 

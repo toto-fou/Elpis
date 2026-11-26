@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { stripPy } from "@elpis/common";
+
 import { Disjoncteur, LLMCircuitOpen, reglagesDisjoncteur } from "../../src/llm/scheduler/disjoncteur";
 import type { ReglagesDisjoncteur } from "../../src/llm/scheduler/disjoncteur";
 import { entierPython, flottantPython } from "../../src/llm/scheduler/python";
@@ -146,8 +148,8 @@ describe("disjoncteur hors vecteurs", () => {
   });
 
   it("coercitions Python : blancs, chiffres Unicode, soulignés", () => {
-    expect("\x1c\u3000 x \x85".trim()).toBe("x");
-    expect("\ufeffx".trim()).toBe("\ufeffx");
+    expect(stripPy("\x1c\u3000 x \x85")).toBe("x");
+    expect(stripPy("\ufeffx")).toBe("\ufeffx");
     expect(entierPython(" \u0663_\u0663 ")).toBe(33);
     expect(entierPython("\x1c3")).toBeNull();
     expect(flottantPython("-InFiNiTy")).toBe(-Infinity);

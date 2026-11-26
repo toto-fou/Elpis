@@ -1,0 +1,1 @@
+- Config: the settings readers use native `trim()`, `toLowerCase()`, `Math.max`/`Math.min` instead of the Python-emulation helpers; `borner` and the two float clamps stay on the helpers until the float settings are validated at the boundary.

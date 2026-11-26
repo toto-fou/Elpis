@@ -2,7 +2,16 @@
 /** apps/core/src/relay/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
 import { readFileSync, statSync } from "node:fs";
 
-import { hostname, rstripPy, stripPy, urlsplit, ErreurPython, isErrno, warnThrottled } from "@elpis/common";
+import {
+  hostname,
+  rstripPy,
+  stripPy,
+  urlsplit,
+  ErreurPython,
+  isErrno,
+  journalDe,
+  warnThrottled,
+} from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { manifestPath, stripMcpPath, substitute } from "@elpis/mcp";
 
@@ -136,7 +145,9 @@ export function lireHotes(): HotesDeclares {
     texte = UTF8_STRICT.decode(readFileSync(chemin));
     brut = parseJsonPy(texte);
   } catch (e) {
-    warnThrottled("[relay] hosts manifest unreadable", e);
+    journalDe("relay").error(
+      `[relay] hosts manifest unreadable (${e instanceof Error ? e.name : "non-error"})`,
+    );
     brut = null;
   }
   const declares = estDict(brut) ? construire(brut, texte) : AUCUN;
@@ -149,13 +160,13 @@ export function oublierHotes(): void {
   memoire = undefined;
 }
 
-/** `_is_loopback` : hôte vide, illisible, `localhost`, `127.0.0.1` ou `::1`. */
+/** `_is_loopback` : hôte vide, `localhost`, `127.0.0.1` ou `::1`. */
 export function isLoopback(url: string): boolean {
   let hote: string;
   try {
     hote = (hostname(urlsplit(url)) ?? "").toLowerCase();
   } catch (e) {
-    if (e instanceof RangeError || e instanceof ErreurPython) return true;
+    if (e instanceof RangeError || e instanceof ErreurPython) return false;
     throw e;
   }
   return hote === "127.0.0.1" || hote === "localhost" || hote === "::1" || hote === "";
@@ -190,7 +201,10 @@ export async function sandboxHostFor(uid: number | null, affecter = true): Promi
     try {
       id = (affecter ? await hostForUser(uid, hotes, id) : await placementOf(uid)) || id;
     } catch (e) {
-      warnThrottled("[relay] placement unreadable, default host used", e);
+      journalDe("relay").error(
+        `[relay] placement unreadable, no host returned (${e instanceof Error ? e.name : "non-error"})`,
+      );
+      return null;
     }
   }
   if (!id || !hotes.has(id)) id = hotes.keys().next().value ?? "";

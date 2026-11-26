@@ -1,1 +1,1 @@
-- Relay: an unreadable host manifest, an unreadable placement table and a failed session revalidation are now logged instead of passing for "no host" or "still valid"; only missing files and unparsable URLs fall back silently.
+- Relay: a stream whose session check keeps failing is closed with the expired-session answer; a placement table or host manifest that cannot be read is reported at error level and yields no host (never an overwritten placement); an unparsable URL is no longer taken for a local one.

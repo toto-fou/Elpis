@@ -1,37 +1,27 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/placement.ts — placement `by_user` des comptes sur les hôtes d'outils (lecture et affectation automatique de placement.py). */
-import { intPy, strPy, stripPy, warnThrottled } from "@elpis/common";
+import { intPy, strPy, stripPy } from "@elpis/common";
 
 import { base } from "../base";
 import { journal } from "../journal";
 import { lire, texteOu } from "./dict";
 import type { Spec } from "./dict";
 
-/** Hôte affecté au compte, ou `null` (aucune affectation, base illisible). */
+/** Hôte affecté au compte, ou `null` (aucune affectation) ; une erreur de base remonte. */
 export async function placementOf(uid: number): Promise<string | null> {
-  try {
-    const ligne = await base().get<{ host_id: unknown }>(
-      "SELECT host_id FROM sandbox_placements WHERE user_id=?",
-      [uid],
-    );
-    return ligne ? strPy(ligne.host_id) : null;
-  } catch (e) {
-    warnThrottled("[relay] placement read", e);
-    return null;
-  }
+  const ligne = await base().get<{ host_id: unknown }>(
+    "SELECT host_id FROM sandbox_placements WHERE user_id=?",
+    [uid],
+  );
+  return ligne ? strPy(ligne.host_id) : null;
 }
 
-/** Nombre de comptes par hôte ; vide si la base est illisible. */
+/** Nombre de comptes par hôte ; une erreur de base remonte. */
 export async function countsByHost(): Promise<Map<string, number>> {
-  try {
-    const lignes = await base().all<{ host_id: unknown; n: unknown }>(
-      "SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id",
-    );
-    return new Map(lignes.map((l) => [strPy(l.host_id), intPy(l.n)]));
-  } catch (e) {
-    warnThrottled("[relay] placement counts read", e);
-    return new Map();
-  }
+  const lignes = await base().all<{ host_id: unknown; n: unknown }>(
+    "SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id",
+  );
+  return new Map(lignes.map((l) => [strPy(l.host_id), intPy(l.n)]));
 }
 
 /** Hôte le moins peuplé, l'ordre de déclaration départageant ; `defaut` si aucun hôte n'a d'URL. */

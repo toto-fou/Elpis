@@ -3,7 +3,7 @@
 import { compteSuspendu, dependancesParDefaut, estInterSite, metaSession, revaliderFlux } from "@elpis/auth";
 import type { MetaSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { HttpError, warnThrottled } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { FastifyInstance, FastifyRequest, HTTPMethods } from "fastify";
 import { Agent } from "undici";
 import type { WebSocket } from "ws";
@@ -27,6 +27,7 @@ import { sandboxHostFor } from "./hotes";
 import { refuser, relayerHttp } from "./http";
 import type { ContexteHttp, Revalidation } from "./http";
 import { entetesRelais } from "./identite";
+import { guardRevalidation } from "./revalidation-guard";
 import { ConnexionWs, fermee, fermerBorne } from "./ws";
 import type { PreparationWs } from "./ws";
 import { decouperCible } from "@elpis/http";
@@ -121,25 +122,15 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     return emisLe !== null && !(plancher > 0 && emisLe + 1 < plancher);
   }
 
-  /** `_session_valide` : session du navigateur toujours valide ? Erreur passagère → oui. */
-  async function sessionValide(
-    uid: number,
-    loginTs: unknown,
-    sid: unknown,
-    meta: MetaSession,
-  ): Promise<boolean> {
-    try {
-      return await revaliderFlux(
-        options.auth ?? (authParDefaut ??= dependancesParDefaut(base())),
-        uid,
-        loginTs,
-        sid,
-        meta,
-      );
-    } catch (e) {
-      warnThrottled("[relay] session revalidation failed, session kept", e);
-      return true;
-    }
+  /** `_session_valide` : session du navigateur toujours valide ? Une erreur remonte au garde du flux. */
+  function sessionValide(uid: number, loginTs: unknown, sid: unknown, meta: MetaSession): Promise<boolean> {
+    return revaliderFlux(
+      options.auth ?? (authParDefaut ??= dependancesParDefaut(base())),
+      uid,
+      loginTs,
+      sid,
+      meta,
+    );
   }
 
   function sidDeSession(requete: FastifyRequest): string | undefined {
@@ -153,7 +144,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
     const loginTs = requete.session.get("_login_ts");
     const sid = requete.session.get("_sid");
     const meta = metaSession(requete.session);
-    return () => sessionValide(uid, loginTs, sid, meta);
+    return guardRevalidation(() => sessionValide(uid, loginTs, sid, meta));
   }
 
   /** Ordre de `SandboxRelayASGI` : identité, hôte du compte (affectation `by_user` enregistrée au passage), jeton, puis relais. */

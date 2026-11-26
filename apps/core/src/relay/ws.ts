@@ -173,7 +173,7 @@ export class ConnexionWs {
     this.surveiller();
   }
 
-  /** `_surveiller` : session revalidée à chaque période, une erreur la laissant valide (comme `_session_valide`). */
+  /** `_surveiller` : session revalidée à chaque période ; une erreur de revalidation clôt la session. */
   private surveiller(): void {
     const revalider = this.preparation.revalider;
     if (revalider === undefined || this.fini) return;
@@ -184,7 +184,12 @@ export class ConnexionWs {
           if (valide) this.surveiller();
           else this.expirer();
         },
-        () => this.surveiller(),
+        (e: unknown) => {
+          this.options.journal.error(
+            `WS ${this.preparation.chemin} : revalidation en échec (${e instanceof Error ? e.name : "non-error"}), session close`,
+          );
+          if (!this.fini) this.expirer();
+        },
       );
     }, this.options.revalidationMs);
     this.surveillance.unref();

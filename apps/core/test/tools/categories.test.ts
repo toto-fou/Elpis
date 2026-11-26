@@ -93,7 +93,8 @@ function lireFichier(chemin: string): unknown {
     .replace(/NaN/g, '{"$flottant":"nan"}');
   try {
     return decoder(JSON.parse(texte));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return "illisible";
   }
 }

@@ -17,7 +17,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createUser, ligneUtilisateur, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { HttpError, pyJsonLoads } from "@elpis/common";
+import { HttpError, pyJsonLoads, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, NOM_CLE_IMAGES } from "@elpis/db";
@@ -186,7 +186,8 @@ function etatMoteur(e: { modele: string; mode: string }): void {
 function lireConfig(): Dict {
   try {
     return JSON.parse(readFileSync(config.CONFIG_JSON_PATH, "utf-8")) as Dict;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !(e instanceof SyntaxError)) throw e;
     return {};
   }
 }

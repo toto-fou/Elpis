@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { getUsernameById, ligneUtilisateur } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { ArchiveZip, HttpError } from "@elpis/common";
+import { ArchiveZip, HttpError, isErrno } from "@elpis/common";
 import { reinitialiserCaches, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -246,7 +246,12 @@ describe("miroir sandbox et réponses", () => {
       expect(await comptesSkills().nomUtilisateur(V.ids["bob"] ?? 0)).toBe("bob");
       const racine = await comptesSkills().racineSandbox(V.ids["bob"] ?? 0);
       expect(racine).toBe(join(banc.racine, "sb", "bob"));
-      expect(await stat(racine ?? "").catch(() => null)).toBeNull();
+      expect(
+        await stat(racine ?? "").catch((e: unknown) => {
+          if (!isErrno(e, "ENOENT")) throw e;
+          return null;
+        }),
+      ).toBeNull();
       expect(await comptesSkills().racineSandbox(999)).toBe(join(banc.racine, "sb", "user_999"));
     } finally {
       if (remettre === undefined) delete process.env["ELPIS_AUDIT_DIR"];

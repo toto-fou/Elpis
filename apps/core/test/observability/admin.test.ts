@@ -94,7 +94,8 @@ function canonPg(corps: string): string {
   };
   try {
     return JSON.stringify(trier(JSON.parse(corps)));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return corps.split("\n").sort().join("\n");
   }
 }

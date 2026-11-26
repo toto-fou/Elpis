@@ -75,11 +75,17 @@ function sha1(octets: Buffer | string): string {
   return createHash("sha1").update(octets).digest("hex");
 }
 
+/** A system error (it carries an errno code), as opposed to a bug in the test. */
+function isOsError(e: unknown): boolean {
+  return e instanceof Error && "code" in e && typeof e.code === "string";
+}
+
 /** `Path.is_file()` sur un lien exclu : une boucle ou une erreur d'E/S rend faux. */
 function estFichierSansLien(p: string): boolean {
   try {
     return lstatSync(p).isFile();
-  } catch {
+  } catch (e) {
+    if (!isOsError(e)) throw e;
     return false;
   }
 }
@@ -87,7 +93,8 @@ function estFichierSansLien(p: string): boolean {
 function estDossier(p: string): boolean {
   try {
     return statSync(p).isDirectory();
-  } catch {
+  } catch (e) {
+    if (!isOsError(e)) throw e;
     return false;
   }
 }

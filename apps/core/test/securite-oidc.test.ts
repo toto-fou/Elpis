@@ -3,6 +3,8 @@
 import { createServer } from "node:net";
 import type { Server } from "node:net";
 
+import { bestEffort } from "@elpis/common";
+
 import {
   CODES_ERREUR_CONNEXION,
   schemaHoteNonCanonique,
@@ -61,7 +63,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
   let b: BancOidc;
 
   const ouvrir = async (o: Parameters<typeof ouvrirBancOidc>[1] = {}): Promise<void> => {
-    await b?.fermer().catch(() => undefined);
+    await bestEffort("[test] close the base", async () => b?.fermer());
     b = await ouvrirBancOidc(moteur, o);
   };
   const lignes = (sql: string): Promise<unknown[][]> => b.t.base.valeurs(sql);

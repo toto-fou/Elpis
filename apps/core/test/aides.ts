@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 
+import { isErrno } from "@elpis/common";
+
 import { etatEcritureAudit } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 
@@ -72,7 +74,8 @@ export function lignesAuditRecentes(
   let noms: string[];
   try {
     noms = readdirSync(dossier).filter((n) => /^audit-\d{4}-\d{2}-\d{2}\.jsonl$/u.test(n));
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return sortie;
   }
   for (const nom of noms.sort().reverse())

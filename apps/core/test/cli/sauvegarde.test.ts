@@ -210,7 +210,8 @@ function arbre(): unknown[] {
     const dossiers = noms.filter((n) => {
       try {
         return statSync(join(d, n)).isDirectory() && !lstatSync(join(d, n)).isSymbolicLink();
-      } catch {
+      } catch (e) {
+        if (!isOsError(e)) throw e;
         return false;
       }
     });
@@ -231,11 +232,17 @@ function arbre(): unknown[] {
   return out;
 }
 
+/** A system error (it carries an errno code), as opposed to a bug in the test. */
+function isOsError(e: unknown): boolean {
+  return e instanceof Error && "code" in e && typeof e.code === "string";
+}
+
 /** `os.walk` range un lien vers un dossier dans `dirs` sans le descendre : il n'apparaît pas dans les fichiers. */
 function isDirLink(p: string): boolean {
   try {
     return lstatSync(p).isSymbolicLink() && statSync(p).isDirectory();
-  } catch {
+  } catch (e) {
+    if (!isOsError(e)) throw e;
     return false;
   }
 }
@@ -450,7 +457,8 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
         } else {
           try {
             corpsLu = JSON.parse(norm(r.body));
-          } catch {
+          } catch (e) {
+            if (!(e instanceof SyntaxError)) throw e;
             corpsLu = norm(r.body);
           }
         }

@@ -1,3 +1,4 @@
+import { bestEffort } from "@elpis/common";
 // SPDX-License-Identifier: MIT
 /** apps/core/test/conformite/oidc-matrice.test.ts — interopérabilité OIDC transversale : algorithmes de signature, secrets du client à caractères spéciaux (RFC 6749 §2.3.1), méthodes d'authentification annoncées, PAR, fin de session annoncée ou absente. */
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,13 +12,13 @@ import { codeRefus, departRefuse, ouvrir } from "./aides-oidc";
 
 let b: BancOidc | undefined;
 const ouvrirBanc = async (...a: Parameters<typeof ouvrir>): Promise<BancOidc> => {
-  await b?.fermer().catch(() => undefined);
+  await bestEffort("[test] close the base", async () => b?.fermer());
   b = await ouvrir(...a);
   return b;
 };
 afterEach(async () => {
   expect(b?.idp.erreurs ?? []).toEqual([]);
-  await b?.fermer().catch(() => undefined);
+  await bestEffort("[test] close the base", async () => b?.fermer());
   b = undefined;
 });
 

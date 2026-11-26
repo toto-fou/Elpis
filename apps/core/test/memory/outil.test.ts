@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { pyJsonDumps } from "@elpis/common";
+import { pyJsonDumps, isErrno } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -76,7 +76,8 @@ async function lignes(chemin: string): Promise<string[]> {
   let texte: string;
   try {
     texte = await readFile(chemin, "utf8");
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return [];
   }
   return texte
@@ -168,7 +169,10 @@ describe("outils memory et session_search rejoués sur les vecteurs Python", () 
       if (e.outil === "memory") {
         const fichiers: Record<string, string | null> = {};
         for (const nom of ["MEMORY.md", "USER.md"])
-          fichiers[nom] = await readFile(path.join(dossier, nom), "utf8").catch(() => null);
+          fichiers[nom] = await readFile(path.join(dossier, nom), "utf8").catch((e: unknown) => {
+            if (!isErrno(e, "ENOENT")) throw e;
+            return null;
+          });
         expect(fichiers, `étape ${i} : fichiers`).toEqual(attendu.fichiers);
       }
       if (!comptes.includes(attendu.compte)) comptes.push(attendu.compte);

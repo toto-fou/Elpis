@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { creerJeton, dependancesParDefaut, getUser } from "@elpis/auth";
 import { runtimeRequirements } from "@elpis/bureau";
-import { ArchiveZip, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { ArchiveZip, HttpError, pyJsonDumps, pyJsonLoads, bestEffort } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -73,12 +73,9 @@ function compte(req: FastifyRequest): number {
 
 /** Image PNG d'une requête à la vision : taille et empreinte des pixels RVBA (le recadrage est réencodé). */
 function image(b64: string): string {
-  try {
-    const p = pngjs.PNG.sync.read(Buffer.from(b64, "base64"));
-    return `<IMG ${p.width}x${p.height} ${createHash("sha256").update(p.data).digest("hex").slice(0, 16)}>`;
-  } catch {
-    return "<IMG ?>";
-  }
+  const p = bestEffort("[test] png read", () => pngjs.PNG.sync.read(Buffer.from(b64, "base64")));
+  if (p === undefined) return "<IMG ?>";
+  return `<IMG ${p.width}x${p.height} ${createHash("sha256").update(p.data).digest("hex").slice(0, 16)}>`;
 }
 
 /** Étapes où le banc Python (routeur seul) répond 500 sur un OverflowError que le filet global de `create_app()` rend en 400. */
@@ -291,7 +288,8 @@ describe("routes du bureau rejouées contre la vraie app FastAPI", () => {
       } else
         try {
           corps = { texte: neutre(new TextDecoder("utf-8", { fatal: true }).decode(r.rawPayload)) };
-        } catch {
+        } catch (e) {
+          if (!(e instanceof TypeError)) throw e;
           corps = { octets: r.rawPayload.toString("base64") };
         }
       const vu: Dict = {

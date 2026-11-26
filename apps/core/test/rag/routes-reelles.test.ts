@@ -192,7 +192,10 @@ describe.skipIf(!ACTIF)("routes RAG : Qdrant et extracteur Python réels", () =>
       if (pret)
         pret = await fetch(`http://127.0.0.1:${api}/api/health`)
           .then((r) => r.ok)
-          .catch(() => false);
+          .catch((e: unknown) => {
+            if (!(e instanceof TypeError)) throw e;
+            return false;
+          });
       if (pret) break;
       if (Date.now() > limite) throw new Error(`services pas prêts : ${journal}`);
       await new Promise((r) => setTimeout(r, 300));

@@ -383,7 +383,7 @@ describe("génération en cours à l'échéance", () => {
     const stop = new AbortController();
     const run = lancer(moteur, {}, { signal: stop.signal, surUsage: (u) => void vus.push(u) });
     setTimeout(() => stop.abort(new CancelledError("User cancelled")), 400);
-    await run.catch(() => undefined);
+    await Promise.allSettled([run]);
     expect(vus).toEqual([]);
   });
 

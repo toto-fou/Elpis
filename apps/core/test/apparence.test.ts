@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { ArchiveZip, comparePointsDeCode, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { ArchiveZip, comparePointsDeCode, HttpError, pyJsonDumps, pyJsonLoads, isErrno } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -173,7 +173,8 @@ function arbre(racine: string): [string, string][] {
   };
   try {
     parcourir(racine, []);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return [];
   }
   out.sort(([a], [b]) => {
@@ -191,7 +192,8 @@ function figer(racine: string): void {
   let dossiers: string[];
   try {
     dossiers = readdirSync(racine);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return;
   }
   for (const d of dossiers)
@@ -199,8 +201,8 @@ function figer(racine: string): void {
       const p = join(racine, d, nom);
       try {
         if (lstatSync(p).isFile()) utimesSync(p, 1_700_000_000, 1_700_000_000);
-      } catch {
-        continue;
+      } catch (e) {
+        if (!isErrno(e, "ENOENT")) throw e;
       }
     }
 }

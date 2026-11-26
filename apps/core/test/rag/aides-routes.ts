@@ -83,7 +83,8 @@ async function corps(req: IncomingMessage): Promise<Record<string, unknown>> {
   for await (const m of req) morceaux.push(m as Buffer);
   try {
     return JSON.parse(Buffer.concat(morceaux).toString("utf8")) as Record<string, unknown>;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return {};
   }
 }

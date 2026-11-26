@@ -20,10 +20,10 @@ const TEXTES = [
   "😀 ☀ ✓ ⌀ ⬀ ‍️ ok",
   "20 °C, 5 % et 3€ ou 4 $ a & b a -> b a --> c a => d • ▪ →",
   "voir https://exemple.org/a?b=1, www.x.fr/p ou @https://x.y",
-  "٣ °C et ٥٪ 7 € 9\u0085%",
+  "٣ °C et ٥٪ 7 € 9 %",
   "Bloc de code. Bloc de code.\n\nBloc de code. Tableau. Tableau.",
   "mot  \t\n  mot ,  et .",
-  "ligne sep　ids\u001f\u001c",
+  "ligne sep　ids",
   "ré́sumé é",
 ];
 

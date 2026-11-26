@@ -13,12 +13,6 @@ type Remplacement = string | ((m: string, g1: string | undefined) => string);
 /** `\w` of Python: letters, digits and `_` of any script (JavaScript's own is ASCII only). */
 const W = String.raw`\p{L}\p{N}_`;
 
-/** U+001C..U+001F and U+0085: spaces for Python, not for JavaScript; the vectors (vecteurs/voix.json) pin them as spaces. */
-const BLANCS_RARES = new RegExp(
-  `[${String.fromCharCode(0x1c)}-${String.fromCharCode(0x1f)}${String.fromCharCode(0x85)}]`,
-  "gu",
-);
-
 /** Unicode pattern, applied to the whole text like `re.sub`. */
 function motif(source: string, flags = ""): RegExp {
   return new RegExp(source, `${flags}gu`);
@@ -76,7 +70,7 @@ function appliquer(texte: string, re: RegExp, r: Remplacement): string {
 /** `pour_la_voix` : nettoyage puis, si `maxChars` > 0, coupe à la dernière fin de phrase au-delà du tiers du plafond. */
 export function pourLaVoix(texte: string | null | undefined, maxChars = 0): string {
   if (!texte) return "";
-  let sortie = prefixePy(texte, ENTREE_MAX).replace(BLANCS_RARES, " ");
+  let sortie = prefixePy(texte, ENTREE_MAX);
   for (const [re, r] of REMPLACEMENTS) sortie = appliquer(sortie, re, r);
   for (const [re, r] of PRONONCIATION) sortie = appliquer(sortie, re, r);
   for (const [annonce, re] of ANNONCES_REPETEES) sortie = appliquer(sortie, re, annonce);

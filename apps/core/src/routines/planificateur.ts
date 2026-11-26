@@ -448,11 +448,12 @@ export class Planificateur {
         }
         if (cle === derniere) continue;
         if (derniere) {
+          const depuis = derniere;
           bestEffort("[routines] skipped minutes metric", () => {
-            const trou = minutesNonEvaluees(maintenant, derniere);
+            const trou = minutesNonEvaluees(maintenant, depuis);
             if (trou > 0) {
-              logMetric("scheduler_skip", trou, { from: derniere, to: cle });
-              log.warn(`[ROUTINES] ${trou} minute(s) non évaluée(s) entre ${derniere} et ${cle}`);
+              logMetric("scheduler_skip", trou, { from: depuis, to: cle });
+              log.warn(`[ROUTINES] ${trou} minute(s) non évaluée(s) entre ${depuis} et ${cle}`);
             }
           });
         }

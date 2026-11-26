@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import {
+  bestEffort,
   ecrireSecret,
   egalPy,
   ErreurJsonPy,
@@ -27,6 +28,7 @@ import {
   stripPy,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -224,7 +226,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const v = borneEntier(getPy(corps, "threshold_tokens"), 0, 4_000_000, c.COMPACTION_THRESHOLD_TOKENS);
       c.COMPACTION_THRESHOLD_TOKENS = v <= 0 ? 0 : maxPy(2_048, v);
     }
-    await fermerClient().catch(() => undefined);
+    await bestEffort("[admin] LLM client close", fermerClient);
     try {
       await sousVerrouConfigJson(() => {
         const cfg = lireConfigPourEcrire();
@@ -280,7 +282,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     let cfg: unknown;
     try {
       cfg = pyJsonLoads(contenu);
-    } catch {
+    } catch (e) {
+      warnThrottled("[admin] config.json is not valid JSON, masking as text", e);
       return masquerSecretsTexte(contenu);
     }
     if (!estDict(cfg)) return contenu;
@@ -315,7 +318,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       if (existePy(chemin)) {
         try {
           disque = pyJsonLoads(lireTextePy(chemin));
-        } catch {
+        } catch (e) {
+          if (!(e instanceof ErreurJsonPy)) throw e;
+          warnThrottled("[admin] config.json is not valid JSON, replaced by the saved content", e);
           disque = null;
         }
       }
@@ -339,13 +344,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         );
         throw new HttpError(500, "Enregistrement impossible : le fichier n'a pas été modifié.");
       }
-      let final: unknown;
-      try {
-        final = pyJsonLoads(texte);
-      } catch {
-        final = {};
-      }
-      const geres = cheminsGeresChanges(estDict(final) ? final : {}, avantDisque);
+      const geres = cheminsGeresChanges(entrant, avantDisque);
       if (geres.length) throw new HttpError(400, refusGereInstallation(geres));
       try {
         copierConfigJson(chemin);
@@ -353,11 +352,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       } catch (e) {
         throw new HttpError(500, `Error writing file: ${messageDe(e, chemin)}`);
       }
-      try {
-        ecrit = pyJsonLoads(texte);
-      } catch {
-        ecrit = {};
-      }
+      ecrit = entrant;
     });
     invalidateConfigCache();
     auditer(req, "admin.config.file_save", { ...diffConfig(avantDisque, estDict(ecrit) ? ecrit : {}) });

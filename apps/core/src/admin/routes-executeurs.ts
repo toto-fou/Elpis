@@ -20,6 +20,7 @@ import {
   stripPy,
   strPy,
   texteNet,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -40,13 +41,7 @@ import {
   profilsAssainis,
   vueExecuteurs,
 } from "./executeurs";
-import {
-  hotesDeclares,
-  listPlacements,
-  migrateUser,
-  sonderHote,
-  unassign,
-} from "./hotes-outils";
+import { hotesDeclares, listPlacements, migrateUser, sonderHote, unassign } from "./hotes-outils";
 import type { Acteur } from "./hote-console";
 import type { Journal } from "../journal";
 import { auditerRequete as auditer } from "../audit-log/auditer";
@@ -119,7 +114,8 @@ async function machineVue(
   try {
     const { adresses, diffusions } = releveHote(await (dep.machine ?? hostAddresses)());
     return { addresses: adresses, broadcasts: diffusions };
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] host network report unavailable", e);
     return null;
   }
 }
@@ -129,7 +125,8 @@ function hotesDistants(adresses: readonly string[]): boolean {
   let declares: ReturnType<typeof hotesDeclares>;
   try {
     declares = hotesDeclares();
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] tool host manifest unreadable", e);
     return false;
   }
   for (const spec of declares.hotes.values()) {
@@ -217,7 +214,8 @@ async function hotes(dep: DependancesAdminExecuteurs, rep: FastifyReply): Promis
   for (const pl of affectations) {
     try {
       pl["username"] = (await getUsernameById(dep.base, intPy(pl["user_id"]))) || "";
-    } catch {
+    } catch (e) {
+      warnThrottled("[admin] placement username lookup failed", e);
       pl["username"] = "";
     }
   }

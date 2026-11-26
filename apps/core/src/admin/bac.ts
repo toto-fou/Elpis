@@ -2,6 +2,7 @@
 /** apps/core/src/admin/bac.ts — bac à sable vu de la console : dossier d'un compte, occupation (`sandbox_usage_bytes`), suppression et port du pilote du bac. */
 import { rename } from "node:fs/promises";
 
+import { bestEffort } from "@elpis/common";
 import {
   messageSuppression,
   mettreBacDeCote,
@@ -13,8 +14,20 @@ import {
 import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import { supprimerEntreeSous } from "@elpis/security";
 
+import { journal } from "../journal";
 import { safeUsername } from "../memory/portee";
 import type { SandboxHost } from "../relay/hotes";
+
+const log = journal("admin");
+
+const ERREUR_SUPPRESSION =
+  "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.";
+
+/** Détail au journal du serveur, message générique pour la console. */
+function echecSuppression(e: unknown): string {
+  log.warn(`[admin] sandbox folder not removed: ${messageSuppression(e)}`);
+  return ERREUR_SUPPRESSION;
+}
 
 /** Pilote du bac (hôtes d'outils, `piloteBac` : jamais Docker dans le core) : absent, la branche `except` du Python. */
 export interface PortBac {
@@ -113,13 +126,14 @@ export async function mettreBacDeCoteDuCompte(
   try {
     if (hote !== null) await port?.mettreDeCoteSurHote?.(hote, uid, username, horodatage);
   } catch (e) {
-    await remettreIci().catch(() => undefined);
+    await bestEffort("[admin] sandbox restore after failed set-aside", remettreIci);
     throw e;
   }
   try {
     if (memoire !== null) await renommerSiPresent(memoire[0], memoire[1]);
   } catch (e) {
-    for (const remise of [remettreDistant, remettreIci]) await remise().catch(() => undefined);
+    for (const remise of [remettreDistant, remettreIci])
+      await bestEffort("[admin] sandbox restore after failed set-aside", remise);
     throw e;
   }
   return {
@@ -136,7 +150,7 @@ export async function mettreBacDeCoteDuCompte(
         if (hote !== null)
           distant = (await port?.supprimerMisDeCoteSurHote?.(hote, uid, username, horodatage)) ?? null;
       } catch (e) {
-        erreur = messageSuppression(e);
+        erreur = echecSuppression(e);
       }
       let local = false;
       let erreurLocale: string | null = null;
@@ -151,14 +165,15 @@ export async function mettreBacDeCoteDuCompte(
         try {
           local = (await port?.supprimerMisDeCoteSurHote?.(ici, uid, username, horodatage)) === true;
         } catch (e) {
-          erreurLocale = messageSuppression(e);
+          erreurLocale = echecSuppression(e);
         }
       let erreurMemoire: string | null = null;
       try {
         if (memoire !== null) await supprimerEntreeSous(memoire[1]);
       } catch (e) {
-        erreurMemoire = messageSuppression(e);
+        erreurMemoire = echecSuppression(e);
       }
+      if (erreurLocale !== null) erreurLocale = ERREUR_SUPPRESSION;
       const echec = erreur ?? erreurLocale ?? erreurMemoire;
       return [echec === null && (distant === true || local), echec];
     },

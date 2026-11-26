@@ -354,7 +354,12 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
       const r = await supprimer();
       expect([r.statusCode, r.json()]).toEqual([
         200,
-        { ok: true, sandbox_deleted: false, sandbox_error: "hôte d'outils loin : /work non vidé" },
+        {
+          ok: true,
+          sandbox_deleted: false,
+          sandbox_error:
+            "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
+        },
       ]);
       expect(existsSync(join(tmp, "sb", "pbacfaux"))).toBe(false);
     });

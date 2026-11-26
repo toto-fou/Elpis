@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-llm.ts — `/api/admin` du moteur LLM : connecteurs partagés et liste blanche, capacités et mode d'ordonnancement, trafic capturé (shared_infra/routes/admin/llm_connectors.py, llm.py, llm_traffic.py). */
 import {
+  bestEffort,
   ErreurPython,
   estDict,
   FlottantPy,
@@ -120,11 +121,7 @@ function autorises(): string[] {
 
 /** `_forget_engine` : ordonnanceur du serveur, capacités sondées et inventaire des modèles oubliés dans CE process. */
 function oublierMoteur(cid: number): void {
-  try {
-    oublierServeur(connectorKey(cid));
-  } catch {
-    // best-effort, comme le Python
-  }
+  bestEffort("[admin] engine scheduler forget", () => oublierServeur(connectorKey(cid)));
   oublierCapacites();
   invalidateStatuses();
 }

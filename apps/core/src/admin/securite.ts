@@ -2,7 +2,17 @@
 /** apps/core/src/admin/securite.ts — mode HTTPS, écoute et redémarrage vus de la console (admin/security.py). */
 import { connect } from "node:net";
 
-import { estDict, ErreurPython, getPy, intPy, nomTypePy, poserCle, stripPy, veritePy } from "@elpis/common";
+import {
+  ErreurPython,
+  estDict,
+  getPy,
+  intPy,
+  nomTypePy,
+  poserCle,
+  stripPy,
+  veritePy,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 
@@ -51,7 +61,8 @@ export function portsHttps(cfg: Dict): Dict {
       main: intPy(getPy(https, "main_port", 443)),
       admin: intPy(getPy(https, "admin_port", 8443)),
     };
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] HTTPS ports unreadable, using defaults", e);
     return { main: 443, admin: 8443 };
   }
 }
@@ -64,7 +75,8 @@ export function httpsActif(cfg: Dict): boolean {
 export function hoteDEcoute(cfg: Dict): string {
   try {
     return hotePourConfig(cfg);
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] bind host unreadable, using loopback", e);
     return "127.0.0.1";
   }
 }

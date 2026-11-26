@@ -2329,7 +2329,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"sandbox_deleted\":false,\"sandbox_error\":\"Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.\"}",
+      "corps": "{\"ok\":true,\"sandbox_deleted\":false,\"sandbox_error\":\"Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.\"}",
       "entetes": {
         "content-type": "application/json"
       },

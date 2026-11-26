@@ -205,6 +205,23 @@ describe("secrets de config.json", () => {
     expect(dig(apres, ["rag", "embed", "api_key"])).toEqual([true, VALEURS["rag.embed.api_key"]]);
   });
 
+  it("a config.json that cannot be read is never overwritten by a whole-file save", async () => {
+    const sauve = readFileSync(fichier);
+    writeFileSync(fichier, Buffer.from([0xff, 0xfe, 0x7b]));
+    try {
+      const r = await admin.inject({
+        method: "POST",
+        url: "/api/admin/config-file",
+        headers: { "content-type": "application/json" },
+        payload: JSON.stringify({ type: "main", content: "{}" }),
+      });
+      expect(r.statusCode).toBe(500);
+      expect(readFileSync(fichier)).toEqual(Buffer.from([0xff, 0xfe, 0x7b]));
+    } finally {
+      writeFileSync(fichier, sauve);
+    }
+  });
+
   it("clés de la plateforme gérées par l'installation : posées ou changées, refusées par le fichier entier comme champ par champ ; masque, valeur inchangée et retrait passent", async () => {
     const geres = [
       "app.session_secret",

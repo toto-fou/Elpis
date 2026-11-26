@@ -5,7 +5,17 @@ import { statSync } from "node:fs";
 import { chmod, open, rename, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import { encoderUtf8Py, HttpError, lireTextePy, longueurPy, messageErreurOs, stMtimePy } from "@elpis/common";
+import {
+  bestEffort,
+  encoderUtf8Py,
+  HttpError,
+  isErrno,
+  lireTextePy,
+  longueurPy,
+  messageErreurOs,
+  stMtimePy,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { pyJoin, pyParent, realpathPy } from "@elpis/config";
 
@@ -20,20 +30,14 @@ export function estErreurOs(e: unknown): boolean {
   return typeof (e as { code?: unknown } | null)?.code === "string";
 }
 
+const absent = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
+
 function estDossier(p: string): boolean {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
+  return bestEffort("[admin] system prompt stat", () => statSync(p).isDirectory(), absent) ?? false;
 }
 
 export function estFichier(p: string): boolean {
-  try {
-    return statSync(p).isFile();
-  } catch {
-    return false;
-  }
+  return bestEffort("[admin] system prompt stat", () => statSync(p).isFile(), absent) ?? false;
 }
 
 function estSousRacine(chemin: string, racine: string): boolean {
@@ -64,7 +68,8 @@ export async function listerPromptsSysteme(): Promise<Dict> {
         mtime: Math.trunc(stMtimePy(st.mtimeNs)),
         exists: true,
       });
-    } catch {
+    } catch (e) {
+      if (!absent(e)) warnThrottled("[admin] system prompt template unreadable", e);
       items.push({ category: cat, size_chars: 0, mtime: 0, exists: false });
     }
   }
@@ -117,11 +122,7 @@ export async function ecrirePrompt(cible: string, contenu: string): Promise<void
   try {
     try {
       await fichier.writeFile(octets);
-      try {
-        await fichier.sync();
-      } catch {
-        // comme le Python : un fsync refusé n'empêche pas l'écriture
-      }
+      await bestEffort("[admin] system prompt fsync", () => fichier.sync());
     } finally {
       await fichier.close();
     }
@@ -129,7 +130,11 @@ export async function ecrirePrompt(cible: string, contenu: string): Promise<void
     etape = "remplacement";
     await rename(chemin, cible);
   } catch (e) {
-    await unlink(chemin).catch(() => undefined);
+    await bestEffort(
+      "[admin] system prompt temp file removal",
+      () => unlink(chemin),
+      (err) => isErrno(err, "ENOENT"),
+    );
     if (etape === "remplacement") echecEcriture(e, chemin, cible);
     echecEcriture(e, chemin);
   }

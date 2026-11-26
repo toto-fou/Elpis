@@ -211,6 +211,8 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
   it("read_file : modes, lot, JSON, YAML, erreurs", async () => {
     writeFileSync(travail("l.txt"), Array.from({ length: 30 }, (_, i) => `ligne ${i + 1}`).join("\n"));
     writeFileSync(travail("c.json"), '{"b": [1, 2.5, 1e400], "a": "é"}');
+    writeFileSync(travail("f.json"), '{"b": [1, 2.5], "a": "é"}');
+    writeFileSync(travail("bad.json"), "{oops");
     writeFileSync(travail("c.yaml"), "a: 1\nb: [x, yes, 1.5]\nc: {d: null}\n");
     const { c, fermer } = await client();
     try {
@@ -251,10 +253,23 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
         format: "auto_truncated",
         head_lines: 30,
       });
+      // 1e400 does not read back as written: raw text and a hint instead of a prettified file
       expect(await appeler(c, "read_file", { path: "c.json", format: "json" })).toMatchObject({
         format: "json",
         valid: true,
-        content: '{\n  "b": [\n    1,\n    2.5,\n    Infinity\n  ],\n  "a": "é"\n}',
+        content: '{"b": [1, 2.5, 1e400], "a": "é"}',
+        hint: expect.stringContaining("1e400") as unknown,
+      });
+      expect(await appeler(c, "read_file", { path: "f.json", format: "json" })).toMatchObject({
+        format: "json",
+        valid: true,
+        content: '{\n  "b": [\n    1,\n    2.5\n  ],\n  "a": "é"\n}',
+      });
+      expect(await appeler(c, "read_file", { path: "bad.json", format: "json" })).toMatchObject({
+        format: "json",
+        valid: false,
+        content: "{oops",
+        hint: expect.stringMatching(/^Not valid JSON/u) as unknown,
       });
       expect(await appeler(c, "read_file", { path: "c.yaml", format: "yaml" })).toMatchObject({
         format: "yaml",

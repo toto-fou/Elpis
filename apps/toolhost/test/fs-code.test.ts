@@ -52,10 +52,11 @@ function texteDe(c: Cas): string {
 const json = (v: unknown): string => JSON.stringify(v);
 
 const SANS_MESSAGE = (j: string): string => j.replace(/"message":"(?:[^"\\]|\\.)*"/gu, '"message":"<m>"');
-/** Écarts consignés, mesurés : texte de l'erreur de syntaxe (b.py : « invalid syntax » de CPython, « '(' was never closed » ici) ou d'analyse YAML (y.yaml), et `\N{…}` gardé tel quel dans une docstring (p.py : pas de table des noms Unicode hors ligne). */
+/** Écarts consignés, mesurés : texte de l'erreur de syntaxe (b.py : « invalid syntax » de CPython, « '(' was never closed » ici) ou d'analyse YAML (y.yaml, z.yaml : sans l'extrait de source de PyYAML), et `\N{…}` gardé tel quel dans une docstring (p.py : pas de table des noms Unicode hors ligne). */
 const ECARTS: Readonly<Record<string, (j: string, ts: boolean) => string>> = {
   "b.py": SANS_MESSAGE,
   "y.yaml": SANS_MESSAGE,
+  "z.yaml": SANS_MESSAGE,
   "p.py": (j, ts) => (ts ? j.replaceAll("\\\\N{BULLET}", "\u2022") : j),
 };
 

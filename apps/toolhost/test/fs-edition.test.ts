@@ -17,7 +17,7 @@ import {
   ordonnerMulti,
   verifierRegexSure,
 } from "../src/mcp/fs/edition";
-import { ErreurPyRe, ErreurRe } from "@elpis/common";
+import { ErreurPyRe } from "@elpis/common";
 import {
   cleParcours,
   conventions,
@@ -58,7 +58,6 @@ async function sortieTs(texte: string, edit: Dict): Promise<Sortie> {
     return { ok: await appliquerEdition(texte, edit, fil) };
   } catch (e) {
     if (estValueError(e)) return { valueerror: e.message, err: errEdition(e) };
-    if (e instanceof ErreurRe) return { erreur: e.name, message: e.message };
     if (e instanceof ErreurPyRe || e instanceof ErreurCodec) return { erreur: e.name, message: e.message };
     if (e instanceof Error) return { erreur: e.name, message: e.message };
     throw e;
@@ -74,7 +73,21 @@ describe("_apply_one_edit (vecteurs)", () => {
   it.each(V.editions.map((c, i) => [i, JSON.stringify(c.edit).slice(0, 80), c] as const))(
     "%i %s",
     async (_i, _n, c) => {
-      expect(await sortieTs(c.texte, c.edit)).toEqual(c.sortie);
+      const sortie = await sortieTs(c.texte, c.edit);
+      const python =
+        ("erreur" in c.sortie && ["PatternError", "IndexError"].includes(c.sortie.erreur)) ||
+        ("valueerror" in c.sortie && /^(regex: bad pattern|anchor: bad regex) \(/u.test(c.sortie.valueerror));
+      if (python) {
+        // le moteur est celui de JavaScript : même refus (code bad_regex), détail propre au moteur
+        expect(sortie).toMatchObject({
+          valueerror: expect.stringMatching(
+            /^(regex: bad (pattern|replacement)|anchor: bad regex) \(/u,
+          ) as unknown,
+          err: { ok: false, error: "bad_regex" },
+        });
+        return;
+      }
+      expect(sortie).toEqual(c.sortie);
     },
   );
 });

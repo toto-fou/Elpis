@@ -1,77 +1,131 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/fs-pattern.test.ts — model-supplied patterns: JavaScript Unicode regex, Python spellings, flags, replacement templates, refusals, and the thread guard on a pathological pattern. */
+/** apps/toolhost/test/fs-pattern.test.ts — model-supplied patterns: JavaScript Unicode regex, Python spellings, Unicode word classes, flags, replacement templates, refusals, and the thread guard on a pathological pattern. */
 import { describe, expect, it } from "vitest";
 
 import { avecFilCalcul, installerDelaiRegex, REGEX_LENTE } from "../src/files/calcul-execution";
 import {
   compilePattern,
   escapeLiteral,
-  findAll,
   matcher,
   parseTemplate,
   PatternError,
-  search,
   substitute,
-  wholeWordPattern,
+  toRegExp,
 } from "../src/mcp/fs/pattern";
-import type { PatternOptions } from "../src/mcp/fs/pattern";
+import type { ModelPattern, PatternOptions } from "../src/mcp/fs/pattern";
 import { verifierRegexSure } from "../src/mcp/fs/edition";
+
+/** First match at or after `from`. */
+function first(p: ModelPattern, text: string, from = 0): RegExpExecArray | null {
+  const re = toRegExp(p);
+  re.lastIndex = from;
+  return re.exec(text);
+}
+
+function all(pattern: string, text: string, options?: PatternOptions): string[] {
+  return [...text.matchAll(toRegExp(compilePattern(pattern, options)))].map((m) => m[0]);
+}
 
 function sub(pattern: string, repl: string, text: string, options?: PatternOptions): [string, number] {
   const p = compilePattern(pattern, options);
   return substitute(p, parseTemplate(repl, p), text);
 }
 
+function refused(pattern: string): PatternError {
+  try {
+    compilePattern(pattern);
+  } catch (e) {
+    expect(e).toBeInstanceOf(PatternError);
+    return e as PatternError;
+  }
+  throw new Error(`pattern accepted: ${pattern}`);
+}
+
 describe("Python spellings", () => {
   it("(?P<name>…) and (?P=name)", () => {
     const p = compilePattern("(?P<q>['\"]).*?(?P=q)");
-    expect(search(p, `say "hi" now`)?.[0]).toBe('"hi"');
-    expect(p.names.get("q")).toBe(1);
-    expect(search(compilePattern("(?<x>a)\\k<x>"), "aa")?.[0]).toBe("aa");
+    expect(first(p, `say "hi" now`)?.[0]).toBe('"hi"');
+    expect(p.names).toEqual(["q"]);
+    expect(first(compilePattern("(?<x>a)\\k<x>"), "aa")?.[0]).toBe("aa");
   });
 
   it("\\A and \\Z are the whole text, whatever the multiline flag", () => {
     const text = "one\ntwo\nthree";
-    expect([...findAll(compilePattern("^\\w+", { multiline: true }), text)].map((m) => m[0])).toEqual([
-      "one",
-      "two",
-      "three",
-    ]);
-    expect([...findAll(compilePattern("\\A\\w+", { multiline: true }), text)].map((m) => m[0])).toEqual([
-      "one",
-    ]);
-    expect([...findAll(compilePattern("\\w+\\Z", { multiline: true }), text)].map((m) => m[0])).toEqual([
-      "three",
-    ]);
-    expect(search(compilePattern("\\Atwo"), text)).toBeNull();
-    expect(search(compilePattern("one\\Z"), "one\n")).toBeNull();
+    expect(all("^\\w+", text, { multiline: true })).toEqual(["one", "two", "three"]);
+    expect(all("\\A\\w+", text, { multiline: true })).toEqual(["one"]);
+    expect(all("\\w+\\Z", text, { multiline: true })).toEqual(["three"]);
+    expect(all("\\w+\\z", text, { multiline: true })).toEqual(["three"]);
+    expect(first(compilePattern("\\Atwo"), text)).toBeNull();
+    expect(first(compilePattern("one\\Z"), "one\n")).toBeNull();
+  });
+
+  it("an escaped backslash followed by A is a literal backslash and A", () => {
+    expect(first(compilePattern("\\\\A"), "x\\A")?.[0]).toBe("\\A");
+    expect(first(compilePattern("\\\\A"), "A")).toBeNull();
   });
 
   it("a leading inline flag group becomes flags, alone or combined", () => {
-    expect(search(compilePattern("(?i)abc"), "xABC")?.[0]).toBe("ABC");
+    expect(first(compilePattern("(?i)abc"), "xABC")?.[0]).toBe("ABC");
     expect(compilePattern("(?m)^b").flags).toContain("m");
-    expect(search(compilePattern("(?s)a.b"), "a\nb")?.[0]).toBe("a\nb");
+    expect(first(compilePattern("(?s)a.b"), "a\nb")?.[0]).toBe("a\nb");
     const p = compilePattern("(?ims)^A.B$");
     expect(p.flags).toBe("imsu");
-    expect(search(p, "x\na\nB\ny")?.[0]).toBe("a\nB");
-    expect(search(compilePattern("(?i)(?s)a.b"), "A\nB")?.[0]).toBe("A\nB");
+    expect(first(p, "x\na\nB\ny")?.[0]).toBe("a\nB");
+    expect(first(compilePattern("(?i)(?s)a.b"), "A\nB")?.[0]).toBe("A\nB");
   });
 
   it("options and inline flags add up; scoped flags go to the engine", () => {
     expect(compilePattern("(?m)a", { ignoreCase: true }).flags).toBe("imu");
-    expect(search(compilePattern("(?i:a)b"), "Ab")?.[0]).toBe("Ab");
-    expect(search(compilePattern("(?i:a)b"), "AB")).toBeNull();
+    expect(first(compilePattern("(?i:a)b"), "Ab")?.[0]).toBe("Ab");
+    expect(first(compilePattern("(?i:a)b"), "AB")).toBeNull();
   });
 
-  it("Python identity escapes of punctuation, and literal braces are accepted", () => {
-    expect(search(compilePattern('a\\-b\\#c\\"d'), 'a-b#c"d')?.[0]).toBe('a-b#c"d');
-    expect(search(compilePattern("f{x}"), "f{x}")?.[0]).toBe("f{x}");
+  it("Python identity escapes of punctuation, literal braces and {,n} are accepted", () => {
+    expect(first(compilePattern('a\\-b\\#c\\"d'), 'a-b#c"d')?.[0]).toBe('a-b#c"d');
+    expect(first(compilePattern("f{x}"), "f{x}")?.[0]).toBe("f{x}");
+    expect(first(compilePattern("a{,2}b"), "aaab")?.[0]).toBe("aab");
   });
 
-  it("native JavaScript syntax passes through", () => {
-    expect(search(compilePattern("(?<=\\$)\\d+"), "cost $42")?.[0]).toBe("42");
-    expect(search(compilePattern("\\p{Lu}\\p{Ll}+"), "été Élan")?.[0]).toBe("Élan");
-    expect(search(compilePattern("(?<year>\\d{4})-(?<m>\\d\\d)"), "on 2026-11")?.[0]).toBe("2026-11");
+  it("a Python spelling inside a character class is left alone", () => {
+    expect(first(compilePattern("[(?P<]+"), "x(?P<y")?.[0]).toBe("(?P<");
+  });
+
+  it("native JavaScript syntax passes through, including names the engine accepts", () => {
+    expect(first(compilePattern("(?<=\\$)\\d+"), "cost $42")?.[0]).toBe("42");
+    expect(first(compilePattern("\\p{Lu}\\p{Ll}+"), "été Élan")?.[0]).toBe("Élan");
+    const p = compilePattern("(?<été>a)(?<$x>b)");
+    expect([p.groups, p.names]).toEqual([2, ["été", "$x"]]);
+    expect(sub("(?<été>a)b", "[\\g<été>]", "ab")).toEqual(["[a]", 1]);
+    expect(compilePattern("(?<n>a)|(?<n>b)").names).toEqual(["n"]);
+    expect(sub("(?<n>a)|(?<n>b)", "[\\g<n>]", "ab")).toEqual(["[a][b]", 2]);
+  });
+
+  it("groups are counted by the engine", () => {
+    expect(compilePattern("(a)(?:b)(?<c>d)(?=e)([f])\\(").groups).toBe(3);
+    expect(compilePattern("[(]x\\(").groups).toBe(0);
+  });
+});
+
+describe("word classes count letters and digits of any script", () => {
+  it("\\b and \\B", () => {
+    expect(all("\\bpar\\b", "séparé par")).toEqual(["par"]);
+    expect(all("\\Bpar\\B", "séparé par")).toEqual(["par"]);
+    expect(all("\\bnaïve\\b", "a naïve plan, naïveté")).toEqual(["naïve"]);
+  });
+
+  it("\\w and \\W outside a class", () => {
+    expect(all("\\w+", "réservé 日本語_1 x")).toEqual(["réservé", "日本語_1", "x"]);
+    expect(all("\\W+", "ab, cd")).toEqual([", "]);
+  });
+
+  it("\\w inside a class, and \\d stays ASCII", () => {
+    expect(all("[\\w-]+", "réservé-x y")).toEqual(["réservé-x", "y"]);
+    expect(all("\\d+", "12 ٣٤")).toEqual(["12"]);
+    expect(() => compilePattern("[\\w-z]")).toThrow(PatternError);
+  });
+
+  it("\\W inside a class is refused with the advice", () => {
+    expect(refused("[\\W]").message).toContain("[^\\p{L}\\p{N}_]");
   });
 });
 
@@ -89,32 +143,28 @@ describe("Python-only constructs are refused by name", () => {
     ["(?P>a)", "group syntax", "(?P>"],
     ["(?a)x", "inline flag", "(?a)"],
   ])("%s", (pattern, construct, token) => {
-    const e = (() => {
-      try {
-        compilePattern(pattern);
-      } catch (x) {
-        return x;
-      }
-      return null;
-    })();
-    expect(e).toBeInstanceOf(PatternError);
-    const message = (e as PatternError).message;
+    const message = refused(pattern).message;
     expect(message).toContain(`unsupported Python-only construct: ${construct}`);
     expect(message).toContain(token);
-    expect(message).toContain("JavaScript regular expression (Unicode mode)");
+    expect(message).toContain("JavaScript regular expression");
   });
 
   it("lazy quantifiers are not possessive", () => {
-    expect(search(compilePattern("a+?b*?"), "aaa")?.[0]).toBe("a");
-    expect(search(compilePattern("a??b"), "ab")?.[0]).toBe("ab");
+    expect(first(compilePattern("a+?b*?"), "aaa")?.[0]).toBe("a");
+    expect(first(compilePattern("a??b"), "ab")?.[0]).toBe("ab");
   });
 
-  it("an invalid pattern gives the engine message, never a crash", () => {
-    expect(() => compilePattern("(")).toThrow(PatternError);
-    expect(() => compilePattern("(")).toThrow(/Invalid regular expression/u);
-    expect(() => compilePattern("[b-a]")).toThrow(PatternError);
+  it("character classes the engine cannot read are refused, not reinterpreted", () => {
+    for (const p of ["[]a]", "[^]]", "[[:alpha:]]", "[a-z&&[^b]]", "a]"])
+      expect(() => compilePattern(p)).toThrow(PatternError);
+  });
+
+  it("an invalid pattern gives the engine message without the translated source", () => {
+    const message = refused("(?P<n>a").message;
+    expect(message).toBe("Invalid regular expression: Unterminated group");
+    expect(refused("[b-a]").message).not.toContain("/");
     expect(() => compilePattern("\\1")).toThrow(PatternError);
-    expect(() => compilePattern("(?P<1x>a)")).toThrow(/invalid group name/u);
+    expect(refused("(?P<1x>a)").message).toContain("Invalid capture group name");
   });
 });
 
@@ -126,14 +176,20 @@ describe("replacement templates", () => {
     ]);
   });
 
-  it("$ stays a literal dollar, as do $1 and $&", () => {
+  it("$ is always a literal dollar: $1, $$ and $& stay text", () => {
     expect(sub("(\\d+)", "$1 $& $$ \\1", "7")).toEqual(["$1 $& $$ 7", 1]);
     expect(sub("x", "$", "axb")).toEqual(["a$b", 1]);
   });
 
-  it("escapes: \\n \\t \\\\ and a kept backslash before punctuation", () => {
-    expect(sub("x", "a\\nb\\tc\\\\d\\.e", "x")).toEqual(["a\nb\tc\\d\\.e", 1]);
-    expect(sub("x", "\\012\\0", "x")).toEqual(["\n\0", 1]);
+  it("\\n \\t \\r \\\\ are the only other escapes", () => {
+    expect(sub("x", "a\\nb\\tc\\\\d\\re", "x")).toEqual(["a\nb\tc\\d\re", 1]);
+    for (const bad of ["\\.", "\\a", "\\b", "\\f", "\\v", "\\$"])
+      expect(() => parseTemplate(bad, compilePattern("x"))).toThrow(/bad escape/u);
+  });
+
+  it("\\0 is refused and points to \\g<0>", () => {
+    expect(() => parseTemplate("\\0", compilePattern("x"))).toThrow(/\\g<0>/u);
+    expect(() => parseTemplate("\\012", compilePattern("x"))).toThrow(PatternError);
   });
 
   it("an unmatched group is empty", () => {
@@ -160,12 +216,17 @@ describe("replacement templates", () => {
 });
 
 describe("helpers", () => {
-  it("escapeLiteral and wholeWordPattern are Unicode-aware", () => {
-    expect(search(compilePattern(escapeLiteral("a.b(c)")), "xa.b(c)")?.[0]).toBe("a.b(c)");
-    const trouve = matcher(wholeWordPattern("naïve"));
-    expect(trouve("a naïve plan")).toBe(true);
-    expect(trouve("naïveté")).toBe(false);
-    expect(trouve("unnaïve")).toBe(false);
+  it("escapeLiteral escapes only syntax characters", () => {
+    expect(first(compilePattern(escapeLiteral("a.b(c)")), "xa.b(c)")?.[0]).toBe("a.b(c)");
+  });
+
+  it("a search starts at lastIndex and every call gets a fresh RegExp", () => {
+    const p = compilePattern("a");
+    expect(first(p, "aXa", 1)?.index).toBe(2);
+    expect(toRegExp(p)).not.toBe(toRegExp(p));
+    expect(toRegExp(p).lastIndex).toBe(0);
+    const trouve = matcher(p);
+    expect([trouve("a"), trouve("a"), trouve("b")]).toEqual([true, true, false]);
   });
 });
 

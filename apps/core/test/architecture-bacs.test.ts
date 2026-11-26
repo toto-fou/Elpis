@@ -11,7 +11,7 @@ const SOURCES = path.join(RACINE, "apps/core/src");
 const GUILLEMET = String.raw`[\x22\x27\x60]`;
 const NON_GUILLEMET = String.raw`[^\x22\x27\x60]`;
 const DYNAMIQUE = new RegExp(
-  String.raw`\b(?:import|require)\(\s*${GUILLEMET}(?:@elpis\/(?:bac|navigateur|fichiers|toolhost)(?:\/${NON_GUILLEMET}*)?|${NON_GUILLEMET}*\bpackages\/(?:bac|navigateur|fichiers)\/${NON_GUILLEMET}*|${NON_GUILLEMET}*\btoolhost\/${NON_GUILLEMET}*)${GUILLEMET}\s*\)`,
+  String.raw`\b(?:import|require)\(\s*${GUILLEMET}(?:@elpis\/(?:sandbox|browser|fichiers|toolhost)(?:\/${NON_GUILLEMET}*)?|${NON_GUILLEMET}*\bpackages\/(?:sandbox|browser|fichiers)\/${NON_GUILLEMET}*|${NON_GUILLEMET}*\btoolhost\/${NON_GUILLEMET}*)${GUILLEMET}\s*\)`,
   "gu",
 );
 /** Only dynamic import allowed: the config-free `./probe` leaf, used by the bubblewrap probe of `./elpis bwrap`. */
@@ -73,7 +73,7 @@ function staticClosure(entry: string): Set<string> {
 
 /** The names the core may import from each `./shared` entry: adding one must show up here. */
 const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
-  bac: [
+  sandbox: [
     "ACCES_GIT",
     "DEFAULT_IMAGE",
     "DOMAIN_RE",
@@ -111,7 +111,7 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
     "tailleBac",
     "verifierMontages",
   ],
-  navigateur: [
+  browser: [
     "deleteCredentials",
     "deleteSite",
     "deleteSitesBulk",
@@ -157,7 +157,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
       'await import("@elpis/sandbox")',
       "await import(`@elpis/browser`)",
       "require('@elpis/fichiers/agent')",
-      'import("@elpis/bacs")',
+      'import("@elpis/sandboxes")',
       'import("../../../packages/sandbox/src/cli")',
       'import("../toolhost/src/x")',
       'import("@elpis/toolhost")',
@@ -172,7 +172,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
     ]);
   });
 
-  it.each(["bac", "navigateur", "fichiers"])("%s/shared reaches no Docker-driving module", (pkg) => {
+  it.each(["sandbox", "browser", "fichiers"])("%s/shared reaches no Docker-driving module", (pkg) => {
     const reached = [...staticClosure(`packages/${pkg}/src/shared.ts`)];
     expect(reached.filter((f) => FORBIDDEN_LEAVES.includes(f))).toEqual([]);
     expect(reached.length).toBeGreaterThan(1);
@@ -188,7 +188,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
     expect(staticClosure("packages/fichiers/src/agent.ts")).toContain("packages/sandbox/src/index.ts");
   });
 
-  it.each(["bac", "navigateur", "fichiers"])("%s/shared exposes exactly the pinned names", async (pkg) => {
+  it.each(["sandbox", "browser", "fichiers"])("%s/shared exposes exactly the pinned names", async (pkg) => {
     const shared = (await import(`@elpis/${pkg}/shared`)) as Record<string, unknown>;
     expect(Object.keys(shared).sort()).toEqual([...SHARED_NAMES[pkg]!].sort());
   });

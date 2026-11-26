@@ -30,24 +30,8 @@
     "note": "with a non-empty separator and no maxsplit both cut at every occurrence; an empty separator throws in splitPy, the separator must be proven non-empty by its type"
   },
   {
-    "helper": "longueurPy",
-    "verdict": "RENAME",
-    "args": ["string"],
-    "to": "codePointLength({0})",
-    "requires": "codePointLength",
-    "note": "length in code points; .length counts UTF-16 units and differs as soon as the text holds an astral character"
-  },
-  {
-    "helper": "prefixePy",
-    "verdict": "RENAME",
-    "args": ["string", "nonNegativeIntLiteral"],
-    "to": "truncateCodePoints({0}, {1})",
-    "requires": "truncateCodePoints",
-    "note": "first n code points; slice(0, n) cuts UTF-16 units and can split a surrogate pair; negative n is not accepted by the rule"
-  },
-  {
     "helper": "stripPy",
-    "verdict": "KEEP-FOR-NOW",
+    "verdict": "DECISION",
     "decision": "strip",
     "args": ["string"],
     "to": "{0}.trim()",
@@ -55,7 +39,7 @@
   },
   {
     "helper": "lstripPy",
-    "verdict": "KEEP-FOR-NOW",
+    "verdict": "DECISION",
     "decision": "strip",
     "args": ["string"],
     "to": "{0}.trimStart()",
@@ -63,7 +47,7 @@
   },
   {
     "helper": "rstripPy",
-    "verdict": "KEEP-FOR-NOW",
+    "verdict": "DECISION",
     "decision": "strip",
     "args": ["string"],
     "to": "{0}.trimEnd()",
@@ -71,10 +55,26 @@
   },
   {
     "helper": "lowerPy",
-    "verdict": "KEEP-FOR-NOW",
+    "verdict": "DECISION",
     "decision": "lower",
     "args": ["string"],
     "to": "{0}.toLowerCase()",
     "note": "differs on 55 code points whose lowercase was added to Unicode after 15.1 (Python 3.13 leaves them as is, Node lowercases them)"
+  },
+  {
+    "helper": "longueurPy",
+    "verdict": "DECISION",
+    "decision": "length",
+    "args": ["string"],
+    "to": "{0}.length",
+    "note": "counts UTF-16 units: differs from len() on any text holding a character above U+FFFF (emoji); safe only where the value cannot hold one or the count is not a contract"
+  },
+  {
+    "helper": "prefixePy",
+    "verdict": "DECISION",
+    "decision": "slice",
+    "args": ["string", "nonNegativeIntLiteral"],
+    "to": "{0}.slice(0, {1})",
+    "note": "cuts UTF-16 units: can split a surrogate pair at the cut; the length must be a non-negative integer literal type (a variable length is left, it may be negative or fractional)"
   }
 ]

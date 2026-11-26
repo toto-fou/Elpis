@@ -25,13 +25,9 @@ export function longueurPy(s: string): number { return [...s].length; }
 export function findPy(s: string, sub: string): number { return s.indexOf(sub); }
 export function prefixePy(s: string, n: number): string { return s.slice(0, n); }
 `;
-const ROLE_NAMES = `
-export function codePointLength(s: string): number { return [...s].length; }
-export function truncateCodePoints(s: string, n: number): string { return [...s].slice(0, n).join(""); }
-`;
 
 /** A committed repository with a miniature common package and the given extra files. */
-function fixture(files: Record<string, string>, withRoleNames = false): string {
+function fixture(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), "shims-"));
   dirs.push(root);
   const all: Record<string, string> = {
@@ -48,7 +44,7 @@ function fixture(files: Record<string, string>, withRoleNames = false): string {
         types: [],
       },
     }),
-    "packages/common/src/python.ts": COMMON + (withRoleNames ? ROLE_NAMES : ""),
+    "packages/common/src/python.ts": COMMON,
     "packages/common/src/index.ts": `export * from "./python.ts";\n`,
     ...files,
   };
@@ -191,31 +187,20 @@ describe("shims.mts", () => {
     expect(read(on, "packages/a/src/x.ts")).toContain(`[s.trim(), s.toLowerCase()]`);
   });
 
-  it("a RENAME rule waits for the role-named helper, then adds it to the import it came with", async () => {
+  it("longueurPy and prefixePy have native forms behind decisions, and a variable length is never rewritten", async () => {
     const files = {
-      "packages/a/src/x.ts": `import { longueurPy, prefixePy } from "../../common/src/index.ts";\nexport const f = (s: string, n: number) => [longueurPy(s), prefixePy(s, 3), prefixePy(s, n)];\n`,
+      "packages/a/src/x.ts": `import { longueurPy, prefixePy } from "../../common/src/index.ts";\nconst CAP = 80;\nexport const f = (s: string, n: number) => [longueurPy(s), prefixePy(s, 3), prefixePy(s, CAP), prefixePy(s, n)];\n`,
     };
-    const before = fixture(files);
-    const r = await run(before, ["packages/a"]);
-    expect(r.helpers["longueurPy"]).toEqual({ rewritten: 0, left: { "needs:codePointLength": 1 } });
-    expect(read(before, "packages/a/src/x.ts")).toBe(files["packages/a/src/x.ts"]);
-    const after = fixture(files, true);
-    const r2 = await run(after, ["packages/a"]);
-    expect(r2.helpers["prefixePy"]).toEqual({ rewritten: 1, left: { "non-literal-arg": 1 } });
-    expect(read(after, "packages/a/src/x.ts")).toBe(
-      `import { prefixePy, codePointLength, truncateCodePoints } from "../../common/src/index.ts";\nexport const f = (s: string, n: number) => [codePointLength(s), truncateCodePoints(s, 3), prefixePy(s, n)];\n`,
+    const off = fixture(files);
+    const r = await run(off, ["packages/a"]);
+    expect(r.helpers["longueurPy"]).toEqual({ rewritten: 0, left: { "decision:length": 1 } });
+    expect(read(off, "packages/a/src/x.ts")).toBe(files["packages/a/src/x.ts"]);
+    const on = fixture(files);
+    const r2 = await run(on, ["packages/a"], { enable: ["length", "slice"] });
+    expect(r2.helpers["prefixePy"]).toEqual({ rewritten: 2, left: { "non-literal-arg": 1 } });
+    expect(read(on, "packages/a/src/x.ts")).toBe(
+      `import { prefixePy } from "../../common/src/index.ts";\nconst CAP = 80;\nexport const f = (s: string, n: number) => [s.length, s.slice(0, 3), s.slice(0, CAP), prefixePy(s, n)];\n`,
     );
-  });
-
-  it("a RENAME is refused when the role name is already taken in the file", async () => {
-    const root = fixture(
-      {
-        "packages/a/src/x.ts": `import { longueurPy } from "../../common/src/index.ts";\nconst codePointLength = 1;\nexport const f = (s: string) => [longueurPy(s), codePointLength];\n`,
-      },
-      true,
-    );
-    const r = await run(root, ["packages/a"]);
-    expect(r.helpers["longueurPy"]).toEqual({ rewritten: 0, left: { "name-clash:codePointLength": 1 } });
   });
 
   it("is idempotent and a dry run writes nothing", async () => {
@@ -316,8 +301,8 @@ describe("shims.mts", () => {
 
   it("rejects a malformed rules table", () => {
     expect(() => validateRules([{ helper: "x" }])).toThrow();
-    expect(() =>
-      validateRules([{ helper: "x", verdict: "KEEP-FOR-NOW", args: ["string"], to: "{0}" }]),
-    ).toThrow(/decision/);
+    expect(() => validateRules([{ helper: "x", verdict: "DECISION", args: ["string"], to: "{0}" }])).toThrow(
+      /decision/,
+    );
   });
 });

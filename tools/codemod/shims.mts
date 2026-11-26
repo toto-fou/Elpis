@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/codemod/shims.mts — temporary: replace calls to the Python-emulation string helpers of @elpis/common by their native form or a role-named helper, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--enable <helper|decision>,…] [--dry-run] [--json] [--batch <n>] <file|folder>…`. */
+/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation string helpers of @elpis/common by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--enable <helper|decision>,…] [--dry-run] [--json] [--batch <n>] <file|folder>…`. */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
@@ -13,16 +13,14 @@ export type ArgKind =
 
 export interface ShimRule {
   readonly helper: string;
-  /** REPLACE: native form; RENAME: role-named helper of @elpis/common; KEEP-FOR-NOW: waits for an owner decision (`decision`). */
-  readonly verdict: "REPLACE" | "RENAME" | "KEEP-FOR-NOW";
+  /** REPLACE: identical for every value of the proven types; DECISION: differs on some values, off until `--enable <decision>`. */
+  readonly verdict: "REPLACE" | "DECISION";
   /** Positional argument kinds; the call must have exactly this many arguments, plus any number of `rest` ones. */
   readonly args: readonly ArgKind[];
   readonly rest?: ArgKind;
   /** Replacement text: `{0}`, `{1}` are arguments, `{*}` all of them joined by ", ". */
   readonly to: string;
-  /** For RENAME: the role-named export of the module the shim was imported from; no export, no rewrite. */
-  readonly requires?: string;
-  /** For KEEP-FOR-NOW: the decision id that switches the rule on (`--enable <id>`). */
+  /** For DECISION: the decision id that switches the rule on (`--enable <id>`). */
   readonly decision?: string;
   readonly note?: string;
 }
@@ -110,11 +108,10 @@ export function validateRules(table: unknown): ShimRule[] {
       !Array.isArray(r.args) ||
       !r.args.every((a) => kinds.has(a as string)) ||
       (r.rest !== undefined && !kinds.has(r.rest)) ||
-      !["REPLACE", "RENAME", "KEEP-FOR-NOW"].includes(r.verdict as string)
+      !["REPLACE", "DECISION"].includes(r.verdict as string)
     )
       throw new Error(`rule ${i}: {helper, verdict, args, to} expected`);
-    if (r.verdict === "KEEP-FOR-NOW" && !r.decision) throw new Error(`rule ${i}: a decision id is required`);
-    if (r.verdict === "RENAME" && !r.requires) throw new Error(`rule ${i}: RENAME needs "requires"`);
+    if (r.verdict === "DECISION" && !r.decision) throw new Error(`rule ${i}: a decision id is required`);
     return r as ShimRule;
   });
 }
@@ -283,13 +280,12 @@ interface FilePlan {
   readonly edits: Edit[];
   /** Local names of the shims whose calls were rewritten, with the module specifier node they were imported by. */
   readonly rewrittenLocals: Set<string>;
-  readonly additions: Map<string, Set<string>>;
 }
 
 /** Decides, call by call, what to rewrite in one source file. */
 function planFile(ctx: Ctx, sf: TS.SourceFile, names: ReadonlySet<string>): FilePlan {
   const { ts, checker } = ctx;
-  const plan: FilePlan = { edits: [], rewrittenLocals: new Set(), additions: new Map() };
+  const plan: FilePlan = { edits: [], rewrittenLocals: new Set() };
   const aliasLocals = new Set<string>();
   for (const st of sf.statements)
     if (
@@ -326,7 +322,7 @@ function planFile(ctx: Ctx, sf: TS.SourceFile, names: ReadonlySet<string>): File
     if (!name) return;
     const rule = ctx.rules.get(name);
     if (!rule) return bump(ctx, name, "no-rule");
-    if (rule.verdict === "KEEP-FOR-NOW" && !ctx.active.has(rule.decision!) && !ctx.active.has(name))
+    if (rule.verdict === "DECISION" && !ctx.active.has(rule.decision!) && !ctx.active.has(name))
       return bump(ctx, name, `decision:${rule.decision}`);
     const args = call.arguments;
     if (args.some((a) => ts.isSpreadElement(a))) return bump(ctx, name, "spread");
@@ -342,10 +338,6 @@ function planFile(ctx: Ctx, sf: TS.SourceFile, names: ReadonlySet<string>): File
     for (const [s, e] of [...argRanges].reverse())
       outside = outside.slice(0, s - call.getStart(sf)) + outside.slice(e - call.getStart(sf));
     if (/\/[/*]/.test(outside)) return bump(ctx, name, "comment-in-call");
-    if (rule.requires) {
-      const problem = renameProblem(ctx, sf, ref, rule.requires);
-      if (problem) return bump(ctx, name, problem);
-    }
     const first = args[0]!;
     const receiver = /^\{0\}\./.test(rule.to);
     const standalone = rule.to === "{0}";
@@ -365,55 +357,13 @@ function planFile(ctx: Ctx, sf: TS.SourceFile, names: ReadonlySet<string>): File
     });
     bump(ctx, name, "rewritten");
     plan.rewrittenLocals.add(ts.isIdentifier(callee) ? callee.text : "");
-    if (rule.requires) {
-      const key = importModuleOf(ts, sf, ts.isIdentifier(callee) ? callee.text : "");
-      if (key) (plan.additions.get(key) ?? plan.additions.set(key, new Set()).get(key)!).add(rule.requires);
-    }
   };
   visit(sf);
   plan.rewrittenLocals.delete("");
   return plan;
 }
 
-/** The text of the module specifier the local name was imported with, or null (namespace or property access calls). */
-function importModuleOf(ts: typeof TS, sf: TS.SourceFile, local: string): string | null {
-  for (const st of sf.statements) {
-    if (!ts.isImportDeclaration(st) || st.importClause?.isTypeOnly) continue;
-    const nb = st.importClause?.namedBindings;
-    if (nb && ts.isNamedImports(nb) && nb.elements.some((e) => e.name.text === local && !e.isTypeOnly))
-      return (st.moduleSpecifier as TS.StringLiteral).text;
-  }
-  return null;
-}
-
-/** Why a RENAME rule cannot use `required` here: the module does not export it, or the name is taken in this file. */
-function renameProblem(ctx: Ctx, sf: TS.SourceFile, ref: TS.MemberName, required: string): string | null {
-  const { ts, checker } = ctx;
-  const local = ref.text;
-  const spec = [...sf.statements].find(
-    (st): st is TS.ImportDeclaration =>
-      ts.isImportDeclaration(st) &&
-      !!st.importClause?.namedBindings &&
-      ts.isNamedImports(st.importClause.namedBindings) &&
-      st.importClause.namedBindings.elements.some((e) => e.name.text === local),
-  );
-  if (!spec) return "not-imported-by-name";
-  const mod = checker.getSymbolAtLocation(spec.moduleSpecifier);
-  if (!mod) return "module-unresolved";
-  const exp = checker.getExportsOfModule(mod).find((s) => s.name === required);
-  if (!exp) return `needs:${required}`;
-  const bindings = (spec.importClause!.namedBindings as TS.NamedImports).elements;
-  const already = bindings.some(
-    (e) => (e.propertyName ?? e.name).text === required && e.name.text === required,
-  );
-  if (already) return null;
-  const taken = checker
-    .getSymbolsInScope(ref, ts.SymbolFlags.Value | ts.SymbolFlags.Type | ts.SymbolFlags.Namespace)
-    .some((s) => s.name === required);
-  return taken ? `name-clash:${required}` : null;
-}
-
-/** Rewrites the named imports: the shims no longer referenced go, the role-named helpers needed come. */
+/** Removes from the named imports the shims that are no longer referenced (and the whole import when nothing is left). */
 function fixImports(ts: typeof TS, text: string, plan: FilePlan, fileName: string): string {
   const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
   const used = new Set<string>();
@@ -428,8 +378,6 @@ function fixImports(ts: typeof TS, text: string, plan: FilePlan, fileName: strin
     if (!ts.isImportDeclaration(st) || st.importClause?.isTypeOnly) continue;
     const nb = st.importClause?.namedBindings;
     if (!nb || !ts.isNamedImports(nb)) continue;
-    const mod = (st.moduleSpecifier as TS.StringLiteral).text;
-    const add = [...(plan.additions.get(mod) ?? [])];
     const keep: string[] = [];
     let changed = false;
     for (const el of nb.elements) {
@@ -439,11 +387,6 @@ function fixImports(ts: typeof TS, text: string, plan: FilePlan, fileName: strin
       }
       keep.push(el.getText(sf));
     }
-    for (const a of add)
-      if (!nb.elements.some((e) => e.name.text === a)) {
-        keep.push(a);
-        changed = true;
-      }
     if (!changed) continue;
     if (keep.length === 0) {
       if (st.importClause?.name) {

@@ -82,7 +82,7 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/content required/u, "content_required"],
   [/provide at least one of before_context/u, "context_required"],
   [/str_replace_ctx: no match/u, "context_no_match"],
-  [/bad regex|bad pattern/u, "bad_regex"],
+  [/bad regex|bad pattern|bad replacement/u, "bad_regex"],
   [/regex_timeout:/u, "regex_timeout"],
   [/provide anchor_str or anchor_re/u, "anchor_required"],
   [/anchor: position must be/u, "invalid_position"],
@@ -682,7 +682,14 @@ export async function appliquerEdition(
       if (e instanceof PatternError) throw new ErreurEdition(`regex: bad pattern (${e.message})`);
       throw e;
     }
-    const [sortie, n] = await fil.subn(m, repl, ancien, count);
+    let resultat: [string, number];
+    try {
+      resultat = await fil.subn(m, repl, ancien, count);
+    } catch (e) {
+      if (e instanceof PatternError) throw new ErreurEdition(`regex: bad replacement (${e.message})`);
+      throw e;
+    }
+    const [sortie, n] = resultat;
     if (n === 0) throw new ErreurEdition("regex: pattern matched 0 times — check pattern or flags");
     return [sortie, { action: "regex", replacements: n }];
   }

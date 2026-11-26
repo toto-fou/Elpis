@@ -178,7 +178,16 @@ async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
           return errGit(`bad_regex: ${e.message}`, "Escape special chars with \\ .");
         throw e;
       }
-      [nouveau, n] = await avecFilCalcul((fil) => fil.subn(m, a.replace, texte));
+      try {
+        [nouveau, n] = await avecFilCalcul((fil) => fil.subn(m, a.replace, texte));
+      } catch (e) {
+        if (e instanceof PatternError)
+          return errGit(
+            `bad_regex: bad replacement (${e.message})`,
+            "Use \\1, \\g<name> or \\g<0>; $ is literal.",
+          );
+        throw e;
+      }
       if (n === 0) return ok({ path: a.path, replacements: 0, changed: false });
     }
     if (a.dry_run)

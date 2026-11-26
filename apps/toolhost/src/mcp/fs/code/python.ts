@@ -3,7 +3,7 @@
 import type { Dict } from "@elpis/common";
 import { prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/common";
 
-import { matcher, wholeWordPattern } from "../pattern";
+import { compilePattern, escapeLiteral, matcher } from "../pattern";
 import { identPy, lireBases, lireExpression, litteral, unparse } from "./expr-py";
 import { decouperPy, ErreurSource } from "./jetons-py";
 import type { Jeton } from "./jetons-py";
@@ -470,7 +470,7 @@ export function referencesPython(texte: string, nom: string, max: number): Dict[
     jetons = decouperPy(texte);
   } catch (e) {
     if (!(e instanceof ErreurSource)) throw e;
-    const trouve = matcher(wholeWordPattern(nom));
+    const trouve = matcher(compilePattern(`\\b${escapeLiteral(nom)}\\b`));
     const sortie: Dict[] = [];
     for (let i = 0; i < lignes.length; i++)
       if (trouve(lignes[i] as string)) {

@@ -3,7 +3,7 @@
 import type { Dict } from "@elpis/common";
 import { estAlnumPy, lowerPy, prefixePy, rstripPy, splitlinesPy, stripPy, strPy } from "@elpis/common";
 
-import { matcher, wholeWordPattern } from "../pattern";
+import { compilePattern, escapeLiteral, matcher } from "../pattern";
 import { chargerTout, DatePy, DictPy, ErreurYaml } from "../yaml-py";
 import {
   localiserCle,
@@ -233,7 +233,7 @@ function normRobot(s: string): string {
 }
 
 function parLigne(texte: string, nettoye: string, nom: string, max: number): Dict[] {
-  const trouve = matcher(wholeWordPattern(nom));
+  const trouve = matcher(compilePattern(`\\b${escapeLiteral(nom)}\\b`));
   const orig = splitlinesPy(texte);
   const net = splitlinesPy(nettoye);
   const sortie: Dict[] = [];

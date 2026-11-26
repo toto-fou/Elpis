@@ -4,7 +4,7 @@ import { parentPort, workerData } from "node:worker_threads";
 
 import { HttpError } from "@elpis/common";
 
-import { findAll, matcher, substitute } from "../mcp/fs/pattern";
+import { matcher, substitute, toRegExp } from "../mcp/fs/pattern";
 import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
 import { texteDocx } from "../office/docx";
 import { remplacement, Remplaceur } from "./remplacement";
@@ -96,7 +96,7 @@ function traiterRegex(m: ModelPattern, a: ActionRegex): ResultatRegex {
   if (a.quoi === "subn") return substitute(m, a.gabarit, a.texte, a.count);
   const sortie: number[] = [];
   if (a.quoi === "occurrences")
-    for (const c of findAll(m, a.texte)) sortie.push(c.index, c.index + c[0].length);
+    for (const c of a.texte.matchAll(toRegExp(m))) sortie.push(c.index, c.index + c[0].length);
   else {
     const trouve = matcher(m);
     let pos = 0;

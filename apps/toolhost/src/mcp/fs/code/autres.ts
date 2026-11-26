@@ -2,8 +2,7 @@
 /** apps/toolhost/src/mcp/fs/code/autres.ts — plans sans tree-sitter de code_intel.py : JavaScript/TypeScript, Robot Framework, Bash (expressions régulières), JSON et Markdown. */
 import type { Dict } from "@elpis/common";
 
-import { compilePattern, escapeLiteral, findAll, search } from "../pattern";
-import type { ModelPattern, PatternOptions } from "../pattern";
+import { escapeLiteral } from "../pattern";
 import {
   clesOrdonnees as clesJson,
   FlottantPy,
@@ -16,20 +15,6 @@ import {
   splitPy,
   stripPy,
 } from "@elpis/common";
-
-const motifs = new Map<string, ModelPattern>();
-
-/** Motif compilé une fois (JavaScript, mode Unicode : `\w` écrit `[\p{L}\p{N}_]` là où les noms non ASCII comptent). */
-export function motif(source: string, options: PatternOptions = {}): ModelPattern {
-  const cle = `${JSON.stringify(options)}\0${source}`;
-  let m = motifs.get(cle);
-  if (m === undefined) {
-    m = compilePattern(source, options);
-    if (motifs.size >= 512) motifs.delete(motifs.keys().next().value as string);
-    motifs.set(cle, m);
-  }
-  return m;
-}
 
 function groupe(c: RegExpExecArray, nom: string): string | undefined {
   return c.groups?.[nom];
@@ -72,12 +57,30 @@ class Lignes {
   }
 }
 
-const JS_FUNC = String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?<async>async\s+)?function(?<gen>\s*\*)?\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)\s*\((?<args>[^)]*)\)`;
-const JS_ARROW = String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?:const|let|var)\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)\s*(?::\s*[^=]+?)?=\s*(?<async>async\s+)?(?:\((?<args>[^)]*)\)|(?<arg1>[A-Za-z_$][\p{L}\p{N}_$]*))\s*=>`;
-const JS_CLASS = String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)(?:\s+extends\s+(?<base>[A-Za-z_$][\p{L}\p{N}_$.]*))?`;
-const JS_IMPORT = String.raw`^[ \t]*(?:import\s+.+?from\s+['"](?<mod>[^'"]+)['"]|import\s+['"](?<mod2>[^'"]+)['"]|const\s+.+?=\s*require\(['"](?<mod3>[^'"]+)['"]\))`;
-const JS_TEST = "^[ \\t]*(?<kind>describe|it|test)\\s*\\(\\s*['\"`](?<name>[^'\"`]+)['\"`]";
-const JS_METHOD = String.raw`^[ \t]*(?<async>async\s+)?(?<gs>get\s+|set\s+)?(?<gen>\*\s*)?(?<name>[A-Za-z_$#][\p{L}\p{N}_$]*)\s*\((?<args>[^)]*)\)\s*\{`;
+const JS_FUNC = new RegExp(
+  String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?<async>async\s+)?function(?<gen>\s*\*)?\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)\s*\((?<args>[^)]*)\)`,
+  "gmu",
+);
+const JS_ARROW = new RegExp(
+  String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?:const|let|var)\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)\s*(?::\s*[^=]+?)?=\s*(?<async>async\s+)?(?:\((?<args>[^)]*)\)|(?<arg1>[A-Za-z_$][\p{L}\p{N}_$]*))\s*=>`,
+  "gmu",
+);
+const JS_CLASS = new RegExp(
+  String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)(?:\s+extends\s+(?<base>[A-Za-z_$][\p{L}\p{N}_$.]*))?`,
+  "gmu",
+);
+const JS_IMPORT = new RegExp(
+  String.raw`^[ \t]*(?:import\s+.+?from\s+['"](?<mod>[^'"]+)['"]|import\s+['"](?<mod2>[^'"]+)['"]|const\s+.+?=\s*require\(['"](?<mod3>[^'"]+)['"]\))`,
+  "gmu",
+);
+const JS_TEST = new RegExp(
+  "^[ \\t]*(?<kind>describe|it|test)\\s*\\(\\s*['\"`](?<name>[^'\"`]+)['\"`]",
+  "gmu",
+);
+const JS_METHOD = new RegExp(
+  String.raw`^[ \t]*(?<async>async\s+)?(?<gs>get\s+|set\s+)?(?<gen>\*\s*)?(?<name>[A-Za-z_$#][\p{L}\p{N}_$]*)\s*\((?<args>[^)]*)\)\s*\{`,
+  "gmu",
+);
 
 /** `_find_class_body_end_pos` (`ligne` faux) ou `_find_block_end` (`ligne` vrai) : accolade fermante, chaînes et commentaires sautés. */
 function finDeBloc(texte: string, accolade: number, lignes: Lignes, ligne: boolean): number {
@@ -143,7 +146,6 @@ function finDeBloc(texte: string, accolade: number, lignes: Lignes, ligne: boole
 
 /** `_extract_js_class_methods`. */
 function methodesJs(corps: string, decalage: number, texte: string, lignes: Lignes): Dict[] {
-  const m = motif(JS_METHOD, { multiline: true });
   const SAUTER = new Set([
     "if",
     "for",
@@ -160,7 +162,7 @@ function methodesJs(corps: string, decalage: number, texte: string, lignes: Lign
   ]);
   const vues = new Set<number>();
   const sortie: Dict[] = [];
-  for (const c of findAll(m, corps)) {
+  for (const c of corps.matchAll(JS_METHOD)) {
     const nom = groupe(c, "name") as string;
     if (SAUTER.has(nom) && nom !== "constructor") continue;
     const ligne = lignes.de(decalage + c.index);
@@ -192,13 +194,11 @@ export function outlineJs(texte: string): Dict[] {
   const items: Dict[] = [];
   const vues = new Set<number>();
   const tete = splitlinesPy(texte).slice(0, 80).join("\n");
-  const imp = motif(JS_IMPORT, { multiline: true });
-  for (const c of findAll(imp, tete)) {
+  for (const c of tete.matchAll(JS_IMPORT)) {
     const mod = groupe(c, "mod") || groupe(c, "mod2") || groupe(c, "mod3");
     if (mod) items.push({ kind: "import", name: mod, line: lignes.de(c.index) });
   }
-  const fn = motif(JS_FUNC, { multiline: true });
-  for (const c of findAll(fn, texte)) {
+  for (const c of texte.matchAll(JS_FUNC)) {
     const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
@@ -220,8 +220,7 @@ export function outlineJs(texte: string): Dict[] {
         ")",
     });
   }
-  const fl = motif(JS_ARROW, { multiline: true });
-  for (const c of findAll(fl, texte)) {
+  for (const c of texte.matchAll(JS_ARROW)) {
     const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
@@ -249,8 +248,7 @@ export function outlineJs(texte: string): Dict[] {
         ") => …",
     });
   }
-  const cl = motif(JS_CLASS, { multiline: true });
-  for (const c of findAll(cl, texte)) {
+  for (const c of texte.matchAll(JS_CLASS)) {
     const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
@@ -271,9 +269,8 @@ export function outlineJs(texte: string): Dict[] {
     if (methodes.length) item["children"] = methodes;
     items.push(item);
   }
-  const ts = motif(JS_TEST, { multiline: true });
   let tests = 0;
-  for (const c of findAll(ts, texte)) {
+  for (const c of texte.matchAll(JS_TEST)) {
     const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     items.push({ kind: groupe(c, "kind"), name: groupe(c, "name"), line: ligne });
@@ -285,13 +282,15 @@ export function outlineJs(texte: string): Dict[] {
     .map(([x]) => x);
 }
 
-const RF_SECTION = String.raw`^\*+\s*(Settings|Variables|Test\s*Cases?|Keywords?|Tasks?|Comments?)\s*\*+`;
+const DEUX_BLANCS = /\s{2,}|\t+/u;
+const RF_SECTION = new RegExp(
+  String.raw`^\*+\s*(Settings|Variables|Test\s*Cases?|Keywords?|Tasks?|Comments?)\s*\*+`,
+  "iu",
+);
 
 /** `_outline_robot` : sections, tests, tâches, mots-clés, réglages et variables. */
 export function outlineRobot(texte: string): Dict[] {
   const items: Dict[] = [];
-  const section = motif(RF_SECTION, { ignoreCase: true });
-  const deuxBlancs = motif(String.raw`\s{2,}|\t+`);
   let courante: string | null = null;
   let item: Dict | null = null;
   let noeud: Dict | null = null;
@@ -305,7 +304,7 @@ export function outlineRobot(texte: string): Dict[] {
     const i = k + 1;
     const net = rstripPy(ln);
     if (!net) return;
-    const c = search(section, net);
+    const c = RF_SECTION.exec(net);
     if (c !== null && c.index === 0) {
       vider();
       let sec = lowerPy(c[1] as string).replaceAll(" ", "");
@@ -330,7 +329,7 @@ export function outlineRobot(texte: string): Dict[] {
         end_line: i,
       };
     } else if (courante === "settings" && debut) {
-      const s = search(deuxBlancs, net);
+      const s = DEUX_BLANCS.exec(net);
       const premier = s === null ? net : net.slice(0, s.index);
       const kind = ["library", "resource", "variables"].includes(lowerPy(premier)) ? "import" : "setting";
       (((noeud as Dict)["children"] ??= []) as Dict[]).push({ kind, name: net, line: i });
@@ -346,16 +345,18 @@ export function outlineRobot(texte: string): Dict[] {
   return items;
 }
 
-const BASH_FUNC = String.raw`^[ \t]*(?:function\s+)?(?<name>[A-Za-z_][\p{L}\p{N}_-]*)\s*\(\s*\)\s*\{`;
-const BASH_VAR = String.raw`^[ \t]*(?:export\s+|readonly\s+)?(?<name>[A-Z_][A-Z0-9_]+)=`;
+const BASH_FUNC = new RegExp(
+  String.raw`^[ \t]*(?:function\s+)?(?<name>[A-Za-z_][\p{L}\p{N}_-]*)\s*\(\s*\)\s*\{`,
+  "gmu",
+);
+const BASH_VAR = new RegExp(String.raw`^[ \t]*(?:export\s+|readonly\s+)?(?<name>[A-Z_][A-Z0-9_]+)=`, "gmu");
 
 /** `_outline_bash` : fonctions (accolades comptées) et variables en majuscules hors des fonctions. */
 export function outlineBash(texte: string): Dict[] {
   const lignes = new Lignes(texte);
   const items: Dict[] = [];
   const vues = new Set<number>();
-  const fn = motif(BASH_FUNC, { multiline: true });
-  for (const c of findAll(fn, texte)) {
+  for (const c of texte.matchAll(BASH_FUNC)) {
     const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
@@ -378,9 +379,8 @@ export function outlineBash(texte: string): Dict[] {
     const nom = groupe(c, "name") as string;
     items.push({ kind: "function", name: nom, line: ligne, end_line: fin, signature: `${nom}()` });
   }
-  const va = motif(BASH_VAR, { multiline: true });
   const fonctions = items.slice();
-  for (const c of findAll(va, texte)) {
+  for (const c of texte.matchAll(BASH_VAR)) {
     const ligne = lignes.de(c.index);
     if (fonctions.some((it) => (it["line"] as number) < ligne && ligne <= (it["end_line"] as number)))
       continue;
@@ -401,23 +401,23 @@ function lignesDe(texte: string): Lignes {
 }
 
 /** Première correspondance à partir de la ligne `pres` (recherche depuis le début de cette ligne). */
-function depuisLigne(m: ModelPattern, texte: string, pres: number): number | null {
+function depuisLigne(m: RegExp, texte: string, pres: number): number | null {
   const lignes = lignesDe(texte);
-  const c = search(m, texte, lignes.debut(pres));
+  m.lastIndex = lignes.debut(pres);
+  const c = m.exec(texte);
   return c === null ? null : lignes.de(c.index);
 }
 
 /** `_yaml_locate_key` : première ligne `clé:` à partir de `pres`, sinon la dernière vue avant, sinon `pres`. */
 export function localiserCle(texte: string, cle: string, pres = 1): number {
   if (!cle) return pres;
-  const m = motif(String.raw`^[ \t]*(?:- )?(?<k>` + escapeLiteral(cle) + String.raw`)\s*:`, {
-    multiline: true,
-  });
+  const m = new RegExp(String.raw`^[ \t]*(?:- )?(?<k>${escapeLiteral(cle)})\s*:`, "gmu");
   const trouvee = depuisLigne(m, texte, pres);
   if (trouvee !== null) return trouvee;
   const lignes = lignesDe(texte);
   let meilleure = 0;
-  for (const c of findAll(m, texte)) {
+  m.lastIndex = 0;
+  for (const c of texte.matchAll(m)) {
     const l = lignes.de(c.index);
     if (l >= pres) break;
     meilleure = l;
@@ -428,10 +428,7 @@ export function localiserCle(texte: string, cle: string, pres = 1): number {
 /** `_yaml_locate_name_value` : ligne `name: <valeur>` (guillemets tolérés) à partir de `pres`. */
 export function localiserNom(texte: string, valeur: string, pres = 1): number {
   if (!valeur) return pres;
-  const m = motif(
-    String.raw`^[ \t]*(?:- )?name\s*:\s*['"]?` + escapeLiteral(valeur) + String.raw`['"]?\s*$`,
-    { multiline: true },
-  );
+  const m = new RegExp(String.raw`^[ \t]*(?:- )?name\s*:\s*['"]?${escapeLiteral(valeur)}['"]?\s*$`, "gmu");
   return depuisLigne(m, texte, pres) ?? pres;
 }
 
@@ -476,11 +473,10 @@ export function outlineJson(texte: string): Dict[] {
   return [{ kind: "root", name: "<value>", line: 1, type: typeJson(donnees) }];
 }
 
-const MD_TITRE = String.raw`^(?<hash>#{1,6})\s+(?<text>.+?)\s*#*\s*$`;
+const MD_TITRE = new RegExp(String.raw`^(?<hash>#{1,6})\s+(?<text>.+?)\s*#*\s*$`, "mu");
 
 /** `_outline_markdown` : titres imbriqués, blocs de code ``` sautés. */
 export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dict[] {
-  const m = motif(MD_TITRE, { multiline: true });
   const plats: { niveau: number; kind: string; name: string; line: number }[] = [];
   let code = false;
   splitlinesPy(texte).forEach((ln, k) => {
@@ -489,7 +485,7 @@ export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dic
       return;
     }
     if (code) return;
-    const c = search(m, ln);
+    const c = MD_TITRE.exec(ln);
     if (c === null || c.index !== 0) return;
     const niveau = (groupe(c, "hash") as string).length;
     if (niveau > maxDepth) return;

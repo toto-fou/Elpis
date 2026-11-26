@@ -3100,7 +3100,7 @@
   },
   "apps/toolhost/test/fs-edition.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/test/fs-regex.test.ts": {

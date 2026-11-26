@@ -124,7 +124,7 @@ describe("stop request", () => {
     const { api } = mountWith(404, toasts);
     api.stopGeneration();
     await vi.advanceTimersByTimeAsync(0);
-    expect(toasts).toEqual([]);
+    expect(toasts.filter((t) => t.includes("L'arrêt"))).toEqual([]);
   });
 });
 

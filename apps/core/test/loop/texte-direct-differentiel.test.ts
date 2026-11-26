@@ -91,7 +91,22 @@ const PROSE = [
   "x > y",
   "a=b",
 ];
-const BLANCS = [" ", " ", " ", "  ", "\n", "\n\n", "\t", " ", "　", " ", "​"];
+const BLANCS = [
+  " ",
+  " ",
+  " ",
+  "  ",
+  "\n",
+  "\n\n",
+  "\t",
+  "\xa0",
+  "\u3000",
+  "\u2028",
+  "\x1c",
+  "\x85",
+  "\u200b",
+  "\ufeff",
+];
 const BALISES = [
   "<tool_call>",
   "</tool_call>",
@@ -175,13 +190,15 @@ const AVANTS = [
   "",
   " ",
   "\n\n",
-  " ",
+  "\xa0",
   "```json\n",
   "```\n",
   "<tool_call>",
   "Je cherche. ",
   "OK ",
-  "​",
+  "\ufeff",
+  "\x85",
+  "\u200b",
   "`",
 ];
 const APRES = ["", "", "\n", "\n```", "</tool_call>", " ", "`"];

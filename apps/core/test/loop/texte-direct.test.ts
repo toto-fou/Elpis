@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { estErreurAnnulation } from "@elpis/common";
 
+import { stripToolCallMarkup } from "../../src/loop/analyse-appels";
 import { emit } from "../../src/loop/evenements";
 import {
   LIVE_HOLDBACK_CHARS,
@@ -29,15 +30,26 @@ const V = lireVecteurs<{
   suspects: [string, number | null][];
 }>("boucle-texte");
 
-/** Vector cases recorded from the Python core that cannot hold with native text: offsets counted in code points (astral characters) and the Python-only whitespace U+001C..U+001F, U+0085. */
-const pinsPython = (t: string): boolean =>
-  Array.from(t).some((c) => {
-    const k = c.codePointAt(0) ?? 0;
-    return k >= 0x10000 || (k >= 0x1c && k <= 0x1f) || k === 0x85;
-  });
-const textes = (x: unknown): string[] =>
-  typeof x === "string" ? [x] : Array.isArray(x) ? x.flatMap(textes) : [];
-const sansPython = (x: unknown): boolean => !textes(x).some((t) => pinsPython(t));
+/** Recorded suites that cannot hold with native text, listed by index: they count offsets in code points (astral characters) or rely on the whitespace U+001C..U+001F, U+0085, which only Python strips. The astral and whitespace behaviour is covered by the dedicated tests below. */
+const RETIRED_SUITES = new Set([
+  25, 28, 30, 34, 42, 47, 60, 61, 64, 68, 74, 75, 76, 108, 117, 120, 121, 127, 157, 160, 163, 184, 197, 203,
+  204, 214, 216, 232, 234, 241, 246, 251, 252, 257, 264, 292, 301, 302, 309, 322, 324, 326, 328, 342, 345,
+  348, 351, 352, 353, 355, 358, 367, 371, 372, 381, 385, 411, 413, 418, 429, 435, 439, 444, 446, 448, 454,
+  470, 483, 495, 502, 507, 515, 518, 536, 550, 556, 562, 565, 582, 590, 594, 597, 608, 611, 613, 615, 621,
+  625, 629, 631, 632, 634, 646, 649, 654, 662, 687, 694, 698, 702, 709, 718, 724, 753, 778, 783, 806, 839,
+  842, 855, 856, 859, 864, 867, 871, 884, 885, 889, 893, 897, 905, 906, 912, 918, 922, 936, 938, 939, 942,
+  946, 948, 949, 969, 976, 980, 985, 986, 1000, 1011, 1058, 1065, 1074, 1077, 1097, 1098, 1108, 1110, 1114,
+  1118, 1130, 1140, 1141, 1148, 1153, 1158, 1161, 1167, 1190, 1196, 1197, 1208, 1215, 1246, 1249, 1256, 1269,
+  1270, 1271, 1272, 1284, 1285, 1290, 1297, 1299, 1303, 1306, 1311, 1313, 1320, 1325, 1335, 1340, 1341, 1397,
+  1407, 1409, 1433, 1441, 1445, 1446, 1451, 1453, 1457, 1458, 1489, 1491, 1493, 1494, 1495, 1499,
+]);
+
+/** Code-point offset of the recorded vectors, as a count of UTF-16 units of the same text (offsets beyond the text and non-positive ones are kept). */
+const unitsOf = (text: string, codePoints: number): number => {
+  if (codePoints <= 0) return codePoints;
+  const points = Array.from(text);
+  return points.slice(0, codePoints).join("").length + Math.max(0, codePoints - points.length);
+};
 
 /** Index Python (points de code) du début d'une correspondance. */
 function debutPy(t: string): number | null {
@@ -68,7 +80,7 @@ async function emis(jetons: string[]): Promise<[LiveText, string[]]> {
 }
 
 describe("émission directe du contenu", () => {
-  it.each(V.suites.map((s, i) => [i, s] as const).filter(([, s]) => sansPython(s.ops)))(
+  it.each(V.suites.map((s, i) => [i, s] as const).filter(([i]) => !RETIRED_SUITES.has(i)))(
     "suite %i",
     async (_i, s) => {
       const evenements: Record<string, unknown>[] = [];
@@ -172,8 +184,30 @@ describe("émission directe du contenu", () => {
   });
 
   it("queue restante (offsets en unités UTF-16, blanc de tête)", () => {
-    for (const cas of V.restes.filter(sansPython))
-      expect(liveStreamRest(cas[0], cas[1], cas[2])).toBe(cas[3]);
+    for (const [clean, raw, n, attendu] of V.restes)
+      expect(liveStreamRest(clean, raw, unitsOf(raw, n))).toBe(attendu);
+  });
+
+  it("a BOM at the head: the final text starts where the live text started, nothing emitted twice", async () => {
+    const evenements: Record<string, unknown>[] = [];
+    const live = new LiveText((e) => {
+      evenements.push({ ...e });
+    });
+    for (const j of ["\uFEFF ", "<|im_end|> ok"]) await live.onToken(j);
+    const final = stripToolCallMarkup(live.parts.join(""));
+    await live.emitRest(final, { replaceOnDivergence: true });
+    expect(visible(evenements).trimStart()).toBe(final);
+  });
+
+  it("a BOM after the last word is a trailing blank: held back, no replacement at the end", async () => {
+    const evenements: Record<string, unknown>[] = [];
+    const live = new LiveText((e) => {
+      evenements.push({ ...e });
+    });
+    for (const j of ["Bonjour", " \uFEFF"]) await live.onToken(j);
+    await live.emitRest("Bonjour", { replaceOnDivergence: true });
+    expect(evenements.map((e) => e["type"])).not.toContain("content_replace");
+    expect(visible(evenements)).toBe("Bonjour");
   });
 
   it("astral text: offsets count UTF-16 units, so the live prefix is exactly a prefix of the final text", async () => {

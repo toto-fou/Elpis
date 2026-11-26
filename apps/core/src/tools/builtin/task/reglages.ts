@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/reglages.ts — réglages des sous-agents (section `agents` de config.json) : lecture seule et réflexion par type, session web du compte permise, budget de réflexion, sous-agents simultanés et plafonds par tour, sous-agents en fond (nombre, délai), lecture vivante et règles de priorité. */
-import { estDict, getPy, HttpError, intPy } from "@elpis/common";
+import { estDict, getPy, HttpError, intPy, ErreurPython, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
 import { TYPE_AGENT_PERSONNALISE, TYPES_AGENTS_LIVRES, TYPES_AGENTS_REGLABLES } from "@elpis/security";
@@ -67,8 +67,9 @@ function entierBorne(src: Dict, cle: keyof ReglagesAgents, bornes: readonly [num
   let v: number;
   try {
     v = intPy(getPy(src, cle, defaut));
-  } catch {
-    return defaut;
+  } catch (e) {
+    if (e instanceof ErreurPython) return defaut;
+    throw e;
   }
   return Number.isInteger(v) && v >= bornes[0] && v <= bornes[1] ? v : defaut;
 }
@@ -263,7 +264,8 @@ export function assainirReglagesAgents(brut: unknown, courant: ReglagesAgents): 
 export function reglagesAgents(): ReglagesAgents {
   try {
     return reglagesAgentsDepuis(getPy(configView(), "agents"));
-  } catch {
+  } catch (e) {
+    warnThrottled("[task] agent settings unreadable, using defaults", e);
     return DEFAUTS_AGENTS;
   }
 }

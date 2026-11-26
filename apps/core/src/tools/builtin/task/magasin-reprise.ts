@@ -19,7 +19,16 @@ import {
 import { open, rename, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
 
-import { clesOrdonnees, estDict, pyJsonDumps, pyJsonLoads, stripPy } from "@elpis/common";
+import {
+  clesOrdonnees,
+  estDict,
+  pyJsonDumps,
+  pyJsonLoads,
+  stripPy,
+  warnThrottled,
+  isErrno,
+  ErreurLecturePy,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
@@ -53,8 +62,8 @@ export function cheminEnregistrement(username: string, childId: string): string 
 function supprimer(chemin: string): void {
   try {
     unlinkSync(chemin);
-  } catch {
-    return;
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[task_resume] record removal failed", e);
   }
 }
 
@@ -116,8 +125,8 @@ export function put(username: string, childId: string, record: Dict): boolean {
     if (typeof ts === "number" && ts > 0)
       try {
         utimesSync(p, ts, ts);
-      } catch {
-        // mtime non calée : la relecture compare quand même les ts
+      } catch (e2) {
+        warnThrottled("[task_resume] record mtime not set", e2);
       }
     return true;
   } catch (e) {
@@ -200,8 +209,8 @@ async function serialiser(record: Dict): Promise<Buffer[] | null> {
 async function supprimerAsync(chemin: string): Promise<void> {
   try {
     await unlink(chemin);
-  } catch {
-    return;
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[task_resume] record removal failed", e);
   }
 }
 
@@ -243,8 +252,8 @@ async function ecrireAsync(username: string, childId: string, record: Dict): Pro
     if (typeof ts === "number" && ts > 0)
       try {
         await utimes(p, ts, ts);
-      } catch {
-        // mtime non calée : la relecture compare quand même les ts
+      } catch (e2) {
+        warnThrottled("[task_resume] record mtime not set", e2);
       }
     return true;
   } catch (e) {
@@ -300,13 +309,16 @@ export function get(username: string, childId: string, ttlS: number): Dict | nul
   let octets: Buffer;
   try {
     octets = readFileSync(p);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[task_resume] record unreadable", e);
     return null;
   }
   let rec: unknown;
   try {
     rec = pyJsonLoads(new TextDecoder("utf-8", { fatal: true }).decode(octets), { mode: "natif" });
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError || e instanceof TypeError || e instanceof ErreurLecturePy)) throw e;
+    log.warn(`[task_resume] enregistrement corrompu supprimé (${e.name})`);
     supprimer(p);
     return null;
   }
@@ -323,7 +335,8 @@ export function peekTs(username: string, childId: string): number | null {
   if (!dossierSur(false)) return null;
   try {
     return Number(statSync(cheminEnregistrement(username, childId), { bigint: true }).mtimeNs) / 1e9;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[task_resume] record stat failed", e);
     return null;
   }
 }
@@ -333,7 +346,8 @@ export function prune(ttlS: number, maxEntries: number, maintenant = Date.now() 
   let noms: string[];
   try {
     noms = readdirSync(storeDir());
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[task_resume] store listing failed", e);
     return;
   }
   if (!dossierSur(false)) return;
@@ -344,7 +358,8 @@ export function prune(ttlS: number, maxEntries: number, maintenant = Date.now() 
     let mtime: number;
     try {
       mtime = statSync(p).mtimeMs / 1000;
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT")) warnThrottled("[task_resume] record stat failed", e);
       continue;
     }
     if (maintenant - mtime > ttlS) {

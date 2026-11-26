@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/controles.ts — appels du harnais de `task` à l'hôte d'outils du compte, hors boucle : santé du navigateur avant un agent `web`, navigateur privé de l'enfant fermé en fin de run (et au démarrage, ceux du process précédent, par le service de chaque bac), rapport complet sauvé dans le bac, branche relue en fin de run. */
-import { estDict, jsonLoads, prefixePy, strPy } from "@elpis/common";
+import {
+  estDict,
+  jsonLoads,
+  prefixePy,
+  strPy,
+  warnThrottled,
+  JSONDecodeError,
+  ErreurPython,
+} from "@elpis/common";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { sousAgentEnDict } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
@@ -71,7 +79,8 @@ async function appelLocal(
       { signal: o.signal, memoryEnabled: false },
     );
     carte = cat.toolCfgMap;
-  } catch {
+  } catch (e) {
+    warnThrottled("[task] local tool catalog unavailable", e);
     return null;
   }
   if (!carte.has(nom)) return "absent";
@@ -84,7 +93,8 @@ async function appelLocal(
   try {
     const d = jsonLoads(brut);
     return estDict(d) ? d : { value: d };
-  } catch {
+  } catch (e) {
+    if (!(e instanceof JSONDecodeError || e instanceof ErreurPython)) throw e;
     return { value: brut };
   }
 }
@@ -124,7 +134,8 @@ export const hoteTacheParDefaut: PortsHoteTache = {
         o.enfant,
       );
       return r !== null && r !== "absent" && r["ok"] !== false && !r["error"];
-    } catch {
+    } catch (e) {
+      warnThrottled("[task] local tool call failed", e);
       return false;
     }
   },
@@ -162,7 +173,8 @@ async function posterNettoyageEnfants(compte: CompteNettoyage, corps: Dict): Pro
         delaiS: 10,
       },
     );
-  } catch {
+  } catch (e) {
+    warnThrottled("[task] orphan browser cleanup request failed", e);
     return null;
   }
 }
@@ -178,7 +190,10 @@ export async function fermerNavigateursEnfantsOrphelins(
   const age = o.ageMs ?? ((): number => Math.floor(process.uptime() * 1000));
   const poster = o.poster ?? posterNettoyageEnfants;
   const comptes = await (o.comptes ?? (async (): Promise<readonly CompteNettoyage[]> => []))().catch(
-    (): readonly CompteNettoyage[] => [],
+    (e: unknown): readonly CompteNettoyage[] => {
+      warnThrottled("[task] orphan browser cleanup: account listing failed", e);
+      return [];
+    },
   );
   let total = 0;
   for (let i = 0; i < comptes.length; i += 4) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/catalogue.ts — catalogue d'outils d'un tour : outils de tous les serveurs MCP et outils intégrés, filtrés (refus, catégories, lecture seule, mémoire). */
-import { strPy, veritePy, estDict, iterPy, lire } from "@elpis/common";
+import { strPy, veritePy, estDict, iterPy, lire, warnThrottled } from "@elpis/common";
 import { BUILTIN_SENTINEL, builtinClientCfgs, raisonAnnulation, sharedId } from "@elpis/mcp";
 import type { ConfigMcp, OutilMcp, PoolMcp } from "@elpis/mcp";
 import { outilPermisSousAgent } from "@elpis/security";
@@ -58,8 +58,8 @@ async function emettre(surEvenement: SurEvenement, e: Evenement): Promise<void> 
   if (!surEvenement) return;
   try {
     await surEvenement(e);
-  } catch {
-    // le consommateur du flux ne doit jamais casser le tour
+  } catch (err) {
+    warnThrottled("[tools] event consumer failed", err);
   }
 }
 

@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/brief.ts — messages d'un enfant : règles communes, `<task_context>`, héritage `inherit`, consignes de clôture et de reprise. */
-import { estDict, jsonLoads, longueurPy, prefixePy, stripPy, strPy } from "@elpis/common";
+import {
+  estDict,
+  jsonLoads,
+  longueurPy,
+  prefixePy,
+  stripPy,
+  strPy,
+  JSONDecodeError,
+  ErreurPython,
+} from "@elpis/common";
 import {
   neutraliserMarqueursTour,
   SHELL_SOUS_AGENT_DELAI_DEFAUT_S,
@@ -108,7 +117,8 @@ function dictLu(brut: unknown): Dict | null {
   try {
     const d = typeof brut === "string" ? jsonLoads(brut) : brut;
     return estDict(d) ? d : null;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof JSONDecodeError || e instanceof ErreurPython)) throw e;
     return null;
   }
 }

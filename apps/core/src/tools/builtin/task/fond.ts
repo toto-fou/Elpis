@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/fond.ts — sous-agents lancés en fond par ce process : registre, inscription parmi les jobs, progression, fin inscrite, arrêt ciblé. */
-import { longueurPy, prefixePy, pyJsonDumps } from "@elpis/common";
+import { longueurPy, prefixePy, pyJsonDumps, warnThrottled } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -107,7 +107,9 @@ function suivreFond(r: RunEnfant, ev: Dict): void {
     const userId = r.t.o.userId;
     if (port === null || r.inscrit === null || !e?.actif || !userId) return;
     const ligne = typeof d["last_tool"] === "string" ? `étape ${d["step"] ?? "?"} · ${d["last_tool"]}` : "";
-    void port.progresser(userId, r.inscrit.jobId, e.lire(), ligne).catch(() => undefined);
+    void port
+      .progresser(userId, r.inscrit.jobId, e.lire(), ligne)
+      .catch((e2: unknown) => warnThrottled("[task] background progress update failed", e2));
   };
   const attente = 3000 - (Date.now() - r.progres.envoyeMs);
   if (attente <= 0) envoyer();

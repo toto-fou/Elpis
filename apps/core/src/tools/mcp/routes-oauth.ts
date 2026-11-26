@@ -45,6 +45,8 @@ import {
   texteJsonPy,
   urlsplit,
   veritePy,
+  warnThrottled,
+  bestEffort,
 } from "@elpis/common";
 import { httpsEnabled, httpsPorts } from "@elpis/config";
 import { isFamilyName } from "@elpis/mcp";
@@ -152,7 +154,8 @@ export function wwwAuthenticate(
 ): string {
   try {
     if (!politiqueOauth(config()).enabled) return "Bearer";
-  } catch {
+  } catch (e) {
+    warnThrottled("[mcp] oauth policy unreadable, plain Bearer challenge", e);
     return "Bearer";
   }
   const f = isFamilyName(famille) ? famille : "";
@@ -239,12 +242,12 @@ function redirectionErreur(
 
 /** `parse_qs(corps.decode("utf-8"), keep_blank_values=True, max_num_fields=50)`, ou null si illisible. */
 function analyserFormulaire(octets: Buffer): Map<string, string[]> | null {
-  let texte: string;
-  try {
-    texte = decoderUtf8Py(octets);
-  } catch {
-    return null;
-  }
+  const texte = bestEffort(
+    "[mcp] oauth form is not valid UTF-8",
+    () => decoderUtf8Py(octets),
+    () => true,
+  );
+  if (texte === undefined) return null;
   if (texte && texte.split("&").length > 50) return null;
   const champs = new Map<string, string[]>();
   for (const [nom, valeur] of analyserRequete(texte)) {
@@ -299,7 +302,11 @@ function borner(v: unknown): string {
 
 export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
   const base = dep.oauth.base;
-  const nomDe = (uid: number): Promise<string | null> => getUsernameById(base, uid).catch(() => null);
+  const nomDe = (uid: number): Promise<string | null> =>
+    getUsernameById(base, uid).catch((e: unknown) => {
+      warnThrottled("[mcp] oauth audit username lookup failed", e);
+      return null;
+    });
   const instant = (): number => (dep.oauth.maintenant ? dep.oauth.maintenant() : Date.now() / 1000);
   const enregistrements = new Map<string, { debut: number; n: number }>();
   /** Enregistrement réussi : ligne propre jusqu'à `ENREGISTREMENTS_PAR_MINUTE` par adresse et par minute, agrégé au-delà. */
@@ -682,7 +689,10 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
             [cid, secret] = identifiantsClient(req, form);
             const client = await authenticateClient(base, cid, secret);
             const reussi = async (corps: Dict): Promise<FastifyReply> => {
-              const uid = await compteDuJeton(base, corps["access_token"]).catch(() => null);
+              const uid = await compteDuJeton(base, corps["access_token"]).catch((e: unknown) => {
+                warnThrottled("[mcp] oauth audit token account lookup failed", e);
+                return null;
+              });
               auditerRequete(
                 req,
                 "oauth.token",

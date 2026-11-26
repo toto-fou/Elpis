@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/erreur-outil.ts — erreur d'outil (`_toolkit.err`) avec le catalogue de libellés `errors.<code>` de context_config. */
-import { estDict } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
@@ -23,8 +23,8 @@ export function err(
       if (ov["message"]) e["message"] = ov["message"];
       if (ov["fix"]) e["fix"] = ov["fix"];
     }
-  } catch {
-    // libellés d'origine
+  } catch (err) {
+    warnThrottled("[tools] error label overrides unreadable", err);
   }
   return e;
 }

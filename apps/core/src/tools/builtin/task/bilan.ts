@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/bilan.ts — bloc du harnais d'un run de `task` : statut, fichiers, git et erreurs relevés sur les outils de l'enfant, rapport masqué et plafonné, rendu `<task>`. */
-import { estDict, jsonLoads, longueurPy, prefixePy, pyJsonDumps, stripPy, strPy } from "@elpis/common";
+import {
+  estDict,
+  jsonLoads,
+  longueurPy,
+  prefixePy,
+  pyJsonDumps,
+  stripPy,
+  strPy,
+  JSONDecodeError,
+  ErreurPython,
+} from "@elpis/common";
 import { masquerSecretsTexte, relatifBac } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -114,7 +124,8 @@ export class SuiviOutils {
     let a: unknown = args;
     try {
       if (typeof a === "string") a = jsonLoads(a);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof JSONDecodeError || e instanceof ErreurPython)) throw e;
       return;
     }
     if (!estDict(a)) return;
@@ -160,7 +171,8 @@ export class SuiviOutils {
     let d: unknown;
     try {
       d = typeof brut === "string" ? jsonLoads(brut) : brut;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof JSONDecodeError || e instanceof ErreurPython)) throw e;
       return;
     }
     if (!estDict(d)) return;

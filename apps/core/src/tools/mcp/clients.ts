@@ -28,6 +28,8 @@ import {
   poserCle as poser,
   prefixePy,
   splitlinesPy,
+  warnThrottled,
+  ErreurLecturePy,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import {
@@ -211,7 +213,8 @@ export function urlSansSecret(url: string): string {
     const u = urlsplit(url);
     const netloc = u.netloc.includes("@") ? u.netloc.slice(u.netloc.lastIndexOf("@") + 1) : u.netloc;
     return `${u.scheme ? u.scheme + "://" : ""}${netloc}${u.path}${u.query ? "?…" : ""}`;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
     return "(url illisible)";
   }
 }
@@ -298,8 +301,8 @@ export function mcpToolToOpenai(tool: unknown): Dict {
   if (veritePy(name) && name !== "unknown") {
     try {
       description = CTX.toolDescription(strPy(name), strPy(description));
-    } catch {
-      // réglages illisibles : description du serveur
+    } catch (e) {
+      warnThrottled("[mcp] tool description override unreadable", e);
     }
   }
   return { type: "function", function: { name, description, parameters: propre } };
@@ -353,7 +356,8 @@ export class RouteurJournal {
     let charge: unknown;
     try {
       charge = parseJsonPy(data);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
       return null;
     }
     const inner = estDict(charge) ? charge["__shell_output__"] : null;
@@ -412,7 +416,8 @@ function texteSortie(schema: Dict): string | null {
   try {
     const texte = JSON.stringify(schema);
     return texte.length > SCHEMA_SORTIE_MAX ? null : texte;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return null;
   }
 }
@@ -915,7 +920,8 @@ function urlFamille(url: string, famille: string): string | null {
   let u: ReturnType<typeof urlsplit>;
   try {
     u = urlsplit(url);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
     return null;
   }
   const chemin = rstripPy(u.path, "/");
@@ -980,7 +986,8 @@ function texteNet(v: unknown): string {
 function decoderPourcent(s: string): string {
   try {
     return decodeURIComponent(s);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof URIError)) throw e;
     return s;
   }
 }
@@ -990,7 +997,8 @@ function separerIdentifiants(url: string, headers: Record<string, string>): [str
   let u: ReturnType<typeof urlsplit>;
   try {
     u = urlsplit(url);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
     return [url, headers];
   }
   const at = u.netloc.lastIndexOf("@");
@@ -1048,7 +1056,7 @@ function fetchGarde(): typeof fetch {
 /** Tests : résolution DNS du juge des connexions gardées (`null` : celle du système) ; l'agent est recréé. */
 export function brancherResolutionGardee(r: Resolveur | null): void {
   resolutionGardee = r;
-  void agentGarde?.close().catch(() => undefined);
+  void agentGarde?.close().catch((e: unknown) => warnThrottled("[mcp] guarded agent close failed", e));
   agentGarde = null;
 }
 
@@ -1154,7 +1162,8 @@ export function serviceJoignable(url: string, delaiMs = 500): Promise<boolean> {
     const u = urlsplit(url);
     hote = hotePy(u) ?? "127.0.0.1";
     port = portPy(u) ?? (u.scheme === "https" ? 443 : 80);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {
@@ -1312,7 +1321,8 @@ export function contentBlockText(item: unknown): string {
 function jsonOuNul(texte: string): unknown {
   try {
     return parseJsonPy(texte);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
     return null;
   }
 }
@@ -1343,7 +1353,8 @@ export function pickToolPayload(resultat: unknown): unknown {
           const texte = strPy((item as Dict)["text"]);
           try {
             return parseJsonPy(texte);
-          } catch {
+          } catch (e) {
+            if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
             return texte;
           }
         }

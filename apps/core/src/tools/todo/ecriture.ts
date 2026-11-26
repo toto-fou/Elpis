@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/ecriture.ts — corps de `todowrite` : compte, liste précédente et persistance du chat par des ports, sans inscription MCP. */
-import { estDict, getOu, strPy } from "@elpis/common";
+import { estDict, getOu, strPy, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChatTodos, setChatTodos } from "../../chat/stockage";
@@ -37,7 +37,8 @@ export function todoItemDump(it: unknown): { content: unknown; status: unknown }
 async function idDuCompte(dep: DependancesTodo, username: string): Promise<number | null> {
   try {
     return await dep.idUtilisateur(username);
-  } catch {
+  } catch (e) {
+    warnThrottled("[todo] account lookup failed", e);
     return null;
   }
 }
@@ -51,7 +52,8 @@ export async function chargerPrecedente(
   if (uid === null || !chatId || chatId === "default") return [];
   try {
     return await dep.lireTodos(uid, chatId);
-  } catch {
+  } catch (e) {
+    warnThrottled("[todo] previous list unreadable, starting empty", e);
     return [];
   }
 }

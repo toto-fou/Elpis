@@ -1,0 +1,1 @@
+- `@elpis/common` gains role-named helpers with their own tests: `canonicalJson`, `suffixSignatureJson`, `parseJsonExactInts`, `parseStoredJson`, `trimKeyText`, `truncateCodePoints` and `codePointLength`; the Python-named helpers they will replace are untouched.

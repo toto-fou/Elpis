@@ -240,8 +240,3 @@ export function pyJsonDumps(valeur: unknown, options: OptionsDumps = {}): string
   if (texte === undefined) throw new TypeError("valeur racine non sérialisable en JSON");
   return texte;
 }
-
-/** Clés triées, aucun espace, non-ASCII tel quel : `json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)`. */
-export function canonicalJson(valeur: unknown): string {
-  return pyJsonDumps(valeur, { sortKeys: true, separators: [",", ":"], ensureAscii: false });
-}

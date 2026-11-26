@@ -1245,6 +1245,14 @@ describe("visible failures", () => {
     await api.loadChatsList();
     expect(toasts).toHaveLength(2);
   });
+
+  it("chat list: no response is traced only, without a message", async () => {
+    const { api, toasts } = monter(null, { fetch: async () => null });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await api.loadChatsList();
+    expect(toasts).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[chat] chat list load: no response"));
+  });
 });
 
 describe("recherche", () => {
@@ -1259,6 +1267,20 @@ describe("recherche", () => {
     const messages: string[] = [];
     const r = monterRecherche(
       () => Promise.resolve(json({}, 500)),
+      (m) => messages.push(m),
+    );
+    (r.chatSearch as Ref<string | null>).value = "abc";
+    await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    expect(messages).toEqual([expect.stringContaining("La recherche n'a pas abouti")]);
+    expect(r.isSearchingChats.value).toBe(false);
+  });
+
+  it("search: no response shows a message", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const messages: string[] = [];
+    const r = monterRecherche(
+      () => Promise.resolve(null),
       (m) => messages.push(m),
     );
     (r.chatSearch as Ref<string | null>).value = "abc";

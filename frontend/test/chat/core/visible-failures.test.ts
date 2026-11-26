@@ -88,10 +88,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mountWith(statut: number | "reseau", toasts: string[]): { api: Api; r: RefsRacineChat } {
+function mountWith(statut: number | "null", toasts: string[]): { api: Api; r: RefsRacineChat } {
   const c = makeCtx(toasts);
-  c.fetchAuth = async () => {
-    if (statut === "reseau") throw new Error("coupure");
+  c.fetchAuth = async (): Promise<Response | null> => {
+    if (statut === "null") return null;
     return new Response("{}", { status: statut });
   };
   const r = makeRefs([{ role: "user", content: "Q" }]);
@@ -110,9 +110,9 @@ describe("stop request", () => {
     expect(toasts[0]).toContain("demandez à votre administrateur");
   });
 
-  it("shows a message when the stop request cannot be sent", async () => {
+  it("shows a message when the stop request gets no response", async () => {
     const toasts: string[] = [];
-    const { api } = mountWith("reseau", toasts);
+    const { api } = mountWith("null", toasts);
     api.stopGeneration();
     await vi.advanceTimersByTimeAsync(0);
     expect(toasts.some((t) => t.startsWith("error:L'arrêt n'a pas pu être demandé"))).toBe(true);
@@ -128,6 +128,15 @@ describe("stop request", () => {
 });
 
 describe("saved tools", () => {
+  it("warns when the tool selection gets no response", async () => {
+    const toasts: string[] = [];
+    const { api } = mountWith("null", toasts);
+    const outils = api["localTools"] as Vue.Ref<Record<string, boolean>>;
+    outils.value = { ...outils.value, shell: true };
+    await vi.advanceTimersByTimeAsync(700);
+    expect(toasts.filter((t) => t.includes("outils choisis"))).toHaveLength(1);
+  });
+
   it("warns once when the tool selection of a chat cannot be saved", async () => {
     const toasts: string[] = [];
     const { api } = mountWith(500, toasts);

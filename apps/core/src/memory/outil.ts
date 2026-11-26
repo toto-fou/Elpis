@@ -21,7 +21,8 @@ import {
   utf8Remplace,
   bestEffort,
   ErreurPython,
-  warnThrottled,
+  estErreurAnnulation,
+  journalDe,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -279,7 +280,10 @@ async function auditer(
     );
     await appendFile(cheminPy(memDir, ".audit.jsonl"), ligne + "\n", "utf8");
   } catch (e) {
-    warnThrottled("[memory] audit write", e);
+    if (estErreurAnnulation(e)) throw e;
+    journalDe("memory").error(
+      `[memory] audit write failed after a successful write (${e instanceof Error ? e.name : "non-error"})`,
+    );
   }
 }
 

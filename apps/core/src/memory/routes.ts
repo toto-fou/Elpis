@@ -48,6 +48,7 @@ import {
 } from ".";
 import type { MarkdownStore, StoreOpResult } from ".";
 import { exigerUtf8, lireTextePy } from "./magasin";
+import { appendOrReport } from "./write-trace";
 import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
@@ -265,7 +266,7 @@ async function auditer(dossier: string, ligne: Dict): Promise<void> {
     await mkdir(dirname(p), { recursive: true });
     await appendFile(p, texte, "utf8");
   };
-  await bestEffort("[memory] audit write", ecrire);
+  await appendOrReport("[memory] audit write", ecrire);
 }
 
 const horodatage = (): FlottantPy => new FlottantPy(Date.now() / 1000);
@@ -451,7 +452,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             const [supprime, erreur, avantTexte] = await supprimerSousVerrou(chemin);
             if (erreur) throw new HttpError(409, erreur);
             if (supprime)
-              await bestEffort("[memory] journal append", async () =>
+              await appendOrReport("[memory] journal append", async () =>
                 memoryJournal.append(dossier, {
                   action: "rewrite",
                   store: kind,
@@ -491,7 +492,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             ...ligneResultat(res),
           });
           if (!res.ok) throw new HttpError(400, res.error || "écriture refusée");
-          await bestEffort("[memory] journal append", async () =>
+          await appendOrReport("[memory] journal append", async () =>
             memoryJournal.append(dossier, {
               action: "rewrite",
               store: kind,
@@ -603,7 +604,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               throw new HttpError(409, "la mémoire a changé depuis cette écriture");
             throw new HttpError(409, res.error || "annulation refusée");
           }
-          await bestEffort("[memory] journal append", async () =>
+          await appendOrReport("[memory] journal append", async () =>
             memoryJournal.append(dossier, {
               action: "undo",
               store: kind,

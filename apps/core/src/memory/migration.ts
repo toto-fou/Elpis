@@ -88,8 +88,8 @@ export async function migrateLegacyMemory(
   const nom = safeUsername(username);
   const base = cheminPy(racine, nom);
   const neuf = cheminPy(base, MEMORY_SUBDIR);
-  if (await existe(neuf)) return neuf;
   try {
+    if (await existe(neuf)) return neuf;
     const sources: [string, string, boolean][] = [[racine, `${nom}/${LEGACY_MEMORY_SUBDIR}`, false]];
     if (nom !== INSTANTANES && cheminPy(sandboxDir) !== cheminPy(racine))
       sources.push(

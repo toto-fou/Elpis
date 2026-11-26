@@ -2,7 +2,7 @@
 /** apps/core/src/relay/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
 import { readFileSync, statSync } from "node:fs";
 
-import { hostname, rstripPy, stripPy, urlsplit } from "@elpis/common";
+import { hostname, rstripPy, stripPy, urlsplit, ErreurPython, isErrno, warnThrottled } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { manifestPath, stripMcpPath, substitute } from "@elpis/mcp";
 
@@ -123,7 +123,8 @@ export function lireHotes(): HotesDeclares {
   try {
     const s = statSync(chemin);
     mtime = s.isFile() ? s.mtimeMs : 0;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[relay] hosts manifest stat", e);
     return AUCUN;
   }
   if (mtime <= 0) return AUCUN;
@@ -134,7 +135,8 @@ export function lireHotes(): HotesDeclares {
   try {
     texte = UTF8_STRICT.decode(readFileSync(chemin));
     brut = parseJsonPy(texte);
-  } catch {
+  } catch (e) {
+    warnThrottled("[relay] hosts manifest unreadable", e);
     brut = null;
   }
   const declares = estDict(brut) ? construire(brut, texte) : AUCUN;
@@ -152,8 +154,9 @@ export function isLoopback(url: string): boolean {
   let hote: string;
   try {
     hote = (hostname(urlsplit(url)) ?? "").toLowerCase();
-  } catch {
-    return true;
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof ErreurPython) return true;
+    throw e;
   }
   return hote === "127.0.0.1" || hote === "localhost" || hote === "::1" || hote === "";
 }
@@ -176,7 +179,8 @@ export async function sandboxHostFor(uid: number | null, affecter = true): Promi
   let declares: HotesDeclares;
   try {
     declares = lireHotes();
-  } catch {
+  } catch (e) {
+    warnThrottled("[relay] hosts manifest invalid", e);
     return null;
   }
   const { hotes, placement } = declares;
@@ -185,8 +189,8 @@ export async function sandboxHostFor(uid: number | null, affecter = true): Promi
   if (texteOu(lire(placement, "strategy"), "single") === "by_user" && uid) {
     try {
       id = (affecter ? await hostForUser(uid, hotes, id) : await placementOf(uid)) || id;
-    } catch {
-      // placement illisible : hôte par défaut
+    } catch (e) {
+      warnThrottled("[relay] placement unreadable, default host used", e);
     }
   }
   if (!id || !hotes.has(id)) id = hotes.keys().next().value ?? "";

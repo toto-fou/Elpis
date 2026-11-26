@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/placement.ts — placement `by_user` des comptes sur les hôtes d'outils (lecture et affectation automatique de placement.py). */
-import { intPy, strPy, stripPy } from "@elpis/common";
+import { intPy, strPy, stripPy, warnThrottled } from "@elpis/common";
 
 import { base } from "../base";
 import { journal } from "../journal";
@@ -15,7 +15,8 @@ export async function placementOf(uid: number): Promise<string | null> {
       [uid],
     );
     return ligne ? strPy(ligne.host_id) : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("[relay] placement read", e);
     return null;
   }
 }
@@ -27,7 +28,8 @@ export async function countsByHost(): Promise<Map<string, number>> {
       "SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id",
     );
     return new Map(lignes.map((l) => [strPy(l.host_id), intPy(l.n)]));
-  } catch {
+  } catch (e) {
+    warnThrottled("[relay] placement counts read", e);
     return new Map();
   }
 }

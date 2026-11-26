@@ -1,0 +1,1 @@
+- Relay: an unreadable host manifest, an unreadable placement table and a failed session revalidation are now logged instead of passing for "no host" or "still valid"; only missing files and unparsable URLs fall back silently.

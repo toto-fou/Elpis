@@ -3,7 +3,7 @@
 import { compteSuspendu, dependancesParDefaut, estInterSite, metaSession, revaliderFlux } from "@elpis/auth";
 import type { MetaSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
+import { HttpError, warnThrottled } from "@elpis/common";
 import type { FastifyInstance, FastifyRequest, HTTPMethods } from "fastify";
 import { Agent } from "undici";
 import type { WebSocket } from "ws";
@@ -136,7 +136,8 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
         sid,
         meta,
       );
-    } catch {
+    } catch (e) {
+      warnThrottled("[relay] session revalidation failed, session kept", e);
       return true;
     }
   }

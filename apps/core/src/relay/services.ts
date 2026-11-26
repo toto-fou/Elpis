@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 
-import { groupeDonnees, strPy, veritePy } from "@elpis/common";
+import { groupeDonnees, strPy, veritePy, isErrno, warnThrottled } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { Agent, FormData, request } from "undici";
 
@@ -75,7 +75,9 @@ export async function pushSkillsMirror(
   if (isLoopback(hote.url) ? groupeDonnees() === null : !hote.relay) return false;
   try {
     if (!statSync(dossier).isDirectory()) return false;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR"))
+      warnThrottled("[relay] skills mirror source stat", e);
     return false;
   }
   const agent = agentBorne(delaiMs, delaiMs);

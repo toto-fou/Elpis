@@ -96,8 +96,9 @@ export function setupEditorRescue<Mo extends ModeleTexte>(refs: RefsSecours<Mo>,
   /** Copie les onglets modifiés (3 Mo au plus) sous la clé du compte, avec la base disque sur laquelle ils reposent. */
   function rescueDirtyBuffers(): ResultatSecours {
     const compte = proprietaire;
-    const resultat: ResultatSecours = { saved: 0, failed: [] };
-    if (!compte) return resultat;
+    const failed: string[] = [];
+    let saved = 0;
+    if (!compte) return { saved, failed };
     const tampons: TamponSecours[] = [];
     let total = 0;
     for (const t of refs.openTabs.value) {
@@ -106,7 +107,7 @@ export function setupEditorRescue<Mo extends ModeleTexte>(refs: RefsSecours<Mo>,
       if (!m || !refs.modeles.ok(p) || r.lectureSeule(p) || !r.estModifie(p)) continue;
       const content = m.getValue();
       if (total + content.length > MAX_CARACTERES) {
-        resultat.failed.push(p);
+        failed.push(p);
         continue;
       }
       total += content.length;
@@ -123,11 +124,11 @@ export function setupEditorRescue<Mo extends ModeleTexte>(refs: RefsSecours<Mo>,
     if (tampons.length) {
       const cle = PREFIXE + compte;
       const gardes = lireListe(cle).filter((x) => !tampons.some((i) => estTampon(x) && i.path === x.path));
-      resultat.saved = ecrireTampons(cle, gardes, tampons, resultat.failed);
-      if (resultat.saved) verifie = false;
+      saved = ecrireTampons(cle, gardes, tampons, failed);
+      if (saved) verifie = false;
     }
-    if (resultat.failed.length) r.toast(MESSAGE_SECOURS_IMPOSSIBLE, "error");
-    return resultat;
+    if (failed.length) r.toast(MESSAGE_SECOURS_IMPOSSIBLE, "error");
+    return { saved, failed };
   }
 
   /** Writes what fits, buffer by buffer when the whole set is refused; the paths left out go to `echecs`. */

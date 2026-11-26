@@ -125,7 +125,7 @@ describe("name search", () => {
 
 describe("snapshots list", () => {
   it("a server failure is shown once per streak", async () => {
-    const rep = { current: (): Response => json({}, 503) };
+    const rep: { current: Reponse } = { current: () => json({}, 503) };
     const v = monterFichiers(rep);
     await v.api.loadSnapshots();
     expect(v.toasts).toEqual([["Liste des instantanés non actualisée. " + SUITE, "error"]]);

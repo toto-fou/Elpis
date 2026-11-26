@@ -15,6 +15,7 @@ import {
   prefixePy,
   splitPy,
   pyJsonDumps,
+  suffixSignatureJson,
   pyJsonLoads,
   stripPy,
   strPy,
@@ -308,10 +309,7 @@ export function userSuffixSig(index: number, content: unknown): string {
   let raw: string;
   if (typeof content === "string") raw = content;
   else {
-    raw =
-      bestEffort("[context] user suffix signature", () =>
-        pyJsonDumps(content, { ensureAscii: false, sortKeys: true }),
-      ) ?? strPy(content);
+    raw = bestEffort("[context] user suffix signature", () => suffixSignatureJson(content)) ?? strPy(content);
   }
   return `${intPy(index)}:${createHash("sha1").update(utf8Remplace(raw)).digest("hex").slice(0, 16)}`;
 }

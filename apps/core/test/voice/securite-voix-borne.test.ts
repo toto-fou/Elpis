@@ -31,10 +31,11 @@ describe("pourLaVoix", () => {
     expect(pourLaVoix(`${corps} fin de trop`, 0)).toBe(`${corps} fin`);
   });
 
-  it("compte les caractères sans couper un émoji en deux", () => {
-    const sortie = pourLaVoix(`${"é".repeat(LIMITE - 1)}\u{10348}\u{10348}`, 0);
-    expect(Array.from(sortie).length).toBe(LIMITE);
-    expect(sortie.endsWith("\u{10348}")).toBe(true);
+  it("counts UTF-16 units and never cuts an emoji in two", () => {
+    const entier = pourLaVoix(`${"é".repeat(LIMITE - 2)}\u{10348}\u{10348}`, 0);
+    expect(entier).toBe(`${"é".repeat(LIMITE - 2)}\u{10348}`);
+    const coupe = pourLaVoix(`${"é".repeat(LIMITE - 1)}\u{10348}`, 0);
+    expect(coupe).toBe("é".repeat(LIMITE - 1));
   });
 
   it("garde le plafond et la coupe à une fin de phrase", () => {

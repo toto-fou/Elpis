@@ -1607,7 +1607,7 @@
   },
   "apps/core/src/voice/texte.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/web/pages.ts": {

@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 
-import { ErreurPython, stripPy } from "@elpis/common";
+import { ErreurPython, trimKeyText } from "@elpis/common";
 import { avecVerrouSync } from "@elpis/locks";
 
 import { ErreurBase64, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
@@ -209,7 +209,7 @@ export function deriveFernetKey(secret: string): string {
 
 /** Clé Fernet acceptée telle quelle (décodage tolérant de Python compris), sinon dérivée de la chaîne. */
 export function coerceToFernetKey(value: string): string {
-  const brute = stripPy(value);
+  const brute = trimKeyText(value);
   try {
     clesFernet(brute);
     return brute;
@@ -247,7 +247,7 @@ function critique(message: string): null {
 
 /** `_as_str(v, "")` d'un texte : absent ou blanc vaut « non défini ». */
 function texteDefini(v: string | null | undefined): string {
-  return v && stripPy(v) ? v : "";
+  return v && trimKeyText(v) ? v : "";
 }
 
 function codeErreur(e: unknown): unknown {
@@ -283,7 +283,7 @@ function lireCle(fichier: string): LectureCle {
   }
   let texte: string;
   try {
-    texte = stripPy(decoderUtf8Py(octets).replace(/\r\n?/g, "\n"));
+    texte = trimKeyText(decoderUtf8Py(octets).replace(/\r\n?/g, "\n"));
   } catch (e) {
     if (!estErreurPython(e, "ValueError")) throw e;
     return { absent: false, texte: null, motif: "illisible (UTF-8 invalide)" };

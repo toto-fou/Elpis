@@ -4581,7 +4581,7 @@
   },
   "packages/security/src/audit.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/security/src/base64.ts": {
@@ -4591,7 +4591,7 @@
   },
   "packages/security/src/chiffrement.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/security/src/confinement.ts": {

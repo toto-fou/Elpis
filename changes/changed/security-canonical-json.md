@@ -1,0 +1,1 @@
+- Security: audit lines and Fernet key texts use the shared `canonicalJson` and `trimKeyText` helpers; the bytes written to the audit log, its signatures and the derived keys are unchanged. The reason text of an `audit.event.lost` line is now worded in English.

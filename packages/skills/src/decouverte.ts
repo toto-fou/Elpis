@@ -9,6 +9,7 @@ import {
   isErrno,
   reprPy,
   sansAccentsPy,
+  trimChars,
   warnThrottled,
 } from "@elpis/common";
 import { pyJoin, pyParent, pyPath, racineDepot, realpathPy } from "@elpis/config";
@@ -39,15 +40,6 @@ const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** `Path.read_text(encoding="utf-8")` : UTF-8 strict, fins de ligne ramenées à `\n`. */
 async function lireTexte(chemin: string): Promise<string> {
   return DECODEUR.decode(await readFile(chemin)).replace(/\r\n?/g, "\n");
-}
-
-/** `s.strip(jeu)` sur un jeu de caractères. */
-function stripJeu(s: string, jeu: string): string {
-  let debut = 0;
-  let fin = s.length;
-  while (debut < fin && jeu.includes(s.charAt(debut))) debut++;
-  while (fin > debut && jeu.includes(s.charAt(fin - 1))) fin--;
-  return s.slice(debut, fin);
 }
 
 /** `a or b` sur une valeur de frontmatter. */
@@ -350,5 +342,5 @@ export function slugifyName(name: string | null | undefined): string {
     .replaceAll(" ", "-")
     .replace(/[^a-z0-9_-]+/g, "")
     .replace(/-{2,}/g, "-");
-  return stripJeu(s, "-_");
+  return trimChars(s, "-_");
 }

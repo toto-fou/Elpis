@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/balises-flux.ts — découpeur en flux des balises de raisonnement (`<think>`, `<|thinking|>`) coupées entre deux morceaux SSE. */
-import { ErreurPython, veritePy, nomTypePy, lowerPy } from "@elpis/common";
+import { ErreurPython, veritePy, nomTypePy } from "@elpis/common";
 
 import type { DecoupeurPensee } from "../llm/providers/llamacpp";
 
@@ -55,7 +55,7 @@ export function sharedPrefixWithTag(tail: string, tag: string): number {
   for (let k = queue.length; k > 0; k--) {
     let egal = true;
     for (let x = 0; x < k && egal; x++)
-      egal = lowerPy(queue[queue.length - k + x] ?? "") === lowerPy(balise[x] ?? "");
+      egal = (queue[queue.length - k + x] ?? "").toLowerCase() === (balise[x] ?? "").toLowerCase();
     if (egal) return k;
   }
   return 0;

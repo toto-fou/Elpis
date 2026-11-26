@@ -153,9 +153,7 @@ export type JetonVerrou = symbol;
 const verrous = new Map<string, JetonVerrou>();
 
 function cleVerrou(kind: string, uid: number, chatId: unknown): string {
-  const sur = strPy(kind)
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/gu, "_");
+  const sur = kind.toLowerCase().replace(/[^a-z0-9_]/gu, "_");
   return `${Array.from(sur).slice(0, 16).join("") || "lock"}\x00${Math.trunc(uid)}\x00${normChatId(chatId)}`;
 }
 
@@ -206,7 +204,7 @@ export const controleRaisonnementDuProcess: PortControleRaisonnement & {
     const t = maintenant();
     for (const [k, e] of completions) if (t - e.ts > ENTRY_TTL_S) completions.delete(k);
     completions.set(chatId, {
-      completion_id: strPy(completionId),
+      completion_id: completionId,
       model: model || "",
       engine_key: engineKey || "builtin",
       ts: t,

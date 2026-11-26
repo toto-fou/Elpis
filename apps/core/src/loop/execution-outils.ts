@@ -6,13 +6,12 @@ import {
   estDict,
   estErreurAnnulation,
   jsonLoads,
-  longueurPy,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   strPy,
   utf8Remplace,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -81,7 +80,7 @@ function chargerDict(texte: string): Dict | null {
 export function callStatus(p: Dict, result: string, status: string): string {
   if (p["args_error"]) return "blocked";
   if (status !== "error") return "success";
-  if (prefixePy(result, 200).includes('"timeout"')) {
+  if (safeSlice(result, 0, 200).includes('"timeout"')) {
     const d = chargerDict(result);
     if (d !== null && d["error"] === "timeout") return "timeout";
   }
@@ -111,7 +110,7 @@ const CLES_SHELL = [
 function evenementShell(nom: string, callId: unknown, charge: Dict): Dict {
   const ev: Dict = { type: "shell_output", name: nom, call_id: callId ?? null };
   for (const k of CLES_SHELL) if (Object.hasOwn(charge, k)) ev[k] = charge[k];
-  if (typeof charge["chunk"] === "string") ev["chunk"] = prefixePy(charge["chunk"], 8192);
+  if (typeof charge["chunk"] === "string") ev["chunk"] = safeSlice(charge["chunk"], 0, 8192);
   return ev;
 }
 
@@ -150,9 +149,9 @@ async function relayerJournal(
   if (estDict(data) || Array.isArray(data)) {
     msg =
       bestEffort("[loop] tool log serialization", () =>
-        prefixePy(pyJsonDumps(data, { ensureAscii: false }), 1000),
-      ) ?? prefixePy(strPy(data), 1000);
-  } else msg = data !== null && data !== undefined ? prefixePy(strPy(data), 1000) : "";
+        safeSlice(pyJsonDumps(data, { ensureAscii: false }), 0, 1000),
+      ) ?? safeSlice(strPy(data), 0, 1000);
+  } else msg = data !== null && data !== undefined ? safeSlice(strPy(data), 0, 1000) : "";
   await emit(onEvent, {
     type: "tool_log",
     name: nom,
@@ -356,7 +355,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
               ? pyJsonDumps(fa, { ensureAscii: false })
               : "";
         o.recordMetric(o.username, o.chatId, nom, etat, duree, {
-          errorShort: etat !== "success" ? prefixePy(r, 500) : null,
+          errorShort: etat !== "success" ? safeSlice(r, 0, 500) : null,
           callId: p["call_id"],
           startedAt: debut,
           exitCode: exitCode(r),
@@ -367,8 +366,8 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
           chatId: o.chatId,
           iteration: o.iteration,
           tool: nom,
-          argsChars: longueurPy(argsTxt),
-          resultChars: longueurPy(r),
+          argsChars: argsTxt.length,
+          resultChars: r.length,
           durationMs: duree,
           status: statut,
         });

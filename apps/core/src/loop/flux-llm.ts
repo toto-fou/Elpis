@@ -11,11 +11,10 @@ import {
   longueurPy,
   prefixePy,
   pyJsonDumps,
-  rstripPy,
   strPy,
-  stripPy,
   veritePy,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -123,7 +122,7 @@ function detacher(p: Promise<unknown>): void {
 
 /** Racine du serveur à partir de l'URL de complétion (suffixes les plus longs d'abord). */
 export function endpointBase(url: string | null | undefined): string {
-  const u = rstripPy(url || "", "/");
+  const u = trimEndChars(url || "", "/");
   for (const suffixe of ["/v1/chat/completions", "/chat/completions", "/v1/completions", "/v1"])
     if (u.endsWith(suffixe)) return u.slice(0, -suffixe.length);
   return u;
@@ -341,9 +340,9 @@ async function repli500(
     r.raiseForStatus();
     const data = r.json();
     const msg = champ(premierChoix(data), "message") || {};
-    let rc = stripPy(texteReflexion(msg));
+    let rc = texteReflexion(msg).trim();
     if (rc && estDict(msg) && !veritePy(msg["reasoning_content"])) msg["reasoning_content"] = rc;
-    let ct = stripPy(strPy(champ(msg, "content") || ""));
+    let ct = strPy(champ(msg, "content") || "").trim();
     if (!rc) {
       [rc, ct] = extractThinking(ct);
       if (rc && estDict(msg)) {
@@ -676,7 +675,7 @@ export async function llamaChatWithToolsStream(
       const finalContent = contentParts.join("");
       const silentCut = !veritePy(finishReason);
       const tronque = strPy(finishReason || "") === "length" || silentCut;
-      if (toolsPayload?.length && !builtTcs.length && !stripPy(finalContent) && !tronque) {
+      if (toolsPayload?.length && !builtTcs.length && !finalContent.trim() && !tronque) {
         const connus = new Set<string>();
         for (const t of toolsPayload ?? []) {
           const fn = estDict(t) ? t["function"] || {} : {};
@@ -690,12 +689,12 @@ export async function llamaChatWithToolsStream(
           log.warn(
             `[LLM_REQ ${reqId}] ${builtTcs.length} tool-call(s) récupéré(s) depuis le reasoning (canal tool_calls natif manqué — modèle thinking)`,
           );
-        } else if (stripPy(thinkingParts.join(""))) noterObservation(currentEngine(), "outils_avales");
+        } else if (thinkingParts.join("").trim()) noterObservation(currentEngine(), "outils_avales");
       }
       log.info(
         `[LLM_REQ ${reqId}] END_TOOLS user=${strPy(userId)} n_tool_calls=${builtTcs.length} content_chars=${longueurPy(finalContent)} finish=${strPy(finishReason || "stop")}`,
       );
-      if (silentCut && !builtTcs.length && !stripPy(finalContent) && !stripPy(thinkingParts.join("")))
+      if (silentCut && !builtTcs.length && !finalContent.trim() && !thinkingParts.join("").trim())
         throw new Error("flux SSE terminé sans finish_reason (0 token)");
       if (silentCut && builtTcs.length) {
         log.warn(

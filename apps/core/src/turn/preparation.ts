@@ -9,10 +9,9 @@ import {
   HttpError,
   inPy,
   intPy,
-  prefixePy,
-  stripPy,
   strPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { ReglageRagChat, SourceCiteeRag } from "@elpis/contracts";
@@ -363,8 +362,8 @@ export async function prepareTurn(
     else if (veritePy(srv["manifest"])) uiExtIds.push("mf:" + strPy(srv["manifest"]));
   }
   let uiExcl = (Array.isArray(data["excluded_tools"]) ? (data["excluded_tools"] as unknown[]) : [])
-    .filter((t): t is string => typeof t === "string" && stripPy(t) !== "")
-    .map((t) => prefixePy(stripPy(t), 64))
+    .filter((t): t is string => typeof t === "string" && t.trim() !== "")
+    .map((t) => safeSlice(t.trim(), 0, 64))
     .slice(0, 96);
   const exclusDemandes = [...uiExcl];
   const selectedModel = typeof data["model"] === "string" ? data["model"] : null;
@@ -486,9 +485,9 @@ export async function prepareTurn(
     (memoryOn || (mcpOn && agentsOn && !activeMcpServers.length) || (mcpOn && activeMcpServers.length))
   )
     activeMcpServers = [...activeMcpServers, builtinClientCfg([]) as Dict];
-  const baseSys = stripPy(config.SYSTEM_PROMPT_DEFAULT || "");
+  const baseSys = (config.SYSTEM_PROMPT_DEFAULT || "").trim();
   const sysCompte = getOu(settings, "system_prompt", "");
-  const userSys = stripPy(typeof sysCompte === "string" ? sysCompte : strPy(sysCompte));
+  const userSys = (typeof sysCompte === "string" ? sysCompte : strPy(sysCompte)).trim();
   const customSys = baseSys && userSys ? `${baseSys}\n\n---\n\n${userSys}` : baseSys || userSys;
 
   if (!Array.isArray(brut)) throw new HttpError(400, "messages doit être une liste");
@@ -531,9 +530,9 @@ export async function prepareTurn(
     const fc = estDict(s) ? s["filter_categories"] : null;
     return fc === null || fc === undefined || inPy("skill", fc);
   });
-  let modelLabel = stripPy(target.model || selectedModel || "");
+  let modelLabel = (target.model || selectedModel || "").trim();
   if (!modelLabel && target.isDefault) {
-    const m = stripPy(config.LLAMA_MODEL || "");
+    const m = (config.LLAMA_MODEL || "").trim();
     modelLabel = m === "local-model" ? "" : m;
   }
   let msgsForLlm: Dict[] = (
@@ -630,15 +629,15 @@ export async function prepareTurn(
         });
 
   let title = "Nouveau chat";
-  const existingTitle = stripPy(veritePy((existingChat ?? {})["title"]) ? strPy(existingChat!["title"]) : "");
+  const existingTitle = (veritePy((existingChat ?? {})["title"]) ? strPy(existingChat!["title"]) : "").trim();
   let titleContent: string | null = null;
   let titleWasGenerated = false;
   if (existingTitle && existingTitle !== "Nouveau chat") title = existingTitle;
   else {
     const premiere = msgs.find((x) => x["role"] === "user");
     if (premiere) {
-      titleContent = stripPy(retirerFichiersJoints(msgText(premiere["content"])));
-      const nouveau = prefixePy(titleContent || "Nouveau chat", 28);
+      titleContent = retirerFichiersJoints(msgText(premiere["content"])).trim();
+      const nouveau = safeSlice(titleContent || "Nouveau chat", 0, 28);
       if (nouveau !== title) titleWasGenerated = true;
       title = nouveau;
     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/chat-commun.ts — ce que la boucle reprend de `_chat_classic.py` (E23) : raisonnement dans le texte, system unique, refus 4xx. */
-import { estDict, longueurPy, motifPy, stripPy, strPy } from "@elpis/common";
+import { estDict, motifPy, stripPy, strPy } from "@elpis/common";
 
 import { HTTPStatusError } from "../llm/client-http";
 import { ProviderError } from "../llm/reprises";
@@ -42,8 +42,8 @@ export function extractThinking(content: string, o: { truncated?: boolean } = {}
     const prefix = stripPy(content.slice(0, m.index));
     const suffix = stripPy(content.slice(m.index + m[0].length));
     if (o.truncated) return [suffix, prefix];
-    if (longueurPy(prefix) >= 20) {
-      if (longueurPy(prefix) <= 80 && longueurPy(suffix) >= 3 * longueurPy(prefix))
+    if (prefix.length >= 20) {
+      if (prefix.length <= 80 && suffix.length >= 3 * prefix.length)
         return ["", stripPy(prefix + "\n\n" + suffix)];
       return [suffix, prefix];
     }
@@ -72,7 +72,7 @@ export function coalesceSystemMessages<T>(messages: T[]): T[] {
   if (positions.length === 0 || (positions.length === 1 && positions[0] === 0)) return messages;
   const texte = positions
     .map((i) => enTexte((messages[i] as Record<string, unknown>)["content"]))
-    .filter((t) => t && stripPy(t))
+    .filter((t) => t && t.trim())
     .join("\n\n");
   const sortie: T[] = texte ? [{ role: "system", content: texte } as T] : [];
   for (const m of messages) if (!estSystem(m)) sortie.push(m);

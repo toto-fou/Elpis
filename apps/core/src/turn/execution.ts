@@ -14,11 +14,11 @@ import {
   floatPy,
   intPy,
   longueurPy,
-  prefixePy,
   strPy,
   veritePy,
   versFlottantPy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -256,7 +256,7 @@ export async function ctxUsageSnapshot(
     used,
     total,
     pct: Math.min(100, arrondiEntierPy((used / total) * 100)),
-    model: prefixePy(strPy(model || ""), 120),
+    model: safeSlice(model || "", 0, 120),
     ts: versFlottantPy(Date.now() / 1000),
   };
 }
@@ -369,7 +369,7 @@ export async function* runTurn(
         model: selectedModel || "",
         is_continue: plan.isContinue,
         base_count: plan.messages.length,
-        user_message: prefixePy(plan.lastUserText || "", 20000),
+        user_message: safeSlice(plan.lastUserText || "", 0, 20000),
         ...(plan.origin === "job_wake"
           ? { origin: "job_wake", ...(plan.wake ? { wake: plan.wake } : {}) }
           : {}),

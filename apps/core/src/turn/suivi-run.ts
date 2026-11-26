@@ -3,7 +3,7 @@
 import { statSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 
-import { dormirMs, estErreurAnnulation, HttpError, intPy, stripPy, veritePy } from "@elpis/common";
+import { dormirMs, estErreurAnnulation, HttpError, intPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { verrousChat } from "./etat";
@@ -49,7 +49,7 @@ export function preparerSuivi(
   from: string | null,
 ): SuiviRun {
   const cur = currentRun(uid, chatId);
-  const runId = stripPy(runIdDemande ?? "") || (cur?.["run_id"] as string | undefined);
+  const runId = (runIdDemande ?? "").trim() || (cur?.["run_id"] as string | undefined);
   if (cur === null || !runId || cur["run_id"] !== runId) throw new HttpError(404, "run_not_found");
   let fromSeq: number;
   try {

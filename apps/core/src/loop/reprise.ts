@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reprise.ts — reprises automatiques d'une génération coupée (raisonnement, rédaction) : demande en attente, restitution, décision. */
 import { config } from "@elpis/config";
-import { intPy, longueurPy, rstripPy, stripPy, veritePy } from "@elpis/common";
+import { intPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { currentTarget } from "../llm/cible";
@@ -17,7 +17,7 @@ const log = journal("boucle.reprise");
 
 /** Prose renvoyée pour une reprise token-exacte : la version affichable prolongée de la queue blanche du dernier segment. */
 export function resumePrefixJoin(clean: string, exact: string): string {
-  const queue = exact ? exact.slice(rstripPy(exact).length) : "";
+  const queue = exact ? exact.slice(exact.trimEnd().length) : "";
   return (clean || "") + queue;
 }
 
@@ -86,8 +86,8 @@ export class ResumeState {
     if (
       coupe &&
       sansAppel &&
-      !stripPy(stripToolCallMarkup(parts.join(""))) &&
-      stripPy(p.iterThinking || "") &&
+      !stripToolCallMarkup(parts.join("")).trim() &&
+      (p.iterThinking || "").trim() &&
       !ctx.cancelled()
     ) {
       const usage = (p.rawResponse["usage"] || {}) as Dict;
@@ -118,10 +118,10 @@ export class ResumeState {
     }
     if (coupe && sansAppel && !ctx.cancelled()) {
       let crRaw = p.iterClean || parts.join("");
-      const exactStrip = stripPy(p.rawContentExact || "");
-      if (p.iterClean && p.rawContentExact && exactStrip && rstripPy(p.iterClean).endsWith(exactStrip))
+      const exactStrip = (p.rawContentExact || "").trim();
+      if (p.iterClean && p.rawContentExact && exactStrip && p.iterClean.trimEnd().endsWith(exactStrip))
         crRaw = resumePrefixJoin(p.iterClean, p.rawContentExact);
-      const crText = stripPy(stripToolCallMarkup(crRaw));
+      const crText = stripToolCallMarkup(crRaw).trim();
       if (crText) {
         const usage = (p.rawResponse["usage"] || {}) as Dict;
         let natifOk = false;
@@ -146,7 +146,7 @@ export class ResumeState {
           this.contentCount += 1;
           this.pendingContent = crRaw;
           log.info(
-            `[run_chat_multi_mcp] réponse coupée par le plafond → auto-reprise de la rédaction (${pourquoi}, iter ${p.iteration}, ${longueurPy(crText)} chars déjà écrits)`,
+            `[run_chat_multi_mcp] réponse coupée par le plafond → auto-reprise de la rédaction (${pourquoi}, iter ${p.iteration}, ${crText.length} chars déjà écrits)`,
           );
           await p.live.emitRest(crText, { replaceOnDivergence: true });
           await emit(ctx.c.onEvent, {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/sortie.ts — les trois sorties d'un run : réponse finale, limite atteinte (tour de synthèse sans outils), erreur ; métriques et registre d'usage. */
 import { config } from "@elpis/config";
-import { estErreurAnnulation, intPy, longueurPy, splitPy, strPy, stripPy } from "@elpis/common";
+import { estErreurAnnulation, intPy, splitPy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { indexPrunedToolOutputs } from "../context/compresseur";
@@ -102,7 +102,7 @@ async function elagageFinDeTour(ctx: RunContext, rec: RunRecord, workingMessages
     if (fraiches.length && !ctx.c.ephemeral)
       await rec.guardCancel(
         onEvent,
-        indexPrunedToolOutputs(workingMessages, fraiches, strPy(ctx.c.username), ctx.c.chatId),
+        indexPrunedToolOutputs(workingMessages, fraiches, ctx.c.username, ctx.c.chatId),
         signal,
       );
     const toutes = [...rec.pruneKeysNew, ...fraiches];
@@ -153,7 +153,7 @@ export async function finishOk(
   const { onEvent, username, startTime, signal } = ctx.c;
   const coupe = strPy(o.finish || "") === "length";
   const streame = o.live.parts.join("");
-  const raisonnementFinal = stripPy(strPy(o.msg["reasoning_content"] || ""));
+  const raisonnementFinal = strPy(o.msg["reasoning_content"] || "").trim();
   let finalThinking: string;
   let finalClean: string;
   if (raisonnementFinal) [finalThinking, finalClean] = [raisonnementFinal, o.rawText];
@@ -182,10 +182,10 @@ export async function finishOk(
     log.warn(
       `[run_chat_multi_mcp] markup d'appel d'outil dans la réponse finale, non exécuté (iter ${o.iteration}, model=${modeleDe(ctx)}) — le modèle l'a cité ou a émis un tool call en TEXTE non capté par le canal natif. Vérifier que llama-server tourne avec --jinja + un chat template tool-aware.`,
     );
-  finalClean = sansBalisage ? stripPy(avantNettoyage) : sansBalisage;
+  finalClean = sansBalisage ? avantNettoyage.trim() : sansBalisage;
   let allThinkingText = rec.allThinking.join("\n\n");
   let truncatedInThink = false;
-  if (!stripPy(finalClean || "") && stripPy(o.iterThinking || "")) {
+  if (!(finalClean || "").trim() && (o.iterThinking || "").trim()) {
     let [, promu] = reconcileThinkingContent(o.iterThinking, finalClean, {
       hadToolCalls: false,
       finish: strPy(o.finish || ""),
@@ -198,16 +198,16 @@ export async function finishOk(
       allThinkingText = rec.allThinking.join("\n\n");
       await emit(onEvent, { type: "thinking_content", text: "" });
       log.warn(
-        `[run_chat_multi_mcp] réponse finale piégée dans le thinking — promue en réponse visible (chars=${longueurPy(finalClean)}, iter ${o.iteration}).`,
+        `[run_chat_multi_mcp] réponse finale piégée dans le thinking — promue en réponse visible (chars=${finalClean.length}, iter ${o.iteration}).`,
       );
     } else {
       truncatedInThink = true;
       log.warn(
-        `[run_chat_multi_mcp] raisonnement non promu en réponse (finish=${strPy(o.finish || "")}, ${longueurPy(o.iterThinking || "")} chars) — thinking gardé, Continuer armé (iter ${o.iteration}).`,
+        `[run_chat_multi_mcp] raisonnement non promu en réponse (finish=${strPy(o.finish || "")}, ${(o.iterThinking || "").length} chars) — thinking gardé, Continuer armé (iter ${o.iteration}).`,
       );
     }
   }
-  if (!stripPy(finalClean || "") && !truncatedInThink && stripPy(avantNettoyage || "")) {
+  if (!(finalClean || "").trim() && !truncatedInThink && (avantNettoyage || "").trim()) {
     log.warn(
       `[run_chat_multi_mcp] réponse finale réduite à du balisage d'appel d'outil non exécutable (iter ${o.iteration}) — message de repli rendu à la place du brut.`,
     );
@@ -244,7 +244,7 @@ export async function finishOk(
   metrics["submitted_input_tokens"] = rec.cumulIn;
   metrics["iterations"] = o.effectiveIter;
   metrics["finish_reason"] = o.finish;
-  metrics["truncated"] = Boolean(o.finish === "length" && (stripPy(finalClean || "") || truncatedInThink));
+  metrics["truncated"] = Boolean(o.finish === "length" && ((finalClean || "").trim() || truncatedInThink));
   metrics["truncated_in_think"] = truncatedInThink;
   metrics["think_resumes"] = resume.thinkCount;
   if (resume.contentCount) metrics["content_resumes"] = resume.contentCount;
@@ -409,12 +409,12 @@ export async function finishOnLimit(
         {}) as Dict;
       const msg = (choix["message"] || {}) as Dict;
       syntheseCoupee = Boolean(brut["partial"] || strPy(choix["finish_reason"] || "") === "length");
-      const [pensee, texte] = extractThinking(stripPy(contentText(msg["content"])));
+      const [pensee, texte] = extractThinking(contentText(msg["content"]).trim());
       if (pensee) {
         rec.allThinking.push(pensee);
         clipThinkingHistory(rec.allThinking);
       }
-      synthese = stripPy(stripToolCallMarkup(texte));
+      synthese = stripToolCallMarkup(texte).trim();
       if (synthese && onEvent) await emit(onEvent, { type: "content_token", text: synthese });
     } catch (e) {
       if (estErreurAnnulation(e) || signal?.aborted) {
@@ -430,9 +430,9 @@ export async function finishOnLimit(
   }
 
   let partiel = synthese;
-  if (!partiel) partiel = stripPy(resume.pendingContent || "") || rec.lastAssistantText();
+  if (!partiel) partiel = (resume.pendingContent || "").trim() || rec.lastAssistantText();
   if (partiel) partiel = stripToolCallMarkup(partiel);
-  const vide = (): boolean => !stripPy(partiel || "");
+  const vide = (): boolean => !(partiel || "").trim();
   if (a.cycleHardStopped && vide())
     partiel =
       "Je me suis arrêté : la même action s'est répétée plusieurs fois sans que l'écran change (boucle détectée). " +
@@ -565,7 +565,7 @@ export async function finishOnError(
     iteration: `${Math.min(o.effectiveIter + 1, budget)}/${budget}`,
     hard_iteration: `${o.hardIter + 1}/${ctx.c.hardIterCap}`,
   });
-  let partiel = stripPy((resume.pendingContent || "") + o.live.parts.join(""));
+  let partiel = ((resume.pendingContent || "") + o.live.parts.join("")).trim();
   if (!partiel) partiel = rec.lastAssistantText();
   if (partiel) partiel = stripToolCallMarkup(partiel);
   const dernier = (rec.lastRaw["usage"] || {}) as Dict;
@@ -609,7 +609,7 @@ export async function finishOnError(
     durationMs: Math.trunc((Date.now() / 1000 - startTime) * 1000),
     iterations: o.effectiveIter,
     status: "aborted",
-    errorKind: strPy(o.errKind || nomErreur(e)),
+    errorKind: o.errKind || nomErreur(e),
   });
   rec.usageNote({ effectiveIter: o.effectiveIter, model: modeleDe(ctx), recorded: true });
   return [partiel, rec.events, metrics];

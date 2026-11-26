@@ -20,13 +20,13 @@ import {
   nomTypePy,
   normpathPy,
   poserCle,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
+  safeSlice,
+  trimChars,
 } from "@elpis/common";
 import type { ConfigMcp } from "@elpis/mcp";
 import { REFUS_TACHE_SOUS_AGENT, restaurerArgsOutil, sousAgentEnDict } from "@elpis/security";
@@ -166,7 +166,7 @@ async function populateDesktopFrame(
 }
 
 function truthyArg(v: unknown): boolean {
-  if (typeof v === "string") return ["1", "true", "yes", "on"].includes(stripPy(v).toLowerCase());
+  if (typeof v === "string") return ["1", "true", "yes", "on"].includes(v.trim().toLowerCase());
   return Boolean(v);
 }
 
@@ -183,8 +183,8 @@ export function changedFilesOf(res: unknown): Dict[] {
     const p = d["path"];
     if (typeof p !== "string" || !p) return null;
     const e: Dict = {
-      path: prefixePy(p, 1024),
-      change: prefixePy(strPy(change || d["change"] || "modified"), 16),
+      path: safeSlice(p, 0, 1024),
+      change: safeSlice(strPy(change || d["change"] || "modified"), 0, 16),
       before: sha(d["old_sha256"]),
       after: sha(d["new_sha256"]),
     };
@@ -198,7 +198,7 @@ export function changedFilesOf(res: unknown): Dict[] {
         typeof d[src] === "bigint"
       )
         e[dst] = d[src];
-    if (typeof d["from"] === "string") e["from"] = prefixePy(d["from"], 1024);
+    if (typeof d["from"] === "string") e["from"] = safeSlice(d["from"], 0, 1024);
     return e;
   };
   const fc = res["files_changed"];
@@ -239,15 +239,17 @@ export function writeEventExtra(toolName: string, finalArgs: unknown, resultStr:
     let wp = finalArgs["path"] || finalArgs["filename"];
     if (!wp || typeof wp !== "string") return;
     if (tn.endsWith("git_write")) {
-      let repo = stripPy(strPy(finalArgs["repo"] || "")).replaceAll("\\", "/");
+      let repo = strPy(finalArgs["repo"] || "")
+        .trim()
+        .replaceAll("\\", "/");
       for (const pref of ["/work/", "work/"])
         if (repo.startsWith(pref)) {
           repo = repo.slice(pref.length);
           break;
         }
       if (repo === "/work" || repo === "work") repo = "";
-      const rel = stripPy(wp).replaceAll("\\", "/").replace(/^\/+/u, "");
-      const base = stripPy(repo, "/");
+      const rel = wp.trim().replaceAll("\\", "/").replace(/^\/+/u, "");
+      const base = trimChars(repo, "/");
       const joint = base ? normpathPy(`${base}/${rel}`) : normpathPy(rel);
       if (joint === "." || joint === "" || joint.startsWith("..")) return;
       wp = joint;
@@ -292,7 +294,7 @@ export function recordToolCallMetricSafe(
   bestEffortDetached("[loop] tool call metrics", () =>
     f({
       username,
-      run_id: executionEnCours()?.id ?? strPy(chatId || "chat"),
+      run_id: executionEnCours()?.id ?? (chatId || "chat"),
       tool_name: toolName,
       status,
       duration_ms: Math.trunc(durationMs),
@@ -568,7 +570,7 @@ async function prefetchDesktopFrame(
   resultStr: unknown,
 ): Promise<void> {
   const port = portVisionBureau();
-  if (port === null || !userId || !strPy(toolName || "").startsWith("desktop_")) return;
+  if (port === null || !userId || !(toolName || "").startsWith("desktop_")) return;
   const tok = bestEffort(
     "[loop] desktop frame token",
     () => port.extractDesktopFrame(toolName, null, resultStr)?.["token"],
@@ -788,7 +790,7 @@ export async function openNativeRound(
   if (avant) await o.live.emitRest(avant, { replaceOnDivergence: false });
   const round: Dict = { role: "assistant", content: o.iterClean || null, tool_calls: o.toolCalls };
   if (o.msg["_anthropic_thinking"]) round["_anthropic_thinking"] = o.msg["_anthropic_thinking"];
-  const pensee = stripPy(stripToolCallMarkup(o.iterThinking || ""));
+  const pensee = stripToolCallMarkup(o.iterThinking || "").trim();
   const rendue =
     pensee !== "" &&
     (ctx.c.reflexionRendue ?? reflexionDuTourRendue(currentEngine().profil, ctx.c.samplingOverride));
@@ -901,7 +903,7 @@ const UNKNOWN_TOOL_ATTEMPT_MAX = 500;
 function nudgeOutilInconnu(noms: readonly string[], tentative: string): string {
   return (
     `[SYSTEM] Your last message only tried to call ${noms.map((n) => `\`${n}\``).join(", ")}, which is not an ` +
-    `available tool — nothing was executed. Your message was:\n${prefixePy(tentative, UNKNOWN_TOOL_ATTEMPT_MAX)}\n` +
+    `available tool — nothing was executed. Your message was:\n${safeSlice(tentative, 0, UNKNOWN_TOOL_ATTEMPT_MAX)}\n` +
     "Call one of the tools you were given, or give your final answer as plain text."
   );
 }
@@ -946,7 +948,7 @@ export async function relaunchUnparsedCall(
       `[run_chat_multi_mcp] appel vers un outil inconnu (iter ${o.iteration}) — cap de relances atteint (${MALFORMED_RETRY_MAX}), réponse finale`,
     );
   }
-  if (!reply.calls && !stripPy(reply.rawText || "") && TOOL_MARKUP_TRACE_RE.test(o.iterThinking || "")) {
+  if (!reply.calls && !(reply.rawText || "").trim() && TOOL_MARKUP_TRACE_RE.test(o.iterThinking || "")) {
     if (essais < MALFORMED_RETRY_MAX) {
       essais += 1;
       log.warn(
@@ -1047,7 +1049,7 @@ export function jalonDansDernierResultat(messages: Dict[], ligne: string): boole
     if (m["role"] !== "tool") continue;
     const contenu = m["content"];
     if (typeof contenu !== "string") return false;
-    messages[i] = { ...m, content: stripPy(contenu) ? `${contenu}\n\n${ligne}` : ligne };
+    messages[i] = { ...m, content: contenu.trim() ? `${contenu}\n\n${ligne}` : ligne };
     return true;
   }
   return false;
@@ -1148,10 +1150,10 @@ export async function runToolBatch(
       type: "tool_result",
       name: toolName,
       call_id: callId,
-      result: prefixePy(resultat, 2000),
+      result: safeSlice(resultat, 0, 2000),
       duration_ms: p["duration_ms"] ?? null,
     };
-    const dk = desktopEventExtra(toolName, resultat, strPy(ctx.c.chatKeySuffix).startsWith("studio_"));
+    const dk = desktopEventExtra(toolName, resultat, ctx.c.chatKeySuffix.startsWith("studio_"));
     if (dk) evt["desktop"] = dk;
     Object.assign(evt, writeEventExtra(toolName, finalArgs, resultat));
     const fichiers = evt["files"];

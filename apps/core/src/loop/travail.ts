@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/travail.ts — messages de travail d'un run en forme canonique (ce que le moteur a vu, tête brute, paires appel/résultat complètes) : reprise d'un sous-agent. */
 import { config } from "@elpis/config";
-import { estDict, strPy, stripPy } from "@elpis/common";
+import { estDict, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -64,7 +64,7 @@ function appelsRepondus(messages: readonly Dict[]): Dict[] {
     for (const c of vivants) gardes.add(strPy(c["id"]));
     if (vivants.length === appels.length) sortie.push(m);
     else if (vivants.length) sortie.push({ ...m, tool_calls: vivants });
-    else if (stripPy(contentText(m["content"]))) {
+    else if (contentText(m["content"]).trim()) {
       const reste: Dict = { ...m };
       delete reste["tool_calls"];
       sortie.push(reste);

@@ -6,6 +6,7 @@ import { bestEffort, dormirMs } from "@elpis/common";
 
 import type { Priorite, Slot } from "../llm/scheduler";
 import { ErreurPortAbsent } from "../llm/ports";
+import { LLMFailure } from "../llm/reprises";
 
 /** `shared_infra.observability.usage_ctx` : compte de l'appelant courant (`current_usage_ctx().user_id`), `null` s'il est inconnu. */
 export interface PortContexteUsage {
@@ -289,7 +290,22 @@ export function installerCompteSuspendu(f: ((uid: number) => Promise<boolean>) |
   compteSuspenduPort = f;
 }
 
-/** Vrai si le compte est suspendu ; faux sans port ni compte ; vrai (fail closed) avec erreur journalisée si la lecture échoue. */
+/** L'état du compte est illisible : le tour s'arrête sur une erreur générique (fail closed), jamais sur un Stop silencieux. */
+export class EtatCompteIllisible extends LLMFailure {
+  override name = "EtatCompteIllisible";
+
+  constructor(cause: unknown) {
+    super(cause);
+    Object.assign(this, {
+      message:
+        "Impossible de vérifier l'état de votre compte. Réessayez ; si le problème persiste, demandez à votre administrateur.",
+      kind: "account_state",
+      detail: "Le détail figure dans le journal du serveur.",
+    });
+  }
+}
+
+/** Vrai si le compte est suspendu ; faux sans port ni compte ; lève `EtatCompteIllisible` (erreur journalisée) si la lecture échoue. */
 export async function compteSuspenduLu(
   userId: number | null | undefined,
   avertir: (message: string) => void,
@@ -298,9 +314,10 @@ export async function compteSuspenduLu(
   try {
     return await compteSuspenduPort(userId);
   } catch (e) {
+    const code = e instanceof Error && "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
     avertir(
-      `[run_chat_multi_mcp] état du compte illisible (user=${userId}, ${e instanceof Error ? e.name : "non-error"}) : compte traité comme suspendu`,
+      `[run_chat_multi_mcp] état du compte illisible (user=${userId}, ${e instanceof Error ? e.name : "non-error"}${code}) : tour refusé`,
     );
-    return true;
+    throw new EtatCompteIllisible(e);
   }
 }

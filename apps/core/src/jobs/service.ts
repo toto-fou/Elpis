@@ -586,15 +586,34 @@ export class ServiceJobs {
     });
   }
 
+  /** Rendu d'une prise ; un rendu en échec libère les événements (le modèle ne les a pas vus) puis relève l'erreur. */
+  private rendreOuLiberer(uid: number, chatId: string, evts: readonly EvenementEnAttente[]): string {
+    try {
+      return this.rendre(evts, null);
+    } catch (e) {
+      const ids = evts.map((x) => x.id);
+      const k = cle(uid, chatId);
+      this.fond(
+        liberer(this.base, ids).then((n) => {
+          if (n === 0) return;
+          this.marques.add(k);
+          this.vus.set(k, Math.max(this.vus.get(k) ?? 0, ...ids));
+        }),
+      );
+      throw e;
+    }
+  }
+
   /** Prise pour le prochain résultat d'outil du tour de premier niveau en cours (JB-07) ; ses jobs republiés (`chat_job`) sans événement en attente : l'interface n'attend plus leur réveil. */
   async prendrePourResultat(uid: number, chatId: string): Promise<string | null> {
     const runId = String(instantaneTour(uid, chatId)?.["run_id"] ?? "");
     if (!runId || !this.marques.delete(cle(uid, chatId))) return null;
     const evts = await prendre(this.base, uid, chatId, marque("tool", runId), this.maintenant());
     if (!evts.length) return null;
+    const texte = this.rendreOuLiberer(uid, chatId, evts);
     this.noter(runId, "tool", evts);
     for (const id of new Set(evts.map((e) => e.jobId))) this.fond(this.publierJob({ userId: uid, id }));
-    return this.rendre(evts, null);
+    return texte;
   }
 
   /** Prise pour le message que l'utilisateur envoie (JB-08), suffixe `llm_user_suffix`. */
@@ -602,8 +621,9 @@ export class ServiceJobs {
     if (!this.marques.delete(cle(uid, chatId))) return null;
     const evts = await prendre(this.base, uid, chatId, marque("msg", runId), this.maintenant());
     if (!evts.length) return null;
+    const texte = this.rendreOuLiberer(uid, chatId, evts);
     this.noter(runId, "msg", evts);
-    return this.rendre(evts, null);
+    return texte;
   }
 
   /** Fin d'un run : ses livraisons enregistrées sont confirmées, les autres redeviennent non livrées (ni perte ni doublon). */

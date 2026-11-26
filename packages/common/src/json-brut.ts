@@ -5,6 +5,9 @@ import { FlottantPy } from "./json";
 import { ErreurPython } from "./python";
 
 /** `json.JSONDecodeError` : seul échec de lecture que les stratégies rattrapent (un entier de plus de 4 300 chiffres lève `ValueError`). */
+/** Nesting depth beyond which this recursive decoder refuses a document (Python's recursion limit; deeper would overflow the native stack). */
+const PROFONDEUR_JSON_MAX = 990;
+
 export class JSONDecodeError extends Error {
   constructor(message: string) {
     super(message);
@@ -30,6 +33,7 @@ const ECHAPPEMENTS: Readonly<Record<string, string>> = {
 /** `JSONDecoder.raw_decode(texte, idx)` : une valeur JSON qui commence exactement à `debut` (indices en unités UTF-16). */
 export function rawDecodePy(t: string, debut: number): [unknown, number] {
   let i = debut;
+  let profondeur = 0;
   const echec = (message: string): never => {
     throw new JSONDecodeError(message);
   };
@@ -70,10 +74,13 @@ export function rawDecodePy(t: string, debut: number): [unknown, number] {
     if (c === "{" || c === "[") {
       const objet = c === "{";
       const v: unknown[] | Record<string, unknown> = objet ? {} : [];
+      if (++profondeur > PROFONDEUR_JSON_MAX)
+        echec("maximum recursion depth exceeded while decoding a JSON document");
       i++;
       blancs();
       if (t[i] === (objet ? "}" : "]")) {
         i++;
+        profondeur--;
         return v;
       }
       for (;;) {
@@ -96,6 +103,7 @@ export function rawDecodePy(t: string, debut: number): [unknown, number] {
         }
         if (t[i] === (objet ? "}" : "]")) {
           i++;
+          profondeur--;
           return v;
         }
         echec("Expecting ',' delimiter");

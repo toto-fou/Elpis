@@ -5,6 +5,7 @@ import "../moteur-environnement";
 import { brancherJournal, JSONDecodeError } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { looksLikePureToolCallText } from "../../src/loop/analyse-appels";
 import { sansAlerteDisque } from "../../src/loop/dispatch-outils";
 import { isJsonReadError } from "../../src/loop/json-errors";
 import { uidPourNom, viderCacheUids } from "../../src/loop/journal-llm";
@@ -75,5 +76,16 @@ describe("expected non-JSON text", () => {
       'plain text with "disk_warning" inside',
     );
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("an integer over 4300 digits in a tool result is not a failure of the loop", () => {
+    const brut = `{"disk_warning":1,"x":${"9".repeat(5000)}}`;
+    expect(sansAlerteDisque(brut)).toBe(brut);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("a very deeply nested final text is not a pure tool call and raises nothing", () => {
+    expect(looksLikePureToolCallText("[".repeat(10_000))).toBe(false);
+    expect(looksLikePureToolCallText("[".repeat(10_000) + "]".repeat(10_000))).toBe(false);
   });
 });

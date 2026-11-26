@@ -273,7 +273,7 @@ export async function generateChatTitle(
     let t = stripPy(lignes[0]!);
     t = stripPy(nettoyerBords(nettoyerBords(t, "\"'`«»", true), ".…:;,", false));
     if (!t || longueurPy(t) < 3 || t.includes("<think") || longueurPy(t) > 80) {
-      log.info(`[chat_title] sortie inutilisable (${prefixePy(r[1] || "", 60)}) — fallback tronqué`);
+      log.info("[chat_title] sortie inutilisable — fallback tronqué");
       return null;
     }
     log.info(`[chat_title] titre généré en ${Math.trunc(performance.now() - t0)} ms`);

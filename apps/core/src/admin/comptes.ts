@@ -11,7 +11,6 @@ import {
   iterExige,
   poserCle,
   strPy,
-  stripPy,
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -63,7 +62,7 @@ export async function definirAccesBureau(username: string, noms: ReadonlySet<str
       const actuels = new Set(
         iterExige(veritePy(autorises) ? autorises : [])
           .map((u) => strPy(u))
-          .filter((u) => stripPy(u)),
+          .filter((u) => u.trim()),
       );
       const nom = getPy(t, "name", null);
       const voulus = new Set(actuels);

@@ -22,7 +22,6 @@ import {
   getPy,
   HttpError,
   intPy,
-  longueurPy,
   poserCle,
   pyJsonDumps,
   pyJsonLoads,
@@ -210,7 +209,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
           const uid = await compteConnecte(req);
           const cfg = getPy(corpsJsonValeurs(req), "config");
           if (!estDict(cfg)) throw new HttpError(400, "config must be an object");
-          if (longueurPy(pyJsonDumps(cfg, { ensureAscii: false })) > TAILLE_MAX_CONFIG)
+          if (pyJsonDumps(cfg, { ensureAscii: false }).length > TAILLE_MAX_CONFIG)
             throw new HttpError(413, "config too large");
           const chemin = cheminConfigCompte(dep.racine, uid);
           ecrireJsonAtomique(chemin, sectionsCompte(cfg));

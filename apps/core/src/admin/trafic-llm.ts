@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/trafic-llm.ts — lecture et purge des échanges capturés dans `llm_calls` pour la console « Trafic LLM » (shared_infra/llm/debug.py). */
-import {
-  ErreurJsonPy,
-  ErreurLecturePy,
-  FlottantPy,
-  intPy,
-  maxPy,
-  minPy,
-  pyJsonLoads,
-  veritePy,
-} from "@elpis/common";
+import { ErreurJsonPy, ErreurLecturePy, FlottantPy, intPy, pyJsonLoads, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 
@@ -52,7 +43,7 @@ export async function listLlmCalls(base: Executeur, f: FiltresTrafic): Promise<D
     params.push(f.chat_id);
   }
   const clause = where.length > 0 ? ` WHERE ${where.join(" AND ")}` : "";
-  const limite = maxPy(1, minPy(intPy(veritePy(f.limit) ? f.limit : 100), 1000));
+  const limite = Math.max(1, Math.min(intPy(veritePy(f.limit) ? f.limit : 100), 1000));
   const lignes = await base.all(
     `SELECT ${COLONNES_RESUME} FROM llm_calls${clause} ORDER BY id DESC LIMIT ?`,
     [...params, limite],

@@ -14,7 +14,6 @@ import {
   getPy,
   HttpError,
   lireTextePy,
-  lowerPy,
   maxPy,
   messageErreurOs,
   minPy,
@@ -24,11 +23,10 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
-  rstripPy,
-  stripPy,
   veritePy,
   versFlottantPy,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -100,7 +98,7 @@ function borneEntier(v: unknown, bas: number, haut: number, defaut: number): num
     throw e;
   }
   if (typeof n === "bigint") return n > BigInt(haut) ? haut : n < BigInt(bas) ? bas : Number(n);
-  return maxPy(bas, minPy(haut, n));
+  return Math.max(bas, Math.min(haut, n));
 }
 
 /** `_bounded_float` : `max(lo, min(hi, float(val)))` (NaN donne `hi`, comme `min` de Python). */
@@ -117,7 +115,7 @@ function borneFlottant(v: unknown, bas: number, haut: number, defaut: number): n
 
 /** `(body.get(cle) or "").strip()`. */
 function texteNettoye(corps: unknown, cle: string): string {
-  return stripPy(exigerTexte(ouPy(getPy(corps, cle, null), "")));
+  return exigerTexte(ouPy(getPy(corps, cle, null), "")).trim();
 }
 
 function champsCompression(c: typeof config = config): Dict {
@@ -195,9 +193,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     c.COMPRESSION_EXTERNAL_MODEL = texteNettoye(corps, "external_model");
     let url = texteNettoye(corps, "endpoint_url");
     if (url) {
-      const bas = lowerPy(url);
+      const bas = url.toLowerCase();
       if (!bas.includes("/v1/chat/completions") && !bas.includes("/chat/completions"))
-        url = `${rstripPy(url, "/")}/v1/chat/completions`;
+        url = `${trimEndChars(url, "/")}/v1/chat/completions`;
     }
     c.COMPRESSION_ENDPOINT_URL = url;
     c.COMPRESSION_ENDPOINT_MODEL = texteNettoye(corps, "endpoint_model");
@@ -208,7 +206,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       c.COMPRESSION_ENDPOINT_TIMEOUT_SEC,
     );
     c.COMPRESSION_MAX_PER_CHAT = borneEntier(getPy(corps, "max_per_chat"), 0, 10, c.COMPRESSION_MAX_PER_CHAT);
-    c.COMPACTION_BUFFER_TOKENS = maxPy(
+    c.COMPACTION_BUFFER_TOKENS = Math.max(
       0,
       borneEntier(getPy(corps, "buffer_tokens"), 0, 1_000_000, c.COMPACTION_BUFFER_TOKENS),
     );
@@ -220,11 +218,11 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     );
     if (Object.hasOwn(corps as Dict, "threshold_pct")) {
       const v = borneEntier(getPy(corps, "threshold_pct"), 0, 100, c.COMPACTION_THRESHOLD_PCT);
-      c.COMPACTION_THRESHOLD_PCT = v <= 0 ? 0 : maxPy(30, v);
+      c.COMPACTION_THRESHOLD_PCT = v <= 0 ? 0 : Math.max(30, v);
     }
     if (Object.hasOwn(corps as Dict, "threshold_tokens")) {
       const v = borneEntier(getPy(corps, "threshold_tokens"), 0, 4_000_000, c.COMPACTION_THRESHOLD_TOKENS);
-      c.COMPACTION_THRESHOLD_TOKENS = v <= 0 ? 0 : maxPy(2_048, v);
+      c.COMPACTION_THRESHOLD_TOKENS = v <= 0 ? 0 : Math.max(2_048, v);
     }
     await bestEffort("[admin] LLM client close", fermerClient);
     try {

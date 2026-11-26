@@ -16,11 +16,10 @@ import {
   lire,
   ouPy,
   poserCle,
-  prefixePy,
-  stripPy,
   strPy,
   texteNet,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -77,7 +76,7 @@ function sectionExecuteurs(): unknown {
 /** Montages d'`extra_run_args` vérifiés sur le disque avant l'écriture (400 sinon) ; le reste du filtre est celui de `configAssainie`. */
 async function exigerMontages(bruts: unknown): Promise<void> {
   if (!Array.isArray(bruts)) return;
-  const v = await verifierMontages(argsRunPermis(bruts.map((x) => stripPy(strPy(x))).filter(Boolean)).gardes);
+  const v = await verifierMontages(argsRunPermis(bruts.map((x) => strPy(x).trim()).filter(Boolean)).gardes);
   if (v.refus.length > 0) throw new HttpError(400, `extra_run_args : montage refusé : ${v.refus.join(", ")}`);
 }
 
@@ -160,7 +159,7 @@ async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promi
   const comptes = comptesDesProfils(
     lignes.map((l) => ({
       id: intPy(l.id),
-      username: strPy(l.username),
+      username: l.username,
       reglages: reglagesDepuis(l.settings_json),
     })),
     cfg.network_profiles,
@@ -229,7 +228,7 @@ async function hotes(dep: DependancesAdminExecuteurs, rep: FastifyReply): Promis
 
 /** `str((body or {}).get("host_id") or "").strip()` puis `_check_host` : 404 pour un hôte non déclaré. */
 function hoteDemande(req: FastifyRequest): string {
-  const hostId = stripPy(strPy(ouPy(getPy(ouPy(corpsJsonValeurs(req), {}), "host_id"), "")));
+  const hostId = strPy(ouPy(getPy(ouPy(corpsJsonValeurs(req), {}), "host_id"), "")).trim();
   if (!hotesDeclares().hotes.has(hostId)) throw new HttpError(404, `hôte inconnu : ${hostId}`);
   return hostId;
 }
@@ -250,7 +249,7 @@ async function migrer(dep: DependancesAdminExecuteurs, req: FastifyRequest): Pro
     res = await migrateUser(uid, hostId, dep.synchroniserMiroir ?? syncUserMirror);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    dep.journal.warn(`[toolhosts] migration de ${uid} vers ${hostId} : ${prefixePy(message, 300)}`);
+    dep.journal.warn(`[toolhosts] migration de ${uid} vers ${hostId} : ${safeSlice(message, 0, 300)}`);
     throw new HttpError(502, `migration impossible : ${message}`);
   }
   auditer(req, "admin.toolhosts.migrate", {

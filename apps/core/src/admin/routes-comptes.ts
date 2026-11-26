@@ -41,7 +41,6 @@ import {
   iterExige,
   nomTypePy,
   reprPy,
-  stripPy,
   texteNet,
   texteOu,
   veritePy,
@@ -236,8 +235,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
 
   async function creerCompte(req: FastifyRequest): Promise<Dict> {
     const data = corpsJsonValeurs(req);
-    const username = stripPy(exigerTexte(getPy(data, "username", "")));
-    const password = stripPy(exigerTexte(getPy(data, "password", "")));
+    const username = exigerTexte(getPy(data, "username", "")).trim();
+    const password = exigerTexte(getPy(data, "password", "")).trim();
     const niveau = niveauDuRole(getPy(data, "role", "user"));
     if (!username || !password) throw new HttpError(400, "Données invalides");
     if (await getUser(base, username)) throw new HttpError(400, "L'utilisateur existe déjà");
@@ -557,7 +556,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   /** `(data.get(cle) or "").strip()`. */
   function texteRecu(data: unknown, cle: string): string {
     const v = getPy(data, cle);
-    return stripPy(exigerTexte(veritePy(v) ? v : ""));
+    return exigerTexte(veritePy(v) ? v : "").trim();
   }
 
   async function creerGroupe(req: FastifyRequest): Promise<Dict> {

@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-vue.ts — console : vue d'ensemble, réglages en attente de redémarrage, journaux récents et terminaux (admin/overview.py, logs.py, system.py). */
 import { ligneUtilisateur } from "@elpis/auth";
-import {
-  bestEffort,
-  floatPy,
-  HttpError,
-  intPy,
-  maxPy,
-  minPy,
-  stripPy,
-  versFlottantPy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, floatPy, HttpError, intPy, versFlottantPy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -58,7 +48,7 @@ function liste(requete: FastifyRequest, nom: string): string[] | null {
   if (!v) return null;
   return v
     .split(",")
-    .map((x) => stripPy(x))
+    .map((x) => x.trim())
     .filter((x) => x);
 }
 
@@ -117,7 +107,7 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
   async function journauxRecents(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
     let limite: number;
     try {
-      limite = maxPy(1, minPy(intPy(parametreRequete(req, "limit") ?? "500"), 5000));
+      limite = Math.max(1, Math.min(intPy(parametreRequete(req, "limit") ?? "500"), 5000));
     } catch {
       limite = 500;
     }

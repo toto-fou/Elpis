@@ -7,7 +7,6 @@ import {
   FlottantPy,
   getPy,
   isErrno,
-  lowerPy,
   nomTypePy,
   pyJsonLoads,
   warnThrottled,
@@ -60,9 +59,9 @@ function avant(rec: unknown, depuis: number): boolean {
 
 /** `read_recent_events` : journal courant puis `.1`, du plus récent au plus ancien, rendu dans l'ordre chronologique. */
 export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): Promise<unknown[]> {
-  const services = f.services?.length ? new Set(f.services.map((s) => lowerPy(s))) : null;
+  const services = f.services?.length ? new Set(f.services.map((s) => s.toLowerCase())) : null;
   const niveaux = f.levels?.length ? new Set(f.levels.map((l) => l.toUpperCase())) : null;
-  const categories = f.categories?.length ? new Set(f.categories.map((c) => lowerPy(c))) : null;
+  const categories = f.categories?.length ? new Set(f.categories.map((c) => c.toLowerCase())) : null;
   const out: unknown[] = [];
   for (const fichier of [chemin, `${chemin}.1`]) {
     let octets: Buffer;
@@ -80,9 +79,9 @@ export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): 
       } catch {
         continue;
       }
-      if (services && !services.has(lowerPy(champ(rec, "service")))) continue;
+      if (services && !services.has(champ(rec, "service").toLowerCase())) continue;
       if (niveaux && !niveaux.has(champ(rec, "level").toUpperCase())) continue;
-      if (categories && !categories.has(lowerPy(champ(rec, "category")))) continue;
+      if (categories && !categories.has(champ(rec, "category").toLowerCase())) continue;
       if (f.sinceTs !== null && avant(rec, f.sinceTs)) continue;
       out.push(rec);
       if (out.length >= f.limit) break;

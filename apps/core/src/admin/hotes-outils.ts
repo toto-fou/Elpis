@@ -11,14 +11,14 @@ import {
   intPy,
   lire,
   ouPy,
-  prefixePy,
   pyJsonLoads,
-  rstripPy,
   strPy,
   texteJsonPy,
   texteOu,
   veritePy,
   warnThrottled,
+  safeSlice,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
@@ -41,7 +41,7 @@ export function hotesDeclares(): HotesDeclares {
 
 /** `_probe` : `GET <url>/health` (2,5 s) ; `has_token` seulement, jamais le jeton ; une panne donne `reachable: false` et son message. */
 export async function sonderHote(id: string, spec: Dict): Promise<Dict> {
-  const url = rstripPy(texteOu(lire(spec, "url"), ""), "/");
+  const url = trimEndChars(texteOu(lire(spec, "url"), ""), "/");
   const out: Dict = {
     id,
     url,
@@ -63,7 +63,7 @@ export async function sonderHote(id: string, spec: Dict): Promise<Dict> {
     }
   } catch (e) {
     out["reachable"] = false;
-    out["error"] = prefixePy(e instanceof Error ? e.message : String(e), 160);
+    out["error"] = safeSlice(e instanceof Error ? e.message : String(e), 0, 160);
   } finally {
     await client.aclose();
   }

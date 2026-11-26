@@ -15,9 +15,7 @@ import {
   getPy,
   HttpError,
   JSONDecodeError,
-  lowerPy,
   poserCle,
-  stripPy,
   texteOu,
   veritePy,
   versFlottantPy,
@@ -66,7 +64,7 @@ const REFUS_LOCAL =
   "Passer en écoute locale depuis le réseau vous couperait l'accès : faites-le depuis le serveur (http://127.0.0.1:8002/admin) ou ./elpis configure --listen local.";
 /** `ELPIS_COMPTES` posé par les unités systemd (comptes séparés, compte unique choisi ou de repli), `null` hors unités ou inconnu. */
 function modeComptes(): string | null {
-  const mode = stripPy(process.env["ELPIS_COMPTES"] ?? "");
+  const mode = (process.env["ELPIS_COMPTES"] ?? "").trim();
   return (MODES_COMPTES_SERVICES as readonly string[]).includes(mode) ? mode : null;
 }
 
@@ -203,8 +201,8 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
     const ports = portsHttps(cfg);
     const actif = httpsActif(cfg);
     const proto = req.headers["x-forwarded-proto"];
-    let schema = lowerPy(stripPy(((Array.isArray(proto) ? proto[0] : proto) ?? "").split(",")[0] ?? ""));
-    if (schema !== "http" && schema !== "https") schema = lowerPy(req.protocol || "http");
+    let schema = (((Array.isArray(proto) ? proto[0] : proto) ?? "").split(",")[0] ?? "").trim().toLowerCase();
+    if (schema !== "http" && schema !== "https") schema = (req.protocol || "http").toLowerCase();
     return {
       enabled: actif,
       ports,
@@ -255,7 +253,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       delete https["rag_port"];
       const sess = sectionDict(sec, "session");
       poserCle(sess, "https_only", actif);
-      if (!actif && lowerPy(texteOu(getPy(sess, "same_site", null), "")) === "none")
+      if (!actif && texteOu(getPy(sess, "same_site", null), "").toLowerCase() === "none")
         poserCle(sess, "same_site", "lax");
       writeConfigJson(cfg);
       return hoteDEcoute(cfg);
@@ -274,7 +272,9 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
   async function changerEcoute(req: FastifyRequest): Promise<Dict> {
     const operateur = utilisateur(req);
     const corps = corpsOuVide(req);
-    const ecoute = lowerPy(stripPy(texteOu(getPy(veritePy(corps) ? corps : {}, "listen", null), "")));
+    const ecoute = texteOu(getPy(veritePy(corps) ? corps : {}, "listen", null), "")
+      .trim()
+      .toLowerCase();
     if (ecoute !== "local" && ecoute !== "lan") throw new HttpError(400, "listen : « local » ou « lan »");
     let avant = "";
     const hote = await sousVerrouConfigJson(() => {

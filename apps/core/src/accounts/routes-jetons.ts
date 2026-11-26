@@ -7,10 +7,10 @@ import {
   estErreurValeur,
   FlottantPy,
   HttpError,
-  rstripPy,
   strPy,
   veritePy,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { serviceUpstream } from "@elpis/mcp";
@@ -55,7 +55,7 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
   if (deja && deja[0] > performance.now() / 1000) return deja[1];
   const [base, jeton] = serviceUpstream();
   if (!base || !jeton) throw new HttpError(503, "Service d'outils partagé non configuré.");
-  const transport = new StreamableHTTPClientTransport(new URL(`${rstripPy(base, "/")}/${family}`), {
+  const transport = new StreamableHTTPClientTransport(new URL(`${trimEndChars(base, "/")}/${family}`), {
     requestInit: { headers: { Authorization: `Bearer ${jeton}` } },
   });
   const client = new Client({ name: "elpis-tokens-schema", version: "1.0.0" });

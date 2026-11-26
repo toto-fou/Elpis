@@ -12,11 +12,9 @@ import {
   getPy,
   hostname,
   intPy,
-  maxPy,
   nomTypePy,
   ouPy,
   port,
-  stripPy,
   strPy,
   urlsplit,
   veritePy,
@@ -279,7 +277,7 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
     },
     async vision() {
       reloadDesktopConfigFromDisk(false);
-      const url = stripPy(config.VISION_ENDPOINT_URL || "");
+      const url = (config.VISION_ENDPOINT_URL || "").trim();
       if (!url) return svc("vision", "Vision", "", "off", "Non configurée", "vision");
       const ok = await portJoignable(url);
       return svc(
@@ -310,7 +308,7 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
     async images() {
       const cfg = getImageConfig();
       if (!imageReady(cfg)) return svc("images", "Images", "", "off", "", "images");
-      const url = strPy(cfg.url);
+      const url = cfg.url;
       const ok = await portJoignable(url);
       return svc(
         "images",
@@ -462,7 +460,7 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
       const echec = getPy(dernier, "ok", null) === false;
       const erreur = getPy(dernier, "error", null);
       return {
-        at: veritePy(maxPy(local, okA)) ? versFlottantPy(maxPy(local, okA)) : null,
+        at: veritePy(Math.max(local, okA)) ? versFlottantPy(Math.max(local, okA)) : null,
         remote_enabled: veritePy(distante["enabled"]),
         remote_failed: echec,
         remote_error: echec ? prefixe(veritePy(erreur) ? erreur : "", 120) : "",
@@ -489,7 +487,7 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
         dep.journal.info(`[overview] table users illisible : ${e instanceof Error ? e.message : String(e)}`);
       }
       const infos = getPy(vue, "app_info", null);
-      const nom = stripPy(strPy(ouPy(getPy(veritePy(infos) ? infos : {}, "name", null), "")));
+      const nom = strPy(ouPy(getPy(veritePy(infos) ? infos : {}, "name", null), "")).trim();
       return {
         https: httpsEnabled(),
         policy_empty: vide,

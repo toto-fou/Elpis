@@ -39,7 +39,6 @@ import {
   HttpError,
   intPy,
   isErrno,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
@@ -161,7 +160,7 @@ async function secretAmorcage(fichier: string, journal: Journal): Promise<string
     if (isErrno(e, "ENOENT")) return null;
     throw e;
   });
-  if (lu !== null) return stripPy(lu);
+  if (lu !== null) return lu.trim();
   const jeton = tokenUrlsafe(18);
   try {
     await mkdir(dirname(fichier), { recursive: true });
@@ -170,7 +169,7 @@ async function secretAmorcage(fichier: string, journal: Journal): Promise<string
       `[bootstrap] Instance sans compte : premier login « admin » avec le mot de passe initial de ${fichier} (ou n'importe quel mot de passe depuis la machine elle-même).`,
     );
   } catch (e) {
-    if ((e as { code?: unknown }).code === "EEXIST") return stripPy(await readFile(fichier, "utf8"));
+    if ((e as { code?: unknown }).code === "EEXIST") return (await readFile(fichier, "utf8")).trim();
     warnThrottled("[bootstrap] initial password file not written, refusing", e);
     return "";
   }
@@ -358,7 +357,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           const data = corpsJson(req);
           if (data === null || typeof data !== "object" || Array.isArray(data))
             throw new HttpError(400, "Corps JSON invalide : objet attendu");
-          const username = stripPy(textePy(getPy(data, "username", null)));
+          const username = textePy(getPy(data, "username", null)).trim();
           const brut = getPy(data, "password", null);
           const motDePasse: unknown = veritePy(brut) ? brut : "";
           if (!username || !veritePy(motDePasse)) throw new HttpError(400, "username/password required");

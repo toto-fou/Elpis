@@ -52,7 +52,12 @@ export async function* lireNdjson(
       if (r.ok) yield r.valeur;
     }
   } finally {
-    if (!fini) lecteur.cancel().catch((e: unknown) => journal.debug("[flux] reader cancel failed", e));
+    if (!fini)
+      lecteur.cancel().catch((e: unknown) => {
+        // Cancelling an aborted read rejects with AbortError: that is the stop itself, not a failure.
+        if (!(typeof e === "object" && e !== null && "name" in e && e.name === "AbortError"))
+          journal.debug("[flux] reader cancel failed", e);
+      });
     lecteur.releaseLock();
   }
 }

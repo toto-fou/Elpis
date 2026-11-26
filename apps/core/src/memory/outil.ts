@@ -19,6 +19,10 @@ import {
   stripPy,
   texteOu,
   utf8Remplace,
+  bestEffort,
+  ErreurPython,
+  estErreurAnnulation,
+  journalDe,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -153,11 +157,7 @@ export function identiteMemoire(id: IdentiteAppel): [string, string] {
 
 /** `_memory_limits` : limites relues sur disque (config illisible : celles du process). */
 export function limitesMemoire(): [number, number] {
-  try {
-    reloadMemoryConfigFromDisk();
-  } catch {
-    return limitesCourantes();
-  }
+  bestEffort("[memory] config reload", reloadMemoryConfigFromDisk);
   return limitesCourantes();
 }
 
@@ -279,8 +279,11 @@ async function auditer(
       { ensureAscii: false },
     );
     await appendFile(cheminPy(memDir, ".audit.jsonl"), ligne + "\n", "utf8");
-  } catch {
-    return;
+  } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
+    journalDe("memory").error(
+      `[memory] audit write failed after a successful write (${e instanceof Error ? e.name : "non-error"})`,
+    );
   }
 }
 
@@ -389,8 +392,9 @@ export function isoDay(ts: unknown): string {
     if (Number.isNaN(d.getTime())) return "";
     const deux = (n: number): string => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof ErreurPython) return "";
+    throw e;
   }
 }
 

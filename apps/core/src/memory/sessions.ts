@@ -11,6 +11,7 @@ import {
   splitPy,
   stripPy,
   texteOu,
+  warnThrottled,
 } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
@@ -246,7 +247,8 @@ export async function sessionSearchFts(
   try {
     const [sql, params] = ftsSearchSql(brut, intPy(userId), lim, x.dialecte);
     return (await x.all(sql, params)).map(ligneSession);
-  } catch {
+  } catch (e) {
+    warnThrottled("[memory] full-text session search", e);
     try {
       const rows = await x.all(
         "SELECT app, session_id, scope_key, role, content, ts FROM session_messages " +
@@ -254,7 +256,8 @@ export async function sessionSearchFts(
         [intPy(userId), `%${stripPy(query)}%`, lim],
       );
       return rows.map(ligneSession);
-    } catch {
+    } catch (e2) {
+      warnThrottled("[memory] session search", e2);
       return [];
     }
   }
@@ -289,7 +292,8 @@ async function titresDesChats(
       [userId, ...ids],
     );
     return new Map(rows.map((r) => [r["id"] as string, texteOu(r["title"], "")]));
-  } catch {
+  } catch (e) {
+    warnThrottled("[memory] chat titles lookup", e);
     return new Map();
   }
 }
@@ -321,7 +325,8 @@ export async function sessionSearchSnippets(
     uid = intPy(userId);
     const [sql, params] = ftsSnippetSql(brut, uid, rolesRetenus, lim, x.dialecte);
     for (const r of await x.all(sql, params)) out.push(ligne(r, replier(r["snip"])));
-  } catch {
+  } catch (e) {
+    warnThrottled("[memory] full-text snippet search", e);
     try {
       uid = intPy(userId);
       const rows = await x.all(
@@ -332,7 +337,8 @@ export async function sessionSearchSnippets(
       );
       out.length = 0;
       for (const r of rows) out.push(ligne(r, manualExcerpt(r["content"], brut)));
-    } catch {
+    } catch (e2) {
+      warnThrottled("[memory] snippet search", e2);
       return [];
     }
   }
@@ -363,7 +369,8 @@ export async function sessionMessageByRef(
       "SELECT id, app, session_id, role, content, ts FROM session_messages WHERE id = ? AND user_id = ?",
       [rid, uid],
     );
-  } catch {
+  } catch (e) {
+    warnThrottled("[memory] session message read", e);
     return null;
   }
   if (!r) return null;

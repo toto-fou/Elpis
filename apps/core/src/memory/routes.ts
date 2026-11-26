@@ -27,6 +27,9 @@ import {
   stripPy,
   strPy,
   veritePy,
+  bestEffort,
+  isErrno,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -45,6 +48,7 @@ import {
 } from ".";
 import type { MarkdownStore, StoreOpResult } from ".";
 import { exigerUtf8, lireTextePy } from "./magasin";
+import { appendOrReport } from "./write-trace";
 import { rmtree } from "../skills/chemins";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
@@ -90,11 +94,7 @@ async function estDossierPy(p: string): Promise<boolean> {
 
 /** `_limits` : `(memory, user)` relues sur disque comme l'outil `memory` (config illisible : limites courantes). */
 function limites(): [number, number] {
-  try {
-    reloadMemoryConfigFromDisk();
-  } catch {
-    return [Math.trunc(config.MEMORY_MD_CHAR_LIMIT), Math.trunc(config.USER_MD_CHAR_LIMIT)];
-  }
+  bestEffort("[memory] config reload", reloadMemoryConfigFromDisk);
   return [Math.trunc(config.MEMORY_MD_CHAR_LIMIT), Math.trunc(config.USER_MD_CHAR_LIMIT)];
 }
 
@@ -132,7 +132,12 @@ async function etatFichier(p: string): Promise<Dict> {
       entry_ids: [],
       last_modified: null,
     };
-  const brut = await lireTextePy(p).catch(() => "");
+  const brut =
+    (await bestEffort(
+      "[memory] store state read",
+      () => lireTextePy(p),
+      (e) => isErrno(e, "ENOENT"),
+    )) ?? "";
   const entries = parseEntries(brut);
   const chars = longueurPy(brut);
   return {
@@ -158,7 +163,8 @@ async function titresDesChats(base: Base, uid: number, ids: readonly string[]): 
       [uid, ...uniques],
     );
     return new Map(lignes.map((r) => [String(r["id"]), (r["title"] as string | null) || ""]));
-  } catch {
+  } catch (e) {
+    warnThrottled("[memory] chat titles lookup", e);
     return new Map();
   }
 }
@@ -210,7 +216,7 @@ async function etatMemoire(base: Base, uid: number, username: string): Promise<D
     memory_md: await etatFichier(join(dossier, "MEMORY.md")),
     scopes: [],
   };
-  await ajouterOrigines(base, uid, dossier, out).catch(() => undefined);
+  await bestEffort("[memory] origins lookup", () => ajouterOrigines(base, uid, dossier, out));
   const scopes = join(dossier, "scopes");
   if (await existePy(scopes)) {
     for (const nom of (await readdir(scopes)).sort(comparePointsDeCode)) {
@@ -260,7 +266,7 @@ async function auditer(dossier: string, ligne: Dict): Promise<void> {
     await mkdir(dirname(p), { recursive: true });
     await appendFile(p, texte, "utf8");
   };
-  await ecrire().catch(() => undefined);
+  await appendOrReport("[memory] audit write", ecrire);
 }
 
 const horodatage = (): FlottantPy => new FlottantPy(Date.now() / 1000);
@@ -383,7 +389,8 @@ async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
   let lignes: string[];
   try {
     lignes = (await lireTextePy(chemin)).split("\n");
-  } catch {
+  } catch (e) {
+    warnThrottled("[memory] audit read", e);
     return sortie;
   }
   if (lignes.at(-1) === "") lignes.pop();
@@ -445,14 +452,15 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             const [supprime, erreur, avantTexte] = await supprimerSousVerrou(chemin);
             if (erreur) throw new HttpError(409, erreur);
             if (supprime)
-              await (async () =>
+              await appendOrReport("[memory] journal append", async () =>
                 memoryJournal.append(dossier, {
                   action: "rewrite",
                   store: kind,
                   before: avantTexte ? parseEntries(avantTexte) : [],
                   after: [],
                   source: "settings",
-                }))().catch(() => undefined);
+                }),
+              );
             await auditer(dossier, {
               ts: horodatage(),
               action: "rewrite",
@@ -484,15 +492,15 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
             ...ligneResultat(res),
           });
           if (!res.ok) throw new HttpError(400, res.error || "écriture refusée");
-          await memoryJournal
-            .append(dossier, {
+          await appendOrReport("[memory] journal append", async () =>
+            memoryJournal.append(dossier, {
               action: "rewrite",
               store: kind,
               before: res.before,
               after: res.entries,
               source: "settings",
-            })
-            .catch(() => undefined);
+            }),
+          );
           return reponseJsonPy(rep, { ok: true, state: await etatFichier(chemin) });
         },
       },
@@ -596,8 +604,8 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               throw new HttpError(409, "la mémoire a changé depuis cette écriture");
             throw new HttpError(409, res.error || "annulation refusée");
           }
-          await memoryJournal
-            .append(dossier, {
+          await appendOrReport("[memory] journal append", async () =>
+            memoryJournal.append(dossier, {
               action: "undo",
               store: kind,
               before: res.before,
@@ -605,8 +613,8 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
               source: "undo",
               undo_of: op,
               chat_id: (lire(rec, "chat_id") ?? null) as string | null,
-            })
-            .catch(() => undefined);
+            }),
+          );
           await auditer(dossier, {
             ts: horodatage(),
             action: "undo",

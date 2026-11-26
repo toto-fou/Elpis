@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/gestionnaire.ts — orchestrateur des fournisseurs de mémoire (bloc système, crochets, index des sessions), port de llm_core/memory/_manager.py. */
-import { ErreurPython, stripPy } from "@elpis/common";
+import { ErreurPython, stripPy, bestEffort } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -60,7 +60,7 @@ export class MemoryManager {
   }
 
   async shutdown(): Promise<void> {
-    for (const p of this.fournisseurs) await p.shutdown().catch(() => undefined);
+    for (const p of this.fournisseurs) await bestEffort(`[memory] shutdown(${p.name})`, () => p.shutdown());
   }
 
   /** Blocs non vides des fournisseurs, séparés d'une ligne vide. */
@@ -124,11 +124,13 @@ export class MemoryManager {
   }
 
   async onMemoryWrite(action: string, target: string, content: string): Promise<void> {
-    for (const p of this.fournisseurs) await p.onMemoryWrite(action, target, content).catch(() => undefined);
+    for (const p of this.fournisseurs)
+      await bestEffort(`[memory] onMemoryWrite(${p.name})`, () => p.onMemoryWrite(action, target, content));
   }
 
   async onSessionEnd(messages: readonly Record<string, unknown>[]): Promise<void> {
-    for (const p of this.fournisseurs) await p.onSessionEnd(messages).catch(() => undefined);
+    for (const p of this.fournisseurs)
+      await bestEffort(`[memory] onSessionEnd(${p.name})`, () => p.onSessionEnd(messages));
   }
 }
 

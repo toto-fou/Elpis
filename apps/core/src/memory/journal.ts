@@ -16,6 +16,8 @@ import {
   lire,
   lowerPy,
   splitlinesPy,
+  isErrno,
+  bestEffort,
 } from "@elpis/common";
 import { avecVerrou } from "@elpis/locks";
 import type { Dict } from "@elpis/common";
@@ -46,12 +48,14 @@ export function journalPath(memDir: string): string {
   return cheminPy(memDir, JOURNAL_NAME);
 }
 
+/** Absent file or a path through a non-directory: the journal simply does not exist. */
+function isMissing(e: unknown): boolean {
+  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
+}
+
 async function lireLignes(chemin: string): Promise<string[]> {
-  try {
-    return splitlinesPy(await lireTextePy(chemin)).filter((l) => stripPy(l) !== "");
-  } catch {
-    return [];
-  }
+  const texte = await bestEffort("[memory] journal read", () => lireTextePy(chemin), isMissing);
+  return texte === undefined ? [] : splitlinesPy(texte).filter((l) => stripPy(l) !== "");
 }
 
 /** Toutes les lignes lisibles (dict à `op` vrai), de la plus ancienne à la plus récente. */
@@ -140,8 +144,9 @@ function egalPy(a: unknown, b: unknown): boolean {
     if (typeof na === "number" && typeof nb === "number") return na === nb;
     try {
       return BigInt(na) === BigInt(nb);
-    } catch {
-      return false;
+    } catch (e) {
+      if (e instanceof RangeError || e instanceof SyntaxError) return false;
+      throw e;
     }
   }
   if (na !== null || nb !== null) return false;
@@ -226,8 +231,9 @@ export async function origins(
 export async function purge(memDir: string): Promise<boolean> {
   try {
     if (!(await stat(memDir)).isDirectory()) return false;
-  } catch {
-    return false;
+  } catch (e) {
+    if (isMissing(e)) return false;
+    throw e;
   }
   const chemin = journalPath(memDir);
   return avecVerrou(`${chemin}.lock`, {}, async () => {

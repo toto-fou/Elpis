@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/enregistrement.ts — enregistrement des onglets (retard automatique, précondition disque, refus 409/412/503 et fenêtre de conflit), « Tout enregistrer », formatage et lint Python (ruff), historique de la session (comparer, restaurer). */
+import { journal } from "../../platform/journal";
+import { sessionVivante } from "./session-garde";
 import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
 
@@ -9,7 +11,7 @@ import type { CtxEditeur, EtatEditeur, Modele } from "./etat";
 import { poserDans } from "./etat";
 import type { ReglagesEditeur } from "./instances";
 import type { LiensEditeur, OptionsEnregistrement, ServicesEditeur } from "./liens";
-import type { Instantane, OptionsSauvegarde } from "./sauvegarde";
+import type { Instantane, IssueSauvegarde, OptionsSauvegarde } from "./sauvegarde";
 import {
   lireJson,
   schemaEnregistrement,
@@ -122,17 +124,22 @@ export function setupEditorSave(
 
   /** Chemin figé à l'appel ; une écriture en vol par fichier, un geste explicite tombé pendant le vol repart avec le contenu le plus récent. */
   async function saveEditorContent(opts?: OptionsEnregistrement): Promise<void> {
+    await saveEditorContentOk(opts);
+  }
+
+  /** Vrai si le contenu est sur le disque (ou déjà à jour) ; faux si refusé ou en échec. */
+  async function saveEditorContentOk(opts?: OptionsEnregistrement): Promise<boolean> {
     const silent = !!opts?.silent;
     const force = !!opts?.force;
-    if (!activeTabPath.value && !opts?.path) return;
+    if (!activeTabPath.value && !opts?.path) return false;
     if (l.isStreamActive(opts?.path || activeTabPath.value)) {
       if (!silent) showToast("Écriture en cours sur ce fichier : sauvegarde refusée", "info");
-      return;
+      return false;
     }
     const chemin = opts?.path || activeTabPath.value || "";
     if (vis.officeIsViewerPath(chemin)) {
       if (!silent) showToast("Lecture seule", "info");
-      return;
+      return false;
     }
     if (vis._isReadOnlyTab(chemin)) {
       if (!silent) {
@@ -146,14 +153,14 @@ export function setupEditorSave(
                 : "Onglet en lecture seule (consultation d'un diff de commit) — rechargez le fichier depuis l'arborescence pour rééditer";
         showToast(pourquoi, "error");
       }
-      return;
+      return false;
     }
     if (!modelOk(chemin)) {
       if (!silent) showToast("Modèle non disponible", "error");
-      return;
+      return false;
     }
     gardeChemin = chemin;
-    let issue: Promise<unknown>;
+    let issue: Promise<IssueSauvegarde>;
     try {
       const o: OptionsSauvegarde = opts?.source
         ? { silencieux: silent, force, source: opts.source }
@@ -162,12 +169,13 @@ export function setupEditorSave(
     } finally {
       gardeChemin = null;
     }
-    await issue;
+    const resultat = await issue;
     const det = conflitsAPresenter.get(chemin);
     if (det) {
       conflitsAPresenter.delete(chemin);
       await presenterConflit(chemin, det);
     }
+    return resultat === "enregistre" || resultat === "a-jour";
   }
 
   /** Garde des reprises : une écriture en file repasse par les refus de saveEditorContent. */
@@ -177,6 +185,18 @@ export function setupEditorSave(
       return true;
     }
     return vis.officeIsViewerPath(chemin) || vis._isReadOnlyTab(chemin) || !modelOk(chemin);
+  }
+
+  let autoEnEchec = false;
+  /** Autosave failure: one toast per streak (never one per attempt), nothing when the session is gone. */
+  function signalerAutoEnEchec(gen: number | undefined, cause: unknown): void {
+    journal.warnThrottled("editor:autosave failed", "[editor] autosave failed:", cause);
+    if (!sessionVivante(ctx.session, gen) || autoEnEchec) return;
+    autoEnEchec = true;
+    showToast(
+      "Enregistrement automatique impossible. Vos modifications restent dans l'onglet. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
   }
 
   /** POST /save d'un contenu lu par le service de sauvegarde ; vrai si le disque l'a reçu. */
@@ -198,9 +218,11 @@ export function setupEditorSave(
       if (disque.fileShas[chemin]) corps["expected_sha256"] = disque.fileShas[chemin];
       else if (typeof base === "number") corps["expected_mtime"] = base;
     }
+    const gen = ctx.session?.generation();
     try {
-      const res = await fetchAuth(urlBac("save"), { ...JSON_POST, body: JSON.stringify(corps) });
+      const res = await fetchAuth(urlBac("save"), { ...JSON_POST, body: JSON.stringify(corps) }, silent);
       if (res && res.ok) {
+        autoEnEchec = false;
         const rep = await lireJson(res.clone(), schemaEnregistrement);
         const mtime = rep?.mtime ?? null;
         let sha = rep?.sha256 ?? null;
@@ -235,13 +257,16 @@ export function setupEditorSave(
         return true;
       }
       if (!res) {
-        if (!silent) showToast("Non enregistré — le contenu reste dans l'onglet", "error");
+        if (silent) signalerAutoEnEchec(gen, "no response");
+        else showToast("Non enregistré — le contenu reste dans l'onglet", "error");
       } else if (res.status === 503) {
         invaliderConteneur();
-        showToast(
-          "Environnement sandbox indisponible — redémarrage en cours, réessayez dans quelques instants (le fichier reste ouvert, rien n'est perdu)",
-          "error",
-        );
+        if (silent) signalerAutoEnEchec(gen, "HTTP 503");
+        else
+          showToast(
+            "Environnement sandbox indisponible — redémarrage en cours, réessayez dans quelques instants (le fichier reste ouvert, rien n'est perdu)",
+            "error",
+          );
       } else if (res.status === 412) {
         const det = (await lireJson(res, schemaRefusEnregistrement))?.detail;
         const d = det && typeof det === "object" ? det : {};
@@ -280,12 +305,15 @@ export function setupEditorSave(
         vis.readOnlyTabs.value.add(chemin);
         if (activeTabPath.value === chemin) vis._applyActiveReadOnly();
         showToast((typeof det === "string" && det) || "Fichier binaire : sauvegarde refusée", "error");
+      } else if (silent && res.status >= 500) {
+        signalerAutoEnEchec(gen, "HTTP " + res.status);
       } else {
         const det = (await lireJson(res, schemaErreur))?.detail;
         showToast((typeof det === "string" && det) || "Erreur sauvegarde", "error");
       }
-    } catch {
-      showToast("Erreur réseau", "error");
+    } catch (err) {
+      if (silent) signalerAutoEnEchec(gen, err instanceof Error ? err.name : "error");
+      else showToast("Erreur réseau", "error");
     }
     return false;
   }
@@ -457,13 +485,23 @@ export function setupEditorSave(
       const res = await fetchAuth("/api/sandbox/history/file?path=" + encodeURIComponent(chemin), {}, true);
       const entree = res && res.ok ? await lireJson(res, schemaEntreeHistorique) : null;
       if (!entree) {
+        journal.warnThrottled(
+          "editor:history entry empty",
+          "[editor] history entry unavailable:",
+          res ? `HTTP ${res.status}` : "no response",
+        );
         poserDans(historyEntries, chemin, null);
         return null;
       }
       entree.versions = entree.versions.slice().reverse();
       poserDans(historyEntries, chemin, entree);
       return entree;
-    } catch {
+    } catch (err) {
+      journal.warnThrottled(
+        "editor:history entry failed",
+        "[editor] history entry failed:",
+        err instanceof Error ? err.name : "error",
+      );
       poserDans(historyEntries, chemin, null);
       return null;
     }
@@ -578,6 +616,7 @@ export function setupEditorSave(
     _scheduleAutoSave,
     _scheduleAutoSaveRight,
     saveEditorContent,
+    saveEditorContentOk,
     _writeEditorContent,
     saveAllTabs,
     _formatPython,

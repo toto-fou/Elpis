@@ -60,8 +60,15 @@ function borne(v: unknown, bas: number, haut: number, defaut: number): number {
   return Number.isFinite(n) ? Math.max(bas, Math.min(haut, n)) : defaut;
 }
 
-export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, ctx: CtxEditeur) {
+export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, ctxEntree: CtxEditeur) {
   const { user, settings } = refs;
+  const ctx: CtxEditeur = {
+    ...ctxEntree,
+    session: {
+      generation: () => session.generation,
+      vivante: (generation) => session.estCourante(generation) && session.compte !== null,
+    },
+  };
   const { showToast, fetchAuth, openConfirm } = ctx;
   const e = creerEtatEditeur();
   const { monacoRef, showEditor, openTabs, activeTabPath, originalFileContent, isEditorDirty } = e;
@@ -125,7 +132,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     fetchAuth,
     ongletActif: () => activeTabPath.value,
     apercuScinde: () => e.splitView.value && e.splitMode.value === "preview",
-    enregistrer: (o) => enr.saveEditorContent(o),
+    enregistrer: (o) => enr.saveEditorContentOk(o),
   });
   const vis = setupEditorViewers(
     { openTabs, activeTabPath, settings, showEditor, features: ctx.features, monacoRef },

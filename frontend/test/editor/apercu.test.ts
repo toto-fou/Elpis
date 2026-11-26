@@ -45,7 +45,7 @@ function monde() {
     apercuScinde: () => true,
     enregistrer: (o) => {
       enregistrements.push(o.path);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
   });
   return {

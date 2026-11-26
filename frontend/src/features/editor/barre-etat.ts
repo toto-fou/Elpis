@@ -150,7 +150,12 @@ export function setupEditorStatusBar(refs: RefsBarreEtat, r: RappelsBarreEtat) {
     } else {
       try {
         activeProblems.value = problemesDe(monaco.editor.getModelMarkers({ resource: modele.uri }));
-      } catch {
+      } catch (err) {
+        journal.warnThrottled(
+          "editor:problems read",
+          "[editor] problems list unavailable:",
+          err instanceof Error ? err.name : "error",
+        );
         activeProblems.value = [];
       }
     }

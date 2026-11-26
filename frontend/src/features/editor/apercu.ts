@@ -52,7 +52,7 @@ export interface DepsApercu {
   fetchAuth: FetchAuth;
   ongletActif(): string | null;
   apercuScinde(): boolean;
-  enregistrer(opts: { silent: boolean; path: string }): Promise<unknown>;
+  enregistrer(opts: { silent: boolean; path: string }): Promise<boolean>;
 }
 
 export function setupEditorPreview(session: GestionnaireSession | null, deps: DepsApercu) {
@@ -166,10 +166,14 @@ export function setupEditorPreview(session: GestionnaireSession | null, deps: De
     _cancelPreviewLive();
     minuterieLive = setTimeout(() => {
       minuterieLive = null;
-      void deps
-        .enregistrer({ silent: true, path: chemin })
-        .catch((err: unknown) => journal.avertir("[editor] live preview save failed:", err))
-        .then(() => refreshPreview());
+      void deps.enregistrer({ silent: true, path: chemin }).then((enregistre) => {
+        if (enregistre) refreshPreview();
+        else
+          journal.warnThrottled(
+            "editor:live preview save",
+            "[editor] live preview: file not saved, preview not refreshed",
+          );
+      });
     }, DELAI_LIVE_MS);
   }
   function togglePreviewLive(): void {

@@ -310,7 +310,12 @@ export function setupEditorDiff(
         true,
       );
       if (res && res.ok) texte = (await lireJson(res, schemaGitFichier))?.content ?? null;
-    } catch {
+    } catch (err) {
+      journal.warnThrottled(
+        "editor:head text",
+        "[editor] committed text unavailable:",
+        err instanceof Error ? err.name : "error",
+      );
       texte = null;
     }
     tete[chemin] = { text: texte };

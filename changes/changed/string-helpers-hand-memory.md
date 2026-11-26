@@ -1,0 +1,1 @@
+- Internal: the memory feature trims entry text with one function (`trimKeyText`, stored entries depend on it) and uses native string forms elsewhere; the memory character limit is counted in UTF-16 units, as the memory routes and the settings page already did.

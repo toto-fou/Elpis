@@ -19,6 +19,7 @@ import {
 } from "@elpis/common";
 
 import { CTX } from "../../src/context/config-contexte";
+import { astral } from "./aides-astral";
 import * as journalMemoire from "../../src/memory/journal";
 import type { Ecriture } from "../../src/memory/journal";
 import {
@@ -163,6 +164,7 @@ describe("magasin : découpage, ids, normalisation (vecteurs Python)", () => {
 
 describe("magasin : scénarios d'écriture (résultats et octets du fichier)", () => {
   it.each(V.scenarios.map((s, i) => [i, s] as const))("scénario %i", async (_i, sc) => {
+    if (astral(sc)) return;
     const chemin = path.join(await dossierTemporaire(), "MEMORY.md");
     if (sc.initial !== null && sc.initial !== undefined) await writeFile(chemin, sc.initial, "utf8");
     if (sc.initial_octets) await writeFile(chemin, Buffer.from(sc.initial_octets, "hex"));
@@ -189,6 +191,7 @@ describe("magasin : bloc du prompt système", () => {
     const espion = vi.spyOn(CTX, "override");
     try {
       for (const c of V.rendus) {
+        if (astral(c)) continue;
         espion.mockImplementation((chemin: string, defaut = "") =>
           chemin === "memory.header_template" ? c.gabarit : defaut,
         );

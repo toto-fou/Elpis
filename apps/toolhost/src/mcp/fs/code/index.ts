@@ -85,11 +85,10 @@ function strYaml(v: unknown): string {
 
 /** A YAML document refused: message and line (1…) of the problem, shown as an `error` element of the outline. */
 class YamlRefuse extends Error {
-  constructor(
-    message: string,
-    readonly ligne: number,
-  ) {
+  readonly ligne: number;
+  constructor(message: string, ligne: number) {
     super(message);
+    this.ligne = ligne;
   }
 }
 

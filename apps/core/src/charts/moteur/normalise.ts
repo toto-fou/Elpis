@@ -14,6 +14,7 @@ import {
   splitlinesPy,
   strPy,
   veritePy,
+  trimChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -482,16 +483,6 @@ export class Notes {
   }
 }
 
-/** `s.strip(chars)` : retire de chaque bout les caractères listés. */
-function stripCaracteres(s: string, caracteres: string): string {
-  const points = Array.from(s);
-  let debut = 0;
-  let fin = points.length;
-  while (debut < fin && caracteres.includes(points[debut] ?? "")) debut++;
-  while (fin > debut && caracteres.includes(points[fin - 1] ?? "")) fin--;
-  return points.slice(debut, fin).join("");
-}
-
 const RE_LIGNE_SEPARATEUR = new RegExp(`^[${BLANC_CLASSE}:|-]+$`);
 
 /** Longueur maximale d'un champ du module csv de Python. */
@@ -611,7 +602,7 @@ function parseTextTable(s: string, notes: Notes): Ligne[] | null {
     for (const ln of lines) {
       if (RE_LIGNE_SEPARATEUR.test(ln)) continue;
       rows.push(
-        stripCaracteres(ln.trim(), "|")
+        trimChars(ln.trim(), "|")
           .split("|")
           .map((c) => c.trim()),
       );

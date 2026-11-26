@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
-import { estAlnumPy, longueurPy, prefixePy, rfindPy } from "@elpis/common";
+import { estAlnumPy, safeSlice } from "@elpis/common";
 
 export const ANNONCE_CODE = "Bloc de code.";
 export const ANNONCE_TABLEAU = "Tableau.";
@@ -70,16 +70,16 @@ function appliquer(texte: string, re: RegExp, r: Remplacement): string {
 /** `pour_la_voix` : nettoyage puis, si `maxChars` > 0, coupe à la dernière fin de phrase au-delà du tiers du plafond. */
 export function pourLaVoix(texte: string | null | undefined, maxChars = 0): string {
   if (!texte) return "";
-  let sortie = prefixePy(texte, ENTREE_MAX);
+  let sortie = safeSlice(texte, 0, ENTREE_MAX);
   for (const [re, r] of REMPLACEMENTS) sortie = appliquer(sortie, re, r);
   for (const [re, r] of PRONONCIATION) sortie = appliquer(sortie, re, r);
   for (const [annonce, re] of ANNONCES_REPETEES) sortie = appliquer(sortie, re, annonce);
   sortie = appliquer(sortie, ESPACES, " ");
   sortie = appliquer(sortie, PONCTUATION_ORPHELINE, groupe1("")).trim();
-  if (maxChars && longueurPy(sortie) > maxChars) {
-    const tronque = prefixePy(sortie, maxChars);
-    const coupe = Math.max(rfindPy(tronque, ". "), rfindPy(tronque, "! "), rfindPy(tronque, "? "));
-    sortie = (coupe > Math.floor(maxChars / 3) ? prefixePy(tronque, coupe + 1) : tronque).trim();
+  if (maxChars && sortie.length > maxChars) {
+    const tronque = safeSlice(sortie, 0, maxChars);
+    const coupe = Math.max(tronque.lastIndexOf(". "), tronque.lastIndexOf("! "), tronque.lastIndexOf("? "));
+    sortie = (coupe > Math.floor(maxChars / 3) ? safeSlice(tronque, 0, coupe + 1) : tronque).trim();
   }
   return sortie;
 }
@@ -87,7 +87,7 @@ export function pourLaVoix(texte: string | null | undefined, maxChars = 0): stri
 /** Reste-t-il à dire : au moins deux caractères dont un alphanumérique. */
 export function estPrononcable(texte: string | null | undefined): boolean {
   const nu = (texte ?? "").trim();
-  if (longueurPy(nu) < 2) return false;
+  if (nu.length < 2) return false;
   for (const c of nu) if (estAlnumPy(c)) return true;
   return false;
 }

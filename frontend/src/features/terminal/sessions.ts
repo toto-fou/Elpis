@@ -129,7 +129,8 @@ async function lire<S extends z.ZodType>(res: Response, schema: S): Promise<z.in
   let brut: unknown;
   try {
     brut = await res.json();
-  } catch {
+  } catch (err) {
+    journal.avertir("[terminal] response body is not JSON:", err);
     return null;
   }
   const r = schema.safeParse(brut);
@@ -175,8 +176,8 @@ export function setupEditorTerminal(
     for (const st of _termStatesBySid.values()) {
       try {
         st.term.options.theme = theme ?? OPTIONS_XTERM.theme ?? {};
-      } catch {
-        /* terminal libéré */
+      } catch (err) {
+        journal.debug("[terminal] terminal already disposed:", err);
       }
     }
   }
@@ -317,7 +318,8 @@ export function setupEditorTerminal(
     try {
       const res = await fetchAuth(urlSessions + "/" + encodeURIComponent(sid), { method: "DELETE" });
       return !!res && (res.ok || res.status === 404);
-    } catch {
+    } catch (err) {
+      journal.avertir("[terminal] session delete failed:", err);
       return false;
     }
   }
@@ -329,7 +331,8 @@ export function setupEditorTerminal(
         body: JSON.stringify({ name: nom }),
       });
       return !!res && res.ok;
-    } catch {
+    } catch (err) {
+      journal.avertir("[terminal] session rename failed:", err);
       return false;
     }
   }
@@ -339,7 +342,9 @@ export function setupEditorTerminal(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rows, cols }),
-    }).catch(() => {});
+    }).catch((err: unknown) =>
+      journal.warnThrottled("terminal:history resize failed", "[terminal] history resize failed:", err),
+    );
   }
 
   async function _mountSessionPane(sid: string): Promise<EtatTerminal | null> {
@@ -404,15 +409,15 @@ export function setupEditorTerminal(
       if (_termStatesBySid.get(sid) !== state) return;
       try {
         fitAddon.fit();
-      } catch {
-        /* terminal caché */
+      } catch (err) {
+        journal.debug("[terminal] terminal fit skipped:", err);
       }
     }, 100);
     state.resizeObserver = new ResizeObserver(() => {
       try {
         fitAddon.fit();
-      } catch {
-        /* terminal libéré */
+      } catch (err) {
+        journal.debug("[terminal] terminal fit skipped:", err);
       }
     });
     state.resizeObserver.observe(conteneur);
@@ -437,10 +442,23 @@ export function setupEditorTerminal(
     st.resizeObserver = null;
     try {
       st.owned.liberer();
-    } catch {
-      /* déjà libéré */
+    } catch (err) {
+      journal.debug("[terminal] terminal already released:", err);
     }
     _termStatesBySid.delete(sid);
+  }
+
+  /** Tells the user, once per outage, that keystrokes are no longer transmitted. */
+  function prevenirFrappePerdue(state: EtatTerminal): void {
+    if (state.inputDropWarned) return;
+    state.inputDropWarned = true;
+    try {
+      state.term?.write(
+        "\r\n\x1b[33m── connexion au terminal perdue : les touches ne sont plus transmises. Reconnexion en cours…\x1b[0m\r\n",
+      );
+    } catch (err) {
+      journal.debug("[terminal] terminal already disposed:", err);
+    }
   }
 
   function _sendInputFor(state: EtatTerminal, data: string): void {
@@ -448,23 +466,22 @@ export function setupEditorTerminal(
     if (state.transport === "ws" && state.conn && state.conn.envoyer(data)) return;
     if (state.sid !== SID_HISTORIQUE) {
       // Session nommée sans WS : aucun repli serveur, la frappe est perdue ; on le dit une fois par coupure.
-      if (!state.inputDropWarned) {
-        state.inputDropWarned = true;
-        try {
-          state.term.write(
-            "\r\n\x1b[33m── connexion au terminal perdue : les touches ne sont plus transmises. Reconnexion en cours…\x1b[0m\r\n",
-          );
-        } catch {
-          /* terminal libéré */
-        }
-      }
+      prevenirFrappePerdue(state);
       return;
     }
     fetchAuth("/api/terminal/input", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ data }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res && res.ok) state.inputDropWarned = false;
+        else prevenirFrappePerdue(state);
+      })
+      .catch((err: unknown) => {
+        journal.warnThrottled("terminal:input request failed", "[terminal] input request failed:", err);
+        prevenirFrappePerdue(state);
+      });
     if (!state.sse || state.sse.readyState === 2) {
       connecterSse(state);
       return;
@@ -492,8 +509,8 @@ export function setupEditorTerminal(
           sortie: (octets) => {
             try {
               state.term.write(octets);
-            } catch {
-              /* terminal libéré */
+            } catch (err) {
+              journal.debug("[terminal] terminal already disposed:", err);
             }
             // Accalmie du terminal : une commande a pu toucher des fichiers ouverts (pas de quota : écho à chaque frappe).
             r.verifierDisqueBientot(1500);
@@ -502,8 +519,8 @@ export function setupEditorTerminal(
           ecrire: (t) => {
             try {
               state.term.write(t);
-            } catch {
-              /* terminal libéré */
+            } catch (err) {
+              journal.debug("[terminal] terminal already disposed:", err);
             }
           },
           ouverte: () => {
@@ -555,8 +572,8 @@ export function setupEditorTerminal(
       if (charge === "[EOF]") {
         try {
           state.term.write("\r\n\x1b[90m[session terminée -- reconnexion...]\x1b[0m\r\n");
-        } catch {
-          /* terminal libéré */
+        } catch (err) {
+          journal.debug("[terminal] terminal already disposed:", err);
         }
         state.sse = null;
         sse.close();
@@ -574,8 +591,8 @@ export function setupEditorTerminal(
       } catch {
         try {
           state.term.write(charge);
-        } catch {
-          /* terminal libéré */
+        } catch (err) {
+          journal.debug("[terminal] terminal already disposed:", err);
         }
       }
     };
@@ -676,16 +693,16 @@ export function setupEditorTerminal(
         setTimeout(() => {
           try {
             st.fitAddon.fit();
-          } catch {
-            /* terminal caché */
+          } catch (err) {
+            journal.debug("[terminal] terminal fit skipped:", err);
           }
           refs.monacoRef.instance?.layout();
           setTimeout(() => {
             try {
               st.term.focus();
               st.term.refresh(0, st.term.rows - 1);
-            } catch {
-              /* terminal libéré */
+            } catch (err) {
+              journal.debug("[terminal] terminal focus skipped:", err);
             }
           }, 80);
         }, 50);
@@ -700,14 +717,14 @@ export function setupEditorTerminal(
       if (!st) return;
       try {
         st.fitAddon.fit();
-      } catch {
-        /* terminal caché */
+      } catch (err) {
+        journal.debug("[terminal] terminal fit skipped:", err);
       }
       try {
         st.term.focus();
         if (rafraichir) st.term.refresh(0, st.term.rows - 1);
-      } catch {
-        /* terminal libéré */
+      } catch (err) {
+        journal.debug("[terminal] terminal focus skipped:", err);
       }
     }, delai);
   }
@@ -735,8 +752,8 @@ export function setupEditorTerminal(
     setTimeout(() => {
       try {
         _termStatesBySid.get(nouvelle.id)?.term.focus();
-      } catch {
-        /* terminal libéré */
+      } catch (err) {
+        journal.debug("[terminal] terminal focus skipped:", err);
       }
     }, 120);
   }
@@ -786,8 +803,8 @@ export function setupEditorTerminal(
       try {
         el?.focus();
         el?.select();
-      } catch {
-        /* champ retiré */
+      } catch (err) {
+        journal.debug("[terminal] rename field focus skipped:", err);
       }
     });
   }
@@ -840,8 +857,8 @@ export function setupEditorTerminal(
     if (!opts?.keepOpen) showTerminal.value = false;
     try {
       await fetchAuth("/api/terminal/kill", { method: "POST" });
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[terminal] terminal kill request failed:", err);
     }
   }
 

@@ -5,10 +5,12 @@ import path from "node:path";
 
 import { config } from "@elpis/config";
 import {
+  bestEffort,
   CancelledError,
   clesOrdonnees,
   decoderJsonPy,
   ErreurJsonPy,
+  ErreurPython,
   estDict,
   estErreurAnnulation,
   formatGabarit,
@@ -42,6 +44,7 @@ import { currentEngine } from "../llm/moteurs";
 import { reflexionDuTourRendue } from "../llm/parametres";
 import { noterObservation, outilsEnTexteDeclares } from "../llm/sonde-moteur";
 import { journal } from "../journal";
+import { isJsonReadError } from "./json-errors";
 import type { ContexteParent, OutilIntegre } from "../tools/catalogue";
 import { categorize, isHidden } from "../tools/categories";
 import { toolTimeoutS } from "../tools/delais";
@@ -102,7 +105,8 @@ export function desktopEventExtra(toolName: string, raw: unknown, withElements =
   let obj: unknown;
   try {
     obj = lireJson(raw);
-  } catch {
+  } catch (e) {
+    if (!isJsonReadError(e)) throw e;
     return null;
   }
   if (!estDict(obj)) return null;
@@ -131,21 +135,16 @@ async function populateDesktopFrame(
 ): Promise<Dict | null> {
   const port = portVisionBureau();
   if (port === null) return null;
-  let df: Dict | null;
-  try {
-    df = port.extractDesktopFrame(toolName, toolArgs, resultStr);
-  } catch {
-    df = null;
-  }
+  const df = bestEffort("[loop] desktop frame extraction", () =>
+    port.extractDesktopFrame(toolName, toolArgs, resultStr),
+  );
   if (!df) return null;
   evt["screenshot_url"] = df["url"];
   evt["screenshot_step"] = df["step"];
   evt["screenshot_session"] = df["session_id"];
-  try {
-    await port.registerDesktopFrameOwner(strPy(df["token"]), username);
-  } catch (e) {
-    log.debug(`populate_desktop_frame : ${String(e)}`);
-  }
+  await bestEffort("[loop] desktop frame owner", () =>
+    port.registerDesktopFrameOwner(strPy(df["token"]), username),
+  );
   const ret: Dict = {
     type: "annotation_frame",
     image_url: df["url"],
@@ -157,12 +156,10 @@ async function populateDesktopFrame(
     ts: Date.now(),
   };
   if (modelHasVision) {
-    try {
+    bestEffort("[loop] desktop frame vision track", () => {
       const chemin = port.desktopFramePath(strPy(df["token"]));
       if (existsSync(chemin)) ret["_vision_track"] = [chatKey, chemin];
-    } catch (e) {
-      log.debug(`populate_desktop_frame.2 : ${String(e)}`);
-    }
+    });
   }
   return ret;
 }
@@ -226,21 +223,20 @@ export function writeEventExtra(toolName: string, finalArgs: unknown, resultStr:
   let res: unknown;
   try {
     res = lireJson(resultStr);
-  } catch {
+  } catch (e) {
+    if (!isJsonReadError(e)) throw e;
     res = null;
   }
-  try {
+  bestEffort("[loop] changed files event", () => {
     const files = changedFilesOf(res);
     if (files.length) out["files"] = files;
-  } catch {
-    // enrichissement facultatif
-  }
-  try {
-    if (!estDict(finalArgs)) return out;
+  });
+  bestEffort("[loop] write event extra", () => {
+    if (!estDict(finalArgs)) return;
     const tn = (toolName || "").toLowerCase();
-    if (!(tn.includes("write") || tn.includes("edit") || tn.includes("save"))) return out;
+    if (!(tn.includes("write") || tn.includes("edit") || tn.includes("save"))) return;
     let wp = finalArgs["path"] || finalArgs["filename"];
-    if (!wp || typeof wp !== "string") return out;
+    if (!wp || typeof wp !== "string") return;
     if (tn.endsWith("git_write")) {
       let repo = stripPy(strPy(finalArgs["repo"] || "")).replaceAll("\\", "/");
       for (const pref of ["/work/", "work/"])
@@ -252,32 +248,26 @@ export function writeEventExtra(toolName: string, finalArgs: unknown, resultStr:
       const rel = stripPy(wp).replaceAll("\\", "/").replace(/^\/+/u, "");
       const base = stripPy(repo, "/");
       const joint = base ? normpathPy(`${base}/${rel}`) : normpathPy(rel);
-      if (joint === "." || joint === "" || joint.startsWith("..")) return out;
+      if (joint === "." || joint === "" || joint.startsWith("..")) return;
       wp = joint;
     }
     out["path"] = wp;
     if (truthyArg(finalArgs["dry_run"])) {
       out["dry_run"] = true;
-      return out;
+      return;
     }
     if (estDict(res) && res["ok"] !== false && !res["error"]) {
       const s = res["next_expected_sha256"] || res["new_sha256"] || res["sha256"];
       if (typeof s === "string" && s.length === 64) out["sha256"] = s;
     }
-  } catch {
-    // enrichissement facultatif
-  }
+  });
   return out;
 }
 
 /** Outil d'une catégorie cachée (aide côté modèle) : ses événements sont marqués `internal`. */
 export function toolIsInternal(toolName: string): boolean {
   if (!toolName) return false;
-  try {
-    return isHidden(categorize(toolName));
-  } catch {
-    return false;
-  }
+  return bestEffort("[loop] tool category", () => isHidden(categorize(toolName))) ?? false;
 }
 
 /** Ligne `tool_call_metrics` best-effort (exécution courante, sinon la conversation). */
@@ -298,26 +288,22 @@ export function recordToolCallMetricSafe(
 ): void {
   const f = metriqueOutil();
   if (f === null) return;
-  try {
-    void Promise.resolve(
-      f({
-        username,
-        run_id: executionEnCours()?.id ?? strPy(chatId || "chat"),
-        tool_name: toolName,
-        status,
-        duration_ms: Math.trunc(durationMs),
-        error_short: m.errorShort ?? null,
-        category: categorize(toolName),
-        call_id: m.callId,
-        started_at: m.startedAt,
-        exit_code: m.exitCode ?? null,
-        args_bytes: m.argsBytes,
-        result_bytes: m.resultBytes,
-      }),
-    ).catch(() => undefined);
-  } catch (e) {
-    log.debug(`[tool_call_metrics] enregistrement échoué : ${String(e)}`);
-  }
+  void bestEffort("[loop] tool call metrics", () =>
+    f({
+      username,
+      run_id: executionEnCours()?.id ?? strPy(chatId || "chat"),
+      tool_name: toolName,
+      status,
+      duration_ms: Math.trunc(durationMs),
+      error_short: m.errorShort ?? null,
+      category: categorize(toolName),
+      call_id: m.callId,
+      started_at: m.startedAt,
+      exit_code: m.exitCode ?? null,
+      args_bytes: m.argsBytes,
+      result_bytes: m.resultBytes,
+    }),
+  );
 }
 
 // ── Anti-boucle desktop ──────────────────────────────────────────────────────
@@ -365,7 +351,8 @@ export function lengthCutIsCtxFull(usage: unknown, ctxSize: number | null | unde
     pt = intPy(u["prompt_tokens"] || 0);
     ct = intPy(u["completion_tokens"] || 0);
     nCtx = intPy(ctxSize || 0);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
     return null;
   }
   if (nCtx <= 0 || pt <= 0) return null;
@@ -544,20 +531,18 @@ async function ensureLocalAsset(
 ): Promise<boolean> {
   if (chemin && existsSync(chemin)) return true;
   if (!userId || !cheminRelais) return false;
-  let data: Buffer | null;
-  try {
-    data = await fetchRelayedBytes(Math.trunc(userId), cheminRelais);
-  } catch {
-    data = null;
-  }
+  const data =
+    (await bestEffort("[loop] relayed asset fetch", () =>
+      fetchRelayedBytes(Math.trunc(userId), cheminRelais),
+    )) ?? null;
   if (!data || !data.length) return false;
-  try {
-    mkdirSync(path.dirname(chemin) || ".", { recursive: true });
-    writeFileSync(chemin, data);
-    return true;
-  } catch {
-    return false;
-  }
+  return (
+    bestEffort("[loop] relayed asset write", () => {
+      mkdirSync(path.dirname(chemin) || ".", { recursive: true });
+      writeFileSync(chemin, data);
+      return true;
+    }) ?? false
+  );
 }
 
 /** Capture de la vision rendue par `pw_page inspect`, rapatriée par le relais et gardée pour l'image du tour ; sans elle, aucune image (jamais une périmée). */
@@ -583,12 +568,10 @@ async function prefetchDesktopFrame(
 ): Promise<void> {
   const port = portVisionBureau();
   if (port === null || !userId || !strPy(toolName || "").startsWith("desktop_")) return;
-  let tok: unknown;
-  try {
-    tok = port.extractDesktopFrame(toolName, null, resultStr)?.["token"];
-  } catch {
-    tok = null;
-  }
+  const tok = bestEffort(
+    "[loop] desktop frame token",
+    () => port.extractDesktopFrame(toolName, null, resultStr)?.["token"],
+  );
   if (!tok) return;
   await ensureLocalAsset(userId, port.desktopFramePath(strPy(tok)), `/api/desktop/frame/${strPy(tok)}`);
 }
@@ -625,7 +608,8 @@ export function sansAlerteDisque(resultat: string): string {
   let d: unknown;
   try {
     d = jsonLoads(resultat);
-  } catch {
+  } catch (e) {
+    if (!isJsonReadError(e)) throw e;
     return resultat;
   }
   if (!estDict(d) || !Object.hasOwn(d, "disk_warning")) return resultat;
@@ -673,12 +657,9 @@ async function handleTruncatedToolCall(
     "[SYSTEM] Your previous tool call was cut off mid-emission when the generation hit its length limit: it is " +
     "incomplete and was NOT executed. Re-issue it MUCH more compactly — for example, to write a large file, split " +
     "it into several smaller successive write_file calls (append mode) instead of one giant write.";
-  let consigne: string;
-  try {
-    consigne = CTX.override("context.compact_retry", defaut);
-  } catch {
-    consigne = defaut;
-  }
+  const consigne =
+    bestEffort("[loop] compact retry override", () => CTX.override("context.compact_retry", defaut)) ??
+    defaut;
   workingMessages.push(ephemeral("user", o.citationPossible ? consigne + CITATION_COUPEE : consigne));
 }
 
@@ -1004,7 +985,8 @@ export function openTextRound(
     if (typeof args === "string") {
       try {
         args = jsonLoads(args);
-      } catch {
+      } catch (e) {
+        if (!isJsonReadError(e)) throw e;
         args = { value: brut };
       }
     }
@@ -1050,13 +1032,10 @@ async function avecEvenementsJobs(
   const port = portJobsBoucle();
   if (port === null || !uid || !chatId || typeof contenu !== "string" || !port.enAttente(uid, chatId))
     return contenu;
-  try {
-    const texte = await port.prendrePourResultat(uid, chatId);
-    return texte ? `${contenu}\n\n${texte}` : contenu;
-  } catch (e) {
-    log.warn(`[jobs] événements non joints au résultat d'outil : ${String(e)}`);
-    return contenu;
-  }
+  const texte = await bestEffort("[loop] job events joined to tool result", () =>
+    port.prendrePourResultat(uid, chatId),
+  );
+  return texte ? `${contenu}\n\n${texte}` : contenu;
 }
 
 /** Ajoute `ligne` (après une ligne vide) au contenu texte du dernier résultat d'outil du lot en queue de `messages` ; faux, rien n'est changé, sans tel résultat ou si son contenu n'est pas du texte. */
@@ -1176,11 +1155,7 @@ export async function runToolBatch(
     Object.assign(evt, writeEventExtra(toolName, finalArgs, resultat));
     const fichiers = evt["files"];
     if (Array.isArray(fichiers) && fichiers.length)
-      try {
-        executionEnCours()?.ajouterFichiers(fichiers);
-      } catch (e) {
-        log.debug(`[runs] fichiers modifiés non comptés : ${String(e)}`);
-      }
+      bestEffort("[loop] changed files count", () => executionEnCours()?.ajouterFichiers(fichiers));
     if (toolIsInternal(toolName)) evt["internal"] = true;
     const ss = port?.extractPwScreenshotUrl(toolName, finalArgs, resultat) ?? null;
     if (ss) {
@@ -1227,12 +1202,10 @@ export async function runToolBatch(
       ctx.c.model || config.LLAMA_MODEL || null,
     );
     if (channel.fallbackWrapper) {
-      try {
+      bestEffort("[loop] fallback wrapper", () => {
         const gabarit = CTX.override("result_formatting.fallback_wrapper", "");
         if (gabarit) contenu = formatGabarit(gabarit, { tool: toolName, result: strPy(contenu) });
-      } catch (e) {
-        log.debug(`fallback_wrapper : ${String(e)}`);
-      }
+      });
     }
     contenu = await avecEvenementsJobs(ctx.c.userId, ctx.c.chatId, contenu);
     const toolMsg: Dict = { role: "tool", tool_call_id: callId, content: contenu };
@@ -1251,12 +1224,9 @@ export async function runToolBatch(
         const defaut =
           "Here is the current screenshot of the page (compressed to 1024px wide). Use it alongside the 'inspect' " +
           "text to precisely locate visual elements.";
-        let legende: string;
-        try {
-          legende = CTX.override("vision.image_caption", defaut);
-        } catch {
-          legende = defaut;
-        }
+        const legende =
+          bestEffort("[loop] vision caption override", () => CTX.override("vision.image_caption", defaut)) ??
+          defaut;
         visionsDifferees.push({
           role: "user",
           content: [

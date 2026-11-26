@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import {
+  bestEffort,
   comparePointsDeCode,
   estDict,
   estErreurAnnulation,
@@ -14,6 +15,7 @@ import {
   strPy,
   stripPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -111,7 +113,11 @@ export interface OptionsFlux {
 const TACHES_DETACHEES = new Set<Promise<unknown>>();
 
 function detacher(p: Promise<unknown>): void {
-  const t = p.catch(() => undefined).finally(() => TACHES_DETACHEES.delete(t));
+  const t = p
+    .catch((e: unknown) => {
+      if (!estErreurAnnulation(e)) warnThrottled("[loop] detached task", e);
+    })
+    .finally(() => TACHES_DETACHEES.delete(t));
   TACHES_DETACHEES.add(t);
 }
 
@@ -517,12 +523,7 @@ export async function llamaChatWithToolsStream(
 
   // Une longueur demandée plus grande que la place libre partirait en refus « contexte dépassé » (SGLang, vLLM) : elle est réduite à l'envoi.
   const bornerALaFenetre = async (p: Dict): Promise<void> => {
-    let ctx: number;
-    try {
-      ctx = await getModelContextSize(targetModel);
-    } catch {
-      ctx = 0;
-    }
+    const ctx = (await bestEffort("[loop] model context size", () => getModelContextSize(targetModel))) ?? 0;
     const m = Array.isArray(p["messages"]) ? (p["messages"] as unknown[]) : [];
     const outils = Array.isArray(p["tools"]) ? (p["tools"] as unknown[]) : null;
     for (const b of bornerLongueurALaFenetre(p, ctx, measuredRequestTokens(m, outils, targetModel)))
@@ -575,17 +576,15 @@ export async function llamaChatWithToolsStream(
 
   let streamTo: Delais | null = null;
   if (llamacppSrv) {
-    try {
-      if (hasAliveSignal(targetModel)) {
-        const readS = Math.max(60.0, 4.0 * Number(config.LLAMA_SSE_PING_INTERVAL_S || 15));
-        streamTo = delais(config.LLAMA_TIMEOUT_SEC, { connect: 15.0, read: readS });
-      } else {
+    streamTo =
+      (await bestEffort("[loop] stream timeout", async (): Promise<Delais | null> => {
+        if (hasAliveSignal(targetModel)) {
+          const readS = Math.max(60.0, 4.0 * Number(config.LLAMA_SSE_PING_INTERVAL_S || 15));
+          return delais(config.LLAMA_TIMEOUT_SEC, { connect: 15.0, read: readS });
+        }
         const cand = streamTimeoutForCtx(await getModelContextSize(targetModel));
-        if ((cand.read ?? 0) > Number(config.LLAMA_TIMEOUT_SEC)) streamTo = cand;
-      }
-    } catch {
-      streamTo = null;
-    }
+        return (cand.read ?? 0) > Number(config.LLAMA_TIMEOUT_SEC) ? cand : null;
+      })) ?? null;
   }
 
   const retries = Number(config.LLAMA_RETRIES);

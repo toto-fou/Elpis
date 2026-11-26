@@ -2,7 +2,7 @@
 /** apps/core/src/loop/ports.ts — dépendances de la boucle pas encore portées (contexte d'usage et métriques B1-32, contrôle du raisonnement) et identifiants aléatoires : interfaces et pose. */
 import { randomBytes } from "node:crypto";
 
-import { dormirMs } from "@elpis/common";
+import { bestEffort, dormirMs } from "@elpis/common";
 
 import type { Priorite, Slot } from "../llm/scheduler";
 import { ErreurPortAbsent } from "../llm/ports";
@@ -54,19 +54,16 @@ export function installerMetriquesBoucle(f: JournaliserMetrique | null): void {
   metriques = f;
 }
 
-/** Métrique en arrière-plan (l'écriture en base ne retarde jamais la boucle) ; tout échec est tu. */
+/** Métrique en arrière-plan (l'écriture en base ne retarde jamais la boucle) ; un échec est tracé (limité). */
 export function logMetric(
   type: string,
   valeur: number,
   tags: Record<string, unknown>,
   userId: number | null = null,
 ): void {
-  if (metriques === null) return;
-  try {
-    void Promise.resolve(metriques(type, valeur, tags, userId)).catch(() => undefined);
-  } catch {
-    return;
-  }
+  const ecrire = metriques;
+  if (ecrire === null) return;
+  void bestEffort("[loop] metric write", () => ecrire(type, valeur, tags, userId));
 }
 
 /** `secrets.token_hex(n)` : 2n caractères hexadécimaux ; remplaçable par une suite déterministe (tests, goldens). */
@@ -203,12 +200,9 @@ export function installerRegistreUsage(f: ((u: UsageTour) => unknown) | null): v
 }
 
 export function recordTurnUsage(u: UsageTour): void {
-  if (registreUsage === null) return;
-  try {
-    void Promise.resolve(registreUsage(u)).catch(() => undefined);
-  } catch {
-    return;
-  }
+  const enregistrer = registreUsage;
+  if (enregistrer === null) return;
+  void bestEffort("[loop] turn usage record", () => enregistrer(u));
 }
 
 /** File LLM de l'ordonnanceur (`withLLM`) : boucle enfant des sous-agents, appels uniques hors tour ; absente, l'appel part sans file. */

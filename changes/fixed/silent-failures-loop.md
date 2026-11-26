@@ -1,0 +1,1 @@
+- Agent loop: failures that were swallowed (metric and usage writes, LLM journal, tool-result enrichment, tool telemetry, vision and asset relay, watch records) are now logged once per minute; text that is simply not JSON stays quiet, and a stop never logs as a failure.

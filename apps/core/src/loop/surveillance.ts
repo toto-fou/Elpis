@@ -5,14 +5,17 @@ import path from "node:path";
 
 import {
   arrondiPy,
+  bestEffort,
   comparePointsDeCode,
   estDict,
   fixePy,
   intPy,
+  isErrno,
   longueurPy,
   prefixePy,
   pyJsonDumps,
   strPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -38,7 +41,7 @@ function jour(): string {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** Une ligne NDJSON (fichier du jour et du process) ; tout échec est tu. */
+/** Une ligne NDJSON (fichier du jour et du process) ; un échec est tracé. */
 function ecrire(record: Dict): void {
   try {
     const d = watchDir();
@@ -48,8 +51,8 @@ function ecrire(record: Dict): void {
       pyJsonDumps(record, { ensureAscii: false, separators: [",", ":"] }) + "\n",
       "utf-8",
     );
-  } catch {
-    return;
+  } catch (e) {
+    warnThrottled("[watch] record write", e);
   }
 }
 
@@ -120,14 +123,10 @@ export function recordLlmCall(a: AppelSurveille): Dict {
     rec["msgs"] = entrees;
   }
   if (a.toolsPayload && a.toolsPayload.length) {
-    try {
-      rec["tools"] = {
-        n: a.toolsPayload.length,
-        chars: longueurPy(pyJsonDumps(a.toolsPayload, { ensureAscii: false, sortKeys: true })),
-      };
-    } catch {
-      rec["tools"] = { n: a.toolsPayload.length };
-    }
+    const chars = bestEffort("[watch] tools payload size", () =>
+      longueurPy(pyJsonDumps(a.toolsPayload ?? [], { ensureAscii: false, sortKeys: true })),
+    );
+    rec["tools"] = chars === undefined ? { n: a.toolsPayload.length } : { n: a.toolsPayload.length, chars };
   }
   const pt = intPy(usage["prompt_tokens"] || 0);
   const ct = intPy(usage["completion_tokens"] || 0);
@@ -150,12 +149,10 @@ export function recordLlmCall(a: AppelSurveille): Dict {
 /** Journalise UN appel LLM ; no-op si `LLAMA_WATCH` est inactif. */
 export function watchLlmCall(a: AppelSurveille): void {
   if (!watchEnabled()) return;
-  try {
+  bestEffort("[watch] LLM call record", () => {
     const { kind, ...reste } = recordLlmCall(a);
     ecrire({ kind, ts: arrondiPy(Date.now() / 1000, 3), ...reste });
-  } catch {
-    return;
-  }
+  });
 }
 
 /** Journalise UNE exécution d'outil (tailles, durée, statut). */
@@ -192,7 +189,8 @@ function charger(chemins: readonly string[]): Dict[] {
     let texte: string;
     try {
       texte = readFileSync(p, "utf-8");
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT")) warnThrottled("[watch] file read", e);
       continue;
     }
     for (const brute of texte.split("\n")) {
@@ -201,8 +199,8 @@ function charger(chemins: readonly string[]): Dict[] {
       try {
         const r: unknown = JSON.parse(ligne);
         if (estDict(r)) sortie.push(r);
-      } catch {
-        continue;
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
       }
     }
   }

@@ -534,54 +534,6 @@
       "count": 3
     }
   },
-  "apps/core/src/loop/analyse-appels.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/loop/dispatch-outils.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
-  "apps/core/src/loop/execution-outils.ts": {
-    "@typescript-eslint/only-throw-error": {
-      "count": 2
-    },
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/loop/flux-llm.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/loop/journal-llm.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/loop/orchestrateur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/loop/ports.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/loop/run.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/loop/surveillance.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/memory/gestionnaire.ts": {
     "elpis/no-silent-failure": {
       "count": 3

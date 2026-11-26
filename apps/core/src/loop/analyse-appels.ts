@@ -2,6 +2,7 @@
 /** apps/core/src/loop/analyse-appels.ts — appels d'outils écrits en texte (Qwen, GLM, `<function=…>`, JSON) et nettoyage de leur balisage visible. */
 import {
   BLANC_PY,
+  bestEffort,
   ErreurPython,
   estDict,
   FlottantPy,
@@ -17,6 +18,7 @@ import {
 } from "@elpis/common";
 
 import { journal } from "../journal";
+import { isJsonReadError } from "./json-errors";
 
 const log = journal("boucle.analyse-appels");
 
@@ -313,7 +315,8 @@ export function looksLikePureToolCallText(rawText: string | null | undefined): b
   try {
     jsonLoads(cleanJsonText(s));
     return true;
-  } catch {
+  } catch (e) {
+    if (!isJsonReadError(e) && !estErreurValeur(e)) throw e;
     return false;
   }
 }
@@ -326,12 +329,8 @@ export function recoverToolCallsFromReasoning(
   knownNames: ReadonlySet<string> | null = null,
 ): Record<string, unknown>[] {
   if (!reasoningText || !MARQUE_APPEL.test(reasoningText)) return [];
-  let rec: AppelTexte[] | null;
-  try {
-    rec = extractTrailingToolCalls(reasoningText);
-  } catch {
-    return [];
-  }
+  let rec =
+    bestEffort("[loop] reasoning tool-call recovery", () => extractTrailingToolCalls(reasoningText)) ?? null;
   if (!rec) return [];
   if (knownNames !== null) {
     rec = rec.filter(([n]) => {

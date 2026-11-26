@@ -15,16 +15,14 @@ import {
   longueurPy,
   ouPy as ou,
   prefixePy,
+  warnThrottled,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
 
 import { base } from "../base";
-import { journal } from "../journal";
+import { ErreurPortAbsent } from "../llm/ports";
 import { contexteUsage } from "./ports";
-
-const log = journal("llm_debug");
-const logAppels = journal("llm_calls");
 
 const MAX_UID_EN_CACHE = 512;
 const uidParNom = new Map<string, number | null>();
@@ -55,7 +53,8 @@ export async function uidPourNom(nom: unknown): Promise<number | null> {
   try {
     const ligne = await base().get<{ id: unknown }>("SELECT id FROM users WHERE username=?", [nom]);
     uid = ligne ? entierPy(ligne.id) : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm-journal] user lookup", e);
     return null;
   }
   if (uidParNom.size > MAX_UID_EN_CACHE) uidParNom.clear();
@@ -193,7 +192,7 @@ export async function recordLlmCall(a: AppelLlm): Promise<void> {
         );
     });
   } catch (e) {
-    logAppels.debug({ err: e }, "write failed (non-fatal)");
+    warnThrottled("[llm-journal] write", e);
   }
 }
 
@@ -220,12 +219,13 @@ async function resoudreUid(userId: unknown): Promise<number | null> {
     uid = userId !== null && userId !== undefined && stripPy(strPy(userId)) !== "" ? entierPy(userId) : null;
   } catch (e) {
     if (!typeTolere(e)) throw e;
-    uid = await uidPourNom(strPy(userId)).catch(() => null);
+    uid = await uidPourNom(strPy(userId));
   }
   if (uid !== null) return uid;
   try {
     return contexteUsage().utilisateurCourant();
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPortAbsent)) throw e;
     return null;
   }
 }
@@ -271,6 +271,6 @@ export async function captureLlmExchange(e: EchangeLlm): Promise<void> {
       maxEntries: config.LLM_DEBUG_MAX_ENTRIES,
     });
   } catch (err) {
-    log.debug({ err }, "capture failed (non-fatal)");
+    warnThrottled("[llm-journal] capture", err);
   }
 }

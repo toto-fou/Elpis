@@ -2,15 +2,7 @@
 /** apps/core/src/llm/cible.ts — cible d'inférence de la requête (`LlmTarget`) portée par AsyncLocalStorage, et sa résolution par connecteur. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import {
-  stripPy,
-  strPy,
-  veritePy,
-  intPy as entierPy,
-  estChiffresPy,
-  bestEffort,
-  warnThrottled,
-} from "@elpis/common";
+import { stripPy, strPy, veritePy, estChiffresPy, bestEffort, warnThrottled, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { connecteurs } from "./ports";
@@ -146,8 +138,8 @@ export async function resolveLlmTarget(
   try {
     port = connecteurs();
     const texte = userId === null || userId === undefined ? null : strPy(userId);
-    uid = texte !== null && estChiffresPy(texte) ? entierPy(userId) : null;
-    ligne = uid !== null ? await port.getSecretForUser(uid, entierPy(connectorId)) : null;
+    uid = texte !== null && estChiffresPy(texte) ? intPy(userId) : null;
+    ligne = uid !== null ? await port.getSecretForUser(uid, intPy(connectorId)) : null;
   } catch (e) {
     warnThrottled("[llm] connector lookup failed", e);
     ligne = null;
@@ -170,7 +162,7 @@ export async function resolveLlmTarget(
   }
   const choisi = stripPy(model || ligne.default_model || "");
   const connecteursActifs = port;
-  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(entierPy(connectorId));
+  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(intPy(connectorId));
   if (options.touch ?? true) await bestEffort("[llm] connector last-used update failed", toucher);
   return new LlmTarget({
     wire: ligne.wire || "openai",
@@ -178,7 +170,7 @@ export async function resolveLlmTarget(
     baseUrl: stripPy(ligne.base_url || ""),
     apiKey: ligne.api_key || "",
     model: choisi,
-    connectorId: entierPy(connectorId),
+    connectorId: intPy(connectorId),
     isDefault: false,
   });
 }

@@ -15,15 +15,15 @@ import {
   dictPy,
   estDict,
   exigerDict,
-  floatPy as flottantPy,
   iterPy,
   lire,
   lowerPy,
-  ouPy as ou,
-  poserCle as poser,
   prefixePy,
   splitPy,
   warnThrottled,
+  floatPy,
+  ouPy,
+  poserCle,
 } from "@elpis/common";
 import { config, readJsonFile } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -152,7 +152,7 @@ function lireCache(): Registre | null {
       ["tool_descriptions", {}],
       ["tool_policy", {}],
     ] as const) {
-      if (!Object.hasOwn(donnees, cle)) poser(donnees, cle, defaut);
+      if (!Object.hasOwn(donnees, cle)) poserCle(donnees, cle, defaut);
     }
     return donnees as unknown as Registre;
   } catch (e) {
@@ -163,14 +163,14 @@ function lireCache(): Registre | null {
 
 /** Catégorie d'un outil et descripteur d'affichage expédié (`meta.category`), sinon le premier tag trié. */
 export function extractCategory(tool: unknown): [string, Dict | null] | [null, null] {
-  const meta = ou(champ(tool, "meta", "_meta"), {});
+  const meta = ouPy(champ(tool, "meta", "_meta"), {});
   if (estDict(meta)) {
     const fastmcp = lire(meta, "_fastmcp");
-    const cat = ou(lire(meta, "category"), lire(estDict(fastmcp) ? fastmcp : {}, "category"));
+    const cat = ouPy(lire(meta, "category"), lire(estDict(fastmcp) ? fastmcp : {}, "category"));
     if (estDict(cat) && veritePy(lire(cat, "name"))) return [lowerPy(stripPy(strPy(lire(cat, "name")))), cat];
     if (typeof cat === "string" && stripPy(cat)) return [lowerPy(stripPy(cat)), null];
   }
-  const tags = iterPy(ou(champ(tool, "tags"), [])) ?? [];
+  const tags = iterPy(ouPy(champ(tool, "tags"), [])) ?? [];
   const liste = tags
     .map(strPy)
     .filter((t) => stripPy(t) !== "")
@@ -183,7 +183,7 @@ export function extractCategory(tool: unknown): [string, Dict | null] | [null, n
 
 /** Titre lisible et lecture seule déclarés dans `annotations` (spec MCP) ; `{}` si rien. */
 export function extractAnnotations(tool: unknown): Dict {
-  const brut = ou(champ(tool, "annotations"), {});
+  const brut = ouPy(champ(tool, "annotations"), {});
   const ann = estDict(brut) ? brut : {};
   const out: Dict = {};
   const titre = lire(ann, "title");
@@ -198,7 +198,7 @@ function normaliserPolitique(cle: (typeof POLICY_KEYS)[number], v: unknown): unk
   if (cle === "timeout_s") {
     let s: number;
     try {
-      s = flottantPy(v);
+      s = floatPy(v);
     } catch (e) {
       if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return undefined;
       throw e;
@@ -219,17 +219,17 @@ function normaliserPolitique(cle: (typeof POLICY_KEYS)[number], v: unknown): unk
 
 /** `meta.policy` déclaré par le serveur (timeout, sériel, rejeu, élagage, rôles exclus), clés inconnues ignorées. */
 export function extractPolicy(tool: unknown): Dict {
-  const meta = ou(champ(tool, "meta", "_meta"), {});
+  const meta = ouPy(champ(tool, "meta", "_meta"), {});
   if (!estDict(meta)) return {};
   const fastmcp = lire(meta, "_fastmcp");
-  const pol = ou(lire(meta, "policy"), lire(estDict(fastmcp) ? fastmcp : {}, "policy"));
+  const pol = ouPy(lire(meta, "policy"), lire(estDict(fastmcp) ? fastmcp : {}, "policy"));
   if (!estDict(pol)) return {};
   const out: Dict = {};
   for (const cle of POLICY_KEYS) {
     const v = lire(pol, cle);
     if (v === null || v === undefined) continue;
     const norme = normaliserPolitique(cle, v);
-    if (norme !== undefined) poser(out, cle, norme);
+    if (norme !== undefined) poserCle(out, cle, norme);
   }
   return out;
 }
@@ -245,9 +245,9 @@ export function normalizeDescriptor(name: string, shipped: Dict | null | undefin
       : GENERIC_DISPLAY.hidden;
   return {
     name,
-    label: strPy(ou(lire(s, "label"), ou(statique["label"], name))),
-    icon: strPy(ou(lire(s, "icon"), ou(statique["icon"], GENERIC_DISPLAY.icon))),
-    color: strPy(ou(lire(s, "color"), ou(statique["color"], GENERIC_DISPLAY.color))),
+    label: strPy(ouPy(lire(s, "label"), ouPy(statique["label"], name))),
+    icon: strPy(ouPy(lire(s, "icon"), ouPy(statique["icon"], GENERIC_DISPLAY.icon))),
+    color: strPy(ouPy(lire(s, "color"), ouPy(statique["color"], GENERIC_DISPLAY.color))),
     hidden: veritePy(masque),
     tools: [],
   };
@@ -256,14 +256,14 @@ export function normalizeDescriptor(name: string, shipped: Dict | null | undefin
 /** Union de deux registres, `neuf` gagnant sur les clés communes ; rien de ce que connaît `ancien` ne disparaît. */
 export function mergeRegistries(ancien: Registre, neuf: Registre): Registre {
   const fusion = (cle: keyof Registre): Dict => {
-    const out = dictPy(ou(lire(ancien, cle), {}));
-    for (const [k, x] of Object.entries(dictPy(ou(lire(neuf, cle), {})))) poser(out, k, x);
+    const out = dictPy(ouPy(lire(ancien, cle), {}));
+    for (const [k, x] of Object.entries(dictPy(ouPy(lire(neuf, cle), {})))) poserCle(out, k, x);
     return out;
   };
   const descriptors: Dict = {};
   for (const reg of [ancien, neuf])
-    for (const [k, d] of Object.entries(exigerDict(ou(lire(reg, "descriptors"), {}))))
-      poser(descriptors, k, dictPy(d));
+    for (const [k, d] of Object.entries(exigerDict(ouPy(lire(reg, "descriptors"), {}))))
+      poserCle(descriptors, k, dictPy(d));
   const toolToCategory = fusion("tool_to_category");
   return {
     descriptors: descriptors as Record<string, Descripteur>,
@@ -311,20 +311,20 @@ export function ingestTools(
     if (!veritePy(nom)) continue;
     const tname = strPy(nom);
     const desc = champ(tool, "description");
-    if (veritePy(desc)) poser(toolDescriptions, tname, resumer(strPy(desc), 220));
+    if (veritePy(desc)) poserCle(toolDescriptions, tname, resumer(strPy(desc), 220));
     const pol = extractPolicy(tool);
-    if (Object.keys(pol).length > 0) poser(toolPolicy, tname, pol);
+    if (Object.keys(pol).length > 0) poserCle(toolPolicy, tname, pol);
     const ann = extractAnnotations(tool);
-    if (Object.keys(ann).length > 0) poser(toolAnnotations, tname, ann);
+    if (Object.keys(ann).length > 0) poserCle(toolAnnotations, tname, ann);
     const [cat, shipped] = extractCategory(tool);
     if (!cat) continue;
     const present = Object.hasOwn(descriptors, cat) ? descriptors[cat] : undefined;
     let d = present ?? normalizeDescriptor(cat, shipped);
     if (present !== undefined && veritePy(shipped))
       d = { ...normalizeDescriptor(cat, shipped), tools: present.tools };
-    poser(descriptors, cat, d);
+    poserCle(descriptors, cat, d);
     if (!d.tools.includes(tname)) d.tools.push(tname);
-    poser(toolToCategory, tname, cat);
+    poserCle(toolToCategory, tname, cat);
   }
   const nbOutils = Object.keys(toolToCategory).length;
   if (nbOutils === 0) {
@@ -387,7 +387,7 @@ export function getToolCategoriesDict(includeHidden = true): Record<string, stri
     if (!includeHidden && veritePy(lire(exigerDict(d), "hidden"))) continue;
     const outils = iterPy(Object.hasOwn(exigerDict(d), "tools") ? d.tools : []);
     if (outils === null) throw new ErreurPython("TypeError", "object is not iterable");
-    poser(out, nom, [...outils]);
+    poserCle(out, nom, [...outils]);
   }
   return out;
 }
@@ -395,7 +395,7 @@ export function getToolCategoriesDict(includeHidden = true): Record<string, stri
 /** Tous les noms d'outils connus ; vide = inconnu (ne rien rejeter). */
 export function allToolNames(includeHidden = true): Set<string> {
   const reg = getRegistry();
-  const t2c = exigerDict(ou(lire(reg, "tool_to_category"), {}));
+  const t2c = exigerDict(ouPy(lire(reg, "tool_to_category"), {}));
   if (includeHidden) return new Set(Object.keys(t2c));
   const caches = new Set(
     Object.entries(exigerDict(reg.descriptors))
@@ -430,8 +430,8 @@ export function getHiddenCategories(): string[] {
 /** Politique d'exécution déclarée pour l'outil, `{}` si inconnue (les appelants gardent leurs replis). */
 export function toolPolicy(toolName: string | null | undefined): Dict {
   if (!toolName) return {};
-  const politiques = exigerDict(ou(lire(getRegistry(), "tool_policy"), {}));
-  return dictPy(ou(lire(politiques, toolName), {}));
+  const politiques = exigerDict(ouPy(lire(getRegistry(), "tool_policy"), {}));
+  return dictPy(ouPy(lire(politiques, toolName), {}));
 }
 
 /** Fiche d'un outil pour le panneau : nom, titre, description courte, lecture seule (champs absents = non déclarés). */
@@ -439,10 +439,10 @@ export function toolInfo(toolName: string | null | undefined): Dict {
   const reg = getRegistry();
   const nom = toolName || "";
   const fiche: Dict = { name: nom };
-  const ann = exigerDict(ou(lire(exigerDict(ou(lire(reg, "tool_annotations"), {})), nom), {}));
+  const ann = exigerDict(ouPy(lire(exigerDict(ouPy(lire(reg, "tool_annotations"), {})), nom), {}));
   if (veritePy(lire(ann, "title"))) fiche["title"] = ann["title"];
   if (Object.hasOwn(ann, "read_only")) fiche["read_only"] = veritePy(ann["read_only"]);
-  const desc = lire(exigerDict(ou(lire(reg, "tool_descriptions"), {})), nom);
+  const desc = lire(exigerDict(ouPy(lire(reg, "tool_descriptions"), {})), nom);
   if (veritePy(desc)) fiche["description"] = desc;
   return fiche;
 }
@@ -453,14 +453,14 @@ export function toolsDeniedFor(
   fallback: Iterable<string> | null = [],
 ): Set<string> {
   const reg = getRegistry();
-  const politiques = ou(lire(reg, "tool_policy"), {});
+  const politiques = ouPy(lire(reg, "tool_policy"), {});
   const source = Object.hasOwn(reg, "source") ? reg.source : "empty";
   if (!veritePy(politiques) || source === "empty" || !veritePy(lire(reg, "tool_to_category")))
     return new Set(fallback ?? []);
   const r = lowerPy(stripPy(role || ""));
   const refuses = new Set<string>();
   for (const [outil, p] of Object.entries(exigerDict(politiques)))
-    if (contientPy(ou(lire(exigerDict(p), "deny_for"), []), r)) refuses.add(outil);
+    if (contientPy(ouPy(lire(exigerDict(p), "deny_for"), []), r)) refuses.add(outil);
   return refuses;
 }
 

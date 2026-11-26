@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/polaires.ts — coordonnées parallèles, radar, barres polaires et tableau (port de _chart/compile_echarts.py). */
-import { cleHashPy, strPy } from "@elpis/common";
+import { cleHashPy, strPy, versFlottantPy } from "@elpis/common";
 
 import { num } from "../normalise";
-import { fl, lg } from "../py";
+import { lg } from "../py";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, cartesian, label, legend, niceCeil, val } from "./commun";
@@ -47,7 +47,7 @@ export function cParallel(spec: Spec): [Opt, string] {
     const g = group !== null ? strPy(lg(r, group.name)) : "lignes";
     const ligne = m.map((c) => {
       const v = num(lg(r, c.name));
-      return v === null ? null : fl(v);
+      return v === null ? null : versFlottantPy(v);
     });
     const lignes = groups.get(g);
     if (lignes === undefined) groups.set(g, [ligne]);
@@ -83,7 +83,7 @@ export function cRadar(spec: Spec): [Opt, string] {
       name: ent !== null ? label(lg(r, ent.name)) : `#${i + 1}`,
       data: ys.map((c) => {
         const v = num(lg(r, c.name));
-        return v === null ? null : fl(v);
+        return v === null ? null : versFlottantPy(v);
       }),
     }));
     spec.notes.fix("one row per entity: axes = numeric columns");

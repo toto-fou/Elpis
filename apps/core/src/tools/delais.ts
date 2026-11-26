@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/delais.ts — délai d'attente d'un appel d'outil (`_tool_timeout_s` de llm_core/engine/tool_dispatch.py). */
-import { veritePy, floatPy as flottantPy } from "@elpis/common";
+import { veritePy, floatPy } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
 import { QUEUE_MAX_S } from "../images/base";
@@ -31,7 +31,7 @@ function surcharge(nom: string): number {
 function politique(nom: string): number {
   try {
     const pv = toolPolicy(nom)["timeout_s"];
-    return veritePy(pv) ? flottantPy(pv) : 0;
+    return veritePy(pv) ? floatPy(pv) : 0;
   } catch (e) {
     log.debug(`tool_timeout_policy : ${String(e)}`);
     return 0;

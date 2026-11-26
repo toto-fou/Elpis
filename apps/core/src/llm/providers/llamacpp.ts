@@ -10,7 +10,7 @@ import {
   estDict,
   longueurPy,
   getPy,
-  isdigitPy,
+  estChiffresPy,
   iterExige,
   warnThrottled,
 } from "@elpis/common";
@@ -229,7 +229,7 @@ export function sseError(errEntree: unknown): ProviderError {
   let statut = 0;
   const code = getPy(err, "code");
   if (typeof code === "number" && Number.isInteger(code) && code >= 400 && code <= 599) statut = code;
-  else if (typeof code === "string" && isdigitPy(code)) {
+  else if (typeof code === "string" && estChiffresPy(code)) {
     const n = intPy(code);
     if (n >= 400 && n <= 599) statut = n;
   }

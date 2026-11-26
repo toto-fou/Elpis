@@ -30,7 +30,7 @@ import {
 } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 
-import { lireConfigPy } from "./config-py";
+import { lireConfigPourEcrire } from "../admin/aides";
 import type { Journal } from "../journal";
 import { activeGenerations } from "./redemarrage";
 import type { SourceGenerations } from "./redemarrage";
@@ -225,7 +225,7 @@ function section(cfg: Dict): Dict {
 /** Section `database` de config.json ; rend la génération publiée. Sans bascule, la cible est rangée à part (`pending`). */
 export async function writeDatabaseConfig(cible: Dict, bascule: boolean): Promise<number> {
   return sousVerrouConfigJson(() => {
-    const cfg = lireConfigPy();
+    const cfg = lireConfigPourEcrire();
     const db = section(cfg);
     const vide = (v: unknown): boolean => v === undefined || v === null || v === "";
     if (!bascule) {

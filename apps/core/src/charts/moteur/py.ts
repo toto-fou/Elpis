@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/py.ts — arithmétique et conteneurs à la Python du moteur de graphiques (somme compensée, quantiles, puissances de 10, dict). */
-import { ErreurPython, estDict, FlottantPy, clesOrdonnees, versFlottantPy } from "@elpis/common";
+import { ErreurPython, estDict, FlottantPy, clesOrdonnees } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 /** Une ligne de données : `dict` Python, clés dans l'ordre d'insertion. */
 export type Ligne = Map<string, unknown>;
-
-/** Valeur à écrire en `float` Python (`12.0` et non `12`). */
-export const fl = versFlottantPy;
 
 /** `r.get(nom)`. */
 export function lg(r: Ligne, nom: string): unknown {

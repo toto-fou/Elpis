@@ -9,13 +9,12 @@ import {
   strPy,
   veritePy,
   getPy,
-  intPy as entierPy,
   estDict,
-  floatPy as flottantPy,
   longueurPy,
-  ouPy as ou,
   prefixePy,
   warnThrottled,
+  floatPy,
+  ouPy,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
@@ -36,8 +35,7 @@ export function durationMsFromTimings(timings: unknown): number | null {
   if (!estDict(timings)) return null;
   let total: number;
   try {
-    total =
-      flottantPy(ou(getPy(timings, "prompt_ms"), 0)) + flottantPy(ou(getPy(timings, "predicted_ms"), 0));
+    total = floatPy(ouPy(getPy(timings, "prompt_ms"), 0)) + floatPy(ouPy(getPy(timings, "predicted_ms"), 0));
   } catch (e) {
     if (typeTolere(e)) return null;
     throw e;
@@ -52,7 +50,7 @@ export async function uidPourNom(nom: unknown): Promise<number | null> {
   let uid: number | null;
   try {
     const ligne = await base().get<{ id: unknown }>("SELECT id FROM users WHERE username=?", [nom]);
-    uid = ligne ? entierPy(ligne.id) : null;
+    uid = ligne ? intPy(ligne.id) : null;
   } catch (e) {
     warnThrottled("[llm-journal] user lookup", e);
     return null;
@@ -216,7 +214,7 @@ export interface EchangeLlm {
 async function resoudreUid(userId: unknown): Promise<number | null> {
   let uid: number | null;
   try {
-    uid = userId !== null && userId !== undefined && stripPy(strPy(userId)) !== "" ? entierPy(userId) : null;
+    uid = userId !== null && userId !== undefined && stripPy(strPy(userId)) !== "" ? intPy(userId) : null;
   } catch (e) {
     if (!typeTolere(e)) throw e;
     uid = await uidPourNom(strPy(userId));
@@ -243,10 +241,10 @@ export async function captureLlmExchange(e: EchangeLlm): Promise<void> {
       requestJson = jsonBorne(e.requestPayload, maxBody);
     }
     const reponse = {
-      content: ou(e.content, ""),
-      tool_calls: ou(e.toolCalls, []),
-      usage: ou(e.usage, {}),
-      timings: ou(e.timings, {}),
+      content: ouPy(e.content, ""),
+      tool_calls: ouPy(e.toolCalls, []),
+      usage: ouPy(e.usage, {}),
+      timings: ouPy(e.timings, {}),
       finish_reason: e.finishReason ?? null,
     };
     const responseJson = jsonBorne(reponse, maxBody);

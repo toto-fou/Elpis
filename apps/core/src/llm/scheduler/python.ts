@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/scheduler/python.ts — `str.strip()`, `int()`, `float()` de Python, ceux de @elpis/common (réexports de transition). */
+/** apps/core/src/llm/scheduler/python.ts — `int()` et `float()` de Python (ceux de @elpis/common), `null` là où ils lèvent. */
 import { ErreurPython, floatPy, intPy } from "@elpis/common";
-
-export { stripPy as stripPython } from "@elpis/common";
 
 /** `int(texte)` ; `null` là où Python lève `ValueError`. */
 export function entierPython(s: string): number | null {

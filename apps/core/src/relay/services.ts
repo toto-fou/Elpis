@@ -4,14 +4,13 @@ import { statSync } from "node:fs";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 
-import { groupeDonnees, strPy, veritePy, isErrno, warnThrottled } from "@elpis/common";
+import { groupeDonnees, strPy, veritePy, isErrno, warnThrottled, estDict, lire } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { Agent, FormData, request } from "undici";
 
 import { journal as journalDomaine } from "../journal";
 import type { Journal } from "../journal";
 import { urlAmont } from "./chemins";
-import { estDict, lire } from "./dict";
 import { isLoopback, sandboxHostFor } from "./hotes";
 import { decrire } from "./http";
 import { entetesRelais } from "./identite";

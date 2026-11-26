@@ -11,21 +11,21 @@ import {
   ErreurPython,
   ErreurZip,
   fixePy,
-  FlottantPy as FlottantJson,
+  FlottantPy,
   groupeDonnees,
   reprPy,
   sansAccentsPy,
   stripPy,
   strPy,
   BLANC_PY,
-  intPy as entierPy,
   longueurPy,
   lowerPy,
-  poserCle as poser,
   prefixePy,
   bestEffort,
   isErrno,
   warnThrottled,
+  intPy,
+  poserCle,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
@@ -38,7 +38,6 @@ import {
   estFichier,
   estSous,
   existe,
-  FlottantPy as FlottantFrontmatter,
   invalidateSkillsScanCache,
   nomDe,
   parentDe,
@@ -126,10 +125,10 @@ function ou(a: unknown, b: unknown): unknown {
 
 /** Frontmatter vers valeur JSON de Python (`dict` en objet, `float` gardé flottant). */
 function versJsonPy(v: unknown): unknown {
-  if (v instanceof FlottantFrontmatter) return new FlottantJson(v.valeur);
+  if (v instanceof FlottantPy) return new FlottantPy(v.valeur);
   if (v instanceof Map) {
     const out: Dict = {};
-    for (const [k, x] of v) poser(out, String(k), versJsonPy(x));
+    for (const [k, x] of v) poserCle(out, String(k), versJsonPy(x));
     return out;
   }
   return Array.isArray(v) ? v.map(versJsonPy) : v;
@@ -175,11 +174,6 @@ const [POIDS_NOM, POIDS_TAGS, POIDS_DOMAINE, POIDS_DESC] = [3.0, 2.0, 1.5, 1.0];
 const FACTEUR_RADICAL = 0.5;
 const PREFIXE_MIN = 4;
 const LONGUEUR_RADICAL_MIN = 4;
-
-/** `_strip_accents` : NFKD sans marques combinantes (« déploiement » → « deploiement »). */
-export function stripAccents(texte: string): string {
-  return sansAccentsPy(texte);
-}
 
 export function tokenize(texte: string | null | undefined): string[] {
   return (lowerPy(sansAccentsPy(texte || "")).match(JETON) ?? []).filter(
@@ -936,7 +930,7 @@ export async function findUserSkillDir(userSkillsDir: string, ident: unknown): P
 }
 
 /** Plafond d'un fichier groupé ajouté par `skill_add_file`. */
-export const SKILL_FILE_MAX_BYTES = entierPy(process.env["SKILL_FILE_MAX_BYTES"] ?? String(256 * 1024));
+export const SKILL_FILE_MAX_BYTES = intPy(process.env["SKILL_FILE_MAX_BYTES"] ?? String(256 * 1024));
 
 /** Écrit un fichier groupé (script, référence…) dans un skill perso existant, au format dossier. */
 export async function addUserSkillFile(
@@ -986,11 +980,11 @@ export async function addUserSkillFile(
 
 // ── Paquets .zip ─────────────────────────────────────────────────────────
 
-export const SKILL_ZIP_MAX_BYTES = entierPy(process.env["SKILL_ZIP_MAX_BYTES"] ?? String(25 * 1024 * 1024));
-export const SKILL_ZIP_MAX_UNCOMPRESSED = entierPy(
+export const SKILL_ZIP_MAX_BYTES = intPy(process.env["SKILL_ZIP_MAX_BYTES"] ?? String(25 * 1024 * 1024));
+export const SKILL_ZIP_MAX_UNCOMPRESSED = intPy(
   process.env["SKILL_ZIP_MAX_UNCOMPRESSED"] ?? String(25 * 1024 * 1024),
 );
-export const SKILL_ZIP_MAX_FILES = entierPy(process.env["SKILL_ZIP_MAX_FILES"] ?? "500");
+export const SKILL_ZIP_MAX_FILES = intPy(process.env["SKILL_ZIP_MAX_FILES"] ?? "500");
 
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 

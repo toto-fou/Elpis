@@ -11,16 +11,16 @@ import {
   stripPy,
   strPy,
   veritePy,
-  intPy as entierPy,
   estDict,
   exigerDict,
-  floatPy as flottantPy,
   iterPy,
   lire,
   longueurPy,
   lowerPy,
-  ouPy as ou,
   warnThrottled,
+  intPy,
+  floatPy,
+  ouPy,
 } from "@elpis/common";
 import {
   asStr,
@@ -69,7 +69,7 @@ export function resolveText(node: unknown, defaut = ""): string {
 
 function entierOuZero(v: unknown): number {
   try {
-    return entierPy(v);
+    return intPy(v);
   } catch (e) {
     if (!estErreurPython(e, "TypeError", "ValueError", "OverflowError")) throw e;
     return 0;
@@ -86,7 +86,7 @@ export class ContextConfig {
     const defaut = 1.0 / CHARS_PER_TOKEN;
     this.tpc =
       bestEffort("[context] tokens per char", () =>
-        flottantPy(deepGet(this.raw, "budgets.tokens_per_char", defaut)),
+        floatPy(deepGet(this.raw, "budgets.tokens_per_char", defaut)),
       ) ?? defaut;
   }
 
@@ -130,7 +130,7 @@ export class ContextConfig {
   toolTimeoutS(name: string): number {
     let v: number;
     try {
-      v = flottantPy(ou(deepGet(this.raw, `tools.${name}.timeout_s`, 0), 0));
+      v = floatPy(ouPy(deepGet(this.raw, `tools.${name}.timeout_s`, 0), 0));
     } catch (e) {
       if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
       v = 0;
@@ -145,7 +145,7 @@ export class ContextConfig {
   /** Vrai si une catégorie listée dans `tool_gating.gated` (`keyword:a,b`) n'a aucun de ses mots-clés dans le texte. */
   categoryGatedOut(category: string | null | undefined, keywordsText: string | null = ""): boolean {
     if (!category || !this.gatingEnabled()) return false;
-    const regle = lire(exigerDict(ou(deepGet(this.raw, "tool_gating.gated", {}), {})), category);
+    const regle = lire(exigerDict(ouPy(deepGet(this.raw, "tool_gating.gated", {}), {})), category);
     if (regle === null || regle === undefined) return false;
     const texte = strPy(regle);
     if (!texte.startsWith("keyword:")) return false;
@@ -160,7 +160,7 @@ export class ContextConfig {
 
   /** Estimation en tokens : `len(s)` en points de code × `budgets.tokens_per_char` (sinon 1/`CHARS_PER_TOKEN`). */
   estTokens(s: string | null | undefined): number {
-    return entierPy(longueurPy(s || "") * this.tpc);
+    return intPy(longueurPy(s || "") * this.tpc);
   }
 
   /** Budgets d'avertissement au chargement (`fail_on_overrun` lève), puis signal du gating inerte. */
@@ -185,7 +185,7 @@ export class ContextConfig {
   private signalerGatingInerte(): void {
     try {
       if (!this.gatingEnabled()) return;
-      const gated = ou(deepGet(this.raw, "tool_gating.gated", {}), {});
+      const gated = ouPy(deepGet(this.raw, "tool_gating.gated", {}), {});
       if (!veritePy(gated)) return;
       const elements = iterPy(gated);
       if (elements === null) throw new ErreurPython("TypeError", "object of this type has no len()");

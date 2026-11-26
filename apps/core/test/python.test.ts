@@ -3,10 +3,8 @@
 import { describe, expect, it } from "vitest";
 import {
   dictPy,
-  intPy as entierPy,
   estChiffresPy,
   estDict,
-  floatPy as flottantPy,
   longueurPy,
   lowerPy,
   lstripPy,
@@ -15,6 +13,8 @@ import {
   splitlinesPy,
   splitPy,
   ErreurPython,
+  intPy,
+  floatPy,
 } from "@elpis/common";
 
 import { FlottantPy } from "../src/skills/frontmatter";
@@ -65,8 +65,8 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
   });
 
   it("int() et float() refusent les chiffres ajoutés après Unicode 15.1", () => {
-    for (const c of v.entiers) rejouer(() => entierPy(c.texte), c, `int(${JSON.stringify(c.texte)})`);
-    for (const c of v.flottants) rejouer(() => flottantPy(c.texte), c, `float(${JSON.stringify(c.texte)})`);
+    for (const c of v.entiers) rejouer(() => intPy(c.texte), c, `int(${JSON.stringify(c.texte)})`);
+    for (const c of v.flottants) rejouer(() => floatPy(c.texte), c, `float(${JSON.stringify(c.texte)})`);
   });
 
   it("splitlines, split, strip, len, tranche et lower sur des textes piégeux", () => {
@@ -86,7 +86,7 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
 
 function entierOuNaN(c: string): number {
   try {
-    return entierPy(c);
+    return intPy(c);
   } catch (e) {
     if (e instanceof ErreurPython) return Number.NaN;
     throw e;

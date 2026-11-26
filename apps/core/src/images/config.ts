@@ -16,11 +16,11 @@ import {
   strPy,
   urlsplit,
   veritePy,
-  intPy as entierPy,
   estDict,
   lire,
   longueurPy,
   lowerPy,
+  intPy,
 } from "@elpis/common";
 import {
   cheminCopieConfigJson,
@@ -140,7 +140,7 @@ export function parseSize(size: unknown): [number, number] | null {
   let w: number;
   let h: number;
   try {
-    [w, h] = [entierPy(m[1] ?? ""), entierPy(m[2] ?? "")];
+    [w, h] = [intPy(m[1] ?? ""), intPy(m[2] ?? "")];
   } catch (e) {
     if (e instanceof ErreurPython) return null;
     throw e;
@@ -181,7 +181,7 @@ function groupes(valeur: unknown): number[] {
   for (const v of valeur.slice(0, 200)) {
     let g: number;
     try {
-      g = entierPy(v);
+      g = intPy(v);
     } catch (e) {
       if (e instanceof ErreurPython && e.type === "OverflowError") throw e;
       continue;
@@ -286,7 +286,7 @@ export function effectiveMaxN(cfg: Readonly<Dict> | ConfigImage): number {
       throw new ErreurPython("TypeError", "expected string or bytes-like object");
     if (DALLE3.test(modele)) return 1;
   }
-  return entierPy(veritePy(c["max_n"]) ? c["max_n"] : 1);
+  return intPy(veritePy(c["max_n"]) ? c["max_n"] : 1);
 }
 
 export function sidesFor(cfg: ConfigImage): number[] {

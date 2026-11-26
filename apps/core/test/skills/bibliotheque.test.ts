@@ -23,9 +23,10 @@ import {
   ArchiveZip,
   ecrireZip,
   ErreurPython,
-  FlottantPy as FlottantJson,
+  FlottantPy,
   pyJsonDumps,
   pyJsonLoads,
+  sansAccentsPy,
 } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
 
@@ -64,14 +65,12 @@ import {
   SkillSaveError,
   slugFromSkillMd,
   slugifyName,
-  stripAccents,
   syncUserSkillsMirror,
   tokenize,
   uneLigne,
 } from "../../src/skills/bibliotheque";
 import type { SkillSpec } from "../../src/skills/bibliotheque";
 import { pyJoin } from "../../src/skills/chemins";
-import { FlottantPy as FlottantFrontmatter } from "../../src/skills/frontmatter";
 import type { Frontmatter } from "../../src/skills/frontmatter";
 import { VERROU_DELAI_S } from "../../src/skills/verrou";
 import { ecrireArbre, empreinteArbre, poserEnv, relatif } from "./arbre";
@@ -104,7 +103,7 @@ const V = pyJsonLoads(
   readFileSync(new URL("../vecteurs/skills-bibliotheque.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
 const json = (x: unknown): string => pyJsonDumps(x);
-const nombre = (v: unknown): number => (v instanceof FlottantJson ? v.valeur : Number(v));
+const nombre = (v: unknown): number => (v instanceof FlottantPy ? v.valeur : Number(v));
 const dossiers: string[] = [];
 let remettreEnv: () => void = () => undefined;
 
@@ -137,11 +136,11 @@ afterAll(async () => {
 /** Valeur de frontmatter des vecteurs (`$dict` en Map, `$float` en flottant du parseur). */
 function decoderFm(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(decoderFm);
-  if (v instanceof FlottantJson) return new FlottantFrontmatter(v.valeur);
+  if (v instanceof FlottantPy) return new FlottantPy(v.valeur);
   if (typeof v === "object" && v !== null) {
     const o = v as Record<string, unknown>;
     if ("$dict" in o) return new Map((o["$dict"] as [string, unknown][]).map(([k, x]) => [k, decoderFm(x)]));
-    if ("$float" in o) return new FlottantFrontmatter(Number(o["$float"]));
+    if ("$float" in o) return new FlottantPy(Number(o["$float"]));
   }
   return v;
 }
@@ -227,7 +226,7 @@ describe("slugs, jetons et rendus (vecteurs Python)", () => {
     for (const c of V.slugs) expect(slugifyName(c.texte), json(c.texte)).toBe(c.slug);
     for (const c of V.jetons) {
       expect(tokenize(c.texte), json(c.texte)).toEqual(c.jetons);
-      expect(stripAccents(c.texte), json(c.texte)).toBe(c.sans_accents);
+      expect(sansAccentsPy(c.texte), json(c.texte)).toBe(c.sans_accents);
     }
   });
 
@@ -260,7 +259,7 @@ describe("slugs, jetons et rendus (vecteurs Python)", () => {
   it("NFKD sans marques combinantes sur tous les points de code (Unicode 15.1)", () => {
     const valeurs: string[] = [];
     for (let c = 0; c < 0x110000; c++)
-      if (c < 0xd800 || c > 0xdfff) valeurs.push(stripAccents(String.fromCodePoint(c)));
+      if (c < 0xd800 || c > 0xdfff) valeurs.push(sansAccentsPy(String.fromCodePoint(c)));
     expect(createHash("sha256").update(pyJsonDumps(valeurs), "ascii").digest("hex")).toBe(
       V.empreinte_sans_accents,
     );

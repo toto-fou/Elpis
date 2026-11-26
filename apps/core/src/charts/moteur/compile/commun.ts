@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/commun.ts — briques communes des compilateurs ECharts : mise en forme française, catégories × séries, options de base (port de _chart/compile_echarts.py, début). */
-import { comparePointsDeCode, ErreurPython, FlottantPy, formatValeur, rstripPy, strPy } from "@elpis/common";
+import {
+  comparePointsDeCode,
+  ErreurPython,
+  FlottantPy,
+  formatValeur,
+  rstripPy,
+  strPy,
+  versFlottantPy,
+} from "@elpis/common";
 
 import type { Column } from "../normalise";
 import { monthKey, num, toDate } from "../normalise";
@@ -8,7 +16,6 @@ import {
   el,
   enFlottant,
   entier,
-  fl,
   flottant,
   lg,
   plancherLog10,
@@ -61,7 +68,7 @@ export function ou0(x: number | null): Terme {
 
 /** Résultat d'une somme Python prêt à écrire. */
 export function sortieTerme(t: Terme): Nb {
-  return t.f ? fl(t.v) : t.v;
+  return t.f ? versFlottantPy(t.v) : t.v;
 }
 
 const ESPACE_FINE = " ";
@@ -75,8 +82,8 @@ export function fr(v: number | null, unit = "", digits = 2): string {
   else if (a >= 1e6) [s, suf] = [v / 1e6, " M"];
   else if (a >= 1e4) [s, suf] = [v / 1e3, " k"];
   let txt = digits
-    ? rstripPy(rstripPy(formatValeur(fl(s), `,.${digits}f`), "0"), ".")
-    : formatValeur(fl(s), ",.0f");
+    ? rstripPy(rstripPy(formatValeur(versFlottantPy(s), `,.${digits}f`), "0"), ".")
+    : formatValeur(versFlottantPy(s), ",.0f");
   txt = txt.replaceAll(",", ESPACE_FINE).replaceAll(".", ",").replaceAll("-", "−");
   const sep = unit ? ESPACE_FINE : "";
   return !suf || !unit ? `${txt}${suf}${sep}${unit}` : `${txt}${suf}${unit}`;
@@ -89,7 +96,7 @@ function entierSuperieur(r: bigint, v: number): boolean {
 
 /** Plafond « rond » d'une valeur : forme à écrire (int, float ou grand entier) et valeur flottante, convertie seulement à la demande comme Python. */
 export function niceCeil(v: number): { valeur: () => number; sortie: number | bigint | FlottantPy } {
-  if (v <= 0) return { valeur: () => 1, sortie: fl(1) };
+  if (v <= 0) return { valeur: () => 1, sortie: versFlottantPy(1) };
   const e = puissance10(plancherLog10(v));
   const multiples = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
   for (const m of multiples) {
@@ -99,15 +106,15 @@ export function niceCeil(v: number): { valeur: () => number; sortie: number | bi
         if (entierSuperieur(r, v)) return { valeur: () => enFlottant(r), sortie: r };
       } else {
         const x = m * enFlottant(e);
-        if (x >= v) return { valeur: () => x, sortie: fl(x) };
+        if (x >= v) return { valeur: () => x, sortie: versFlottantPy(x) };
       }
     } else {
       const x = m * e;
-      if (x >= v) return { valeur: () => x, sortie: fl(x) };
+      if (x >= v) return { valeur: () => x, sortie: versFlottantPy(x) };
     }
   }
   if (typeof e === "bigint") return { valeur: () => enFlottant(10n * e), sortie: 10n * e };
-  return { valeur: () => 10 * e, sortie: fl(10 * e) };
+  return { valeur: () => 10 * e, sortie: versFlottantPy(10 * e) };
 }
 
 /** Libellé d'une catégorie : « (vide) », entier sans « .0 », sinon `str`. */
@@ -242,7 +249,7 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
     name,
     data: keys.map((k) => {
       const v = s.get(k);
-      return v === undefined || v === null ? null : fl(v);
+      return v === undefined || v === null ? null : versFlottantPy(v);
     }),
   }));
 
@@ -357,7 +364,7 @@ export function markLines(spec: Spec, axis: string): Opt | null {
     label: { position: "insideEndTop", color: "@ink2", fontSize: 11 },
     data: spec.opts.lines.map((ln) => {
       const texte = ln.label || fr(ln.value, spec.opts.unit);
-      return { [axis]: fl(ln.value), name: texte, label: { formatter: texte } };
+      return { [axis]: versFlottantPy(ln.value), name: texte, label: { formatter: texte } };
     }),
   };
 }

@@ -11,6 +11,7 @@ import {
   maxPy,
   strPy,
   stripPy,
+  versFlottantPy,
 } from "@elpis/common";
 
 import { num, toDate } from "../normalise";
@@ -18,7 +19,6 @@ import {
   el,
   ceilPy,
   enFlottant,
-  fl,
   floorPy,
   fmeanPy,
   lg,
@@ -98,12 +98,12 @@ export function cScatter(spec: Spec): [Opt, string] {
     const yv = num(lg(r, ys.name));
     if (xv === null || yv === null) continue;
     const g = group !== null ? strPy(lg(r, group.name)) : ys.name;
-    const valeur: unknown[] = [typeof xv === "string" ? xv : fl(xv), fl(yv)];
+    const valeur: unknown[] = [typeof xv === "string" ? xv : versFlottantPy(xv), versFlottantPy(yv)];
     const it: Opt = { value: valeur };
     if (size !== null) {
       const sv = num(lg(r, size.name)) || 0;
-      valeur.push(sv ? fl(sv) : 0);
-      it["symbolSize"] = smax ? fl(arrondiPy(8 + 40 * Math.sqrt(Math.max(sv, 0) / smax), 1)) : 10;
+      valeur.push(sv ? versFlottantPy(sv) : 0);
+      it["symbolSize"] = smax ? versFlottantPy(arrondiPy(8 + 40 * Math.sqrt(Math.max(sv, 0) / smax), 1)) : 10;
     }
     if (nameCol !== null) it["name"] = strPy(lg(r, nameCol.name));
     const pt: Point = { it, x: typeof xv === "string" ? null : xv, y: yv };
@@ -152,8 +152,8 @@ export function cScatter(spec: Spec): [Opt, string] {
         name: `Tendance (R² = ${fixePy(r2, 2)})`,
         symbol: "none",
         data: [
-          [fl(x0), fl(a * x0 + b)],
-          [fl(x1), fl(a * x1 + b)],
+          [versFlottantPy(x0), versFlottantPy(a * x0 + b)],
+          [versFlottantPy(x1), versFlottantPy(a * x1 + b)],
         ],
         lineStyle: { type: "dashed", width: 1.5, color: "@ink2" },
         itemStyle: { color: "@ink2" },
@@ -161,7 +161,7 @@ export function cScatter(spec: Spec): [Opt, string] {
         silent: true,
       });
       spec.notes.fix(
-        `trend: y = ${formatValeur(fl(a), ".3g")}*x + ${formatValeur(fl(b), ".3g")} (R² = ${fixePy(r2, 2)})`,
+        `trend: y = ${formatValeur(versFlottantPy(a), ".3g")}*x + ${formatValeur(versFlottantPy(b), ".3g")} (R² = ${fixePy(r2, 2)})`,
       );
     }
   }
@@ -296,8 +296,8 @@ export function cHeatmap(spec: Spec): [Opt, string] {
   const vmin = diverging ? -maxPy(Math.abs(lo), hi) : lo;
   const vmax = diverging ? maxPy(Math.abs(lo), hi) : hi;
   o["visualMap"] = {
-    min: fl(vmin),
-    max: fl(vmax),
+    min: versFlottantPy(vmin),
+    max: versFlottantPy(vmax),
     calculable: true,
     orient: "horizontal",
     left: "center",
@@ -328,7 +328,7 @@ export function cHeatmap(spec: Spec): [Opt, string] {
     const r = vmax > vmin ? (v - vmin) / (vmax - vmin) : 0.5;
     const strong = diverging ? Math.abs(r - 0.5) > 0.3 : r > 0.55;
     return {
-      value: [xi.get(a), yi.get(b), fl(v)],
+      value: [xi.get(a), yi.get(b), versFlottantPy(v)],
       name: `${a} · ${b} : ${fr(v, spec.opts.unit)}`,
       label: { color: strong ? "@onhi" : "@onlo" },
     };
@@ -418,7 +418,7 @@ export function cCalendar(spec: Spec): [Opt, string] {
       data: tries
         .filter(([d]) => d.startsWith(y))
         .map(([d, v]) => ({
-          value: [d, fl(v)],
+          value: [d, versFlottantPy(v)],
           name: `${Number(d.slice(8))} ${el(MONTHS_FR, Number(d.slice(5, 7)) - 1)} ${d.slice(0, 4)} : ${fr(v, spec.opts.unit)}`,
         })),
     });
@@ -426,8 +426,8 @@ export function cCalendar(spec: Spec): [Opt, string] {
   const vals = [...pts.values()];
   if (vals.length === 0) throw new ErreurPython("ValueError", "min() iterable argument is empty");
   o["visualMap"] = {
-    min: fl(minListe(vals)),
-    max: fl(maxListe(vals)),
+    min: versFlottantPy(minListe(vals)),
+    max: versFlottantPy(maxListe(vals)),
     calculable: false,
     orient: "horizontal",
     left: "center",
@@ -479,7 +479,7 @@ export function cBoxplot(spec: Spec): [Opt, string] {
   const outliers: unknown[][] = [];
   const rawPts: unknown[][] = [];
   let names: string[];
-  const nombre = (x: number | null): unknown => (x === null ? null : fl(x));
+  const nombre = (x: number | null): unknown => (x === null ? null : versFlottantPy(x));
   const boxesNum: (number | null)[][] = [];
   if (pre.min_ !== null && pre.q1 !== null && pre.median !== null && pre.q3 !== null && mxc !== null) {
     const g = d[0] ?? null;
@@ -524,9 +524,9 @@ export function cBoxplot(spec: Spec): [Opt, string] {
       const [lo, q1, med, q3, hi, out] = quartiles(xs);
       const arrondies = [lo, q1, med, q3, hi].map((v) => arrondiPy(v, 4));
       boxesNum.push(arrondies);
-      boxes.push(arrondies.map((v) => fl(v)));
-      for (const v of out) outliers.push([gi, fl(v)]);
-      if (xs.length <= 60) for (const v of xs) rawPts.push([gi, fl(v)]);
+      boxes.push(arrondies.map((v) => versFlottantPy(v)));
+      for (const v of out) outliers.push([gi, versFlottantPy(v)]);
+      if (xs.length <= 60) for (const v of xs) rawPts.push([gi, versFlottantPy(v)]);
     });
   }
   const o = base(spec);
@@ -714,7 +714,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
     spec.notes.warn("OHLC columns not named: order assumed open, high, low, close");
   } else
     throw new SpecError("candlestick: needs open, high, low, close columns", "", [
-      { date: "2026-03-02", open: 101.2, high: fl(104), low: 100.5, close: 103.1 },
+      { date: "2026-03-02", open: 101.2, high: versFlottantPy(104), low: 100.5, close: 103.1 },
     ]);
   const xcol = spec.x ?? cols.find((c) => c.kind === "date") ?? dims(cols)[0] ?? null;
   let rows = spec.rows;
@@ -748,7 +748,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
   o["xAxis"] = { type: "category", data: cats, boundaryGap: true, axisTick: { show: false } };
   o["yAxis"] = { type: "value", scale: true, _fmt: true };
   const sortie = (d: [number, number, number, number] | "-"): unknown =>
-    d === "-" ? "-" : d.map((v) => fl(v));
+    d === "-" ? "-" : d.map((v) => versFlottantPy(v));
   o["series"] = [
     {
       type: "candlestick",
@@ -768,7 +768,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
     const closes = data.map((d) => (d === "-" ? null : d[1]));
     const ma = closes.map((_, i) => {
       const win = closes.slice(Math.max(0, i - 4), i + 1).filter((v): v is number => v !== null);
-      return win.length === 5 ? fl(arrondiPy(sommePy(win) / win.length, 4)) : "-";
+      return win.length === 5 ? versFlottantPy(arrondiPy(sommePy(win) / win.length, 4)) : "-";
     });
     o["series"].push({
       type: "line",
@@ -789,7 +789,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
   const last = bougies.at(-1);
   const variation =
     first !== undefined && last !== undefined && first[0]
-      ? `${formatValeur(fl((100 * (last[1] - first[0])) / first[0]), "+.1f")} %`
+      ? `${formatValeur(versFlottantPy((100 * (last[1] - first[0])) / first[0]), "+.1f")} %`
       : "—";
   return [o, `candlestick · ${cats.length} periods · change ${variation}`];
 }

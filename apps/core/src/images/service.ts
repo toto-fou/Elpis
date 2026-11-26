@@ -10,12 +10,12 @@ import {
   stripPy,
   strPy,
   veritePy,
-  intPy as entierPy,
   estDict,
   lire,
   longueurPy,
   prefixePy,
   warnThrottled,
+  intPy,
 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
@@ -53,7 +53,7 @@ const sec = (): number => performance.now() / 1000;
 export function getProvider(cfg: Readonly<Dict>, horloges?: Horloges): ImageProvider {
   const key = strPy(cfg["api_key"] ?? "");
   const commun = {
-    timeoutSec: entierPy(Object.hasOwn(cfg, "timeout_sec") ? cfg["timeout_sec"] : 180),
+    timeoutSec: intPy(Object.hasOwn(cfg, "timeout_sec") ? cfg["timeout_sec"] : 180),
     verify: veritePy(Object.hasOwn(cfg, "verify") ? cfg["verify"] : true),
     caPem: strPy(cfg["ca_pem"] ?? ""),
     apiKey: key,
@@ -117,7 +117,7 @@ export function forgetCapabilities(): void {
 /** `_int(v, défaut)` : `int()` ; TypeError et ValueError donnent le défaut, OverflowError remonte. */
 function entierOu(v: unknown, defaut: number): number {
   try {
-    return entierPy(v);
+    return intPy(v);
   } catch (e) {
     if (e instanceof ErreurPython && e.type === "OverflowError") throw e;
     return defaut;
@@ -148,7 +148,7 @@ export async function buildRequest(
       throw refus("Taille non proposée par ce moteur : " + tailles.map((t) => strPy(t)).join(", ") + ".");
   } else {
     [w, h] = [roundStep(w), roundStep(h)];
-    const maxSide = entierPy(veritePy(cfg["max_side"]) ? cfg["max_side"] : 2048);
+    const maxSide = intPy(veritePy(cfg["max_side"]) ? cfg["max_side"] : 2048);
     if (Math.max(w, h) > maxSide) throw refus(`Image trop grande : ${maxSide} px au plus par côté.`);
   }
   const brut = caps === null ? undefined : lire(caps, "limits");
@@ -301,7 +301,7 @@ export async function runGeneration(
 ): Promise<ImageResult[]> {
   const provider = getProvider(await avecCle(cfg), options.horloges);
   if (cfg["provider"] !== "openai") return provider.generate(req, onProgress, signal);
-  const cap = Object.hasOwn(cfg, "max_concurrent") ? entierPy(cfg["max_concurrent"]) : 1;
+  const cap = Object.hasOwn(cfg, "max_concurrent") ? intPy(cfg["max_concurrent"]) : 1;
   const creneau = await prendreCreneau(strPy(cfg["url"] ?? ""), cap, options.priorite ?? "high", signal, () =>
     onProgress("waiting", null),
   );
@@ -456,7 +456,7 @@ export async function generateAndStore(
     edit: req.initImage !== null && req.initImage.length > 0,
   };
   if (veritePy(o.extra)) Object.assign(params, { ...o.extra });
-  const keep = entierPy(cfg["keep_per_user"]);
+  const keep = intPy(cfg["keep_per_user"]);
   const refs = await saveImages(base, o.userId, o.chatId, o.prompt, {
     model,
     params,

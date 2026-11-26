@@ -424,9 +424,9 @@ describe("partiels et reprise d'un flux coupé", () => {
     const vus: string[] = [];
     const cb = F.skipping((s) => {
       vus.push(s);
-    }, 3);
+    }, 5);
     for (const s of ["😀b", "cde", "f"]) await cb!(s);
-    expect(vus).toEqual(["de", "f"]);
+    expect(vus).toEqual(["e", "f"]);
   });
 });
 

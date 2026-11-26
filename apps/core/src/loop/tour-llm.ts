@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/tour-llm.ts — un tour LLM de la boucle : rappels de flux, compaction, élagage, ajustement au contexte, appel dans le slot, récupérations, décodage. */
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
-import {
-  arrondiEntierPy,
-  CancelledError,
-  estDict,
-  estErreurAnnulation,
-  intPy,
-  strPy,
-  stripPy,
-} from "@elpis/common";
+import { arrondiEntierPy, CancelledError, estDict, estErreurAnnulation, intPy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -841,7 +833,7 @@ export async function callLlm(
   let iterThinking = thinkingParts.join("");
   let rc = msg["content"];
   if (Array.isArray(rc)) rc = rc.map((b) => (estDict(b) ? strPy(b["text"] || "") : strPy(b))).join("");
-  let rawContent = stripPy(rc !== null && rc !== undefined ? strPy(rc) : "");
+  let rawContent = (rc !== null && rc !== undefined ? strPy(rc) : "").trim();
   const rawContentExact = rc !== null && rc !== undefined ? strPy(rc) : "";
   if (!iterThinking) {
     [iterThinking, rawContent] = extractThinking(rawContent, { truncated: strPy(finish || "") === "length" });

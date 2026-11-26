@@ -8,7 +8,7 @@ import {
   estErreurAnnulation,
   intPy,
   longueurPy,
-  prefixePy,
+  safeSlice,
   pyJsonDumps,
 } from "@elpis/common";
 
@@ -290,7 +290,7 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
   const rappel = allowed.includes("todowrite") ? await todoStatusReminder(username, chatId) : null;
   const brut = [rappel, ax].filter(Boolean).join("\n\n");
   const room = o.userSuffixRoom;
-  const suffixe = room === null || room === undefined ? brut : prefixePy(brut, Math.max(0, room));
+  const suffixe = room === null || room === undefined ? brut : safeSlice(brut, 0, Math.max(0, room));
   if (suffixe) {
     const queue = workingMessages[workingMessages.length - 1];
     if (estDict(queue) && queue["role"] === "user") {

@@ -1,0 +1,1 @@
+- Internal: the live-streamed answer text (UTF-16 offsets in the live emitter, the stream resume skip, the user-suffix room) and its strip invariant (final text, thinking split, live rest) now use native string forms; offsets count UTF-16 units like the browser, identical for ordinary text.

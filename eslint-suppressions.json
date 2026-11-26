@@ -779,7 +779,7 @@
   },
   "apps/core/src/loop/chat-commun.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/loop/dispatch-outils.ts": {
@@ -794,7 +794,7 @@
   },
   "apps/core/src/loop/flux-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/loop/journal-llm.ts": {
@@ -814,7 +814,7 @@
   },
   "apps/core/src/loop/orchestrateur.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/loop/reconciliation-raisonnement.ts": {
@@ -849,12 +849,12 @@
   },
   "apps/core/src/loop/texte-direct.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/loop/tour-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/loop/travail.ts": {
@@ -1537,7 +1537,7 @@
   },
   "apps/core/src/turn/execution.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/turn/fichiers-joints.ts": {
@@ -2113,12 +2113,7 @@
   },
   "apps/core/test/loop/texte-direct-differentiel.test.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/test/loop/texte-direct.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/test/loop/tour-llm.test.ts": {

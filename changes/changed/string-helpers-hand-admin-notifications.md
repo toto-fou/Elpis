@@ -1,0 +1,1 @@
+- Internal: admin integrations, prompts and image routes, notifications, the common event journal and appearance (skins) use native string forms; their text limits count UTF-16 units instead of code points.

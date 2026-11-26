@@ -472,14 +472,14 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           {
             ok: true,
             category: "CHATBOT_SYSTEM",
-            size_chars: longueurPy(ecrit),
+            size_chars: ecrit.length,
             path: path.join(dossier(), "CHATBOT_SYSTEM.md"),
           },
         ]);
         expect(readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8")).toBe(ecrit);
         const relu = await appel(V.ids["admin"] ?? 0, "GET", "/api/admin/system-prompts/CHATBOT_SYSTEM");
         const vu = ecrit.replace(/\r\n?/gu, "\n");
-        expect(relu.json()).toEqual({ category: "CHATBOT_SYSTEM", content: vu, size_chars: longueurPy(vu) });
+        expect(relu.json()).toEqual({ category: "CHATBOT_SYSTEM", content: vu, size_chars: vu.length });
       }
     });
 

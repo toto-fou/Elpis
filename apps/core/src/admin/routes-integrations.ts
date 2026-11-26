@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-integrations.ts — `/api/admin` des intégrations (tests du service RAG et du moteur vocal), des prompts système et du manifeste MCP (shared_infra/routes/admin/integrations.py, system_prompts.py, shared_infra/mcp/panel.py). */
 import {
+  bestEffort,
   encoderUtf8Py,
   ErreurPython,
   estDict,
   estErreurPython,
-  FlottantPy,
   floatPy,
+  FlottantPy,
   getPy,
   HttpError,
   intPy,
+  JSONDecodeError,
   longueurPy,
   maxPy,
   minPy,
@@ -17,6 +19,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { httpsEnabled } from "@elpis/config";
@@ -69,7 +72,8 @@ function messageDe(e: unknown): string {
 function corpsTolere(req: FastifyRequest): unknown {
   try {
     return corpsJsonValeurs(req);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof HttpError || e instanceof SyntaxError || e instanceof JSONDecodeError)) throw e;
     return {};
   }
 }
@@ -117,15 +121,14 @@ function corpsVoix(req: FastifyRequest): Dict {
 
 /** `(nb_tokens, exact)` : `/tokenize` du moteur s'il répond, sinon l'estimation de l'application. */
 async function compterJetons(texte: string): Promise<[number, boolean]> {
-  try {
-    const n = await countTokensExact(texte);
-    if (typeof n === "number" && Number.isInteger(n) && n > 0) return [n, true];
-  } catch {
-    // moteur absent : estimation
-  }
+  const n = await bestEffort("[admin] exact token count unavailable, estimating", () =>
+    countTokensExact(texte),
+  );
+  if (typeof n === "number" && Number.isInteger(n) && n > 0) return [n, true];
   try {
     return [intPy(estTokensText(texte)), false];
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] token estimate failed", e);
     return [0, false];
   }
 }
@@ -200,7 +203,8 @@ async function vueManifeste(): Promise<Dict> {
     const vivantes: Dict = {};
     for (const [k, v] of Object.entries(getToolCategoriesDict())) if (v.length > 0) vivantes[k] = v.length;
     vue["live_categories"] = vivantes;
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] live tool categories unavailable", e);
     vue["live_categories"] = {};
   }
   vue["manifest_path"] = manifestPath();

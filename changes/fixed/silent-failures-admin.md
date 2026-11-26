@@ -1,0 +1,1 @@
+- Console: fallbacks are narrowed and traced instead of swallowed (unreadable config, tool host manifest, placements, prompt files, sandbox rollback); a save whose merged config cannot be re-read is now refused instead of skipping the managed-setting check; a failed sandbox folder deletion shows a generic message and logs the detail under `[admin]`.

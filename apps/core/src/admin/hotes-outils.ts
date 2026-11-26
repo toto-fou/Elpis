@@ -3,8 +3,9 @@
 import { randomBytes } from "node:crypto";
 
 import {
-  FlottantPy,
+  bestEffort,
   floatPy,
+  FlottantPy,
   getPy,
   intPy,
   ouPy,
@@ -15,6 +16,7 @@ import {
   texteJsonPy,
   texteOu,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
@@ -82,7 +84,8 @@ export async function transportsParFamille(
     const out = new Map<string, Set<string>>();
     for (const [famille, v] of Object.entries(eps)) if (estDict(v)) out.set(famille, new Set(Object.keys(v)));
     return out;
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] tool host manifest unreadable", e);
     return null;
   } finally {
     await client.aclose();
@@ -101,7 +104,8 @@ export async function listPlacements(base: Executeur): Promise<Dict[]> {
       created_at: new FlottantPy(floatPy(r[2])),
       updated_at: new FlottantPy(floatPy(r[3])),
     }));
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] sandbox placements unreadable", e);
     return [];
   }
 }
@@ -193,10 +197,6 @@ export async function migrateUser(
   const archive = await exporterTravail(uid, source || hoteParDefaut());
   const n = await importerTravail(uid, vers, archive);
   await assign(uid, vers);
-  try {
-    await synchroniserMiroir(uid);
-  } catch {
-    // best-effort, comme le Python
-  }
+  await bestEffort("[admin] sandbox mirror sync after move", () => synchroniserMiroir(uid));
   return { ok: true, moved: true, from: source, to: vers, files: n, bytes: archive.length };
 }

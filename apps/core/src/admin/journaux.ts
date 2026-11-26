@@ -2,7 +2,16 @@
 /** apps/core/src/admin/journaux.ts — fin du journal JSONL commun, filtrée (access_logging.read_recent_events). */
 import { readFile } from "node:fs/promises";
 
-import { ErreurPython, FlottantPy, getPy, lowerPy, nomTypePy, pyJsonLoads } from "@elpis/common";
+import {
+  ErreurPython,
+  FlottantPy,
+  getPy,
+  isErrno,
+  lowerPy,
+  nomTypePy,
+  pyJsonLoads,
+  warnThrottled,
+} from "@elpis/common";
 
 export interface FiltresJournal {
   readonly limit: number;
@@ -59,7 +68,8 @@ export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): 
     let octets: Buffer;
     try {
       octets = await readFile(fichier);
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT")) warnThrottled("[admin] log file unreadable", e);
       continue;
     }
     for (const ligne of lignes(octets).reverse()) {

@@ -4,6 +4,7 @@ import { connect } from "node:net";
 
 import {
   arrondiEntierPy,
+  bestEffort,
   ErreurPython,
   estDict,
   fixePy,
@@ -15,8 +16,8 @@ import {
   nomTypePy,
   ouPy,
   port,
-  strPy,
   stripPy,
+  strPy,
   urlsplit,
   veritePy,
   versFlottantPy,
@@ -90,14 +91,17 @@ export function svc(
 /** `_short` : `http://10.0.0.5:8081/v1/chat/completions` → `10.0.0.5:8081`. */
 export function court(url: string): string {
   if (!url) return "";
-  try {
-    const u = urlsplit(url.includes("://") ? url : `http://${url}`);
-    const hote = hostname(u) ?? "";
-    const p = port(u);
-    return p ? `${hote}:${p}` : hote;
-  } catch {
-    return Array.from(url).slice(0, 60).join("");
-  }
+  const abrege = bestEffort(
+    "[admin] URL not parseable for display",
+    () => {
+      const u = urlsplit(url.includes("://") ? url : `http://${url}`);
+      const hote = hostname(u) ?? "";
+      const p = port(u);
+      return p ? `${hote}:${p}` : hote;
+    },
+    () => true,
+  );
+  return abrege ?? Array.from(url).slice(0, 60).join("");
 }
 
 /** `_fmt_bytes` : o et Ko sans décimale, au-delà une décimale à virgule. */
@@ -117,15 +121,16 @@ const pluriel = (n: number, mot: string): string => `${mot}${n > 1 ? "s" : ""}`;
 
 /** `_shared_service_reachable` : le port de l'URL accepte-t-il une connexion TCP ? */
 export function portJoignable(url: string, delaiS = TCP_TIMEOUT): Promise<boolean> {
-  let hote: string;
-  let numero: number;
-  try {
-    const u = urlsplit(url.includes("://") ? url : `http://${url}`);
-    hote = hostname(u) || "127.0.0.1";
-    numero = port(u) || (u.scheme === "https" ? 443 : 80);
-  } catch {
-    return Promise.resolve(false);
-  }
+  const cible = bestEffort(
+    "[admin] URL not parseable for reachability probe",
+    () => {
+      const u = urlsplit(url.includes("://") ? url : `http://${url}`);
+      return { hote: hostname(u) || "127.0.0.1", numero: port(u) || (u.scheme === "https" ? 443 : 80) };
+    },
+    () => true,
+  );
+  if (cible === undefined) return Promise.resolve(false);
+  const { hote, numero } = cible;
   return new Promise((resolve) => {
     let so: ReturnType<typeof connect>;
     try {

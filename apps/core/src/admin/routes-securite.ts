@@ -13,12 +13,14 @@ import {
   floatPy,
   getPy,
   HttpError,
+  JSONDecodeError,
   lowerPy,
   poserCle,
   stripPy,
   texteOu,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readConfigJson, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
@@ -79,7 +81,8 @@ function cheminEntier(requete: FastifyRequest, nom: string): number {
 function corpsOuVide(requete: FastifyRequest): unknown {
   try {
     return corpsJsonValeurs(requete);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof HttpError || e instanceof SyntaxError || e instanceof JSONDecodeError)) throw e;
     return {};
   }
 }
@@ -87,7 +90,8 @@ function corpsOuVide(requete: FastifyRequest): unknown {
 function clientLocal(requete: FastifyRequest): boolean {
   try {
     return estLocalDirect(requete.socket.remoteAddress, requete.headers);
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] local client check failed, refusing", e);
     return false;
   }
 }

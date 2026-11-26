@@ -43,7 +43,8 @@ function corpsDeMain(texte: string): Record<string, unknown> {
   let corps: unknown;
   try {
     corps = JSON.parse(texte);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return {};
   }
   if (corps === null || corps === false || corps === 0 || corps === "") return {};

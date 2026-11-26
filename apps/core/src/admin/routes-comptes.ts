@@ -46,6 +46,7 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readConfigJson } from "@elpis/config";
@@ -503,7 +504,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     let autorisations: Dict[];
     try {
       autorisations = await listGrants(base, cible, maintenant());
-    } catch {
+    } catch (e) {
+      warnThrottled("[admin] account grants unreadable", e);
       autorisations = [];
     }
     const flottant = (v: number | null): unknown => (v === null ? null : versFlottantPy(v));
@@ -540,7 +542,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     let politiques: Map<string, { engine_keys: unknown; can_manage_models: unknown }>;
     try {
       politiques = await listPolicies(base, "group");
-    } catch {
+    } catch (e) {
+      warnThrottled("[admin] group policies unreadable", e);
       politiques = new Map();
     }
     for (const g of liste) {

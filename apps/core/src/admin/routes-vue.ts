@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-vue.ts — console : vue d'ensemble, réglages en attente de redémarrage, journaux récents et terminaux (admin/overview.py, logs.py, system.py). */
 import { ligneUtilisateur } from "@elpis/auth";
-import { floatPy, HttpError, intPy, maxPy, minPy, stripPy, versFlottantPy } from "@elpis/common";
+import {
+  bestEffort,
+  floatPy,
+  HttpError,
+  intPy,
+  maxPy,
+  minPy,
+  stripPy,
+  versFlottantPy,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -67,7 +77,12 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
   /** Tournée partagée sous verrou : une seule collecte à la fois, refaite si périmée ou forcée. */
   async function rafraichir(force: boolean): Promise<void> {
     if (frais() && !force) return;
-    while (enCours) await enCours.catch(() => undefined);
+    for (let attente = enCours; attente; attente = enCours)
+      await bestEffort(
+        "[admin] overview refresh already running",
+        () => attente,
+        () => true,
+      );
     if (frais() && !force) return;
     enCours = (async () => {
       cache.data = await collecter(dep.sondes, dep.faits, dep.journal, maintenant);
@@ -137,7 +152,8 @@ export function creerFamilleAdminVue(dep: DependancesAdminVue): Famille {
       anciens = dep
         .journalRecent()
         .map((l) => ({ id: versFlottantPy(l.id), message: l.message, level: l.level }));
-    } catch {
+    } catch (e) {
+      warnThrottled("[admin] recent log buffer unreadable", e);
       anciens = [];
     }
     return reponseJsonPy(

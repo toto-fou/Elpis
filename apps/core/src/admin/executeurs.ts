@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/executeurs.ts — réglages des bacs à sable vus et validés par la console, conteneurs des comptes relevés par l'hôte d'outils (shared_infra/routes/admin/executors.py, executors/_user_sandbox.py, _image_loader.py). */
 import {
+  bestEffort,
   ErreurPython,
   estDict,
   estErreurPython,
@@ -22,6 +23,7 @@ import {
   strPy,
   texteNet,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict, Reseau } from "@elpis/common";
 import {
@@ -426,7 +428,8 @@ export async function conteneursPerimes(
       });
     }
     return perimes;
-  } catch {
+  } catch (e) {
+    warnThrottled("[admin] stale sandbox containers not listed", e);
     return [];
   }
 }
@@ -500,7 +503,7 @@ export async function etatDomaines(
   const etat: Record<string, Record<string, string[] | null>> = {};
   const attentes: Promise<void>[] = [];
   const avecDomaines = profils.filter((p) => p.mode === "allowlist_ip" && p.domains.length > 0);
-  const h = avecDomaines.length > 0 ? await machine().catch(() => null) : null;
+  const h = avecDomaines.length > 0 ? ((await bestEffort("[admin] host addresses", machine)) ?? null) : null;
   for (const p of avecDomaines) {
     const parDomaine: Record<string, string[] | null> = {};
     etat[p.id] = parDomaine;

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import {
+  bestEffort,
   ecrireSecret,
   egalPy,
   ErreurJsonPy,
@@ -27,6 +28,7 @@ import {
   stripPy,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -224,7 +226,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const v = borneEntier(getPy(corps, "threshold_tokens"), 0, 4_000_000, c.COMPACTION_THRESHOLD_TOKENS);
       c.COMPACTION_THRESHOLD_TOKENS = v <= 0 ? 0 : maxPy(2_048, v);
     }
-    await fermerClient().catch(() => undefined);
+    await bestEffort("[admin] LLM client close", fermerClient);
     try {
       await sousVerrouConfigJson(() => {
         const cfg = lireConfigPourEcrire();
@@ -280,7 +282,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
     let cfg: unknown;
     try {
       cfg = pyJsonLoads(contenu);
-    } catch {
+    } catch (e) {
+      warnThrottled("[admin] config.json is not valid JSON, masking as text", e);
       return masquerSecretsTexte(contenu);
     }
     if (!estDict(cfg)) return contenu;
@@ -315,7 +318,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       if (existePy(chemin)) {
         try {
           disque = pyJsonLoads(lireTextePy(chemin));
-        } catch {
+        } catch (e) {
+          warnThrottled("[admin] config.json unreadable before save, treated as empty", e);
           disque = null;
         }
       }
@@ -342,8 +346,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       let final: unknown;
       try {
         final = pyJsonLoads(texte);
-      } catch {
-        final = {};
+      } catch (e) {
+        warnThrottled("[admin] merged config not parseable, save refused", e);
+        throw new HttpError(500, "Enregistrement impossible : le fichier n'a pas été modifié.");
       }
       const geres = cheminsGeresChanges(estDict(final) ? final : {}, avantDisque);
       if (geres.length) throw new HttpError(400, refusGereInstallation(geres));
@@ -355,7 +360,10 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       }
       try {
         ecrit = pyJsonLoads(texte);
-      } catch {
+      } catch (e) {
+        dep.journal.error(
+          `[admin] saved config not parseable, audit diff incomplete (${e instanceof Error ? e.name : "non-error"})`,
+        );
         ecrit = {};
       }
     });

@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { finished, Readable } from "node:stream";
 
 import { estInterSite } from "@elpis/auth";
-import { estDict, FlottantPy, HttpError, poserCle } from "@elpis/common";
+import { bestEffort, estDict, FlottantPy, HttpError, poserCle } from "@elpis/common";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 import { corpsJsonValeurs, entrees, py } from "@elpis/http";
 import { cleAuditCourante, etatEcritureAudit, JOUR_AUDIT, verifierJournalAudit } from "@elpis/security";
@@ -197,11 +197,9 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
     if (!rep.raw.writableEnded) arret.abort();
     liberer();
   });
-  try {
-    rep.raw.setTimeout(EXPORT_INACTIF_MS, () => rep.raw.destroy());
-  } catch {
-    /* réponse sans socket (tests par injection) */
-  }
+  bestEffort("[admin] audit export inactivity timeout", () =>
+    rep.raw.setTimeout(EXPORT_INACTIF_MS, () => rep.raw.destroy()),
+  );
   const dossier = etatEcritureAudit().dossier;
   const bilan: BilanExport = { lignes: 0, sautes: [] };
   async function* flux(): AsyncGenerator<Buffer> {

@@ -14,31 +14,6 @@
       "count": 3
     }
   },
-  "apps/core/src/cli/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/cli/identite.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/cli/journal-cli.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/cli/lanceur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/cli/rag.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/core/src/context/assemblage.ts": {
     "elpis/no-silent-failure": {
       "count": 3

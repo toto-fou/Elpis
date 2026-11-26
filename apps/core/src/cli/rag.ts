@@ -147,8 +147,8 @@ async function qdrant(dep: DependancesDiagnosticRag, l: LigneDiagnostic[]): Prom
         niveau: "info",
         texte: `Qdrant : ${autres} collection(s) étrangère(s) au RAG intégré`,
       });
-  } catch {
-    // liste illisible : la santé suffit au diagnostic
+  } catch (e) {
+    l.push({ niveau: "info", texte: `Qdrant : liste des collections illisible (${texteErreur(e)})` });
   }
   l.push({ niveau: "ok", texte: `Qdrant (${url}) : version ${s.version ?? "inconnue"}${detail}` });
 }

@@ -25,7 +25,12 @@ let emb: FauxEmbeddings;
 const serveurs: Server[] = [];
 /** Faux extracteur : santé, puis extraction d'un fichier relu dans SA racine (qui peut différer de celle du core). */
 const ext = { url: "", racine: "", jeton: JETON, sante: 200, isole: true, modes: [] as number[] };
-const qdrant = { url: "", ok: true, noms: ["elpis_3f9a1c2e5b7d4e8f9a0b1c2d3e4f5a6b", "documents"] };
+const qdrant = {
+  url: "",
+  ok: true,
+  liste: true,
+  noms: ["elpis_3f9a1c2e5b7d4e8f9a0b1c2d3e4f5a6b", "documents"],
+};
 
 async function ecouter(s: Server): Promise<string> {
   serveurs.push(s);
@@ -93,6 +98,7 @@ beforeAll(async () => {
   qdrant.url = await ecouter(
     createServer((req, res) => {
       if (!qdrant.ok) return void res.writeHead(500).end();
+      if (!qdrant.liste && req.url === "/collections") return void res.writeHead(500).end();
       res.writeHead(200, { "content-type": "application/json" });
       if (req.url === "/") res.end(JSON.stringify({ title: "qdrant", version: "1.16.3" }));
       else if (req.url === "/healthz") res.end("ok");
@@ -113,6 +119,7 @@ beforeEach(() => {
   mkdirSync(magasin, { mode: 0o700 });
   Object.assign(ext, { racine: magasin, jeton: JETON, sante: 200, isole: true });
   qdrant.ok = true;
+  qdrant.liste = true;
   emb.panne = false;
   config();
 });
@@ -173,6 +180,13 @@ describe("./elpis doctor : RAG", () => {
     expect(l.join("\n")).toContain("info magasin partagé avec l'extracteur : non vérifié sous root");
     rmSync(magasin, { recursive: true });
     expect((await niveaux()).join("\n")).toContain("pas encore créé");
+  });
+
+  it("liste des collections illisible alors que Qdrant est sain : info, sans changer le code de sortie", async () => {
+    qdrant.liste = false;
+    const l = (await niveaux()).join("\n");
+    expect(l).toMatch(/info Qdrant : liste des collections illisible/u);
+    expect(l).toMatch(/ok Qdrant \(.*\) : version 1\.16\.3/u);
   });
 
   it("Qdrant en panne, embeddings non configurés ou en panne, OCR configuré", async () => {

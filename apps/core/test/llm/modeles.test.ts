@@ -444,7 +444,7 @@ describe("état des modèles diffusé et crochets du bus", () => {
     expect([...m.cacheModeles.CURRENT_LOADED_MODELS]).toEqual(["llava"]);
   });
 
-  it("crochets : ouverture d'un flux = UNE sonde de fond, rafraîchir sur ordre, visibilité ouverte en cas de doute", async () => {
+  it("crochets : ouverture d'un flux = UNE sonde de fond, rafraîchir sur ordre, visibilité refusée en cas de doute", async () => {
     m.ports.installerDiffusion({ diffuser: () => undefined });
     servirEtat("a");
     m.cacheModeles.surOuvertureFlux();
@@ -455,7 +455,7 @@ describe("état des modèles diffusé et crochets du bus", () => {
     m.cacheModeles.rafraichirModeles();
     await attendre(100);
     expect(s.sur("/health")).toHaveLength(2);
-    expect(m.cacheModeles.peutVoirModeles(1)).toBe(true);
+    expect(m.cacheModeles.peutVoirModeles(1)).toBe(false);
     const vus: unknown[] = [];
     m.ports.installerAccesMoteurs({
       peutUtiliserMoteur: (uid, cle) => {
@@ -473,6 +473,6 @@ describe("état des modèles diffusé et crochets du bus", () => {
         throw new Error("base");
       },
     });
-    expect(m.cacheModeles.peutVoirModeles(3)).toBe(true);
+    expect(m.cacheModeles.peutVoirModeles(3)).toBe(false);
   });
 });

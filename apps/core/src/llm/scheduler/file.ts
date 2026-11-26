@@ -2,6 +2,8 @@
 /** apps/core/src/llm/scheduler/file.ts — `LLMQueue` : par serveur, le modèle (niveau 1), puis ses créneaux (niveau 2). */
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { journalDe } from "@elpis/common";
+
 import { Disjoncteur, reglagesDisjoncteur } from "./disjoncteur";
 import type { ClasserErreur, Horloge, ReglagesDisjoncteur } from "./disjoncteur";
 import { ajouterDuree, construireEtat, DEFAULT_ESTIMATE_MS, estimerDuree, resoudreMode } from "./etat";
@@ -376,7 +378,10 @@ class SlotFile implements Slot {
         if (prise) this.yieldForTools();
       }
     });
-    this.suite = appel.catch(() => undefined);
+    // The failure reaches the caller through the returned promise; the chain only keeps going.
+    this.suite = appel.catch((e: unknown) =>
+      journalDe("llm-queue").debug(`[llm] queued call failed: ${e instanceof Error ? e.name : "non-error"}`),
+    );
     return appel;
   }
 }

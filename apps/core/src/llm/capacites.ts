@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/capacites.ts — capacités du llama-server intégré (`/props`, `/slots`) et mode d'ordonnancement effectif (`auto` re-sondé après un échec). */
-import { quotePy, strPy, veritePy, estDict, getPy, iterExige } from "@elpis/common";
+import {
+  quotePy,
+  strPy,
+  veritePy,
+  estDict,
+  getPy,
+  iterExige,
+  bestEffort,
+  warnThrottled,
+} from "@elpis/common";
 import { config, liveConfigValue } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -73,7 +82,8 @@ async function essayerSlots(
     if (Array.isArray(corps)) return corps.length > 0;
     if (estDict(corps)) return Object.keys(corps).length > 0 && !Object.hasOwn(corps, "role");
     return true;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] /slots probe failed", e);
     return false;
   }
 }
@@ -183,15 +193,12 @@ export function maybeReprobeCapabilities(): void {
   if (maintenant - (probeState.ts || 0.0) < PROBE_RETRY_TTL_S) return;
   probeState.ts = maintenant;
   probeState.inflight = true;
-  const tache = detectLlamaCapabilities(3.0)
-    .then(
-      () => undefined,
-      () => undefined,
-    )
-    .finally(() => {
+  const tache = bestEffort("[llm] capabilities re-probe failed", () => detectLlamaCapabilities(3.0)).finally(
+    () => {
       probeState.inflight = false;
       resondages.delete(tache);
-    });
+    },
+  );
   resondages.add(tache);
 }
 

@@ -2,7 +2,16 @@
 /** apps/core/src/llm/providers/llama-flux.ts — flux reprenable de llama-server : session nommée (HMAC), reprise, arrêt explicite, fin du raisonnement, signe de vie observé. */
 import { createHmac } from "node:crypto";
 
-import { rstripPy, strPy, utf8Remplace, veritePy, estDict, getPy, iterExige } from "@elpis/common";
+import {
+  rstripPy,
+  strPy,
+  utf8Remplace,
+  veritePy,
+  estDict,
+  getPy,
+  iterExige,
+  warnThrottled,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -122,7 +131,8 @@ export const ALIVE_SIGNAL = new Map<string, boolean>();
 function aliveKey(model: unknown): string {
   try {
     return currentEngine().cacheKey(strPy(veritePy(model) ? model : ""));
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine cache key failed, using model id", e);
     return strPy(veritePy(model) ? model : "");
   }
 }

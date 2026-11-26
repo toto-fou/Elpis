@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`), sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
-import { ErreurPython, intPy, stripPy, veritePy, estDict, getPy } from "@elpis/common";
+import { ErreurPython, intPy, stripPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
@@ -108,7 +108,8 @@ export async function fromConnector(connectorId: unknown): Promise<number> {
   let ligne: unknown;
   try {
     ligne = await connecteurs().getMeta(intPy(connectorId));
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] connector context window lookup failed", e);
     return 0;
   }
   if (!estDict(ligne)) return 0;
@@ -178,7 +179,8 @@ export async function resolveContextWindow(
   if (cible === null || (cible.isLocalLlamacpp ?? true)) {
     try {
       return await getModelContextSize(modelId || "");
-    } catch {
+    } catch (e) {
+      warnThrottled("[llm] model context size lookup failed", e);
       return 0;
     }
   }

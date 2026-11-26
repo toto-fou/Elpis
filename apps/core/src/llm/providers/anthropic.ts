@@ -12,6 +12,7 @@ import {
   getPy,
   iterExige,
   mettreAJourPy,
+  warnThrottled,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -392,8 +393,8 @@ interface Rappels {
 async function sansErreur(fn: () => Promise<void> | void): Promise<void> {
   try {
     await fn();
-  } catch {
-    // pré-affichage au mieux
+  } catch (e) {
+    warnThrottled("[llm] anthropic display callback failed", e);
   }
 }
 

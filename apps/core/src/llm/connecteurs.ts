@@ -12,6 +12,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readConfigJson } from "@elpis/config";
@@ -96,7 +97,8 @@ export function allowedProviderTypes(cfg: unknown = null): string[] {
     try {
       const lue = readConfigJson();
       conf = veritePy(lue) ? lue : {};
-    } catch {
+    } catch (e) {
+      warnThrottled("[llm] config read failed, no provider type allowed", e);
       return [];
     }
   }
@@ -115,7 +117,8 @@ export async function compteAdmin(base: Executeur, userId: number): Promise<bool
   try {
     const role = await base.valeurs("SELECT is_admin FROM users WHERE id=?", [userId]);
     return role[0] !== undefined && Number(role[0][0]) === 1;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] admin lookup failed, treated as non-admin", e);
     return false;
   }
 }
@@ -440,8 +443,8 @@ export async function bumpLastUsed(base: Executeur, connectorId: number): Promis
         "WHERE id = (SELECT secret_id FROM llm_connectors WHERE id = ?)",
       [t, connectorId],
     );
-  } catch {
-    return;
+  } catch (e) {
+    warnThrottled("[llm] connector last-used update failed", e);
   }
 }
 

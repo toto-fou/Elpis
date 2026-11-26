@@ -10,6 +10,7 @@ import {
   veritePy,
   estDict,
   getPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -37,7 +38,8 @@ function setCtxCache(cle: string, valeur: number): void {
 export async function autoloadSuffix(): Promise<string> {
   try {
     return (await engineCaps()).autoloadParam ? "&autoload=false" : "";
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine capabilities lookup failed, plain probe", e);
     return "";
   }
 }

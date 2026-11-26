@@ -12,6 +12,8 @@ import {
   strPy,
   stripPy,
   veritePy,
+  warnThrottled,
+  ErreurPython,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 
@@ -28,6 +30,7 @@ import {
   ReadTimeout,
   ReponseHttp,
   WriteTimeout,
+  ResponseNotRead,
 } from "./client-http";
 import { dormir, engineUrlHeaders, monotonic } from "./llama-http";
 import { currentEngine } from "./moteurs";
@@ -42,7 +45,8 @@ export const lastSuccessByEngine = new Map<string, number>();
 function currentEngineKey(): string {
   try {
     return currentEngine().key;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] current engine key unreadable", e);
     return "builtin";
   }
 }
@@ -72,7 +76,8 @@ function cfg(nom: string, defaut: number): number {
 function codeStatut(e: HTTPStatusError): number {
   try {
     return intPy(e.response.statusCode);
-  } catch {
+  } catch (e2) {
+    warnThrottled("[llm] provider status code unreadable", e2);
     return 0;
   }
 }
@@ -134,8 +139,9 @@ export function errorBodyText(e: unknown, limit = 2000): string {
   try {
     const t = reponse.text;
     return prefixePy(typeof t === "string" ? t : "", limit);
-  } catch {
-    return "";
+  } catch (e2) {
+    if (e2 instanceof ResponseNotRead) return "";
+    throw e2;
   }
 }
 
@@ -319,14 +325,16 @@ export function retryAfterSeconds(
     brut = stripPy(e.response.headers.get("retry-after-ms") || "");
     if (brut) return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, floatPy(brut) / 1000.0));
     brut = stripPy(e.response.headers.get("retry-after") || "");
-  } catch {
-    return null;
+  } catch (e2) {
+    if (e2 instanceof ErreurPython) return null;
+    throw e2;
   }
   if (!brut) return null;
   let secondes: number;
   try {
     secondes = floatPy(brut);
-  } catch {
+  } catch (e2) {
+    if (!(e2 instanceof ErreurPython)) throw e2;
     const now = maintenant();
     const quand = parseHttpDate(brut, now);
     if (quand === null) return null;
@@ -361,7 +369,8 @@ async function sondeSante(): Promise<number | null> {
     const client = eng.isBuiltin ? getLlmClient() : getLlmClient(eng.baseRoot);
     const r = await client.get(url, { timeout: 3.0, headers: entetes });
     return r.statusCode;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine health probe failed", e);
     return null;
   }
 }

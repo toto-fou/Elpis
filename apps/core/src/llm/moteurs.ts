@@ -2,10 +2,18 @@
 /** apps/core/src/llm/moteurs.ts — serveur d'inférence visé par un appel (`EngineRef`) : intégré, connecteur de la cible, ou surcharge explicite. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, rstripPy, stripPy, urlsplit, veritePy, intPy as entierPy } from "@elpis/common";
+import {
+  ErreurPython,
+  rstripPy,
+  stripPy,
+  urlsplit,
+  veritePy,
+  intPy as entierPy,
+  warnThrottled,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { cibleDuContexte, resolveLlmTarget } from "./cible";
+import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
 import { connecteurs } from "./ports";
 import { profilDuType } from "./profils";
 import type { ProfilMoteur } from "./profils";
@@ -118,7 +126,8 @@ export function racineIntegre(): string {
   try {
     const p = urlsplit(config.LLAMA_URL || "");
     return p.scheme && p.netloc ? `${p.scheme}://${p.netloc}` : "";
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] built-in server URL unreadable", e);
     return "";
   }
 }
@@ -187,8 +196,9 @@ export function currentEngine(): EngineRef {
   if (moteur) return moteur;
   try {
     return engineForTarget(cibleDuContexte());
-  } catch {
-    return builtinEngine();
+  } catch (e) {
+    warnThrottled("[llm] engine resolution failed, turn refused", e);
+    throw new EngineUnavailable("key", "Le serveur sélectionné est illisible (clé).", { cause: e });
   }
 }
 
@@ -209,7 +219,8 @@ export async function resolveEngineForUser(
   let cible;
   try {
     cible = await resolveLlmTarget(userId, cid, null, { strict: true, touch: false });
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] connector target resolution failed", e);
     return null;
   }
   return engineForTarget(cible);
@@ -224,7 +235,8 @@ export async function engineLimits(engine: EngineRef): Promise<[number, number]>
   if (engine.isBuiltin) {
     try {
       return [entierOu(config.LLAMA_MAX_MODELS, 1), entierOu(config.LLAMA_MAX_CONCURRENCY, 1)];
-    } catch {
+    } catch (e) {
+      warnThrottled("[llm] built-in engine limits unreadable", e);
       return [1, 1];
     }
   }
@@ -232,7 +244,8 @@ export async function engineLimits(engine: EngineRef): Promise<[number, number]>
   let meta;
   try {
     meta = (await connecteurs().getMeta(engine.connectorId)) || {};
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] connector limits lookup failed", e);
     return [0, 0];
   }
   return [entierOu(meta.max_models, 0), entierOu(meta.max_concurrency, 0)];

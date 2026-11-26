@@ -10,6 +10,7 @@ import {
   veritePy,
   estDict,
   getPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -95,7 +96,8 @@ function cacheFrais(ts: Map<string, number>, cle: string): boolean {
 function engineKey(modelId: string | null | undefined): string {
   try {
     return currentEngine().cacheKey(modelId);
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine cache key failed, using model id", e);
     return modelId || "";
   }
 }

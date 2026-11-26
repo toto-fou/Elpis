@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llama-modeles.ts — modèles d'un llama-server en mode routeur : inventaire (cache 3 s), chargement, déchargement, suivi réel d'un chargement. */
-import { intPy, stripPy, strPy, veritePy, estDict, getPy, iterExige } from "@elpis/common";
+import { intPy, stripPy, strPy, veritePy, estDict, getPy, iterExige, warnThrottled } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 
 import { journal } from "../../journal";
@@ -141,8 +141,8 @@ async function poster(
       log.debug(`${chemin} ignoré : pas d'API de modèles`);
       return false;
     }
-  } catch {
-    // capacités illisibles : on tente quand même
+  } catch (e) {
+    warnThrottled("[llm] engine capabilities lookup failed, trying anyway", e);
   }
   try {
     const r = await clientPour(racine, eng).post(`${racine}${chemin}`, {
@@ -218,7 +218,8 @@ export async function watchLoad(
   const [racine, headers, cacheV, eng] = resoudre(baseUrl);
   try {
     if (!(await capsPour(baseUrl, eng)).modelsSse) return null;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] engine capabilities lookup failed, no model stream", e);
     return null;
   }
   let client: ClientHttp | null = null;

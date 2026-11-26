@@ -2,7 +2,15 @@
 /** apps/core/src/llm/cible.ts — cible d'inférence de la requête (`LlmTarget`) portée par AsyncLocalStorage, et sa résolution par connecteur. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { stripPy, strPy, veritePy, intPy as entierPy, estChiffresPy } from "@elpis/common";
+import {
+  stripPy,
+  strPy,
+  veritePy,
+  intPy as entierPy,
+  estChiffresPy,
+  bestEffort,
+  warnThrottled,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { connecteurs } from "./ports";
@@ -90,8 +98,8 @@ export class EngineUnavailable extends Error {
   override name = "EngineUnavailable";
   readonly reason: RaisonIndisponible;
 
-  constructor(reason: RaisonIndisponible, message: string) {
-    super(message);
+  constructor(reason: RaisonIndisponible, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.reason = reason;
   }
 }
@@ -103,13 +111,14 @@ const MESSAGES: Readonly<Record<Exclude<RaisonIndisponible, "forbidden">, string
   provider: "Ce fournisseur n'est plus autorisé sur cette instance.",
 };
 
-/** `llm.allowed_provider_types` revérifié à chaque résolution pour le compte propriétaire ; illisible = rien d'interdit. */
+/** `llm.allowed_provider_types` revérifié à chaque résolution pour le compte propriétaire ; illisible = refusé (le contrôle échoue fermé). */
 async function providerAllowed(userId: number, providerType: unknown): Promise<boolean> {
   if (!veritePy(providerType)) return true;
   try {
     return (await connecteurs().allowedProviderTypes(userId)).includes(providerType as string);
-  } catch {
-    return true;
+  } catch (e) {
+    warnThrottled("[llm] allowed provider types lookup failed, denying", e);
+    return false;
   }
 }
 
@@ -139,7 +148,8 @@ export async function resolveLlmTarget(
     const texte = userId === null || userId === undefined ? null : strPy(userId);
     uid = texte !== null && estChiffresPy(texte) ? entierPy(userId) : null;
     ligne = uid !== null ? await port.getSecretForUser(uid, entierPy(connectorId)) : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] connector lookup failed", e);
     ligne = null;
     raison = "key";
   }
@@ -161,7 +171,7 @@ export async function resolveLlmTarget(
   const choisi = stripPy(model || ligne.default_model || "");
   const connecteursActifs = port;
   const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(entierPy(connectorId));
-  if (options.touch ?? true) await toucher().catch(() => undefined);
+  if (options.touch ?? true) await bestEffort("[llm] connector last-used update failed", toucher);
   return new LlmTarget({
     wire: ligne.wire || "openai",
     providerType: ligne.provider_type || "generic",

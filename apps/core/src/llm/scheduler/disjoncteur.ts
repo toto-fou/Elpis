@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/scheduler/disjoncteur.ts — disjoncteur LLM par modèle (port de `_breaker.py`) et ses réglages. */
+import { warnThrottled } from "@elpis/common";
+
 import { journal } from "../../journal";
 import { entierPython, flottantPython, stripPython } from "./python";
 
@@ -85,8 +87,8 @@ export class Disjoncteur {
       for (const e of chaine) this.notees.add(e);
       const cause: unknown = (err as { cause?: unknown }).cause || err;
       if (["unreachable", "timeout"].includes(this.classer(cause))) this.recordFailure(model);
-    } catch {
-      return;
+    } catch (e) {
+      warnThrottled("[llm] circuit breaker could not classify an error", e);
     }
   }
 

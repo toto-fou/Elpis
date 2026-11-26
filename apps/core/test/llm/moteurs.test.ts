@@ -190,6 +190,17 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
     for (const c of v.resolutions) {
       const appels = simuler(c.autorises, c.lignes, c.bump);
       const contexte = JSON.stringify([c.user_id, c.connector_id, c.model, c.strict, c.touch, c.autorises]);
+      if (c.autorises === "leve") {
+        // Deliberate divergence from the Python oracle: an unreadable allow-list denies the provider.
+        const refus = await resolveLlmTarget(c.user_id, c.connector_id, c.model, {
+          strict: true,
+          touch: c.touch,
+        }).catch((e: unknown) => e);
+        expect(refus, contexte).toBeInstanceOf(EngineUnavailable);
+        expect((refus as EngineUnavailable).reason, contexte).toBe("provider");
+        expect(appels, contexte).toEqual((c.appels as unknown[][]).filter((a) => a[0] !== "bump"));
+        continue;
+      }
       try {
         const t = await resolveLlmTarget(c.user_id, c.connector_id, c.model, {
           strict: c.strict,
@@ -244,6 +255,13 @@ describe("vecteurs Python de llm_core/engines.py et llm_core/_target.py", () => 
     });
     for (const c of v.courants) {
       const cible = c.cible === null ? null : new LlmTarget(champs(c.cible));
+      if (c.cible?.["connector_id"] === "x" && c.mode !== "surcharge") {
+        // Deliberate divergence from the Python oracle: an unresolvable engine refuses the turn instead of using the built-in one.
+        expect(() => useLlmTarget(cible, () => currentEngine()), JSON.stringify(c.cible)).toThrow(
+          EngineUnavailable,
+        );
+        continue;
+      }
       const moteur = useLlmTarget(cible, () => {
         if (c.mode === "aucune") return currentEngine();
         if (c.mode === "surcharge") return useEngine(surcharge, () => currentEngine());

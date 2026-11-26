@@ -13,6 +13,7 @@ import {
   urlsplit,
   ErreurPython,
   warnThrottled,
+  ErreurLecturePy,
 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -122,7 +123,13 @@ export async function importLegacyGitCredentials(
   try {
     entrees = pyJsonLoads(new TextDecoder("utf-8", { ignoreBOM: true }).decode(donnees), { mode: "natif" });
   } catch (e) {
-    if (e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurPython) return 0;
+    if (
+      e instanceof SyntaxError ||
+      e instanceof RangeError ||
+      e instanceof ErreurPython ||
+      e instanceof ErreurLecturePy
+    )
+      return 0;
     throw e;
   }
   if (!estDict(entrees)) return 0;

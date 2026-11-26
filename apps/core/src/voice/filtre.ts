@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/filtre.ts — transcriptions inventées par whisper sur du silence : génériques de vidéo, formules courtes douteuses, descriptions sonores, boucles. */
-import { casefoldPy, estAlnumPy, longueurPy, sansAccentsPy, stripPy } from "@elpis/common";
+import { casefoldPy, estAlnumPy, sansAccentsPy } from "@elpis/common";
 
 const HALLUCINATIONS: ReadonlySet<string> = new Set(
   [
@@ -53,7 +53,7 @@ function mots(texte: string): string[] {
 }
 
 function estEnveloppe(texte: string): boolean {
-  return ENVELOPPES.some(([o, f]) => texte.startsWith(o) && texte.endsWith(f) && longueurPy(texte) > 1);
+  return ENVELOPPES.some(([o, f]) => texte.startsWith(o) && texte.endsWith(f) && texte.length > 1);
 }
 
 /** Une transcription d'au moins six mots dont le vocabulaire se répète (diversité ≤ 0,34) est une boucle de décodage. */
@@ -79,8 +79,8 @@ export function estBruit(
   avgLogprob: number | null = null,
   noSpeechProb: number | null = null,
 ): boolean {
-  const nu = stripPy(texte ?? "");
-  if (longueurPy(nu) < 2) return true;
+  const nu = (texte ?? "").trim();
+  if (nu.length < 2) return true;
   if (![...nu].some(estAlnumPy)) return true;
   if (estEnveloppe(nu)) return true;
   if (HALLUCINATIONS.has(casefoldPy(sansAccentsPy(nu)))) return true;

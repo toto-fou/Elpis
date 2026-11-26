@@ -15,12 +15,10 @@ import {
   intPy,
   iterExige,
   lire,
-  lowerPy,
   nomTypePy,
   ouPy,
   pyJsonLoads,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -99,7 +97,7 @@ function texteFiltre(v: unknown): string {
   const t = ouPy(v, "");
   if (typeof t !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(t)}' object has no attribute 'strip'`);
-  return stripPy(t);
+  return t.trim();
 }
 
 /** `json.loads(raw.decode("utf-8", errors="replace")) or {}`, `{}` hors dict ou sur ValueError. */
@@ -119,35 +117,38 @@ function horsFiltre(r: Dict, event: string, payload: Dict): string | null {
   const flt = ouPy(r["webhook_filter"], {});
   const events: string[] = [];
   for (const e of iterExige(ouPy(getPy(flt, "events"), []))) {
-    const s = stripPy(strPy(e));
-    if (s) events.push(lowerPy(s));
+    const s = strPy(e).trim();
+    if (s) events.push(s.toLowerCase());
   }
   if (events.length && !events.includes(event)) return `event ${reprPy(event)} hors filtre`;
   const branche = texteFiltre(getPy(flt, "branch"));
   if (branche && brancheDe(event, payload) !== branche) return "branche hors filtre";
-  const depot = lowerPy(texteFiltre(getPy(flt, "repo")));
+  const depot = texteFiltre(getPy(flt, "repo")).toLowerCase();
   if (depot) {
     const repository = lire(payload, "repository");
     const depotRecu = estDict(repository) ? lire(repository, "full_name") : undefined;
-    if (lowerPy(strPy(ouPy(depotRecu, ""))) !== depot) return "dépôt hors filtre";
+    if (strPy(ouPy(depotRecu, "")).toLowerCase() !== depot) return "dépôt hors filtre";
   }
   return null;
 }
 
 /** Secret présenté par signature HMAC (prioritaire, elle fait foi) ou par jeton ; aucune valeur journalisée. */
 function authentifier(req: FastifyRequest, secret: string, brut: Buffer): [boolean, string] {
-  let sig = stripPy(
+  let sig = (
     entete(req, "x-gitea-signature") ||
-      entete(req, "x-hub-signature-256") ||
-      entete(req, "x-webhook-signature"),
-  );
-  if (lowerPy(sig).startsWith("sha256=")) sig = sig.slice("sha256=".length);
+    entete(req, "x-hub-signature-256") ||
+    entete(req, "x-webhook-signature")
+  ).trim();
+  if (sig.toLowerCase().startsWith("sha256=")) sig = sig.slice("sha256=".length);
   const parRequete = entrees(req, { query: { token: py.str().defaut("") } }).query.token;
-  const jeton = stripPy(entete(req, "x-webhook-token") || parRequete);
+  const jeton = (entete(req, "x-webhook-token") || parRequete).trim();
   const nature = sig ? "signature" : jeton ? "token" : "absent";
   if (sig) {
     const attendu = createHmac("sha256", Buffer.from(secret, "utf8")).update(brut).digest("hex");
-    return [egauxEnTempsConstant(Buffer.from(attendu, "ascii"), Buffer.from(lowerPy(sig), "utf8")), nature];
+    return [
+      egauxEnTempsConstant(Buffer.from(attendu, "ascii"), Buffer.from(sig.toLowerCase(), "utf8")),
+      nature,
+    ];
   }
   if (jeton) return [egauxEnTempsConstant(Buffer.from(secret, "utf8"), Buffer.from(jeton, "utf8")), nature];
   return [false, nature];
@@ -201,21 +202,23 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
       return ok(rep);
     }
     if (compteSuspendu(await ligneUtilisateur(base, intPy(r["owner_user_id"])))) return ok(rep);
-    let event = lowerPy(
-      stripPy(
-        entete(req, "x-gitea-event") || entete(req, "x-github-event") || entete(req, "x-webhook-event"),
-      ),
-    );
+    let event = (
+      entete(req, "x-gitea-event") ||
+      entete(req, "x-github-event") ||
+      entete(req, "x-webhook-event")
+    )
+      .trim()
+      .toLowerCase();
     const payload = lirePayload(brut);
     const champEvent = lire(payload, "event");
-    if (!event && typeof champEvent === "string") event = lowerPy(stripPy(champEvent));
+    if (!event && typeof champEvent === "string") event = champEvent.trim().toLowerCase();
     const raison = horsFiltre(r, event, payload);
     if (raison !== null) return ok(rep, { filtered: true, reason: raison });
-    const livraison = stripPy(
+    const livraison = (
       entete(req, "x-gitea-delivery") ||
-        entete(req, "x-github-delivery") ||
-        entete(req, "x-webhook-delivery"),
-    );
+      entete(req, "x-github-delivery") ||
+      entete(req, "x-webhook-delivery")
+    ).trim();
     const contexte = resumeEvenement(event, payload);
     if (livraison && !(await recordWebhookDelivery(base, livraison, id))) return ok(rep, { duplicate: true });
     let runId: number | null;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
-import { arrondiPy, fixePy, longueurPy, versFlottantPy } from "@elpis/common";
+import { arrondiPy, fixePy, versFlottantPy } from "@elpis/common";
 
 import { monthKey, toDate } from "../normalise";
 import { el, sommeTermes } from "../py";
@@ -50,7 +50,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
     kind === "bar" &&
     !horizontal &&
     cats.length > 8 &&
-    cats.reduce((acc, c) => acc + longueurPy(c), 0) / Math.max(1, cats.length) > 14
+    cats.reduce((acc, c) => acc + c.length, 0) / Math.max(1, cats.length) > 14
   ) {
     horizontal = true;
     spec.notes.fix("long labels: horizontal bars");

@@ -6,10 +6,9 @@ import {
   floatPy,
   maxPy,
   minPy,
-  rstripPy,
-  stripPy,
   strPy,
   veritePy,
+  trimEndChars,
 } from "@elpis/common";
 import { configView } from "@elpis/config";
 
@@ -40,14 +39,14 @@ function estDict(v: unknown): v is Dict {
 
 function texte(valeur: unknown, defaut: string): string {
   if (valeur === null || valeur === undefined) return defaut;
-  return stripPy(strPy(valeur)) || defaut;
+  return strPy(valeur).trim() || defaut;
 }
 
 /** Booléen tolérant du formulaire : `"false"`, `"0"`, `"non"`, `"no"`, `"off"` valent faux. */
 function booleen(valeur: unknown, defaut: boolean): boolean {
   if (valeur === null || valeur === undefined) return defaut;
   if (typeof valeur === "boolean") return valeur;
-  const t = stripPy(strPy(valeur)).toLowerCase();
+  const t = strPy(valeur).trim().toLowerCase();
   if (!t) return defaut;
   return !["false", "0", "non", "no", "off"].includes(t);
 }
@@ -82,12 +81,12 @@ export function configVoix(vue: Dict = configView() as Dict): ConfigVoix {
   return {
     enabled: brut["enabled"] === true,
     stt: {
-      endpoint_url: rstripPy(texte(stt["endpoint_url"], ""), "/"),
+      endpoint_url: trimEndChars(texte(stt["endpoint_url"], ""), "/"),
       format: formatStt,
       model: texte(stt["model"], ""),
       language: texte(stt["language"], "fr"),
       prompt: Array.from(chaineBrute(stt["prompt"])).slice(0, 2000).join(""),
-      token: stripPy(chaineBrute(stt["token"])),
+      token: chaineBrute(stt["token"]).trim(),
       logprob_min: nombre("logprob_min", stt["logprob_min"], -1.0, false),
       timeout_sec: nombre("timeout_sec", stt["timeout_sec"], 30, true),
       max_upload_mb: nombre("max_upload_mb", stt["max_upload_mb"], 10, true),
@@ -96,10 +95,10 @@ export function configVoix(vue: Dict = configView() as Dict): ConfigVoix {
       verify: booleen(stt["verify"], true),
     },
     tts: {
-      endpoint_url: rstripPy(texte(tts["endpoint_url"], ""), "/"),
+      endpoint_url: trimEndChars(texte(tts["endpoint_url"], ""), "/"),
       format: formatTts,
       model: texte(tts["model"], ""),
-      token: stripPy(chaineBrute(tts["token"])),
+      token: chaineBrute(tts["token"]).trim(),
       voice: texte(tts["voice"], "fr_FR-siwis-medium"),
       speed: nombre("speed", tts["speed"], 1.0, false),
       timeout_sec: nombre("timeout_sec", tts["timeout_sec"], 30, true),

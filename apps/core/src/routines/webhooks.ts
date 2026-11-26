@@ -9,7 +9,6 @@ import {
   pyJsonDumps,
   reprPy,
   splitlinesPy,
-  stripPy,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -61,13 +60,13 @@ export function resumeEvenement(event: string, payload: Dict): string {
     const base = asStr(lire(asDict(lire(pr, "base")), "ref"));
     const tete = asStr(lire(asDict(lire(pr, "head")), "ref"));
     const numero = Object.hasOwn(pr, "number") ? strPy(pr["number"]) : "?";
-    lignes.push(`- pull request #${numero}: ${prefixePy(stripPy(asStr(lire(pr, "title"))), 200)}`);
+    lignes.push(`- pull request #${numero}: ${prefixePy(asStr(lire(pr, "title")).trim(), 200)}`);
     if (base || tete) lignes.push(`- branches: ${tete} → ${base}`);
     if (veritePy(lire(payload, "action"))) lignes.push(`- action: ${strPy(payload["action"])}`);
   }
   const commit = asDict(lire(payload, "head_commit"));
   if (veritePy(lire(commit, "message"))) {
-    const premiere = splitlinesPy(stripPy(strPy(commit["message"])))[0];
+    const premiere = splitlinesPy(strPy(commit["message"]).trim())[0];
     if (premiere === undefined) throw new ErreurPython("IndexError", "list index out of range");
     lignes.push("- last commit: " + prefixePy(premiere, 200));
   }

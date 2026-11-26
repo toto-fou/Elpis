@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/cron.ts — `validate_cron` (scheduling/routes_cron.py) : expression à 5 champs validée en miroir exact de `cronMatches`, 400 sinon. */
-import { splitPy, stripPy } from "@elpis/common";
+import { splitPy } from "@elpis/common";
 
 import { HttpErrorEn } from "../erreur-bilingue";
 
@@ -32,7 +32,7 @@ function partition(s: string, sep: string): [string, string] {
 function validerChamp(jeton: string, bas: number, haut: number, champ: string): void {
   if (jeton === "*") return;
   const entier = (brut: string): bigint => {
-    const s = stripPy(brut);
+    const s = brut.trim();
     if (!/^-?[0-9]+$/u.test(s))
       throw new HttpErrorEn(
         400,
@@ -84,7 +84,7 @@ function validerChamp(jeton: string, bas: number, haut: number, champ: string): 
 
 /** Expression rognée si valide ; un motif que le matcher rejetterait en silence donne un 400. */
 export function validateCron(expr: string | null | undefined): string {
-  const e = stripPy(expr || "");
+  const e = (expr || "").trim();
   const parties = splitPy(e);
   if (parties.length !== 5)
     throw new HttpErrorEn(

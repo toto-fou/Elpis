@@ -5,12 +5,10 @@ import {
   estDict,
   floatPy,
   FlottantPy,
-  prefixePy,
-  rstripPy,
   splitPy,
-  stripPy,
   texteOu,
   versFlottantPy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -33,7 +31,7 @@ const ERROR_CODES: readonly string[] = [
 /** Légende persistée : le fil la montre sous l'image, le modèle la lit aux tours suivants à la place de l'image. */
 export function caption(prompt: string, n: number): string {
   let p = splitPy(prompt || "").join(" ");
-  if (Array.from(p).length > CAPTION_PROMPT_MAX) p = rstripPy(prefixePy(p, CAPTION_PROMPT_MAX)) + "…";
+  if (Array.from(p).length > CAPTION_PROMPT_MAX) p = safeSlice(p, 0, CAPTION_PROMPT_MAX).trimEnd() + "…";
   const tete = n <= 1 ? "Image générée" : `${n} images générées`;
   return `[${tete} : « ${p} »]`;
 }
@@ -74,7 +72,7 @@ export function sanitizeRefs(value: unknown): Dict[] {
 export function sanitizeRequest(value: unknown): Dict | null {
   if (!estDict(value)) return null;
   const out: Dict = {};
-  const size = prefixePy(texteOu(value["size"], ""), 16);
+  const size = safeSlice(texteOu(value["size"], ""), 0, 16);
   if (size) out["size"] = size;
   for (const k of ["n", "seed", "steps", "side"]) {
     const v = entier(value[k]);
@@ -83,20 +81,20 @@ export function sanitizeRequest(value: unknown): Dict | null {
   const ratio = value["ratio"];
   if (typeof ratio === "string" && ratio.length > 0 && Array.from(ratio).length <= 8) out["ratio"] = ratio;
   const neg = value["negative_prompt"];
-  if (typeof neg === "string" && stripPy(neg)) out["negative_prompt"] = prefixePy(stripPy(neg), 2000);
+  if (typeof neg === "string" && neg.trim()) out["negative_prompt"] = safeSlice(neg.trim(), 0, 2000);
   if (value["enhance"] === true) out["enhance"] = true;
   const st = nombre(value["strength"]);
   if (st !== null && st >= 0.05 && st <= 1.0) out["strength"] = versFlottantPy(arrondiPy(st, 2));
   if (validId(value["ref_image_id"])) out["ref_image_id"] = value["ref_image_id"];
   const model = value["model"];
-  if (typeof model === "string" && stripPy(model)) out["model"] = prefixePy(stripPy(model), 200);
+  if (typeof model === "string" && model.trim()) out["model"] = safeSlice(model.trim(), 0, 200);
   return out;
 }
 
 export function sanitizeMeta(value: unknown): Dict | null {
   if (!estDict(value)) return null;
   const out: Dict = {};
-  if (typeof value["model"] === "string") out["model"] = prefixePy(value["model"], 200);
+  if (typeof value["model"] === "string") out["model"] = safeSlice(value["model"], 0, 200);
   const d = nombre(value["duration_s"]);
   if (d !== null && d >= 0 && d < 86400) out["duration_s"] = versFlottantPy(arrondiPy(d, 1));
   return Object.keys(out).length ? out : null;
@@ -108,7 +106,7 @@ export function sanitizeError(value: unknown): Dict | null {
   const code = ERROR_CODES.includes(value["code"] as string) ? value["code"] : "engine";
   return {
     code,
-    message: prefixePy(texteOu(value["message"], ""), 400),
+    message: safeSlice(texteOu(value["message"], ""), 0, 400),
     retryable: value["retryable"] !== false,
   };
 }
@@ -126,7 +124,7 @@ export function copyFields(src: Dict, dst: Dict): void {
     if (refs.length) dst[k] = refs;
   }
   const rp = src["revised_prompt"];
-  if (typeof rp === "string" && stripPy(rp)) dst["revised_prompt"] = prefixePy(stripPy(rp), 2000);
+  if (typeof rp === "string" && rp.trim()) dst["revised_prompt"] = safeSlice(rp.trim(), 0, 2000);
   const meta = sanitizeMeta(src["image_meta"]);
   if (meta) dst["image_meta"] = meta;
   const err = sanitizeError(src["image_error"]);

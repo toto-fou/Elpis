@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
-import { estAlnumPy, longueurPy, prefixePy, rfindPy, stripPy } from "@elpis/common";
+import { estAlnumPy, longueurPy, prefixePy, rfindPy } from "@elpis/common";
 
 export const ANNONCE_CODE = "Bloc de code.";
 export const ANNONCE_TABLEAU = "Tableau.";
@@ -75,18 +75,18 @@ export function pourLaVoix(texte: string | null | undefined, maxChars = 0): stri
   for (const [re, r] of PRONONCIATION) sortie = appliquer(sortie, re, r);
   for (const [annonce, re] of ANNONCES_REPETEES) sortie = appliquer(sortie, re, annonce);
   sortie = appliquer(sortie, ESPACES, " ");
-  sortie = stripPy(appliquer(sortie, PONCTUATION_ORPHELINE, groupe1("")));
+  sortie = appliquer(sortie, PONCTUATION_ORPHELINE, groupe1("")).trim();
   if (maxChars && longueurPy(sortie) > maxChars) {
     const tronque = prefixePy(sortie, maxChars);
     const coupe = Math.max(rfindPy(tronque, ". "), rfindPy(tronque, "! "), rfindPy(tronque, "? "));
-    sortie = stripPy(coupe > Math.floor(maxChars / 3) ? prefixePy(tronque, coupe + 1) : tronque);
+    sortie = (coupe > Math.floor(maxChars / 3) ? prefixePy(tronque, coupe + 1) : tronque).trim();
   }
   return sortie;
 }
 
 /** Reste-t-il à dire : au moins deux caractères dont un alphanumérique. */
 export function estPrononcable(texte: string | null | undefined): boolean {
-  const nu = stripPy(texte ?? "");
+  const nu = (texte ?? "").trim();
   if (longueurPy(nu) < 2) return false;
   for (const c of nu) if (estAlnumPy(c)) return true;
   return false;

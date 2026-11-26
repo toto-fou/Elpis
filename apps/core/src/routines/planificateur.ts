@@ -26,14 +26,12 @@ import {
   intPy,
   iterExige,
   lire,
-  lowerPy,
   ouPy,
-  prefixePy,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -179,8 +177,8 @@ export function filesWritten(events: unknown): string[] {
     if (!estDict(ev) || ev["type"] !== "tool_result") continue;
     if (!veritePy(Object.hasOwn(ev, "ok") ? ev["ok"] : true)) continue;
     const p = ev["path"];
-    if (typeof p !== "string" || !stripPy(p)) continue;
-    const chemin = stripPy(p);
+    if (typeof p !== "string" || !p.trim()) continue;
+    const chemin = p.trim();
     if (!out.includes(chemin)) out.push(chemin);
   }
   return out;
@@ -188,9 +186,9 @@ export function filesWritten(events: unknown): string[] {
 
 /** Politique `notify_on` : `all` (défaut, valeur inconnue comprise), `error` (échecs seulement), `none`. */
 export function notifyWanted(routine: Dict, ok: boolean): boolean {
-  const mode = lowerPy(
-    stripPy(strPy(veritePy(lire(routine, "notify_on")) ? lire(routine, "notify_on") : "all")),
-  );
+  const mode = strPy(veritePy(lire(routine, "notify_on")) ? lire(routine, "notify_on") : "all")
+    .trim()
+    .toLowerCase();
   if (mode === "none") return false;
   if (mode === "error") return !ok;
   return true;
@@ -302,7 +300,7 @@ export async function rehydrateMcpSecrets(
     } else {
       const nom = strPy(ouPy(cfg["name"], ouPy(cfg["id"], "?")));
       log.warn(
-        `[ROUTINES] serveur MCP du snapshot sans correspondance (${reprPy(prefixePy(nom, 80))}) : ignoré`,
+        `[ROUTINES] serveur MCP du snapshot sans correspondance (${reprPy(safeSlice(nom, 0, 80))}) : ignoré`,
       );
     }
   }
@@ -886,12 +884,12 @@ export class Planificateur {
           }
         }
         const m: Dict = sortie?.[2] ?? {};
-        const brut = stripPy(sortie?.[0] || "");
+        const brut = (sortie?.[0] || "").trim();
         const resume =
           bestEffort("[routines] extract run summary", () => {
             const [, visible] = brut ? extractThinking(brut) : ["", ""];
-            return prefixePy(stripPy(visible || ""), 4000);
-          }) ?? prefixePy(brut, 4000);
+            return safeSlice((visible || "").trim(), 0, 4000);
+          }) ?? safeSlice(brut, 0, 4000);
         const jetonsEntree = intPy(ouPy(m["input_tokens"], 0));
         const jetonsSortie = intPy(ouPy(m["output_tokens"], 0));
         if (veritePy(m["ended_with_error"])) {
@@ -904,7 +902,7 @@ export class Planificateur {
             files: filesWritten(sortie?.[1]),
           });
           if (marque) {
-            await this.notifierFin(routine, compte, false, prefixePy(resume, 300));
+            await this.notifierFin(routine, compte, false, safeSlice(resume, 0, 300));
             await this.declencherAval(routine, runId, "error", resume, chainDepth);
           }
           return;
@@ -918,7 +916,7 @@ export class Planificateur {
           files: filesWritten(sortie?.[1]),
         });
         if (ok) {
-          await this.notifierFin(routine, compte, true, prefixePy(resume, 300));
+          await this.notifierFin(routine, compte, true, safeSlice(resume, 0, 300));
           await this.declencherAval(routine, runId, "ok", resume, chainDepth);
         }
       };
@@ -946,7 +944,7 @@ export class Planificateur {
         )) ?? false;
       if (marque) {
         await bestEffort("[routines] failure notification", () =>
-          this.notifierFin(routine, intPy(routine["owner_user_id"]), false, prefixePy(detail, 300)),
+          this.notifierFin(routine, intPy(routine["owner_user_id"]), false, safeSlice(detail, 0, 300)),
         );
         await this.declencherAval(routine, runId, "error", detail, chainDepth);
       }
@@ -1060,7 +1058,7 @@ export class Planificateur {
         continue;
       }
       let contexte = `- upstream routine: ${strPy(ouPy(routine["name"], ""))} (run #${runId})\n- status: ${statut}`;
-      if (summary) contexte += `\n- summary:\n${prefixePy(summary, 1000)}`;
+      if (summary) contexte += `\n- summary:\n${safeSlice(summary, 0, 1000)}`;
       try {
         await this.lancerRun(d, { trigger: "chain", context: contexte, chainDepth: chainDepth + 1 });
       } catch (e) {

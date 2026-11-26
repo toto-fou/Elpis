@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/spec.ts — arguments d'appel (tolérants) → spécification canonique `Spec` (port de _chart/spec.py). */
-import { cleHashPy, estDict, formatValeur, strPy, stripPy, veritePy, versFlottantPy } from "@elpis/common";
+import { cleHashPy, estDict, formatValeur, strPy, veritePy, versFlottantPy } from "@elpis/common";
 
 import { fold, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
 import type { Column } from "./normalise";
@@ -272,7 +272,7 @@ export function measures(cols: readonly Column[]): Column[] {
 
 /** `str(v or "").strip()`. */
 function texteOuVide(v: unknown): string {
-  return stripPy(strPy(veritePy(v) ? v : ""));
+  return strPy(veritePy(v) ? v : "").trim();
 }
 
 /** Valeur d'un argument absent ou nul (`args.get(nom)`). */

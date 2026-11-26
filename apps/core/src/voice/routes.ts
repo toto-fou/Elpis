@@ -12,10 +12,8 @@ import {
   FlottantPy,
   getPy,
   HttpError,
-  longueurPy,
   reprFlottant,
   splitPy,
-  stripPy,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -201,7 +199,7 @@ export function controleDebit(route: "transcribe" | "speak", uid: number): void 
 export function cleCache(texte: string, tts: SectionVoix): string {
   const vitesse = veritePy(tts["speed"]) ? Number(tts["speed"]) : 1.0;
   const parties = [
-    strPy(tts.endpoint_url ?? ""),
+    tts.endpoint_url ?? "",
     strPy(tts["format"] ?? ""),
     strPy(tts["model"] ?? ""),
     strPy(tts["voice"] ?? ""),
@@ -319,7 +317,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       if (e instanceof VoiceError) throw erreurHttp(e);
       throw e;
     }
-    const texte = stripPy(resultat.text || "");
+    const texte = (resultat.text || "").trim();
     const logprob = resultat.avg_logprob;
     const rejet = (raison: string): FastifyReply => {
       log.info(
@@ -381,7 +379,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
         "content-type": mime,
         "cache-control": "no-store",
         "x-elpis-voice": strPy(tts["voice"]),
-        "x-elpis-chars": String(longueurPy(texte)),
+        "x-elpis-chars": String(texte.length),
       })
       .send(Buffer.from(audio));
   };

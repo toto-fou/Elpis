@@ -6,7 +6,6 @@ import {
   getOu,
   getPy,
   HttpError,
-  longueurPy,
   pyJsonLoads,
   strPy,
   veritePy,
@@ -153,7 +152,7 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
           },
         });
         const chatId = query.chat_id;
-        if (chatId !== null && !(0 < longueurPy(chatId) && longueurPy(chatId) <= 191))
+        if (chatId !== null && !(0 < chatId.length && chatId.length <= 191))
           throw new HttpError(400, "Conversation invalide.");
         if (query.before !== null && !Number.isFinite(query.before))
           throw new HttpError(400, "Curseur invalide.");

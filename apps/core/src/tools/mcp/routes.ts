@@ -15,6 +15,9 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
+  isErrno,
+  bestEffort,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, realpathPy } from "@elpis/config";
@@ -98,7 +101,8 @@ function existe(chemin: string): boolean {
   try {
     statSync(chemin);
     return true;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[mcp] path check failed", e);
     return false;
   }
 }
@@ -321,7 +325,7 @@ export async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
     return { ok: false, error: friendlyMcpError(causeDeConnexion(e)) };
   } finally {
     borne.liberer();
-    await client.fermer().catch(() => undefined);
+    await bestEffort("[mcp] connection test client close failed", () => client.fermer());
   }
 }
 

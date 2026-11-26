@@ -47,8 +47,9 @@ export const MAX_CELLS_DEFAUT = 60000;
 function entierEnv(nom: string, defaut: number): number {
   try {
     return Math.max(1, Number(intPy(stripPy(process.env[nom] ?? "") || defaut)));
-  } catch {
-    return defaut;
+  } catch (e) {
+    if (e instanceof ErreurPython) return defaut;
+    throw e;
   }
 }
 

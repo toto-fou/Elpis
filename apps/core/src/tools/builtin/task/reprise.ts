@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/reprise.ts — reprises par `task_id` : enregistrements en mémoire (TTL, plafonds) relus contre le magasin disque, points de reprise d'un enfant en cours, état gardé à sa fin. */
-import { estDict, longueurPy, strPy } from "@elpis/common";
+import { estDict, longueurPy, strPy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { toolMsgWeight } from "../../../loop/run";
@@ -48,8 +48,8 @@ export function pruneResumeStore(maintenant = Date.now() / 1000): void {
   }
   try {
     Store.prune(TASK_RESUME_TTL_S, TASK_RESUME_MAX, maintenant);
-  } catch {
-    // ramasse-miettes best-effort
+  } catch (e) {
+    warnThrottled("[task_resume] store pruning failed", e);
   }
 }
 
@@ -137,8 +137,8 @@ function ecrirePoint(r: RunEnfant): void {
   void Store.putAsync(r.t.o.username, r.childId, rec);
   try {
     pruneResumeStore();
-  } catch {
-    // ramasse-miettes best-effort
+  } catch (e) {
+    warnThrottled("[task_resume] store pruning failed", e);
   }
 }
 
@@ -187,8 +187,8 @@ export async function storeResumeState(r: RunEnfant): Promise<void> {
     memoriserReprise(r.t.o.username, r.childId, rec);
     try {
       await Store.putAsync(r.t.o.username, r.childId, rec);
-    } catch {
-      // reprise limitée à la mémoire
+    } catch (e) {
+      warnThrottled("[task_resume] checkpoint kept in memory only", e);
     }
     pruneResumeStore();
   }

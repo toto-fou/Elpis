@@ -12,6 +12,7 @@ import {
   stripPy,
   texteOu,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -49,7 +50,8 @@ function apercuMasque(v: unknown, maxlen = 120): string {
 const echecSur = (r: unknown): boolean => {
   try {
     return Boolean(resultIsToolFailure(r));
-  } catch {
+  } catch (e) {
+    warnThrottled("[task] tool failure contract unreadable", e);
     return false;
   }
 };
@@ -163,7 +165,7 @@ export function demarrer(r: RunEnfant): void {
   if (relais)
     void Promise.resolve(
       relais(etape(r, { status: "tick", started: true, tokens: r.tok.v, ...champsConso(r.conso) })),
-    ).catch(() => undefined);
+    ).catch((e: unknown) => warnThrottled("[task] progress relay failed", e));
 }
 
 /** Jetons et consommation de l'enfant envoyés à la ligne. */

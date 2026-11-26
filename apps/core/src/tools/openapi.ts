@@ -11,6 +11,7 @@ import {
   pyJsonLoads,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -97,7 +98,8 @@ function outilVersDict(outil: unknown): Dict {
 function categorie(outil: Dict): string | null {
   try {
     return extractCategory(outil)[0];
-  } catch {
+  } catch (e) {
+    warnThrottled("[tools] tool category unreadable", e);
     return null;
   }
 }

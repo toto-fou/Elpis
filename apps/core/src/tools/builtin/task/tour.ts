@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/tour.ts — état de `task` pour un tour : options, compteurs et plafonds du tour, slots des enfants, légende du bloc déjà donnée. */
-import { estDict, estErreurAnnulation, intPy, strPy } from "@elpis/common";
+import { estDict, estErreurAnnulation, intPy, strPy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { SurEvenement } from "../../../loop/evenements";
@@ -142,7 +142,8 @@ export function legendeSousLesYeux(appel: AppelIntegre | undefined): boolean {
   let envoye: readonly Dict[];
   try {
     envoye = appel?.parent?.().envoye ?? [];
-  } catch {
+  } catch (e) {
+    warnThrottled("[task] parent turn unreadable", e);
     return false;
   }
   return envoye.some((m) => {

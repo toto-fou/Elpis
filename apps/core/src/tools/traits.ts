@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/traits.ts — ce qu'un outil fait (sériel, rejouable, lecture seule, mutant), décidé en un seul endroit. */
-import { stripPy, veritePy, lowerPy } from "@elpis/common";
+import { stripPy, veritePy, lowerPy, warnThrottled } from "@elpis/common";
 
 import { LLAMA_TOOL_SERIAL_PREFIXES } from "../llm/constantes";
 import { extractAnnotations, toolInfo, toolPolicy } from "./categories";
@@ -27,7 +27,8 @@ export function toolTraits(name: string | null | undefined, tool: unknown = null
   try {
     pol = toolPolicy(nom);
     ann = tool !== null && tool !== undefined ? extractAnnotations(tool) : toolInfo(nom);
-  } catch {
+  } catch (e) {
+    warnThrottled("[tools] tool policy unreadable, undeclared traits", e);
     pol = {};
     ann = {};
   }

@@ -23,6 +23,7 @@ import {
   poserCle as poser,
   prefixePy,
   splitPy,
+  warnThrottled,
 } from "@elpis/common";
 import { config, readJsonFile } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -137,8 +138,8 @@ function ecrireCache(reg: Registre): void {
 function supprimerSansErreur(chemin: string): void {
   try {
     rmSync(chemin, { force: true });
-  } catch {
-    return;
+  } catch (e) {
+    warnThrottled("[tools] temporary file removal failed", e);
   }
 }
 

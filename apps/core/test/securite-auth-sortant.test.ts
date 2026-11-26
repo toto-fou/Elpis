@@ -195,7 +195,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("client sortant : confiance, adresses, born
     });
 
     it("le code du client ne contient aucun moyen d'éteindre la vérification (liste fermée, tout `src/identite`)", () => {
-      const dossier = join(import.meta.dirname, "..", "src", "identite");
+      const dossier = join(import.meta.dirname, "..", "src", "identity");
       const fichiers = readdirSync(dossier, { recursive: true, encoding: "utf8" }).filter((n) =>
         /\.(?:[cm]?[jt]s)$/u.test(n),
       );

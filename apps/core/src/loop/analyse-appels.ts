@@ -37,11 +37,11 @@ const NOM = "[\\p{L}\\p{N}_.\\-]";
 const FIN_PY = "(?=\\n?$)";
 const GLM_NAME_RE = new RegExp(`^${NOM}{1,128}$`, "u");
 const GLM_ARG_RE = new RegExp(
-  `${motifPy("<arg_key>")}${B}*(.*?)${B}*${motifPy("</arg_key>")}${B}*${motifPy("<arg_value>")}${B}*(.*?)${B}*${motifPy("</arg_value>")}`,
+  `${motifPy("<arg_key>")}(.*?)${motifPy("</arg_key>")}\\s*${motifPy("<arg_value>")}(.*?)${motifPy("</arg_value>")}`,
   "gsu",
 );
 const ARG_KEY_RE = new RegExp(motifPy("<arg_key>"), "u");
-const TOOL_CALL_BLOCK_RE = new RegExp(`<tool_call>${B}*(.*?)${B}*</tool_call>`, "gsu");
+const TOOL_CALL_BLOCK_RE = /<tool_call>(.*?)<\/tool_call>/gsu;
 const FUNCTION_RE = new RegExp(`<function=(${NOM}+)>(.*?)(?:</function>|${FIN_PY})`, "gsu");
 const PARAMETER_RE = new RegExp(`<parameter=(${NOM}+)>(.*?)(?:</parameter>|${FIN_PY})`, "gsu");
 const DEBUT_APPEL_JSON = new RegExp(`^\\{${B}*"(?:name|tool_call)"`, "u");

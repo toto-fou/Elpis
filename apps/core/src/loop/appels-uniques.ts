@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/appels-uniques.ts — appels LLM uniques sans outils (E23) : résumé du compresseur, titre d'un chat neuf, enrichissement d'un prompt d'image. */
 import { config } from "@elpis/config";
-import { CancelledError, estErreurAnnulation, splitlinesPy, strPy, safeSlice } from "@elpis/common";
+import {
+  CancelledError,
+  estErreurAnnulation,
+  splitlinesPy,
+  strPy,
+  safeSlice,
+  trimChars,
+  trimEndChars,
+} from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -189,16 +197,6 @@ export const TITLE_PROMPT =
   "characters, in the SAME language as the user message. Keep key technical terms, numbers and filenames. No " +
   "quotes, no trailing punctuation, no emoji. Never answer the question itself.";
 
-function nettoyerBords(s: string, caracteres: string, gauche: boolean): string {
-  const ensemble = new Set(Array.from(caracteres));
-  const points = Array.from(s);
-  let debut = 0;
-  let fin = points.length;
-  if (gauche) while (debut < fin && ensemble.has(points[debut]!)) debut++;
-  while (fin > debut && ensemble.has(points[fin - 1]!)) fin--;
-  return points.slice(debut, fin).join("");
-}
-
 /** Titre d'un chat neuf (réflexion coupée, température 0,2, 24 jetons, slot du chat évité, 45 s, priorité basse) ; `null` si douteux. */
 export async function generateChatTitle(
   selectedModel: string | null,
@@ -261,7 +259,7 @@ export async function generateChatTitle(
       return null;
     }
     let t = lignes[0]!.trim();
-    t = nettoyerBords(nettoyerBords(t, "\"'`«»", true), ".…:;,", false).trim();
+    t = trimEndChars(trimChars(t, "\"'`«»"), ".…:;,").trim();
     if (!t || t.length < 3 || t.includes("<think") || t.length > 80) {
       log.info("[chat_title] sortie inutilisable — fallback tronqué");
       return null;

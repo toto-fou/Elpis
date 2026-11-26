@@ -221,7 +221,10 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
   it("suppression refusée par l'hôte de cette machine : erreur rendue, rien supprimé par la console", async () => {
     const [port] = pilote(null, "supprimer main");
     const mis = await mettreBacDeCoteDuCompte(2, "bob", port);
-    expect(await mis.supprimer()).toEqual([false, "hôte d'outils main : refus"]);
+    expect(await mis.supprimer()).toEqual([
+      false,
+      "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.",
+    ]);
     expect(existsSync(join(dossier, "sb", "bob", "work", "f"))).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/terminal/connexion.ts — WebSocket d'une session de terminal : battement, reconnexion, fin de session (4001) liées à la génération de session. */
+import { journal } from "../../platform/journal";
 import type { GestionnaireSession, Proprietaire } from "../auth/session";
 
 export type StatutTerminal = "connecting" | "reconnecting" | "open" | "closed";
@@ -83,8 +84,8 @@ export class ConnexionTerminal {
     if (ws) {
       try {
         ws.close(code, raison);
-      } catch {
-        /* déjà fermée */
+      } catch (err) {
+        journal.debug("[terminal] socket already closed:", err);
       }
     }
   }
@@ -102,7 +103,8 @@ export class ConnexionTerminal {
     try {
       ws.send(typeof donnees === "string" ? new TextEncoder().encode(donnees) : donnees);
       return true;
-    } catch {
+    } catch (err) {
+      journal.debug("[terminal] socket send failed:", err);
       return false;
     }
   }
@@ -113,7 +115,8 @@ export class ConnexionTerminal {
     try {
       ws.send(JSON.stringify({ op: "resize", rows, cols }));
       return true;
-    } catch {
+    } catch (err) {
+      journal.debug("[terminal] socket resize failed:", err);
       return false;
     }
   }
@@ -128,7 +131,12 @@ export class ConnexionTerminal {
       try {
         const url = this.opts.url();
         ws = this.opts.fabrique ? this.opts.fabrique(url) : new WebSocket(url);
-      } catch {
+      } catch (err) {
+        journal.warnThrottled(
+          "terminal:socket creation",
+          "[terminal] socket creation failed:",
+          err instanceof Error ? err.name : "error",
+        );
         const repli = this.rappels.echecInitial();
         if (!repli) this.rappels.statut("closed");
         resolve(repli);
@@ -148,8 +156,8 @@ export class ConnexionTerminal {
         if (this.ws !== ws) {
           try {
             ws.close();
-          } catch {
-            /* déjà fermée */
+          } catch (err) {
+            journal.debug("[terminal] stale socket already closed:", err);
           }
           return;
         }
@@ -163,8 +171,8 @@ export class ConnexionTerminal {
           if (this.ws !== ws || ws.readyState !== 1) return;
           try {
             ws.send(JSON.stringify({ op: "ping" }));
-          } catch {
-            /* coupure en cours */
+          } catch (err) {
+            journal.debug("[terminal] heartbeat send failed:", err);
           }
         }, this.opts.battementMs);
         regler(true);
@@ -181,7 +189,12 @@ export class ConnexionTerminal {
         let obj: unknown;
         try {
           obj = JSON.parse(data);
-        } catch {
+        } catch (err) {
+          journal.warnThrottled(
+            "terminal:unreadable server message",
+            "[terminal] unreadable server message:",
+            err instanceof Error ? err.name : "error",
+          );
           return;
         }
         if (!obj || typeof obj !== "object") return;
@@ -196,8 +209,8 @@ export class ConnexionTerminal {
           this.rappels.ecrire(MESSAGE_FIN);
           try {
             ws.close();
-          } catch {
-            /* déjà fermée */
+          } catch (err) {
+            journal.debug("[terminal] socket already closed:", err);
           }
         }
       };

@@ -167,9 +167,15 @@ function resumes(specs: readonly SkillSpec[], racine: string): unknown[] {
   return specs.map((s) => relatif(resumeSkill(s), racine));
 }
 
-/** Retired case: `bom.md` pins Python keeping a leading U+FEFF in the body preview; the body is now trimmed with `trim()`, which drops it (a body is never a stored key). */
-const sansBom = (v: unknown): unknown =>
-  Array.isArray(v) ? v.filter((e: { path?: unknown }) => !String(e?.path ?? "").endsWith("/bom.md")) : v;
+/** `bom.md` keeps its entry; only `body_preview` and `body_length` are left out, since the body is trimmed with `trim()`, which drops the leading U+FEFF that Python kept (a body is never a stored key). */
+const sansCorpsBom = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map((e: { path?: unknown }) => {
+        if (!String(e?.path ?? "").endsWith("/bom.md")) return e;
+        const { body_preview: _apercu, body_length: _longueur, ...reste } = e as Record<string, unknown>;
+        return reste;
+      })
+    : v;
 
 describe("découverte, recherche et matching (vecteurs Python)", () => {
   let racine = "";
@@ -194,7 +200,7 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       user_absent: resumes(await discoverSkills(pyJoin(racine, "user_skills/absent")), racine),
     };
     for (const [cle, attendu] of Object.entries(V.decouverte))
-      expect(json(sansBom(obtenu[cle as keyof typeof obtenu])), cle).toBe(json(sansBom(attendu)));
+      expect(json(sansCorpsBom(obtenu[cle as keyof typeof obtenu])), cle).toBe(json(sansCorpsBom(attendu)));
   });
 
   it("retrouve les entrées par id, nom ou slug", async () => {

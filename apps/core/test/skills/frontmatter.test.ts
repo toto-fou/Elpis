@@ -12,7 +12,7 @@ import {
 } from "../../src/skills/frontmatter";
 import type { ValeurFrontmatter } from "../../src/skills/frontmatter";
 import { validateDescription, validateFrontmatter, validateName } from "../../src/skills/validation";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { astral, lireVecteurs } from "../vecteurs-moteur";
 
 interface Vecteurs {
   valeurs: { brut: string; valeur: unknown }[];
@@ -55,9 +55,6 @@ function verifierDict(obtenu: unknown, attendu: unknown, contexte: string): void
   expect(comparable(obtenu), contexte).toEqual(a);
   if (a instanceof Map) expect([...(obtenu as Map<string, unknown>).keys()], contexte).toEqual([...a.keys()]);
 }
-
-/** Retired vector cases: they pin Python code-point counts; the limits now count UTF-16 units, so a case with an astral character is not comparable. */
-const astral = (x: unknown): boolean => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(x));
 
 describe("vecteurs Python de llm_core/_frontmatter.py", () => {
   it("valeurs : textes, nombres (repr des flottants), booléens, listes et dicts en ligne", () => {

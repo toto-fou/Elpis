@@ -48,3 +48,8 @@ export function rejouer(f: () => unknown, attendu: Attendu, contexte: string): v
   }
   expect(f(), contexte).toEqual(decoder(attendu.valeur));
 }
+
+/** True when the value (as JSON) holds a character outside the BMP: the only inputs whose counts differ between code points (Python vectors) and UTF-16 units. */
+export function astral(valeur: unknown): boolean {
+  return /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(valeur));
+}

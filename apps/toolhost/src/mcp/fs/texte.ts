@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/texte.ts — aides pures de fs_tools.py : texte ou binaire, encodage du BOM, conventions (fins de ligne, BOM, perte), troncature, numéros de ligne, diff unifié et statistiques +X/-Y. */
-import { comparePointsDeCode, longueurPy, prefixePy, splitlinesPy, unifiedDiff } from "@elpis/common";
+import { comparePointsDeCode, safeSlice, splitlinesPy, unifiedDiff } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { compterDiff } from "../changements";
@@ -84,15 +84,16 @@ export function conventions(brut: Uint8Array, texte: string, enc: string, explic
   return sortie;
 }
 
-/** `_trunc` : coupe à `n` points de code et dit combien a été omis. */
+/** `_trunc` : coupe à `n` unités UTF-16 (sans jamais couper une paire de substitution) et dit combien a été omis. */
 export function tronquer(s: string, n: number): [string, boolean] {
-  return tronquerSur(s, n, longueurPy(s));
+  return tronquerSur(s, n, s.length);
 }
 
-/** `_trunc` d'un texte de `l` points de code dont `debut` porte au moins les `n` premiers. */
+/** `_trunc` d'un texte de `l` unités UTF-16 dont `debut` porte au moins les `n` premières. */
 export function tronquerSur(debut: string, n: number, l: number): [string, boolean] {
   if (!l || l <= n) return [debut, false];
-  return [`${prefixePy(debut, n)}\n...[truncated: ${l - n} chars omitted of ${l}]`, true];
+  const gardee = safeSlice(debut, 0, n);
+  return [`${gardee}\n...[truncated: ${l - gardee.length} chars omitted of ${l}]`, true];
 }
 
 /** `_format_lines` : `numéro<TAB>ligne`, numéros alignés à droite. */

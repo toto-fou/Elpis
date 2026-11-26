@@ -10,7 +10,7 @@ const AUTH = join("packages", "auth", "src") + "/";
 const OUVERTURE = join("packages", "auth", "src", "ouverture.ts");
 const SESSION = join("packages", "auth", "src", "session.ts");
 const INDEX_AUTH = join("packages", "auth", "src", "index.ts");
-const CONNEXION = join("apps", "core", "src", "comptes", "ouverture.ts");
+const CONNEXION = join("apps", "core", "src", "accounts", "ouverture.ts");
 const FAMILLE_COMPTES = join("apps", "core", "src", "familles", "comptes.ts");
 
 function sources(dossier: string): string[] {

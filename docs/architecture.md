@@ -402,7 +402,7 @@ Reference schemas:
 | `is_admin` | INTEGER | |
 | `must_change_pwd` | INTEGER | Set by an admin reset |
 | `avatar` | TEXT | |
-| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/comptes/reglages.ts`) |
+| `settings_json` | TEXT | Per-user settings (allowed keys: `apps/core/src/accounts/reglages.ts`) |
 
 #### `chats`
 
@@ -1208,7 +1208,7 @@ the other colors are semantic (status).
   `<id>/skin.json` (`id, label, description, version, author, license,
   darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   `editeur.css`, `assets/` (png, jpg, webp, gif). Strict validation
-  (`apps/core/src/apparence/skins.ts`): tokens `--[a-z0-9-]`, values without
+  (`apps/core/src/appearance/skins.ts`): tokens `--[a-z0-9-]`, values without
   `; { } < > \`, `url(` or `@`; stylesheet without `@import`, without external URL (only
   `url(assets/…)` and `data:image/…`), images checked by their bytes. The
   server generates the stylesheet (`body.elpis-skin-<id>{…}`, `.elpis-app-dark`
@@ -1242,7 +1242,7 @@ the other colors are semantic (status).
   image, no `brand`, no `mascot`), stored in
   `SKINS_DIR/_comptes/<uid>/<id>/skin.json` (the `_comptes` folder escapes
   `pluginSkins`, `_` not being allowed by `ID_RE`). Engine
-  `apps/core/src/apparence/perso.ts`: `JETONS_PERSO` allowlist, `JETONS_REQUIS`
+  `apps/core/src/appearance/perso.ts`: `JETONS_PERSO` allowlist, `JETONS_REQUIS`
   core required in light and dark (a single set with `darkBase`),
   strict value grammar (numeric hex / `rgb()` / `hsl()` colors,
   `--radius` from 0 to 32 px), derivation of missing tokens, blocking WCAG

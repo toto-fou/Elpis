@@ -103,7 +103,7 @@ A chat turn, from the request to the last event:
 - **Tools**: `tools/` (catalog, categories, MCP, OpenAPI, built-in
   tools), `relay/` (to the tool host), `memory/`, `skills/`,
   `charts/`, `images/`, `rag/`, `voice/`.
-- **Operations**: `admin/` and `administration/` (console), `ops/`
+- **Operations**: `admin/` (console), `ops/`
   (backups, database switchover, maintenance, restart), `observabilite/`,
   `events/`, `routines/`, `executions/`, `notifications/`, `interface/`
   (pages, static files).

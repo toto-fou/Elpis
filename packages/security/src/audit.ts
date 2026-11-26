@@ -24,10 +24,10 @@ import { join, resolve } from "node:path";
 
 import {
   bestEffort,
+  canonicalJson,
   estCleEntiere,
   FlottantPy,
   modePartage,
-  pyJsonDumps,
   reprFlottant,
   strPy,
   veritePy,
@@ -322,18 +322,6 @@ interface Enregistrement {
   ip: string | null;
 }
 
-/** JSON compact ; un nombre non fini resté dans un objet non simple fait lever (ligne `audit.event.lost`), jamais de `NaN` écrit. */
-const json = (v: unknown): string =>
-  pyJsonDumps(v, { ensureAscii: false, sortKeys: true, separators: [",", ":"], allowNan: false });
-
-/** `json` d'un texte bien formé ou de `null` par JSON.stringify (mêmes octets) ; toute autre valeur repasse par `json`. */
-const texteJson = (v: unknown): string =>
-  v === null ? "null" : typeof v === "string" && v.isWellFormed() ? JSON.stringify(v) : json(v);
-
-/** `json` d'un entier sûr ou de `null` par String (mêmes octets) ; un entier non sûr ou un flottant repasse par `json`. */
-const entierJson = (v: number | null): string =>
-  v === null ? "null" : Number.isSafeInteger(v) ? String(v) : json(v);
-
 /** Hôte, service et écrivain sérialisés une fois par configuration et par écrivain. */
 let entete: { etat: Etat; ecrivain: Ecrivain; texte: string } | null = null;
 function enteteJson(s: Etat): string {
@@ -341,7 +329,7 @@ function enteteJson(s: Etat): string {
     entete = {
       etat: s,
       ecrivain,
-      texte: `"host":${json(s.hote)},"service":${json(s.service)},"boot":${json(ecrivain.boot)}`,
+      texte: `"host":${canonicalJson(s.hote)},"service":${canonicalJson(s.service)},"boot":${canonicalJson(ecrivain.boot)}`,
     };
   return entete.texte;
 }
@@ -402,12 +390,13 @@ export function jsonDetailsRapide(details: unknown): string | null {
   );
 }
 
-/** `json(propre(details))` : chemin rapide, sinon l'ancien chemin, qui rend ses octets ou son exception. */
-const jsonDetails = (details: unknown): string => jsonDetailsRapide(details) ?? json(propre(details));
+/** Details as JSON text: the fast path, else `canonicalJson(propre(details))`, which returns its bytes or throws. */
+const jsonDetails = (details: unknown): string =>
+  jsonDetailsRapide(details) ?? canonicalJson(propre(details));
 
 /** Ligne v1 : champs dans un ordre fixe, JSON compact, `details` déjà sérialisés ; `kid` présent quand la ligne est signée. */
 function corpsV1(r: Enregistrement, details: string, kid: string | null): string {
-  return `{"v":${VERSION_AUDIT},"time":${texteJson(r.time)},"ts":${reprFlottant(r.ts)},${r.entete},"seq":${r.seq},"action":${texteJson(r.action)},"outcome":${texteJson(r.outcome)},"user_id":${entierJson(r.userId)},"username":${texteJson(r.username)},"ip":${texteJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${texteJson(kid)}`}}`;
+  return `{"v":${VERSION_AUDIT},"time":${canonicalJson(r.time)},"ts":${reprFlottant(r.ts)},${r.entete},"seq":${r.seq},"action":${canonicalJson(r.action)},"outcome":${canonicalJson(r.outcome)},"user_id":${canonicalJson(r.userId)},"username":${canonicalJson(r.username)},"ip":${canonicalJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${canonicalJson(kid)}`}}`;
 }
 
 /** Signature HMAC-SHA256 du corps, ajoutée en dernier champ : la vérification retire `,"hmac":"…"` et recalcule, sans re-sérialiser. */
@@ -521,13 +510,13 @@ export function auditEvent(e: EvenementAudit): void {
           _orig_len: octets.length,
           summary: texteBorne(strPy(propre(details)), 500),
         };
-        octets = ligneV1(r, json(resumes), s.cleHmac, s.kid);
+        octets = ligneV1(r, canonicalJson(resumes), s.cleHmac, s.kid);
       }
       if (octets.length > PIPE_BUF) {
         r.username = texteBorne(r.username ?? "", 32) || null;
         r.ip = texteBorne(r.ip ?? "", 64) || null;
         r.action = texteBorne(r.action, 64);
-        octets = ligneV1(r, json({ _truncated: true, _orig_len: octets.length }), s.cleHmac, s.kid);
+        octets = ligneV1(r, canonicalJson({ _truncated: true, _orig_len: octets.length }), s.cleHmac, s.kid);
       }
     } catch (erreur) {
       // Ligne impossible à sérialiser : une ligne minimale garde la trace (et le numéro) de l'événement.
@@ -539,7 +528,7 @@ export function auditEvent(e: EvenementAudit): void {
         action: texteBorne(e.action, 64),
         error: texteBorne(erreur instanceof Error ? erreur.message : String(erreur), 200),
       };
-      octets = ligneV1(r, json(perdu), s.cleHmac, s.kid);
+      octets = ligneV1(r, canonicalJson(perdu), s.cleHmac, s.kid);
     }
     const ecrits = writeSync(fdDuJour(s.dossier, jour), octets);
     if (ecrits !== octets.length) throw new Error(`écriture partielle (${ecrits}/${octets.length} octets)`);

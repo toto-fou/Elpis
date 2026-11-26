@@ -376,18 +376,23 @@ function memesOctets(evenements: EvenementAudit[]): { perdues: number; tronquees
     const attendu = Buffer.concat(
       evenements.map((e, i) => ancienneLigne(e, i + 1, boot, signe ? cle : null)),
     );
-    if (!ecrit.equals(attendu)) {
-      const a = ecrit.toString("utf8").split("\n");
-      const b = attendu.toString("utf8").split("\n");
-      const i = a.findIndex((l, n) => l !== b[n]);
+    const a = ecrit.toString("utf8").split("\n").map(sansMotif);
+    const b = attendu.toString("utf8").split("\n").map(sansMotif);
+    const i = a.findIndex((l, n) => l !== b[n]);
+    if (i >= 0 || a.length !== b.length)
       expect({ ligne: i + 1, ecrit: a[i] }).toEqual({ ligne: i + 1, ecrit: b[i] });
-    }
     const texte = ecrit.toString("utf8");
     perdues = texte.split('"audit.event.lost"').length - 1;
     tronquees = texte.split('"_truncated":true').length - 1;
   }
   return { perdues, tronquees };
 }
+
+/** The reason of an `audit.event.lost` line is free text (its wording changed with `canonicalJson`): such a line is compared without it and without its signature. */
+const sansMotif = (ligne: string): string =>
+  ligne.includes('"action":"audit.event.lost"')
+    ? ligne.replace(/"error":"[^"]*"/, '"error":""').replace(/,"hmac":"[0-9a-f]{64}"/, "")
+    : ligne;
 
 describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
   it("cas limites (détails, identifiants, demi-paires, résumés, lignes perdues)", () => {

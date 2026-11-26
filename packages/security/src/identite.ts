@@ -4,20 +4,17 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 
 import {
-  estErreurAnnulation,
-  comparePointsDeCode,
-  ErreurPython,
-  floatPy,
-  intPy,
-  pyJsonDumps,
-  reprFlottant,
-  strPy,
-  stripPy,
+  canonicalJson,
   encoderUtf8Py,
+  ErreurPython,
   estDict,
+  estErreurAnnulation,
   estErreurPython,
   getPy,
+  intPy,
   ouPy,
+  strPy,
+  stripPy,
 } from "@elpis/common";
 
 import { urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
@@ -239,22 +236,24 @@ function maintenant(): number {
   return Date.now() / 1000;
 }
 
-const COMPACT = { separators: [",", ":"], sortKeys: true } as const;
-
-/** `float` dans `json.dumps` : `repr` (`2.0`, `1e+16`, `-0.0`), et NaN/Infinity comme Python. */
-function flottantJson(x: number): string {
-  return Number.isFinite(x) ? reprFlottant(x) : pyJsonDumps(x);
+/** Refuses a top-level claim that has no JSON form (undefined, function, symbol, `toJSON` returning one of those): it would otherwise be left out of the signed body without a trace. */
+function refuseUnsignableClaims(corps: Record<string, unknown>): void {
+  for (const [name, claim] of Object.entries(corps)) {
+    if (name === "ts") continue;
+    const form: unknown =
+      typeof claim === "object" && claim !== null && "toJSON" in claim && typeof claim.toJSON === "function"
+        ? (claim.toJSON() as unknown)
+        : claim;
+    if (form === undefined || typeof form === "function" || typeof form === "symbol")
+      throw new TypeError(`identity: claim "${name}" has no JSON form`);
+  }
 }
 
-/** `json.dumps(corps | {"ts": float(now)}, separators=(",", ":"), sort_keys=True)`, ASCII seulement. */
+/** Signed body: canonical JSON of the claims and `ts` (a finite number), keys sorted. */
 function corpsSigne(corps: Record<string, unknown>, ts: number): string {
-  const cles = Object.keys(corps).filter((c) => c !== "ts" && corps[c] !== undefined);
-  cles.push("ts");
-  cles.sort(comparePointsDeCode);
-  const parties = cles.map(
-    (c) => `${pyJsonDumps(c)}:${c === "ts" ? flottantJson(ts) : pyJsonDumps(corps[c], COMPACT)}`,
-  );
-  return `{${parties.join(",")}}`;
+  refuseUnsignableClaims(corps);
+  if (!Number.isFinite(ts)) throw new RangeError("identity: the signing time must be a finite number");
+  return canonicalJson({ ...corps, ts });
 }
 
 function signer(corps: Record<string, unknown>, key: string, now: number | undefined): string {
@@ -299,15 +298,11 @@ function corpsVerifie(
     );
     return null;
   }
-  if (!estDict(corps) || (aud !== null && getPy(corps, "aud") !== aud)) return null;
-  let ts: number;
-  try {
-    ts = floatPy(getPy(corps, "ts"));
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return null;
-    throw e;
-  }
-  if (Math.abs((now ?? maintenant()) - ts) > maxSkewS) return null;
+  if (!estDict(corps)) return null;
+  if (aud !== null && (Object.hasOwn(corps, "aud") ? corps["aud"] : undefined) !== aud) return null;
+  const ts = Object.hasOwn(corps, "ts") ? corps["ts"] : undefined;
+  if (typeof ts !== "number" || !Number.isFinite(ts)) return null;
+  if (!(Math.abs((now ?? maintenant()) - ts) <= maxSkewS)) return null;
   return corps;
 }
 

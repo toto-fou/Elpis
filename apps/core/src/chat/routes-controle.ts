@@ -2,7 +2,7 @@
 /** apps/core/src/chat/routes-controle.ts — pilotage d'un tour en cours : « Répondre maintenant », Stop, arrêt d'un sous-agent, état et suivi NDJSON du run (chatbot_app/routes/chat_control.py). */
 import { getUsernameById, metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { CancelledError, estDict, HttpError, intPy, strPy, veritePy } from "@elpis/common";
+import { CancelledError, estDict, HttpError, intPy, strPy, veritePy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -53,8 +53,8 @@ function champCorps(req: FastifyRequest, nom: string): string | null {
   try {
     const corps = corpsJson(req);
     if (estDict(corps) && veritePy(corps[nom])) return strPy(corps[nom]);
-  } catch {
-    // corps illisible : champ absent
+  } catch (e) {
+    if (!(e instanceof HttpError)) warnThrottled("[chat] control request body", e);
   }
   return null;
 }
@@ -152,7 +152,8 @@ function compress(req: FastifyRequest, rep: FastifyReply): FastifyReply {
   let data: unknown;
   try {
     data = corpsJsonValeurs(req);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof HttpError)) warnThrottled("[chat] compress request body", e);
     data = {};
   }
   if (!estDict(data)) throw new TypeError(`corps JSON sans clés : ${typeof data}`);

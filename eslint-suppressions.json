@@ -4,22 +4,7 @@
       "count": 1
     }
   },
-  "apps/core/src/chat/routes-controle.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/chat/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "apps/core/src/familles/bureau.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/prompts/systeme.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }

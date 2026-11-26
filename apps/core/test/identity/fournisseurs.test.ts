@@ -246,6 +246,17 @@ describe.each(MOTEURS)("fournisseurs d'identité (%s)", (moteur) => {
       );
   });
 
+  it("a stored test result that is not JSON means no current test, and is warned about", async () => {
+    const f = validerFournisseur(oidcValide({ id: `sso${++compteur}` }));
+    await enregistrerTestReussi(t.base, f, URL_PUBLIQUE);
+    await t.base.run("UPDATE auth_provider_state SET tested_hash=? WHERE provider_id=?", [
+      "{pas du json",
+      f.id,
+    ]);
+    expect(await testReussiCourant(t.base, f, URL_PUBLIQUE)).toBe(false);
+    expect(lignes.join("\n")).toContain("[sso] stored provider test result unreadable");
+  });
+
   it("un test réussi n'est courant que pour ses réglages", async () => {
     const f = validerFournisseur(oidcValide({ id: `sso${++compteur}` }));
     expect(await testReussiCourant(t.base, f, URL_PUBLIQUE)).toBe(false);

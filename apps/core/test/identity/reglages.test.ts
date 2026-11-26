@@ -11,6 +11,7 @@ import {
   validerModification,
   validerReglagesGeneraux,
 } from "../../src/identity/reglages";
+import { revoquerOauthRattachement } from "../../src/identity/rattachement";
 import { empreinteFournisseur, porteeDuFournisseur } from "../../src/identity/fournisseurs";
 import { CA_PEM, configDeTest, oidcValide } from "./aides";
 
@@ -50,10 +51,13 @@ describe("lecteur tolérant", () => {
       expect(lire(mauvais), String(mauvais)).toBe("");
   });
 
-  it("mode local : `admins` seulement s'il est écrit tel quel", () => {
+  it("mode local : `all` seulement s'il est écrit tel quel ou absent ; toute autre valeur donne le mode restrictif", () => {
     expect(reglagesAuthDepuis({ local: { mode: "admins" } }).local.mode).toBe("admins");
-    for (const m of ["Admins", "admin", "all", "", 1, null])
-      expect(reglagesAuthDepuis({ local: { mode: m } }).local.mode).toBe("all");
+    expect(reglagesAuthDepuis({ local: { mode: "all" } }).local.mode).toBe("all");
+    expect(reglagesAuthDepuis({ local: {} }).local.mode).toBe("all");
+    expect(reglagesAuthDepuis({}).local.mode).toBe("all");
+    for (const m of ["Admins", "admin", "", 1, null])
+      expect(reglagesAuthDepuis({ local: { mode: m } }).local.mode, String(m)).toBe("admins");
   });
 
   it("un fournisseur valide est lu ; un invalide, un doublon ou un excédent sont mis à part, jamais lus", () => {
@@ -275,5 +279,21 @@ describe("réglages lus à chaud", () => {
     } finally {
       cfg.fermer();
     }
+  });
+});
+
+describe("révocation OAuth au rattachement", () => {
+  it("a failed revocation is logged and refuses the link instead of being ignored", async () => {
+    const erreurs: unknown[] = [];
+    const dep = {
+      acces: {
+        base: { run: () => Promise.resolve({ changes: 0 }) },
+        config: () => ({}),
+        revoquerOauth: () => Promise.reject(new Error("revocation indisponible")),
+      },
+      journal: { error: (...a: unknown[]) => void erreurs.push(a) },
+    } as never;
+    await expect(revoquerOauthRattachement(dep, 1)).rejects.toThrow("OAuth access revocation failed");
+    expect(erreurs).toHaveLength(1);
   });
 });

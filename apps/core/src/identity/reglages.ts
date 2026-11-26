@@ -3,7 +3,7 @@
 import { createHash, X509Certificate } from "node:crypto";
 
 import { DUREE_MAX_SESSION_S } from "@elpis/auth";
-import { estDict, FlottantPy, HttpError } from "@elpis/common";
+import { estDict, FlottantPy, HttpError, warnThrottled } from "@elpis/common";
 import { configView, gelerProfond } from "@elpis/config";
 import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
 
@@ -405,6 +405,14 @@ export function validerReglagesGeneraux(
   return { public_url: publicUrl, local: { mode } };
 }
 
+/** Mode de connexion locale lu : une valeur inconnue donne le mode restrictif, avec un avertissement. */
+function modeLocalLu(v: unknown): "all" | "admins" {
+  if (v === "all" || v === "admins") return v;
+  if (v !== undefined)
+    warnThrottled("[sso] unknown auth.local.mode, using the restrictive mode", new Error("invalid value"));
+  return v === undefined ? "all" : "admins";
+}
+
 /** Réglages lus d'une section : tolérant (section absente ou corrompue : réglages d'aujourd'hui), fournisseurs invalides mis à part. */
 export function reglagesAuthDepuis(section: unknown): ReglagesAuthLus {
   const d = estDict(section) ? section : {};
@@ -412,7 +420,7 @@ export function reglagesAuthDepuis(section: unknown): ReglagesAuthLus {
   const liste = Array.isArray(d["providers"]) ? d["providers"] : [];
   const lus: ReglagesAuthLus = {
     public_url: origineHttps(d["public_url"]) ?? "",
-    local: { mode: local["mode"] === "admins" ? "admins" : "all" },
+    local: { mode: modeLocalLu(local["mode"]) },
     providers: [],
     invalides: [],
   };

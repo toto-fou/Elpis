@@ -10,6 +10,9 @@ import {
   urlsplit,
   veritePy,
   versFlottantPy,
+  bestEffort,
+  ErreurPython,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nomDeriveCoffre } from "@elpis/db";
@@ -153,7 +156,8 @@ function jetonLisible(s: LigneSecret | undefined, l: PorteeCompte): boolean {
   if (p.host !== hoteExact(l.host) || (l.path !== null && p.path !== l.path)) return false;
   try {
     return dechiffrerLigne(s) !== "";
-  } catch {
+  } catch (e) {
+    warnThrottled("[git] connector token unreadable", e);
     return false;
   }
 }
@@ -191,8 +195,9 @@ export async function getConnector(x: Executeur, uid: number, cid: number): Prom
 function identifiant(u: string): string | null {
   try {
     return validerIdentifiant(u);
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof ErreurSecret) return null;
+    throw e;
   }
 }
 
@@ -502,7 +507,9 @@ export async function listConnectorScopes(
 
 /** `bump_last_used` : au mieux, une écriture manquée ne gêne jamais la résolution. */
 export async function bumpLastUsed(x: Executeur, cid: number): Promise<void> {
-  await x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [maintenant(), cid]).catch(() => undefined);
+  await bestEffort("[git] connector last_used update", () =>
+    x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [maintenant(), cid]),
+  );
 }
 
 export interface IdentifiantGit {
@@ -524,8 +531,9 @@ export function hoteJoint(remoteUrl: string, detecte: string): string {
     const n = port(p);
     const joint = `${h.includes(":") ? `[${h}]` : h}${n === null ? "" : `:${n}`}`;
     return joint === detecte && urlNonAmbigue(url) ? detecte : "";
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    throw e;
   }
 }
 
@@ -553,8 +561,9 @@ export function cheminDeLUrl(remoteUrl: string): string | null {
       const p = urlsplit(url);
       if (p.query || p.fragment || !p.path.startsWith("/")) return null;
       chemin = rstripPy(p.path, "/");
-    } catch {
-      return null;
+    } catch (e) {
+      if (e instanceof RangeError || e instanceof ErreurPython) return null;
+      throw e;
     }
     brut = (chemin.endsWith(".git") ? chemin.slice(0, -4) : chemin).slice(1);
   } else {

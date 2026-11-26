@@ -231,7 +231,7 @@
   },
   "apps/core/src/charts/incrustation.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/charts/moteur/cache.ts": {
@@ -241,12 +241,12 @@
   },
   "apps/core/src/charts/moteur/compile/cartesien.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/charts/moteur/compile/commun.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/charts/moteur/compile/hierarchie.ts": {
@@ -271,7 +271,7 @@
   },
   "apps/core/src/charts/moteur/compile/statistiques.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 12
     }
   },
   "apps/core/src/charts/moteur/compile/temporel.ts": {
@@ -286,7 +286,7 @@
   },
   "apps/core/src/charts/moteur/normalise.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 11
     }
   },
   "apps/core/src/charts/moteur/py.ts": {
@@ -296,7 +296,7 @@
   },
   "apps/core/src/charts/moteur/spec.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/charts/moteur/temps.ts": {
@@ -534,7 +534,7 @@
   },
   "apps/core/src/images/acces.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/images/base.ts": {
@@ -564,22 +564,22 @@
   },
   "apps/core/src/images/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 16
+      "count": 13
     }
   },
   "apps/core/src/images/messages.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 6
     }
   },
   "apps/core/src/images/openai.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/images/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/images/sdcpp.ts": {
@@ -1267,7 +1267,7 @@
   },
   "apps/core/src/routines/cron.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/routines/magasin.ts": {
@@ -1277,12 +1277,12 @@
   },
   "apps/core/src/routines/planificateur.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 12
     }
   },
   "apps/core/src/routines/routes-webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 15
     }
   },
   "apps/core/src/routines/routes.ts": {
@@ -1297,7 +1297,7 @@
   },
   "apps/core/src/routines/webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/secrets/attache.ts": {
@@ -1622,32 +1622,32 @@
   },
   "apps/core/src/voice/audio.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/voice/client.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 13
     }
   },
   "apps/core/src/voice/config.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 7
     }
   },
   "apps/core/src/voice/filtre.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/voice/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 12
     }
   },
   "apps/core/src/voice/texte.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/web/pages.ts": {

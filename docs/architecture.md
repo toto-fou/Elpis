@@ -989,7 +989,7 @@ computes all widgets **in parallel**, with a bounded count.
 `scopeHours()` / `scopeLabel()`. Instant gauges (RAM, disk,
 database size, engine state, live load) ignore it, rightly so.
 
-Three families in `apps/core/src/observability/fournisseurs/`: `moteur.ts`
+Three families in `apps/core/src/observability/providers/`: `moteur.ts`
 (adoption, performance, system), `usage.ts` (consumption, attribution, operations — reads
 `usage_events` and `editor_routine_runs`), `outils.ts` (tools). Each `layout`
 entry carries `default` (membership in the **curated set** shown by default, see
@@ -2122,7 +2122,7 @@ FULL text: the module aligns by **prefix** (not by length) what it has already
 spoken, and stays silent rather than re-reading the whole response when alignment
 fails.
 
-**Anti-echo** (`frontend/src/features/voix/`): half-duplex first (the microphone is
+**Anti-echo** (`frontend/src/features/voice/`): half-duplex first (the microphone is
 suspended during playback, resumed 400 ms after), then the browser's echo
 cancellation, and finally a text guard that discards any transcription
 arriving less than 800 ms after playback and contained in what had just been

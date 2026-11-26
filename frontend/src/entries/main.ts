@@ -15,7 +15,7 @@ import carteVendor from "virtual:elpis-vendor";
 import { installerPageChat } from "../app/page";
 import App from "../components/root/App.vue";
 import { definirUrlWorklet } from "../features/voice/micro";
-import urlWorklet from "../features/voix/worklet?worker&url";
+import urlWorklet from "../features/voice/worklet?worker&url";
 import { definirCarteVendor } from "../platform/vendor";
 
 installerPageChat();

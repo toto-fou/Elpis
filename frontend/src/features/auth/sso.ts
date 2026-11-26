@@ -237,7 +237,7 @@ export function setupSso(http: ClientHttp, crochets: CrochetsSso, env: EnvSso) {
       preuveUsername.value = r.valeur.username;
     else if (r.type === "ok") {
       authRetour.value = { message: MESSAGE_PREUVE_EXPIREE, reference: null };
-    } else if (r.type !== "annulation" && r.type !== "perime") {
+    } else if (r.type === "reseau" || r.type === "serveur" || r.type === "invalide") {
       authRetour.value = { message: MESSAGE_ECHEC, reference: null };
     }
   }

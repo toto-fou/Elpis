@@ -101,10 +101,13 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
   /** Actualisation lancée sans attente : un échec est montré, sinon la liste reste périmée. */
   function lancer(fn: (() => unknown) | undefined): void {
     if (!fn) return;
+    const generation = session.generation;
     const r = fn();
     if (r instanceof Promise)
       r.catch((err: unknown) => {
         journal.avertir("[auth] background refresh failed", err);
+        // Session finie entre-temps (401) : l'expiration est déjà annoncée.
+        if (!session.estCourante(generation)) return;
         showToast(
           "Actualisation impossible : rechargez la page ou demandez à votre administrateur.",
           "error",

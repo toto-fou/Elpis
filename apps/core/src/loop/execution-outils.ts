@@ -281,8 +281,9 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
     };
     /** Annulation réelle : le résultat que l'outil a promis de rendre part dans le lot partiel, que l'instantané matérialise ; sans lui, la sentinelle. */
     const deposerRendu = (): void => {
-      if (rendu === null || resultats.has(idx)) return;
-      const r = bestEffort("[loop] promised tool result", () => rendu());
+      const fournir = rendu;
+      if (fournir === null || resultats.has(idx)) return;
+      const r = bestEffort("[loop] promised tool result", () => fournir());
       if (typeof r === "string" && r) resultats.set(idx, r);
     };
     const borne = semPropres.get(nom) ?? sem;

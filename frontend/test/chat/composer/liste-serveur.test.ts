@@ -45,4 +45,21 @@ describe("listeServeur", () => {
     await l.charger(true);
     expect(reports).toBe(2);
   });
+
+  it("does not report a failing read once the user is gone", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    let user: { id: number } | null = { id: 1 };
+    let reports = 0;
+    const l = listeServeur<string>(
+      "session:changed",
+      async () => {
+        user = null;
+        return null;
+      },
+      () => reports++,
+      () => user,
+    );
+    await l.charger(true);
+    expect(reports).toBe(0);
+  });
 });

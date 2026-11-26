@@ -7,7 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 import { setupChatModels } from "../../../src/features/chat/models/modeles";
 import { json } from "../../aides";
 
-function mount(connectors: () => Promise<Response | null>, toasts: string[]) {
+function mount(
+  connectors: () => Promise<Response | null>,
+  toasts: string[],
+  readUser: () => unknown = () => ({ id: 1 }),
+) {
   const refs = {
     availableModels: ref<string[]>([]),
     selectedModel: ref(""),
@@ -31,6 +35,7 @@ function mount(connectors: () => Promise<Response | null>, toasts: string[]) {
       fetchAuth,
       openConfirm: () => Promise.resolve(true),
     } as never,
+    readUser,
   );
   return { modeles, refs };
 }
@@ -49,5 +54,17 @@ describe("model connectors failure", () => {
     const { modeles } = mount(() => (answers[n++] as () => Promise<Response>)(), toasts);
     for (let i = 0; i < 4; i++) await modeles.loadLlmConnectors();
     expect(toasts.filter((t) => t.includes("La liste des modèles n'a pas pu être chargée"))).toHaveLength(2);
+  });
+
+  it("shows nothing when the null answer only means the session ended", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const toasts: string[] = [];
+    const { modeles } = mount(
+      () => Promise.resolve(null),
+      toasts,
+      () => null,
+    );
+    await modeles.loadLlmConnectors();
+    expect(toasts).toEqual([]);
   });
 });

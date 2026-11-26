@@ -3,7 +3,19 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { estDict, getPy, intPy, pyJsonLoads, strPy, texteJsonPy, veritePy } from "@elpis/common";
+import {
+  bestEffort,
+  ErreurJsonPy,
+  ErreurPython,
+  estDict,
+  getPy,
+  intPy,
+  pyJsonLoads,
+  strPy,
+  texteJsonPy,
+  veritePy,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
@@ -124,12 +136,12 @@ class FluxHote implements AsyncIterable<Buffer | Dict> {
 
 /** Détail d'un refus de l'hôte (`detail` de sa réponse JSON). */
 function detailHote(statut: number, contenu: Uint8Array): string {
-  try {
-    const detail = getPy(pyJsonLoads(texteJsonPy(contenu)), "detail");
-    return typeof detail === "string" && detail ? detail : `HTTP ${statut}`;
-  } catch {
-    return `HTTP ${statut}`;
-  }
+  const detail = bestEffort(
+    "[backup] read host refusal detail",
+    () => getPy(pyJsonLoads(texteJsonPy(contenu)), "detail"),
+    (e) => e instanceof ErreurJsonPy || e instanceof ErreurPython,
+  );
+  return typeof detail === "string" && detail ? detail : `HTTP ${statut}`;
 }
 
 /** Hôte d'outils du compte et nom sous lequel il le connaît ; sans hôte déclaré, le /work n'est pas lu. */
@@ -147,7 +159,8 @@ async function ouvrirFlux(hote: SandboxHost, uid: number, nom: string): Promise<
     reponse = await client.stream("POST", `${hote.url}/api/internal/sandbox/backup-work`, {
       headers: await entetesRelais(hote, uid, nom),
     });
-  } catch {
+  } catch (e) {
+    warnThrottled("[backup] tool host unreachable", e);
     await client.aclose();
     throw new ErreurTravail("", "hôte d'outils injoignable (démarrez-le : ./elpis start)");
   }
@@ -250,7 +263,8 @@ async function envoyerFichier(
       code: strPy(getPy(d, "code") ?? ""),
       status: intPy(getPy(d, "status") ?? 0),
     };
-  } catch {
+  } catch (e) {
+    warnThrottled("[backup] work file upload to tool host failed", e);
     return { ok: false, code: AGENT_ABSENT, status: 0 };
   }
 }
@@ -292,7 +306,8 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
     },
 
     async restaurer(userId, lot, lire, restored, errors) {
-      const [hote, nom] = await hoteDuCompte(x, userId).catch(() => [null, ""] as const);
+      const trouve = await bestEffort("[backup] resolve account tool host", () => hoteDuCompte(x, userId));
+      const [hote, nom] = trouve ?? ([null, ""] as const);
       if (hote === null) {
         for (const [n] of lot) errors.push(`${n}: ${AGENT_ABSENT}`);
         return;

@@ -17,7 +17,7 @@ import type { BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurPython, estDossierPy, estFichierPy, existePy, veritePy } from "@elpis/common";
+import { bestEffort, ErreurPython, estDossierPy, estFichierPy, existePy, veritePy } from "@elpis/common";
 import { config, liveConfigValue, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
@@ -182,19 +182,11 @@ async function* morceaux(fd: number): AsyncGenerator<Buffer> {
 
 /** `entry.is_dir()` d'`os.walk` : toute erreur vaut faux. */
 function versDossier(p: string): boolean {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
+  return bestEffort("[backup] stat entry", () => statSync(p).isDirectory(), estErreurOs) ?? false;
 }
 
 function estLien(p: string): boolean {
-  try {
-    return lstatSync(p).isSymbolicLink();
-  } catch {
-    return false;
-  }
+  return bestEffort("[backup] lstat entry", () => lstatSync(p).isSymbolicLink(), estErreurOs) ?? false;
 }
 
 /** `str(Path(p).relative_to(racine))` pour un chemin construit sous `racine`. */
@@ -375,7 +367,9 @@ async function construire(
       let entrees;
       try {
         entrees = lireDossierBrut(top);
-      } catch {
+      } catch (e) {
+        if (!estErreurOs(e)) throw e;
+        signaler(top, e);
         continue;
       }
       let dossiers: string[] = [];
@@ -505,12 +499,8 @@ async function construire(
         const userDbReel = realpathPy(userDb);
         for (const n of HOST_ONLY) exclus.add(pyJoin(userDbReel, n));
         if (existePy(parent)) {
-          let voisins: string[] = [];
-          try {
-            voisins = readdirSync(parent);
-          } catch {
-            voisins = [];
-          }
+          const voisins =
+            bestEffort("[backup] list sibling folders", () => readdirSync(parent), estErreurOs) ?? [];
           const nom = path.basename(reel);
           for (const v of voisins)
             if (v.startsWith(`${nom}.bak-`) || v.startsWith(`${nom}.new-`))
@@ -520,14 +510,16 @@ async function construire(
         await ajouterChemin(userDb, "user_db", exclus, RUNTIME_DIRS, true);
       }
       const images = racineImages();
-      let dansUserDb = false;
-      try {
-        const r = realpathPy(images);
-        const u = realpathPy(userDb);
-        dansUserDb = r === u || r.startsWith(`${u}/`);
-      } catch {
-        dansUserDb = false;
-      }
+      const dansUserDb =
+        bestEffort(
+          "[backup] resolve images folder",
+          () => {
+            const r = realpathPy(images);
+            const u = realpathPy(userDb);
+            return r === u || r.startsWith(`${u}/`);
+          },
+          estErreurOs,
+        ) ?? false;
       if (estDossierPy(images) && !dansUserDb) await ajouterChemin(images, "generated_images");
     }
     if (scope === "full" || scope === "sandboxes") await ajouterSandboxes(config.SANDBOX_DIR, "sandboxes");
@@ -554,7 +546,7 @@ async function construire(
         dateZip(maintenant()),
       );
   } catch (e) {
-    await zip.fermer().catch(() => undefined);
+    await bestEffort("[backup] close archive after failure", () => zip.fermer());
     throw e;
   }
   await zip.fermer();

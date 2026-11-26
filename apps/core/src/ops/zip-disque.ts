@@ -5,6 +5,7 @@ import type { FileHandle } from "node:fs/promises";
 import { crc32, createDeflateRaw, inflateRawSync } from "node:zlib";
 
 import {
+  bestEffort,
   decoderNom,
   ErreurPython,
   ErreurZip,
@@ -169,7 +170,8 @@ export class EcrivainZip {
     await this.ecrire(enTeteLocal(e, zip64), e.decalage);
     this.ecrits.push(e);
     this.noms.push(nomTexte);
-    if (echec !== null) throw echec;
+    if (echec !== null)
+      throw echec instanceof Error ? echec : new Error("source stream failed", { cause: echec });
     return e.taille;
   }
 
@@ -263,7 +265,7 @@ export class EcrivainZip {
 
   /** Abandon sans fin d'archive (l'appelant supprime le fichier). */
   async abandonner(): Promise<void> {
-    await this.fichier.close().catch(() => undefined);
+    await bestEffort("[backup] close abandoned archive", () => this.fichier.close());
   }
 }
 

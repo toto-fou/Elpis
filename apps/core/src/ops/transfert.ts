@@ -6,7 +6,9 @@ import { existsSync, rmSync } from "node:fs";
 import Database from "better-sqlite3";
 
 import {
+  bestEffort,
   comparePointsDeCode,
+  ErreurPython,
   floatPy,
   FlottantPy,
   formatValeur,
@@ -177,11 +179,7 @@ export function connecter(cible: Cible): Base {
 }
 
 async function fermer(b: Base | null): Promise<void> {
-  try {
-    await b?.fermer();
-  } catch {
-    // connexion déjà perdue
-  }
+  await bestEffort("[transfer] close connection", async () => b?.fermer());
 }
 
 export async function serverVersion(x: Executeur): Promise<string> {
@@ -237,7 +235,8 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       const s = stripPy(textePy(v));
       try {
         return intPy(s);
-      } catch {
+      } catch (e) {
+        if (!(e instanceof ErreurPython)) throw e;
         const f = floatPy(s);
         if (!Number.isInteger(f)) throw new ErreurCoercition(`entier attendu : ${reprPy(v)}`);
         return f;
@@ -369,11 +368,11 @@ async function viderCible(dst: Base, rapport: Dict, journal?: Journal): Promise<
       const noms = await tableNames(dst);
       if (!noms.length) break;
       for (const nom of noms) {
-        try {
-          await dst.run(`DROP TABLE IF EXISTS ${q(nom)}${dst.dialecte === "postgres" ? " CASCADE" : ""}`);
-        } catch {
-          // passe suivante (tables internes du plein texte SQLite)
-        }
+        await bestEffort(
+          `[transfer] drop table ${nom}`,
+          () => dst.run(`DROP TABLE IF EXISTS ${q(nom)}${dst.dialecte === "postgres" ? " CASCADE" : ""}`),
+          () => dst.dialecte === "sqlite",
+        );
       }
     }
     reste = await tableNames(dst);

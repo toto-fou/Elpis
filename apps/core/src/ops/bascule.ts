@@ -4,14 +4,18 @@ import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import {
+  bestEffort,
   ecrireSecret,
+  ErreurPython,
   intPy,
+  isErrno,
   modePartage,
   pyJsonDumps,
   pyJsonLoads,
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import {
   config,
@@ -63,11 +67,13 @@ function get(d: unknown, cle: string): unknown {
 
 /** `int(x or 0)` ; une valeur illisible vaut 0 comme les `except (TypeError, ValueError)` du Python. */
 function entier(v: unknown): number {
-  try {
-    return intPy(veritePy(v) ? v : 0);
-  } catch {
-    return 0;
-  }
+  return (
+    bestEffort(
+      "[db-switch] read integer",
+      () => intPy(veritePy(v) ? v : 0),
+      (e) => e instanceof ErreurPython,
+    ) ?? 0
+  );
 }
 
 /** `int(x or 0)` sans repli : une génération illisible lève (500) comme en Python. */
@@ -90,15 +96,12 @@ export function lireDrapeau(): Dict | null {
   try {
     brut = readFileSync(cheminDrapeau(), "utf-8");
   } catch (e) {
-    if ((e as { code?: unknown }).code === "ENOENT") return null;
+    if (isErrno(e, "ENOENT")) return null;
+    warnThrottled("[db-switch] maintenance flag unreadable", e);
     return {};
   }
-  try {
-    const d = pyJsonLoads(brut, { mode: "natif" });
-    return estDict(d) ? d : {};
-  } catch {
-    return {};
-  }
+  const d = bestEffort("[db-switch] parse maintenance flag", () => pyJsonLoads(brut, { mode: "natif" }));
+  return estDict(d) ? d : {};
 }
 
 /** Vrai pour un process d'une génération antérieure à une bascule en cours (tâche vivante) ou publiée ; un drapeau orphelin n'est plus écouté. */
@@ -127,11 +130,12 @@ export function installerMaintenance(
     }
     if (!actif) return;
     let chemin = (requete.raw.url ?? requete.url).split("?")[0] ?? "";
-    try {
-      chemin = decodeURIComponent(chemin);
-    } catch {
-      // chemin mal encodé : comparé tel quel
-    }
+    chemin =
+      bestEffort(
+        "[db-switch] decode request path",
+        () => decodeURIComponent(chemin),
+        (e) => e instanceof URIError,
+      ) ?? chemin;
     if (ALLOWED_PREFIXES.some((p) => chemin.startsWith(p))) return;
     return reponse
       .code(503)
@@ -141,12 +145,12 @@ export function installerMaintenance(
 }
 
 function lireJob(): Dict {
-  try {
-    const st = pyJsonLoads(readFileSync(cheminJob(), "utf-8"), { mode: "natif" });
-    return estDict(st) ? st : { state: "idle" };
-  } catch {
-    return { state: "idle" };
-  }
+  const st = bestEffort(
+    "[db-switch] read job state",
+    () => pyJsonLoads(readFileSync(cheminJob(), "utf-8"), { mode: "natif" }),
+    (e) => isErrno(e, "ENOENT"),
+  );
+  return estDict(st) ? st : { state: "idle" };
 }
 
 function pidVivant(pid: unknown): boolean {
@@ -202,11 +206,13 @@ export function savePassword(motDePasse: string, pending = false): void {
 export function pendingPassword(): string {
   const pending = get(get(readConfigJson(), "database") ?? {}, "pending") ?? {};
   if (DB_BACKENDS_RETIRED.includes(stripPy(strPy(get(pending, "backend") || "")).toLowerCase())) return "";
-  try {
-    return stripPy(readFileSync(cheminMotDePasse(true), "utf-8"));
-  } catch {
-    return "";
-  }
+  return (
+    bestEffort(
+      "[db-switch] read pending password file",
+      () => stripPy(readFileSync(cheminMotDePasse(true), "utf-8")),
+      (e) => isErrno(e, "ENOENT"),
+    ) ?? ""
+  );
 }
 
 function section(cfg: Dict): Dict {
@@ -326,13 +332,20 @@ export function echangerFichiers(e: { live: string; fresh: string; bak: string }
     }
     renameSync(e.fresh, e.live);
   } catch (x) {
+    const restes: string[] = [];
     for (const [de, vers] of faits.reverse()) {
       try {
         renameSync(vers, de);
-      } catch {
-        // l'ancienne base reste sous son nom .bak-
+      } catch (r) {
+        warnThrottled("[db-switch] swap rollback rename failed", r);
+        restes.push(vers);
       }
     }
+    if (restes.length > 0)
+      throw new Error(
+        `échange de fichiers interrompu et retour arrière incomplet : à remettre sous leur nom d'origine : ${restes.join(", ")}`,
+        { cause: x },
+      );
     throw x;
   }
 }

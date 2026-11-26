@@ -210,15 +210,19 @@ function estControle(c: string): boolean {
   return p < 32 || p === 127;
 }
 
-/** `_clean_text` : texte retaillé, borné en unités UTF-16, sans caractère de contrôle. */
-function texteNettoye(v: unknown, ou: string, maxlen: number, requis = false): string {
+/** Trimmed text without control characters; its length is checked apart (`checkManifestLimits`). */
+function texteNettoye(v: unknown, ou: string, requis = false): string {
   const brut = v ?? "";
   if (typeof brut !== "string") throw new SkinError(`${ou} : texte attendu.`);
   const t = brut.trim();
   if (requis && !t) throw new SkinError(`${ou} : obligatoire.`);
-  if (t.length > maxlen) throw new SkinError(`${ou} : ${maxlen} caractères au plus.`);
   if (Array.from(t).some(estControle)) throw new SkinError(`${ou} : caractère de contrôle interdit.`);
   return t;
+}
+
+/** Refuses a manifest text longer than `maxlen` UTF-16 units. */
+function borner(t: string, ou: string, maxlen: number): void {
+  if (t.length > maxlen) throw new SkinError(`${ou} : ${maxlen} caractères au plus.`);
 }
 
 /** `_detect_image` : type d'image d'après les premiers octets. */
@@ -261,18 +265,29 @@ const MOTS_INTERDITS = [
   "cross-fade",
 ];
 
-/** Valeur d'un jeton CSS : rien qui sorte de la déclaration ni ne charge de ressource. */
-export function checkTokenValue(value: unknown, ou: string): string {
+/** Trimmed, non-empty token value; its length is checked apart. */
+function valeurRognee(value: unknown, ou: string): string {
   if (typeof value !== "string") throw new SkinError(`${ou} : valeur texte attendue.`);
   const v = value.trim();
   if (!v) throw new SkinError(`${ou} : valeur vide.`);
-  if (v.length > MAX_TOKEN_VALUE) throw new SkinError(`${ou} : ${MAX_TOKEN_VALUE} caractères au plus.`);
+  return v;
+}
+
+/** CSS token value that cannot leave its declaration or load a resource; no length cap. */
+function jetonSansLimite(v: string, ou: string): string {
   if (Array.from(v).some((c) => CARACTERES_INTERDITS.has(c) || estControle(c)))
     throw new SkinError(`${ou} : caractère interdit (; { } < > \\).`);
   const bas = v.toLowerCase();
   for (const mot of MOTS_INTERDITS)
     if (bas.includes(mot)) throw new SkinError(`${ou} : « ${mot} » interdit dans une valeur.`);
   return v;
+}
+
+/** A CSS token value being created or edited: capped at `MAX_TOKEN_VALUE` UTF-16 units, then checked. */
+export function checkTokenValue(value: unknown, ou: string): string {
+  const v = valeurRognee(value, ou);
+  borner(v, ou, MAX_TOKEN_VALUE);
+  return jetonSansLimite(v, ou);
 }
 
 function jetonsVerifies(brut: unknown, ou: string): Dict {
@@ -287,7 +302,7 @@ function jetonsVerifies(brut: unknown, ou: string): Dict {
       throw new SkinError(
         `${ou} : nom de jeton invalide ${reprPy(safeSlice(k, 0, 60))} (--minuscules-chiffres-tirets).`,
       );
-    poserCle(out, k, checkTokenValue(brut[k], `${ou} ${k}`));
+    poserCle(out, k, jetonSansLimite(valeurRognee(brut[k], `${ou} ${k}`), `${ou} ${k}`));
   }
   return out;
 }
@@ -386,8 +401,8 @@ function idsIntegres(): Set<string> {
 export const MAX_LABEL_SKIN = 40;
 export const MAX_DESC_SKIN = 200;
 
-/** Manifeste normalisé (champs connus seulement, dans l'ordre de Python) ou `SkinError`. */
-export function validateManifest(data: unknown, options: { hasCss?: boolean } = {}): Dict {
+/** Normalised manifest (known fields only, in Python's order) without the editor's length caps: what a stored skin must satisfy to keep loading. */
+export function normalizeManifest(data: unknown, options: { hasCss?: boolean } = {}): Dict {
   const hasCss = options.hasCss ?? false;
   if (!estDict(data)) throw new SkinError("skin.json : objet JSON attendu.");
   const sid = getPy(data, "id");
@@ -399,15 +414,17 @@ export function validateManifest(data: unknown, options: { hasCss?: boolean } = 
   if (sid === ID_PERSO) throw new SkinError("Identifiant réservé : perso.");
   if (idsIntegres().has(sid)) throw new SkinError(`Identifiant déjà pris par un skin intégré : ${sid}.`);
   const out: Dict = { id: sid };
-  out["label"] = texteNettoye(getPy(data, "label"), "Nom", MAX_LABEL_SKIN, true);
+  out["label"] = texteNettoye(getPy(data, "label"), "Nom", true);
   const desc = Object.hasOwn(data, "description") ? data["description"] : getPy(data, "desc");
-  out["description"] = texteNettoye(desc, "Description", MAX_DESC_SKIN);
-  const version = texteNettoye(getPy(data, "version"), "Version", 20);
+  out["description"] = texteNettoye(desc, "Description");
+  const version = texteNettoye(getPy(data, "version"), "Version");
+  borner(version, "Version", 20);
   if (version && !VERSION_RE.test(version))
     throw new SkinError("Version : chiffres, lettres, . + - seulement.");
   out["version"] = version || "1.0.0";
-  out["author"] = texteNettoye(getPy(data, "author"), "Auteur", 80);
-  const licence = texteNettoye(getPy(data, "license"), "Licence", 40);
+  out["author"] = texteNettoye(getPy(data, "author"), "Auteur");
+  const licence = texteNettoye(getPy(data, "license"), "Licence");
+  borner(licence, "Licence", 40);
   if (licence && !LICENSE_RE.test(licence))
     throw new SkinError("Licence : identifiant SPDX attendu (ex. MIT, CC-BY-4.0).");
   out["license"] = licence;
@@ -415,9 +432,9 @@ export function validateManifest(data: unknown, options: { hasCss?: boolean } = 
   const sw = Object.hasOwn(data, "swatch") ? data["swatch"] : getPy(data, "sw");
   if (!Array.isArray(sw) || sw.length !== 3)
     throw new SkinError("Pastilles : trois couleurs attendues [rail, fond, accent].");
-  const pastilles = sw.map((c: unknown, i) => checkTokenValue(c, `Pastille ${i + 1}`));
-  out["swatch"] = pastilles;
-  if (pastilles.some((c) => c.length > 60)) throw new SkinError("Pastilles : 60 caractères au plus.");
+  out["swatch"] = sw.map((c: unknown, i) =>
+    jetonSansLimite(valeurRognee(c, `Pastille ${i + 1}`), `Pastille ${i + 1}`),
+  );
   const jetons = ouPy(getPy(data, "tokens"), {});
   if (!estDict(jetons)) throw new SkinError("tokens : objet {light, dark} attendu.");
   if (clesOrdonnees(jetons).some((k) => k !== "light" && k !== "dark"))
@@ -434,10 +451,37 @@ export function validateManifest(data: unknown, options: { hasCss?: boolean } = 
   const marque = getPy(data, "brand");
   if (!(marque === null || marque === "" || (estDict(marque) && clesOrdonnees(marque).length === 0))) {
     if (!estDict(marque)) throw new SkinError("brand : objet {name} attendu.");
-    const nom = texteNettoye(getPy(marque, "name"), "Nom de marque", 40);
+    const nom = texteNettoye(getPy(marque, "name"), "Nom de marque");
     if (nom) out["brand"] = { name: nom };
   }
   return out;
+}
+
+/** The editor's and importer's length caps (UTF-16 units) on a normalised manifest: applied when a skin is created, imported or edited, never when a stored one is loaded. */
+export function checkManifestLimits(norm: Dict): void {
+  borner(norm["label"] as string, "Nom", MAX_LABEL_SKIN);
+  borner(norm["description"] as string, "Description", MAX_DESC_SKIN);
+  borner(norm["author"] as string, "Auteur", 80);
+  const marque = norm["brand"];
+  if (estDict(marque)) borner(marque["name"] as string, "Nom de marque", 40);
+  const pastilles = norm["swatch"] as string[];
+  pastilles.forEach((c, i) => {
+    borner(c, `Pastille ${i + 1}`, MAX_TOKEN_VALUE);
+    if (c.length > 60) throw new SkinError("Pastilles : 60 caractères au plus.");
+  });
+  const jetons = norm["tokens"] as Record<"light" | "dark", Dict>;
+  for (const [mode, ou] of [
+    ["light", "Jetons clairs"],
+    ["dark", "Jetons sombres"],
+  ] as const)
+    for (const [k, v] of Object.entries(jetons[mode])) borner(v as string, `${ou} ${k}`, MAX_TOKEN_VALUE);
+}
+
+/** Manifest of a skin being created, imported or edited: normalised then capped, or `SkinError`. */
+export function validateManifest(data: unknown, options: { hasCss?: boolean } = {}): Dict {
+  const norm = normalizeManifest(data, options);
+  checkManifestLimits(norm);
+  return norm;
 }
 
 /** Skins intégrés dans l'ordre du manifeste ; repli Elpis + Ardoise si le registre est illisible. */
@@ -578,7 +622,7 @@ function chargerPlugin(d: string): Dict | null {
   try {
     const brut = readFileSync(pyJoin(d, "skin.json"));
     if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
-    man = validateManifest(pyJsonLoads(decoderUtf8(brut)), { hasCss: estFichierPy(pyJoin(d, "skin.css")) });
+    man = normalizeManifest(pyJsonLoads(decoderUtf8(brut)), { hasCss: estFichierPy(pyJoin(d, "skin.css")) });
     if (man["id"] !== nomDe(d))
       throw new SkinError(`l'identifiant ${reprPy(man["id"])} ne correspond pas au dossier.`);
   } catch (e) {

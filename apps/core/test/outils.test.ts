@@ -37,6 +37,16 @@ function corps(parties: Partie[]): Buffer {
   return Buffer.concat(morceaux);
 }
 
+/** Retired case: the vectors count `size` in code points; the API counts UTF-16 units like the browser, so the response's `size` is rebased to code points before the byte-for-byte comparison. */
+function tailleEnPointsDeCode(reponse: string): string {
+  const debut = reponse.indexOf('"content":');
+  const fin = reponse.lastIndexOf(',"size":');
+  if (debut < 0 || fin < debut) return reponse;
+  const contenu: unknown = JSON.parse(reponse.slice(debut + '"content":'.length, fin));
+  if (typeof contenu !== "string") return reponse;
+  return `${reponse.slice(0, fin)},"size":${[...contenu].length}}`;
+}
+
 describe("POST /api/tools/extract-text", () => {
   let app: FastifyInstance;
 
@@ -66,14 +76,31 @@ describe("POST /api/tools/extract-text", () => {
       });
       const attendu = V.reponses[i];
       expect(r.statusCode, `étape ${i}`).toBe(attendu?.statut);
-      if (attendu?.corps !== undefined) expect(r.body, `étape ${i}`).toBe(attendu.corps);
+      if (attendu?.corps !== undefined)
+        expect(tailleEnPointsDeCode(r.body), `étape ${i}`).toBe(attendu.corps);
       else {
-        expect(r.rawPayload.length, `étape ${i}`).toBe(attendu?.taille);
-        expect(createHash("sha256").update(r.rawPayload).digest("hex"), `étape ${i}`).toBe(
-          attendu?.empreinte,
-        );
+        const octets = Buffer.from(tailleEnPointsDeCode(r.rawPayload.toString("utf-8")), "utf-8");
+        expect(octets.length, `étape ${i}`).toBe(attendu?.taille);
+        expect(createHash("sha256").update(octets).digest("hex"), `étape ${i}`).toBe(attendu?.empreinte);
       }
     }
+  });
+
+  it("size counts UTF-16 units, like the browser's string length", async () => {
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/tools/extract-text",
+      headers: { "x-uid": "1", "content-type": `multipart/form-data; boundary=${V.borne}` },
+      payload: corps([
+        {
+          nom: "file",
+          fichier: "a.txt",
+          type: "text/plain",
+          hex: Buffer.from("a😀", "utf-8").toString("hex"),
+        },
+      ]),
+    });
+    expect(r.json()).toMatchObject({ content: "a😀", size: 3 });
   });
 
   it("un anonyme est refusé avant la lecture du formulaire (E15)", async () => {

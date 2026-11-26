@@ -1,0 +1,1 @@
+- Internal: the tools feature (categories, agents roster, todo, task builtin, extract-text) uses native string forms; text limits and the extract-text `size` now count UTF-16 units (the browser's count), not code points.

@@ -9,6 +9,7 @@ import type { Base } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { getChat } from "./stockage";
+import { guardRevalidation } from "../relay/revalidation-guard";
 import { journal } from "../journal";
 import { getLlmClient } from "../llm/client-http";
 import { engineCaps } from "../llm/providers/llama-capacites";
@@ -212,7 +213,7 @@ async function runEvents(
   try {
     const flux = evenementsDuRun(suivi, {
       signal: sortie.signal,
-      revalider: () => revaliderFlux(dep.auth, uid, loginTs, sid, meta),
+      revalider: guardRevalidation(() => revaliderFlux(dep.auth, uid, loginTs, sid, meta), "[run/events]"),
     });
     for await (const ev of flux) {
       if (sortie.signal.aborted) break;

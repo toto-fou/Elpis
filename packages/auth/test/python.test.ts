@@ -139,16 +139,25 @@ describe("require_user_id", () => {
 
 describe("revalidation d'un flux", () => {
   it.each(V.flux.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
-    const v = await fluxEncoreValide(7, c.login_ts, c.sid, {
-      config: () => ({}),
-      revoquee: async (sid) => sid === "revoque",
-      maintenant: () => T,
-      sessionMinTs: async () => {
-        if (c.panne) throw new Error("base verrouillée");
-        return c.ligne ? (c.ligne[0] ?? null) : undefined;
-      },
-    });
-    expect(v).toBe(c.valide);
+    let lookedUp = false;
+    const run = (): Promise<boolean> =>
+      fluxEncoreValide(7, c.login_ts, c.sid, {
+        config: () => ({}),
+        revoquee: async (sid) => sid === "revoque",
+        maintenant: () => T,
+        sessionMinTs: async () => {
+          lookedUp = true;
+          if (c.panne) throw new Error("base verrouillée");
+          return c.ligne ? (c.ligne[0] ?? null) : undefined;
+        },
+      });
+    // Unlike the Python reference (fail-open), a lookup failure rejects instead of keeping the stream.
+    const outcome = await run().then(
+      (v) => v,
+      (e: unknown) => (e instanceof Error ? e.message : "non-error"),
+    );
+    if (c.panne && lookedUp) expect(outcome).toBe("base verrouillée");
+    else expect(outcome).toBe(c.valide);
   });
 });
 
@@ -259,14 +268,15 @@ describe("pannes pendant les portes de session", () => {
     }
   });
 
-  it("flux : révocation illisible = flux gardé (fail-open)", async () => {
-    const v = await fluxEncoreValide(7, T - 10, "s", {
-      config: () => ({}),
-      revoquee: () => Promise.reject(new Error("base verrouillée")),
-      maintenant: () => T,
-      sessionMinTs: async () => 0,
-    });
-    expect(v).toBe(true);
+  it("flux : révocation illisible = rejet (l'appelant ferme le flux)", async () => {
+    await expect(
+      fluxEncoreValide(7, T - 10, "s", {
+        config: () => ({}),
+        revoquee: () => Promise.reject(new Error("base verrouillée")),
+        maintenant: () => T,
+        sessionMinTs: async () => 0,
+      }),
+    ).rejects.toThrow("base verrouillée");
   });
 });
 

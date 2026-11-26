@@ -138,7 +138,7 @@ export async function exigerUtilisateur(requete: FastifyRequest, dep: Dependance
   return uid;
 }
 
-/** `stream_session_still_valid` sur la base : compte supprimé ou suspendu = flux coupé, panne transitoire = flux gardé. */
+/** `stream_session_still_valid` sur la base : compte supprimé ou suspendu = flux coupé ; une panne des lectures rejette (l'appelant ferme le flux). */
 export function revaliderFlux(
   dep: DependancesAuth,
   uid: number,

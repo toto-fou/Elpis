@@ -9,11 +9,14 @@ import type { AddressInfo, Server } from "node:net";
 import { creerGardes, installerAuth, MANDATAIRES_DE_CONFIANCE } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import { initialiserBase } from "@elpis/db";
+import { ErreurOperation } from "@elpis/db";
+import type { Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { jetonInterne } from "@elpis/security";
 import Fastify, { LogController } from "fastify";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
+import { vi } from "vitest";
 
 import type { SourceRedemarrage } from "../../src/events/redemarrage";
 import type { Journal } from "../../src/journal";
@@ -267,4 +270,30 @@ export class Mandataire {
   retablir(): Promise<void> {
     return this.ouvrir(this.port);
   }
+}
+
+/** The error a busy SQLite database really surfaces: a wrapped `ErreurOperation` whose `cause` carries SQLITE_BUSY. */
+export function busyDatabaseError(): Error {
+  return new ErreurOperation("database is locked", undefined, {
+    cause: Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" }),
+  });
+}
+
+/** Makes the account lookup of the stream revalidation (the `session_min_ts` read) fail on every call `fails(n)` accepts (n counts the lookups from 1) with `error()` (default: a busy database); returns the lookup count and the restore function. */
+export function failSessionLookups(
+  base: Executeur,
+  fails: (n: number) => boolean,
+  error: () => Error = busyDatabaseError,
+): { count: () => number; restore: () => void } {
+  const target = base as unknown as { get: (...a: unknown[]) => Promise<unknown> };
+  const real = target.get.bind(base);
+  let n = 0;
+  const spy = vi.spyOn(target, "get").mockImplementation((...a: unknown[]) => {
+    if (typeof a[0] === "string" && a[0].includes("session_min_ts AS m")) {
+      n += 1;
+      if (fails(n)) return Promise.reject(error());
+    }
+    return real(...a);
+  });
+  return { count: () => n, restore: () => spy.mockRestore() };
 }

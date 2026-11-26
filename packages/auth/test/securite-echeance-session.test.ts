@@ -137,7 +137,7 @@ describe("méthode de connexion encore admise", () => {
     expect(vus).toEqual(["oidc:a", 0]);
   });
 
-  it("flux : refus quand la méthode n'est plus admise, flux gardé sur erreur", async () => {
+  it("flux : refus quand la méthode n'est plus admise, rejet sur erreur", async () => {
     const base = {
       ...deps({}, { now: 1100 }),
       sessionMinTs: async () => ({ min: 0, suspended_at: 0, is_admin: 1 }),
@@ -148,7 +148,9 @@ describe("méthode de connexion encore admise", () => {
     const panne = async () => {
       throw new Error("x");
     };
-    expect(await fluxEncoreValide(1, 1000, "x", { ...base, sessionAdmise: panne }, meta)).toBe(true);
+    await expect(fluxEncoreValide(1, 1000, "x", { ...base, sessionAdmise: panne }, meta)).rejects.toThrow(
+      "x",
+    );
   });
 });
 

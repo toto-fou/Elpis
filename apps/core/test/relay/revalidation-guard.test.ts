@@ -3,6 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
+import { ErreurOperation } from "@elpis/db";
 
 import { guardRevalidation, isTransient, MAX_CONSECUTIVE_FAILURES } from "../../src/relay/revalidation-guard";
 
@@ -38,5 +39,33 @@ describe("guardRevalidation", () => {
   it("closes at once on a non-transient failure", async () => {
     expect(await guardRevalidation(() => Promise.reject(new Error("no such table")))()).toBe(false);
     expect(isTransient(new Error("x"))).toBe(false);
+  });
+});
+
+describe("isTransient through the database error classes", () => {
+  it("follows the cause chain of a wrapped SQLite busy error", () => {
+    expect(isTransient(new ErreurOperation("database is locked", undefined, { cause: busy }))).toBe(true);
+    expect(
+      isTransient(
+        new ErreurOperation("x", undefined, { cause: new ErreurOperation("y", undefined, { cause: busy }) }),
+      ),
+    ).toBe(true);
+  });
+  it("reads the PostgreSQL SQLSTATE and the cause of a lost connection", () => {
+    for (const state of ["40001", "40P01", "55P03", "57P01", "08006"])
+      expect(isTransient(new ErreurOperation("x", state)), state).toBe(true);
+    expect(isTransient(new ErreurOperation("42P01", "42P01"))).toBe(false);
+    const reset = Object.assign(new Error("reset"), { code: "ECONNRESET" });
+    expect(isTransient(new ErreurOperation("lost", undefined, { cause: reset }))).toBe(true);
+  });
+  it("gives up on a cause chain deeper than the limit", () => {
+    let e: Error = busy;
+    for (let i = 0; i < 8; i++) e = new Error("wrap", { cause: e });
+    expect(isTransient(e)).toBe(false);
+  });
+  it("logs under the label of the stream", async () => {
+    error.mockClear();
+    await guardRevalidation(() => Promise.reject(busy), "[events]")();
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("[events] session revalidation failed"));
   });
 });

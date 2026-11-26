@@ -66,7 +66,7 @@ function absent(e: unknown): boolean {
 
 export interface OptionsSuivi {
   readonly signal: AbortSignal;
-  /** `stream_session_still_valid` ; une panne vaut « encore valide ». */
+  /** `stream_session_still_valid`, wrapped by `guardRevalidation` by the caller; a rejection ends the follow. */
   readonly revalider: () => Promise<boolean>;
 }
 
@@ -114,13 +114,7 @@ export async function* evenementsDuRun(s: SuiviRun, options: OptionsSuivi): Asyn
     const now = reglages.maintenant();
     if (now - lastCheck > REVALIDATION_S) {
       lastCheck = now;
-      let valide: boolean;
-      try {
-        valide = await options.revalider();
-      } catch {
-        valide = true;
-      }
-      if (!valide) {
+      if (!(await options.revalider())) {
         yield { type: "session_expired" };
         return;
       }

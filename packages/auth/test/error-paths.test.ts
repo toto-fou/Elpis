@@ -2,7 +2,8 @@
 /** packages/auth/test/error-paths.test.ts — failures that used to be swallowed are now logged or rethrown. */
 import { createHmac } from "node:crypto";
 
-import { brancherJournal } from "@elpis/common";
+import { brancherJournal, CancelledError } from "@elpis/common";
+import { ErreurOperation } from "@elpis/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lireSession } from "../src/cookie";
@@ -99,17 +100,50 @@ describe("auth error paths", () => {
     expect(lines.join("\n")).toMatch(/account lookup failed/u);
   });
 
-  it("a transient stream failure keeps the stream and is traced", async () => {
+  it("a stream lookup failure rejects and is traced by name and code only", async () => {
     capture();
+    const meta = metaSession(new Session());
+    const base = { config: () => ({}), maintenant: () => 1001 };
+    const failing = async (): Promise<never> => boom();
+    await expect(
+      fluxEncoreValide(1, 1000, "s", { ...base, sessionMinTs: failing, revoquee: async () => false }, meta),
+    ).rejects.toThrow("backend down");
+    await expect(
+      fluxEncoreValide(1, 1000, "s", { ...base, sessionMinTs: async () => 0, revoquee: failing }, meta),
+    ).rejects.toThrow("backend down");
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).toMatch(/stream revalidation: lookup failed/u);
+    expect(lines.join("\n")).not.toContain("backend down");
+  });
+
+  it("a missing revoked_sessions table is not a stream failure and is not traced", async () => {
+    capture();
+    const meta = metaSession(new Session());
     const dep = {
       config: () => ({}),
-      sessionMinTs: async () => boom(),
-      revoquee: async () => boom(),
       maintenant: () => 1001,
-    } satisfies Omit<DependancesSession, "utilisateur"> & { sessionMinTs: () => Promise<never> };
-    const meta = metaSession(new Session());
+      sessionMinTs: async () => 0,
+      revoquee: async () => {
+        throw new ErreurOperation("no such table: revoked_sessions");
+      },
+    };
     expect(await fluxEncoreValide(1, 1000, "s", dep, meta)).toBe(true);
-    expect(lines.length).toBeGreaterThan(0);
+    expect(lines).toEqual([]);
+  });
+
+  it("a cancellation during a lookup is rethrown without being traced as a lookup failure", async () => {
+    capture();
+    const cancelled = new CancelledError("stop");
+    const dep = {
+      config: () => ({}),
+      maintenant: () => 1001,
+      sessionMinTs: async () => 0,
+      revoquee: async () => {
+        throw cancelled;
+      },
+    };
+    await expect(fluxEncoreValide(1, 1000, "s", dep, metaSession(new Session()))).rejects.toBe(cancelled);
+    expect(lines).toEqual([]);
   });
 
   it("only expected Python-style errors fall back; anything else propagates", () => {

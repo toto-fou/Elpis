@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { estDict, FlottantPy, HttpError, modePartage, veritePy } from "@elpis/common";
+import { estDict, FlottantPy, HttpError, isErrno, modePartage, veritePy, warnThrottled } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
 import { texteBorne } from "@elpis/security";
@@ -90,12 +90,14 @@ export function reglagesDepuis(section: unknown): ReglagesJournalLus {
 
 const TEMOIN_MAX_OCTETS = 16 * 1024;
 
-/** Début (16 Kio au plus) d'un témoin ordinaire, ouvert sans attendre : une FIFO ou un autre type de fichier donne `null`, jamais un blocage. */
-function lireTemoinBorne(chemin: string): string | null {
+const NON_ORDINAIRE = Symbol("non-ordinaire");
+
+/** Début (16 Kio au plus) d'un témoin ordinaire, ouvert sans attendre (jamais de blocage) : `null` s'il manque, `NON_ORDINAIRE` pour un autre type de fichier ; lève si la lecture échoue. */
+function lireTemoinBorne(chemin: string): string | null | typeof NON_ORDINAIRE {
   let fd: number | null = null;
   try {
     fd = openSync(chemin, constants.O_RDONLY | constants.O_NONBLOCK);
-    if (!fstatSync(fd).isFile()) return null;
+    if (!fstatSync(fd).isFile()) return NON_ORDINAIRE;
     const tampon = Buffer.alloc(TEMOIN_MAX_OCTETS);
     let lus = 0;
     while (lus < TEMOIN_MAX_OCTETS) {
@@ -104,29 +106,42 @@ function lireTemoinBorne(chemin: string): string | null {
       lus += n;
     }
     return tampon.subarray(0, lus).toString("utf8");
-  } catch {
-    return null;
+  } catch (e) {
+    if (isErrno(e, "ENOENT")) return null;
+    throw e;
   } finally {
     if (fd !== null) closeSync(fd);
   }
 }
 
-/** Témoin des réglages (`.settings`), `null` s'il manque ou ne se lit pas. */
-export function lireTemoinReglages(
-  dossier: string,
-): { retention_days?: number; forwarding_expected?: boolean } | null {
+export interface TemoinReglages {
+  retention_days?: number;
+  forwarding_expected?: boolean;
+  /** Le témoin existe mais ne se lit pas ou n'est pas exploitable. */
+  illisible?: true;
+}
+
+/** Témoin des réglages (`.settings`) : `null` s'il manque, `illisible` s'il existe sans pouvoir être lu. */
+export function lireTemoinReglages(dossier: string): TemoinReglages | null {
   try {
     const brut = lireTemoinBorne(join(dossier, TEMOIN_REGLAGES));
     if (brut === null) return null;
+    if (brut === NON_ORDINAIRE) {
+      warnThrottled("[audit] settings witness is not a regular file", new Error("not a regular file"));
+      return { illisible: true };
+    }
     const d: unknown = JSON.parse(brut);
-    if (!estDict(d)) return null;
-    const r: { retention_days?: number; forwarding_expected?: boolean } = {};
+    if (!estDict(d)) return { illisible: true };
+    const r: TemoinReglages = {};
     if (Number.isSafeInteger(d["retention_days"]) && (d["retention_days"] as number) > 0)
       r.retention_days = d["retention_days"] as number;
     if (typeof d["forwarding_expected"] === "boolean") r.forwarding_expected = d["forwarding_expected"];
     return r;
-  } catch {
-    return null;
+  } catch (e) {
+    if (isErrno(e, "ENOENT")) return null;
+    if (!(e instanceof SyntaxError) && !(e instanceof Error && "code" in e)) throw e;
+    warnThrottled("[audit] settings witness unreadable, retention suspended", e);
+    return { illisible: true };
   }
 }
 
@@ -141,14 +156,28 @@ export function ecrireTemoinReglages(dossier: string, r: ReglagesJournal): boole
     );
     renameSync(`${cible}.tmp`, cible);
     return true;
-  } catch {
+  } catch (e) {
+    warnThrottled("[audit] settings witness not written", e);
     return false;
   }
 }
 
 /** Motif du témoin de gel, `null` sans témoin. */
 export function lireTemoinGel(dossier: string): string | null {
-  const brut = lireTemoinBorne(join(dossier, TEMOIN_GEL));
+  let brut: string | null;
+  try {
+    brut = lireTemoinBorne(join(dossier, TEMOIN_GEL));
+    if (brut === NON_ORDINAIRE) {
+      warnThrottled(
+        "[audit] hold witness is not a regular file, hold assumed",
+        new Error("not a regular file"),
+      );
+      return "";
+    }
+  } catch (e) {
+    warnThrottled("[audit] hold witness unreadable, hold assumed", e);
+    return "";
+  }
   return brut === null ? null : texteBorne(brut.trim(), MOTIF_GEL_MAX);
 }
 
@@ -158,7 +187,8 @@ export function ecrireTemoinGel(dossier: string, motif: string | null): boolean 
     if (motif === null) rmSync(join(dossier, TEMOIN_GEL), { force: true });
     else writeFileSync(join(dossier, TEMOIN_GEL), `${motif}\n`, { mode: modePartage(0o640) });
     return true;
-  } catch {
+  } catch (e) {
+    warnThrottled("[audit] hold witness not written", e);
     return false;
   }
 }
@@ -174,6 +204,7 @@ export function reglagesAvecTemoin(section: unknown, dossier: string | null): Re
     ajouts["forwarding_expected"] = repris.forwarding_expected;
   const avecRepris = Object.keys(ajouts).length > 0;
   const r = { ...reglagesDepuis(avecRepris ? { ...d, ...ajouts } : d), depuis_temoin: avecRepris };
+  if (repris?.illisible === true) r.invalide = true;
   const temoin = dossier === null ? null : lireTemoinGel(dossier);
   if (temoin === null || r.hold) return r;
   return { ...r, hold: true, hold_reason: temoin || r.hold_reason };

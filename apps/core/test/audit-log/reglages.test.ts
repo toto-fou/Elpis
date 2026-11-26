@@ -103,7 +103,7 @@ describe("validerReglagesJournal", () => {
 });
 
 describe("témoins du dossier du journal", () => {
-  it("lus normalement ; une FIFO ou un dossier posés à leur place sont ignorés sans bloquer", () => {
+  it("lus normalement ; une FIFO ou un dossier posés à leur place ne bloquent pas et comptent comme illisibles", () => {
     const dossier = mkdtempSync(join(tmpdir(), "elpis-temoins-"));
     try {
       writeFileSync(join(dossier, ".settings"), '{"retention_days": 400, "forwarding_expected": true}');
@@ -113,11 +113,11 @@ describe("témoins du dossier du journal", () => {
       rmSync(join(dossier, ".settings"));
       rmSync(join(dossier, ".hold"));
       execFileSync("mkfifo", [join(dossier, ".settings"), join(dossier, ".hold")]);
-      expect(lireTemoinReglages(dossier)).toBeNull();
-      expect(lireTemoinGel(dossier)).toBeNull();
+      expect(lireTemoinReglages(dossier)).toEqual({ illisible: true });
+      expect(lireTemoinGel(dossier)).toBe("");
       rmSync(join(dossier, ".hold"));
       execFileSync("mkdir", [join(dossier, ".hold")]);
-      expect(lireTemoinGel(dossier)).toBeNull();
+      expect(lireTemoinGel(dossier)).toBe("");
     } finally {
       rmSync(dossier, { recursive: true, force: true });
     }

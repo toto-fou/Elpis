@@ -5,7 +5,7 @@ import { X509Certificate } from "node:crypto";
 import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { rstripPy } from "@elpis/common";
+import { bestEffort, isErrno, rstripPy, warnThrottled } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { EtatJournal as EtatJournalContrat } from "@elpis/contracts";
 import { etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
@@ -70,7 +70,7 @@ async function certificats(
   maintenantS: number,
 ): Promise<CertificatJournal[]> {
   if (regle === null) return [];
-  const texte = await lireRegle(regle).catch(() => null);
+  const texte = (await bestEffort("[audit] forwarding rule unreadable", () => lireRegle(regle))) ?? null;
   if (texte === null) return [];
   const vus = new Map<string, "ca" | "client">();
   for (const ligne of texte.split("\n")) {
@@ -105,7 +105,8 @@ async function ecrivains(dossier: string, noms: readonly string[]): Promise<Ecri
     let fh;
     try {
       fh = await ouvrirFichierJournal(join(dossier, nom));
-    } catch {
+    } catch (e) {
+      warnThrottled("[audit] audit file not opened for writer detection", e);
       continue;
     }
     if (fh === null) continue;
@@ -119,7 +120,8 @@ async function ecrivains(dossier: string, noms: readonly string[]): Promise<Ecri
         let r: Record<string, unknown>;
         try {
           r = JSON.parse(texte) as Record<string, unknown>;
-        } catch {
+        } catch (e) {
+          if (!(e instanceof SyntaxError)) throw e;
           continue;
         }
         const host = String(r["host"] ?? "");
@@ -304,7 +306,10 @@ async function taillesDesFichiers(dossier: string, noms: readonly string[]): Pro
       lot.map((n) =>
         stat(join(dossier, n)).then(
           (s) => s.size,
-          () => 0,
+          (e: unknown) => {
+            if (!isErrno(e, "ENOENT")) warnThrottled("[audit] audit file size unreadable, counted as 0", e);
+            return 0;
+          },
         ),
       ),
     );
@@ -320,7 +325,14 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
   const dossier = ecriture.dossier;
   const reglages = o.reglages ?? lireReglagesJournal(dossier);
   const lire = o.lire ?? ((chemin: string) => readFile(chemin, "utf8"));
-  const noms = (await readdir(dossier).catch(() => [] as string[]))
+  let dossierIllisible = false;
+  const noms = (
+    await readdir(dossier).catch((e: unknown) => {
+      if (!isErrno(e, "ENOENT")) dossierIllisible = true;
+      warnThrottled("[audit] audit folder unreadable, listed as empty", e);
+      return [] as string[];
+    })
+  )
     .filter((n) => FICHIER_AUDIT.test(n))
     .sort();
   const tailles = await taillesDesFichiers(dossier, noms);
@@ -329,8 +341,8 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
   const moyenne = complets.length
     ? Math.round(complets.reduce((s, n) => s + (tailles.get(n) ?? 0), 0) / complets.length)
     : null;
-  const st = await stat(dossier).catch(() => null);
-  const fs = await statfs(dossier).catch(() => null);
+  const st = (await bestEffort("[audit] audit folder stat", () => stat(dossier))) ?? null;
+  const fs = (await bestEffort("[audit] audit folder statfs", () => statfs(dossier))) ?? null;
   const libre = fs ? Number(fs.bavail) * Number(fs.bsize) : 0;
   const [centralisation, horloge, writers] = await Promise.all([
     (o.centralisation ?? (() => detecterCentralisation({ dossierAudit: dossier })))(),
@@ -383,7 +395,15 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
     writers,
     generated_at: t,
   };
-  const valeur: EtatJournal = { ...base, alerts: alertesDe(base, t) };
+  const alertes = alertesDe(base, t);
+  if (dossierIllisible)
+    alertes.unshift({
+      id: "audit-folder-unreadable",
+      level: "danger",
+      title: "Dossier du journal de sécurité illisible",
+      detail: "Le contenu du dossier ne peut pas être lu : les volumes affichés sont incomplets.",
+    });
+  const valeur: EtatJournal = { ...base, alerts: alertes };
   if (partage && debutGeneration === generation) cache = { valeur, expire: Date.now() + DUREE_CACHE_MS };
   return valeur;
 }

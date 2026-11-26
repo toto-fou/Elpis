@@ -61,6 +61,8 @@ export const schemaPageJournal = z.object({
   unreadable: entier,
   /** `ts` de la dernière ligne examinée : la page couvre le journal jusqu'à cet instant. */
   last_ts: z.number().nullable(),
+  /** Fichiers de la période qui n'ont pas pu être lus : les résultats sont incomplets. */
+  skipped_files: z.array(z.string()).optional(),
   from: z.string(),
   to: z.string(),
 });

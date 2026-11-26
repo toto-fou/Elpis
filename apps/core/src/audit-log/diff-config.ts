@@ -72,7 +72,8 @@ function sansIdentifiants(s: string): string {
   let u: URL;
   try {
     u = new URL(s);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return MASQUE_SECRET;
   }
   const identifiants = u.username !== "" || u.password !== "";
@@ -86,7 +87,8 @@ function sansIdentifiants(s: string): string {
 function nomDecode(nom: string): string {
   try {
     return decodeURIComponent(nom.replace(/\+/gu, " "));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof URIError)) throw e;
     return nom;
   }
 }

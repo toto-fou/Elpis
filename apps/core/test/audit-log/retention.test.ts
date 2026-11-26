@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/audit-log/retention.test.ts — purge du journal de sécurité : frontière du jour UTC, événement avant suppression, fichiers récents toujours gardés (horloge en avance), plafond par passe, gel (config ou témoin), réglages illisibles, garde de centralisation, échec d'écriture. */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,6 +25,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { EtatCentralisation } from "../../src/audit-log/centralisation";
 import type { ReglagesJournalLus } from "../../src/audit-log/reglages";
+import { reglagesAvecTemoin } from "../../src/audit-log/reglages";
 import { jourLimite, purgerJournalSecurite } from "../../src/audit-log/retention";
 
 const T = Date.UTC(2026, 10, 7, 3, 0, 0) / 1000;
@@ -75,6 +84,30 @@ const presents = (): boolean[] => ANCIENS.map((n) => existsSync(join(audit, n)))
 const centralisation = (e: EtatCentralisation) => async () => e;
 const purger = (r: Partial<ReglagesJournalLus> = {}, t = T) =>
   purgerJournalSecurite({ dossier: audit, maintenant: () => t, reglages: { ...REGLAGES, ...r } });
+
+describe("purgerJournalSecurite avec témoins illisibles", () => {
+  it("a settings witness that exists but cannot be read suspends the purge", async () => {
+    symlinkSync(".settings", join(audit, ".settings"));
+    const r = await purgerJournalSecurite({
+      dossier: audit,
+      maintenant: () => T,
+      reglages: reglagesAvecTemoin({}, audit),
+    });
+    expect(r.statut).toBe("error");
+    expect(presents()).toEqual([true, true]);
+  });
+
+  it("a hold witness that is not a regular file keeps the hold", async () => {
+    mkdirSync(join(audit, ".hold"));
+    const r = await purgerJournalSecurite({
+      dossier: audit,
+      maintenant: () => T,
+      reglages: { ...reglagesAvecTemoin({}, audit), retention_days: 3 },
+    });
+    expect(r.statut).toBe("hold");
+    expect(presents()).toEqual([true, true]);
+  });
+});
 
 describe("purgerJournalSecurite", () => {
   it("frontière du jour UTC : seuls les jours entièrement plus vieux que la conservation", () => {

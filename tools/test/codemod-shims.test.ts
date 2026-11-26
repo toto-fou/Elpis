@@ -22,6 +22,7 @@ export function maxPy(a: number, ...b: number[]): number { return Math.max(a, ..
 export function minPy(a: number, ...b: number[]): number { return Math.min(a, ...b); }
 export function splitPy(s: string, sep: string | null = null): string[] { return sep === null ? [s] : s.split(sep); }
 export function longueurPy(s: string): number { return [...s].length; }
+export function findPy(s: string, sub: string): number { return s.indexOf(sub); }
 export function prefixePy(s: string, n: number): string { return s.slice(0, n); }
 `;
 const ROLE_NAMES = `
@@ -292,6 +293,17 @@ describe("shims.mts", () => {
     });
     const r = await run(root, ["packages/a"]);
     expect(r.diagnostics).toEqual([]);
+  });
+
+  it("counts a helper that has no rule and mentions the .vue files that use one", async () => {
+    const root = fixture({
+      "packages/a/src/x.ts": `import { findPy } from "../../common/src/index.ts";\nexport const a = (s: string) => findPy(s, "a");\n`,
+      "packages/a/src/Uses.vue": `<script setup lang="ts">\nconst a = stripPy("x");\n</script>\n`,
+      "packages/a/src/Plain.vue": `<script setup lang="ts">\nconst a = 1;\n</script>\n`,
+    });
+    const r = await run(root, ["packages/a"]);
+    expect(r.helpers["findPy"]).toEqual({ rewritten: 0, left: { "no-rule": 1 } });
+    expect(r.notes).toEqual(["packages/a/src/Uses.vue: .vue is not type-checked by this tool, left as is"]);
   });
 
   it("refuses a project without strict null checks", async () => {

@@ -75,6 +75,14 @@ export const EXCLUDED: readonly RegExp[] = [
   /^frontend\/src\/features\/(studio|rag)\//,
 ];
 
+/** Every helper of the families S1, S2 and B: a call with no rule is still counted, as "no-rule". */
+export const HELPERS: readonly string[] = [
+  ..."stripPy lstripPy rstripPy splitPy splitlinesPy longueurPy prefixePy suffixePy lowerPy findPy rfindPy estAlnumPy estChiffresPy estBlancPy BLANC_PY".split(
+    " ",
+  ),
+  ..."reprPy strPy maxPy minPy encoderUtf8Py utf8Remplace texteUtf8 decoderUtf8Py".split(" "),
+];
+
 /** The helpers live under this folder (resolved declarations elsewhere are not shims). */
 const SHIM_HOME = "packages/common/src/";
 
@@ -499,7 +507,7 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
   const ts = loadTypeScript();
   const root = realpathSync(opts.root);
   const rules = new Map(opts.rules.map((r) => [r.helper, r]));
-  const names = new Set(rules.keys());
+  const names = new Set([...HELPERS, ...rules.keys()]);
   const report: Record<string, HelperReport> = {};
   const result: ShimReport = {
     helpers: report,
@@ -515,8 +523,10 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
   const files: string[] = [];
   for (const f of all) {
     if (isExcluded(f)) result.excluded.push(f);
-    else if (f.endsWith(".vue")) result.notes.push(`${f}: .vue is not type-checked by this tool, left as is`);
-    else files.push(f);
+    else if (f.endsWith(".vue")) {
+      if ([...names].some((n) => new RegExp(`\\b${n}\\b`).test(readFileSync(join(root, f), "utf8"))))
+        result.notes.push(`${f}: .vue is not type-checked by this tool, left as is`);
+    } else files.push(f);
   }
   const cache = new Map<string, TS.CompilerOptions>();
   const groups = new Map<string, { options: TS.CompilerOptions; files: string[] }>();

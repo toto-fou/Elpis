@@ -6,22 +6,22 @@ import path from "node:path";
 
 import {
   arrondiPy,
-  bestEffort,
-  BLANC_PY,
   blocsCorrespondants,
   casefoldPy,
   ErreurPython,
   fixePy,
   FlottantPy,
   formatValeursPy,
-  isErrno,
-  longueurPy,
-  lstripPy,
   nfcPy,
   reprFlottant,
-  rstripPy,
   stripPy,
   strPy,
+  BLANC_PY,
+  longueurPy,
+  lstripPy,
+  rstripPy,
+  bestEffort,
+  isErrno,
 } from "@elpis/common";
 import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";

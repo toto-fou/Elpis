@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/gestionnaire.ts — orchestrateur des fournisseurs de mémoire (bloc système, crochets, index des sessions), port de llm_core/memory/_manager.py. */
-import { bestEffort, ErreurPython, stripPy } from "@elpis/common";
+import { ErreurPython, stripPy, bestEffort } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { journal } from "../journal";

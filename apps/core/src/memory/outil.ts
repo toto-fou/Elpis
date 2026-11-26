@@ -4,23 +4,23 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
 
 import {
-  bestEffort,
-  ErreurPython,
   estAlnumPy,
-  floatPy,
   FlottantPy,
-  longueurPy,
+  floatPy,
   lowerPy,
+  longueurPy,
   prefixePy,
   pyJsonDumps,
   reprPy,
   rstripPy,
   splitlinesPy,
   splitPy,
-  stripPy,
   strPy,
+  stripPy,
   texteOu,
   utf8Remplace,
+  bestEffort,
+  ErreurPython,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";

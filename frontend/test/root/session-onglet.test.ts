@@ -26,6 +26,7 @@ function monter(messages: MessageChat[]) {
     messages: ref<MessageChat[]>(messages),
     currentChatId: ref<string | null>("chat-1"),
     fetchAuth: () => Promise.resolve(null),
+    showToast: () => undefined,
     chat: () => null,
   };
   return { dep, s: creerSessionOnglet(dep as never) };

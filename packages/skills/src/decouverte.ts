@@ -13,7 +13,7 @@ import {
   stripPy,
   warnThrottled,
 } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
+import { pyJoin, pyParent, pyPath, racineDepot, realpathPy } from "@elpis/config";
 import { journal } from "@elpis/http";
 
 import {
@@ -23,11 +23,7 @@ import {
   estFichier,
   estSous,
   nomDe,
-  parentDe,
   partiesRelatives,
-  pyJoin,
-  pyPath,
-  resoudre,
   rglob,
   rglobTrie,
   stemDe,
@@ -198,10 +194,10 @@ async function chargerDossier(d: string, source: string, domaine = ""): Promise<
   const md = fm.get("metadata");
   const files: string[] = [];
   try {
-    const dReel = resoudre(d);
+    const dReel = realpathPy(d);
     const enfants = (await rglob(d, (n) => n === "SKILL.md"))
-      .map(parentDe)
-      .filter((p) => resoudre(p) !== dReel);
+      .map(pyParent)
+      .filter((p) => realpathPy(p) !== dReel);
     for (const f of await rglobTrie(d, () => true)) {
       if (!(await estFichier(f)) || nomDe(f) === "SKILL.md") continue;
       const rel = partiesRelatives(f, d) ?? [];
@@ -269,12 +265,12 @@ async function scanTreeSansCache(
   exclusions: readonly string[],
 ): Promise<SkillSpec[]> {
   if (!(await estDossier(racine))) return [];
-  const racineReelle = resoudre(racine);
+  const racineReelle = realpathPy(racine);
   const specs: SkillSpec[] = [];
   const dossiersSkills = new Set<string>();
   for (const skillmd of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = parentDe(skillmd);
-    if (resoudre(d) === racineReelle) continue;
+    const d = pyParent(skillmd);
+    if (realpathPy(d) === racineReelle) continue;
     const rel = partiesRelatives(d, racine) ?? [];
     if (rel.length > 0 && exclusions.includes(rel[0] ?? "")) continue;
     if (rel.some((x) => x.startsWith(".") || x.startsWith("_"))) continue;
@@ -282,7 +278,7 @@ async function scanTreeSansCache(
       const spec = await chargerDossier(d, source, domaineDuChemin(d, racine));
       if (spec !== null) {
         specs.push(spec);
-        dossiersSkills.add(resoudre(d));
+        dossiersSkills.add(realpathPy(d));
       }
     } catch (e) {
       log().warn(`parse error (dir) ${d}: ${texteErreur(e)}`);
@@ -292,7 +288,7 @@ async function scanTreeSansCache(
     if (nomDe(entree) === "SKILL.md") continue;
     const rel = partiesRelatives(entree, racine) ?? [];
     if (rel.length > 0 && exclusions.includes(rel[0] ?? "")) continue;
-    if (dossiersSkills.size > 0 && ancetres(resoudre(entree)).some((a) => dossiersSkills.has(a))) continue;
+    if (dossiersSkills.size > 0 && ancetres(realpathPy(entree)).some((a) => dossiersSkills.has(a))) continue;
     if (!estFichierSkill(entree)) continue;
     try {
       const spec = await chargerFichier(entree, source, domaineDuChemin(entree, racine));
@@ -302,10 +298,10 @@ async function scanTreeSansCache(
     }
   }
   const parDossier = new Map<string, SkillSpec>();
-  for (const s of specs) if (s.skillDir !== null) parDossier.set(resoudre(s.skillDir), s);
+  for (const s of specs) if (s.skillDir !== null) parDossier.set(realpathPy(s.skillDir), s);
   const assigner = (sp: SkillSpec): void => {
     if (sp.id) return;
-    const parent = ancetres(resoudre(sp.skillDir ?? "")).find((a) => parDossier.has(a));
+    const parent = ancetres(realpathPy(sp.skillDir ?? "")).find((a) => parDossier.has(a));
     const psp = parent === undefined ? undefined : parDossier.get(parent);
     if (psp === undefined) {
       [sp.parentId, sp.id, sp.depth] = [null, sp.name, 0];

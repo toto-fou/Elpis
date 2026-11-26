@@ -2,7 +2,9 @@
 /** packages/security/test/outils.test.ts — UTF-8 strict de Python, lecture d'un dict, `v or defaut`. */
 import { describe, expect, it } from "vitest";
 
-import { decoderUtf8Py, encoderUtf8Py, estAscii, getPy, ouPy } from "../src/outils";
+import { encoderUtf8Py, getPy, ouPy } from "@elpis/common";
+
+import { decoderUtf8Py, estAscii } from "../src/outils";
 import { essai } from "./aides";
 
 describe("UTF-8 de Python", () => {

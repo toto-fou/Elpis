@@ -3,7 +3,9 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
 
-import { nomDe, parentDe, partiesRelatives, pyJoin, rglobTrie } from "../../src/skills/chemins";
+import { pyParent, pyJoin } from "@elpis/config";
+
+import { nomDe, partiesRelatives, rglobTrie } from "../../src/skills/chemins";
 
 export type ContenuArbre = string | { hex: string } | { lien: string };
 
@@ -14,7 +16,7 @@ export async function ecrireArbre(
 ): Promise<void> {
   for (const [rel, contenu] of Object.entries(arbre)) {
     const p = pyJoin(racine, rel);
-    await mkdir(parentDe(p), { recursive: true });
+    await mkdir(pyParent(p), { recursive: true });
     if (contenu === "<dir>") await mkdir(p, { recursive: true });
     else if (typeof contenu === "object" && "lien" in contenu) await symlink(contenu.lien, p);
     else if (typeof contenu === "object") await writeFile(p, Buffer.from(contenu.hex, "hex"));

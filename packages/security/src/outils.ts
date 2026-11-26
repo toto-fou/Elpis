@@ -17,5 +17,3 @@ export function estAscii(s: string): boolean {
   for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0x7f) return false;
   return true;
 }
-
-export { encoderUtf8Py, estDict, estErreurPython, getPy, ouPy } from "@elpis/common";

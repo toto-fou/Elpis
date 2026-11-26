@@ -29,6 +29,7 @@ import {
   sansAccentsPy,
 } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
+import { pyJoin } from "@elpis/config";
 
 import {
   addUserSkillFile,
@@ -70,7 +71,6 @@ import {
   uneLigne,
 } from "../../src/skills/bibliotheque";
 import type { SkillSpec } from "../../src/skills/bibliotheque";
-import { pyJoin } from "../../src/skills/chemins";
 import type { Frontmatter } from "../../src/skills/frontmatter";
 import { VERROU_DELAI_S } from "../../src/skills/verrou";
 import { ecrireArbre, empreinteArbre, poserEnv, relatif } from "./arbre";

@@ -20,12 +20,12 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
-import { config, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { py } from "@elpis/http";
 import { asList, asStr, getUsername, outilDuGolden, readMetaField } from "@elpis/mcp-tools";
 import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
 import goldenSkillRun from "./skill-run.golden.json" with { type: "json" };
-import { fichierSousSkill, pyJoin, resoudre, resoudreSkill, suffixeDe } from "@elpis/skills";
+import { fichierSousSkill, resoudreSkill, suffixeDe } from "@elpis/skills";
 import type { SkillSpec } from "@elpis/skills";
 import { userIdFor } from "@elpis/security";
 
@@ -123,7 +123,7 @@ function estFichier(p: string): boolean {
 /** `_user_skills_dir` côté hôte : le magasin protégé s'il existe (hôte local, comme le Python), sinon le miroir `<compte>/skills` que main pousse, lu sur place (écart : le Python le déplaçait dans un magasin propre à l'hôte, figé ensuite). */
 export function dossierPersoDuCompte(username: string): string {
   const nom = safeSandboxName(username);
-  const magasin = pyJoin(resoudre(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR), nom);
+  const magasin = pyJoin(realpathPy(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR), nom);
   try {
     if (existePy(magasin)) return magasin;
     const miroir = pyJoin(realpathPy(pyJoin(config.SANDBOX_DIR, nom)), "skills");

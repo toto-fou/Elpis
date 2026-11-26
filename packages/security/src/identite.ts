@@ -13,11 +13,16 @@ import {
   reprFlottant,
   strPy,
   stripPy,
+  encoderUtf8Py,
+  estDict,
+  estErreurPython,
+  getPy,
+  ouPy,
 } from "@elpis/common";
 
 import { urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
 import { compareDigest } from "./mots-de-passe";
-import { decoderUtf8Py, encoderUtf8Py, estDict, estErreurPython, getPy, ouPy } from "./outils";
+import { decoderUtf8Py } from "./outils";
 import { comptesBranches } from "./ports";
 import { lireSousAgent, sousAgentEnDict } from "./sous-agent";
 import type { SousAgentHote } from "./sous-agent";

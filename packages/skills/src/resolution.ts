@@ -2,8 +2,9 @@
 /** packages/skills/src/resolution.ts — un skill désigné par le modèle (llm_core/tools/skill_tools.py `_resolve_skill_spec`, `_safe_skill_file`) : commun aux outils skill_get, skill_read_file (core) et skill_run_script (hôte d'outils). */
 import { ErreurPython, stripPy } from "@elpis/common";
 import { asStr } from "@elpis/mcp-tools";
+import { pyJoin, realpathPy } from "@elpis/config";
 
-import { partiesRelatives, pyJoin, resoudre } from "./chemins";
+import { partiesRelatives } from "./chemins";
 import { discoverSkills, slugifyName } from "./decouverte";
 import type { SkillSpec } from "./decouverte";
 
@@ -33,10 +34,10 @@ export function fichierSousSkill(
 ): { chemin: string } | { erreur: string } | { tropLong: string } {
   const brut = stripPy(asStr(rel)).replace(/^\/+/u, "");
   if (!brut || brut.includes("\0")) return { erreur: "path required" };
-  const base = resoudre(dossier);
+  const base = realpathPy(dossier);
   if (Buffer.byteLength(`${base}/${brut}`) > PATH_MAX) return { tropLong: pyJoin(base, brut) };
   try {
-    const cible = resoudre(pyJoin(base, brut));
+    const cible = realpathPy(pyJoin(base, brut));
     return partiesRelatives(cible, base) === null
       ? { erreur: "path outside the skill folder" }
       : { chemin: cible };

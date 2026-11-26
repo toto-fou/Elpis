@@ -7,7 +7,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { pyJoin, surchargerConfig } from "@elpis/config";
 import { oublierManifeste, reload as rechargerManifeste } from "@elpis/mcp";
 
 import { CTX } from "../../src/context/config-contexte";
@@ -24,7 +24,6 @@ import {
 } from "../../src/prompts/systeme";
 import type { EntreesSysteme } from "../../src/prompts/systeme";
 import { invalidateSkillsScanCache } from "../../src/skills/bibliotheque";
-import { pyJoin } from "../../src/skills/chemins";
 import { installerComptesSkills } from "../../src/skills/ports";
 import { ecrireArbre, poserEnv } from "../skills/arbre";
 

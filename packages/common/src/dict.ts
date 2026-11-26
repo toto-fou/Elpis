@@ -2,7 +2,7 @@
 /** packages/common/src/dict.ts — dict, itération et texte à la Python sur des valeurs JSON, levant là où Python lève. */
 import { FlottantPy } from "./json";
 import { clesOrdonnees, noterCleAjoutee } from "./ordre";
-import { ErreurPython, estChiffresPy, strPy, stripPy, veritePy } from "./python";
+import { ErreurPython, strPy, stripPy, veritePy } from "./python";
 
 export type Dict = Record<string, unknown>;
 
@@ -84,9 +84,6 @@ export function texteOu(v: unknown, defaut: string): string {
 export function texteNet(v: unknown): string {
   return stripPy(texteOu(v, ""));
 }
-
-/** `str.isdigit()` de Python 3.13 (Unicode 15.1). */
-export const isdigitPy = estChiffresPy;
 
 /** `cle in conteneur` : clé d'un dict, élément d'une liste, sous-chaîne d'un texte ; TypeError sinon. */
 export function inPy(cle: string, conteneur: unknown): boolean {

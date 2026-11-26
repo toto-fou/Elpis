@@ -1,0 +1,1 @@
+- Packages and tool host: aliases and relays of Python-emulation helpers (`isdigitPy`, `repr`, `iterer`, `nomType`, `poser`, relay barrels of `security`, `http`, `mcp`, `auth`, `skills`, renamed imports) are gone; every use imports the helper under its original name.

@@ -3,7 +3,7 @@
 import { open, stat } from "node:fs/promises";
 
 import { getCloseMatches, longueurPy, messageErreurOs, prefixePy, stripPy } from "@elpis/common";
-import { config, safeSandboxName } from "@elpis/config";
+import { config, pyJoin, pyParent, realpathPy, safeSandboxName } from "@elpis/config";
 import { asList, asStr } from "@elpis/mcp-tools";
 import { fichierSousSkill, resoudreSkill as resoudreSkillVisible } from "@elpis/skills";
 import type { Dict } from "@elpis/common";
@@ -20,7 +20,7 @@ import {
 } from "./bibliotheque";
 import type { SkillSpec } from "./bibliotheque";
 import { pousserMiroirDuCompte } from "./miroir-distant";
-import { estErreurOs, nomDe, parentDe, pyJoin, resoudre, stemDe } from "./chemins";
+import { estErreurOs, nomDe, stemDe } from "./chemins";
 
 /** Octets rendus au modèle par `skill_read_file`. */
 export const SKILL_FILE_READ_CAP = 256 * 1024;
@@ -70,12 +70,12 @@ function texteExc(e: unknown, chemin = ""): string {
 
 /** `<SANDBOX_DIR>/<compte sûr>` (APP_SANDBOX_DIR prime), racine du miroir `skills/`. */
 export function racineSandboxDuCompte(username: string): string {
-  return pyJoin(resoudre(process.env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR), safeSandboxName(username));
+  return pyJoin(realpathPy(process.env["APP_SANDBOX_DIR"] || config.SANDBOX_DIR), safeSandboxName(username));
 }
 
 /** Magasin perso protégé du compte (`APP_USER_SKILLS_DIR` prime), ancien emplacement migré ; la même racine que les routes. */
 export async function magasinPerso(username: string): Promise<string> {
-  const base = resoudre(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR);
+  const base = realpathPy(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR);
   return ensureUserSkillsStore(pyJoin(base, safeSandboxName(username)), racineSandboxDuCompte(username));
 }
 
@@ -104,7 +104,7 @@ export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dic
   await a.info(`skill_save: personal skill written to ${chemin}`);
   return {
     ok: true,
-    name: nomDe(chemin) === "SKILL.md" ? nomDe(parentDe(chemin)) : stemDe(chemin),
+    name: nomDe(chemin) === "SKILL.md" ? nomDe(pyParent(chemin)) : stemDe(chemin),
     path: chemin,
     source: "user",
     domain: domaine ?? "",

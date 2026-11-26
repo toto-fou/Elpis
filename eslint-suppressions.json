@@ -1332,7 +1332,7 @@
   },
   "apps/core/src/skills/outils.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 6
     }
   },
   "apps/core/src/skills/routes.ts": {
@@ -2411,7 +2411,7 @@
   },
   "apps/core/test/skills/arbre.ts": {
     "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/core/test/skills/bibliotheque.test.ts": {
@@ -4216,7 +4216,7 @@
   },
   "packages/http/src/corps.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 5
     }
   },
   "packages/http/src/erreurs.ts": {
@@ -4396,12 +4396,12 @@
   },
   "packages/mcp/src/delegation.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 6
     }
   },
   "packages/mcp/src/familles.ts": {
     "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "packages/mcp/src/index.ts": {
@@ -4416,7 +4416,7 @@
   },
   "packages/mcp/src/manifeste.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 12
     }
   },
   "packages/mcp/src/origines.ts": {
@@ -4426,7 +4426,7 @@
   },
   "packages/mcp/src/outils.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 1
     }
   },
   "packages/mcp/src/pool.ts": {
@@ -4436,12 +4436,17 @@
   },
   "packages/mcp/src/registre-local.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 5
+    }
+  },
+  "packages/mcp/src/schema-json.ts": {
+    "elpis/no-python-shim": {
+      "count": 1
     }
   },
   "packages/mcp/src/serveurs.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 13
     }
   },
   "packages/mcp/test/aides.ts": {
@@ -4611,7 +4616,7 @@
   },
   "packages/security/src/outils.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "packages/security/src/ssrf.ts": {
@@ -4646,12 +4651,12 @@
   },
   "packages/skills/src/chemins.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/skills/src/decouverte.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 9
     }
   },
   "packages/skills/src/frontmatter.ts": {
@@ -4666,7 +4671,7 @@
   },
   "packages/skills/src/resolution.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 4
     }
   },
   "packages/skills/src/validation.ts": {

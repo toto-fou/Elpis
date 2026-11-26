@@ -3,9 +3,7 @@
 import {
   BLANC_PY,
   ErreurPython,
-  floatPy as flottantPy,
   FlottantPy,
-  intPy as entierPy,
   lowerPy,
   lstripPy,
   reprPy,
@@ -13,6 +11,8 @@ import {
   splitlinesPy,
   stripPy,
   veritePy,
+  floatPy,
+  intPy,
 } from "@elpis/common";
 
 export { FlottantPy };
@@ -86,7 +86,7 @@ export function parseValue(raw: string): ValeurFrontmatter {
     return out;
   }
   try {
-    return r.includes(".") || bas.includes("e") ? new FlottantPy(flottantPy(r)) : entierPy(r);
+    return r.includes(".") || bas.includes("e") ? new FlottantPy(floatPy(r)) : intPy(r);
   } catch (e) {
     if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
   }

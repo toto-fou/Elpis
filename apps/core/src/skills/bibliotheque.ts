@@ -28,7 +28,7 @@ import {
   poserCle,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
-import { config, safeSandboxName } from "@elpis/config";
+import { config, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import {
   comparerChemins,
   copytree,
@@ -40,14 +40,10 @@ import {
   existe,
   invalidateSkillsScanCache,
   nomDe,
-  parentDe,
   parseTags,
   partiesRelatives,
-  pyJoin,
-  pyPath,
   racineSkillsApprises,
   racineSkillsGlobale,
-  resoudre,
   rglob,
   rglobTrie,
   rmtree,
@@ -348,8 +344,8 @@ export function rendreSkillMd(
 const isMissing = (e: unknown): boolean => isErrno(e, "ENOENT");
 
 async function ecrireAtomique(dest: string, contenu: string): Promise<void> {
-  await mkdir(parentDe(dest), { recursive: true });
-  const tmp = pyJoin(parentDe(dest), `${stemDe(dest)}.md.tmp`);
+  await mkdir(pyParent(dest), { recursive: true });
+  const tmp = pyJoin(pyParent(dest), `${stemDe(dest)}.md.tmp`);
   try {
     exigerUtf8(contenu);
     await writeFile(tmp, contenu, "utf8");
@@ -485,7 +481,7 @@ export function findUserEntry(userSkillsDir: string | null, ident: string): Prom
 function dansApprises(p: string, apprises: string | null): boolean {
   if (apprises === null) return false;
   try {
-    return partiesRelatives(resoudre(p), apprises) !== null;
+    return partiesRelatives(realpathPy(p), apprises) !== null;
   } catch (e) {
     warnThrottled("[skills] learned-root check", e);
     return false;
@@ -500,19 +496,19 @@ async function purgerEntreesSlug(
   exclureApprises = false,
 ): Promise<void> {
   if (!(await estDossier(racine))) return;
-  const garderReel = resoudre(garder);
-  const apprises = exclureApprises ? resoudre(racineSkillsApprises()) : null;
+  const garderReel = realpathPy(garder);
+  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
-    if (resoudre(p) === garderReel) continue;
+    if (realpathPy(p) === garderReel) continue;
     await bestEffort("[skills] duplicate cleanup", () => unlink(p), isMissing);
   }
-  const racineReelle = resoudre(racine);
+  const racineReelle = realpathPy(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = parentDe(sm);
+    const d = pyParent(sm);
     if (nomDe(d) !== slug || dansApprises(d, apprises)) continue;
-    if (resoudre(d) === racineReelle || !estSous(d, racine)) continue;
-    if (resoudre(sm) === garderReel || estSous(garder, d)) continue;
+    if (realpathPy(d) === racineReelle || !estSous(d, racine)) continue;
+    if (realpathPy(sm) === garderReel || estSous(garder, d)) continue;
     await bestEffort("[skills] duplicate folder cleanup", () => rmtree(d), isMissing);
   }
 }
@@ -520,7 +516,7 @@ async function purgerEntreesSlug(
 /** `_delete_slug_copies` : toutes les copies `<slug>.md` (hors `learned` si demandé). */
 async function supprimerCopiesSlug(racine: string, slug: string, exclureApprises = false): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
-  const apprises = exclureApprises ? resoudre(racineSkillsApprises()) : null;
+  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
   let supprime = false;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
@@ -548,7 +544,7 @@ async function supprimerEntreesSlug(
     const spec = await trouverEntree(racine, source, id, exclureApprises ? ["learned"] : []);
     if (spec === null) return false;
     const cible = spec.skillDir ?? spec.path;
-    if (cible === null || !estSous(cible, racine) || resoudre(cible) === resoudre(racine)) return false;
+    if (cible === null || !estSous(cible, racine) || realpathPy(cible) === realpathPy(racine)) return false;
     try {
       if (await estDossier(cible)) await rmtree(cible);
       else await unlink(cible);
@@ -562,12 +558,12 @@ async function supprimerEntreesSlug(
   const slug = slugifyName(id);
   if (!slug) return false;
   let supprime = await supprimerCopiesSlug(racine, slug, exclureApprises);
-  const apprises = exclureApprises ? resoudre(racineSkillsApprises()) : null;
-  const racineReelle = resoudre(racine);
+  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
+  const racineReelle = realpathPy(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = parentDe(sm);
+    const d = pyParent(sm);
     if (nomDe(d) !== slug || dansApprises(d, apprises)) continue;
-    if (resoudre(d) === racineReelle || !estSous(d, racine)) continue;
+    if (realpathPy(d) === racineReelle || !estSous(d, racine)) continue;
     try {
       await rmtree(d);
       supprime = true;
@@ -620,7 +616,7 @@ async function enregistrerEntree(
           `'${slug}' already exists elsewhere: rename refused`,
         );
       if (ancien?.skillDir) {
-        const nouveau = pyJoin(parentDe(ancien.skillDir), slug);
+        const nouveau = pyJoin(pyParent(ancien.skillDir), slug);
         if (await existe(nouveau))
           throw new SkillSaveError(
             `'${slug}' existe déjà à cet emplacement — renommage refusé`,
@@ -730,7 +726,7 @@ export async function promoteLearnedSkill(name: string): Promise<string> {
     const cible = pyJoin(racineSkillsGlobale(), relatif);
     if (await existe(cible))
       throw new SkillSaveError(`'${relatif}' existe déjà côté global — résous le conflit à la main`);
-    await mkdir(parentDe(cible), { recursive: true });
+    await mkdir(pyParent(cible), { recursive: true });
     await rename(src, cible);
     return cible;
   });
@@ -817,7 +813,7 @@ export async function ensureUserSkillsStore(
     if (ancien !== null && !(await existe(store)) && (await estDossier(ancien))) {
       await verrouEcriture.avec(async () => {
         if (!(await existe(store)) && (await estDossier(ancien))) {
-          await mkdir(parentDe(store), { recursive: true });
+          await mkdir(pyParent(store), { recursive: true });
           await deplacer(ancien, store);
           migre = true;
         }
@@ -968,9 +964,9 @@ export async function addUserSkillFile(
         `personal skill « ${name} » not found in folder format: create it first with skill_save`,
       );
     const c = pyJoin(d, rel);
-    if (!resoudre(c).startsWith(`${resoudre(d)}/`))
+    if (!realpathPy(c).startsWith(`${realpathPy(d)}/`))
       throw new SkillSaveError("chemin hors du dossier du skill", "path outside the skill folder");
-    await mkdir(parentDe(c), { recursive: true });
+    await mkdir(pyParent(c), { recursive: true });
     await writeFile(c, donnees);
     return c;
   });
@@ -1123,14 +1119,14 @@ export async function installSkillZip(
     dossiersSkills.some((d) => arc === `${d}/SKILL.md` || arc.startsWith(`${d}/`)),
   );
   const racine = pyPath(destRoot);
-  const racineReelle = resoudre(racine);
+  const racineReelle = realpathPy(racine);
   await verrouEcriture.avec(async () => {
     const cibles: [string, string][] = [];
     for (const r of [...new Set(dossiersSkills.map((d) => d.split("/")[0] ?? ""))].sort(
       comparePointsDeCode,
     )) {
-      const cible = resoudre(pyJoin(racine, r));
-      if (parentDe(cible) !== racineReelle)
+      const cible = realpathPy(pyJoin(racine, r));
+      if (pyParent(cible) !== racineReelle)
         throw new SkillSaveError(`dossier de skill invalide : ${r} (chemin résolu hors de la bibliothèque)`);
       cibles.push([r, cible]);
     }
@@ -1143,14 +1139,14 @@ export async function installSkillZip(
     try {
       for (const [, c] of cibles)
         if (presentes.has(c)) {
-          const bak = pyJoin(parentDe(c), `.${nomDe(c)}.bak-${randomBytes(4).toString("hex")}`);
+          const bak = pyJoin(pyParent(c), `.${nomDe(c)}.bak-${randomBytes(4).toString("hex")}`);
           await rename(c, bak);
           miseDeCote.push([c, bak]);
         }
       for (const [arc, info] of garder) {
-        const sortie = resoudre(pyJoin(racine, arc));
+        const sortie = realpathPy(pyJoin(racine, arc));
         if (!estSous(sortie, racine)) throw new SkillSaveError(`chemin d'extraction hors cible : ${arc}`);
-        await mkdir(parentDe(sortie), { recursive: true });
+        await mkdir(pyParent(sortie), { recursive: true });
         await writeFile(sortie, zf.lire(info));
       }
     } catch (e) {

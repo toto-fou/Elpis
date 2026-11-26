@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/origines.ts — contrôle de l'en-tête `Origin` des requêtes MCP (anti DNS rebinding), règle commune au relais et au service d'outils. */
-import { rstripPy, strPy, stripPy } from "@elpis/common";
+import { rstripPy, strPy, stripPy, estChiffresPy } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
-
-import { isdigitPy } from "./outils";
 
 const ORIGINE_LONGUEUR_MAX = 2048;
 
@@ -39,7 +37,7 @@ function correspond(origin: string, motifs: Set<string>): boolean {
   for (const p of motifs) {
     if (!p.endsWith(":*")) continue;
     const base = p.slice(0, -2);
-    if (origin.startsWith(base + ":") && isdigitPy(origin.slice(base.length + 1))) return true;
+    if (origin.startsWith(base + ":") && estChiffresPy(origin.slice(base.length + 1))) return true;
   }
   return false;
 }

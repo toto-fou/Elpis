@@ -216,7 +216,7 @@ class Source {
 
   verifierNom(nom: string, decalage: number): void {
     if (!estIdentifiant(nom))
-      throw this.erreur(`bad character in group name ${reprPyCourt(nom)}`, Array.from(nom).length + decalage);
+      throw this.erreur(`bad character in group name ${reprPy(nom)}`, Array.from(nom).length + decalage);
   }
 }
 
@@ -224,8 +224,6 @@ class Source {
 function estIdentifiant(s: string): boolean {
   return /^[\p{XID_Start}_]\p{XID_Continue}*$/u.test(s);
 }
-
-const reprPyCourt = (s: string): string => reprPy(s);
 
 class Etat {
   flags = 0;
@@ -245,9 +243,7 @@ class Etat {
     if (nom !== null) {
       const deja = this.noms.get(nom);
       if (deja !== undefined)
-        throw new ErreurRe(
-          `redefinition of group name ${reprPyCourt(nom)} as group ${gid}; was group ${deja}`,
-        );
+        throw new ErreurRe(`redefinition of group name ${reprPy(nom)} as group ${gid}; was group ${deja}`);
       this.noms.set(nom, gid);
     }
     return gid;
@@ -595,8 +591,7 @@ function groupe(
         const n = src.getuntil(")", "group name");
         src.verifierNom(n, 1);
         const gid = etat.noms.get(n);
-        if (gid === undefined)
-          throw src.erreur(`unknown group name ${reprPyCourt(n)}`, Array.from(n).length + 1);
+        if (gid === undefined) throw src.erreur(`unknown group name ${reprPy(n)}`, Array.from(n).length + 1);
         if (!etat.verifier(gid)) throw src.erreur("cannot refer to an open group", Array.from(n).length + 1);
         etat.verifierLookbehind(gid, src);
         return { t: "ref", id: gid };
@@ -635,7 +630,7 @@ function groupe(
         src.verifierNom(condnom, 1);
         const g = etat.noms.get(condnom);
         if (g === undefined)
-          throw src.erreur(`unknown group name ${reprPyCourt(condnom)}`, Array.from(condnom).length + 1);
+          throw src.erreur(`unknown group name ${reprPy(condnom)}`, Array.from(condnom).length + 1);
         cond = g;
       } else {
         cond = Number(condnom);
@@ -1116,7 +1111,7 @@ export function gabaritPy(repl: string, m: Pick<MotifPy, "groupes" | "noms">): M
       if (!/^[0-9]+$/u.test(nom)) {
         s.verifierNom(nom, 1);
         const g = m.noms.get(nom);
-        if (g === undefined) throw new ErreurPyRe("IndexError", `unknown group name ${reprPyCourt(nom)}`);
+        if (g === undefined) throw new ErreurPyRe("IndexError", `unknown group name ${reprPy(nom)}`);
         index = g;
       } else {
         index = Number(nom);

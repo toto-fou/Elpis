@@ -141,8 +141,9 @@ export function parseSize(size: unknown): [number, number] | null {
   let h: number;
   try {
     [w, h] = [entierPy(m[1] ?? ""), entierPy(m[2] ?? "")];
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof ErreurPython) return null;
+    throw e;
   }
   if (!(SIZE_MIN <= w && w <= SIZE_MAX && SIZE_MIN <= h && h <= SIZE_MAX)) return null;
   return [w, h];
@@ -159,8 +160,9 @@ function membresRatio(r: string): [number, number] {
   try {
     const [a, b] = [floatPy(r.slice(0, deux)), floatPy(r.slice(deux + 1))];
     return a <= 0 || b <= 0 ? [1.0, 1.0] : [a, b];
-  } catch {
-    return [1.0, 1.0];
+  } catch (e) {
+    if (e instanceof ErreurPython) return [1.0, 1.0];
+    throw e;
   }
 }
 
@@ -248,8 +250,9 @@ export function engineOrigin(url: unknown): string {
     scheme = parts.scheme.toLowerCase();
     host = (hostname(parts) ?? "").toLowerCase();
     p = port(parts) || ({ http: 80, https: 443 } as Readonly<Record<string, number>>)[scheme] || null;
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    throw e;
   }
   if ((scheme !== "http" && scheme !== "https") || !host || !p) return "";
   return `${scheme}://${host}:${p}`;

@@ -27,6 +27,8 @@ import {
   pyJsonLoads,
   strPy,
   veritePy,
+  bestEffort,
+  isErrno,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy } from "@elpis/config";
@@ -93,12 +95,8 @@ export function root(): string {
 export function absolu(rel: string): string | null {
   if (!rel) return null;
   const racine = realpathPy(root());
-  let chemin: string;
-  try {
-    chemin = realpathPy(pyJoin(racine, rel));
-  } catch {
-    return null;
-  }
+  const chemin = bestEffort("[images] path resolution", () => realpathPy(pyJoin(racine, rel)), estAbsent);
+  if (chemin === undefined) return null;
   const prefixe = racine.endsWith("/") ? racine : `${racine}/`;
   return chemin === racine || chemin.startsWith(prefixe) ? chemin : null;
 }
@@ -281,20 +279,16 @@ async function ligne(base: Executeur, userId: number, imageId: unknown): Promise
   );
 }
 
+function estAbsent(e: unknown): boolean {
+  return isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
+}
+
 function estFichier(chemin: string): boolean {
-  try {
-    return statSync(chemin).isFile();
-  } catch {
-    return false;
-  }
+  return bestEffort("[images] stat", () => statSync(chemin), estAbsent)?.isFile() ?? false;
 }
 
 function estDossier(chemin: string): boolean {
-  try {
-    return statSync(chemin).isDirectory();
-  } catch {
-    return false;
-  }
+  return bestEffort("[images] stat", () => statSync(chemin), estAbsent)?.isDirectory() ?? false;
 }
 
 /** La ligne si elle appartient au compte ET si son fichier existe, avec `path` et `thumb_path` absolus (`null` sans vignette). */

@@ -359,41 +359,6 @@
       "count": 4
     }
   },
-  "apps/core/src/images/config.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/images/enrichissement.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/images/http.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/images/magasin.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/images/openai.ts": {
-    "@typescript-eslint/only-throw-error": {
-      "count": 1
-    }
-  },
-  "apps/core/src/images/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/images/service.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/jobs/magasin.ts": {
     "elpis/no-silent-failure": {
       "count": 2

@@ -8,8 +8,7 @@ import {
   clesOrdonnees,
   estChiffresPy,
   intPy,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   splitlinesPy,
   strPy,
   veritePy,
@@ -157,28 +156,15 @@ export function errShell(message: string, hint = "", kw: Dict = {}): Dict {
 /** `_clip_marked` : champ de diagnostic borné AVEC marque. */
 export function clipMarked(s: unknown, cap = 2000): string {
   const t = veritePy(s) ? strPy(s) : "";
-  const n = longueurPy(t);
-  return n <= cap ? t : `${prefixePy(t, cap)}… [+${n - cap} chars omitted]`;
+  if (t.length <= cap) return t;
+  const gardee = safeSlice(t, 0, cap);
+  return `${gardee}… [+${t.length - gardee.length} chars omitted]`;
 }
 
-function demiPaire(c: string): boolean {
-  const u = c.charCodeAt(0);
-  return c.length === 1 && u >= 0xd800 && u <= 0xdfff;
-}
-
-/** `str.encode("utf-8")` : une suite de demi-paires lève avec le message de Python (positions en points de code). */
+/** `str.encode("utf-8")` : un texte à demi-paire isolée est refusé, avec l'indice (en unités UTF-16) de la première. */
 export function encoderStdin(s: string): Buffer {
-  if (!s.isWellFormed()) {
-    const points = Array.from(s);
-    const i = points.findIndex(demiPaire);
-    let j = i + 1;
-    while (j < points.length && demiPaire(points[j] ?? "")) j++;
-    const quoi =
-      j - i === 1
-        ? `character '\\u${(points[i] ?? "").charCodeAt(0).toString(16)}' in position ${i}`
-        : `characters in position ${i}-${j - 1}`;
-    throw new Error(`'utf-8' codec can't encode ${quoi}: surrogates not allowed`);
-  }
+  if (!s.isWellFormed())
+    throw new Error(`stdin holds a lone surrogate at index ${s.search(/[\ud800-\udfff]/u)}`);
   return Buffer.from(s, "utf8");
 }
 
@@ -237,9 +223,9 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     if (typeof args.command !== "string" || !args.command.trim())
       return errShell("empty_command", "Provide a command to run.");
     const cmdEcho = args.command.toWellFormed(); // lone surrogates would make the result unencodable
-    if (longueurPy(args.command) > MAX_COMMANDE)
+    if (args.command.length > MAX_COMMANDE)
       return errShell(
-        `command too long (${longueurPy(args.command)} characters, max ${MAX_COMMANDE})`,
+        `command too long (${args.command.length} characters, max ${MAX_COMMANDE})`,
         "Write the script to a file under /work, then run it (bash /work/script.sh).",
       );
     let workdir: string;
@@ -270,8 +256,7 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     envExtra["GIT_TERMINAL_PROMPT"] = "0";
     for (const k of clesOrdonnees(args.env)) {
       const v = strPy(args.env[k]);
-      if (longueurPy(k) > 64 || longueurPy(v) > 4000)
-        return errShell("env_invalid", "Key<64 chars, value<4000 chars.");
+      if (k.length > 64 || v.length > 4000) return errShell("env_invalid", "Key<64 chars, value<4000 chars.");
       if (!CLE_ENV.test(k)) return errShell("env_key_invalid", `Key '${k}' must match [A-Z_][A-Z0-9_]*`);
       envExtra[k] = v;
     }

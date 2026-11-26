@@ -82,6 +82,8 @@ describe("textes du bac, de l'agent et du relais en anglais (harnais B-13)", () 
 
   it("coupe des sorties git en anglais", () => {
     expect(tronquer("abcdef", 2)).toEqual(["ab\n...[truncated: 4 of 6 characters omitted]", true]);
+    // A pair straddling the cut is dropped whole and the marker counts the units really omitted.
+    expect(tronquer("é😀xyz", 2)).toEqual(["é\n...[truncated: 5 of 6 characters omitted]", true]);
   });
 
   it("aucun littéral français dans les sources des familles shell et git (commentaires et journaux exceptés)", () => {

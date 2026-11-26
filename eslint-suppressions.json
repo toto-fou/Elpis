@@ -187,39 +187,6 @@
       "count": 2
     }
   },
-  "apps/core/src/turn/etat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/turn/execution.ts": {
-    "@typescript-eslint/use-unknown-in-catch-callback-variable": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 15
-    }
-  },
-  "apps/core/src/turn/image.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/turn/journal-run.ts": {
-    "elpis/no-silent-failure": {
-      "count": 12
-    }
-  },
-  "apps/core/src/turn/preparation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/turn/suivi-run.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/core/test/admin/admin-executeurs.test.ts": {
     "no-restricted-imports": {
       "count": 3

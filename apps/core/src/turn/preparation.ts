@@ -5,6 +5,7 @@ import {
   estDict,
   FlottantPy,
   getOu,
+  bestEffort,
   HttpError,
   inPy,
   intPy,
@@ -411,7 +412,7 @@ export async function prepareTurn(
     !CURRENT_LOADED_MODELS.has(selectedModel)
   ) {
     CURRENT_LOADED_MODELS.add(selectedModel);
-    void refreshModelCache().catch(() => undefined);
+    void bestEffort("[turn] model cache refresh", () => refreshModelCache());
     diffuserLog(`[LLM] Modèle auto-chargé par requête chat: ${selectedModel}`, "INFO");
   }
   const lus = await getUserSettings(base, uid);

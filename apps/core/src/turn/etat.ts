@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/etat.ts — état des tours du process : annulations, contrôleurs actifs, verrous de présence et complétion qui raisonne (routes/_state.py, runtime/chat_locks.py, llm/reasoning_control.py ; en mémoire, v9 §7). */
-import { CancelledError, strPy } from "@elpis/common";
+import { bestEffort, CancelledError, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { PortControleRaisonnement } from "../loop/ports";
@@ -102,11 +102,7 @@ export function unregisterChatTask(
   if (!retire) return;
   instantanes.delete(k);
   for (const f of finsDeTour) {
-    try {
-      f(uid, normChatId(chatId));
-    } catch {
-      // abonné en panne : les autres sont prévenus
-    }
+    bestEffort("[turn] end-of-turn subscriber", () => f(uid, normChatId(chatId)));
   }
 }
 

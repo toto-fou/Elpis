@@ -9,6 +9,7 @@ import {
   ErreurPython,
   estDict,
   FlottantPy,
+  bestEffort,
   estErreurAnnulation,
   floatPy,
   intPy,
@@ -17,6 +18,7 @@ import {
   strPy,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -117,7 +119,30 @@ export interface ReglagesExecution {
 }
 
 function dormirReel(s: number, signal?: AbortSignal): Promise<void> {
-  return dormirMs(s * 1000, signal).catch(() => undefined);
+  return dormirMs(s * 1000, signal).catch((e: unknown) => {
+    if (!estErreurAnnulation(e)) throw e;
+  });
+}
+
+/** Loggable cause of a failure: name, code and the first stack frames, never the message. */
+function descriptionPanne(e: unknown): string {
+  if (!(e instanceof Error)) return "non-error";
+  const code = "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
+  const frames = (e.stack ?? "")
+    .split("\n")
+    .filter((l) => l.trimStart().startsWith("at "))
+    .slice(0, 3);
+  return `${e.name}${code}${frames.length ? ` ${frames.map((l) => l.trim()).join(" | ")}` : ""}`;
+}
+
+/** Best-effort step in a flow where an abort is expected: an abort ends it quietly, any other failure is logged. */
+async function bestEffortUnlessAborted<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await bestEffort(label, fn);
+  } catch (e) {
+    if (estErreurAnnulation(e)) return undefined;
+    throw e;
+  }
 }
 
 /** `llm_scheduling_guard` du tour : attente rapportée (3 s puis toutes les 10 s), le corps n'entre qu'après le rapport en cours ; abandon sur le drapeau d'annulation ; moteur hors file, sans attente. */
@@ -137,19 +162,16 @@ async function admissionRapportee<T>(o: OptionsAdmission, fn: (slot: Slot | null
       await reglages.dormir(0.25, admission.signal);
       if (admis || admission.signal.aborted) return;
       const attendu = monotone() - t0;
-      let abandon: boolean;
-      try {
-        abandon = o.cancelProbe();
-      } catch {
-        abandon = false;
-      }
+      const abandon = bestEffort("[turn] cancel probe", () => o.cancelProbe()) ?? false;
       if (abandon) {
         admission.abort(new LLMQueueAborted("attente du modèle interrompue à votre demande"));
         return;
       }
       if (attendu >= prochain) {
         prochain = attendu + WAIT_REPORT_PERIOD_S;
-        rapport = o.onWait(attendu).catch(() => undefined);
+        rapport = bestEffortUnlessAborted("[turn] wait report", () => o.onWait(attendu)).then(
+          () => undefined,
+        );
         await rapport;
       }
     }
@@ -208,7 +230,8 @@ export function kvGaugeUsedTokens(metrics: unknown): number {
   if ("submitted_input_tokens" in metrics || veritePy(metrics["tool_limit_reached"])) return 0;
   try {
     return Math.max(0, intPy(veritePy(metrics["input_tokens"]) ? metrics["input_tokens"] : 0));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
     return 0;
   }
 }
@@ -223,12 +246,11 @@ export async function ctxUsageSnapshot(
     return null;
   const used = kvGaugeUsedTokens(metrics);
   if (used <= 0) return null;
-  let total: number;
-  try {
-    total = Math.trunc((await useLlmTarget(target, () => reglages.contexteModele(model || ""))) || 0);
-  } catch {
-    total = 0;
-  }
+  const total = Math.trunc(
+    (await bestEffortUnlessAborted("[turn] model context size", () =>
+      useLlmTarget(target, () => reglages.contexteModele(model || "")),
+    )) || 0,
+  );
   if (total <= 0) return null;
   return {
     used,
@@ -306,7 +328,7 @@ async function cloturerRun(
 ): Promise<void> {
   const attendre = (): Promise<unknown> =>
     auPlus(
-      tache.catch(() => undefined),
+      tache.catch((e: unknown) => warnThrottled("[turn] worker closing", e)),
       CLOTURE_S,
     );
   if (finalSent && !etat.fini) await attendre();
@@ -355,7 +377,7 @@ export async function* runTurn(
       journalRun = new RunJournal(uid, chatId, plan.runId, jmeta);
       if (!(await journalRun.open({ ...jmeta, chat_id: chatId }))) journalRun = null;
     } catch (e) {
-      log.debug(`[chat.run_journal.open] ${String(e)}`);
+      warnThrottled("[turn] run journal open", e);
       journalRun = null;
     }
   }
@@ -502,22 +524,18 @@ export async function* runTurn(
         baselineTitle = plan.title;
       }
     } catch (e) {
-      log.debug(`[chat.persist_question] ${String(e)}`);
+      warnThrottled("[turn] early question write", e);
     }
   };
 
   const issueDuTour = (statut: string, kind = ""): void => {
-    try {
-      currentRun()?.finish(statut, kind);
-    } catch {
-      // issue best-effort
-    }
+    bestEffort("[turn] run outcome", () => currentRun()?.finish(statut, kind));
   };
 
   const controleur = new AbortController();
   const estAnnule = (): boolean => isChatCancelled(uid, chatId);
 
-  const worker = async (): Promise<void> => {
+  const corpsWorker = async (): Promise<void> => {
     clearChatCancellation(uid, chatId);
     let finalAssistant = "";
     let tourPersiste = false;
@@ -532,24 +550,32 @@ export async function* runTurn(
     /** Titre du modèle demandé dès le début du tour au moteur du tour, posé et diffusé à son arrivée, même après un arrêt. */
     const lancerTitre = (): { fini: boolean; valeur: string | null } => {
       const t = { fini: false, valeur: null as string | null };
-      void useLlmTarget(target, () => reglages.titre(selectedModel, plan.titleContent, "", { chatId }))
-        .catch(() => null)
-        .then(async (v) => {
-          t.fini = true;
-          t.valeur = v;
-          if (!v || !(await setTitleIfDefault(db, uid, chatId, v, plan.title).catch(() => false))) return;
-          if (fluxOuvert && !drapeaux.finalEnvoye)
-            await onEvent({ type: "title", chat_id: chatId, title: v }).catch(() => undefined);
-        });
+      void bestEffortUnlessAborted("[turn] title generation", () =>
+        useLlmTarget(target, () => reglages.titre(selectedModel, plan.titleContent, "", { chatId })),
+      ).then(async (generated) => {
+        const v = generated ?? null;
+        t.fini = true;
+        t.valeur = v;
+        if (!v) return;
+        const stored = await bestEffortUnlessAborted("[turn] title storage", () =>
+          setTitleIfDefault(db, uid, chatId, v, plan.title),
+        );
+        if (!stored) return;
+        if (fluxOuvert && !drapeaux.finalEnvoye)
+          await bestEffortUnlessAborted("[turn] title event", () =>
+            onEvent({ type: "title", chat_id: chatId, title: v }),
+          );
+      });
       return t;
     };
     /** Titre arrivé pendant l'écriture du tour, qui a pu garder le provisoire : reposé, sauf renommage entre-temps. */
     const rattraperTitre = async (ecrit: string, id: string): Promise<string> => {
       const t = titre as { fini: boolean; valeur: string | null } | null;
       if (!t?.fini || !t.valeur || ecrit !== plan.title) return ecrit;
-      return (await setTitleIfDefault(db, uid, id, t.valeur, plan.title).catch(() => false))
-        ? t.valeur
-        : ecrit;
+      const stored = await bestEffortUnlessAborted("[turn] late title storage", () =>
+        setTitleIfDefault(db, uid, id, t.valeur as string, plan.title),
+      );
+      return stored ? t.valeur : ecrit;
     };
     try {
       await persisterQuestion();
@@ -602,11 +628,9 @@ export async function* runTurn(
             cancelProbe: estAnnule,
           },
           async (slot) => {
-            try {
-              currentRun()?.addWait(Math.trunc((monotone() - attenteT0) * 1000));
-            } catch {
-              // attente non comptée
-            }
+            bestEffort("[turn] wait accounting", () =>
+              currentRun()?.addWait(Math.trunc((monotone() - attenteT0) * 1000)),
+            );
             const attente = slot ? slot.attenteCreneau() : null;
             if (fileAnnoncee.v && !attente) {
               await onEvent({ type: "queue_cleared" });
@@ -614,13 +638,13 @@ export async function* runTurn(
             }
             // Tour admis sans créneau (optimized, outils) : la file ne s'efface qu'au premier créneau du moteur.
             if (fileAnnoncee.v && attente)
-              void attente
-                .then(async () => {
+              void bestEffortUnlessAborted("[turn] queue_cleared event", () =>
+                attente.then(async () => {
                   if (!fileAnnoncee.v) return;
                   fileAnnoncee.v = false;
                   await onEvent({ type: "queue_cleared" });
-                })
-                .catch(() => undefined);
+                }),
+              );
             debutLlm = Date.now();
             await onEvent({ type: "mode", text: "Outils prêts…" });
             rag.outils = plan.rag
@@ -732,14 +756,14 @@ export async function* runTurn(
         try {
           ordonnanceur().recordLlmDuration(engine.key, selectedModel, Date.now() - debutLlm);
         } catch (e) {
-          log.debug(`[chat.worker.3] ${String(e)}`);
+          warnThrottled("[turn] LLM duration record", e);
         }
       }
       let ctxSnap: Dict | null = null;
       try {
         ctxSnap = await ctxUsageSnapshot(metrics, selectedModel, target);
       } catch (e) {
-        log.debug(`[chat.worker.ctx_snapshot] ${String(e)}`);
+        warnThrottled("[turn] context usage snapshot", e);
       }
       const [msg, avant, apres, contenu] = messageAssistant(assistant, thinkingText, metrics, {
         execId: plan.execId,
@@ -817,7 +841,7 @@ export async function* runTurn(
         try {
           [suffixes, rangSuffixe] = suffixeQuestion(plan.messages, plan.existingChat, nouveauSuffixe);
         } catch (e) {
-          log.debug(`[chat.user_suffix_sig] ${String(e)}`);
+          warnThrottled("[turn] user suffix signature", e);
         }
       }
       let planDone = false;
@@ -841,7 +865,7 @@ export async function* runTurn(
             if (ok) for (const run of plan.runsAnnonces ?? []) marquerAnnonce(uid, chatId, run);
           }
         } catch (e) {
-          log.debug(`[chat.worker.4] ${String(e)}`);
+          warnThrottled("[turn] turn metadata write", e);
         }
       }
       finalAssistant = assistant;
@@ -854,7 +878,7 @@ export async function* runTurn(
             pct: ctxSnap["pct"],
           });
         } catch (e) {
-          log.debug(`[chat.worker.6] ${String(e)}`);
+          warnThrottled("[turn] kv_cache event", e);
         }
       }
       await onEvent(
@@ -871,7 +895,7 @@ export async function* runTurn(
       try {
         if (res.memManager !== null) await res.memManager.syncTurn(plan.lastUserText, assistant);
       } catch (e) {
-        log.debug(`[chat.worker.5] ${String(e)}`);
+        warnThrottled("[turn] memory sync", e);
       }
       logMetric("message_sent", 1, { role: "user", user: plan.username }, uid);
       logMetric("message_sent", 1, { role: "assistant", user: plan.username }, uid);
@@ -880,11 +904,7 @@ export async function* runTurn(
         annule = true;
         issueDuTour("cancelled");
         log.info("[chat_stream] attente du modèle abandonnée (Stop pendant la file)");
-        try {
-          await onEvent({ type: "queue_cleared" });
-        } catch {
-          // événement best-effort
-        }
+        await bestEffortUnlessAborted("[turn] queue_cleared event", () => onEvent({ type: "queue_cleared" }));
       } else if (estErreurAnnulation(e) || controleur.signal.aborted) {
         annule = true;
         issueDuTour("cancelled");
@@ -892,11 +912,9 @@ export async function* runTurn(
       } else {
         if (fileAnnoncee.v) {
           fileAnnoncee.v = false;
-          try {
-            await onEvent({ type: "queue_cleared" });
-          } catch {
-            // événement best-effort
-          }
+          await bestEffortUnlessAborted("[turn] queue_cleared event", () =>
+            onEvent({ type: "queue_cleared" }),
+          );
         }
         log.error(`[chat_stream] échec de la génération : ${String(e).slice(0, 300)}`);
         plante = true;
@@ -919,7 +937,7 @@ export async function* runTurn(
         try {
           await res.memManager.shutdown();
         } catch (e) {
-          log.debug(`[chat.worker.7] ${String(e)}`);
+          warnThrottled("[turn] memory shutdown", e);
         }
       }
       fluxOuvert = false;
@@ -957,8 +975,8 @@ export async function* runTurn(
             else persiste = issueJobs.message = issueJobs.reponse = true;
             if (persiste) titrePartiel = await rattraperTitre(titrePartiel, chatId);
             if (persiste && !plan.ephemeral && nouvellesClesElaguees.length)
-              await finalizeTurnMeta(db, uid, chatId, { prunedKeys: [...nouvellesClesElaguees] }).catch((e) =>
-                log.debug(`[chat.partiel.prune] ${String(e)}`),
+              await bestEffortUnlessAborted("[turn] partial pruned keys", () =>
+                finalizeTurnMeta(db, uid, chatId, { prunedKeys: [...nouvellesClesElaguees] }),
               );
           } catch (e) {
             erreur = "db";
@@ -990,23 +1008,39 @@ export async function* runTurn(
           if (!drapeaux.finalEnvoye) {
             const texte = contenuPartiel.join("").trim();
             const pensee = raisonnementPartiel.join("").trim();
-            await onEvent({
-              type: "final",
-              assistant: texte || CANCEL_PLACEHOLDER,
-              run_ids: [plan.execId],
-              chat_id: chatId,
-              metrics: null,
-              thinking: pensee,
-              tool_limit_reached: false,
-              cancelled: annule,
-              truncated: true,
-              persisted: false,
-              persist_error: "db",
-              truncated_in_think: !texte && Boolean(pensee),
-            }).catch(() => undefined);
+            await bestEffortUnlessAborted("[turn] fallback final event", () =>
+              onEvent({
+                type: "final",
+                assistant: texte || CANCEL_PLACEHOLDER,
+                run_ids: [plan.execId],
+                chat_id: chatId,
+                metrics: null,
+                thinking: pensee,
+                tool_limit_reached: false,
+                cancelled: annule,
+                truncated: true,
+                persisted: false,
+                persist_error: "db",
+                truncated_in_think: !texte && Boolean(pensee),
+              }),
+            );
           }
         }
       }
+    }
+  };
+
+  /** Runs the turn body; a failure escaping it ends the stream with one `error` event, and the terminator is queued exactly once. */
+  const worker = async (): Promise<void> => {
+    try {
+      await corpsWorker();
+    } catch (e) {
+      log.error(`[chat_stream] worker failed: ${descriptionPanne(e)}`);
+      if (!(drapeaux.finalEnvoye || drapeaux.detache || drapeaux.lecteurParti))
+        await bestEffortUnlessAborted("[turn] worker failure event", () =>
+          onEvent({ type: "error", text: "Flux interrompu : erreur interne du serveur." }),
+        );
+    } finally {
       if (!(drapeaux.detache || drapeaux.lecteurParti)) await q.put(null);
     }
   };
@@ -1027,14 +1061,13 @@ export async function* runTurn(
     },
     () => usageScope("chat", { userId: uid, originId: chatId }, () => worker()),
   )
-    .catch((e: unknown) => log.debug(`[chat_stream] worker : ${String(e)}`))
+    .catch((e: unknown) => log.error(`[chat_stream] worker scope failed: ${descriptionPanne(e)}`))
     .finally(async () => {
-      if (journalRun !== null) {
-        try {
-          await journalRun.close(drapeaux.finalEnvoye ? "done" : "error");
-        } catch {
-          // fermeture best-effort
-        }
+      const journalAFermer = journalRun as RunJournal | null;
+      if (journalAFermer !== null) {
+        await bestEffortUnlessAborted("[turn] run journal close", () =>
+          journalAFermer.close(drapeaux.finalEnvoye ? "done" : "error"),
+        );
       }
       etat.fini = true;
       jobsTour()?.finTour(uid, chatId, plan.runId, issueJobs);

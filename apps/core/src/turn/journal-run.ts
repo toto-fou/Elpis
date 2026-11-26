@@ -20,11 +20,13 @@ import {
 import { join } from "node:path";
 
 import {
+  bestEffort,
   estAlnumPy,
   estDict,
   floatPy,
   FlottantPy,
   intPy,
+  isErrno,
   longueurPy,
   pyJsonDumps,
   pyJsonLoads,
@@ -32,6 +34,7 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
@@ -186,14 +189,16 @@ function baseOk(creer: boolean): boolean {
     try {
       mkdirSync(base, { recursive: true, mode: 0o700 });
       chmodSync(base, 0o700);
-    } catch {
+    } catch (e) {
+      warnThrottled("[run-journal] private root creation", e);
       return false;
     }
   }
   try {
     const st = statSync(base);
     return st.uid === process.geteuid?.() && (st.mode & 0o077) === 0;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] root check", e);
     return false;
   }
 }
@@ -225,8 +230,8 @@ function ecrireJsonAtomique(chemin: string, data: Dict): void {
 function supprimer(chemin: string): void {
   try {
     unlinkSync(chemin);
-  } catch {
-    // déjà absent
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] stale file removal", e);
   }
 }
 
@@ -279,19 +284,11 @@ export class RunJournal {
     const maintenant = reglages.maintenant();
     if (reglages.balayage && maintenant - dernierBalayage > SWEEP_EVERY_S) {
       dernierBalayage = maintenant;
-      try {
-        sweep();
-      } catch {
-        // balayage best-effort
-      }
+      bestEffort("[run-journal] sweep", () => sweep());
     }
     if (!baseOk(true)) throw new Error(`${runDir()} n'est pas privé à ce compte`);
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    try {
-      chmodSync(this.dir, 0o700);
-    } catch {
-      // droits laissés tels quels
-    }
+    bestEffort("[run-journal] directory permissions", () => chmodSync(this.dir, 0o700));
     for (const nom of readdirSync(this.dir)) {
       if (!nom.endsWith(".end")) continue;
       const rid = nom.slice(0, -4);
@@ -349,11 +346,7 @@ export class RunJournal {
       await Promise.race([this.boucle.finally(() => delai.abort()), reglages.dormir(5.0, delai.signal)]);
     }
     await this.flush();
-    try {
-      this.markEnd();
-    } catch {
-      // marque best-effort
-    }
+    bestEffort("[run-journal] end mark", () => this.markEnd());
   }
 
   markEnd(): void {
@@ -372,7 +365,7 @@ export class RunJournal {
   async flush(): Promise<void> {
     if (!this.pending.length) return;
     const tour = this.ecriture.then(() => this.ecrireLot());
-    this.ecriture = tour.catch(() => undefined);
+    this.ecriture = tour.catch((e: unknown) => warnThrottled("[run-journal] batch write", e));
     await tour;
   }
 
@@ -395,7 +388,8 @@ export class RunJournal {
       try {
         this.seq += 1;
         ligne = pyJsonDumps({ s: this.seq, e: ev }, { ensureAscii: false }) + "\n";
-      } catch {
+      } catch (e) {
+        warnThrottled("[run-journal] event serialization", e);
         continue;
       }
       this.octets += longueurPy(ligne);
@@ -405,23 +399,28 @@ export class RunJournal {
     try {
       writeFileSync(this.path, lignes.join(""), { flag: "a", encoding: "utf8" });
     } catch (e) {
-      log.debug(`[run_journal] écriture impossible : ${String(e).slice(0, 120)}`);
+      warnThrottled("[run-journal] batch write", e);
     }
   }
 }
 
 // ── Lecture ──────────────────────────────────────────────────────────────
 
+/** `current.json` d'un dossier de chat ; `null` quand il manque, illisible (tracé) sinon. */
+function lireCourant(d: string): unknown {
+  try {
+    return pyJsonLoads(readFileSync(join(d, "current.json"), "utf8"));
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] current.json unreadable", e);
+    return null;
+  }
+}
+
 /** Pointeur du dernier run de ce chat, enrichi de `ended` ; `null` sans journal. */
 export function currentRun(userId: number, chatId: string): Dict | null {
   if (!baseOk(false)) return null;
   const d = chatDir(userId, chatId);
-  let data: unknown;
-  try {
-    data = pyJsonLoads(readFileSync(join(d, "current.json"), "utf8"));
-  } catch {
-    return null;
-  }
+  const data = lireCourant(d);
   if (!estDict(data)) return null;
   const rid = safeRunId(data["run_id"]);
   if (!rid || !existsSync(join(d, `${rid}.jsonl`))) return null;
@@ -443,7 +442,8 @@ export function runsSansFin(userId: number, chatId: string, exclure = "", max = 
       if (existsSync(join(d, `${rid}.end`)) || existsSync(join(d, `${rid}.annonce`))) continue;
       trouves.push([rid, statSync(join(d, nom)).mtimeMs]);
     }
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] interrupted runs listing", e);
     return [];
   }
   return trouves
@@ -456,11 +456,9 @@ export function runsSansFin(userId: number, chatId: string, exclure = "", max = 
 export function marquerAnnonce(userId: number, chatId: string, runId: string): void {
   const rid = safeRunId(runId);
   if (!rid || !baseOk(false)) return;
-  try {
-    closeSync(openSync(join(chatDir(userId, chatId), `${rid}.annonce`), "w", 0o600));
-  } catch {
-    // la marque manque : l'annonce sera répétée, sans autre effet
-  }
+  bestEffort("[run-journal] announce mark", () =>
+    closeSync(openSync(join(chatDir(userId, chatId), `${rid}.annonce`), "w", 0o600)),
+  );
 }
 
 export function journalPath(userId: number, chatId: string, runId: string): string | null {
@@ -522,17 +520,13 @@ export function listActiveChatIds(userId: number): string[] {
   let dossiers: string[];
   try {
     dossiers = readdirSync(runDir()).filter((n) => n.startsWith(`u${Math.trunc(userId)}-`));
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] active chats listing", e);
     return out;
   }
   for (const nom of dossiers) {
     const d = join(runDir(), nom);
-    let data: unknown;
-    try {
-      data = pyJsonLoads(readFileSync(join(d, "current.json"), "utf8"));
-    } catch {
-      continue;
-    }
+    const data = lireCourant(d);
     if (!estDict(data)) continue;
     const rid = safeRunId(data["run_id"]);
     const cid = texteOu(data["chat_id"], "");
@@ -550,7 +544,8 @@ export function sweep(now: number = reglages.maintenant()): number {
     dossiers = readdirSync(runDir(), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => join(runDir(), e.name));
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] sweep listing", e);
     return 0;
   }
   for (const d of dossiers) {
@@ -563,7 +558,8 @@ export function sweep(now: number = reglages.maintenant()): number {
           expire = existsSync(fin)
             ? now - statSync(fin).mtimeMs / 1000 > RETENTION_S
             : now - statSync(jl).mtimeMs / 1000 > ORPHAN_S;
-        } catch {
+        } catch (e) {
+          if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] sweep stat", e);
           continue;
         }
         if (expire) {
@@ -574,7 +570,8 @@ export function sweep(now: number = reglages.maintenant()): number {
         }
       }
       if (!readdirSync(d).some((n) => n.endsWith(".jsonl"))) rmSync(d, { recursive: true, force: true });
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT")) warnThrottled("[run-journal] sweep directory", e);
       continue;
     }
   }

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeBackupZip } from "../../src/ops/sauvegarde";
 import { LecteurZip } from "../../src/ops/zip-disque";
@@ -52,8 +52,13 @@ describe("backup of an unreadable folder", () => {
       writeFileSync(join(secret, "f.txt"), "x");
       chmodSync(secret, 0o000);
       try {
-        const { chemin } = await makeBackupZip(base, "db", { dossier: R, maintenant: () => 1_800_000_000 });
+        const { chemin, nom } = await makeBackupZip(base, "db", {
+          dossier: R,
+          maintenant: () => 1_800_000_000,
+        });
         const zf = await LecteurZip.ouvrir(chemin);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("entrée(s) ignorée(s)"));
+        expect(nom).toMatch(/_incomplet\.zip$/u);
         expect(zf.noms()).toContain("backup-warnings.txt");
         expect((await zf.lireNom("backup-warnings.txt")).toString()).toContain(secret);
         await zf.fermer();

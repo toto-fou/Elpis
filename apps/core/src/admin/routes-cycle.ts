@@ -21,7 +21,7 @@ import {
 import type { ReponseMain, SourceGenerations } from "../ops/redemarrage";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { HttpError } from "@elpis/common";
+import { HttpError, warnThrottled } from "@elpis/common";
 
 export interface DependancesAdminCycle {
   readonly base: Executeur;
@@ -101,12 +101,18 @@ export function creerFamilleAdminCycle(dep: DependancesAdminCycle): Famille {
         acces: "interne",
         traiter: async () => {
           planifierRechargement(dep.cycle, journal, DELAI_RECHARGEMENT_MS, generations);
+          let actives: number | null = null;
+          try {
+            actives = (await generations()) ?? 0;
+          } catch (e) {
+            warnThrottled("[admin/restart-self] generations unreadable", e);
+          }
           return {
             ok: true,
             scheduled_in_sec: 5,
             pid: process.pid,
             method: "sighup",
-            active_generations: (await generations()) ?? 0,
+            active_generations: actives,
             drain_max_s: gracefulDrainSeconds(),
           };
         },

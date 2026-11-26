@@ -82,7 +82,13 @@ export function planifierRechargement(
   const drainer = async (): Promise<void> => {
     const limite = performance.now() + drainMs;
     for (;;) {
-      const n = await locales();
+      let n: number | null;
+      try {
+        n = await locales();
+      } catch (e) {
+        warnThrottled("[reload] local generations unreadable, waiting for the ceiling", e);
+        n = null;
+      }
       if (arret.aborted) return;
       if (n === 0 || performance.now() >= limite) break;
       try {
@@ -94,15 +100,13 @@ export function planifierRechargement(
     }
     minuterie = undefined;
     if (!cycle.demanderRedemarrage())
-      journal.error(
-        "[reload] rechargement impossible (arrêt déjà en cours ou non branché) — les binds n'ont PAS changé",
-      );
+      journal.error("[reload] rechargement impossible (arrêt déjà en cours ou non branché)");
   };
   const t = setTimeout(
     () =>
       void drainer().catch((e: unknown) => {
         minuterie = undefined;
-        journal.error({ err: e }, "[reload] rechargement abandonné : les binds n'ont PAS changé");
+        journal.error({ err: e }, "[reload] rechargement abandonné");
       }),
     delaiMs,
   );

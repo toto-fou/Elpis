@@ -37,6 +37,8 @@ describe("echangerFichiers", () => {
     vi.mocked(fs.renameSync).mockImplementation(((a: string, b: string) =>
       renommerVraiment(a, b)) as typeof fs.renameSync);
     expect(() => echangerFichiers(e)).toThrow(/ENOENT/u);
+    expect(fs.readFileSync(e.live, "utf8")).toBe("old");
+    expect(fs.existsSync(e.bak)).toBe(false);
   });
 
   it("a rollback that fails names the files left under their backup name", () => {

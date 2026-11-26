@@ -276,8 +276,16 @@ async function construire(
   let dbOk = false;
   const zip = await EcrivainZip.ouvrir(chemin);
 
+  const critiques: string[] = [];
+  let critiqueManquee = false;
+  const consigner = (lieu: string, texte: string): void => {
+    skipped.push(`${lieu} — ${texte}`);
+    if (critiques.some((r) => lieu === r || lieu.startsWith(`${r}/`) || lieu.startsWith(`${r} `)))
+      critiqueManquee = true;
+  };
   const signaler = (lieu: string, e: unknown): void => {
-    skipped.push(`${lieu} — ${classeErreurPy(e)}: ${texteErreurPy(e)}`);
+    if ((e as { code?: unknown }).code === "ENOENT") return;
+    consigner(lieu, `${classeErreurPy(e)}: ${texteErreurPy(e)}`);
   };
 
   /** `_safe_write` : `zf.write` du fichier (lien suivi ; sansLien : ouvert en O_NOFOLLOW, un lien consigné et jamais lu) ; fichier spécial, lien mort ou illisible consigné. */
@@ -291,8 +299,9 @@ async function construire(
       } catch (e) {
         if (!estErreurOs(e)) throw e;
         if ((e as { code?: unknown }).code === "ELOOP")
-          skipped.push(
-            `${abs} — OSError: ${existePy(abs) ? "lien symbolique, non suivi" : "fichier spécial ou lien mort"}`,
+          consigner(
+            abs,
+            `OSError: ${existePy(abs) ? "lien symbolique, non suivi" : "fichier spécial ou lien mort"}`,
           );
         else signaler(abs, avecChemin(e, abs));
         return;
@@ -507,6 +516,7 @@ async function construire(
               exclus.add(realpathPy(pyJoin(parent, v)));
         }
         // user_db/ est écrit par les services : un lien vers un fichier n'y est jamais suivi (il ferait entrer dans l'archive un fichier hors de user_db).
+        critiques.push(userDb);
         await ajouterChemin(userDb, "user_db", exclus, RUNTIME_DIRS, true);
       }
       const images = racineImages();
@@ -532,6 +542,7 @@ async function construire(
       if (options.inclureAudit ?? veritePy(liveConfigValue("backup.include_audit", true))) {
         const dossierAudit = etatEcritureAudit().dossier;
         try {
+          critiques.push(dossierAudit);
           if (existePy(dossierAudit)) readdirSync(dossierAudit);
           await ajouterChemin(dossierAudit, "audit");
         } catch (e) {
@@ -539,12 +550,16 @@ async function construire(
         }
       }
     }
-    if (skipped.length)
+    if (skipped.length) {
+      journal?.warn(
+        `[backup] ${skipped.length} entrée(s) ignorée(s) (voir backup-warnings.txt dans l'archive)`,
+      );
       await zip.ecrireTexte(
         "backup-warnings.txt",
         `Fichiers ignorés (illisibles depuis l'hôte) :\n${skipped.join("\n")}\n`,
         dateZip(maintenant()),
       );
+    }
   } catch (e) {
     await bestEffort("[backup] close archive after failure", () => zip.fermer());
     throw e;
@@ -553,11 +568,16 @@ async function construire(
 
   const libelle = LIBELLES[scope] ?? scope;
   if ((scope === "full" || scope === "db") && !dbOk) return { chemin, nom: `backup_${libelle}_${ts}.zip` };
-  if (travauxManques.length) {
-    journal?.warn(
-      `[backup] /work non sauvegardé pour ${travauxManques.length} compte(s) : ${travauxManques.slice(0, 20).join(", ")}`,
-    );
-    logMetric("backup_incomplete", 1, { scope, accounts: travauxManques.length });
+  if (travauxManques.length || critiqueManquee) {
+    if (travauxManques.length)
+      journal?.warn(
+        `[backup] /work non sauvegardé pour ${travauxManques.length} compte(s) : ${travauxManques.slice(0, 20).join(", ")}`,
+      );
+    if (critiqueManquee)
+      journal?.warn(
+        "[backup] des fichiers de user_db ou du journal de sécurité n'ont pas pu être lus : archive incomplète",
+      );
+    logMetric("backup_incomplete", 1, { scope, accounts: travauxManques.length, user_data: critiqueManquee });
     return { chemin, nom: `backup_${libelle}_${ts}${BACKUP_INCOMPLETE_SUFFIX}.zip` };
   }
   logMetric("backup_created", 1, { scope, skipped: skipped.length, bytes: statSync(chemin).size });

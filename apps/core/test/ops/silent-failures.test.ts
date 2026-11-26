@@ -37,6 +37,20 @@ afterEach(() => {
   rmSync(racine, { recursive: true, force: true });
 });
 
+describe("reload drain", () => {
+  it("a rejecting local count waits for the ceiling, then still reloads", async () => {
+    const cycle = new CycleDeVie(journalMuet);
+    let lancements = 0;
+    cycle.brancherRedemarrage(() => lancements++);
+    planifierRechargement(cycle, journalMuet, 5, activeGenerations, {
+      locales: () => Promise.reject(new Error("count down")),
+      drainMs: 40,
+      pauseMs: 10,
+    });
+    await vi.waitFor(() => expect(lancements).toBe(1), { timeout: 5_000 });
+  });
+});
+
 describe("generations count", () => {
   it("a failing count rejects instead of reading as zero generations", async () => {
     vi.spyOn(verrousChat, "countHeld").mockImplementation(() => {

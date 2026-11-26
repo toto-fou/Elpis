@@ -28,6 +28,9 @@ export const booleen = (v: unknown, repli = false): boolean => (typeof v === "bo
 /** Path of the response URL without query or fragment (safe to log). */
 const cheminReponse = (res: Response): string => (res.url || "").split(/[?#]/)[0] ?? "";
 
+/** Route pattern for the throttle key: identifiers replaced, so the number of keys stays bounded. */
+const cleRoute = (chemin: string): string => chemin.replace(/\/(?:\d+|[0-9a-f-]{8,})(?=\/|$)/gi, "/:id");
+
 /** Corps JSON d'une réponse, `null` s'il est absent ou illisible (l'échec est tracé, une fois par minute et par chemin). */
 export async function corpsJson(res: Response | null): Promise<unknown> {
   if (!res) return null;
@@ -36,7 +39,7 @@ export async function corpsJson(res: Response | null): Promise<unknown> {
   } catch (err) {
     if (res.status !== 204) {
       const chemin = cheminReponse(res);
-      journal.avertirLimite("json:" + chemin, `[http] unreadable JSON body from ${chemin}`, err);
+      journal.warnThrottled("json:" + cleRoute(chemin), `[http] unreadable JSON body from ${chemin}`, err);
     }
     return null;
   }
@@ -53,14 +56,14 @@ export async function lireSchema<T>(res: Response | null, schema: ZodType<T>): P
   if (!res) return null;
   const chemin = cheminReponse(res);
   if (!res.ok) {
-    journal.avertirLimite("http:" + chemin, `[http] ${chemin} answered HTTP ${res.status}`);
+    journal.warnThrottled("http:" + cleRoute(chemin), `[http] ${chemin} answered HTTP ${res.status}`);
     return null;
   }
   const lu = schema.safeParse(await corpsJson(res));
   if (lu.success) return lu.data;
   const champs = lu.error.issues.map((i) => `${i.path.join(".")}:${i.code}`).join(", ");
-  journal.avertirLimite(
-    "schema:" + chemin,
+  journal.warnThrottled(
+    "schema:" + cleRoute(chemin),
     `[http] ${chemin} response does not match its schema (${champs})`,
   );
   return null;

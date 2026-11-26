@@ -218,6 +218,11 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
       }
     } catch (err) {
       journal.avertir("[app] tab session snapshot unreadable", err);
+      try {
+        sessionStorage.removeItem(cle);
+      } catch (errPurge) {
+        journal.debug("[app] unreadable tab session snapshot not purged", errPurge);
+      }
       dep.showToast(
         "Votre conversation en cours n'a pas pu être restaurée. Rouvrez-la depuis l'historique, ou demandez à votre administrateur si le problème persiste.",
         "error",

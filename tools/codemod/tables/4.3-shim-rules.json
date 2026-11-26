@@ -1,0 +1,80 @@
+[
+  {
+    "helper": "strPy",
+    "verdict": "REPLACE",
+    "args": ["string"],
+    "to": "{0}",
+    "note": "strPy returns a string argument unchanged"
+  },
+  {
+    "helper": "maxPy",
+    "verdict": "REPLACE",
+    "args": ["number"],
+    "rest": "nonNaNNumber",
+    "to": "Math.max({*})",
+    "note": "same unless a later argument is NaN (only literals and .length/.size are accepted there); residual: the sign of a zero result (maxPy(-0, 0) is -0, Math.max gives 0)"
+  },
+  {
+    "helper": "minPy",
+    "verdict": "REPLACE",
+    "args": ["number"],
+    "rest": "nonNaNNumber",
+    "to": "Math.min({*})",
+    "note": "same unless a later argument is NaN (only literals and .length/.size are accepted there); residual: the sign of a zero result (minPy(0, -0) is 0, Math.min gives -0)"
+  },
+  {
+    "helper": "splitPy",
+    "verdict": "REPLACE",
+    "args": ["string", "nonEmptyStringLiteral"],
+    "to": "{0}.split({1})",
+    "note": "with a non-empty separator and no maxsplit both cut at every occurrence; an empty separator throws in splitPy, the separator must be proven non-empty by its type"
+  },
+  {
+    "helper": "stripPy",
+    "verdict": "DECISION",
+    "decision": "strip",
+    "args": ["string"],
+    "to": "{0}.trim()",
+    "note": "differs on U+001C..U+001F and U+0085 (stripped by Python only) and U+FEFF (stripped by trim() only)"
+  },
+  {
+    "helper": "lstripPy",
+    "verdict": "DECISION",
+    "decision": "strip",
+    "args": ["string"],
+    "to": "{0}.trimStart()",
+    "note": "same character difference as stripPy"
+  },
+  {
+    "helper": "rstripPy",
+    "verdict": "DECISION",
+    "decision": "strip",
+    "args": ["string"],
+    "to": "{0}.trimEnd()",
+    "note": "same character difference as stripPy"
+  },
+  {
+    "helper": "lowerPy",
+    "verdict": "DECISION",
+    "decision": "lower",
+    "args": ["string"],
+    "to": "{0}.toLowerCase()",
+    "note": "differs on 55 code points whose lowercase was added to Unicode after 15.1 (Python 3.13 leaves them as is, Node lowercases them)"
+  },
+  {
+    "helper": "longueurPy",
+    "verdict": "DECISION",
+    "decision": "length",
+    "args": ["string"],
+    "to": "{0}.length",
+    "note": "counts UTF-16 units: differs from len() on any text holding a character above U+FFFF (emoji); safe only where the value cannot hold one or the count is not a contract"
+  },
+  {
+    "helper": "prefixePy",
+    "verdict": "DECISION",
+    "decision": "slice",
+    "args": ["string", "nonNegativeIntLiteral"],
+    "to": "{0}.slice(0, {1})",
+    "note": "cuts UTF-16 units: can split a surrogate pair at the cut; the length must be a non-negative integer literal type (a variable length is left, it may be negative or fractional)"
+  }
+]

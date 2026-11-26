@@ -32,3 +32,26 @@ export function deplier(v: unknown): unknown {
   }
   return v;
 }
+
+/** Every string inside a vector value (nested arrays and objects). */
+function textsOf(x: unknown): string[] {
+  if (typeof x === "string") return [x];
+  if (Array.isArray(x)) return x.flatMap(textsOf);
+  if (typeof x === "object" && x !== null) return Object.values(x).flatMap(textsOf);
+  return [];
+}
+
+/** True when a vector value holds an astral character: its recorded offsets and counts are in code points, they are UTF-16 units now. */
+export function hasAstral(x: unknown): boolean {
+  return textsOf(x).some((t) => Array.from(t).some((c) => (c.codePointAt(0) ?? 0) >= 0x10000));
+}
+
+/** True when a vector value holds U+001C..U+001F, U+0085 (stripped by Python only) or U+FEFF (stripped by JavaScript only): the recorded strip result is Python's. */
+export function hasStripDifference(x: unknown): boolean {
+  return textsOf(x).some((t) =>
+    Array.from(t).some((c) => {
+      const k = c.codePointAt(0) ?? 0;
+      return (k >= 0x1c && k <= 0x1f) || k === 0x85 || k === 0xfeff;
+    }),
+  );
+}

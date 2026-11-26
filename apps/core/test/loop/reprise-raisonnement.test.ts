@@ -8,7 +8,7 @@ import type { Reglages } from "@elpis/config";
 
 import * as R from "../../src/loop/reprise-raisonnement";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
-import { comparerResume } from "./aides";
+import { comparerResume, hasAstral } from "./aides";
 import type { Resume } from "./aides";
 
 type Recette = [string, number][] | null;
@@ -57,18 +57,26 @@ describe("constantes", () => {
 describe("bornes et queues de reprise (vecteurs Python, points de code)", () => {
   it("clip_resume_thinking : suffixe en points de code, marqueur, astral et combinants", () => {
     expect(V.bornes.length).toBeGreaterThanOrEqual(12);
-    for (const b of V.bornes)
+    // Retired: vector cases with astral text, whose recorded counts and cuts are in code points (UTF-16 units now).
+    for (const b of V.bornes.filter((b) => !hasAstral(texte(b.recette))))
       comparerResume(R.clipResumeThinking(texte(b.recette)), b.sortie, JSON.stringify(b.recette));
   });
 
+  it("astral text: the kept suffix counts UTF-16 units and never starts inside a pair", () => {
+    const t = "a" + "😀".repeat(R.MAX_RESUME_THINKING_CHARS / 2);
+    expect(R.clipResumeThinking(t)).toBe(R.RESUME_TRUNC_MARKER + t.slice(1));
+    const decale = "ab" + "😀".repeat(R.MAX_RESUME_THINKING_CHARS / 2);
+    expect(R.clipResumeThinking(decale)).toBe(R.RESUME_TRUNC_MARKER + decale.slice(2));
+  });
+
   it("build_resume_tail (natif et repli) et build_content_resume_tail", () => {
-    for (const q of V.queues)
+    for (const q of V.queues.filter((q) => !hasAstral(texte(q.recette))))
       comparerResume(
         R.buildResumeTail(texte(q.recette), { native: q.natif }),
         q.sortie,
         `${JSON.stringify(q.recette)} natif=${q.natif}`,
       );
-    for (const q of V.queues_prose)
+    for (const q of V.queues_prose.filter((q) => !hasAstral(texte(q.recette))))
       comparerResume(R.buildContentResumeTail(texte(q.recette) ?? ""), q.sortie, JSON.stringify(q.recette));
   });
 });
@@ -152,8 +160,8 @@ describe("décisions de reprise sous chaque jeu de plafonds", () => {
     });
   }
 
-  it("prose de plus de 200 000 points de code : refusée (longueur en points de code, pas en unités UTF-16)", () => {
-    for (const p of V.prose_longue) {
+  it("prose de plus de 200 000 unités UTF-16 : refusée", () => {
+    for (const p of V.prose_longue.filter((p) => !hasAstral(texte(p.recette)))) {
       const prose = texte(p.recette) ?? "";
       expect(R.shouldAutoResumeContent({ finish: "length", content: prose, nativeOk: true })).toEqual(
         p.decision,

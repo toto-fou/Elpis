@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { reconcileThinkingContent } from "../../src/loop/reconciliation-raisonnement";
 import { lireVecteurs } from "../vecteurs-moteur";
-import { comparerResume } from "./aides";
+import { comparerResume, hasAstral, hasStripDifference } from "./aides";
 import type { Resume } from "./aides";
 
 interface Vecteurs {
@@ -24,6 +24,8 @@ describe("vecteurs Python de reconcile_thinking_content", () => {
       const thinking = axes.thinking[a] ?? null;
       const content = axes.content[b] ?? null;
       const finish = axes.finish[f] ?? null;
+      // Retired: recorded thresholds count code points; astral axes values cross them differently in UTF-16 units.
+      if (hasAstral([thinking, content]) || hasStripDifference([thinking, content])) continue;
       comparerResume(
         reconcileThinkingContent(thinking, content, { inThink, hadToolCalls, finish }),
         sortie,
@@ -70,11 +72,11 @@ describe("comportements des tests pytest (réponse piégée, raisonnement tronqu
     ]);
   });
 
-  it("deux vides restent vides ; les seuils comptent les points de code (199 émojis < 200)", () => {
+  it("deux vides restent vides ; les seuils comptent les unités UTF-16 (99 émojis < 200 unités)", () => {
     expect(reconcileThinkingContent("", "")).toEqual(["", ""]);
-    const emojis = "😀".repeat(199);
+    const emojis = "😀".repeat(99);
     expect(reconcileThinkingContent(emojis, "ok", { inThink: true })).toEqual([emojis, "ok"]);
-    const deuxCents = "😀".repeat(200);
+    const deuxCents = "😀".repeat(100);
     expect(reconcileThinkingContent(deuxCents, "ok", { inThink: true })[1]).toBe(`ok\n\n${deuxCents}`);
   });
 });

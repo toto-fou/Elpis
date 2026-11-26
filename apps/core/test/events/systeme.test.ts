@@ -180,11 +180,12 @@ describe("flux d'un client", () => {
   it("revalidation : session invalide ⇒ session_expired puis fin ; erreur ⇒ session_expired puis fin (échec fermé)", async () => {
     const bus = new SystemEvents({ attenteMs: 20, revalidationMs: 30 });
     let etat: "ok" | "erreur" | "expire" = "erreur";
+    const valide = (): boolean => etat === "ok";
     const flux = bus.listen({
       userId: 1,
       validityCheck: () => {
         if (etat === "erreur") throw new Error("base occupée");
-        return etat === "ok";
+        return valide();
       },
     });
     const attente = premier(flux);
@@ -194,7 +195,7 @@ describe("flux d'un client", () => {
     etat = "expire";
     const autre = bus.listen({
       userId: 1,
-      validityCheck: () => etat === "ok",
+      validityCheck: valide,
     });
     const attente2 = premier(autre);
     expect((await attente2).value).toBe('{"type": "session_expired"}');

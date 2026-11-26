@@ -3,6 +3,7 @@
 import {
   arrondiEntierPy,
   arrondiPy,
+  bestEffort,
   comparePointsDeCode,
   estDict,
   fixePy,
@@ -10,6 +11,7 @@ import {
   reprFlottant,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, readConfigJson } from "@elpis/config";
@@ -602,7 +604,8 @@ export function fournisseursMoteur(): Fournisseur[] {
             color: "emerald",
             icon: "ph-hard-drives",
           };
-        } catch {
+        } catch (e) {
+          warnThrottled("[observability] llm server widget", e);
           return { value: "Erreur", unit: "serveur", color: "red", icon: "ph-hard-drives", state: "danger" };
         }
       },
@@ -699,7 +702,8 @@ export function fournisseursMoteur(): Fournisseur[] {
           const m = Math.floor((secs - d * 86400 - h * 3600) / 60);
           const label = d > 0 ? `${d}j ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
           return { value: label, unit: "depuis le démarrage", color: "teal", icon: "ph-clock-clockwise" };
-        } catch {
+        } catch (e) {
+          warnThrottled("[observability] uptime widget", e);
           return { value: "—", unit: "depuis le démarrage", color: "slate", icon: "ph-clock-clockwise" };
         }
       },
@@ -1186,11 +1190,7 @@ export function fournisseursMoteur(): Fournisseur[] {
       getData: async (c) => {
         const tailles: [string, number][] = [["Base de données", c.systeme.tailleBase()]];
         const auMieux = async (f: () => Promise<number>): Promise<number> => {
-          try {
-            return await f();
-          } catch {
-            return 0;
-          }
+          return (await bestEffort("[observability] storage size widget", f)) ?? 0;
         };
         tailles.push(["Sandboxes", await auMieux(() => c.systeme.tailleDossier(config.SANDBOX_DIR))]);
         tailles.push([
@@ -1221,9 +1221,5 @@ export function fournisseursMoteur(): Fournisseur[] {
 
 /** `(read_config_json() or {})` : config.json illisible = dict vide. */
 function readConfigJsonSur(): Dict {
-  try {
-    return readConfigJson();
-  } catch {
-    return {};
-  }
+  return bestEffort("[observability] read config.json", () => readConfigJson()) ?? {};
 }

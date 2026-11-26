@@ -1,0 +1,1 @@
+- Observability: tolerated failures (system probes, stored report payloads, access-log session lookup, Prometheus samplers, metric widgets) are now traced through throttled best-effort warnings; missing optional system files stay quiet.

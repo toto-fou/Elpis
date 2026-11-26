@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/moniteur.ts — moniteur de fond : CPU, RAM, débit disque, charge et ressources du process toutes les 2 s, 300 points gardés (BackgroundMonitor). */
-import { arrondiPy } from "@elpis/common";
+import { arrondiPy, bestEffort } from "@elpis/common";
+
+import { isFsAbsent } from "./expected-errors";
 
 import type { Journal } from "../journal";
 import {
@@ -44,12 +46,8 @@ function monotone(): number {
 }
 
 /** Une mesure en échec ne casse pas le tour : la valeur par défaut est gardée. */
-function auMieux<T>(f: () => T, defaut: T): T {
-  try {
-    return f();
-  } catch {
-    return defaut;
-  }
+function auMieux<T>(sonde: string, f: () => T, defaut: T): T {
+  return bestEffort(`[observability] system metric ${sonde}`, f, isFsAbsent) ?? defaut;
 }
 
 export class MoniteurFond {
@@ -70,8 +68,8 @@ export class MoniteurFond {
     this.racines = o.racines ?? RACINES_SYSTEME;
     this.enrouleur = o.enrouleur;
     this.cpu = new MesureCpu(this.racines);
-    this.nbCpu = auMieux(() => cpuCountLogical(this.racines), null) ?? 1;
-    this.proc = auMieux(() => new SondeProcessus(o.pid ?? process.pid, this.racines), null);
+    this.nbCpu = auMieux("cpu count", () => cpuCountLogical(this.racines), null) ?? 1;
+    this.proc = auMieux("process probe", () => new SondeProcessus(o.pid ?? process.pid, this.racines), null);
     this.journal = o.journal;
   }
 
@@ -134,9 +132,9 @@ export class MoniteurFond {
       disk_read: lecture,
       disk_write: ecriture,
       load: charge,
-      rss_mb: p ? auMieux(() => arrondiPy(p.rss() / MIO, 1), 0.0) : 0.0,
-      num_fds: p ? auMieux(() => p.numFds(), 0) : 0,
-      num_threads: p ? auMieux(() => p.numThreads(), 0) : 0,
+      rss_mb: p ? auMieux("rss", () => arrondiPy(p.rss() / MIO, 1), 0.0) : 0.0,
+      num_fds: p ? auMieux("fds", () => p.numFds(), 0) : 0,
+      num_threads: p ? auMieux("threads", () => p.numThreads(), 0) : 0,
     });
     if (this.history.length > HISTORIQUE_MAX) this.history.shift();
   }

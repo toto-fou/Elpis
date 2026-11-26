@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/metriques-evenements.ts — table `metric_events` : écriture best-effort d'un événement, compte rattaché par son nom, purge de rétention (shared_infra/db/_connection.py). */
-import { intPy, pyJsonDumps, veritePy } from "@elpis/common";
+import { bestEffort, intPy, pyJsonDumps, veritePy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
@@ -14,13 +14,12 @@ const uidParNom = new Map<string, number | null>();
 export async function uidPourNomMetrique(x: Executeur, nom: unknown): Promise<number | null> {
   if (!nom || typeof nom !== "string") return null;
   if (uidParNom.has(nom)) return uidParNom.get(nom) ?? null;
-  let uid: number | null;
-  try {
+  const lu = await bestEffort("[observability] metric event user lookup", async () => {
     const ligne = await x.get<{ id: unknown }>("SELECT id FROM users WHERE username=?", [nom]);
-    uid = ligne ? intPy(ligne.id) : null;
-  } catch {
-    return null;
-  }
+    return { uid: ligne ? intPy(ligne.id) : null };
+  });
+  if (lu === undefined) return null;
+  const uid = lu.uid;
   if (uidParNom.size > MAX_NOMS_EN_CACHE) uidParNom.clear();
   uidParNom.set(nom, uid);
   return uid;

@@ -4,9 +4,10 @@ import { existsSync, lstatSync, readdirSync, readFileSync, statfsSync, statSync 
 import { endianness, loadavg } from "node:os";
 import path from "node:path";
 
-import { arrondiPy } from "@elpis/common";
+import { arrondiPy, bestEffort } from "@elpis/common";
 
 import { sommePython } from "../llm/scheduler/etat";
+import { isFsAbsent } from "./expected-errors";
 
 export interface Racines {
   readonly proc: string;
@@ -125,17 +126,21 @@ const pages = new Map<string, number>();
 function pageAuxv(r: Racines): number | null {
   if (endianness() !== "LE" || !["x64", "arm64", "riscv64", "loong64", "ppc64"].includes(process.arch))
     return null;
-  try {
-    const b = readFileSync(path.join(r.proc, "self", "auxv"));
-    for (let i = 0; i + 16 <= b.length; i += 16) {
-      const type = b.readBigUInt64LE(i);
-      if (type === 0n) break;
-      if (type === 6n) return Number(b.readBigUInt64LE(i + 8));
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  return (
+    bestEffort(
+      "[observability] read auxv",
+      () => {
+        const b = readFileSync(path.join(r.proc, "self", "auxv"));
+        for (let i = 0; i + 16 <= b.length; i += 16) {
+          const type = b.readBigUInt64LE(i);
+          if (type === 0n) break;
+          if (type === 6n) return Number(b.readBigUInt64LE(i + 8));
+        }
+        return null;
+      },
+      isFsAbsent,
+    ) ?? null
+  );
 }
 
 /** Taille d'une page du process (`getpagesize()` par auxv, sinon `KernelPageSize` de smaps), 4096 à défaut ; lue une fois par racine. */
@@ -183,12 +188,12 @@ function memoireDisponibleEstimee(mems: Map<string, number>, r: Racines): number
   const inactifs = mems.get("Inactive(file):");
   const slab = mems.get("SReclaimable:");
   if (actifs === undefined || inactifs === undefined || slab === undefined) return repli;
-  let zoneinfo: string;
-  try {
-    zoneinfo = lireTexte(path.join(r.proc, "zoneinfo"));
-  } catch {
-    return repli;
-  }
+  const zoneinfo = bestEffort(
+    "[observability] read zoneinfo",
+    () => lireTexte(path.join(r.proc, "zoneinfo")),
+    isFsAbsent,
+  );
+  if (zoneinfo === undefined) return repli;
   let bas = 0;
   for (const brute of lignesPy(zoneinfo)) {
     const ligne = brute.trim();
@@ -290,29 +295,22 @@ function* lignesDiskstats(texte: string): Generator<[string, ...CompteursDisque]
 
 /** `DirEntry.is_dir()` de `os.walk` : un lien vers un dossier compte comme dossier. */
 function estDossier(p: string): boolean {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
+  return bestEffort("[observability] stat entry", () => statSync(p).isDirectory(), isFsAbsent) ?? false;
 }
 
 function* lignesSysBlock(r: Racines): Generator<[string, ...CompteursDisque]> {
   const parcourir = function* (dossier: string): Generator<string> {
-    let entrees: string[];
-    try {
-      entrees = readdirSync(dossier);
-    } catch {
-      return;
-    }
+    const entrees = bestEffort("[observability] list block folder", () => readdirSync(dossier), isFsAbsent);
+    if (entrees === undefined) return;
     if (entrees.some((e) => e === "stat" && !estDossier(path.join(dossier, e)))) yield dossier;
     for (const e of entrees) {
       const p = path.join(dossier, e);
-      try {
-        if (lstatSync(p).isDirectory()) yield* parcourir(p);
-      } catch {
-        continue;
-      }
+      const estDir = bestEffort(
+        "[observability] lstat block entry",
+        () => lstatSync(p).isDirectory(),
+        isFsAbsent,
+      );
+      if (estDir === true) yield* parcourir(p);
     }
   };
   for (const bloc of readdirSync(path.join(r.sys, "block"))) {
@@ -493,24 +491,19 @@ export function compterPlagesCpu(texte: string): number {
 export function cpuCountLogical(r: Racines = RACINES_SYSTEME): number | null {
   const enLigne = lireBrut(path.join(r.sys, "devices", "system", "cpu", "online"));
   if (enLigne !== null && compterPlagesCpu(enLigne) >= 1) return compterPlagesCpu(enLigne);
-  try {
-    const n = lignesPy(lireTexte(path.join(r.proc, "stat"))).filter((l) =>
-      /^cpu\d/u.test(l.split(" ")[0] ?? ""),
-    ).length;
-    return n >= 1 ? n : null;
-  } catch {
-    return null;
-  }
+  const n = bestEffort(
+    "[observability] count cpus",
+    () =>
+      lignesPy(lireTexte(path.join(r.proc, "stat"))).filter((l) => /^cpu\d/u.test(l.split(" ")[0] ?? ""))
+        .length,
+    isFsAbsent,
+  );
+  return n !== undefined && n >= 1 ? n : null;
 }
 
 function dossiersCpu(r: Racines, suffixe: string[]): string[] {
   const base = path.join(r.sys, "devices", "system", "cpu");
-  let entrees: string[];
-  try {
-    entrees = readdirSync(base);
-  } catch {
-    return [];
-  }
+  const entrees = bestEffort("[observability] list cpu folders", () => readdirSync(base), isFsAbsent) ?? [];
   return entrees
     .filter((e) => /^cpu[0-9]/u.test(e))
     .sort()
@@ -553,11 +546,7 @@ function frequencesCpuinfo(r: Racines): number[] {
 
 /** `bcat(chemin, fallback=None)` / `cat(...)` : contenu brut, `null` s'il est illisible. */
 function lireBrut(chemin: string): string | null {
-  try {
-    return lireTexte(chemin);
-  } catch {
-    return null;
-  }
+  return bestEffort("[observability] read system file", () => lireTexte(chemin), isFsAbsent) ?? null;
 }
 
 export interface FrequenceCpu {

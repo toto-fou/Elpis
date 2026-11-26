@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/rapports.ts — rapport quotidien d'usage : instantané des widgets curés, stockage par jour, digest idempotent notifié aux admins (daily_report.py, daily_reports_store.py). */
-import { FlottantPy, intPy, pyJsonDumps, pyJsonLoads, stripPy, strPy } from "@elpis/common";
+import { bestEffort, FlottantPy, intPy, pyJsonDumps, pyJsonLoads, stripPy, strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getAllUsers } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
+import { isBadValue } from "./expected-errors";
 import { pousserNotification } from "../notifications/envoi";
 import type { ContexteMetriques } from "./providers/base";
 import { registry as registreParDefaut } from "./registre";
@@ -94,11 +95,9 @@ export async function getDailyReport(x: Executeur, date: string): Promise<unknow
     [date],
   );
   if (r === undefined) return null;
-  try {
-    return pyJsonLoads(r.payload_json);
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort("[observability] parse stored report", () => pyJsonLoads(r.payload_json), isBadValue) ?? null
+  );
 }
 
 /** `list_daily_reports` : dates et horodatages des rapports récents, sans leur contenu. */
@@ -173,11 +172,10 @@ export function summaryText(payload: Dict): string {
 
 /** `_date_to_ref_id` : `AAAA-MM-JJ` → `AAAAMMJJ` (lien vers ce rapport), `null` si la date est inattendue. */
 export function dateToRefId(date: string): number | null {
-  try {
-    return intPy(strPy(date).replaceAll("-", ""));
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort("[observability] report date ref", () => intPy(strPy(date).replaceAll("-", "")), isBadValue) ??
+    null
+  );
 }
 
 /** `_notify_admins` : une notification « Rapport d'usage IA » par admin ou modérateur ; rend leur nombre. */

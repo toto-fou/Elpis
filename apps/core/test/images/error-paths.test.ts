@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { brancherJournal } from "@elpis/common";
 
 const warn = vi.fn();
-brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+const error = vi.fn();
+brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error }));
 
 const sysFail = vi.hoisted(() => ({ ca: true, fragment: true }));
 
@@ -42,13 +43,16 @@ import { FALLBACK, systemPrompt } from "../../src/images/enrichissement";
 import { sizeForRatio } from "../../src/images/config";
 import { tls } from "../../src/images/http";
 
-afterEach(() => warn.mockClear());
+afterEach(() => {
+  warn.mockClear();
+  error.mockClear();
+});
 
 describe("images error paths", () => {
   it("warns and keeps the bundled roots when the system CA store is unavailable", () => {
     const ctx = tls(true);
     expect(ctx).not.toBe(false);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[images] system CA store unavailable"));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("[images] system CA store unavailable"));
   });
   it("warns when the prompt fragment cannot be inspected and falls back to the bundled text", () => {
     expect(systemPrompt()).toBe(FALLBACK);

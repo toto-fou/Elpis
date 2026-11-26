@@ -143,10 +143,10 @@ export function libelleImport(r: ResultatImport): string {
   return r.message;
 }
 
-/** Habillages du compte et plafond ; `null` quand la fonction est coupée (403) ; toute autre lecture en échec lève. */
+/** Habillages du compte et plafond ; `null` quand la fonction est coupée (403, 404) ou sans réponse (déjà annoncée par le client) ; une réponse en échec lève. */
 export async function listerSkinsPerso(): Promise<{ nombre: number; max: number } | null> {
-  const r = await lireTracee("list", "/api/skins/perso");
-  if (r?.status === 403) return null;
+  const r = await lire("/api/skins/perso");
+  if (r === null || r.status === 403 || r.status === 404) return null;
   const d = await lireSchema(r, schemaReponseListePerso);
   if (!d) throw new Error("[settings] personal skins list unavailable");
   return { nombre: d.skins.length, max: d.max };

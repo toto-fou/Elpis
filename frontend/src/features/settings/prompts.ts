@@ -11,7 +11,14 @@ import {
 import type { ModelePrompt, Prompt, PromptPartage, ReponseComptesLite } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema, objet, texte } from "../../utils/lecture-json";
+import {
+  corpsJson,
+  detailErreur,
+  lireSchema,
+  lireSchemaOuSignaler,
+  objet,
+  texte,
+} from "../../utils/lecture-json";
 import { elpisTemplates } from "../chat/composer/templates";
 import type { AnalyseTemplate } from "../chat/composer/templates";
 import type { CtxReglages, RefsReglages, VueReglages } from "./types";
@@ -104,11 +111,15 @@ export function creerPrompts(
 
   async function loadSavedPrompts(): Promise<void> {
     try {
-      const d = await lireSchema(await fetchAuth("/api/prompts", {}, true), schemaReponsePrompts);
+      const d = await lireSchemaOuSignaler(
+        await fetchAuth("/api/prompts", {}, true),
+        schemaReponsePrompts,
+        () => showToast("Liste des prompts indisponible : demandez à votre administrateur.", "error"),
+      );
       if (d) savedPromptsList.value = d.items;
     } catch (err) {
       journal.avertir("[settings] saved prompts failed", err);
-      showToast("Liste des prompts indisponible : rechargez la page.", "error");
+      showToast("Liste des prompts indisponible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -252,14 +263,15 @@ export function creerPrompts(
 
   async function loadPromptTemplates(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/prompt-templates", {}, true),
         schemaReponseModelesPrompt,
+        () => showToast("Modèles de prompt indisponibles : demandez à votre administrateur.", "error"),
       );
       if (d) templatesList.value = d.items;
     } catch (err) {
       journal.avertir("[settings] prompt templates failed", err);
-      showToast("Modèles de prompt indisponibles : rechargez la page.", "error");
+      showToast("Modèles de prompt indisponibles : demandez à votre administrateur.", "error");
     }
   }
 
@@ -402,14 +414,15 @@ export function creerPrompts(
 
   async function loadSharedPrompts(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/prompts/shared", {}, true),
         schemaReponsePromptsPartages,
+        () => showToast("Prompts partagés indisponibles : demandez à votre administrateur.", "error"),
       );
       if (d) sharedPromptsList.value = d.items;
     } catch (err) {
       journal.avertir("[settings] shared prompts failed", err);
-      showToast("Prompts partagés indisponibles : rechargez la page.", "error");
+      showToast("Prompts partagés indisponibles : demandez à votre administrateur.", "error");
     }
   }
 
@@ -561,14 +574,18 @@ export function creerPrompts(
     selectedGroupFilter.value = null;
     isShareModalOpen.value = true;
     try {
-      const d = await lireSchema(await fetchAuth("/api/users/lite", {}, true), schemaReponseComptesLite);
+      const d = await lireSchemaOuSignaler(
+        await fetchAuth("/api/users/lite", {}, true),
+        schemaReponseComptesLite,
+        () => showToast("Liste des destinataires indisponible : demandez à votre administrateur.", "error"),
+      );
       if (d) {
         allUsersLite.value = d.users;
         myGroups.value = d.my_groups;
       }
     } catch (err) {
       journal.avertir("[settings] share recipients failed", err);
-      showToast("Liste des destinataires indisponible : rechargez la page.", "error");
+      showToast("Liste des destinataires indisponible : demandez à votre administrateur.", "error");
     }
   }
 

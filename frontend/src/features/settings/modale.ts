@@ -167,7 +167,6 @@ export function creerModale(
       await chargeursOnglet[ANCIENS_ONGLETS[id]?.onglet ?? id]?.();
     } catch (err) {
       journal.avertir("[settings] tab data failed for " + id, err);
-      ctx.showToast("Données de l'onglet non actualisées : demandez à votre administrateur.", "error");
     }
   }
 

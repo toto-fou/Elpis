@@ -166,7 +166,8 @@ export function creerApparence(
   const persoMax = ref(0);
   const skinsInstance = computed(() => APP_SKINS.value.filter((k) => !k.perso));
   const skinsPerso = computed(() => APP_SKINS.value.filter((k) => k.perso));
-  configurerSkinsPerso((url, init) => ctx.fetchAuth(url, init, true));
+  // La lecture de la liste n'est pas « douce » : une panne réseau ou une session expirée est déjà annoncée par fetchAuth.
+  configurerSkinsPerso((url, init) => ctx.fetchAuth(url, init, !(url === "/api/skins/perso" && !init)));
 
   async function chargerSkinsPerso(): Promise<void> {
     try {

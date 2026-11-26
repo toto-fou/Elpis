@@ -258,7 +258,10 @@ export function creerMcp(
   async function loadSharedMcpServers(): Promise<void> {
     try {
       const r = await fetchAuth("/api/mcp/shared-servers", {}, true);
-      if (!r || !r.ok) return;
+      if (!r || !r.ok) {
+        showToast("Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.", "error");
+        return;
+      }
       const lu = schemaReponseServeursPartages.safeParse(await corpsJson(r));
       sharedMcpServers.value = lu.success ? lu.data.servers : [];
     } catch (err) {
@@ -425,6 +428,7 @@ export function creerMcp(
     try {
       const r = await fetchAuth("/api/settings", {}, true);
       if (r && r.ok) lus = normaliserServeursMcp(objet(await corpsJson(r))["mcp_servers"]);
+      else journal.avertir("[settings] MCP servers reread refused, redacted local copy kept", r?.status);
     } catch (err) {
       journal.avertir("[settings] MCP servers reread failed, redacted local copy kept", err);
     }

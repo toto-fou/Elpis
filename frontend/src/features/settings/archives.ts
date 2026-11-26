@@ -4,7 +4,7 @@ import { schemaListeChats, schemaReponseSuppressions } from "@elpis/contracts";
 import type { ResumeChat } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, lireSchema, nombre, objet } from "../../utils/lecture-json";
+import { corpsJson, lireSchema, lireSchemaOuSignaler, nombre, objet } from "../../utils/lecture-json";
 import type { CtxReglages, VueReglages } from "./types";
 import { journal } from "../../platform/journal";
 
@@ -19,11 +19,15 @@ export function creerArchives(vue: VueReglages, ctx: CtxReglages) {
 
   async function loadArchives(): Promise<void> {
     try {
-      const d = await lireSchema(await fetchAuth("/api/saved/chats?archived=1", {}, true), schemaListeChats);
+      const d = await lireSchemaOuSignaler(
+        await fetchAuth("/api/saved/chats?archived=1", {}, true),
+        schemaListeChats,
+        () => showToast("Liste des archives indisponible : demandez à votre administrateur.", "error"),
+      );
       if (d) archivesList.value = d.items;
     } catch (err) {
       journal.avertir("[settings] archives list failed", err);
-      showToast("Liste des archives indisponible : rechargez la page.", "error");
+      showToast("Liste des archives indisponible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -33,6 +37,8 @@ export function creerArchives(vue: VueReglages, ctx: CtxReglages) {
       if (res?.ok) {
         void loadArchives();
         void ctx.loadChatsList?.();
+      } else {
+        showToast("Restauration impossible : réessayez ou demandez à votre administrateur.", "error");
       }
     } catch (err) {
       journal.avertir("[settings] restore archive failed", err);
@@ -51,6 +57,7 @@ export function creerArchives(vue: VueReglages, ctx: CtxReglages) {
     try {
       const res = await fetchAuth(`/api/saved/chats/${id}`, { method: "DELETE" });
       if (res?.ok) void loadArchives();
+      else showToast("Suppression impossible : réessayez ou demandez à votre administrateur.", "error");
     } catch (err) {
       journal.avertir("[settings] delete archive failed", err);
       showToast("Suppression impossible : réessayez ou demandez à votre administrateur.", "error");

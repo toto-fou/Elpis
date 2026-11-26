@@ -371,22 +371,22 @@
   },
   "apps/core/src/context/assemblage.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/context/budget.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/context/compresseur.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 9
     }
   },
   "apps/core/src/context/compression/serialiseur.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 5
     }
   },
   "apps/core/src/context/config-contexte.ts": {
@@ -396,17 +396,17 @@
   },
   "apps/core/src/context/elagage.ts": {
     "elpis/no-python-shim": {
-      "count": 22
+      "count": 19
     }
   },
   "apps/core/src/context/etat-compression.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 4
     }
   },
   "apps/core/src/context/porte-compaction.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/context/tokens.ts": {
@@ -624,7 +624,7 @@
   },
   "apps/core/src/llm/acces-moteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/llm/cache-modeles.ts": {
@@ -639,12 +639,12 @@
   },
   "apps/core/src/llm/cible.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/llm/client-http.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/llm/connecteurs.ts": {
@@ -659,12 +659,12 @@
   },
   "apps/core/src/llm/cycle-modeles.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/llm/fenetre-contexte.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/llm/infill.ts": {
@@ -679,7 +679,7 @@
   },
   "apps/core/src/llm/llama-http.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/llm/metriques-moteur.ts": {
@@ -689,17 +689,17 @@
   },
   "apps/core/src/llm/modeles.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/llm/moteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/llm/parametres.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/llm/profils.ts": {
@@ -709,12 +709,12 @@
   },
   "apps/core/src/llm/providers/anthropic.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/llm/providers/decouverte.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/llm/providers/llama-capacites.ts": {
@@ -724,42 +724,42 @@
   },
   "apps/core/src/llm/providers/llama-flux.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/llm/providers/llama-modeles.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/llm/providers/llamacpp.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/llm/providers/openai-compat.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/llm/reprises.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/core/src/llm/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/llm/sante.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/llm/scheduler/disjoncteur.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/llm/scheduler/process.ts": {
@@ -774,7 +774,7 @@
   },
   "apps/core/src/llm/sonde-moteur.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/llm/vision.ts": {
@@ -1104,7 +1104,7 @@
   },
   "apps/core/src/prompts/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 10
     }
   },
   "apps/core/src/prompts/systeme.ts": {

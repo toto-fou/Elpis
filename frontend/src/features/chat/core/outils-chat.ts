@@ -132,7 +132,7 @@ export function creerOutilsChat(c: CoeurChat) {
       )
       .then(
         (res) => {
-          if (res && !res.ok) signalerOutilsNonEnregistres(`HTTP ${res.status}`);
+          if (!res || !res.ok) signalerOutilsNonEnregistres(res ? `HTTP ${res.status}` : "no response");
         },
         (err: unknown) => signalerOutilsNonEnregistres(err),
       );

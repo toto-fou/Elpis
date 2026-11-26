@@ -814,8 +814,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       })
       .then(
         (rep) => {
-          if (rep && rep.status >= 500) {
-            journal.avertir(`[chat] cancel request refused: HTTP ${rep.status}`);
+          if (!rep || rep.status >= 500) {
+            journal.avertir(`[chat] cancel request failed: ${rep ? "HTTP " + rep.status : "no response"}`);
             prevenir();
           }
         },

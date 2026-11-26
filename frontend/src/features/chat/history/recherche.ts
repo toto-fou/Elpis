@@ -138,7 +138,7 @@ export function creerRechercheChat(
       if (res && res.ok) {
         const corps: unknown = await res.json();
         if (seq === sequence) chatSearchResults.value = lireResultats(corps);
-      } else if (res && seq === sequence) signalerRechercheEchouee(`HTTP ${res.status}`);
+      } else if (seq === sequence) signalerRechercheEchouee(res ? `HTTP ${res.status}` : "no response");
     } catch (err) {
       if (seq === sequence) signalerRechercheEchouee(err);
     } finally {

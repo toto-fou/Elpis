@@ -393,8 +393,14 @@ export function creerHistoriqueChat(
     if (globaux().__ADMIN_ONLY_MODE__) return;
     try {
       const res = await fetchAuth("/api/saved/chats?archived=0", {}, true);
-      if (res && !res.ok) signalerListeIllisible(`HTTP ${res.status}`);
-      if (!res || !res.ok) return;
+      if (!res) {
+        journal.avertir("[chat] chat list load: no response");
+        return;
+      }
+      if (!res.ok) {
+        signalerListeIllisible(`HTTP ${res.status}`);
+        return;
+      }
       listeSignalee = false;
       const items = (await lireJson(res)).items;
       chats.value = Array.isArray(items) ? (items as ResumeChat[]) : [];

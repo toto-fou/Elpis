@@ -4,31 +4,6 @@
       "count": 1
     }
   },
-  "apps/core/src/accounts/http-routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/accounts/ouverture.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/accounts/reglages.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/accounts/routes-jetons.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/accounts/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
   "apps/core/src/appearance/comptes-perso.ts": {
     "elpis/no-silent-failure": {
       "count": 1

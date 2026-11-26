@@ -19,6 +19,7 @@ import {
   pyJsonDumps,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { PREFIXE_PERSO, SETTING_CHOICES, USER_SETTING_KEYS } from "@elpis/contracts";
@@ -175,7 +176,8 @@ function nomAssistant(): string {
   let nom: unknown;
   try {
     nom = getPy(ouPy(getPy(ouPy(configView(), {}), "app_info"), {}), "name");
-  } catch {
+  } catch (e) {
+    warnThrottled("[accounts] assistant name unreadable, using the default", e);
     return "Elpis";
   }
   return typeof nom === "string" && nom.trim() !== "" ? nom.trim() : "Elpis";
@@ -185,7 +187,8 @@ function nomAssistant(): string {
 function cheminSandbox(username: string): string {
   try {
     return realpathPy(pyJoin(config.SANDBOX_DIR, safeSandboxName(username)));
-  } catch {
+  } catch (e) {
+    warnThrottled("[accounts] sandbox path not resolvable", e);
     return "Error path";
   }
 }
@@ -193,7 +196,8 @@ function cheminSandbox(username: string): string {
 function selecteurDeModele(): boolean {
   try {
     return veritePy(getPy(getPy(ouPy(configView(), {}), "app", {}), "enable_model_selector", false));
-  } catch {
+  } catch (e) {
+    warnThrottled("[accounts] model selector flag unreadable, disabled", e);
     return false;
   }
 }
@@ -281,7 +285,8 @@ async function anciennesNormalisees(
   });
   try {
     return (await mergePersonalMcp(anciens, sansPaires, { confiance: true, secrets })).map((f) => f.entree);
-  } catch {
+  } catch (e) {
+    warnThrottled("[accounts] saved MCP entries not normalised", e);
     return anciens;
   }
 }

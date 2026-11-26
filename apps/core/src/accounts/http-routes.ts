@@ -17,6 +17,7 @@ import type { DependancesAuth } from "@elpis/auth";
 import {
   clesOrdonnees,
   encoderUtf8Py,
+  ErreurPython,
   estDict,
   getPy,
   HttpError,
@@ -26,6 +27,7 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -57,18 +59,25 @@ export function uidDeSession(lire: (cle: string) => unknown): number | null | un
   if (v === null || v === undefined) return undefined;
   try {
     return intPy(v);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
     return null;
   }
 }
 
-/** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = passe) ; `null` sinon. */
+/** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = 503) ; `null` sinon. */
 export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): Promise<number | null> {
   const uid = uidDeSession((cle) => req.session.get(cle));
   if (uid === null || uid === undefined) return null;
   if (!(await validerSession(req.session, uid, dependancesSession(dep))).valide) return null;
   if (!METHODES_MUTANTES.has(req.method)) return uid;
-  const ligne = await ligneUtilisateur(dep.base, uid).catch(() => undefined);
+  let ligne: Awaited<ReturnType<typeof ligneUtilisateur>>;
+  try {
+    ligne = await ligneUtilisateur(dep.base, uid);
+  } catch (e) {
+    warnThrottled("[auth] account row unreadable on a write", e);
+    throw new HttpError(503, "Service momentanément indisponible, réessayez.");
+  }
   const chemin = req.url.split("?")[0] ?? "";
   if (ligne && veritePy(ligne.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin)) return null;
   return uid;
@@ -80,7 +89,8 @@ export async function lireConfigInstance(chemin: string = config.CONFIG_JSON_PAT
   try {
     const v = pyJsonLoads(await lireTextePy(chemin));
     return estDict(v) ? v : {};
-  } catch {
+  } catch (e) {
+    warnThrottled("[accounts] config.json unreadable, using {}", e);
     return {};
   }
 }
@@ -111,7 +121,8 @@ export async function lireJsonFichier(chemin: string): Promise<unknown> {
   if (!(await existe(chemin))) return {};
   try {
     return pyJsonLoads(await lireTextePy(chemin));
-  } catch {
+  } catch (e) {
+    warnThrottled("[accounts] JSON file unreadable, using {}", e);
     return {};
   }
 }

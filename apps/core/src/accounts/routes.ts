@@ -32,7 +32,18 @@ import {
   mandatairesDuJournal,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { decoderUtf8Py, HttpError, intPy, stripPy, strPy, veritePy } from "@elpis/common";
+import {
+  bestEffort,
+  decoderUtf8Py,
+  ErreurPython,
+  HttpError,
+  intPy,
+  isErrno,
+  stripPy,
+  strPy,
+  veritePy,
+  warnThrottled,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
@@ -137,13 +148,19 @@ let fileAmorcage: Promise<unknown> = Promise.resolve();
 /** `_bootstrap_admin_lock` : les créations du premier compte passent une à une. */
 function sousVerrouAmorcage<T>(fn: () => Promise<T>): Promise<T> {
   const r = fileAmorcage.then(fn);
-  fileAmorcage = r.catch(() => undefined);
+  fileAmorcage = r.then(
+    () => undefined,
+    (e: unknown) => warnThrottled("[bootstrap] creation failed (reported to its caller)", e),
+  );
   return r;
 }
 
 /** `_bootstrap_secret` : mot de passe initial lu, ou créé une seule fois (0600, exclusif) et signalé dans le journal. */
 async function secretAmorcage(fichier: string, journal: Journal): Promise<string> {
-  const lu = await readFile(fichier, "utf8").catch(() => null);
+  const lu = await readFile(fichier, "utf8").catch((e: unknown) => {
+    if (isErrno(e, "ENOENT")) return null;
+    throw e;
+  });
   if (lu !== null) return stripPy(lu);
   const jeton = tokenUrlsafe(18);
   try {
@@ -154,6 +171,7 @@ async function secretAmorcage(fichier: string, journal: Journal): Promise<string
     );
   } catch (e) {
     if ((e as { code?: unknown }).code === "EEXIST") return stripPy(await readFile(fichier, "utf8"));
+    warnThrottled("[bootstrap] initial password file not written, refusing", e);
     return "";
   }
   return jeton;
@@ -181,32 +199,28 @@ function ouvrirDossierAvatars(dep: DependancesComptes, creer = false): number {
 
 /** Entrée du dossier des avatars retirée par son descripteur (un lien l'est lui-même, jamais sa cible) ; un échec est ignoré. */
 function delier(dfd: number, nom: string): void {
-  try {
-    unlinkSync(viaFd(dfd, nom));
-  } catch {
-    return;
-  }
+  bestEffort(
+    "[accounts] avatar unlink",
+    () => unlinkSync(viaFd(dfd, nom)),
+    (e) => isErrno(e, "ENOENT"),
+  );
 }
 
 /** `_safe_unlink_in_avatar_dir` : supprime un avatar du dossier des avatars, jamais au-dehors ; un échec est ignoré. */
 function supprimerAvatar(dep: DependancesComptes, nom: unknown): void {
   if (!nom || typeof nom !== "string" || nom !== basename(nom)) return;
-  let dfd: number;
-  try {
-    dfd = ouvrirDossierAvatars(dep);
-  } catch {
-    return;
-  }
+  const dfd = bestEffort(
+    "[accounts] avatar folder open",
+    () => ouvrirDossierAvatars(dep),
+    (e) => isErrno(e, "ENOENT"),
+  );
+  if (dfd === undefined) return;
   delier(dfd, nom);
   closeSync(dfd);
 }
 
 async function sansEchec(action: () => Promise<unknown> | undefined): Promise<void> {
-  try {
-    await action();
-  } catch {
-    return;
-  }
+  await bestEffort("[auth] password rehash after login", async () => action());
 }
 
 /** Refus de connexion au journal : compte existant (même casse que `verifyUser`) gardé, inconnu (amorçage refusé compris) réduit à une empreinte salée par la clé d'audit, rien sans clé ; la recherche n'a lieu que sur ce chemin d'échec. */
@@ -297,7 +311,9 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
             uid = intPy(brut);
             if (!(await validerSession(req.session, uid, dependancesSession(dep.auth))).valide)
               return { logged_in: false };
-          } catch {
+          } catch (e) {
+            if (!(e instanceof ErreurPython))
+              warnThrottled("[auth] session status check failed, logged out", e);
             return { logged_in: false };
           }
           const ligne = await ligneUtilisateur(base, uid);
@@ -494,7 +510,9 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           }
           req.session.vider();
           if (uid !== null) {
-            const nom = await getUsernameById(base, uid).catch(() => null);
+            const nom =
+              (await bestEffort("[auth] logout audit username lookup", () => getUsernameById(base, uid))) ??
+              null;
             auditerRequete(
               req,
               "auth.logout",
@@ -730,7 +748,10 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
           const nom = (req.params as { nom: string }).nom;
           if (!CLIP_AIDE.test(nom)) throw new HttpError(404, "Not Found");
           const cible = join(dep.racine, DOSSIER_CLIPS_AIDE, nom);
-          const infos = await stat(cible, { bigint: true }).catch(() => null);
+          const infos = await stat(cible, { bigint: true }).catch((e: unknown) => {
+            if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
+            throw e;
+          });
           if (!infos?.isFile()) throw new HttpError(404, "Not Found");
           // Revalidé à chaque lecture (un 304 sans corps) : un clip remplacé par une mise à jour se voit tout de suite.
           const entetes = {

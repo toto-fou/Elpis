@@ -180,11 +180,11 @@ core_cmd() {
 lanceur() {
     [ -f "$CORE_DIST/exploitation.mjs" ] || return 0
     if racine_separee; then
-        app_console "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" 2>/dev/null \
+        app_console "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" \
             || warn "Le core ne répond pas pour « $1 » (bundle d'une autre version ? ./install.sh) : valeur par défaut."
         return 0
     fi
-    ELPIS_RACINE="$ROOT" "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" 2>/dev/null \
+    ELPIS_RACINE="$ROOT" "${NODE:-$(node_bin)}" "$CORE_DIST/exploitation.mjs" lanceur "$1" \
         || warn "Le core ne répond pas pour « $1 » (bundle d'une autre version ? ./install.sh) : valeur par défaut."
 }
 # Un compte par service : celui visé par l'installation en cours (MODE_COMPTES), sinon celui des unités installées.

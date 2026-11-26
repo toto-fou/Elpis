@@ -175,3 +175,15 @@ describe("gardeGit", () => {
       expect(critique(t), t).toBe(false);
   });
 });
+
+describe("gardeGit : résolution en échec", () => {
+  it("un hôte enregistré dont la résolution échoue est refusé comme non résolu, sans faire remonter l'erreur", async () => {
+    const verdict = await gardeGit("http://gitea.lan:3000/api", {
+      allowSchemes: ["https"],
+      allowHosts: ["gitea.lan:3000"],
+      resoudre: () =>
+        Promise.reject(Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" })),
+    });
+    expect(verdict).toEqual({ motif: "unresolvable_host", adresses: null });
+  });
+});

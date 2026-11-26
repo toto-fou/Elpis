@@ -25,6 +25,20 @@ describe("git error paths", () => {
     expect(await importLegacyGitCredentials(broken, 1, donnees, acteur)).toBe(-1);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("[git] sandbox file import: Error: db down"));
   });
+  it("hostile agent-written files import nothing and never raise", async () => {
+    const profond = "[".repeat(20_000) + "]".repeat(20_000);
+    const grand = JSON.stringify({ github: { token: "x" } }).replace('"x"', `"x", "n": ${"9".repeat(5000)}`);
+    for (const brut of [
+      profond,
+      `{"a":${profond}}`,
+      `{"github":{"token":"x","n":${"9".repeat(5000)}}}`,
+      grand,
+    ]) {
+      await expect(
+        importLegacyGitCredentials(broken, 1, Buffer.from(brut), acteur),
+      ).resolves.toBeLessThanOrEqual(0);
+    }
+  });
   it("a failed last_used update is logged and never throws", async () => {
     const x = { run: () => Promise.reject(new Error("locked")) } as unknown as Executeur;
     await expect(bumpLastUsed(x, 1)).resolves.toBeUndefined();

@@ -4,8 +4,7 @@ import {
   estDict,
   estErreurAnnulation,
   intPy,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   pyJsonDumps,
   splitPy,
   strPy,
@@ -37,7 +36,7 @@ export function preview(args: unknown, maxlen = 120): string {
     s = strPy(args);
   }
   s = splitPy(s).join(" ");
-  return longueurPy(s) <= maxlen ? s : prefixePy(s, maxlen - 1) + "…";
+  return s.length <= maxlen ? s : safeSlice(s, 0, maxlen - 1) + "…";
 }
 
 /** Aperçu de `maxlen` caractères au plus, secrets masqués sur un préfixe large avant la coupe (parent, interface, chat enregistré). */
@@ -311,7 +310,7 @@ export async function surEvenementEnfant(r: RunEnfant, ev: Dict): Promise<void> 
     }
   } else if (t === "iteration") await surIteration(r, ev);
   else if (t === "content_token") {
-    if (longueurPy(r.tampon) < 6000) r.tampon += texteOu(ev["text"], "");
+    if (r.tampon.length < 6000) r.tampon += texteOu(ev["text"], "");
   } else if (t === "tool_call") await surAppel(r, ev);
   else if (t === "tool_result") await surResultat(r, ev);
 }

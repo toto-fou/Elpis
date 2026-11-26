@@ -1347,7 +1347,7 @@
   },
   "apps/core/src/tools/builtin/task/brief.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/tools/builtin/task/canal.ts": {
@@ -1372,12 +1372,12 @@
   },
   "apps/core/src/tools/builtin/task/evenements.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/tools/builtin/task/execution.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/tools/builtin/task/fiche-agent.ts": {
@@ -1417,7 +1417,7 @@
   },
   "apps/core/src/tools/builtin/task/roster.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 4
     }
   },
   "apps/core/src/tools/builtin/task/tour.ts": {
@@ -1432,7 +1432,7 @@
   },
   "apps/core/src/tools/categories.ts": {
     "elpis/no-python-shim": {
-      "count": 16
+      "count": 13
     }
   },
   "apps/core/src/tools/delais.ts": {
@@ -1482,7 +1482,7 @@
   },
   "apps/core/src/tools/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/tools/todo/ecriture.ts": {
@@ -1497,7 +1497,7 @@
   },
   "apps/core/src/tools/todo/normalisation.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 8
     }
   },
   "apps/core/src/tools/todo/resultat.ts": {

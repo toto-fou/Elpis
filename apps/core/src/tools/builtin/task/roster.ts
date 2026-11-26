@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/roster.ts — types d'agents livrés, agents du compte (validation, roster effectif, gabarits) et outils refusés à un enfant. */
-import {
-  ErreurPython,
-  estDict,
-  longueurPy,
-  prefixePy,
-  stripPy,
-  strPy,
-  texteOu,
-  veritePy,
-} from "@elpis/common";
+import { ErreurPython, estDict, strPy, texteOu, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { ValueErrorEn } from "../../../erreur-bilingue";
@@ -144,8 +135,16 @@ export const AGENTS: ReadonlyMap<string, AgentSpec> = new Map([
   ],
 ]);
 
-/** Liste `custom_agents` canonique pour PUT /api/settings ; lève (`ValueError`) les seules fautes saisissables. */
-export function validateCustomAgents(raw: unknown): Dict[] {
+/** Trimmed prompts of the agents already stored for the account. */
+function storedPrompts(stored: unknown): Set<string> {
+  const out = new Set<string>();
+  if (Array.isArray(stored))
+    for (const e of stored as unknown[]) if (estDict(e)) out.add(texteOu(e["prompt"], "").trim());
+  return out;
+}
+
+/** Canonical `custom_agents` list for PUT /api/settings (`ValueError` on typed faults); the prompt cap applies to new or edited prompts, not to one identical to a `stored` prompt. */
+export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
   if (raw === null || raw === undefined) return [];
   if (!Array.isArray(raw))
     throw new ValueErrorEn("custom_agents doit être une liste.", "custom_agents must be a list.");
@@ -157,6 +156,7 @@ export function validateCustomAgents(raw: unknown): Dict[] {
     );
   const sortie: Dict[] = [];
   const vus = new Set<string>();
+  const dejaStockes = storedPrompts(stored);
   const demandes = new Set(entrees.filter(estDict).map((e) => nomDe(e["name"])));
   entrees.forEach((entry, idx) => {
     const i = idx + 1;
@@ -186,16 +186,16 @@ export function validateCustomAgents(raw: unknown): Dict[] {
       );
     vus.add(name);
     const surcharge = AGENTS.has(name);
-    const prompt = stripPy(texteOu(e["prompt"], ""));
+    const prompt = texteOu(e["prompt"], "").trim();
     if (!prompt && !surcharge)
       throw new ValueErrorEn(
         `agent ${i} (${name}) : prompt système requis.`,
         `agent ${i} (${name}): system prompt required.`,
       );
-    if (longueurPy(prompt) > CUSTOM_PROMPT_MAX)
+    if (prompt.length > CUSTOM_PROMPT_MAX && !dejaStockes.has(prompt))
       throw new ValueErrorEn(
-        `agent ${i} (${name}) : prompt trop long (${longueurPy(prompt)} > ${CUSTOM_PROMPT_MAX} caractères).`,
-        `agent ${i} (${name}): prompt too long (${longueurPy(prompt)} > ${CUSTOM_PROMPT_MAX} characters).`,
+        `agent ${i} (${name}) : prompt trop long (${prompt.length} > ${CUSTOM_PROMPT_MAX} caractères).`,
+        `agent ${i} (${name}): prompt too long (${prompt.length} > ${CUSTOM_PROMPT_MAX} characters).`,
       );
     const catsBrut = veritePy(e["tool_categories"]) ? e["tool_categories"] : [];
     if (!Array.isArray(catsBrut))
@@ -230,8 +230,8 @@ export function validateCustomAgents(raw: unknown): Dict[] {
       );
     const mcpIds: string[] = [];
     for (const s of mcpBrut as unknown[]) {
-      const sid = stripPy(texteOu(s, ""));
-      if (!sid || longueurPy(sid) > 64) {
+      const sid = texteOu(s, "").trim();
+      if (!sid || sid.length > 64) {
         log.warn(`[task_tool] agent « ${name} » : id de serveur MCP invalide ${strPy(s)} ignoré`);
         continue;
       }
@@ -300,7 +300,7 @@ function specsFromCustom(customAgents: readonly unknown[] | null | undefined): M
       if (e["enabled"] === false) continue;
       if (AGENT_NAME_RE.test(name) && RESERVED_AGENT_NAMES.has(name))
         name = freeAgentName(name, new Set([...sortie.keys(), ...demandes]));
-      const prompt = stripPy(texteOu(e["prompt"], ""));
+      const prompt = texteOu(e["prompt"], "").trim();
       if (!AGENT_NAME_RE.test(name) || RESERVED_AGENT_NAMES.has(name) || sortie.has(name))
         erreurValeur(`nom invalide/réservé/dupliqué : '${name}'`);
       if (!prompt) erreurValeur(`prompt vide : '${name}'`);
@@ -314,7 +314,7 @@ function specsFromCustom(customAgents: readonly unknown[] | null | undefined): M
         allowedToolNames: null,
         maxIters: normMaxIters(e["max_iters"]) || TASK_MAX_ITERS_CUSTOM,
         denyExtra: new Set(),
-        personaText: prefixePy(prompt, CUSTOM_PROMPT_MAX),
+        personaText: safeSlice(prompt, 0, CUSTOM_PROMPT_MAX),
         mcpServerIds: mcpIds,
         readOnlyUser: typeof e["read_only"] === "boolean" ? e["read_only"] : null,
         thinkingUser: modeReflexionLu(e["thinking"]),
@@ -340,7 +340,7 @@ export function agentsRoster(customAgents: readonly unknown[] | null | undefined
       roster.delete(name);
       continue;
     }
-    const prompt = prefixePy(stripPy(texteOu(entry["prompt"], "")), CUSTOM_PROMPT_MAX);
+    const prompt = safeSlice(texteOu(entry["prompt"], "").trim(), 0, CUSTOM_PROMPT_MAX);
     const cats = catsOf(entry["tool_categories"]);
     const mcpIds = mcpIdsOf(entry["mcp_server_ids"]);
     roster.set(name, {

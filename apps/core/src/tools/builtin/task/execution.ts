@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/execution.ts — le run d'un enfant, de sa boucle (file du moteur, délai dur) à son enveloppe : issue lue sur ses métriques ou son exception, navigateur privé fermé, usage du tour, état repris. */
-import {
-  CancelledError,
-  estErreurAnnulation,
-  intPy,
-  longueurPy,
-  prefixePy,
-  strPy,
-  texteOu,
-} from "@elpis/common";
+import { CancelledError, estErreurAnnulation, intPy, safeSlice, strPy, texteOu } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -82,7 +74,7 @@ function optionsBoucle(r: RunEnfant, signal: AbortSignal, slot: OptionsRun["slot
     wrapupSuffix: CONSIGNE_CLOTURE,
     canal: r.fond ? { recevoir: () => recevoirParent(r), conclure: r.conclusion.signal } : null,
     surTexteSynthese: (delta) => {
-      if (longueurPy(r.texteSynthese) < 24_000) r.texteSynthese += delta;
+      if (r.texteSynthese.length < 24_000) r.texteSynthese += delta;
     },
     exposerTravail: (lire) => {
       r.lireTravail = lire;
@@ -192,8 +184,8 @@ function recordRun(r: RunEnfant, bilan: Bilan): void {
     id: r.childId,
     agent: r.agentType,
     label: r.description,
-    prompt: longueurPy(r.prompt) <= 2000 ? r.prompt : prefixePy(r.prompt, 2000) + "…",
-    result: prefixePy(masquerSecretsTexte(r.finalText || "").texte, TASK_RESULT_PERSIST_CAP),
+    prompt: r.prompt.length <= 2000 ? r.prompt : safeSlice(r.prompt, 0, 2000) + "…",
+    result: safeSlice(masquerSecretsTexte(r.finalText || "").texte, 0, TASK_RESULT_PERSIST_CAP),
     state: r.etat,
     steps_total: r.appelsVus,
     context_tokens: r.tok.v,
@@ -263,7 +255,7 @@ export async function executer(r: RunEnfant): Promise<string> {
     } else {
       r.etat = "failed";
       r.statut = "error";
-      r.erreurMessage = prefixePy(e instanceof Error ? e.message : strPy(e), 300);
+      r.erreurMessage = safeSlice(e instanceof Error ? e.message : strPy(e), 0, 300);
       log.warn(`[task_tool] sous-agent '${r.agentType}' échoué : ${String(e)}`);
     }
   } finally {
@@ -279,7 +271,7 @@ export async function executer(r: RunEnfant): Promise<string> {
   await etapeFinale(
     r,
     bilan,
-    prefixePy(masquerSecretsTexte(r.finalText || "").texte, TASK_RESULT_PERSIST_CAP),
+    safeSlice(masquerSecretsTexte(r.finalText || "").texte, 0, TASK_RESULT_PERSIST_CAP),
   );
   await storeResumeState(r);
   recordRun(r, bilan);

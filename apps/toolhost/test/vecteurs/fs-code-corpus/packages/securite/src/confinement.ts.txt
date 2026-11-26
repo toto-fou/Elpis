@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/confinement.ts — chemins d'un bac à sable (sandbox/paths.py) : forme conteneur et chemins relatifs sur le texte seul ; parcours et écriture sous une racine sans jamais suivre de lien, par descripteurs et /proc/self/fd. */
+/** packages/securite/src/confinement.ts — chemins d'un bac à sable (sandbox/paths.py) : forme conteneur et chemins relatifs sur le texte seul ; parcours et écriture sous une racine sans jamais suivre de lien, par descripteurs et /proc/self/fd. */
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -20,7 +20,7 @@ import {
   writeSync,
 } from "node:fs";
 
-import { pyPath, realpathPy, reprPy, stripPy } from "@elpis/common";
+import { pyPath, realpathPy, reprPy, stripPy } from "@elpis/commun";
 
 /** `O_PATH` de Linux : saisit une entrée sans l'ouvrir (droit de traverser suffisant). */
 const O_PATH = 0o10000000;

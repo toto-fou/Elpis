@@ -75,8 +75,9 @@ function git(root: string, ...args: string[]): string {
   return execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 }
 
-/** The codemod's own sources, tables and fixtures: never rewritten (their old paths are data). */
-const SELF = /^tools\/(codemod\/|test\/codemod\.test\.ts$)/;
+/** The codemod's own sources and fixtures, and frozen test data (vectors, snapshots, corpora): never rewritten, their old paths are data. */
+const SELF =
+  /^tools\/(codemod\/|test\/codemod\.test\.ts$)|(^|\/)(vecteurs|vectors|__snapshots__|[^/]+-corpus)\//;
 
 function listFiles(root: string): string[] {
   const out = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard");

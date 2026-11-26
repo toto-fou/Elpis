@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception. */
-import { estDict, getPy, intPy, pyJsonLoads, strPy, veritePy } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
+import { estDict, getPy, intPy, pyJsonLoads, strPy, veritePy } from "@elpis/commun";
+import type { Dict } from "@elpis/commun";
+import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/securite";
 import { request } from "undici";
 import type { Dispatcher } from "undici";
 

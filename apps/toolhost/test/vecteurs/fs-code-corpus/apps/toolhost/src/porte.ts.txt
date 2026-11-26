@@ -3,11 +3,11 @@
 import { AsyncResource } from "node:async_hooks";
 import { timingSafeEqual } from "node:crypto";
 
-import { lowerPy, pyJsonDumps, stripPy } from "@elpis/common";
+import { lowerPy, pyJsonDumps, stripPy } from "@elpis/commun";
 import { cheminDecode, premierEntete } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
-import { avecIdentite, IDENTITY_HEADER, verify } from "@elpis/security";
-import type { Identity } from "@elpis/security";
+import { avecIdentite, IDENTITY_HEADER, verify } from "@elpis/securite";
+import type { Identity } from "@elpis/securite";
 import type { FastifyInstance, FastifyReply, FastifyRequest, HookHandlerDoneFunction } from "fastify";
 
 declare module "fastify" {

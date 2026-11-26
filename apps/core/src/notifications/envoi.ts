@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/notifications/envoi.ts — émission d'une notification : persistance puis événement live enrichi, sans jamais faire échouer l'appelant (shared_infra/notifications/push.py). */
-import { intPy, prefixePy } from "@elpis/common";
+import { intPy, safeSlice } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { journal } from "../journal";
@@ -73,8 +73,8 @@ async function publierLive(
         user_id: intPy(ownerUserId),
         id: nid,
         kind,
-        title: prefixePy(title || "", 300),
-        body: prefixePy(body || "", LIVE_BODY_MAX),
+        title: safeSlice(title || "", 0, 300),
+        body: safeSlice(body || "", 0, LIVE_BODY_MAX),
         ref_type: refType || "",
         ref_id: refId,
         unread: await countUnread(base, ownerUserId),

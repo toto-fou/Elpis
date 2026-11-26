@@ -81,7 +81,7 @@
   },
   "apps/core/src/admin/prompts-systeme.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/admin/routes-agents.ts": {
@@ -121,12 +121,12 @@
   },
   "apps/core/src/admin/routes-images.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 11
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 15
     }
   },
   "apps/core/src/admin/routes-llm.ts": {
@@ -191,7 +191,7 @@
   },
   "apps/core/src/appearance/ecritures.ts": {
     "elpis/no-python-shim": {
-      "count": 21
+      "count": 19
     }
   },
   "apps/core/src/appearance/routes.ts": {
@@ -201,7 +201,7 @@
   },
   "apps/core/src/appearance/skins.ts": {
     "elpis/no-python-shim": {
-      "count": 21
+      "count": 17
     }
   },
   "apps/core/src/audit-log/diff-config.ts": {
@@ -426,7 +426,7 @@
   },
   "apps/core/src/events/journal-commun.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/events/journal-staff.ts": {
@@ -919,17 +919,17 @@
   },
   "apps/core/src/notifications/envoi.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/notifications/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/notifications/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/observability/echantillonneur.ts": {

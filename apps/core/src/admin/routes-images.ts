@@ -8,8 +8,7 @@ import {
   getOu,
   HttpError,
   intPy,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   pyJsonLoads,
   pyJsonLoadsOctets,
   strPy,
@@ -79,7 +78,7 @@ async function merged(data: Dict, base: Base): Promise<Dict> {
   if (fourni(data, "verify"))
     cfg["verify"] =
       data["verify"] !== false && !["false", "0"].includes(strPy(data["verify"]).trim().toLowerCase());
-  if (fourni(data, "ca_pem")) cfg["ca_pem"] = prefixePy(strPy(data["ca_pem"]).trim(), CA_MAX);
+  if (fourni(data, "ca_pem")) cfg["ca_pem"] = safeSlice(strPy(data["ca_pem"]).trim(), 0, CA_MAX);
   const typee = getOu(data, "api_key", null);
   const saisie = strPy(veritePy(typee) ? typee : "").trim();
   cfg["api_key"] = saisie || (await cleImages(cfg, base));
@@ -171,7 +170,7 @@ async function retirerAncienne(): Promise<void> {
 async function enregistrerCle(data: Dict, base: Base, acteur: Acteur): Promise<Dict> {
   const brute = getOu(data, "api_key", null);
   const key = strPy(veritePy(brute) ? brute : "").trim();
-  if (longueurPy(key) > KEY_MAX) throw new HttpError(400, "Clé trop longue.");
+  if (key.length > KEY_MAX) throw new HttpError(400, "Clé trop longue.");
   const url = fourni(data, "url") ? normUrl(data["url"]) : getImageConfig().url;
   if (key && (!engineOrigin(url) || origineExacte(url) === null))
     throw new HttpError(400, "Renseignez d'abord l'adresse du moteur.");

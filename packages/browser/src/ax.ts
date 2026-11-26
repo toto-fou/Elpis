@@ -7,8 +7,7 @@ import {
   FlottantPy,
   intPy,
   journalDe,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   strPy,
   urlsplit,
   veritePy,
@@ -119,7 +118,7 @@ export function normalizeUrl(url: string): [string, string] {
     let chemin = cheminUrlparse(u.scheme, u.path) || "/";
     for (const [motif, remplacement] of ID_DANS_CHEMIN) chemin = chemin.replace(motif, remplacement);
     chemin = chemin.replace(/\/+/g, "/");
-    if (longueurPy(chemin) > 1 && chemin.endsWith("/")) chemin = chemin.slice(0, -1);
+    if (chemin.length > 1 && chemin.endsWith("/")) chemin = chemin.slice(0, -1);
     return [site, chemin || "/"];
   } catch (e) {
     warnNameOnly("[browser] url not normalized", e);
@@ -328,7 +327,7 @@ const NON_IMPRIMABLES = /[\p{Cc}\u2028\u2029]+/gu;
 const CHEVRON_DE_BALISE = /<(?!\s*(?:=|[0-9](?![xX])))/gu;
 
 function borner(texte: string, max: number): string {
-  return longueurPy(texte) <= max ? texte : `${prefixePy(texte, max - 1)}…`;
+  return texte.length <= max ? texte : `${safeSlice(texte, 0, max - 1)}…`;
 }
 
 /** Rôle ARIA connu, `generic` sinon : la colonne vient d'un attribut de page ou d'un argument d'outil. */
@@ -359,14 +358,14 @@ export function cheminInerte(chemin: unknown): string {
 export function selecteurInerte<T extends { value?: unknown }>(sel: T | null | undefined): T | null {
   if (!sel) return null;
   const v = valeurInerte(String(sel.value ?? ""));
-  return longueurPy(v) > SELECTEUR_MAX ? null : { ...sel, value: v };
+  return v.length > SELECTEUR_MAX ? null : { ...sel, value: v };
 }
 
 /** Cible DSL rendue par `pw_memory` : inerte, écartée (`null`) au-delà du plafond. */
 export function cibleInerte(cible: unknown): string | null {
   if (cible === null || cible === undefined) return null;
   const v = valeurInerte(String(cible));
-  return longueurPy(v) > SELECTEUR_MAX + NOM_MAX ? null : v;
+  return v.length > SELECTEUR_MAX + NOM_MAX ? null : v;
 }
 
 function libelleElement(n: NoeudDom): string {
@@ -388,11 +387,11 @@ export function renderSelector(sel: Selecteur): string {
     const i = val.indexOf("|");
     const role = (i < 0 ? val : val.slice(0, i)).toLowerCase();
     if (role && !ROLES_ARIA.has(role)) return "";
-    base = i < 0 ? `role=${role} name=""` : `role=${role} name="${prefixePy(val.slice(i + 1), NOM_MAX)}"`;
+    base = i < 0 ? `role=${role} name=""` : `role=${role} name="${safeSlice(val.slice(i + 1), 0, NOM_MAX)}"`;
   } else if (sel.strategy === "text" || sel.strategy === "label" || sel.strategy === "placeholder") {
-    base = `${sel.strategy}="${prefixePy(val, NOM_MAX)}"`;
+    base = `${sel.strategy}="${safeSlice(val, 0, NOM_MAX)}"`;
   } else {
-    if (longueurPy(val) > SELECTEUR_MAX) return "";
+    if (val.length > SELECTEUR_MAX) return "";
     base = `${sel.strategy}=${val}`;
   }
   return `${base} ${tag}`.trim();
@@ -453,7 +452,7 @@ export async function renderFullDomForPrompt(
     lignes.push("");
   }
   const sortie = lignes.join("\n").trimEnd();
-  return longueurPy(sortie) > maxChars ? `${prefixePy(sortie, maxChars)}\n... (truncated)` : sortie;
+  return sortie.length > maxChars ? `${safeSlice(sortie, 0, maxChars)}\n... (truncated)` : sortie;
 }
 
 // ── Injection dans le prompt (assemblage du contexte) ───────────────────
@@ -597,7 +596,7 @@ export async function renderFocusedDomForPrompt(
     lignes.push("");
   }
   const sortie = lignes.join("\n").trimEnd();
-  return longueurPy(sortie) > maxChars ? `${prefixePy(sortie, maxChars)}\n... (truncated)` : sortie;
+  return sortie.length > maxChars ? `${safeSlice(sortie, 0, maxChars)}\n... (truncated)` : sortie;
 }
 
 /** `render_site_contextual` : rien sous le seuil de signal ; carte complète au premier appel, vue ciblée sur la page courante ensuite. */

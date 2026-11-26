@@ -3451,7 +3451,7 @@
   },
   "packages/browser/src/ax.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "packages/browser/src/client.ts": {

@@ -2,15 +2,7 @@
 /** apps/core/src/llm/moteurs.ts — serveur d'inférence visé par un appel (`EngineRef`) : intégré, connecteur de la cible, ou surcharge explicite. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import {
-  ErreurPython,
-  rstripPy,
-  stripPy,
-  urlsplit,
-  veritePy,
-  intPy as entierPy,
-  warnThrottled,
-} from "@elpis/common";
+import { ErreurPython, rstripPy, stripPy, urlsplit, veritePy, warnThrottled, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
@@ -91,7 +83,7 @@ export class EngineRef {
 }
 
 export function connectorKey(connectorId: unknown): string {
-  return `${CONN_PREFIX}${entierPy(connectorId)}`;
+  return `${CONN_PREFIX}${intPy(connectorId)}`;
 }
 
 /** `"builtin"` ou vide → `["builtin", null]` ; `"conn:3"` → `["conn", 3]` ; sinon `null`. */
@@ -101,7 +93,7 @@ export function parseEngineKey(key: string | null | undefined): ["builtin", null
   if (!k.startsWith(CONN_PREFIX)) return null;
   let cid: number;
   try {
-    cid = entierPy(k.slice(CONN_PREFIX.length));
+    cid = intPy(k.slice(CONN_PREFIX.length));
   } catch (e) {
     if (e instanceof ErreurPython && e.type === "ValueError") return null;
     throw e;
@@ -184,7 +176,7 @@ export function engineForTarget(target: CibleMoteur | null | undefined): EngineR
     baseRoot: baseRoot(target.baseUrl || ""),
     providerType: target.providerType || "generic",
     headers: apiKey ? [["Authorization", `Bearer ${apiKey}`]] : [],
-    connectorId: avecId ? entierPy(cid) : null,
+    connectorId: avecId ? intPy(cid) : null,
   });
 }
 
@@ -227,7 +219,7 @@ export async function resolveEngineForUser(
 }
 
 function entierOu(v: unknown, defaut: number): number {
-  return entierPy(veritePy(v) ? v : defaut);
+  return intPy(veritePy(v) ? v : defaut);
 }
 
 /** `[max_models, max_concurrency]` déclarés pour ce serveur ; 0 = non déclaré (l'appelant découvre ou retombe sur 1). */

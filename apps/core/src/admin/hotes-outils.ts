@@ -4,10 +4,12 @@ import { randomBytes } from "node:crypto";
 
 import {
   bestEffort,
+  estDict,
   floatPy,
   FlottantPy,
   getPy,
   intPy,
+  lire,
   ouPy,
   prefixePy,
   pyJsonLoads,
@@ -24,8 +26,6 @@ import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
 import { ClientHttp, delais, getReasonPhrase, raiseForStatus } from "../llm/client-http";
-import { estDict, lire } from "../relay/dict";
-import type { Spec } from "../relay/dict";
 import { hostFromSpec, lireHotes } from "../relay/hotes";
 import type { HotesDeclares, SandboxHost } from "../relay/hotes";
 import { entetesRelais } from "../relay/identite";
@@ -40,7 +40,7 @@ export function hotesDeclares(): HotesDeclares {
 }
 
 /** `_probe` : `GET <url>/health` (2,5 s) ; `has_token` seulement, jamais le jeton ; une panne donne `reachable: false` et son message. */
-export async function sonderHote(id: string, spec: Spec): Promise<Dict> {
+export async function sonderHote(id: string, spec: Dict): Promise<Dict> {
   const url = rstripPy(texteOu(lire(spec, "url"), ""), "/");
   const out: Dict = {
     id,

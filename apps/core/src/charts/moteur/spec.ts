@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/spec.ts — arguments d'appel (tolérants) → spécification canonique `Spec` (port de _chart/spec.py). */
-import { cleHashPy, estDict, formatValeur, strPy, stripPy, veritePy } from "@elpis/common";
+import { cleHashPy, estDict, formatValeur, strPy, stripPy, veritePy, versFlottantPy } from "@elpis/common";
 
 import { fold, matchColumn, Notes, num, profile, resolveKind, toRecords } from "./normalise";
 import type { Column } from "./normalise";
 import type { GenreColonne } from "./normalise";
-import { estDictOuLigne, fl, lg, nombreBrut, paires, sommePy } from "./py";
+import { estDictOuLigne, lg, nombreBrut, paires, sommePy } from "./py";
 import type { Ligne } from "./py";
 
 export const MAX_ROWS = 10_000;
@@ -447,7 +447,7 @@ export function buildSpec(rawArgs: unknown): Spec {
 
 /** `f"{x:g}"`. */
 function formatG(x: number): string {
-  return formatValeur(fl(x), "g");
+  return formatValeur(versFlottantPy(x), "g");
 }
 
 function normLines(lines: unknown, notes: Notes): LigneRepere[] {

@@ -9,10 +9,10 @@ import {
   minPy,
   stripPy,
   strPy,
-  intPy as entierPy,
-  floatPy as flottantPy,
   lowerPy,
   warnThrottled,
+  intPy,
+  floatPy,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -141,7 +141,7 @@ export async function plafondParSlots(demande: number): Promise<number> {
 }
 
 export const LLAMA_CACHE_PROMPT = interrupteurEnv("LLAMA_CACHE_PROMPT");
-export const LLAMA_CACHE_REUSE_TOKENS = nombreEnv("LLAMA_CACHE_REUSE_TOKENS", 256, entierPy);
+export const LLAMA_CACHE_REUSE_TOKENS = nombreEnv("LLAMA_CACHE_REUSE_TOKENS", 256, intPy);
 
 /** Réutilisation du KV de llama-server (`cache_prompt`, `n_cache_reuse`), source unique des deux chemins de chat. */
 export function applyKvCacheParams(payload: Record<string, unknown>): void {
@@ -156,14 +156,14 @@ export const LLAMA_THINK_RESUME_MAX = maxPy(0, config.LLAMA_THINK_RESUME_MAX);
 export const LLAMA_THINK_RESUME_TOTAL_TOKENS = maxPy(0, config.LLAMA_THINK_RESUME_TOTAL_TOKENS);
 export const LLAMA_CONTENT_RESUME_MAX = maxPy(0, config.LLAMA_CONTENT_RESUME_MAX);
 
-export const LLAMA_GEN_CAP_CTX_RATIO = nombreEnv("LLAMA_GEN_CAP_CTX_RATIO", 0.4, flottantPy);
+export const LLAMA_GEN_CAP_CTX_RATIO = nombreEnv("LLAMA_GEN_CAP_CTX_RATIO", 0.4, floatPy);
 export const LLAMA_GEN_CAP_FLOOR = 2048;
 
 /** Cap théorique de sortie borné à `LLAMA_GEN_CAP_CTX_RATIO` du n_ctx connu (plancher `LLAMA_GEN_CAP_FLOOR`). */
 export function effectiveGenerationCap(thinkingMode: boolean, ctxSize: number | null = null): number {
   const cap = thinkingMode ? LLAMA_MAX_TOKENS_THINKING : LLAMA_MAX_TOKENS_CHAT;
   if (!ctxSize || !(ctxSize > 0)) return cap;
-  return minPy(cap, maxPy(LLAMA_GEN_CAP_FLOOR, entierPy(ctxSize * LLAMA_GEN_CAP_CTX_RATIO)));
+  return minPy(cap, maxPy(LLAMA_GEN_CAP_FLOOR, intPy(ctxSize * LLAMA_GEN_CAP_CTX_RATIO)));
 }
 
 /** Longueur par défaut (aucune demandée) : le cap effectif injecté, ou omise en sortie non plafonnée ; une longueur explicite reste, `bornerLongueurALaFenetre` la ramène à la place libre. */
@@ -179,7 +179,7 @@ export function clampGenerationBudget(
     const v = valeur(cle);
     if (v === null || v === undefined) return false;
     try {
-      return entierPy(v) > 0;
+      return intPy(v) > 0;
     } catch (e) {
       if (estErreurPython(e, "TypeError", "ValueError")) return false;
       throw e;
@@ -204,7 +204,7 @@ export const MARGE_LONGUEUR_RATIO = 0.02;
 /** Place laissée à la sortie : fenêtre − prompt estimé − marge d'estimation ; 0 si la fenêtre est inconnue. */
 export function placeDeSortie(ctxSize: number, promptTokens: number): number {
   if (!(ctxSize > 0)) return 0;
-  const marge = maxPy(MARGE_LONGUEUR_MIN, entierPy(ctxSize * MARGE_LONGUEUR_RATIO));
+  const marge = maxPy(MARGE_LONGUEUR_MIN, intPy(ctxSize * MARGE_LONGUEUR_RATIO));
   return maxPy(0, ctxSize - maxPy(0, promptTokens) - marge);
 }
 
@@ -232,7 +232,7 @@ export function bornerLongueurALaFenetre(
   return bornees;
 }
 
-export const LLAMA_TOOL_PARALLELISM = nombreEnv("LLAMA_TOOL_PARALLELISM", 8, entierPy);
+export const LLAMA_TOOL_PARALLELISM = nombreEnv("LLAMA_TOOL_PARALLELISM", 8, intPy);
 
 /** Préfixes d'outils exécutés en série (état partagé : sandbox, dépôt, mémoire, écran, onglet, sous-agent). */
 export const LLAMA_TOOL_SERIAL_PREFIXES: readonly string[] = (

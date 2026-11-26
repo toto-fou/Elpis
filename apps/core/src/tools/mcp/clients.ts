@@ -25,11 +25,11 @@ import {
   veritePy,
   estDict,
   lire,
-  poserCle as poser,
   prefixePy,
   splitlinesPy,
   warnThrottled,
   ErreurLecturePy,
+  poserCle,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import {
@@ -276,14 +276,16 @@ export function sanitizeSchemaForGrammar(node: unknown): unknown {
   if (!estDict(node)) return node;
   const out: Dict = {};
   for (const [k, v] of Object.entries(node)) {
-    if (k === "additionalProperties") poser(out, k, typeof v === "boolean" ? v : sanitizeSchemaForGrammar(v));
-    else if (CLES_SOUS_SCHEMA.has(k)) poser(out, k, sanitizeSchemaForGrammar(v));
+    if (k === "additionalProperties")
+      poserCle(out, k, typeof v === "boolean" ? v : sanitizeSchemaForGrammar(v));
+    else if (CLES_SOUS_SCHEMA.has(k)) poserCle(out, k, sanitizeSchemaForGrammar(v));
     else if (CLES_DICT_SCHEMAS.has(k) && estDict(v)) {
       const d: Dict = {};
-      for (const [kk, vv] of Object.entries(v)) poser(d, kk, sanitizeSchemaForGrammar(vv));
-      poser(out, k, d);
-    } else if (CLES_LISTE_SCHEMAS.has(k) && Array.isArray(v)) poser(out, k, v.map(sanitizeSchemaForGrammar));
-    else poser(out, k, v);
+      for (const [kk, vv] of Object.entries(v)) poserCle(d, kk, sanitizeSchemaForGrammar(vv));
+      poserCle(out, k, d);
+    } else if (CLES_LISTE_SCHEMAS.has(k) && Array.isArray(v))
+      poserCle(out, k, v.map(sanitizeSchemaForGrammar));
+    else poserCle(out, k, v);
   }
   return out;
 }
@@ -297,8 +299,8 @@ export function mcpToolToOpenai(tool: unknown): Dict {
   let schema: unknown = veritePy(brut) ? brut : {};
   if (!estDict(schema)) schema = {};
   const propre = sanitizeSchemaForGrammar(schema) as Dict;
-  if (!Object.hasOwn(propre, "type")) poser(propre, "type", "object");
-  if (!Object.hasOwn(propre, "properties")) poser(propre, "properties", {});
+  if (!Object.hasOwn(propre, "type")) poserCle(propre, "type", "object");
+  if (!Object.hasOwn(propre, "properties")) poserCle(propre, "properties", {});
   if (veritePy(name) && name !== "unknown") {
     try {
       description = CTX.toolDescription(strPy(name), strPy(description));
@@ -946,14 +948,14 @@ export function buildAuthHeaders(cfg: ConfigMcp): Record<string, string> {
     for (const [k, v] of Object.entries(brut)) {
       if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") continue;
       const sv = stripPy(strPy(v));
-      if (sv) poser(out, k, sv);
+      if (sv) poserCle(out, k, sv);
     }
   } else if (typeof brut === "string") {
     for (const ligneBrute of splitlinesPy(brut)) {
       const ligne = stripPy(ligneBrute);
       if (!ligne || !ligne.includes(":")) continue;
       const i = ligne.indexOf(":");
-      poser(out, stripPy(ligne.slice(0, i)), stripPy(ligne.slice(i + 1)));
+      poserCle(out, stripPy(ligne.slice(0, i)), stripPy(ligne.slice(i + 1)));
     }
   }
   const auth = texteNet(lire(cfg, "authorization"));
@@ -1011,7 +1013,7 @@ function separerIdentifiants(url: string, headers: Record<string, string>): [str
   const propre = urlunsplit({ ...u, netloc: u.netloc.slice(at + 1) });
   if (!user && !pass) return [propre, headers];
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== "authorization") poser(out, k, v);
+  for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== "authorization") poserCle(out, k, v);
   out["Authorization"] = `Basic ${Buffer.from(`${user}:${pass}`, "utf8").toString("base64")}`;
   return [propre, out];
 }

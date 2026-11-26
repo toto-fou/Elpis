@@ -90,10 +90,6 @@ export function parseDataUrl(url: unknown): [string, string] | null {
   return [media, url.slice(virgule + 1)];
 }
 
-function vrai(v: unknown): boolean {
-  return veritePy(v);
-}
-
 function exigerTexte(v: unknown): string {
   if (typeof v !== "string")
     throw new ErreurPython("AttributeError", `'${typeof v}' object has no attribute 'strip'`);
@@ -114,15 +110,15 @@ export function contentToAnthropicBlocks(content: unknown): Dict[] {
       const type = getPy(part, "type");
       if (type === "text") {
         const brut = getPy(part, "text");
-        const texte = exigerTexte(vrai(brut) ? brut : "");
+        const texte = exigerTexte(veritePy(brut) ? brut : "");
         if (stripPy(texte)) blocs.push({ type: "text", text: texte });
       } else if (type === "image_url") {
         const iu = getPy(part, "image_url");
-        const u = getPy(vrai(iu) ? iu : {}, "url");
-        const url = vrai(u) ? u : "";
+        const u = getPy(veritePy(iu) ? iu : {}, "url");
+        const url = veritePy(u) ? u : "";
         const lu = parseDataUrl(url);
         if (lu) blocs.push({ type: "image", source: { type: "base64", media_type: lu[0], data: lu[1] } });
-        else if (vrai(url)) blocs.push({ type: "image", source: { type: "url", url } });
+        else if (veritePy(url)) blocs.push({ type: "image", source: { type: "url", url } });
       }
     }
   }
@@ -162,7 +158,7 @@ export function toAnthropicMessages(
           content: [
             {
               type: "text",
-              text: stripPy(`[résultat d'outil ${strPy(vrai(nom) ? nom : "")}]\n${res as string}`),
+              text: stripPy(`[résultat d'outil ${strPy(veritePy(nom) ? nom : "")}]\n${res as string}`),
             },
           ],
         });
@@ -171,13 +167,13 @@ export function toAnthropicMessages(
     }
     if (role === "tool") {
       const c = getPy(m, "content");
-      const id = vrai(getPy(m, "tool_call_id")) ? getPy(m, "tool_call_id") : getPy(m, "id");
+      const id = veritePy(getPy(m, "tool_call_id")) ? getPy(m, "tool_call_id") : getPy(m, "id");
       sortie.push({
         role: "user",
         content: [
           {
             type: "tool_result",
-            tool_use_id: vrai(id) ? id : "",
+            tool_use_id: veritePy(id) ? id : "",
             content: typeof c === "string" ? c : ecrireJsonPy(c),
           },
         ],
@@ -187,11 +183,11 @@ export function toAnthropicMessages(
     if (role === "assistant") {
       let blocs = contentToAnthropicBlocks(getPy(m, "content"));
       const pense = avecOutils ? getPy(m, "_anthropic_thinking") : null;
-      if (Array.isArray(pense) && vrai(getPy(m, "tool_calls")))
+      if (Array.isArray(pense) && veritePy(getPy(m, "tool_calls")))
         blocs = [...pense.filter((b) => estDict(b)).map((b) => ({ ...(b as Dict) })), ...blocs];
-      for (const tc of iterExige(vrai(getPy(m, "tool_calls")) ? getPy(m, "tool_calls") : [])) {
+      for (const tc of iterExige(veritePy(getPy(m, "tool_calls")) ? getPy(m, "tool_calls") : [])) {
         const fnBrut = getPy(tc, "function");
-        const fn = vrai(fnBrut) ? fnBrut : {};
+        const fn = veritePy(fnBrut) ? fnBrut : {};
         let args = getPy(fn, "arguments");
         if (typeof args === "string") {
           try {
@@ -204,15 +200,15 @@ export function toAnthropicMessages(
         if (!avecOutils) {
           blocs.push({
             type: "text",
-            text: `[appel d'outil ${strPy(vrai(nom) ? nom : "")}] ${ecrireJsonPy(args)}`,
+            text: `[appel d'outil ${strPy(veritePy(nom) ? nom : "")}] ${ecrireJsonPy(args)}`,
           });
           continue;
         }
         const id = getPy(tc, "id");
         blocs.push({
           type: "tool_use",
-          id: vrai(id) ? id : "",
-          name: vrai(nom) ? nom : "",
+          id: veritePy(id) ? id : "",
+          name: veritePy(nom) ? nom : "",
           input: estDict(args) ? args : {},
         });
       }
@@ -252,15 +248,15 @@ export function toAnthropicTools(toolsPayload: readonly unknown[] | null | undef
   const sortie: Dict[] = [];
   for (const t of toolsPayload ?? []) {
     const f = getPy(t, "function");
-    const fn = vrai(f) ? f : t;
+    const fn = veritePy(f) ? f : t;
     const nom = getPy(fn, "name");
-    if (!vrai(nom)) continue;
+    if (!veritePy(nom)) continue;
     const description = getPy(fn, "description");
     const parametres = getPy(fn, "parameters");
     sortie.push({
       name: nom,
-      description: vrai(description) ? description : "",
-      input_schema: vrai(parametres) ? parametres : { type: "object", properties: {} },
+      description: veritePy(description) ? description : "",
+      input_schema: veritePy(parametres) ? parametres : { type: "object", properties: {} },
     });
   }
   return sortie;
@@ -434,15 +430,15 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
         const type = getPy(ev, "type");
         if (type === "message_start") {
           const mb = getPy(ev, "message");
-          const msg = vrai(mb) ? mb : {};
+          const msg = veritePy(mb) ? mb : {};
           const m = getPy(msg, "model");
-          if (vrai(m)) modele = m as string;
+          if (veritePy(m)) modele = m as string;
           const ub = getPy(msg, "usage");
-          if (vrai(ub)) mettreAJourPy(usage, ub);
+          if (veritePy(ub)) mettreAJourPy(usage, ub);
         } else if (type === "content_block_start") {
           const idx = getPy(ev, "index", 0);
           const cbb = getPy(ev, "content_block");
-          const cb = vrai(cbb) ? cbb : {};
+          const cb = veritePy(cbb) ? cbb : {};
           const btype = getPy(cb, "type");
           if (btype === "tool_use") {
             const oai = prochainIndex++;
@@ -450,22 +446,26 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
             blocs.set(idx, {
               type: "tool_use",
               tool: {
-                id: vrai(getPy(cb, "id")) ? getPy(cb, "id") : `call_${oai}`,
-                name: vrai(nom) ? nom : "",
+                id: veritePy(getPy(cb, "id")) ? getPy(cb, "id") : `call_${oai}`,
+                name: veritePy(nom) ? nom : "",
                 buf: "",
                 oai_index: oai,
               },
             });
             if (rappels.onToolCallDelta) {
               const f = rappels.onToolCallDelta;
-              await sansErreur(() => f(oai, (vrai(nom) ? nom : "") as string, ""));
+              await sansErreur(() => f(oai, (veritePy(nom) ? nom : "") as string, ""));
             }
           } else if (btype === "thinking") {
             const t = getPy(cb, "thinking");
             const sig = getPy(cb, "signature");
             blocs.set(idx, {
               type: "thinking",
-              block: { type: "thinking", thinking: vrai(t) ? t : "", signature: vrai(sig) ? sig : "" },
+              block: {
+                type: "thinking",
+                thinking: veritePy(t) ? t : "",
+                signature: veritePy(sig) ? sig : "",
+              },
             });
           } else if (btype === "redacted_thinking")
             blocs.set(idx, { type: "redacted_thinking", block: { ...(cb as Dict) } });
@@ -473,18 +473,18 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
         } else if (type === "content_block_delta") {
           const idx = getPy(ev, "index", 0);
           const db = getPy(ev, "delta");
-          const delta = vrai(db) ? db : {};
+          const delta = veritePy(db) ? db : {};
           const dtype = getPy(delta, "type");
           if (dtype === "text_delta") {
             const t = getPy(delta, "text");
-            const texte = (vrai(t) ? t : "") as string;
+            const texte = (veritePy(t) ? t : "") as string;
             if (texte) {
               contenu.push(texte);
               if (rappels.onContentToken) await rappels.onContentToken(texte);
             }
           } else if (dtype === "thinking_delta") {
             const t = getPy(delta, "thinking");
-            const th = (vrai(t) ? t : "") as string;
+            const th = (veritePy(t) ? t : "") as string;
             const bloc = blocs.get(idx);
             if (th && bloc && bloc["type"] === "thinking") (bloc["block"] as Dict)["thinking"] += th;
             if (th) {
@@ -495,10 +495,10 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
             const bloc = blocs.get(idx);
             const s = getPy(delta, "signature");
             if (bloc && bloc["type"] === "thinking")
-              (bloc["block"] as Dict)["signature"] += (vrai(s) ? s : "") as string;
+              (bloc["block"] as Dict)["signature"] += (veritePy(s) ? s : "") as string;
           } else if (dtype === "input_json_delta") {
             const f = getPy(delta, "partial_json");
-            const frag = (vrai(f) ? f : "") as string;
+            const frag = (veritePy(f) ? f : "") as string;
             const bloc = blocs.get(idx);
             if (bloc && bloc["type"] === "tool_use") {
               const outil = bloc["tool"] as Dict;
@@ -530,22 +530,22 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
           }
         } else if (type === "message_delta") {
           const db = getPy(ev, "delta");
-          const d = vrai(db) ? db : {};
-          if (vrai(getPy(d, "stop_reason"))) stopReason = getPy(d, "stop_reason") as string;
+          const d = veritePy(db) ? db : {};
+          if (veritePy(getPy(d, "stop_reason"))) stopReason = getPy(d, "stop_reason") as string;
           const ub = getPy(ev, "usage");
-          if (vrai(ub)) mettreAJourPy(usage, ub);
+          if (veritePy(ub)) mettreAJourPy(usage, ub);
         } else if (type === "error") {
           const eb = getPy(ev, "error");
-          let err: unknown = vrai(eb) ? eb : {};
+          let err: unknown = veritePy(eb) ? eb : {};
           if (!estDict(err)) err = { message: strPy(err) };
           const e = err as Dict;
-          const typeErr = vrai(e["type"]) ? strPy(e["type"]) : "";
+          const typeErr = veritePy(e["type"]) ? strPy(e["type"]) : "";
           const code = Object.hasOwn(STREAM_ERROR_STATUS, typeErr)
             ? (STREAM_ERROR_STATUS[typeErr] ?? 500)
             : 500;
           throw providerHttpError(code, ecrireJsonPy(ev), {
             url,
-            message: `Anthropic stream error (${vrai(e["type"]) ? strPy(e["type"]) : code}): ${strPy(vrai(e["message"]) ? e["message"] : e)}`,
+            message: `Anthropic stream error (${veritePy(e["type"]) ? strPy(e["type"]) : code}): ${strPy(veritePy(e["message"]) ? e["message"] : e)}`,
           });
         } else if (type === "message_stop") break;
       }
@@ -569,10 +569,10 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
 
 /** Usage Anthropic → forme OpenAI ; l'entrée INCLUT le cache lu et écrit, comme partout ailleurs. */
 export function normalizeUsage(u: Dict): Dict {
-  const lu = intPy(vrai(u["cache_read_input_tokens"]) ? u["cache_read_input_tokens"] : 0);
-  const ecrit = intPy(vrai(u["cache_creation_input_tokens"]) ? u["cache_creation_input_tokens"] : 0);
-  const entree = intPy(vrai(u["input_tokens"]) ? u["input_tokens"] : 0) + lu + ecrit;
-  const sortie = intPy(vrai(u["output_tokens"]) ? u["output_tokens"] : 0);
+  const lu = intPy(veritePy(u["cache_read_input_tokens"]) ? u["cache_read_input_tokens"] : 0);
+  const ecrit = intPy(veritePy(u["cache_creation_input_tokens"]) ? u["cache_creation_input_tokens"] : 0);
+  const entree = intPy(veritePy(u["input_tokens"]) ? u["input_tokens"] : 0) + lu + ecrit;
+  const sortie = intPy(veritePy(u["output_tokens"]) ? u["output_tokens"] : 0);
   return {
     prompt_tokens: entree,
     completion_tokens: sortie,
@@ -586,7 +586,7 @@ export function normalizeUsage(u: Dict): Dict {
 export function finishFromStopReason(stopReason: unknown, options: { hasToolCalls: boolean }): string {
   if (stopReason === "max_tokens") return "length";
   if (options.hasToolCalls) return "tool_calls";
-  return vrai(stopReason) ? "stop" : "";
+  return veritePy(stopReason) ? "stop" : "";
 }
 
 export interface OptionsChat {

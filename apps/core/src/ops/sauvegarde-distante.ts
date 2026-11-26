@@ -62,7 +62,7 @@ import { VerrouFichier } from "@elpis/locks";
 
 import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
-import { lireConfigPy } from "./config-py";
+import { lireConfigPourEcrire } from "../admin/aides";
 import { estErreurOs } from "./erreurs-os";
 import { mkdirParentsPy } from "./restauration";
 import { backupIncomplete, creerTemporaire, estPortee, makeBackupZip, SCOPES } from "./sauvegarde";
@@ -248,7 +248,7 @@ export function validateRemoteConfig(cfg: Dict): [boolean, string] {
 export async function saveRemoteConfig(entrant: unknown): Promise<Dict> {
   const cfg = normalizeRemoteConfig(entrant);
   await sousVerrouConfigJson(() => {
-    const complet = lireConfigPy();
+    const complet = lireConfigPourEcrire();
     const backup: Dict = estDict(complet["backup"]) ? complet["backup"] : {};
     const prec: Dict = estDict(backup["remote"]) ? backup["remote"] : {};
     if (estDict(prec["last_send"])) cfg["last_send"] = prec["last_send"];

@@ -5,16 +5,20 @@ import { chargerConfigBac } from "@elpis/sandbox/shared";
 import {
   ErreurJsonPy,
   ErreurLecturePy,
+  estDict,
   getPy,
   HttpError,
+  lire,
   poserCle,
   pyJsonLoads,
   pyJsonLoadsOctets,
   reprPy,
   stripPy,
   texteNet,
+  texteOu,
   veritePy,
 } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { Identity } from "@elpis/security";
@@ -22,20 +26,18 @@ import type { Identity } from "@elpis/security";
 import { base } from "../base";
 import { journal } from "../journal";
 import type { Journal } from "../journal";
-import { estDict, lire, texteOu } from "./dict";
-import type { Spec } from "./dict";
 import type { SandboxHost } from "./hotes";
 
 export { profilReseauDesReglages as resolveNetworkProfileId };
 
 /** `resolve_network_profile_id` : profil forcé par l'admin, sinon choisi, sinon « isolated ». */
-export function profilReseauDesReglages(reglages: Spec): string {
+export function profilReseauDesReglages(reglages: Dict): string {
   const force = stripPy(texteOu(lire(reglages, "forced_network_profile_id"), ""));
   return force || stripPy(texteOu(lire(reglages, "network_profile_id"), "")) || "isolated";
 }
 
 /** `get_user_settings` sur la colonne lue : `{}` si absente, illisible ou pas un objet. */
-function reglagesDe(uid: number, brut: unknown): Spec {
+function reglagesDe(uid: number, brut: unknown): Dict {
   if (typeof brut !== "string" || !brut) return {};
   try {
     const valeur = parseJsonPy(brut);

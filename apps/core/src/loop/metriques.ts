@@ -11,8 +11,8 @@ import {
   inPy,
   itemPy,
   nomTypePy,
-  intPy as entierPy,
   estDict,
+  intPy,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -83,15 +83,15 @@ export function calculateMetrics(metaEntree: Dict, totalDuration: number): Dict 
     writeSpeed = diviser(completionTokens, totalDuration);
   const declare = getPy(meta, "thinking_tokens");
   let thinkTokens =
-    declare === null ? (nativeReasoningTokens(usage) ?? 0) : entierPy(veritePy(declare) ? declare : 0);
+    declare === null ? (nativeReasoningTokens(usage) ?? 0) : intPy(veritePy(declare) ? declare : 0);
   if (thinkTokens < 0) thinkTokens = 0;
-  if (veritePy(completionTokens)) thinkTokens = minPy(thinkTokens, entierPy(completionTokens));
+  if (veritePy(completionTokens)) thinkTokens = minPy(thinkTokens, intPy(completionTokens));
   const out: Dict = {
     duration: arrondiPy(totalDuration, 2),
     input_tokens: promptTokens,
     output_tokens: completionTokens,
     thinking_tokens: thinkTokens,
-    response_tokens: maxPy(0, entierPy(completionTokens) - thinkTokens),
+    response_tokens: maxPy(0, intPy(completionTokens) - thinkTokens),
     thinking_tokens_estimated: veritePy(getPy(meta, "thinking_tokens_estimated")),
     read_tps: arrondiPy(readSpeed, 1),
     write_tps: arrondiPy(writeSpeed, 1),
@@ -101,12 +101,12 @@ export function calculateMetrics(metaEntree: Dict, totalDuration: number): Dict 
     truncated: veritePy(getPy(meta, "truncated", false)),
     truncated_in_think: veritePy(getPy(meta, "truncated_in_think", false)),
   };
-  if (veritePy(getPy(meta, "think_resumes"))) out["think_resumes"] = entierPy(itemPy(meta, "think_resumes"));
+  if (veritePy(getPy(meta, "think_resumes"))) out["think_resumes"] = intPy(itemPy(meta, "think_resumes"));
   if (getPy(meta, "thinking_budget_effective") !== null)
-    out["thinking_budget_effective"] = entierPy(itemPy(meta, "thinking_budget_effective"));
+    out["thinking_budget_effective"] = intPy(itemPy(meta, "thinking_budget_effective"));
   for (const k of ["cache_read_input_tokens", "cache_creation_input_tokens", "tool_input_tokens"]) {
     const v = getPy(usage, k);
-    if (nombre(v) !== null && superieur(v, 0)) out[k] = entierPy(v);
+    if (nombre(v) !== null && superieur(v, 0)) out[k] = intPy(v);
   }
   return out;
 }

@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reprise-raisonnement.ts — reprise in-run d'un raisonnement ou d'une rédaction coupés par le plafond : décisions, queue de messages, usage cumulé (pur). */
-import {
-  ErreurPython,
-  stripPy,
-  veritePy,
-  poserCle,
-  intPy as entierPy,
-  estDict,
-  longueurPy,
-} from "@elpis/common";
+import { ErreurPython, stripPy, veritePy, poserCle, estDict, longueurPy, intPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -94,7 +86,7 @@ function fenetrePleine(
   ctxSize: number | null | undefined,
   windowTokens: number | null | undefined,
 ): string | null {
-  const fenetre = entierPy(veritePy(windowTokens) ? windowTokens : 0);
+  const fenetre = intPy(veritePy(windowTokens) ? windowTokens : 0);
   if (ctxSize && ctxSize > 0 && fenetre > 0 && fenetre + RESUME_HEADROOM_TOKENS >= ctxSize)
     return `fenêtre d'inférence pleine (${fenetre} + ${RESUME_HEADROOM_TOKENS} ≥ n_ctx=${ctxSize})`;
   return null;
@@ -150,7 +142,7 @@ export function shouldAutoResume(
 }
 
 function entierOuZero(v: unknown): number {
-  return entierPy(veritePy(v) ? v : 0);
+  return intPy(veritePy(v) ? v : 0);
 }
 
 /** Usage cumulé des segments : `completion_tokens` et `total_tokens` s'additionnent, le reste (prompt…) vient du dernier segment. */

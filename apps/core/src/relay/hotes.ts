@@ -11,12 +11,14 @@ import {
   isErrno,
   journalDe,
   warnThrottled,
+  estDict,
+  lire,
+  texteOu,
 } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { manifestPath, stripMcpPath, substitute } from "@elpis/mcp";
 
-import { estDict, lire, texteOu } from "./dict";
-import type { Spec } from "./dict";
 import { hostForUser, placementOf } from "./placement";
 
 export { manifestPath, stripMcpPath, substitute as substituer };
@@ -29,14 +31,14 @@ export interface SandboxHost {
 }
 
 export interface HotesDeclares {
-  readonly hotes: ReadonlyMap<string, Spec>;
-  readonly placement: Spec;
+  readonly hotes: ReadonlyMap<string, Dict>;
+  readonly placement: Dict;
 }
 
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const AUCUN: HotesDeclares = { hotes: new Map(), placement: {} };
 
-function aUneEntreeToolhost(racine: Spec): boolean {
+function aUneEntreeToolhost(racine: Dict): boolean {
   const serveurs = lire(racine, Object.hasOwn(racine, "mcpServers") ? "mcpServers" : "servers");
   if (!estDict(serveurs)) return false;
   return Object.entries(serveurs).some(([nom, spec]) => {
@@ -85,10 +87,10 @@ export function ordreDesHotes(texte: string): Map<string, string[]> {
 }
 
 /** `_build` restreint aux hôtes : fusion `sandboxHosts` puis `toolHosts`, surcharges `LOCAL_MCP_URL`/`LOCAL_MCP_TOKEN` sur l'hôte par défaut. */
-function construire(brut: Spec, texte: string): HotesDeclares {
-  const racine = substitute(brut) as Spec;
+function construire(brut: Dict, texte: string): HotesDeclares {
+  const racine = substitute(brut) as Dict;
   const ordre = ordreDesHotes(texte);
-  const hotes = new Map<string, Spec>();
+  const hotes = new Map<string, Dict>();
   for (const cle of ["sandboxHosts", "toolHosts"]) {
     const declares = lire(racine, cle);
     if (!estDict(declares)) continue;
@@ -96,13 +98,13 @@ function construire(brut: Spec, texte: string): HotesDeclares {
     for (const id of ids) {
       const spec = declares[id];
       if (!estDict(spec)) continue;
-      const fusion = hotes.get(id) ?? (Object.create(null) as Spec);
+      const fusion = hotes.get(id) ?? (Object.create(null) as Dict);
       for (const [k, v] of Object.entries(spec)) fusion[k] = v;
       hotes.set(id, fusion);
     }
   }
   const pl = lire(racine, "placement");
-  const placement: Spec = estDict(pl) ? pl : {};
+  const placement: Dict = estDict(pl) ? pl : {};
   let defaut = "";
   for (const cle of [texteOu(lire(placement, "host"), ""), "main"]) {
     if (cle && hotes.has(cle)) {
@@ -173,7 +175,7 @@ export function isLoopback(url: string): boolean {
 }
 
 /** `host_from_spec` : `relay` explicite, sinon actif hors loopback ; `null` sans URL. */
-export function hostFromSpec(id: string, spec: Spec): SandboxHost | null {
+export function hostFromSpec(id: string, spec: Dict): SandboxHost | null {
   const url = stripPy(texteOu(lire(spec, "url"), ""));
   if (!url) return null;
   const relay = lire(spec, "relay");

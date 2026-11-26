@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
-import { arrondiPy, fixePy, longueurPy } from "@elpis/common";
+import { arrondiPy, fixePy, longueurPy, versFlottantPy } from "@elpis/common";
 
 import { monthKey, toDate } from "../normalise";
-import { el, fl, sommeTermes } from "../py";
+import { el, sommeTermes } from "../py";
 import { dims } from "../spec";
 import type { Spec } from "../spec";
 import {
@@ -39,7 +39,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
       const tot = sommeTermes(series.map((s) => ou0(Math.abs(valN(el(s.data, i)) ?? 0)))).v;
       for (const s of series) {
         const v = el(s.data, i);
-        s.data[i] = v === null || !tot ? null : fl(arrondiPy((100 * val(v)) / tot, 2));
+        s.data[i] = v === null || !tot ? null : versFlottantPy(arrondiPy((100 * val(v)) / tot, 2));
       }
     }
     unit = "%";
@@ -128,7 +128,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
           type: "line",
           name: `Tendance ${s.name}`,
           symbol: "none",
-          data: cats.map((_, i) => fl(arrondiPy(a * i + b, 4))),
+          data: cats.map((_, i) => versFlottantPy(arrondiPy(a * i + b, 4))),
           lineStyle: { type: "dashed", width: 1.5, color: "@ink2" },
           itemStyle: { color: "@ink2" },
           tooltip: { show: false },

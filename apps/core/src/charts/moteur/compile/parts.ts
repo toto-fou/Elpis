@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/parts.ts — parts d'un tout, jauge, avancement et chiffres clés (port de _chart/compile_echarts.py). */
-import { arrondiPy, fixePy, FlottantPy, strPy } from "@elpis/common";
+import { arrondiPy, fixePy, FlottantPy, strPy, versFlottantPy } from "@elpis/common";
 
 import { num, toNumber } from "../normalise";
-import { el, entier, fl, flottant, lg, maxListe, sommeTermes } from "../py";
+import { el, entier, flottant, lg, maxListe, sommeTermes } from "../py";
 import type { Terme } from "../py";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
@@ -172,13 +172,13 @@ export function cGauge(spec: Spec): [Opt, string] {
   }
   const r = el(spec.rows, 0);
   const vNum = num(lg(r, el(vals, 0).name));
-  const v: Nb = vNum ? fl(vNum) : 0;
+  const v: Nb = vNum ? versFlottantPy(vNum) : 0;
   const unit = spec.opts.unit;
   const mxLu = mxCol !== null ? num(lg(r, mxCol.name)) : null;
   let mx: Nb | bigint;
   let mxN: number;
   if (mxLu) {
-    mx = fl(mxLu);
+    mx = versFlottantPy(mxLu);
     mxN = mxLu;
   } else if (unit === "%" || (val(v) >= 0 && val(v) <= 100)) {
     mx = 100;
@@ -255,7 +255,7 @@ export function cProgress(spec: Spec): [Opt, string] {
   }
   const pct: Nb[] = vals.map((v, i) => {
     const mi = el(maxes, i);
-    return mi ? fl(arrondiPy((100 * (valN(v) || 0)) / mi, 1)) : 0;
+    return mi ? versFlottantPy(arrondiPy((100 * (valN(v) || 0)) / mi, 1)) : 0;
   });
   const depasse = cats.filter((_, i) => val(el(pct, i)) > 100);
   if (depasse.length > 0)

@@ -241,12 +241,12 @@
   },
   "apps/core/src/charts/moteur/compile/cartesien.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 4
     }
   },
   "apps/core/src/charts/moteur/compile/commun.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 6
     }
   },
   "apps/core/src/charts/moteur/compile/hierarchie.ts": {
@@ -256,22 +256,22 @@
   },
   "apps/core/src/charts/moteur/compile/parts.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 5
     }
   },
   "apps/core/src/charts/moteur/compile/polaires.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 3
     }
   },
   "apps/core/src/charts/moteur/compile/reseaux.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 3
     }
   },
   "apps/core/src/charts/moteur/compile/statistiques.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 15
     }
   },
   "apps/core/src/charts/moteur/compile/temporel.ts": {
@@ -291,12 +291,12 @@
   },
   "apps/core/src/charts/moteur/py.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/charts/moteur/spec.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 6
     }
   },
   "apps/core/src/charts/moteur/temps.ts": {
@@ -597,11 +597,6 @@
       "count": 11
     }
   },
-  "apps/core/src/index.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
   "apps/core/src/jobs/magasin.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -779,7 +774,7 @@
   },
   "apps/core/src/llm/scheduler/python.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/llm/sonde-moteur.ts": {
@@ -829,7 +824,7 @@
   },
   "apps/core/src/loop/journal-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/loop/json-errors.ts": {
@@ -1064,7 +1059,7 @@
   },
   "apps/core/src/ops/bascule.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/ops/entretien.ts": {
@@ -1089,7 +1084,7 @@
   },
   "apps/core/src/ops/sauvegarde-distante.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 14
     }
   },
   "apps/core/src/ops/sauvegarde.ts": {
@@ -1235,11 +1230,6 @@
       "count": 2
     }
   },
-  "apps/core/src/relay/dict.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/relay/hotes.ts": {
     "elpis/no-python-shim": {
       "count": 6
@@ -1327,7 +1317,7 @@
   },
   "apps/core/src/skills/bibliotheque.ts": {
     "elpis/no-python-shim": {
-      "count": 16
+      "count": 15
     }
   },
   "apps/core/src/skills/chemins.ts": {

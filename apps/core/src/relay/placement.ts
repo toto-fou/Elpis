@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/placement.ts — placement `by_user` des comptes sur les hôtes d'outils (lecture et affectation automatique de placement.py). */
-import { intPy, strPy, stripPy } from "@elpis/common";
+import { intPy, strPy, stripPy, lire, texteOu } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { base } from "../base";
 import { journal } from "../journal";
-import { lire, texteOu } from "./dict";
-import type { Spec } from "./dict";
 
 /** Hôte affecté au compte, ou `null` (aucune affectation) ; une erreur de base remonte. */
 export async function placementOf(uid: number): Promise<string | null> {
@@ -25,7 +24,7 @@ export async function countsByHost(): Promise<Map<string, number>> {
 }
 
 /** Hôte le moins peuplé, l'ordre de déclaration départageant ; `defaut` si aucun hôte n'a d'URL. */
-export async function leastLoaded(hotes: ReadonlyMap<string, Spec>, defaut = ""): Promise<string> {
+export async function leastLoaded(hotes: ReadonlyMap<string, Dict>, defaut = ""): Promise<string> {
   const ids = [...hotes].filter(([, spec]) => stripPy(texteOu(lire(spec, "url"), ""))).map(([id]) => id);
   if (ids.length === 0) return defaut;
   if (ids.length === 1) return ids[0] ?? defaut;
@@ -48,7 +47,7 @@ export async function assign(uid: number, hostId: string): Promise<void> {
 /** `host_for_user` : affectation existante si l'hôte est encore déclaré, sinon le moins chargé, ENREGISTRÉ (effet de bord voulu). */
 export async function hostForUser(
   uid: number,
-  hotes: ReadonlyMap<string, Spec>,
+  hotes: ReadonlyMap<string, Dict>,
   defaut = "",
 ): Promise<string> {
   const actuel = await placementOf(uid);

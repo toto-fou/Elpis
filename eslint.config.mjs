@@ -41,12 +41,12 @@ const CHEMINS_PRODUCTION = [
     message: "Les sessions s'ouvrent par @elpis/auth, jamais par son fichier interne.",
   },
 ];
-/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside bac, navigateur and fichiers themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers, bubblewrap probe). */
+/** Only the toolhost drives Docker and reaches the sandbox containers and sockets: outside sandbox, browser and fichiers themselves, code imports these packages through their `./shared` entry only (settings, validators, texts, disk helpers, bubblewrap probe). */
 const MESSAGE_BACS =
   "Docker and sandboxes are reserved to the toolhost: import only `@elpis/<package>/shared`, or the config-free `@elpis/sandbox/probe` (add a name there only if it is safe, and pin it in architecture-bacs.test.ts), or go through the internal routes (/api/internal/...).";
 const MESSAGE_TOOLHOST =
   "The core never imports the toolhost: it calls its internal routes (/api/internal/...).";
-const CHEMINS_BACS = ["bac", "navigateur", "fichiers"].map((name) => ({
+const CHEMINS_BACS = ["sandbox", "browser", "fichiers"].map((name) => ({
   name: `@elpis/${name}`,
   message: MESSAGE_BACS,
 }));
@@ -77,11 +77,11 @@ const IMPORT_DYNAMIQUE_CORE = [
   },
   {
     selector:
-      "ImportExpression[source.value=/^@elpis\\/(?!bac\\/probe$)(bac|navigateur|fichiers)(?!\\/shared$)/]",
+      "ImportExpression[source.value=/^@elpis\\/(?!sandbox\\/probe$)(sandbox|browser|fichiers)(?!\\/shared$)/]",
     message: MESSAGE_BACS,
   },
   {
-    selector: "ImportExpression[source.value=/(^|\\/)packages\\/(bac|navigateur|fichiers)\\//]",
+    selector: "ImportExpression[source.value=/(^|\\/)packages\\/(sandbox|browser|fichiers)\\//]",
     message: MESSAGE_BACS,
   },
   {

@@ -63,13 +63,13 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
         const brut = d && typeof d === "object" ? (d as { chat_ids?: unknown }).chat_ids : null;
         if (Array.isArray(brut)) ids = brut.map(String);
       } else if (rep) {
-        journal.avertirLimite(
+        journal.warnThrottled(
           "active-runs",
           `[chat] active runs poll refused: HTTP ${rep.status}, retried at next poll`,
         );
       }
     } catch (err) {
-      journal.avertirLimite("active-runs", "[chat] active runs poll failed, retried at next poll", err);
+      journal.warnThrottled("active-runs", "[chat] active runs poll failed, retried at next poll", err);
     }
     if (ids === null) {
       planifierSondage();
@@ -201,7 +201,7 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
           if (d && typeof d === "object") enCours = !!(d as StatutGeneration).generation_running;
         } else if (rep && rep.status === 404) disparu = true;
       } catch (err) {
-        journal.avertirLimite("run-status", "[chat] run status poll failed, retried", err);
+        journal.warnThrottled("run-status", "[chat] run status poll failed, retried", err);
       }
       if (e.followedRunChatId.value !== id) return;
       if (disparu) {

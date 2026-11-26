@@ -1,0 +1,1 @@
+- Audit log: an unreadable hold witness now keeps the hold instead of reading as no hold; unreadable audit files and folders, retention failures and witness write failures are traced instead of silently skipped.

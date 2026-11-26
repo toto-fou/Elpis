@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { estDict, FlottantPy, HttpError, modePartage, veritePy } from "@elpis/common";
+import { estDict, FlottantPy, HttpError, isErrno, modePartage, veritePy, warnThrottled } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
 import { texteBorne } from "@elpis/security";
@@ -104,8 +104,9 @@ function lireTemoinBorne(chemin: string): string | null {
       lus += n;
     }
     return tampon.subarray(0, lus).toString("utf8");
-  } catch {
-    return null;
+  } catch (e) {
+    if (isErrno(e, "ENOENT")) return null;
+    throw e;
   } finally {
     if (fd !== null) closeSync(fd);
   }
@@ -125,7 +126,9 @@ export function lireTemoinReglages(
       r.retention_days = d["retention_days"] as number;
     if (typeof d["forwarding_expected"] === "boolean") r.forwarding_expected = d["forwarding_expected"];
     return r;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError) && !(e instanceof Error && "code" in e)) throw e;
+    if (!isErrno(e, "ENOENT")) warnThrottled("[audit] settings witness unreadable, ignored", e);
     return null;
   }
 }
@@ -141,14 +144,21 @@ export function ecrireTemoinReglages(dossier: string, r: ReglagesJournal): boole
     );
     renameSync(`${cible}.tmp`, cible);
     return true;
-  } catch {
+  } catch (e) {
+    warnThrottled("[audit] settings witness not written", e);
     return false;
   }
 }
 
 /** Motif du témoin de gel, `null` sans témoin. */
 export function lireTemoinGel(dossier: string): string | null {
-  const brut = lireTemoinBorne(join(dossier, TEMOIN_GEL));
+  let brut: string | null;
+  try {
+    brut = lireTemoinBorne(join(dossier, TEMOIN_GEL));
+  } catch (e) {
+    warnThrottled("[audit] hold witness unreadable, hold assumed", e);
+    return "";
+  }
   return brut === null ? null : texteBorne(brut.trim(), MOTIF_GEL_MAX);
 }
 
@@ -158,7 +168,8 @@ export function ecrireTemoinGel(dossier: string, motif: string | null): boolean 
     if (motif === null) rmSync(join(dossier, TEMOIN_GEL), { force: true });
     else writeFileSync(join(dossier, TEMOIN_GEL), `${motif}\n`, { mode: modePartage(0o640) });
     return true;
-  } catch {
+  } catch (e) {
+    warnThrottled("[audit] hold witness not written", e);
     return false;
   }
 }

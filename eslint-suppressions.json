@@ -129,36 +129,6 @@
       "count": 1
     }
   },
-  "apps/core/src/audit-log/centralisation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/audit-log/diff-config.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/audit-log/etat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/audit-log/recherche.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/audit-log/reglages.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/audit-log/retention.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/charts/incrustation.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -617,21 +587,6 @@
       "count": 4
     }
   },
-  "apps/core/src/observability/providers/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/moteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/usage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/observability/fuseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -655,6 +610,21 @@
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-silent-failure": {
       "count": 1
+    }
+  },
+  "apps/core/src/observability/providers/base.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/moteur.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/usage.ts": {
+    "elpis/no-silent-failure": {
+      "count": 2
     }
   },
   "apps/core/src/observability/rapports.ts": {

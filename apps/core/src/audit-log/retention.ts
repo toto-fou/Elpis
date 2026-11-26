@@ -3,6 +3,7 @@
 import { readdir, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
+import { isErrno, warnThrottled } from "@elpis/common";
 import { lireConfigDisque } from "@elpis/config";
 import { auditEvent, etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
 
@@ -55,7 +56,8 @@ function reglagesStricts(dossier: string): ReglagesJournalLus | null {
   let cfg: Record<string, unknown> | null;
   try {
     cfg = lireConfigDisque(true);
-  } catch {
+  } catch (e) {
+    warnThrottled("[audit] config.json unreadable, retention pass skipped", e);
     return null;
   }
   if (cfg === null) return null;
@@ -104,7 +106,12 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
     }
     res.retention_days = r.retention_days;
     const limite = jourLimite(t, r.retention_days);
-    const noms = (await readdir(dossier).catch(() => [] as string[]))
+    const noms = (
+      await readdir(dossier).catch((e: unknown) => {
+        warnThrottled("[audit] audit folder unreadable, retention pass sees no files", e);
+        return [] as string[];
+      })
+    )
       .filter((n) => FICHIER_AUDIT.test(n))
       .sort();
     // Les `retention_days` fichiers les plus récents restent toujours : une horloge en avance ne vide pas le journal.
@@ -149,7 +156,10 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
     for (const n of lot)
       res.octets += await stat(join(dossier, n)).then(
         (s) => s.size,
-        () => 0,
+        (e: unknown) => {
+          if (!isErrno(e, "ENOENT")) warnThrottled("[audit] audit file size unreadable, counted as 0", e);
+          return 0;
+        },
       );
     // Gel posé pendant la passe : relu juste avant d'écrire et de supprimer.
     const relu = lire();
@@ -174,7 +184,8 @@ export async function purgerJournalSecurite(o: OptionsPurge = {}): Promise<Resul
       try {
         await unlink(join(dossier, n));
         res.supprimes += 1;
-      } catch {
+      } catch (e) {
+        warnThrottled("[audit] expired audit file not removed", e);
         restes.push(n);
       }
     }

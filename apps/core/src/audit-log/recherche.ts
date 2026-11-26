@@ -6,7 +6,7 @@ import type { FileHandle } from "node:fs/promises";
 import { isIP } from "node:net";
 import { join } from "node:path";
 
-import { HttpError } from "@elpis/common";
+import { HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { FICHIER_AUDIT, issueParDefaut, JOUR_AUDIT } from "@elpis/security";
 import type { IssueAudit } from "@elpis/security";
 import type { EvenementJournal, PageJournal as PageJournalContrat } from "@elpis/contracts";
@@ -172,15 +172,20 @@ export function decoderCurseur(
       (d.s === undefined ? d.o >= -1 : d.s === 1 && d.o > 0)
     )
       return { jour: d.j, offset: d.o, saut: d.s === 1 };
-  } catch {
-    /* rejeté plus bas */
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
   }
   throw new HttpError(400, "Curseur invalide.");
 }
 
 /** Fichiers de la période, du plus récent au plus ancien. */
 export async function fichiersDeLaPeriode(dossier: string, du: string, au: string): Promise<string[]> {
-  return (await readdir(dossier).catch(() => [] as string[]))
+  return (
+    await readdir(dossier).catch((e: unknown) => {
+      if (!isErrno(e, "ENOENT")) warnThrottled("[audit] audit folder unreadable, search sees no files", e);
+      return [] as string[];
+    })
+  )
     .filter((n) => {
       const j = FICHIER_AUDIT.exec(n)?.[1];
       return j !== undefined && j >= du && j <= au;
@@ -194,8 +199,8 @@ export async function ouvrirFichierJournal(chemin: string): Promise<FileHandle |
   const fh = await open(chemin, constants.O_RDONLY | constants.O_NONBLOCK);
   try {
     if ((await fh.stat()).isFile()) return fh;
-  } catch {
-    /* fermé plus bas */
+  } catch (e) {
+    warnThrottled("[audit] audit file stat failed, file skipped", e);
   }
   await fh.close();
   return null;
@@ -217,7 +222,8 @@ function tsLisible(ligne: Buffer): number | null {
   try {
     const ts = entreeDepuis(JSON.parse(ligne.toString("utf8")), "")?.ts ?? null;
     return ts !== null && Number.isFinite(ts) ? ts : null;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return null;
   }
 }
@@ -324,7 +330,8 @@ export async function chercherJournal(o: OptionsRecherche): Promise<PageJournal>
     let fh: FileHandle | null;
     try {
       fh = await ouvrirFichierJournal(join(o.dossier, nom));
-    } catch {
+    } catch (e) {
+      warnThrottled("[audit] audit file not opened, skipped by the search", e);
       continue;
     }
     if (fh === null) continue;
@@ -360,8 +367,8 @@ export async function chercherJournal(o: OptionsRecherche): Promise<PageJournal>
             brute = lu.ligne.toString("utf8");
             try {
               e = entreeDepuis(JSON.parse(brute), `${jour}:${lu.offset}`);
-            } catch {
-              /* ligne illisible : ignorée par la recherche, signalée par la vérification */
+            } catch (err) {
+              if (!(err instanceof SyntaxError)) throw err;
             }
           }
           if (e !== null && e.ts !== null && Number.isFinite(e.ts)) {

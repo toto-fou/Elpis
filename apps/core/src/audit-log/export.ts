@@ -2,7 +2,7 @@
 /** apps/core/src/audit-log/export.ts — export du journal de sécurité dans l'ordre chronologique : JSONL brut (copie à l'octet sans filtre, lignes signées vérifiables) ou CSV sans formule, lu en flux et interrompu à la coupure. */
 import { join } from "node:path";
 
-import { sansFormule } from "@elpis/common";
+import { sansFormule, warnThrottled } from "@elpis/common";
 import { FICHIER_AUDIT } from "@elpis/security";
 
 import {
@@ -143,8 +143,9 @@ async function* copieBrute(
         dernier = t[t.length - 1] ?? dernier;
         yield t;
       }
-    } catch {
+    } catch (e) {
       if (signal?.aborted) return;
+      warnThrottled("[audit] audit file not exported, listed as skipped", e);
       bilan.sautes.push(nom);
     }
     // Fichier sans saut de ligne final (écriture coupée) : sa dernière ligne ne se colle pas à la suivante.
@@ -184,8 +185,9 @@ export async function* exporterJournal(
         // Seules l'ouverture et la lecture peuvent échouer : le fichier est alors signalé, la suite continue.
         try {
           r = await it.next();
-        } catch {
+        } catch (e) {
           if (signal?.aborted) return;
+          warnThrottled("[audit] audit file not read, listed as skipped", e);
           bilan.sautes.push(nom);
           break;
         }
@@ -197,7 +199,8 @@ export async function* exporterJournal(
         let rec: unknown = null;
         try {
           rec = JSON.parse(texte);
-        } catch {
+        } catch (e) {
+          if (!(e instanceof SyntaxError)) throw e;
           continue;
         }
         const e = entreeDepuis(rec, `${jour}:${debut}`);

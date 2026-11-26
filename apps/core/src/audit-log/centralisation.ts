@@ -5,7 +5,7 @@ import { constants } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { rstripPy } from "@elpis/common";
+import { bestEffort, isErrno, rstripPy, warnThrottled } from "@elpis/common";
 
 export type AgentSyslog = "rsyslog" | "syslog-ng";
 
@@ -70,10 +70,11 @@ export async function lireFichierBorne(chemin: string): Promise<string | null> {
       lus += bytesRead;
     }
     return tampon.subarray(0, lus).toString("utf8");
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[audit] syslog rule file unreadable", e);
     return null;
   } finally {
-    await fichier?.close().catch(() => undefined);
+    await bestEffort("[audit] syslog rule file close", async () => fichier?.close());
   }
 }
 

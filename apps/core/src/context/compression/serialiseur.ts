@@ -232,9 +232,9 @@ function serializeCapped(messages: readonly Dict[], maxCharsPerMsg: number, args
     let content = contentText(m);
     const tcsBrut = lire(m, "tool_calls");
     const toolCalls = veritePy(tcsBrut) && Array.isArray(tcsBrut) ? tcsBrut : [];
-    const c = Array.from(content);
-    if (c.length > maxCharsPerMsg) {
-      content = c.slice(0, maxCharsPerMsg).join("") + ` …[truncated ${c.length - maxCharsPerMsg} chars]`;
+    if (content.length > maxCharsPerMsg) {
+      const k = safeSlice(content, 0, maxCharsPerMsg);
+      content = k + ` …[truncated ${content.length - k.length} chars]`;
     }
     if (role === "user") lines.push(`[USER] ${content}`);
     else if (role === "assistant") {

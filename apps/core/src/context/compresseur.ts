@@ -8,10 +8,7 @@ import {
   exigerDict,
   floatPy,
   intPy,
-  maxPy,
-  minPy,
   nomTypePy,
-  stripPy,
   strPy,
   veritePy,
   lire,
@@ -139,7 +136,7 @@ async function callExternalEndpoint(
   }
   const usage = lire(data, "usage");
   return [
-    stripPy(content),
+    content.trim(),
     {
       model: options.model,
       usage: veritePy(usage) ? usage : {},
@@ -166,7 +163,7 @@ const FALLBACK_COMPRESSOR_PROMPT =
   "directly with the summary, no introduction.";
 
 function chargerPromptCompresseur(): string {
-  const p = stripPy(config.SYSTEM_PROMPT_COMPRESSOR || "");
+  const p = (config.SYSTEM_PROMPT_COMPRESSOR || "").trim();
   if (p) return p;
   log.warn(
     "[compressor] system_prompts/COMPRESSOR_SYSTEM.md absent/vide → fallback inline minimal actif. " +
@@ -210,7 +207,7 @@ export function splitByTurnIndex(
   const total = starts.length;
   if (total <= keepRecentTurns + keepBridgeTurns) return [systemMsgs, [], [], nonSystem];
   const recentIdx = total - keepRecentTurns;
-  const bridgeIdx = maxPy(0, recentIdx - keepBridgeTurns);
+  const bridgeIdx = Math.max(0, recentIdx - keepBridgeTurns);
   const recentStart = recentIdx < total ? starts[recentIdx]! : nonSystem.length;
   const bridgeStart = keepBridgeTurns > 0 && bridgeIdx < recentIdx ? starts[bridgeIdx]! : recentStart;
   return [
@@ -254,7 +251,7 @@ export function pinTaskAnchor(kept: readonly unknown[], dropped: readonly unknow
       .map((b) => (b as Dict)["text"] as string)
       .join(" ");
   }
-  let texte = stripPy(strPy(veritePy(content) ? content : "")) || ANCHOR_FALLBACK_TEXT;
+  let texte = strPy(veritePy(content) ? content : "").trim() || ANCHOR_FALLBACK_TEXT;
   if (Array.from(texte).length > ANCHOR_PIN_MAX_CHARS) {
     texte = truncateHeadTail(texte, ANCHOR_PIN_MAX_CHARS, "mission épinglée");
   }
@@ -318,7 +315,7 @@ async function indexCoveredTurnsFts(
       if (!estDict(m)) continue;
       if (m["role"] === "tool") {
         const c = m["content"];
-        if (typeof c !== "string" || !stripPy(c) || estMarqueurElague(c)) continue;
+        if (typeof c !== "string" || !c.trim() || estMarqueurElague(c)) continue;
         if (dejaIndexees?.size && dejaIndexees.has(pruneKey(m) ?? "\0")) continue;
         rows.push(ligneSortie(uid, app, sid, now, c));
       } else if (m["role"] === "assistant") {
@@ -330,7 +327,7 @@ async function indexCoveredTurnsFts(
           const name = lire(fn, "name");
           if (!veritePy(name)) continue;
           const args = lire(fn, "arguments");
-          const txt = stripPy(`${strPy(name)} ${typeof args === "string" ? args : ""}`);
+          const txt = `${strPy(name)} ${typeof args === "string" ? args : ""}`.trim();
           rows.push({
             user_id: uid,
             app,
@@ -368,7 +365,7 @@ export async function indexPrunedToolOutputs(
       estDict(m) &&
       m["role"] === "tool" &&
       typeof m["content"] === "string" &&
-      stripPy(m["content"]) !== "" &&
+      m["content"].trim() !== "" &&
       voulues.has(pruneKey(m) ?? "\0"),
   );
   if (!sorties.length) return 0;
@@ -589,9 +586,9 @@ export class ConversationCompressor {
     o.signal?.throwIfAborted();
     const durationMs = Date.now() - tStart;
 
-    summaryText = stripPy((summaryText || "").replace(RE_THINK_BLOCK, "").replace(RE_THINK_ORPHELIN, ""));
+    summaryText = (summaryText || "").replace(RE_THINK_BLOCK, "").replace(RE_THINK_ORPHELIN, "").trim();
     const ouvrant = RE_THINK_OPEN.exec(summaryText);
-    if (ouvrant) summaryText = stripPy(summaryText.slice(0, ouvrant.index));
+    if (ouvrant) summaryText = summaryText.slice(0, ouvrant.index).trim();
     if (!summaryText || Array.from(summaryText).length < 30) {
       return [
         messages,
@@ -684,9 +681,9 @@ export class ConversationCompressor {
       chars_after: compressedChars,
       tokens_before: tokensBefore,
       tokens_after: tokensAfter,
-      tokens_saved: maxPy(0, tokensBefore - tokensAfter),
+      tokens_saved: Math.max(0, tokensBefore - tokensAfter),
       tokens_estimated: tokensEstimated,
-      ratio: arrondiPy(compressedChars / maxPy(originalChars, 1), 3),
+      ratio: arrondiPy(compressedChars / Math.max(originalChars, 1), 3),
       had_previous_summary: prevSummary !== null,
       summary_coerced: summaryCoerced,
       model_used: estDict(meta) ? (lire(meta, "model") ?? null) : null,
@@ -824,7 +821,7 @@ export async function maybeCompressConversation(
     if (usable === null && ctx && ctx > 0) usable = usableWindow(ctx, false);
     let trigger = usable;
     if (o.triggerTokens && o.triggerTokens > 0 && usable && usable > 0)
-      trigger = minPy(intPy(o.triggerTokens), intPy(usable));
+      trigger = Math.min(intPy(o.triggerTokens), intPy(usable));
     const modelForCount =
       o.model || endpointModel || config.COMPRESSION_EXTERNAL_MODEL || config.LLAMA_MODEL || "";
     const real = o.realTokens;

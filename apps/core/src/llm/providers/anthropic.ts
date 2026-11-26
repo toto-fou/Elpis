@@ -4,8 +4,6 @@ import {
   ErreurPython,
   intPy,
   pyJsonDumps,
-  rstripPy,
-  stripPy,
   strPy,
   veritePy,
   estDict,
@@ -13,6 +11,7 @@ import {
   iterExige,
   mettreAJourPy,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -62,7 +61,7 @@ export type CibleAnthropic = Pick<CibleTransport, "baseUrl" | "apiKey" | "model"
 
 /** Racine de l'API (sans `/v1` ni `/v1/messages`). */
 export function apiRoot(target: CibleAnthropic): string {
-  const base = rstripPy(stripPy(target.baseUrl || "https://api.anthropic.com"), "/");
+  const base = trimEndChars((target.baseUrl || "https://api.anthropic.com").trim(), "/");
   for (const suffixe of ["/v1/messages", "/v1"])
     if (base.endsWith(suffixe)) return base.slice(0, -suffixe.length);
   return base;
@@ -99,19 +98,19 @@ function exigerTexte(v: unknown): string {
 /** `content` OpenAI (texte ou liste multimodale) → blocs Anthropic ; jamais de bloc texte vide ou blanc. */
 export function contentToAnthropicBlocks(content: unknown): Dict[] {
   if (content === null || content === undefined) return [];
-  if (typeof content === "string") return stripPy(content) ? [{ type: "text", text: content }] : [];
+  if (typeof content === "string") return content.trim() ? [{ type: "text", text: content }] : [];
   const blocs: Dict[] = [];
   if (Array.isArray(content)) {
     for (const part of content) {
       if (!estDict(part)) {
-        if (typeof part === "string" && stripPy(part)) blocs.push({ type: "text", text: part });
+        if (typeof part === "string" && part.trim()) blocs.push({ type: "text", text: part });
         continue;
       }
       const type = getPy(part, "type");
       if (type === "text") {
         const brut = getPy(part, "text");
         const texte = exigerTexte(veritePy(brut) ? brut : "");
-        if (stripPy(texte)) blocs.push({ type: "text", text: texte });
+        if (texte.trim()) blocs.push({ type: "text", text: texte });
       } else if (type === "image_url") {
         const iu = getPy(part, "image_url");
         const u = getPy(veritePy(iu) ? iu : {}, "url");
@@ -151,14 +150,14 @@ export function toAnthropicMessages(
     if (role === "tool" && !avecOutils) {
       let res = getPy(m, "content");
       if (typeof res !== "string") res = ecrireJsonPy(res);
-      if (stripPy((res as string) || "")) {
+      if (((res as string) || "").trim()) {
         const nom = getPy(m, "name");
         sortie.push({
           role: "user",
           content: [
             {
               type: "text",
-              text: stripPy(`[résultat d'outil ${strPy(veritePy(nom) ? nom : "")}]\n${res as string}`),
+              text: `[résultat d'outil ${strPy(veritePy(nom) ? nom : "")}]\n${res as string}`.trim(),
             },
           ],
         });
@@ -191,7 +190,7 @@ export function toAnthropicMessages(
         let args = getPy(fn, "arguments");
         if (typeof args === "string") {
           try {
-            args = stripPy(args) ? parseJsonPy(args) : {};
+            args = args.trim() ? parseJsonPy(args) : {};
           } catch {
             args = { _raw: args };
           }
@@ -218,7 +217,13 @@ export function toAnthropicMessages(
     const blocs = contentToAnthropicBlocks(getPy(m, "content"));
     if (blocs.length > 0) sortie.push({ role: "user", content: blocs });
   }
-  return [stripPy(systeme.filter((s) => s).join("\n\n")), mergeSameRoles(sortie)];
+  return [
+    systeme
+      .filter((s) => s)
+      .join("\n\n")
+      .trim(),
+    mergeSameRoles(sortie),
+  ];
 }
 
 /** Rôles consécutifs identiques fusionnés (alternance stricte), `tool_result` en tête d'un user. */
@@ -362,9 +367,9 @@ export function buildBody(
 /** Objets `data:` JSON d'un flux SSE Anthropic. */
 export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGenerator<unknown> {
   for await (const brut of resp.aiterLines()) {
-    let ligne = stripPy(brut || "");
+    let ligne = (brut || "").trim();
     if (!ligne || ligne.startsWith("event:") || ligne.startsWith(":")) continue;
-    if (ligne.startsWith("data:")) ligne = stripPy(ligne.slice(5));
+    if (ligne.startsWith("data:")) ligne = ligne.slice(5).trim();
     if (!ligne || ligne === "[DONE]") continue;
     try {
       yield parseJsonPy(ligne);
@@ -515,7 +520,7 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
             blocsPensee.push(bloc["block"] as Dict);
           if (bloc && bloc["type"] === "tool_use") {
             const outil = bloc["tool"] as Dict;
-            let args = stripPy(outil["buf"] as string) || "{}";
+            let args = (outil["buf"] as string).trim() || "{}";
             try {
               parseJsonPy(args);
             } catch {
@@ -557,8 +562,8 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
     log.debug("[runs] appel LLM non compté");
   }
   return {
-    content: stripPy(contenu.join("")),
-    thinking: stripPy(pensees.join("")),
+    content: contenu.join("").trim(),
+    thinking: pensees.join("").trim(),
     tool_calls: appels,
     thinking_blocks: blocsPensee,
     usage: normalizeUsage(usage),

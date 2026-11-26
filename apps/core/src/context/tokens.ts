@@ -11,7 +11,6 @@ import {
   utf8Remplace,
   veritePy,
   estDict,
-  longueurPy,
   getPy,
   iterExige,
 } from "@elpis/common";
@@ -44,7 +43,7 @@ export function weightedLen(s: string | null | undefined): number {
   if (!s) return 0;
   if (estAscii(s)) return s.length;
   const larges = s.match(WIDE_CHARS_RE)?.length ?? 0;
-  const n = longueurPy(s);
+  const n = s.length;
   if (larges === 0) return n;
   return n - larges + arrondiEntierPy(larges * WIDE_CHAR_WEIGHT);
 }
@@ -345,7 +344,7 @@ export async function countTokensExact(
     signal: options.signal,
   });
   if (r["_status"] !== 200) {
-    noteEchecTokenize(r, eng, longueurPy(text));
+    noteEchecTokenize(r, eng, text.length);
     return null;
   }
   const n = nombreDeJetons(r);
@@ -497,7 +496,7 @@ function signatureMemo(m: Dict, modelId: string | null): string {
     const pts = Array.from(c);
     [taille, blocs, empreinte] = [pts.length, 1, [pts.slice(0, 24).join(""), pts.slice(-24).join("")]];
   } else if (Array.isArray(c)) {
-    for (const b of c) if (estDict(b)) taille += longueurPy(strPy(ouVide(getPy(b, "text"), "")));
+    for (const b of c) if (estDict(b)) taille += strPy(ouVide(getPy(b, "text"), "")).length;
     blocs = c.length;
     const premier = c.find((b) => estDict(b) && typeof getPy(b, "text") === "string") as Dict | undefined;
     const t0 = Array.from((premier?.["text"] as string | undefined) ?? "");
@@ -526,7 +525,7 @@ function signatureMemo(m: Dict, modelId: string | null): string {
     modelId || "",
     appels,
     empreinte,
-    longueurPy(reflexionRenvoyee(m)),
+    reflexionRenvoyee(m).length,
   ]);
 }
 
@@ -549,8 +548,7 @@ function memoLookup(m: Dict, modelId: string | null): number | null {
 
 function shortKey(m: Dict, modelId: string | null): string | null {
   const c = getPy(m, "content");
-  if (typeof c !== "string" || longueurPy(c) > SHORT_TOKEN_CHARS || veritePy(getPy(m, "tool_calls")))
-    return null;
+  if (typeof c !== "string" || c.length > SHORT_TOKEN_CHARS || veritePy(getPy(m, "tool_calls"))) return null;
   return JSON.stringify([modelId || "", getPy(m, "role") ?? null, c]);
 }
 

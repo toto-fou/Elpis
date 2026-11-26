@@ -4,11 +4,9 @@ import {
   ErreurPython,
   intPy,
   pyJsonDumps,
-  stripPy,
   strPy,
   veritePy,
   estDict,
-  longueurPy,
   getPy,
   estChiffresPy,
   iterExige,
@@ -81,7 +79,7 @@ export function coalesceTrailingAssistants(msgs: unknown[]): unknown[] {
   const queue = msgs.slice(i) as Dict[];
   const fusion: Dict = { ...(queue[queue.length - 1] as Dict) };
   fusion["content"] = queue
-    .map((m) => stripPy(texteMessage(m)))
+    .map((m) => texteMessage(m).trim())
     .filter((t) => t)
     .join("\n\n");
   log.warn(
@@ -184,7 +182,7 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
       const texte = veritePy(c) ? c : "";
       if (typeof texte !== "string")
         throw new ErreurPython("AttributeError", "'list' object has no attribute 'strip'");
-      if (!stripPy(texte)) {
+      if (!texte.trim()) {
         payload["continue_final_message"] = true;
         payload["add_generation_prompt"] = false;
       }
@@ -373,11 +371,11 @@ export async function consumeLlamaSse(resp: FluxSse, o: OptionsConsommation): Pr
       await auMieux(() => resp.aclose());
       throw new CancelledError("User cancelled mid-stream");
     }
-    let ligne = stripPy(brute);
+    let ligne = brute.trim();
     if (!ligne || ligne === "data: [DONE]") continue;
     const ligneErreur = ligne.startsWith("error:");
-    if (ligneErreur) ligne = stripPy(ligne.slice(6));
-    else if (ligne.startsWith("data:")) ligne = stripPy(ligne.slice(5));
+    if (ligneErreur) ligne = ligne.slice(6).trim();
+    else if (ligne.startsWith("data:")) ligne = ligne.slice(5).trim();
     let morceau: unknown;
     try {
       morceau = parseJsonPy(ligne);
@@ -459,7 +457,7 @@ export async function consumeLlamaSse(resp: FluxSse, o: OptionsConsommation): Pr
     if (!veritePy(ct)) continue;
     for (const [genre, segment] of decoupeur.feed(ct as string)) {
       if (genre === "thinking" && r.streamPreEmittedThinking) {
-        r.reroutedThinkChars += longueurPy(segment);
+        r.reroutedThinkChars += segment.length;
         if (r.reroutedThinkChars >= 200 && !r.reroutedThinkWarned) {
           r.reroutedThinkWarned = true;
           log.warn(

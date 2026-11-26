@@ -8,8 +8,6 @@ import {
   FlottantPy,
   intPy,
   longueurPy,
-  maxPy,
-  minPy,
   nonVidePy,
   poserCle,
   prefixePy,
@@ -17,7 +15,6 @@ import {
   pyJsonDumps,
   suffixSignatureJson,
   pyJsonLoads,
-  stripPy,
   strPy,
   suffixePy,
   utf8Remplace,
@@ -80,9 +77,9 @@ function rfindNl(c: readonly string[]): number {
 export function truncateHeadTail(content: string, limit: number, reason = "tool history compaction"): string {
   const c = cp(content);
   const markerReserve = cp(`\n…[${c.length} chars omitted — ${reason}]…\n`).length;
-  const eff = maxPy(2, limit - markerReserve);
-  const headBudget = maxPy(1, intPy(eff * BUDGET.headSplit));
-  const tailBudget = maxPy(1, eff - headBudget);
+  const eff = Math.max(2, limit - markerReserve);
+  const headBudget = Math.max(1, intPy(eff * BUDGET.headSplit));
+  const tailBudget = Math.max(1, eff - headBudget);
   let head = c.slice(0, headBudget);
   let tail = c.slice(Math.max(0, c.length - tailBudget));
   let nl = rfindNl(head);
@@ -180,7 +177,7 @@ function statutEtFaits(content: string): [string, string[]] {
     d["isError"] === true ||
     (d["ok"] !== true && veritePy(err));
   const faits: string[] = [];
-  if (echec && typeof err === "string" && stripPy(err)) faits.push(`error=${enLigne(err, 60)}`);
+  if (echec && typeof err === "string" && err.trim()) faits.push(`error=${enLigne(err, 60)}`);
   const rendus = new Set<string>();
   for (const [cle, rendu] of FAITS_NUMERIQUES) {
     const n = nombre(lire(d, cle));
@@ -201,10 +198,10 @@ const condenses = new WeakMap<object, string>();
 export function condensePrunedOutput(content: string, appel: unknown): string {
   const nom = lire(lire(appel, "function"), "name");
   const [statut, faits] = statutEtFaits(content);
-  const parts = [`${typeof nom === "string" && stripPy(nom) ? enLigne(nom, 60) : "tool"} ${statut}`];
+  const parts = [`${typeof nom === "string" && nom.trim() ? enLigne(nom, 60) : "tool"} ${statut}`];
   const args = argumentsDict(appel);
   const cle = args
-    ? ARG_PRINCIPAL.find((k) => typeof args[k] === "string" && stripPy(args[k] as string))
+    ? ARG_PRINCIPAL.find((k) => typeof args[k] === "string" && (args[k] as string).trim())
     : undefined;
   if (args && cle) parts.push(`${cle}=${enLigne(args[cle] as string, 80)}`);
   parts.push(`${longueurCp(content)} chars`, ...faits);
@@ -301,7 +298,7 @@ export function mergeUserSuffix(content: unknown, suffix: string): unknown {
   if (Array.isArray(content)) return [...content, { type: "text", text: suffix }];
   const txt =
     typeof content === "string" ? content : content === null || content === undefined ? "" : strPy(content);
-  return stripPy(txt) ? `${txt}\n\n${suffix}` : suffix;
+  return txt.trim() ? `${txt}\n\n${suffix}` : suffix;
 }
 
 /** Rang de la question + empreinte sha1 (16 hex) de son contenu. */
@@ -437,7 +434,7 @@ export async function selectPruneKeys(
   let minGain =
     bestEffort("[context] prune minimum tokens", () => reglageEntier(config.PRUNE_MIN_TOKENS)) ?? 0;
   if (protect <= 0) protect = intPy(ctxSize * 0.2);
-  if (minGain <= 0) minGain = minPy(20_000, intPy(ctxSize * 0.1));
+  if (minGain <= 0) minGain = Math.min(20_000, intPy(ctxSize * 0.1));
 
   const turnIdx: number[] = [];
   let turns = 0;
@@ -603,7 +600,7 @@ export const VISION_SEUIL = 5;
 /** Copie où, au-delà de `seuil` images, seules les `keep` dernières restent ; les plus anciennes deviennent un court texte. */
 export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep): unknown[] {
   const imgIdx = messages.flatMap((m, i) => (porteImage(m) ? [i] : []));
-  if (imgIdx.length <= maxPy(0, keep, seuil)) return messages;
+  if (imgIdx.length <= Math.max(0, keep, seuil)) return messages;
   const toStrip = new Set(keep <= 0 ? imgIdx : imgIdx.slice(0, -keep));
   return messages.map((m, i) => {
     if (!toStrip.has(i)) return m;
@@ -625,9 +622,9 @@ export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep
 /** Cap d'émission d'un résultat d'outil en tokens : clamp(plancher, ratio × n_ctx, plafond). */
 export function emitCapTokens(ctxTokens: number | null | undefined): number {
   if (ctxTokens && ctxTokens > 0) {
-    return minPy(
+    return Math.min(
       BUDGET.emitCapMaxTokens,
-      maxPy(BUDGET.emitCapMinTokens, intPy(ctxTokens * BUDGET.emitCapRatio)),
+      Math.max(BUDGET.emitCapMinTokens, intPy(ctxTokens * BUDGET.emitCapRatio)),
     );
   }
   return BUDGET.emitCapMinTokens;
@@ -637,7 +634,7 @@ export function emitCapTokens(ctxTokens: number | null | undefined): number {
 export function emitCapChars(ctxTokens: number | null | undefined, modelId: string | null = null): number {
   const cap = tokensToChars(emitCapTokens(ctxTokens), modelId);
   const filet = tokensToCharsStable(BUDGET.sanitizeToolMaxTokens);
-  return maxPy(200, minPy(cap, filet - 5_000));
+  return Math.max(200, Math.min(cap, filet - 5_000));
 }
 
 /** Diff unifié retiré du résultat vu par le modèle (stats et sha gardés) ; inchangé si non JSON ou sans `diff`. */
@@ -746,7 +743,7 @@ export function prepareToolResultForModel(
       veritePy(config.DESKTOP_TOOL_RESULT_MAX_TOKENS) ? config.DESKTOP_TOOL_RESULT_MAX_TOKENS : 0,
     );
     const dkFloor = dkTokens > 0 ? tokensToCharsStable(dkTokens) : config.DESKTOP_TOOL_RESULT_MAX_CHARS;
-    cap = maxPy(cap, dkFloor);
+    cap = Math.max(cap, dkFloor);
   } else if (prune === "diff" || (!prune && (toolName === "edit_file" || toolName === "write_file"))) {
     texte = stripModelDiff(texte);
   }
@@ -867,7 +864,7 @@ export function ensureUserAnchor(messages: unknown[]): unknown[] {
     const first = insertAt < messages.length ? messages[insertAt] : null;
     if (!(estDict(first) && (first["role"] === "assistant" || first["role"] === "tool"))) return messages;
     log.info(
-      `[sanitize] la conversation commence par un ${strPy(first["role"])} après les system — ancre user posée en ` +
+      `[sanitize] la conversation commence par un ${first["role"]} après les system — ancre user posée en ` +
         `position ${insertAt} (gabarits à alternance stricte)`,
     );
     const out = [...messages];
@@ -895,7 +892,7 @@ const KEEP_RECENT_MIN = 6;
 
 /** Queue protégée : un tiers de la conversation, entre 6 et `keepRecentMsgs`. */
 export function effectiveKeepRecent(nMsgs: number): number {
-  return maxPy(KEEP_RECENT_MIN, minPy(BUDGET.keepRecentMsgs, Math.floor(nMsgs / 3)));
+  return Math.max(KEEP_RECENT_MIN, Math.min(BUDGET.keepRecentMsgs, Math.floor(nMsgs / 3)));
 }
 
 /** Dernier `user` non éphémère (ou ancre ré-épinglée `_task_anchor`) : l'énoncé de la tâche en cours. */
@@ -997,7 +994,7 @@ export async function enforceContextBudget(
     if (messages.length) note({ ctx_unknown: true });
     return messages;
   }
-  const fixed = maxPy(0, intPy(options.fixedOverheadTokens || 0));
+  const fixed = Math.max(0, intPy(options.fixedOverheadTokens || 0));
   const reserve = BUDGET.reserveTokens(ctxSize, options.genCapTokens ?? null);
   const budget = ctxSize - reserve - fixed;
   if (budget <= 0) {
@@ -1014,7 +1011,7 @@ export async function enforceContextBudget(
     return messages;
   }
   const n = messages.length;
-  const keepTailFrom = maxPy(0, n - effectiveKeepRecent(n));
+  const keepTailFrom = Math.max(0, n - effectiveKeepRecent(n));
   const prot = protectedIndices(messages, perMsg, budget);
   const droppable = atomicGroups(messages).filter(
     (grp) => !grp.some((j) => j >= keepTailFrom || prot.has(j) || role(messages[j]) === "system"),
@@ -1023,7 +1020,7 @@ export async function enforceContextBudget(
   let k = 0;
   const anchor = taskAnchorIndex(messages);
   const target = intPy(budget * DROP_LOW_WATERMARK);
-  const floor = droppable.slice(0, maxPy(0, intPy(options.dropFloor || 0)));
+  const floor = droppable.slice(0, Math.max(0, intPy(options.dropFloor || 0)));
   const dansCourant = (g: readonly number[]): boolean => anchor >= 0 && Math.min(...g) >= anchor;
   const retirer = (grp: readonly number[]): void => {
     for (const j of grp) dropped.add(j);
@@ -1145,7 +1142,7 @@ export async function fitContext(workingMessages: unknown[], options: OptionsFit
     signal: options.signal,
   });
   if (statsOut) {
-    statsOut["dropped"] = maxPy(
+    statsOut["dropped"] = Math.max(
       intPy(veritePy(statsOut["dropped"]) ? statsOut["dropped"] : 0),
       out.length - fitted.length,
       0,

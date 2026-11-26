@@ -4,7 +4,6 @@ import {
   floatPy,
   intPy,
   quotePy,
-  stripPy,
   strPy,
   urlsplit,
   veritePy,
@@ -52,7 +51,7 @@ export async function verifyLlmAvailability(): Promise<void> {
   let baseUrl = racineIntegre();
   let label = "Serveur LLM injoignable.";
   if (target !== null && !target.isDefault) {
-    const base = stripPy(target.baseUrl || "");
+    const base = (target.baseUrl || "").trim();
     if (!base) return;
     const p = urlsplit(base);
     baseUrl = `${p.scheme}://${p.netloc}`;
@@ -186,7 +185,7 @@ export function parsePrometheusMetrics(text: string | null | undefined): Record<
   const result: Record<string, number> = {};
   if (!text) return result;
   for (const brute of splitlinesPy(text)) {
-    const ligne = stripPy(brute);
+    const ligne = brute.trim();
     if (!ligne || ligne.startsWith("#")) continue;
     const parts = splitPy(ligne);
     if (parts.length >= 2) {

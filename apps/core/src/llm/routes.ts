@@ -14,7 +14,6 @@ import {
   nomTypePy,
   pyJsonDumps,
   quotePy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
@@ -120,7 +119,7 @@ function texteNettoye(data: unknown, cle: string): string {
   const s = veritePy(v) ? v : "";
   if (typeof s !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'strip'`);
-  return stripPy(s);
+  return s.trim();
 }
 
 /** `key in data` : clé d'un dict, élément d'une liste, sous-chaîne d'un texte ; TypeError sinon. */
@@ -248,7 +247,7 @@ async function moteurPour(
   uid: number,
   cle = "",
 ): Promise<EngineRef> {
-  const k = stripPy(cle || parametreRequete(requete, "engine") || BUILTIN_KEY);
+  const k = (cle || parametreRequete(requete, "engine") || BUILTIN_KEY).trim();
   const eng = await resolveEngineForUser(uid, k);
   if (eng === null) throw new HttpError(404, "Serveur introuvable");
   if (!(await exigerMoteurOuvert(dep.base, uid, eng.key))) throw new HttpError(403, "Serveur non autorisé");
@@ -884,7 +883,7 @@ async function progressionChargement(
   rep: FastifyReply,
 ): Promise<void> {
   const uid = utilisateur(req);
-  const modelId = stripPy(parametreRequete(req, "model_id") || "");
+  const modelId = (parametreRequete(req, "model_id") || "").trim();
   if (!modelId) throw new HttpError(400, "model_id requis");
   const eng = await moteurPour(dep, req, uid);
   const caps = eng.isBuiltin ? await engineCaps() : await engineCaps("", { engine: eng });

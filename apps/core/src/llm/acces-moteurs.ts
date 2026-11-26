@@ -11,7 +11,6 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
-  stripPy,
   veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -58,9 +57,9 @@ export class ValeurInvalide extends Error {
 
 /** `runtime_path` : surcharge du canal, sinon `ELPIS_RUNTIME_DIR/<nom>`, sinon le chemin historique. */
 export function cheminExecution(nom: string, surcharge: string, historique: string): string {
-  const propre = stripPy(process.env[surcharge] ?? "");
+  const propre = (process.env[surcharge] ?? "").trim();
   if (propre) return propre;
-  const racine = stripPy(process.env["ELPIS_RUNTIME_DIR"] ?? "");
+  const racine = (process.env["ELPIS_RUNTIME_DIR"] ?? "").trim();
   if (racine) return join(racine, nom);
   return historique || join("/tmp", nom);
 }
@@ -121,7 +120,7 @@ function avertir(message: string): void {
 /** `["builtin", null]`, `["conn", id]` ou `null` ; chiffres ASCII seulement, `"*"` n'est pas une clé de moteur. */
 export function parseKey(key: unknown): ["builtin", null] | ["conn", number] | null {
   if (typeof key !== "string") return null;
-  const k = stripPy(key);
+  const k = key.trim();
   if (k === BUILTIN_KEY) return [BUILTIN_KEY, null];
   const m = CONN_RE.exec(k);
   if (m === null) return null;
@@ -202,7 +201,7 @@ export async function normalizeEngineKeys(
       bad.push(reprPy(brute));
       continue;
     }
-    let k = stripPy(brute);
+    let k = brute.trim();
     if (k === ALL_KEY) {
       if (!out.includes(k)) out.push(k);
       continue;
@@ -529,7 +528,7 @@ export async function canUseEngine(
     throw new PolitiquesIllisibles("politiques illisibles");
   }
   const keys = resoudre(ctx, options.isAdmin).engine_keys;
-  return keys === null || keys.has(stripPy(key as string));
+  return keys === null || keys.has((key as string).trim());
 }
 
 /** `canUseEngine` pour une route : un contrôle qui n'a pas pu conclure rend 503 `access_check_failed` (à réessayer), ni 500 ni refus. */
@@ -683,7 +682,7 @@ export function peutUtiliserMoteurEnCache(base: Executeur, userId: unknown, key:
   }
   if (hit === undefined || p[0] === "conn") return true;
   const keys = resoudre(hit.ctx, null).engine_keys;
-  return keys === null || keys.has(stripPy(key as string));
+  return keys === null || keys.has((key as string).trim());
 }
 
 export function portAccesMoteurs(base: Executeur): PortAccesMoteurs {

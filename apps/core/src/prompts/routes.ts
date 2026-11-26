@@ -9,12 +9,10 @@ import {
   HttpError,
   intPy,
   iterExige,
-  longueurPy,
   nomTypePy,
-  prefixePy,
   reprPy,
-  stripPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Base, Ligne } from "@elpis/db";
 
@@ -49,7 +47,7 @@ function texteNettoye(data: unknown, cle: string): string {
   const v = getPy(data, cle, "");
   if (typeof v !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'strip'`);
-  return stripPy(v);
+  return v.trim();
 }
 
 /** `_tpl_body` : corps JSON objet, sinon 400. */
@@ -98,7 +96,7 @@ export function creerFamillePrompts(dep: DependancesPrompts): Famille {
         const content = texteNettoye(data, "content");
         let title = texteNettoye(data, "title");
         if (!content) throw new HttpError(400, "Content required");
-        if (!title) title = longueurPy(content) > 30 ? `${prefixePy(content, 30)}...` : content;
+        if (!title) title = content.length > 30 ? `${safeSlice(content, 0, 30)}...` : content;
         return { id: await savePrompt(base, uid, title, content), ok: true };
       }),
       route("DELETE", "/api/prompts/:prompt_id", async (req) => {

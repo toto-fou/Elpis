@@ -6,7 +6,6 @@ import {
   intPy,
   quotePy,
   strPy,
-  stripPy,
   veritePy,
   estDict,
   getPy,
@@ -442,7 +441,7 @@ export function sanitizeReasoningEffort(samplingOverride: unknown): string | nul
   if (!estDict(samplingOverride)) return null;
   const v = getPy(samplingOverride, "reasoning_effort");
   if (typeof v === "string") {
-    const n = stripPy(v).toLowerCase();
+    const n = v.trim().toLowerCase();
     if (EFFORTS_SURCHARGE.includes(n)) return n;
   }
   return null;

@@ -6,7 +6,6 @@ import {
   comparePointsDeCode,
   estErreurAnnulation,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
   estDict,
@@ -144,7 +143,7 @@ ${o.shellJob ? LIGNE_COMMANDES_LONGUES : ""}</runtime_context>`;
 
 /** Liste explicite des outils appelables cette session, triée et groupée par catégorie ; `""` si aucun. */
 export function buildActiveToolsManifest(allowedToolNames: Iterable<unknown>): string {
-  const names = [...new Set([...allowedToolNames].map((n) => stripPy(strPy(n))).filter((n) => n))].sort(
+  const names = [...new Set([...allowedToolNames].map((n) => strPy(n).trim()).filter((n) => n))].sort(
     comparePointsDeCode,
   );
   if (!names.length) return "";
@@ -211,7 +210,7 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
       if (block) blocks.push(neutraliserBalisesHarnais(neutraliserMarqueursTour(block)));
     }
     if (!blocks.length) return "";
-    const header = stripPy(config.SYSTEM_PROMPT_AX_MEMORY_HEADER || "");
+    const header = (config.SYSTEM_PROMPT_AX_MEMORY_HEADER || "").trim();
     if (!header) {
       log.debug("[ax] header prompt vide/absent → skip injection");
       throw new SautAx();
@@ -231,17 +230,16 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
 }
 
 function texteDesParts(c: unknown[]): string {
-  return stripPy(
-    c
-      .filter((b) => estDict(b) && typeof b["text"] === "string")
-      .map((b) => (b as Dict)["text"] as string)
-      .join(" "),
-  );
+  return c
+    .filter((b) => estDict(b) && typeof b["text"] === "string")
+    .map((b) => (b as Dict)["text"] as string)
+    .join(" ")
+    .trim();
 }
 
 /** Bloc opérationnel fusionné dans le premier message system (porteurs de résumé exclus), sinon inséré en tête ; mute la liste. */
 export function foldOperationalBlock(workingMessages: unknown[], opText: string): void {
-  const op = stripPy(opText || "");
+  const op = (opText || "").trim();
   if (!op) return;
   const lead: number[] = [];
   for (let i = 0; i < workingMessages.length; i++) {
@@ -255,7 +253,7 @@ export function foldOperationalBlock(workingMessages: unknown[], opText: string)
   const parts: string[] = [];
   for (const i of lead) {
     const c = lire(workingMessages[i], "content");
-    if (typeof c === "string" && stripPy(c)) parts.push(stripPy(c));
+    if (typeof c === "string" && c.trim()) parts.push(c.trim());
     else if (Array.isArray(c)) {
       const txt = texteDesParts(c);
       if (txt) parts.push(txt);
@@ -282,7 +280,7 @@ export async function assembleOperationalContext(
   const username = options.username;
   const hasSystem = messages.some((m) => lire(m, "role") === "system");
   let working: unknown[] = [];
-  const defaultSys = stripPy(config.SYSTEM_PROMPT_DEFAULT || "");
+  const defaultSys = (config.SYSTEM_PROMPT_DEFAULT || "").trim();
   if (!hasSystem && defaultSys) working.push({ role: "system", content: defaultSys });
 
   const active: Set<string> =
@@ -297,7 +295,7 @@ export async function assembleOperationalContext(
       portPromptsCapacites().capabilityWantsRuntimeContext(active),
     ) ?? true;
   const alreadyHasCtx = messages.some((m) => lire(m, "role") === "system" && contientRuntimeContext(m));
-  const shellJob = allowed.some((n) => stripPy(strPy(n)) === "shell_job");
+  const shellJob = allowed.some((n) => strPy(n).trim() === "shell_job");
   const runtimeCtx =
     wantRuntimeCtx && !alreadyHasCtx ? await buildRuntimeSandboxContext(username, { shellJob }) : "";
 

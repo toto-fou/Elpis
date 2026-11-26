@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/platform/journal.ts — seul point d'écriture vers la console du navigateur (règle `no-console` ailleurs). */
+/** frontend/src/platform/journal.ts — the only place that writes to the browser console (`no-console` elsewhere). */
 /* eslint-disable no-console */
 
-const INTERVALLE_LIMITE_MS = 30_000;
-const dernieresAlertes = new Map<string, number>();
+const THROTTLE_MS = 60_000;
+const MAX_KEYS = 500;
+const lastWarnAt = new Map<string, number>();
 
 export const journal = {
   debug: (...args: unknown[]): void => console.debug(...args),
   info: (...args: unknown[]): void => console.info(...args),
   avertir: (...args: unknown[]): void => console.warn(...args),
-  /** Warns at most once per `key` every 30 s: for failures inside loops and polling. */
+  /** Warns at most once per `key` per minute: for failures in loops, polling and rendering. */
   warnThrottled: (key: string, ...args: unknown[]): void => {
-    const maintenant = Date.now();
-    const derniere = dernieresAlertes.get(key);
-    if (derniere !== undefined && maintenant - derniere < INTERVALLE_LIMITE_MS) return;
-    dernieresAlertes.set(key, maintenant);
+    const now = Date.now();
+    const last = lastWarnAt.get(key);
+    if (last !== undefined && now - last < THROTTLE_MS) return;
+    if (lastWarnAt.size >= MAX_KEYS) lastWarnAt.clear();
+    lastWarnAt.set(key, now);
     console.warn(...args);
   },
   erreur: (...args: unknown[]): void => console.error(...args),

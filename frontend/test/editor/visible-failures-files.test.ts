@@ -165,7 +165,7 @@ describe("journal.warnThrottled", () => {
     journal.warnThrottled("k", "second");
     journal.warnThrottled("other", "third");
     expect(avertir).toHaveBeenCalledTimes(2);
-    vi.advanceTimersByTime(31_000);
+    vi.advanceTimersByTime(61_000);
     journal.warnThrottled("k", "again");
     expect(avertir).toHaveBeenCalledTimes(3);
     vi.useRealTimers();

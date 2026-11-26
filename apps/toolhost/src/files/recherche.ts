@@ -3,12 +3,9 @@
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
 import {
   comparePointsDeCode,
-  compilerRe,
-  ErreurRe,
   getPy,
   HttpError,
   pyJsonLoadsOctets,
-  RegexNonGeree,
   reprPy,
   stripPy,
   veritePy,
@@ -77,17 +74,6 @@ function motifNom(d: unknown): string {
   return g as string;
 }
 
-/** `re.compile(query)` pour un 400 lisible (les refus de Python ne dépendent pas d'IGNORECASE) ; un motif valide mais intraduisible est laissé à l'agent. */
-function validerRegex(query: string): void {
-  try {
-    compilerRe(query);
-  } catch (e) {
-    if (e instanceof RegexNonGeree) return;
-    if (e instanceof ErreurRe) throw new HttpError(400, `Regex invalide : ${e.message}`);
-    throw e;
-  }
-}
-
 async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> {
   const uid = uidDe(q);
   const d = corps(q);
@@ -98,7 +84,6 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
   const sensible = veritePy(getPy(d, "case_sensitive", false));
   const motif = motifNom(d);
   const caches = veritePy(getPy(d, "include_hidden", false));
-  if (regex) validerRegex(query);
   const debut = performance.now();
   const [fichiers, tronque, trouves, bilan] = await parAgent("Recherche", async () => {
     const agent = await ctx.bac.agent(uid);

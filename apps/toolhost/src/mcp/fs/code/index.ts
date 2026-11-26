@@ -1,24 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/index.ts — code_intel.py : langage d'après l'extension, plans, symboles, définitions, références et résumé (Python par un analyseur TS, autres langages par les replis sans tree-sitter). */
 import type { Dict } from "@elpis/common";
-import {
-  chercher,
-  compilerPy,
-  echapperPy,
-  estAlnumPy,
-  lowerPy,
-  prefixePy,
-  rstripPy,
-  splitlinesPy,
-  stripPy,
-  strPy,
-} from "@elpis/common";
+import { estAlnumPy, lowerPy, prefixePy, rstripPy, splitlinesPy, stripPy, strPy } from "@elpis/common";
 
+import { matcher, wholeWordPattern } from "../pattern";
 import { chargerTout, DatePy, DictPy, ErreurYaml } from "../yaml-py";
 import {
   localiserCle,
   localiserNom,
-  motif,
   outlineBash,
   outlineJs,
   outlineJson,
@@ -244,12 +233,12 @@ function normRobot(s: string): string {
 }
 
 function parLigne(texte: string, nettoye: string, nom: string, max: number): Dict[] {
-  const m = compilerPy(`\\b${echapperPy(nom)}\\b`);
+  const trouve = matcher(wholeWordPattern(nom));
   const orig = splitlinesPy(texte);
   const net = splitlinesPy(nettoye);
   const sortie: Dict[] = [];
   for (let i = 0; i < Math.min(orig.length, net.length); i++)
-    if (chercher(m, net[i] as string) !== null) {
+    if (trouve(net[i] as string)) {
       sortie.push({ line: i + 1, text: rstripPy(prefixePy(orig[i] as string, 200)) });
       if (sortie.length >= max) break;
     }
@@ -264,14 +253,9 @@ export function trouverReferences(texte: string, langage: string, nom: string, m
   if (langage === "javascript" || langage === "typescript")
     return parLigne(texte, sansChainesNiCommentaires(texte), nom, max);
   if (langage === "bash") {
-    const sansCommentaires = texte.replace(
-      motif(String.raw`(^|\s)#[^\n]*`).re,
-      (tout: string, ...g: unknown[]) => {
-        const groupes = g[g.length - 1] as Record<string, string> | undefined;
-        const tete = groupes?.["g1"] ?? "";
-        return tete + " ".repeat(tout.length - tete.length);
-      },
-    );
+    const sansCommentaires = texte.replace(/(^|\s)#[^\n]*/gu, (tout: string, tete: string) => {
+      return tete + " ".repeat(tout.length - tete.length);
+    });
     return parLigne(texte, sansChainesNiCommentaires(sansCommentaires), nom, max);
   }
   if (langage === "robot") {

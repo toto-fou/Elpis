@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/navigation.ts — outil `code` (fs_tools.py) : plan d'un fichier ou d'un lot, symboles, définitions et références sous un dossier (préfiltre par l'agent, lectures groupées). */
 import { estErreurAgent } from "@elpis/sandbox";
-import {
-  compilerPy,
-  intPy,
-  longueurPy,
-  lowerPy,
-  poserCle,
-  stripPy,
-  strPy,
-  trouverTout,
-  veritePy,
-} from "@elpis/common";
+import { intPy, longueurPy, lowerPy, poserCle, stripPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { asList, getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -49,15 +39,15 @@ export interface ArgsCode {
   readonly recursive: boolean;
 }
 
-const SEPARATEURS = compilerPy("[\\W_]+");
+const SEPARATEURS = /[^\p{L}\p{N}]+/gu;
 
 /** `max(re.split(r"[\W_]+", s), key=len)` : le plus long fragment alphanumérique (le premier à égalité). */
 export function plusLongFragment(s: string): string {
   const morceaux: string[] = [];
   let debut = 0;
-  for (const m of trouverTout(SEPARATEURS, s)) {
-    morceaux.push(s.slice(debut, m.debut));
-    debut = m.fin;
+  for (const m of s.matchAll(SEPARATEURS)) {
+    morceaux.push(s.slice(debut, m.index));
+    debut = m.index + m[0].length;
   }
   morceaux.push(s.slice(debut));
   let meilleur = morceaux[0] as string;

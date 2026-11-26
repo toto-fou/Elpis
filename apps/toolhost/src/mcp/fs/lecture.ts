@@ -2,17 +2,14 @@
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
 import { estErreurAgent } from "@elpis/sandbox";
 import {
-  compilerPy,
   ErreurJsonPy,
   ErreurPython,
-  ErreurRe,
   intPy,
   longueurPy,
   poserCle,
   prefixePy,
   pyJsonDumps,
   pyJsonLoads,
-  RE_IGNORECASE,
   splitlinesPy,
   strPy,
   suffixePy,
@@ -28,6 +25,7 @@ import { Espace } from "../espace";
 import { errAgentLien, HASH_MAX, mime, relDe, sha256, statEntree, strErreur } from "./acces";
 import { decoderPy } from "./codecs";
 import { errFs, estValueError, verifierRegexSure } from "./edition";
+import { compilePattern, PatternError } from "./pattern";
 import { conventions, encodageBom, estTexte, formaterLignes, tronquer, tronquerSur } from "./texte";
 import { charger, dumpPy, ErreurYaml } from "./yaml-py";
 
@@ -325,7 +323,7 @@ async function lireGrosTexte(
 
   if (a.grep) {
     verifierRegexSure(a.grep);
-    const motif = compilerPy(a.grep, a.ignore_case ? RE_IGNORECASE : 0);
+    const motif = compilePattern(a.grep, { ignoreCase: a.ignore_case });
     const ctxN = Math.max(0, intPy(a.grep_context || 0));
     const avant = new FileBornee<[number, number, string | null]>(Number.MAX_SAFE_INTEGER);
     let garde = 0;
@@ -625,7 +623,7 @@ async function lireUn(
       try {
         return await lireGrosTexte(esp, rel, info, a, enc, fil);
       } catch (x) {
-        if (x instanceof ErreurRe)
+        if (x instanceof PatternError)
           return errFs(`bad_regex: ${x.message}`, "Escape special chars with \\ .", info);
         throw x;
       }
@@ -740,9 +738,9 @@ async function lireUn(
     let motif;
     try {
       verifierRegexSure(a.grep);
-      motif = compilerPy(a.grep, a.ignore_case ? RE_IGNORECASE : 0);
+      motif = compilePattern(a.grep, { ignoreCase: a.ignore_case });
     } catch (x) {
-      if (x instanceof ErreurRe)
+      if (x instanceof PatternError)
         return errFs(`bad_regex: ${x.message}`, "Escape special chars with \\ .", info);
       throw x;
     }

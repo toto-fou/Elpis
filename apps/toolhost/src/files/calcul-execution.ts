@@ -4,9 +4,10 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
-import { ErreurPython, gabaritPy, HttpError } from "@elpis/common";
-import type { MotifPy } from "@elpis/common";
+import { ErreurPython, HttpError } from "@elpis/common";
 
+import { parseTemplate } from "../mcp/fs/pattern";
+import type { ModelPattern } from "../mcp/fs/pattern";
 import { traiter } from "./calcul-fil";
 import type { ActionRegex, RequeteFil, ReponseFil, ResultatFil, ResultatRegex } from "./calcul-fil";
 import type { SpecRemplacement } from "./remplacement";
@@ -145,7 +146,7 @@ export class SessionCalcul {
   }
 
   /** Recherche d'un motif compilé ; échéance dépassée : thread tué, `ValueError` lue par le modèle, et plus aucune recherche pour cet appel. */
-  private async regex<T extends ResultatRegex>(motif: MotifPy, action: ActionRegex): Promise<T> {
+  private async regex<T extends ResultatRegex>(motif: ModelPattern, action: ActionRegex): Promise<T> {
     if (this.budgetRegex <= 0) throw new ErreurPython("ValueError", REGEX_LENTE);
     const debut = Date.now();
     try {
@@ -160,27 +161,27 @@ export class SessionCalcul {
     }
   }
 
-  /** Indices croissants des `lignes` où `pattern.search` trouve. */
-  lignes(motif: MotifPy, lignes: readonly string[]): Promise<Uint32Array> {
+  /** Indices croissants des `lignes` où le motif trouve. */
+  lignes(motif: ModelPattern, lignes: readonly string[]): Promise<Uint32Array> {
     if (!lignes.length) return Promise.resolve(new Uint32Array(0));
     const longueurs = Uint32Array.from(lignes, (l) => l.length);
     return this.regex<Uint32Array>(motif, { quoi: "lignes", texte: lignes.join(""), longueurs });
   }
 
-  /** `pattern.search(texte)` trouve-t-il ? */
-  present(motif: MotifPy, texte: string): Promise<boolean> {
+  /** Le motif trouve-t-il quelque part dans `texte` ? */
+  present(motif: ModelPattern, texte: string): Promise<boolean> {
     return this.regex<boolean>(motif, { quoi: "present", texte });
   }
 
-  /** `pattern.finditer(texte)` : début et fin de chaque correspondance à la suite, en unités UTF-16. */
-  occurrences(motif: MotifPy, texte: string): Promise<Uint32Array> {
+  /** Début et fin de chaque correspondance à la suite, en unités UTF-16. */
+  occurrences(motif: ModelPattern, texte: string): Promise<Uint32Array> {
     return this.regex<Uint32Array>(motif, { quoi: "occurrences", texte });
   }
 
-  /** `pattern.subn` : gabarit analysé ici avant toute recherche (mêmes refus, comme Python), remplacement dans le thread. */
-  async subn(motif: MotifPy, repl: string, texte: string, count = 0): Promise<[string, number]> {
-    if (repl.includes("\\")) gabaritPy(repl, motif);
-    return this.regex<[string, number]>(motif, { quoi: "subn", repl, texte, count });
+  /** Remplacement des `count` premières occurrences (toutes si 0) : gabarit analysé ici avant toute recherche (un gabarit invalide est refusé), remplacement dans le thread. */
+  async subn(motif: ModelPattern, repl: string, texte: string, count = 0): Promise<[string, number]> {
+    const gabarit = parseTemplate(repl, motif);
+    return this.regex<[string, number]>(motif, { quoi: "subn", gabarit, texte, count });
   }
 
   /** Thread tué (requêtes en cours : `DelaiCalcul`). */

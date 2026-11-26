@@ -2586,12 +2586,7 @@
   },
   "apps/toolhost/src/files/calcul-execution.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/files/calcul-fil.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/files/commun.ts": {
@@ -2626,7 +2621,7 @@
   },
   "apps/toolhost/src/files/recherche.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 6
     }
   },
   "apps/toolhost/src/files/remplacement.ts": {
@@ -2721,7 +2716,7 @@
   },
   "apps/toolhost/src/mcp/fs/code/autres.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 10
     }
   },
   "apps/toolhost/src/mcp/fs/code/expr-py.ts": {
@@ -2731,12 +2726,12 @@
   },
   "apps/toolhost/src/mcp/fs/code/index.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 13
     }
   },
   "apps/toolhost/src/mcp/fs/code/python.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/toolhost/src/mcp/fs/ecriture.ts": {
@@ -2746,7 +2741,7 @@
   },
   "apps/toolhost/src/mcp/fs/edition.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 9
     }
   },
   "apps/toolhost/src/mcp/fs/famille.ts": {
@@ -2761,7 +2756,7 @@
   },
   "apps/toolhost/src/mcp/fs/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 15
     }
   },
   "apps/toolhost/src/mcp/fs/liste.ts": {
@@ -2771,7 +2766,7 @@
   },
   "apps/toolhost/src/mcp/fs/navigation.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/toolhost/src/mcp/fs/texte.ts": {
@@ -2806,7 +2801,7 @@
   },
   "apps/toolhost/src/mcp/git/ecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 3
     }
   },
   "apps/toolhost/src/mcp/git/famille.ts": {
@@ -2856,7 +2851,7 @@
   },
   "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/toolhost/src/mcp/shell/jobs/routes.ts": {
@@ -3255,7 +3250,7 @@
   },
   "apps/toolhost/test/securite-regex-fil.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     },
     "no-restricted-imports": {
       "count": 1
@@ -3263,7 +3258,7 @@
   },
   "apps/toolhost/test/securite-regex-sans-fil.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/test/shell-detache.test.ts": {

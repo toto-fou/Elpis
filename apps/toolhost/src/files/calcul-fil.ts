@@ -2,9 +2,10 @@
 /** apps/toolhost/src/files/calcul-fil.ts — thread de calcul d'une requête (remplacements de l'éditeur, texte d'un .docx, motifs des outils) : un calcul coûteux n'occupe que lui (la boucle de l'hôte reste libre), tué à l'échéance. */
 import { parentPort, workerData } from "node:worker_threads";
 
-import { chercher, HttpError, subn, trouverTout } from "@elpis/common";
-import type { MotifPy } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 
+import { findAll, matcher, substitute } from "../mcp/fs/pattern";
+import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
 import { texteDocx } from "../office/docx";
 import { remplacement, Remplaceur } from "./remplacement";
 import type { Echantillon, SpecRemplacement } from "./remplacement";
@@ -12,12 +13,12 @@ import type { Echantillon, SpecRemplacement } from "./remplacement";
 /** Résultat transmis : échantillons et nombre (aperçu), ou nouveau texte (application), ou raison, ou rien. */
 export type ResultatFil = { n: number; echantillons: Echantillon[]; nouveau?: string } | string | null;
 
-/** Recherche d'un motif déjà compilé : par ligne (`longueurs` découpe `texte`), présence, `finditer` ou `subn`. */
+/** Recherche d'un motif déjà compilé : par ligne (`longueurs` découpe `texte`), présence, toutes les occurrences ou remplacement par un gabarit déjà analysé. */
 export type ActionRegex =
   | { quoi: "lignes"; texte: string; longueurs: Uint32Array }
   | { quoi: "present"; texte: string }
   | { quoi: "occurrences"; texte: string }
-  | { quoi: "subn"; repl: string; texte: string; count: number };
+  | { quoi: "subn"; gabarit: readonly TemplatePiece[]; texte: string; count: number };
 
 export type ResultatRegex = Uint32Array | boolean | [string, number];
 
@@ -39,7 +40,7 @@ export type RequeteFil =
       brut: Uint8Array | null;
     }
   | { id: number; op: "docx"; donnees: Uint8Array }
-  | { id: number; op: "regex"; motif: MotifPy; action: ActionRegex };
+  | { id: number; op: "regex"; motif: ModelPattern; action: ActionRegex };
 
 /** Erreur transmise ; `statut` et `detail` pour une `HttpError`. */
 export interface ErreurFil {
@@ -90,15 +91,17 @@ export function traiterUn(r: Extract<RequeteFil, { op: "un" }>): ResultatFil {
     : res;
 }
 
-function traiterRegex(m: MotifPy, a: ActionRegex): ResultatRegex {
-  if (a.quoi === "present") return chercher(m, a.texte) !== null;
-  if (a.quoi === "subn") return subn(m, a.repl, a.texte, a.count);
+function traiterRegex(m: ModelPattern, a: ActionRegex): ResultatRegex {
+  if (a.quoi === "present") return matcher(m)(a.texte);
+  if (a.quoi === "subn") return substitute(m, a.gabarit, a.texte, a.count);
   const sortie: number[] = [];
-  if (a.quoi === "occurrences") for (const c of trouverTout(m, a.texte)) sortie.push(c.debut, c.fin);
+  if (a.quoi === "occurrences")
+    for (const c of findAll(m, a.texte)) sortie.push(c.index, c.index + c[0].length);
   else {
+    const trouve = matcher(m);
     let pos = 0;
     for (const [k, n] of a.longueurs.entries()) {
-      if (chercher(m, a.texte.slice(pos, pos + n)) !== null) sortie.push(k);
+      if (trouve(a.texte.slice(pos, pos + n))) sortie.push(k);
       pos += n;
     }
   }

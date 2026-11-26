@@ -27,6 +27,7 @@ import goldenDesktop from "./desktop/desktop.golden.json" with { type: "json" };
 import { avecFilCalcul } from "../files/calcul-execution";
 import type { Journal } from "../journal";
 import type { ClientRappel, CompteSigne } from "../rappel";
+import { fromRegExp } from "./fs/pattern";
 import type { FabriqueNative } from "./natives";
 
 export const AGENT_UTILISATEUR_HOTE = "elpis-toolhost";
@@ -122,7 +123,7 @@ export function brancherBureau(rappel: ClientRappel, journal: Journal): void {
     },
   });
   installerPrimitivesBureau(PRIMITIVES_AGENT);
-  installerRechercheRegex((motif, texte) => avecFilCalcul((fil) => fil.present(motif, texte)));
+  installerRechercheRegex((motif, texte) => avecFilCalcul((fil) => fil.present(fromRegExp(motif.re), texte)));
   installerComptesBureau({
     estAdmin: async (nom) => (await rappel.identityForUsername(nom))?.is_admin === true,
   });

@@ -233,7 +233,7 @@
     {
       "name": "git_write",
       "title": "Git Write",
-      "description": "Modify repo files (doesn't stage or commit). Actions: write|replace.\n\nwrite   : create / overwrite / append. mode=overwrite|append. content=text.\nreplace : find+replace in file. find=text, replace=text, regex=bool.\ndry_run : preview changes without writing.",
+      "description": "Modify repo files (doesn't stage or commit). Actions: write|replace.\n\nwrite   : create / overwrite / append. mode=overwrite|append. content=text.\nreplace : find+replace in file. find=text, replace=text, regex=bool.\nWith regex=true, find is a JavaScript regular expression (Unicode mode); the Python spellings\n(?P<name>\u2026), \\A, \\Z and a leading (?i)/(?m)/(?s) are accepted.\ndry_run : preview changes without writing.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

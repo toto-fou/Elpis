@@ -232,7 +232,7 @@ const CURRENCIES: readonly (readonly [string, string])[] = [
   ["jpy", "¥"],
 ];
 /** Devises par longueur décroissante (tri stable de Python). */
-const CURRENCIES_TRIEES = [...CURRENCIES].sort((a, b) => Array.from(b[0]).length - Array.from(a[0]).length);
+const CURRENCIES_TRIEES = [...CURRENCIES].sort((a, b) => b[0].length - a[0].length);
 const SCALES = new Map<string, number>([
   ["k", 1e3],
   ["m", 1e6],
@@ -279,18 +279,6 @@ function separerValeurUnite(s: string): [string, string] | null {
 }
 const RE_SEULEMENT_CHIFFRES = /^-?[\p{Nd}.,]+$/u;
 
-/** Retire les `n` premiers points de code. */
-function sansDebut(s: string, n: number): string {
-  return Array.from(s).slice(n).join("");
-}
-
-/** Retire les `n` derniers points de code. */
-function sansFin(s: string, n: number): string {
-  return Array.from(s)
-    .slice(0, Math.max(0, Array.from(s).length - n))
-    .join("");
-}
-
 /** Lit un nombre « à la française » ou autre ; `value` est null si illisible. */
 export function toNumber(v: unknown): Num {
   if (v === null || v === undefined) return new Num(null);
@@ -318,8 +306,7 @@ export function toNumber(v: unknown): Num {
   for (const [sym, u] of CURRENCIES_TRIEES) {
     if (low.endsWith(sym) || low.startsWith(sym)) {
       unit = unit !== null && unit !== "" ? unit : u;
-      const n = Array.from(sym).length;
-      s = low.startsWith(sym) ? sansDebut(s, n) : sansFin(s, n);
+      s = low.startsWith(sym) ? s.slice(sym.length) : s.slice(0, Math.max(0, s.length - sym.length));
       s = s.trim();
       break;
     }

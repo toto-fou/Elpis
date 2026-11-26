@@ -15,6 +15,7 @@ import {
   nfcPy,
   reprFlottant,
   stripPy,
+  trimKeyText,
   strPy,
   BLANC_PY,
   longueurPy,
@@ -141,9 +142,9 @@ export function normalizeForMatch(s: string | null | undefined): string {
   return t;
 }
 
-/** Id court stable : sha1 du contenu strippé en NFC. */
+/** Id court stable : sha1 du contenu en NFC ; `trimKeyText` et `nfcPy` ici seulement parce que les ids déjà stockés en dépendent (U+001C..U+001F, U+0085 retirés, U+FEFF gardé ; points de code non assignés en Unicode 15.1 non normalisés). */
 export function computeEntryId(text: string | null | undefined, length = 4): string {
-  const norme = nfcPy(stripPy(text || ""));
+  const norme = nfcPy(trimKeyText(text || ""));
   exigerUtf8(norme);
   return createHash("sha1")
     .update(norme, "utf8")

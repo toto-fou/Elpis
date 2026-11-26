@@ -1,0 +1,1 @@
+- Memory: entry ids are computed with `trimKeyText` instead of the Python-named `stripPy`; ids are unchanged.

@@ -233,7 +233,7 @@ describe("`_session_uid_any` sur une vraie session", () => {
     await t.base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
     const base = Object.create(t.base, {
       get: {
-        value: (sql: string, params: unknown[]) =>
+        value: (sql: string, params: Parameters<typeof t.base.get>[1]) =>
           sql.startsWith("SELECT * FROM users")
             ? Promise.reject(new Error("base indisponible"))
             : t.base.get(sql, params),

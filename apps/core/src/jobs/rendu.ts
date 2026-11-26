@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/rendu.ts — événements d'un job : charge reçue assainie et bornée, texte `<job_event>` remis au modèle (cadre de donnée, journal échappé, 3 Ko par événement, 8 Ko par lot ; JB-14, JB-15 ; fin d'un sous-agent en fond rendue entière), résumés en français. */
-import { estDict, FlottantPy } from "@elpis/common";
+import { bestEffort, estDict, FlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
@@ -153,11 +153,11 @@ export function assainirCharge(brut: unknown, maxOctets: number, interne = false
 
 /** Charge relue en base (déjà assainie à l'arrivée). */
 export function lireCharge(json: string): ChargeEvenement | null {
-  try {
-    return assainirCharge(JSON.parse(json) as unknown, Number.MAX_SAFE_INTEGER, true);
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort("[jobs] read stored event payload", () =>
+      assainirCharge(JSON.parse(json) as unknown, Number.MAX_SAFE_INTEGER, true),
+    ) ?? null
+  );
 }
 
 /** `10m03s` : durée courte pour le modèle. */

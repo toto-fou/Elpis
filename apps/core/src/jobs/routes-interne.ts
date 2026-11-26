@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/routes-interne.ts — `/api/internal/jobs*` appelées par l'hôte d'outils (jeton de service, enveloppe signée du compte) : enregistrement d'un job, lancement, événements, listes ; la reprise est poussée par le core (`ServiceJobs.veiller`). */
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
+import { bestEffort } from "@elpis/common";
 import { entrees, py } from "@elpis/http";
 
 import { compterActifs, listerJobs } from "./magasin";
@@ -53,7 +54,8 @@ export function creerFamilleInterneJobs(dep: DependancesInterneJobs): Famille {
         traiter: async (req) => {
           const { uid } = await compteSigne(dep, req);
           const c = entrees(req, { body: ENREGISTREMENT }).body;
-          const hote = (await sandboxHostFor(uid, false).catch(() => null))?.id ?? "";
+          const hote =
+            (await bestEffort("[jobs] resolve sandbox host", () => sandboxHostFor(uid, false)))?.id ?? "";
           return s.enregistrer(uid, c, hote);
         },
       },

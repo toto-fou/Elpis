@@ -2,7 +2,7 @@
 /** apps/core/src/jobs/magasin.ts — tables `shell_jobs` et `shell_job_events` : commandes et sous-agents en fond enregistrés sous limites atomiques, états, événements dédoublonnés `(job_id, seq)`, prise atomique des non livrés, listes, purges. */
 import { randomBytes } from "node:crypto";
 
-import { estDict, pyJsonLoads } from "@elpis/common";
+import { bestEffort, estDict, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base, Executeur } from "@elpis/db";
 
@@ -83,22 +83,14 @@ const TERMINAUX_SQL = `(${ETATS_TERMINAUX.map((e) => `'${e}'`).join(", ")})`;
 
 function dictJson(v: unknown, defaut: Dict = {}): Dict {
   if (typeof v !== "string") return defaut;
-  try {
-    const d = JSON.parse(v) as unknown;
-    return estDict(d) ? d : defaut;
-  } catch {
-    return defaut;
-  }
+  const d = bestEffort("[jobs] parse stored dict", () => JSON.parse(v) as unknown);
+  return estDict(d) ? d : defaut;
 }
 
 function listeJson(v: unknown): string[] {
   if (typeof v !== "string") return [];
-  try {
-    const l = JSON.parse(v) as unknown;
-    return Array.isArray(l) ? l.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
+  const l = bestEffort("[jobs] parse stored list", () => JSON.parse(v) as unknown);
+  return Array.isArray(l) ? l.filter((x): x is string => typeof x === "string") : [];
 }
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : nombre(v));
@@ -674,13 +666,10 @@ export async function lireConversation(
 ): Promise<{ title: string; meta: Dict } | null> {
   const r = await x.get("SELECT title, meta_json FROM chats WHERE id=? AND user_id=?", [chatId, uid]);
   if (!r) return null;
-  let meta: Dict;
-  try {
-    const m = typeof r["meta_json"] === "string" && r["meta_json"] ? pyJsonLoads(r["meta_json"]) : {};
-    meta = estDict(m) ? m : {};
-  } catch {
-    meta = {};
-  }
+  const m = bestEffort("[jobs] parse chat meta", () =>
+    typeof r["meta_json"] === "string" && r["meta_json"] ? pyJsonLoads(r["meta_json"]) : {},
+  );
+  const meta: Dict = estDict(m) ? m : {};
   return { title: String(r["title"] ?? ""), meta };
 }
 

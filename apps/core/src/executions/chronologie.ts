@@ -2,6 +2,9 @@
 /** apps/core/src/executions/chronologie.ts — chronologie d'une exécution (tours LLM, appels d'outils, exécutions filles) et export aux secrets masqués (port de shared_infra/observability/runs_timeline.py). */
 import {
   BLANC_PY,
+  bestEffort,
+  ErreurJsonPy,
+  ErreurPython,
   estDict,
   FlottantPy,
   motifPy,
@@ -73,12 +76,12 @@ const jsonPy = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
 /** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué. */
 export function argumentPrincipal(argumentsBruts: unknown): string {
-  let args: unknown;
-  try {
-    args = typeof argumentsBruts === "string" ? pyJsonLoads(argumentsBruts) : argumentsBruts;
-  } catch {
-    return prefixePy(String(argumentsBruts), ARGUMENT_MAX);
-  }
+  const args = bestEffort(
+    "[executions] parse tool arguments",
+    () => (typeof argumentsBruts === "string" ? pyJsonLoads(argumentsBruts) : argumentsBruts),
+    (e) => e instanceof ErreurJsonPy || e instanceof ErreurPython,
+  );
+  if (args === undefined) return prefixePy(String(argumentsBruts), ARGUMENT_MAX);
   if (!estDict(args)) return prefixePy(strPy(args), ARGUMENT_MAX);
   for (const cle of CLES_PRINCIPALES) {
     const v = args[cle];
@@ -97,12 +100,11 @@ async function appelsDuMessage(
 ): Promise<Map<string, Dict>> {
   const rendu = new Map<string, Dict>();
   if (!chatId) return rendu;
-  let chat: Dict;
-  try {
-    chat = (await getChat(x, Math.trunc(Number(userId)), strPy(chatId))) ?? {};
-  } catch {
-    return rendu;
-  }
+  const lu = await bestEffort("[executions] read chat for timeline", () =>
+    getChat(x, Math.trunc(Number(userId)), strPy(chatId)),
+  );
+  if (lu === undefined) return rendu;
+  const chat: Dict = lu ?? {};
   const entree = (id: string): Dict => {
     let d = rendu.get(id);
     if (d === undefined) rendu.set(id, (d = {}));

@@ -1,0 +1,1 @@
+- Auth: cookie, bearer and token readers use native `trim()`; the whitespace set no longer includes U+001C..U+001F and U+0085 (not deliverable in an HTTP header) and now includes U+FEFF.

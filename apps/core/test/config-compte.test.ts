@@ -228,7 +228,7 @@ describe("`_session_uid_any` sur une vraie session", () => {
     expect(await sessionUidAny(requete({ user_id: uid, _login_ts: maintenant }, "PUT"), auth)).toBeNull();
   });
 
-  it("a failed account read on a write refuses the request (fail closed) instead of letting it through", async () => {
+  it("a failed account read on a write is a 503 (never let through, never a sign-out)", async () => {
     const maintenant = Date.now() / 1000;
     await t.base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
     const base = Object.create(t.base, {
@@ -240,7 +240,11 @@ describe("`_session_uid_any` sur une vraie session", () => {
       },
     }) as typeof t.base;
     const panne = { ...auth, base } as DependancesAuth;
-    expect(await sessionUidAny(requete({ user_id: uid, _login_ts: maintenant }, "PUT"), panne)).toBeNull();
+    await expect(
+      sessionUidAny(requete({ user_id: uid, _login_ts: maintenant }, "PUT"), panne),
+    ).rejects.toMatchObject({
+      statusCode: 503,
+    });
     expect(await sessionUidAny(requete({ user_id: uid, _login_ts: maintenant }), panne)).toBe(uid);
   });
 });

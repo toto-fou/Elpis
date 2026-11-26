@@ -148,11 +148,10 @@ let fileAmorcage: Promise<unknown> = Promise.resolve();
 /** `_bootstrap_admin_lock` : les créations du premier compte passent une à une. */
 function sousVerrouAmorcage<T>(fn: () => Promise<T>): Promise<T> {
   const r = fileAmorcage.then(fn);
-  fileAmorcage = bestEffort(
-    "[bootstrap] creation queue",
-    () => r,
-    () => true,
-  ).then(() => undefined);
+  fileAmorcage = r.then(
+    () => undefined,
+    (e: unknown) => warnThrottled("[bootstrap] creation failed (reported to its caller)", e),
+  );
   return r;
 }
 

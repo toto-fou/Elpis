@@ -1,1 +1,1 @@
-- Accounts: a failed account read on a write request now refuses the request instead of letting it through; swallowed failures (config reads, login side effects, avatar cleanup, bootstrap password file, tool schema fetch) are narrowed and traced.
+- Accounts: a failed account read on a write request now answers 503 instead of letting the request through; swallowed failures (config reads, login side effects, avatar cleanup, bootstrap password file, tool schema fetch) are narrowed and traced.

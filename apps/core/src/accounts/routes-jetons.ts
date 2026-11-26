@@ -4,6 +4,7 @@ import { creerJeton, ErreurJeton, listerJetons, politique, regenererJeton, revoq
 import {
   bestEffort,
   estDict,
+  estErreurValeur,
   FlottantPy,
   HttpError,
   rstripPy,
@@ -117,7 +118,7 @@ function corpsTolerant(requete: FastifyRequest): Record<string, unknown> {
     const v = corpsJson(requete);
     return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch (e) {
-    if (!(e instanceof HttpError)) throw e;
+    if (!(e instanceof HttpError || estErreurValeur(e))) throw e;
     return {};
   }
 }

@@ -65,7 +65,7 @@ export function uidDeSession(lire: (cle: string) => unknown): number | null | un
   }
 }
 
-/** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = refus) ; `null` sinon. */
+/** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = 503) ; `null` sinon. */
 export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): Promise<number | null> {
   const uid = uidDeSession((cle) => req.session.get(cle));
   if (uid === null || uid === undefined) return null;
@@ -75,8 +75,8 @@ export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): 
   try {
     ligne = await ligneUtilisateur(dep.base, uid);
   } catch (e) {
-    warnThrottled("[auth] account row unreadable on a write, refusing", e);
-    return null;
+    warnThrottled("[auth] account row unreadable on a write", e);
+    throw new HttpError(503, "Service momentanément indisponible, réessayez.");
   }
   const chemin = req.url.split("?")[0] ?? "";
   if (ligne && veritePy(ligne.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin)) return null;

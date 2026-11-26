@@ -39,7 +39,7 @@ import {
   urlsHttps,
 } from "../admin/securite";
 import type { PortCycleVie } from "../admin/securite";
-import { reglagesAuthDepuis } from "../identite/reglages";
+import { reglagesAuthDepuis } from "../identity/reglages";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";

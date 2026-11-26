@@ -3,10 +3,10 @@
 import { createUser } from "@elpis/auth";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MOTEURS } from "../identite/banc";
-import { HOTE_PUBLIC, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { MOTEURS } from "../identity/banc";
+import { HOTE_PUBLIC, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 
 describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("mots de passe locaux : référentiels (%s)", (moteur) => {
   let b: BancOidc;

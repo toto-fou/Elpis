@@ -32,11 +32,11 @@ import {
   rejeterInterSite,
   urlDeBase,
   validerMotDePasse,
-} from "../src/comptes/aides";
+} from "../src/accounts/aides";
 import { composer } from "../src/composition";
 import { appTest, effacementUnifie, journalMuet, lignesAuditRecentes, lignesJournal } from "./aides";
 import { REFUS_AVATAR_ASSISTANT } from "./ecart-avatar-assistant";
-import { configDeTest, oidcValide } from "./identite/aides";
+import { configDeTest, oidcValide } from "./identity/aides";
 
 type Dict = Record<string, unknown>;
 const V = JSON.parse(readFileSync(new URL("./vecteurs/comptes.json", import.meta.url), "utf-8")) as {

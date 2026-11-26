@@ -10,17 +10,17 @@ import type { FastifyRequest } from "fastify";
 import type { ZodType } from "zod";
 
 import { auditer } from "../admin/aides";
-import { validerMotDePasse } from "../comptes/aides";
-import { fournisseurParId } from "../identite/fournisseurs";
-import { ancreIdentite } from "../identite/ancre";
+import { validerMotDePasse } from "../accounts/aides";
+import { fournisseurParId } from "../identity/fournisseurs";
+import { ancreIdentite } from "../identity/ancre";
 import {
   attenduValide,
   detacher,
   revoquerOauthRattachement,
   preparerRattachement,
-} from "../identite/rattachement";
-import type { LigneRattachementPrepare, RaisonRefusPrepare } from "../identite/rattachement";
-import type { Fournisseur } from "../identite/reglages";
+} from "../identity/rattachement";
+import type { LigneRattachementPrepare, RaisonRefusPrepare } from "../identity/rattachement";
+import type { Fournisseur } from "../identity/reglages";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";

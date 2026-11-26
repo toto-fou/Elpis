@@ -15,15 +15,15 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { creerFamilleAdminIdentite } from "../src/familles/admin-identite";
-import { testerFournisseur } from "../src/identite/essai";
-import type { ContexteEssai } from "../src/identite/essai";
-import { enregistrerSecret } from "../src/identite/fournisseurs";
-import { validerFournisseur } from "../src/identite/reglages";
+import { testerFournisseur } from "../src/identity/essai";
+import type { ContexteEssai } from "../src/identity/essai";
+import { enregistrerSecret } from "../src/identity/fournisseurs";
+import { validerFournisseur } from "../src/identity/reglages";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
-import { cleCoffreDeTest, configDeTest, oidcValide } from "./identite/aides";
-import { MOTEURS } from "./identite/banc";
-import { OidcFactice, VERS_BOUCLE } from "./identite/oidc-factice";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+import { cleCoffreDeTest, configDeTest, oidcValide } from "./identity/aides";
+import { MOTEURS } from "./identity/banc";
+import { OidcFactice, VERS_BOUCLE } from "./identity/oidc-factice";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 const CONTEXTE: ContexteEssai = {
   publicUrl: "https://elpis.exemple.lan",

@@ -9,8 +9,8 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { FastifyRequest } from "fastify";
 
-import { urlDeBase } from "../comptes/aides";
-import { auditerRequete } from "../journal-securite/auditer";
+import { urlDeBase } from "../accounts/aides";
+import { auditerRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import type { DependancesComptes } from "./comptes";

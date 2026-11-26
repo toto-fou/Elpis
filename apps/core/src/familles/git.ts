@@ -21,7 +21,7 @@ import type { Resolveur } from "@elpis/security";
 import { cleServeurGit } from "@elpis/fichiers/shared";
 import type { FastifyRequest } from "fastify";
 
-import { textePy } from "../comptes/aides";
+import { textePy } from "../accounts/aides";
 import {
   cheminDeLUrl,
   cheminPourType,
@@ -43,7 +43,7 @@ import { serveurPermis, serveursDuProfil } from "../git/regle";
 import type { Fournisseur, Http } from "../git/fournisseurs";
 import { httpJson } from "../git/http";
 import type { OptionsHttp } from "../git/http";
-import { auditerRequete, ipDeRequete } from "../journal-securite/auditer";
+import { auditerRequete, ipDeRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { refusDeCle } from "../secrets/erreurs";
 import { cheminCouvre, cheminDepot } from "../secrets/portee";

@@ -4,7 +4,7 @@ import { open } from "node:fs/promises";
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { deleteSkin, exportZip, importZip, saveFromEditor, setState } from "../apparence/ecritures";
+import { deleteSkin, exportZip, importZip, saveFromEditor, setState } from "../appearance/ecritures";
 import {
   defaultSkin,
   listSkins,
@@ -13,7 +13,7 @@ import {
   SkinExistsError,
   SkinNotFoundError,
   skinDetail,
-} from "../apparence/skins";
+} from "../appearance/skins";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { ErreurValidation, HttpError } from "@elpis/common";
 import type { ErreurPydantic } from "@elpis/common";

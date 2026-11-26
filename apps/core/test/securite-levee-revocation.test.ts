@@ -15,8 +15,8 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { creerFamilleAdminSecurite } from "../src/familles/admin-securite";
-import { journalDeTest } from "./journal-securite/aides-journal";
-import type { JournalDeTest } from "./journal-securite/aides-journal";
+import { journalDeTest } from "./audit-log/aides-journal";
+import type { JournalDeTest } from "./audit-log/aides-journal";
 import { appTest, journalMuet } from "./aides";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);

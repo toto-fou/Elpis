@@ -3,10 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { lignesAuditRecentes, lignesJournal } from "./aides";
-import { MOTEURS } from "./identite/banc";
-import { adresseNeuve, COOKIE_LIAISON, ELPIS, ouvrirBancOidc, URL_PUBLIQUE } from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+import { MOTEURS } from "./identity/banc";
+import { adresseNeuve, COOKIE_LIAISON, ELPIS, ouvrirBancOidc, URL_PUBLIQUE } from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 const BORNE_AUDIT = 2;
 const BORNE_JOURNAL = 2;

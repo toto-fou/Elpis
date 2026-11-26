@@ -48,7 +48,7 @@ import {
   oublierEtatDomaines,
   profilsAssainis,
   vueExecuteurs,
-} from "../../src/administration/executeurs";
+} from "../../src/admin/executeurs";
 import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
 import { remplacerBase } from "../../src/base";
 import { composer } from "../../src/composition";

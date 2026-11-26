@@ -24,14 +24,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { composer } from "../src/composition";
 import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
-import { ConnexionRefusee, etablirConnexion } from "../src/comptes/ouverture";
+import { ConnexionRefusee, etablirConnexion } from "../src/accounts/ouverture";
 import { creerFamilleAdminRattachement } from "../src/familles/admin-rattachement";
-import { ancreIdentite } from "../src/identite/ancre";
-import { rattacher } from "../src/identite/rattachement";
-import { sessionAdmise } from "../src/identite/session";
-import { MOTEURS } from "./identite/banc";
-import { ouvrirBancFournisseur, URL_PUBLIQUE } from "./identite/banc-fournisseur";
-import type { BancFournisseur } from "./identite/banc-fournisseur";
+import { ancreIdentite } from "../src/identity/ancre";
+import { rattacher } from "../src/identity/rattachement";
+import { sessionAdmise } from "../src/identity/session";
+import { MOTEURS } from "./identity/banc";
+import { ouvrirBancFournisseur, URL_PUBLIQUE } from "./identity/banc-fournisseur";
+import type { BancFournisseur } from "./identity/banc-fournisseur";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
 
 const ID_RATTACHE = "sso";
@@ -341,7 +341,7 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
         details: { target_user_id: alice, provider_id: "sso" },
       });
       await preparer(alice, "alice");
-      const { deleteUserFull } = await import("../src/comptes/suppression");
+      const { deleteUserFull } = await import("../src/accounts/suppression");
       await deleteUserFull(b.t.base, alice);
       expect(await lignes()).toEqual([]);
     });

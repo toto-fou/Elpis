@@ -52,8 +52,8 @@ import type { Dict } from "@elpis/common";
 import { auditRafale, signClaims, texteBorne, urlsafeB64Decode, verifyClaims } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { urlDeBase } from "../comptes/aides";
-import { auditerRefus, auditerRequete, ipDeRequete } from "../journal-securite/auditer";
+import { urlDeBase } from "../accounts/aides";
+import { auditerRefus, auditerRequete, ipDeRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import {

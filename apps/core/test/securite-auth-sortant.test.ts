@@ -15,16 +15,16 @@ import {
   connexionTls,
   ErreurSortant,
   jugeSortant,
-} from "../src/identite/sortant";
-import type { OptionsSortant } from "../src/identite/sortant";
+} from "../src/identity/sortant";
+import type { OptionsSortant } from "../src/identity/sortant";
 import {
   creerAutoSigne,
   creerAutorite,
   creerFeuille,
   effacer,
   OPENSSL_DISPONIBLE,
-} from "./identite/pki-openssl";
-import type { Autorite, Feuille } from "./identite/pki-openssl";
+} from "./identity/pki-openssl";
+import type { Autorite, Feuille } from "./identity/pki-openssl";
 
 const NOM = "elpis-test.invalid";
 const VERS_BOUCLE = async (): Promise<{ motif: null; adresses: string[] }> => ({

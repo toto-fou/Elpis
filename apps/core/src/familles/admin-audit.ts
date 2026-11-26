@@ -12,12 +12,12 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { lireConfigPourEcrire } from "../admin/aides";
 import { sectionDict } from "../admin/securite";
-import { auditerLecture, auditerRequete } from "../journal-securite/auditer";
-import { etatJournalSecurite, oublierEtatJournal } from "../journal-securite/etat";
-import { exporterJournal } from "../journal-securite/export";
-import type { BilanExport, FormatExport } from "../journal-securite/export";
-import { chercherJournal } from "../journal-securite/recherche";
-import type { FiltresJournal, IssueFiltre } from "../journal-securite/recherche";
+import { auditerLecture, auditerRequete } from "../audit-log/auditer";
+import { etatJournalSecurite, oublierEtatJournal } from "../audit-log/etat";
+import { exporterJournal } from "../audit-log/export";
+import type { BilanExport, FormatExport } from "../audit-log/export";
+import { chercherJournal } from "../audit-log/recherche";
+import type { FiltresJournal, IssueFiltre } from "../audit-log/recherche";
 import {
   CHAMPS_REGLAGES,
   ecrireTemoinGel,
@@ -29,8 +29,8 @@ import {
   RETENTION_MIN,
   validerReglagesJournal,
   vueReglages,
-} from "../journal-securite/reglages";
-import type { ReglagesJournal, ReglagesJournalLus } from "../journal-securite/reglages";
+} from "../audit-log/reglages";
+import type { ReglagesJournal, ReglagesJournalLus } from "../audit-log/reglages";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { exigerLectureConsole } from "./garde-console";

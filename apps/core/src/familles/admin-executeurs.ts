@@ -27,7 +27,7 @@ import { hostAddresses } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { lireConfigJson, modifierConfigJson } from "../administration/config-sous-verrou";
+import { lireConfigJson, modifierConfigJson } from "../admin/config-sous-verrou";
 import {
   actionConteneur,
   comptesDesProfils,
@@ -39,17 +39,17 @@ import {
   listerConteneurs,
   profilsAssainis,
   vueExecuteurs,
-} from "../administration/executeurs";
+} from "../admin/executeurs";
 import {
   hotesDeclares,
   listPlacements,
   migrateUser,
   sonderHote,
   unassign,
-} from "../administration/hotes-outils";
-import type { Acteur } from "../administration/hote-console";
+} from "../admin/hotes-outils";
+import type { Acteur } from "../admin/hote-console";
 import type { Journal } from "../journal";
-import { auditerRequete as auditer } from "../journal-securite/auditer";
+import { auditerRequete as auditer } from "../audit-log/auditer";
 import { resolveNetworkProfileId } from "../relay/identite";
 import { assign, countsByHost } from "../relay/placement";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";

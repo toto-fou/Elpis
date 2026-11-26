@@ -6,7 +6,7 @@ import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
-import { auditerRefus } from "../journal-securite/auditer";
+import { auditerRefus } from "../audit-log/auditer";
 import {
   deleteCredentials,
   deleteSite,

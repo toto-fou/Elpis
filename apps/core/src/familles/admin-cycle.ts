@@ -6,7 +6,7 @@ import type { Executeur } from "@elpis/db";
 import type { CycleDeVie } from "../cycle";
 import type { SystemEvents } from "../events";
 import type { Journal } from "../journal";
-import { auditerRequete } from "../journal-securite/auditer";
+import { auditerRequete } from "../audit-log/auditer";
 import { invalidateAllModelCaches } from "../llm/modeles";
 import {
   activeGenerations,

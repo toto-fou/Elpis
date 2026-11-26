@@ -21,10 +21,10 @@ import type { Base } from "@elpis/db";
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { modifierConfigJson } from "../administration/config-sous-verrou";
-import { clearLlmCalls, getLlmCall, listLlmCalls } from "../administration/trafic-llm";
+import { modifierConfigJson } from "../admin/config-sous-verrou";
+import { clearLlmCalls, getLlmCall, listLlmCalls } from "../admin/trafic-llm";
 import type { Journal } from "../journal";
-import { auditerRequete } from "../journal-securite/auditer";
+import { auditerRequete } from "../audit-log/auditer";
 import { connectorKey, purgeEngineKey } from "../llm/acces-moteurs";
 import { detectLlamaCapabilities, getLlamaCapabilities, resolveSchedulingMode } from "../llm/capacites";
 import {

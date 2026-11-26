@@ -22,9 +22,9 @@ import { creerFamilleWebhooks } from "../src/familles/webhooks";
 import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
 import { Planificateur } from "../src/routines/planificateur";
 import { appTest } from "./aides";
-import { MOTEURS } from "./identite/banc";
-import { ouvrirBancFournisseur } from "./identite/banc-fournisseur";
-import type { BancFournisseur } from "./identite/banc-fournisseur";
+import { MOTEURS } from "./identity/banc";
+import { ouvrirBancFournisseur } from "./identity/banc-fournisseur";
+import type { BancFournisseur } from "./identity/banc-fournisseur";
 
 configurerCoffre({
   cleEnv: randomBytes(32).toString("base64"),

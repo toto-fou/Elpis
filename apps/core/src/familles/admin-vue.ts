@@ -18,7 +18,7 @@ import { entrees, parametreRequete, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import type { CoreContext } from "../core-module";
 import { lireStatutMain, restartPaths, SOURCE_REDEMARRAGE } from "../events";
-import { etatJournalSecurite } from "../journal-securite/etat";
+import { etatJournalSecurite } from "../audit-log/etat";
 import { faitsParDefaut, sondesParDefaut } from "../admin/vue";
 
 /** Délai d'inactivité d'un terminal et nombre maximal de sessions par compte (hôte d'outils). */

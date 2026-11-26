@@ -12,8 +12,8 @@ import {
 import { dechiffrerSecret } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { enregistrerSecret, enregistrerTestReussi } from "../src/identite/fournisseurs";
-import { empreinteAdresses } from "../src/identite/oidc/flux";
+import { enregistrerSecret, enregistrerTestReussi } from "../src/identity/fournisseurs";
+import { empreinteAdresses } from "../src/identity/oidc/flux";
 import { lignesAuditRecentes, lignesJournal } from "./aides";
 import {
   adresseNeuve,
@@ -23,10 +23,10 @@ import {
   HOTE_PUBLIC,
   ouvrirBancOidc,
   URL_PUBLIQUE,
-} from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { MOTEURS } from "./identite/banc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+} from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { MOTEURS } from "./identity/banc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 import type { LightMyRequestResponse } from "fastify";
 
 const SECRET_CLIENT = "secret-client-de-test";
@@ -441,7 +441,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
     });
 
     it("un résultat de provisionnement autre que `compte` est un refus (`preuve` : `conflict`)", async () => {
-      const { refusDeResolution } = await import("../src/identite/oidc/connexion");
+      const { refusDeResolution } = await import("../src/identity/oidc/connexion");
       const r = refusDeResolution({ type: "preuve", prelinkId: 1, uid: 2 } as never);
       expect(r.code).toBe("conflict");
     });
@@ -1009,7 +1009,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
       await b.connecter(ELPIS("sub-ext"));
       await b.demarrer();
       await b.t.base.run("INSERT INTO auth_trials(provider_id, result_json) VALUES('sso', '{}')");
-      const { effacerEtatOidc } = await import("../src/identite/oidc/flux");
+      const { effacerEtatOidc } = await import("../src/identity/oidc/flux");
       await b.t.base.ecriture((x) => effacerEtatOidc(x, "sso"));
       for (const t of ["auth_flows", "auth_ext_sessions", "auth_trials"])
         expect(await lignes(`SELECT COUNT(*) FROM ${t}`), t).toEqual([[0]]);
@@ -1018,7 +1018,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("connexion par SSO OIDC (%s)"
     it("la purge périodique retire flux et sessions périmés, rien d'autre", async () => {
       await b.connecter(ELPIS("sub-ext"));
       await b.demarrer();
-      const { purgerFluxPerimes } = await import("../src/identite/oidc/flux");
+      const { purgerFluxPerimes } = await import("../src/identity/oidc/flux");
       expect(await purgerFluxPerimes(b.t.base, 1)).toBe(0);
       expect(await purgerFluxPerimes(b.t.base, 4_000_000_000)).toBe(2);
     });

@@ -44,7 +44,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PortBac } from "../src/admin/bac";
-import { reactiver, suspendre } from "../src/comptes/etat";
+import { reactiver, suspendre } from "../src/accounts/etat";
 import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
 import { creerFamilleInterneToolhost } from "../src/familles/interne-toolhost";
 import { creerFamilleWebhooks } from "../src/familles/webhooks";

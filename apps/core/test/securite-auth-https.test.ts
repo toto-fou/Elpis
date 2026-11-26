@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerFamilleAdminSecurite } from "../src/familles/admin-securite";
 import { appTest, journalMuet } from "./aides";
-import { oidcValide } from "./identite/aides";
+import { oidcValide } from "./identity/aides";
 
 describe("retour à HTTP et fournisseurs allumés", () => {
   let t: BaseDeTest;

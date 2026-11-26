@@ -34,7 +34,7 @@ import { IDENTITY_HEADER, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ecrirePrompt } from "../../src/administration/prompts-systeme";
+import { ecrirePrompt } from "../../src/admin/prompts-systeme";
 import { remplacerBase } from "../../src/base";
 import { composer } from "../../src/composition";
 import { closeAdminClient } from "../../src/llm/llama-http";

@@ -27,7 +27,7 @@ import { cheminVerrou, VerrouFichier } from "@elpis/locks";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteSkin, exportZip, importZip, saveFromEditor, setState } from "../src/apparence/ecritures";
+import { deleteSkin, exportZip, importZip, saveFromEditor, setState } from "../src/appearance/ecritures";
 import {
   ASSET_RE,
   assetPath,
@@ -48,7 +48,7 @@ import {
   validateCss,
   validateManifest,
   viderCachesSkins,
-} from "../src/apparence/skins";
+} from "../src/appearance/skins";
 import { creerFamilleApparence } from "../src/familles/apparence";
 import { appTest } from "./aides";
 import { sansEnteteSpdx } from "./ecart-spdx-css";

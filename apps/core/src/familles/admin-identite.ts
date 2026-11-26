@@ -12,12 +12,12 @@ import { corpsJson, parametreChemin } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { auditer, lireConfigPourEcrire } from "../admin/aides";
-import { ancreIdentite } from "../identite/ancre";
-import { exigerConfirmationAdmin } from "../identite/droits";
-import { adminsLocauxUneFois, compterAdminsLocaux, exigerAdminLocal } from "../identite/etat";
-import { lancerTest } from "../identite/essai";
-import { effacerEtatOidc } from "../identite/oidc/flux";
-import type { OptionsEssai } from "../identite/essai";
+import { ancreIdentite } from "../identity/ancre";
+import { exigerConfirmationAdmin } from "../identity/droits";
+import { adminsLocauxUneFois, compterAdminsLocaux, exigerAdminLocal } from "../identity/etat";
+import { lancerTest } from "../identity/essai";
+import { effacerEtatOidc } from "../identity/oidc/flux";
+import type { OptionsEssai } from "../identity/essai";
 import {
   couperSessionsDesFournisseurs,
   empreinteFournisseur,
@@ -30,7 +30,7 @@ import {
   nombreIdentites,
   secretFournisseur,
   supprimerSecretFournisseur,
-} from "../identite/fournisseurs";
+} from "../identity/fournisseurs";
 import {
   BORNES_AUTH,
   FOURNISSEURS_MAX,
@@ -40,9 +40,9 @@ import {
   validerFournisseur,
   validerModification,
   validerReglagesGeneraux,
-} from "../identite/reglages";
-import type { Fournisseur } from "../identite/reglages";
-import { diffConfig } from "../journal-securite/diff-config";
+} from "../identity/reglages";
+import type { Fournisseur } from "../identity/reglages";
+import { diffConfig } from "../audit-log/diff-config";
 import type { Journal } from "../journal";
 import { ErreurSecret } from "../secrets/erreurs";
 import { acteurDe } from "./secrets";

@@ -9,8 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CONTRATS_REST } from "../../../packages/contracts/src";
 import { cle, creerCompte, demarrerCore } from "./contracts/aides";
 import type { CoreDeTest } from "./contracts/aides";
-import { dossierCompte } from "../src/apparence/comptes-perso";
-import { deleteUserFull } from "../src/comptes/suppression";
+import { dossierCompte } from "../src/appearance/comptes-perso";
+import { deleteUserFull } from "../src/accounts/suppression";
 
 let core: CoreDeTest;
 let cookieA = "";

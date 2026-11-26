@@ -17,7 +17,7 @@ import { corpsJson } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ZodType } from "zod";
 
-import { ipDeRequete } from "../journal-securite/auditer";
+import { ipDeRequete } from "../audit-log/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import {
   conversationRacine,

@@ -57,12 +57,12 @@ import { mettreBacDeCoteDuCompte, sandboxUsageBytes, travailBac } from "../admin
 import type { BacMisDeCote, PortBac } from "../admin/bac";
 import { purgerCompteSurHotes } from "../admin/pilote-bac";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "../admin/comptes";
-import { validerMotDePasse } from "../comptes/aides";
-import { reactiver, suspendre } from "../comptes/etat";
-import { bacDuNomMisDeCote, deleteUserFull } from "../comptes/suppression";
-import { estPlusHaut, roleDuNiveau } from "../identite/correspondance";
-import { fournisseursAuRoleGere } from "../identite/droits";
-import { exigerAdminLocal } from "../identite/etat";
+import { validerMotDePasse } from "../accounts/aides";
+import { reactiver, suspendre } from "../accounts/etat";
+import { bacDuNomMisDeCote, deleteUserFull } from "../accounts/suppression";
+import { estPlusHaut, roleDuNiveau } from "../identity/correspondance";
+import { fournisseursAuRoleGere } from "../identity/droits";
+import { exigerAdminLocal } from "../identity/etat";
 import type { Journal } from "../journal";
 import {
   deletePrincipalRows,

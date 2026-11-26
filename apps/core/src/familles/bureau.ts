@@ -66,7 +66,7 @@ import {
   waitStable,
   waitWindowCore,
 } from "../bureau";
-import { urlDeBase } from "../comptes/aides";
+import { urlDeBase } from "../accounts/aides";
 import { journal } from "../journal";
 import { createNotification } from "../notifications/stockage";
 import type { Famille } from "../routes";

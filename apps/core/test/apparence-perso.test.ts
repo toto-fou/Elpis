@@ -15,7 +15,7 @@ import {
   MAX_PERSO_OCTETS,
   rayonAdmis,
   verifierSkinPerso,
-} from "../src/apparence/perso";
+} from "../src/appearance/perso";
 import { expandedStylesheet } from "../src/interface/stylesheet";
 
 const CLAIR = {

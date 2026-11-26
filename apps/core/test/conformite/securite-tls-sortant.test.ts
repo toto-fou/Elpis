@@ -11,10 +11,10 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { clientHttps, connexionTls, ErreurSortant } from "../../src/identite/sortant";
-import type { OptionsSortant } from "../../src/identite/sortant";
-import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
-import type { Autorite, Feuille } from "../identite/pki-openssl";
+import { clientHttps, connexionTls, ErreurSortant } from "../../src/identity/sortant";
+import type { OptionsSortant } from "../../src/identity/sortant";
+import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
+import type { Autorite, Feuille } from "../identity/pki-openssl";
 
 const NOM = "elpis-test.invalid";
 const VERS_BOUCLE = async (): Promise<{ motif: null; adresses: string[] }> => ({

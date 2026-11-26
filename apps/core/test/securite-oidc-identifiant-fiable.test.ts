@@ -4,12 +4,12 @@ import { createUser } from "@elpis/auth";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { lignesJournal } from "./aides";
-import { MOTEURS } from "./identite/banc";
-import { ELPIS, ouvrirBancOidc } from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
-import { resultatEssaiBlanc } from "../src/identite/oidc/essai-blanc";
-import type { RetourVerifie } from "../src/identite/oidc/echange";
+import { MOTEURS } from "./identity/banc";
+import { ELPIS, ouvrirBancOidc } from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
+import { resultatEssaiBlanc } from "../src/identity/oidc/essai-blanc";
+import type { RetourVerifie } from "../src/identity/oidc/echange";
 
 describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("identifiant non fiable (%s)", (moteur) => {
   let b: BancOidc;

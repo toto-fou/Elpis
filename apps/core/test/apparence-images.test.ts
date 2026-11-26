@@ -14,7 +14,7 @@ import { createUser } from "@elpis/auth";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { MAX_ASSET_BYTES, viderCachesSkins } from "../src/apparence/skins";
+import { MAX_ASSET_BYTES, viderCachesSkins } from "../src/appearance/skins";
 import { creerFamilleApparence } from "../src/familles/apparence";
 import { appTest } from "./aides";
 

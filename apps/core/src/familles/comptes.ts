@@ -58,12 +58,12 @@ import {
   rejeterInterSite,
   textePy,
   validerMotDePasse,
-} from "../comptes/aides";
-import { DebitConnexion } from "../comptes/debit-connexion";
-import { ConnexionRefusee, etablirConnexion } from "../comptes/ouverture";
-import { ecrireReglages, lireReglages } from "../comptes/reglages";
-import { lireReglagesAuth } from "../identite/reglages";
-import { auditerRefus, auditerRequete } from "../journal-securite/auditer";
+} from "../accounts/aides";
+import { DebitConnexion } from "../accounts/debit-connexion";
+import { ConnexionRefusee, etablirConnexion } from "../accounts/ouverture";
+import { ecrireReglages, lireReglages } from "../accounts/reglages";
+import { lireReglagesAuth } from "../identity/reglages";
+import { auditerRefus, auditerRequete } from "../audit-log/auditer";
 import { typeStatique } from "../interface/statiques";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
@@ -84,10 +84,10 @@ import {
 import type { FichierRecu } from "@elpis/http";
 import { memoKey } from "../core-module";
 import type { CoreContext, CoreModule } from "../core-module";
-import { oidcConfigurations } from "../identite/oidc/configuration";
+import { oidcConfigurations } from "../identity/oidc/configuration";
 import { getCategories } from "../tools/categories";
 import { ouvrirSessionHistorique } from "../relay/services";
-import { adresseDeFinDeSession } from "../identite/oidc/deconnexion";
+import { adresseDeFinDeSession } from "../identity/oidc/deconnexion";
 
 export interface DependancesComptes {
   readonly auth: DependancesAuth & DependancesJetons;

@@ -5,10 +5,10 @@ import { expect } from "vitest";
 import type { LightMyRequestResponse } from "fastify";
 
 import { lignesAuditRecentes } from "../aides";
-import { ouvrirBancOidc } from "../identite/banc-oidc";
+import { ouvrirBancOidc } from "../identity/banc-oidc";
 import type { ProfilProduit } from "./profils-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import type { OptionsFactice, Utilisateur } from "../identite/oidc-factice";
+import type { BancOidc } from "../identity/banc-oidc";
+import type { OptionsFactice, Utilisateur } from "../identity/oidc-factice";
 
 /** Code fermé d'un refus de retour (`/?auth_error=<code>&ref=<ref>`), sans session ouverte. */
 export function codeRefus(r: LightMyRequestResponse): string {

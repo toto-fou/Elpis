@@ -17,7 +17,7 @@ import {
 } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/comptes/suppression";
+import { deleteUserFull } from "../../src/accounts/suppression";
 import { EngineUnavailable, resolveLlmTarget } from "../../src/llm/cible";
 import {
   bumpLastUsed,

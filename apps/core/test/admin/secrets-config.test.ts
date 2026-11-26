@@ -16,7 +16,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { fusionVoix, ecartsVoix } from "../../src/administration/voix";
+import { fusionVoix, ecartsVoix } from "../../src/admin/voix";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
 import { dig, MASQUE_SECRET, plant, SECRETS_MASQUES } from "../../src/admin/config";

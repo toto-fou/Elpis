@@ -51,7 +51,7 @@ import {
 import type { ActeurMcp, ChampsPartage, ClientMcp, ConfigMcp, EtatSecrets } from "@elpis/mcp";
 import type { FastifyRequest } from "fastify";
 
-import { ipDeRequete } from "../journal-securite/auditer";
+import { ipDeRequete } from "../audit-log/auditer";
 import { getCategories, toolInfo } from "../tools/categories";
 import { friendlyMcpError, masquerAdresse, resoudreClientMcp } from "../tools/mcp/clients";
 import type { Famille } from "../routes";

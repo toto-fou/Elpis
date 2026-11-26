@@ -4,10 +4,10 @@ import { createHash } from "node:crypto";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ELPIS, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { MOTEURS } from "../identite/banc";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { ELPIS, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { MOTEURS } from "../identity/banc";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import { lignesAuditRecentes, lignesJournal } from "../aides";
 import { causeDuDernierRefus, codeRefus, parcours } from "./aides-oidc";
 

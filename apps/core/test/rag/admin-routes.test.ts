@@ -11,8 +11,8 @@ import type { CollectionAdminRag } from "@elpis/contracts";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { ecrireReglages } from "../../src/comptes/reglages";
-import { USER_SETTINGS_ALLOWED } from "../../src/comptes/reglages";
+import { ecrireReglages } from "../../src/accounts/reglages";
+import { USER_SETTINGS_ALLOWED } from "../../src/accounts/reglages";
 import { oublierSondesAdminRag } from "../../src/rag/admin";
 import { journalMuet, lignesAuditRecentes } from "../aides";
 import { ajouterConsole } from "./aides-admin";

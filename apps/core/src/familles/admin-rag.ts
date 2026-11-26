@@ -15,7 +15,7 @@ import type { Base } from "@elpis/db";
 import type { ClientQdrant } from "@elpis/rag";
 import type { FastifyRequest } from "fastify";
 
-import { auditerRequete as auditer } from "../journal-securite/auditer";
+import { auditerRequete as auditer } from "../audit-log/auditer";
 import {
   essaiServiceRag,
   etatAdminRag,

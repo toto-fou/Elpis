@@ -2,9 +2,9 @@
 /** apps/core/test/securite-auth-motifs.test.ts — un PEM ou un texte hostile se refuse en temps borné, les noms de propriété du prototype sont refusés et les champs figés d'un fournisseur suivent l'émetteur, le client et la revendication du sujet. */
 import { describe, expect, it } from "vitest";
 
-import { champsFigesChanges } from "../src/identite/fournisseurs";
-import { validerFournisseur } from "../src/identite/reglages";
-import { CA_PEM, oidcValide } from "./identite/aides";
+import { champsFigesChanges } from "../src/identity/fournisseurs";
+import { validerFournisseur } from "../src/identity/reglages";
+import { CA_PEM, oidcValide } from "./identity/aides";
 
 const refuse = (f: unknown): string => {
   try {

@@ -62,10 +62,10 @@ import {
   touchesOwned,
 } from "../admin/config";
 import { sectionDict } from "../admin/securite";
-import { existePy } from "../apparence/skins";
+import { existePy } from "../appearance/skins";
 import { closeEndpointClient } from "../context/compresseur";
 import type { Journal } from "../journal";
-import { cheminLisible, diffConfig } from "../journal-securite/diff-config";
+import { cheminLisible, diffConfig } from "../audit-log/diff-config";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";

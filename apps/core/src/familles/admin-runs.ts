@@ -8,7 +8,7 @@ import { exporter, masquer, runAccessible, timeline } from "../executions/chrono
 import { getRun, KINDS } from "../executions/registre";
 import { CacheLecture } from "../observabilite/cache-lecture";
 import { clauseTri, conditionRecherche, decalage } from "./liste-paginee";
-import { auditerRequete } from "../journal-securite/auditer";
+import { auditerRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { utilisateur } from "./comptes";
 import { exigerLectureConsole } from "./garde-console";

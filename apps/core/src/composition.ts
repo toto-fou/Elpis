@@ -23,12 +23,12 @@ import {
   wireModules,
 } from "./core-module";
 import type { CoreContext, MemoKey, OptionsComposition, WireStage } from "./core-module";
-import { SORTANT_OIDC } from "./identite/oidc/configuration";
+import { SORTANT_OIDC } from "./identity/oidc/configuration";
 import { CycleDeVie } from "./cycle";
-import { jetonServiceDuManifeste } from "./identite/service-token";
-import { fraicheursDe, lecteurActifs } from "./identite/fraicheur";
-import { lireReglagesAuth } from "./identite/reglages";
-import { sessionAdmise } from "./identite/session";
+import { jetonServiceDuManifeste } from "./identity/service-token";
+import { fraicheursDe, lecteurActifs } from "./identity/fraicheur";
+import { lireReglagesAuth } from "./identity/reglages";
+import { sessionAdmise } from "./identity/session";
 import {
   brancherEvenements,
   cheminJournalCommun,
@@ -40,7 +40,7 @@ import type { BusHooks } from "./core-module";
 import { brancherJobs } from "./jobs/branchements";
 import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
-import { installerRefusGeneriques, signalerRefusAuth } from "./journal-securite/auditer";
+import { installerRefusGeneriques, signalerRefusAuth } from "./audit-log/auditer";
 import type { ModeApp } from "./mode";
 import { ecrivainDuProcess, journalAcces } from "./observabilite/journal-acces";
 import { installerMaintenance } from "./ops/bascule";

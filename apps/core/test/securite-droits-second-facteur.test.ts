@@ -3,19 +3,19 @@
 import { secondFacteurPourTous } from "@elpis/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { adminAdmis, adminSansPreuve } from "../src/identite/correspondance";
-import { connecterParOidc } from "../src/identite/oidc/connexion";
-import { resultatEssaiBlanc } from "../src/identite/oidc/essai-blanc";
-import { RefusOidc } from "../src/identite/oidc/refus";
-import { preuveSecondFacteur, secondFacteurSatisfait } from "../src/identite/oidc/revendications";
-import { validerFournisseur } from "../src/identite/reglages";
-import type { Fournisseur } from "../src/identite/reglages";
-import { appliquerDroits } from "../src/identite/droits";
-import { ELPIS, ouvrirBancOidc } from "./identite/banc-oidc";
-import type { BancOidc } from "./identite/banc-oidc";
-import { MOTEURS } from "./identite/banc";
-import { oidcValide } from "./identite/aides";
-import { OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
+import { adminAdmis, adminSansPreuve } from "../src/identity/correspondance";
+import { connecterParOidc } from "../src/identity/oidc/connexion";
+import { resultatEssaiBlanc } from "../src/identity/oidc/essai-blanc";
+import { RefusOidc } from "../src/identity/oidc/refus";
+import { preuveSecondFacteur, secondFacteurSatisfait } from "../src/identity/oidc/revendications";
+import { validerFournisseur } from "../src/identity/reglages";
+import type { Fournisseur } from "../src/identity/reglages";
+import { appliquerDroits } from "../src/identity/droits";
+import { ELPIS, ouvrirBancOidc } from "./identity/banc-oidc";
+import type { BancOidc } from "./identity/banc-oidc";
+import { MOTEURS } from "./identity/banc";
+import { oidcValide } from "./identity/aides";
+import { OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
 
 const ROLES = { roles: { enabled: true, admin_groups: ["admins"], moderator_groups: [] } };
 const f = (extra: Record<string, unknown> = {}): Fournisseur =>

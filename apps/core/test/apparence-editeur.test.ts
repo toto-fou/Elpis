@@ -14,8 +14,8 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { exportZip, importZip, saveFromEditor, setState } from "../src/apparence/ecritures";
-import { listSkins, renderEditeur, skinDetail, viderCachesSkins } from "../src/apparence/skins";
+import { exportZip, importZip, saveFromEditor, setState } from "../src/appearance/ecritures";
+import { listSkins, renderEditeur, skinDetail, viderCachesSkins } from "../src/appearance/skins";
 import { creerFamilleApparence } from "../src/familles/apparence";
 import { appTest } from "./aides";
 

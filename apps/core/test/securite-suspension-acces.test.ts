@@ -22,7 +22,7 @@ import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { reactiver, suspendre } from "../src/comptes/etat";
+import { reactiver, suspendre } from "../src/accounts/etat";
 import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
 import { appTest, journalMuet } from "./aides";
 

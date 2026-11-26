@@ -61,7 +61,7 @@ vi.mock("../../src/routines/planificateur", async (orig) =>
 vi.mock("../../src/ops/purge-revocations", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherPurgeRevocations"]),
 );
-vi.mock("../../src/identite/oidc/rechauffement", async (orig) =>
+vi.mock("../../src/identity/oidc/rechauffement", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["maintenirDecouvertesChaudes"]),
 );
 vi.mock("../../src/observabilite/demarrage", async (orig) =>

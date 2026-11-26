@@ -27,7 +27,7 @@ import { ClientQdrant } from "@elpis/rag";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { deleteUserFull } from "../../src/comptes/suppression";
+import { deleteUserFull } from "../../src/accounts/suppression";
 import { creerFamilleRag } from "../../src/familles/rag";
 import { oublierSondesRag } from "../../src/rag/etat";
 import { inscrireNettoyageRag } from "../../src/rag/nettoyage";

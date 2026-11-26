@@ -3,11 +3,11 @@
 import { SignJWT, exportJWK, generateKeyPair } from "jose";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ELPIS, ouvrirBancOidc } from "../identite/banc-oidc";
-import type { BancOidc } from "../identite/banc-oidc";
-import { MOTEURS } from "../identite/banc";
-import type { PiegesJeton } from "../identite/oidc-factice";
-import { OPENSSL_DISPONIBLE } from "../identite/pki-openssl";
+import { ELPIS, ouvrirBancOidc } from "../identity/banc-oidc";
+import type { BancOidc } from "../identity/banc-oidc";
+import { MOTEURS } from "../identity/banc";
+import type { PiegesJeton } from "../identity/oidc-factice";
+import { OPENSSL_DISPONIBLE } from "../identity/pki-openssl";
 import { causeDuDernierRefus, codeRefus, maintenant } from "./aides-oidc";
 
 describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("conformité du jeton d'identité (%s)", (moteur) => {

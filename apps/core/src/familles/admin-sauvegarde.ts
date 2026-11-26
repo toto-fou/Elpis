@@ -10,7 +10,7 @@ import { send } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "../journal";
-import { auditerRequete } from "../journal-securite/auditer";
+import { auditerRequete } from "../audit-log/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { dossiersInstance, restoreFromZip } from "../ops/restauration";
 import type { DossiersRestauration } from "../ops/restauration";

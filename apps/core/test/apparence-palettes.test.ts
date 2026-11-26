@@ -17,7 +17,7 @@ import {
   resolveUserSkin,
   SkinError,
   validateManifest,
-} from "../src/apparence/skins";
+} from "../src/appearance/skins";
 
 let core: CoreDeTest;
 let cookie = "";

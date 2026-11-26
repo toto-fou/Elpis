@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/common";
 import { TYPES_AGENTS_REGLABLES } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
-import { lireConfigJson, modifierConfigJson } from "../administration/config-sous-verrou";
+import { lireConfigJson, modifierConfigJson } from "../admin/config-sous-verrou";
 import {
   assainirReglagesAgents,
   BORNES_BUDGET_REFLEXION,
@@ -16,7 +16,7 @@ import {
 } from "../tools/builtin/task/reglages";
 import type { ReglagesAgents } from "../tools/builtin/task/reglages";
 import type { Journal } from "../journal";
-import { auditerRequete } from "../journal-securite/auditer";
+import { auditerRequete } from "../audit-log/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { corpsJsonValeurs } from "@elpis/http";
 import type { CoreModule } from "../core-module";

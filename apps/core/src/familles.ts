@@ -6,7 +6,7 @@ import { familleSysteme } from "./familles/systeme";
 import type { ModeApp } from "./mode";
 import type { Famille } from "./routes";
 import type { CoreModule } from "./core-module";
-import { methodesPubliques } from "./identite/oidc/publique";
+import { methodesPubliques } from "./identity/oidc/publique";
 
 export function famillesParDefaut(mode: ModeApp, methodes?: MethodesConnexion): readonly Famille[] {
   return [familleSysteme, creerFamilleInterface(mode, methodes)];

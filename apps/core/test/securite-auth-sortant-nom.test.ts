@@ -12,10 +12,10 @@ import {
   ErreurSortant,
   sansNomAlternatif,
   verifierNomServeur,
-} from "../src/identite/sortant";
+} from "../src/identity/sortant";
 import { creerFeuilleSpeciale } from "./conformite/pki-conformite";
-import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identite/pki-openssl";
-import type { Autorite, Feuille } from "./identite/pki-openssl";
+import { creerAutorite, creerFeuille, effacer, OPENSSL_DISPONIBLE } from "./identity/pki-openssl";
+import type { Autorite, Feuille } from "./identity/pki-openssl";
 
 const VERS_BOUCLE = async (): Promise<{ motif: null; adresses: string[] }> => ({
   motif: null,

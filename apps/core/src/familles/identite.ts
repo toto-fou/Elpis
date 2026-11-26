@@ -10,19 +10,19 @@ import { auditEvent } from "@elpis/security";
 import { corpsJson, corpsLu, entete, parametreChemin } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { DebitConnexion } from "../comptes/debit-connexion";
-import { ConnexionRefusee } from "../comptes/ouverture";
+import { DebitConnexion } from "../accounts/debit-connexion";
+import { ConnexionRefusee } from "../accounts/ouverture";
 import type { PortBac } from "../admin/bac";
 import { ligneUtilisateur } from "@elpis/auth";
-import { groupesUtiles } from "../identite/correspondance";
-import { empreinteFournisseur, fournisseursActifs, enregistrerTestReussi } from "../identite/fournisseurs";
+import { groupesUtiles } from "../identity/correspondance";
+import { empreinteFournisseur, fournisseursActifs, enregistrerTestReussi } from "../identity/fournisseurs";
 import type { Journal } from "../journal";
-import { auditerRefus, auditerRequete } from "../journal-securite/auditer";
-import { auditerRefusPreuve, prouverEtRattacher } from "../identite/rattachement";
-import { connecterParOidc, ouvrirSessionOidc } from "../identite/oidc/connexion";
-import { lireFluxPreuve, ouvrirFluxPreuve } from "../identite/oidc/preuve";
-import type { DependancesConnexionOidc } from "../identite/oidc/connexion";
-import { verifierRetour, requeteBrute } from "../identite/oidc/echange";
+import { auditerRefus, auditerRequete } from "../audit-log/auditer";
+import { auditerRefusPreuve, prouverEtRattacher } from "../identity/rattachement";
+import { connecterParOidc, ouvrirSessionOidc } from "../identity/oidc/connexion";
+import { lireFluxPreuve, ouvrirFluxPreuve } from "../identity/oidc/preuve";
+import type { DependancesConnexionOidc } from "../identity/oidc/connexion";
+import { verifierRetour, requeteBrute } from "../identity/oidc/echange";
 import {
   appliquerDeconnexion,
   CORPS_DECONNEXION_MAX,
@@ -30,15 +30,15 @@ import {
   RefusAgreges,
   RefusParAdresse,
   verifierJetonDeconnexion,
-} from "../identite/oidc/deconnexion";
-import { oauthNextAdmis, preparerDepart } from "../identite/oidc/depart";
-import type { FabriqueConfigurations } from "../identite/oidc/configuration";
+} from "../identity/oidc/deconnexion";
+import { oauthNextAdmis, preparerDepart } from "../identity/oidc/depart";
+import type { FabriqueConfigurations } from "../identity/oidc/configuration";
 import {
   RAISON_REGLAGES_CHANGES,
   resultatEssaiBlanc,
   resultatEssaiEchoue,
   ranger,
-} from "../identite/oidc/essai-blanc";
+} from "../identity/oidc/essai-blanc";
 import {
   consommerFlux,
   empreinte,
@@ -46,7 +46,7 @@ import {
   memeEmpreinte,
   secretLiaisonDe,
   secretLiaisonOuNeuf,
-} from "../identite/oidc/flux";
+} from "../identity/oidc/flux";
 import {
   cibleDeRetour,
   ENTETES_RETOUR,
@@ -55,13 +55,13 @@ import {
   hoteNonCanonique,
   pageRetour,
   pageSimple,
-} from "../identite/oidc/page";
-import { RefusOidc } from "../identite/oidc/refus";
-import { lireReglagesAuth } from "../identite/reglages";
-import type { Fournisseur } from "../identite/reglages";
+} from "../identity/oidc/page";
+import { RefusOidc } from "../identity/oidc/refus";
+import { lireReglagesAuth } from "../identity/reglages";
+import type { Fournisseur } from "../identity/reglages";
 import type { Famille } from "../routes";
 import type { CoreModule } from "../core-module";
-import { oidcConfigurations } from "../identite/oidc/configuration";
+import { oidcConfigurations } from "../identity/oidc/configuration";
 import { accountsDeps } from "./comptes";
 import { piloteBac } from "../admin/pilote-bac";
 

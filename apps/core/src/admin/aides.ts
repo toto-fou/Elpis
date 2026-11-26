@@ -60,4 +60,4 @@ export function lireConfigPourEcrire(): Dict {
   return cfg;
 }
 
-export { auditerRequete as auditer } from "../journal-securite/auditer";
+export { auditerRequete as auditer } from "../audit-log/auditer";

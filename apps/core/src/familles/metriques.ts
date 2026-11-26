@@ -27,8 +27,8 @@ import { etatEcritureAudit } from "@elpis/security";
 import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
-import { auditerLecture, auditerRequete } from "../journal-securite/auditer";
-import { chercherJournal } from "../journal-securite/recherche";
+import { auditerLecture, auditerRequete } from "../audit-log/auditer";
+import { chercherJournal } from "../audit-log/recherche";
 import { rechercheSousPlafond } from "./admin-audit";
 import { exigerLectureConsole } from "./garde-console";
 import { clauseTri, conditionRecherche, decalage } from "./liste-paginee";

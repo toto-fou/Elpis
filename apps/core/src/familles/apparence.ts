@@ -26,7 +26,7 @@ import {
   renderEditeur,
   SkinExistsError,
   skinsDir,
-} from "../apparence/skins";
+} from "../appearance/skins";
 import {
   enregistrerPerso,
   feuillePerso,
@@ -34,9 +34,9 @@ import {
   persoActif,
   persoMax,
   supprimerPerso,
-} from "../apparence/comptes-perso";
-import type { SkinPerso } from "../apparence/comptes-perso";
-import { evaluerSkinPerso } from "../apparence/perso";
+} from "../appearance/comptes-perso";
+import type { SkinPerso } from "../appearance/comptes-perso";
+import { evaluerSkinPerso } from "../appearance/perso";
 import type { ModeApp } from "../mode";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "./comptes";

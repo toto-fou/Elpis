@@ -39,9 +39,9 @@ import {
   listerPromptsSysteme,
   MAX_FILE_BYTES,
   resoudreCategorie,
-} from "../administration/prompts-systeme";
-import { transportsParFamille } from "../administration/hotes-outils";
-import { modelesVoix, testerVoix } from "../administration/voix";
+} from "../admin/prompts-systeme";
+import { transportsParFamille } from "../admin/hotes-outils";
+import { modelesVoix, testerVoix } from "../admin/voix";
 import { countTokensExact, estTokensText } from "../context/tokens";
 import type { Journal } from "../journal";
 import { getToolCategoriesDict } from "../tools/categories";

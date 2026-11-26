@@ -2,11 +2,11 @@
 /** apps/core/test/securite-auth-conditions.test.ts — chaque condition d'activation d'un fournisseur est aussi une condition de lecture : posé à la main dans le fichier, un fournisseur allumé auquel une condition manque n'est pas actif. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { enregistrerTestReussi, fournisseursActifs } from "../src/identite/fournisseurs";
-import { validerFournisseur } from "../src/identite/reglages";
-import { oidcValide } from "./identite/aides";
-import { MOTEURS, ouvrirBanc, URL_PUBLIQUE } from "./identite/banc";
-import type { Banc } from "./identite/banc";
+import { enregistrerTestReussi, fournisseursActifs } from "../src/identity/fournisseurs";
+import { validerFournisseur } from "../src/identity/reglages";
+import { oidcValide } from "./identity/aides";
+import { MOTEURS, ouvrirBanc, URL_PUBLIQUE } from "./identity/banc";
+import type { Banc } from "./identity/banc";
 
 describe.each(MOTEURS)("conditions de lecture d'un fournisseur allumé (%s)", (moteur) => {
   let b: Banc;

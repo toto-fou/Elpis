@@ -5,7 +5,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { chiffrerSecret, dechiffrerSecret, kidDe } from "@elpis/security";
 import type { CleCoffre } from "@elpis/security";
 
-import { contexteSecretTeste, hmacAvecCle, nomSecret } from "../identite/fournisseurs";
+import { contexteSecretTeste, hmacAvecCle, nomSecret } from "../identity/fournisseurs";
 import { estGenre } from "./portee";
 import { aadLigne, COLONNES_SECRET, colonneWebhooks, dechiffrerLigne, lireLigneParNom } from "./stockage";
 import type { LigneSecret } from "./stockage";

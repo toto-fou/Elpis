@@ -11,22 +11,22 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ancreIdentite } from "../src/identite/ancre";
+import { ancreIdentite } from "../src/identity/ancre";
 import {
   attenduValide,
   detacher,
   prouverEtRattacher,
   preparerRattachement,
   rattacher,
-} from "../src/identite/rattachement";
-import type { EntreePreuve } from "../src/identite/rattachement";
-import { resoudreIdentite } from "../src/identite/provisionnement";
-import type { DependancesProvisionnement, ProfilIdentite } from "../src/identite/provisionnement";
-import { validerFournisseur } from "../src/identite/reglages";
-import type { Fournisseur } from "../src/identite/reglages";
+} from "../src/identity/rattachement";
+import type { EntreePreuve } from "../src/identity/rattachement";
+import { resoudreIdentite } from "../src/identity/provisionnement";
+import type { DependancesProvisionnement, ProfilIdentite } from "../src/identity/provisionnement";
+import { validerFournisseur } from "../src/identity/reglages";
+import type { Fournisseur } from "../src/identity/reglages";
 import { journalMuet, lignesAuditRecentes } from "./aides";
-import { oidcValide } from "./identite/aides";
-import { MOTEURS } from "./identite/banc";
+import { oidcValide } from "./identity/aides";
+import { MOTEURS } from "./identity/banc";
 
 const T = 1_800_000_000;
 const ISSUER_URL = "https://idp.exemple.lan/realms/elpis";

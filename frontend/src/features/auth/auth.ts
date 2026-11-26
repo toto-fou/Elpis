@@ -13,6 +13,7 @@ import type { HttpLegacy, Toast } from "../../platform/http/legacy";
 import type { Compte, GestionnaireSession } from "./session";
 import { adresseHttps, envNavigateur, setupSso } from "./sso";
 import type { EnvSso } from "./sso";
+import { journal } from "../../platform/journal";
 
 export type UtilisateurAffiche = Compte;
 
@@ -91,17 +92,25 @@ function ou(v: unknown, defaut: unknown): unknown {
   return v ? v : defaut;
 }
 
-function lancer(fn: (() => unknown) | undefined): void {
-  if (!fn) return;
-  const r = fn();
-  if (r instanceof Promise) r.catch(() => {});
-}
-
 export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
   const { user, isAdminView, messages, currentChatId, isStreaming } = refs;
   const { showToast, fetchAuth } = ctx;
   const { session, http } = dep;
   const fen = (): FenetreElpis => dep.fenetre ?? (window as unknown as FenetreElpis);
+
+  /** Actualisation lancée sans attente : un échec est montré, sinon la liste reste périmée. */
+  function lancer(fn: (() => unknown) | undefined): void {
+    if (!fn) return;
+    const r = fn();
+    if (r instanceof Promise)
+      r.catch((err: unknown) => {
+        journal.avertir("[auth] background refresh failed", err);
+        showToast(
+          "Actualisation impossible : rechargez la page ou demandez à votre administrateur.",
+          "error",
+        );
+      });
+  }
 
   const loginForm = ref({ username: "", password: "" });
   const loginError = ref("");
@@ -212,6 +221,11 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     const r = await http.requete("/api/me-lite", {}, { schema: schemaReponseMoi, sans401: true });
     // La configuration publique est appliquée avant la session, quel que soit l'ordre des réponses.
     await configEnCours;
+    if (r.type === "reseau" && !user.value && session.estCourante(generation)) {
+      loginError.value = "Serveur injoignable — vérifiez votre connexion réseau.";
+    } else if (r.type === "serveur" && !user.value && session.estCourante(generation)) {
+      loginError.value = "Service momentanément indisponible. Réessayez dans un instant.";
+    }
     if (r.type !== "ok" || !session.estCourante(generation)) return;
     const data = r.valeur;
     if (data.logged_in) {
@@ -248,7 +262,9 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
 
   /** Relit `/api/me-lite`, au besoin pendant que la configuration publique charge ; une réponse partie avant un changement de session est ignorée (génération). */
   async function checkAuth(configEnCours?: Promise<unknown>): Promise<void> {
-    const config = configEnCours?.catch(() => undefined);
+    const config = configEnCours?.catch((err: unknown) => {
+      journal.avertir("[auth] public configuration failed to load", err);
+    });
     const secours = sessionEnAttente.value
       ? setTimeout(() => {
           sessionEnAttente.value = false;
@@ -326,7 +342,8 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     try {
       const corps: unknown = await res.json();
       return corps !== null && typeof corps === "object" ? (corps as { detail?: unknown }).detail : undefined;
-    } catch {
+    } catch (err) {
+      journal.debug("[auth] error body unreadable", err);
       return undefined;
     }
   }
@@ -403,8 +420,8 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
   function essayer(fn: () => unknown): void {
     try {
       fn();
-    } catch {
-      /* module absent ou déjà purgé */
+    } catch (err) {
+      journal.avertir("[auth] logout cleanup step failed", err);
     }
   }
 
@@ -414,7 +431,8 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     if (url === null) return false;
     try {
       env.naviguer(url);
-    } catch {
+    } catch (err) {
+      journal.avertir("[auth] provider logout navigation failed", err);
       return false;
     }
     return true;

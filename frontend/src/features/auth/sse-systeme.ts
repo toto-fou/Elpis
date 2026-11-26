@@ -154,7 +154,8 @@ export function setupChatSystemSSE(
     let canal: CanalOnglets;
     try {
       canal = creerCanal(nomCanal(uid));
-    } catch {
+    } catch (err) {
+      journal.debug("[auth] tab channel unavailable, own stream used", err);
       return false;
     }
     const p = possesseur();
@@ -217,9 +218,14 @@ export function setupChatSystemSSE(
         disconnectSystemEvents();
         if (!moi.logged_in && "must_change_password" in moi) session.motDePasseAChanger();
         else ctx.handleSessionExpired?.();
-        if (moi.logged_in) void ctx.checkAuth?.().catch(() => undefined);
+        if (moi.logged_in)
+          void ctx.checkAuth?.().catch((err: unknown) => {
+            journal.avertir("[auth] session recheck failed", err);
+          });
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => {
+        journal.avertir("[auth] session probe failed", err);
+      });
   }
 
   /** Ouvre le flux de l'onglet (relayé s'il est meneur, sauf le recyclage) ; déjà ouvert ou en ouverture : rien. */
@@ -235,7 +241,8 @@ export function setupChatSystemSSE(
     let s: SourceEvenements;
     try {
       s = creerSource("/api/system-events");
-    } catch {
+    } catch (err) {
+      journal.avertir("[auth] system stream could not open, retrying", err);
       planifierReconnexion();
       return;
     }
@@ -348,8 +355,8 @@ export function setupChatSystemSSE(
           recharger();
           return;
         }
-      } catch {
-        /* serveur encore à terre */
+      } catch (err) {
+        journal.debug("[auth] server still down", err);
       }
       setTimeout(() => void essayer(n + 1), n > 20 ? 5000 : 1000);
     };

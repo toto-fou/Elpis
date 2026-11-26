@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import type { ClientHttp } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/resultat";
+import { journal } from "../../platform/journal";
 
 /** Accès à l'adresse courante et à la navigation, remplaçable dans les tests. */
 export interface EnvSso {
@@ -61,7 +62,8 @@ export function adresseHttps(valeur: unknown): string | null {
   if (typeof valeur !== "string" || !valeur.startsWith("https://")) return null;
   try {
     return new URL(valeur).protocol === "https:" ? valeur : null;
-  } catch {
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
     return null;
   }
 }
@@ -86,7 +88,8 @@ export function suiteOAuthValide(recherche: string): string {
   let suite: string;
   try {
     suite = new URLSearchParams(recherche).get("oauth_next") || "";
-  } catch {
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
     return "";
   }
   return suite.startsWith("/oauth/authorize?") && !suite.startsWith("//") ? suite : "";
@@ -193,7 +196,8 @@ export function setupSso(http: ClientHttp, crochets: CrochetsSso, env: EnvSso) {
         return;
       }
       await demarrer(id);
-    } catch {
+    } catch (err) {
+      journal.avertir("[auth] SSO start failed", err);
       ssoError.value = MESSAGE_ECHEC;
       ssoBusy.value = false;
     }
@@ -206,8 +210,8 @@ export function setupSso(http: ClientHttp, crochets: CrochetsSso, env: EnvSso) {
     const reste = p.toString();
     try {
       env.remplacerUrl(env.chemin() + (reste === "" ? "" : "?" + reste));
-    } catch {
-      /* historique indisponible */
+    } catch (err) {
+      journal.debug("[auth] history unavailable", err);
     }
   }
 
@@ -233,6 +237,8 @@ export function setupSso(http: ClientHttp, crochets: CrochetsSso, env: EnvSso) {
       preuveUsername.value = r.valeur.username;
     else if (r.type === "ok") {
       authRetour.value = { message: MESSAGE_PREUVE_EXPIREE, reference: null };
+    } else if (r.type !== "annulation" && r.type !== "perime") {
+      authRetour.value = { message: MESSAGE_ECHEC, reference: null };
     }
   }
 

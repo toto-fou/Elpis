@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { intPy, strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy } from "@elpis/common";
+import { intPy, strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
 import { toolTraits } from "../../tools/traits";
-import { chargerJson, cleHash, longueurCp, sansJalonHarnais, truncateHeadTail } from "../elagage";
+import { chargerJson, cleHash, sansJalonHarnais, truncateHeadTail } from "../elagage";
 import { tokensToChars } from "../tokens";
 
 export const LEDGER_START = "[ARTIFACTS v=1]";
@@ -123,8 +123,7 @@ export function extractArtifactLedger(messages: readonly unknown[]): ArtifactEnt
       const args = lire(fn, "arguments");
       const path = extractTargetPath(args);
       if (!path) continue;
-      const size =
-        typeof args === "string" ? longueurCp(args) : longueurCp(strPy(veritePy(args) ? args : ""));
+      const size = typeof args === "string" ? args.length : strPy(veritePy(args) ? args : "").length;
       entries.push({ op: strPy(name), path, sizeChars: size, ok: statut(lire(tc, "id")) });
     }
   }
@@ -233,9 +232,9 @@ function serializeCapped(messages: readonly Dict[], maxCharsPerMsg: number, args
     let content = contentText(m);
     const tcsBrut = lire(m, "tool_calls");
     const toolCalls = veritePy(tcsBrut) && Array.isArray(tcsBrut) ? tcsBrut : [];
-    const c = Array.from(content);
-    if (c.length > maxCharsPerMsg) {
-      content = c.slice(0, maxCharsPerMsg).join("") + ` …[truncated ${c.length - maxCharsPerMsg} chars]`;
+    if (content.length > maxCharsPerMsg) {
+      const k = safeSlice(content, 0, maxCharsPerMsg);
+      content = k + ` …[truncated ${content.length - k.length} chars]`;
     }
     if (role === "user") lines.push(`[USER] ${content}`);
     else if (role === "assistant") {
@@ -249,14 +248,14 @@ function serializeCapped(messages: readonly Dict[], maxCharsPerMsg: number, args
             ? extractTargetPath(args)
             : "";
           if (path) {
-            const sz = typeof args === "string" ? longueurCp(args) : 0;
+            const sz = typeof args === "string" ? args.length : 0;
             lines.push(
               `[ASSISTANT→TOOL] ${strPy(nom)}(path=${path} — arguments ${sz} chars omitted, see ARTIFACTS v=1)`,
             );
             continue;
           }
-          if (typeof args === "string" && longueurCp(args) > argsMaxChars) {
-            args = Array.from(args).slice(0, argsMaxChars).join("") + "…";
+          if (typeof args === "string" && args.length > argsMaxChars) {
+            args = safeSlice(args, 0, argsMaxChars) + "…";
           }
           lines.push(`[ASSISTANT→TOOL] ${strPy(nom)}(${strPy(args)})`);
         }
@@ -281,16 +280,16 @@ export function serializeForCompression(
   const argsMax = options.argsMaxChars ?? ARGS_MAX_CHARS;
   const maxTotal = options.maxTotalChars ?? null;
   let text = serializeCapped(messages, maxPerMsg, argsMax);
-  if (!maxTotal || maxTotal <= 0 || longueurCp(text) <= maxTotal) return text;
-  const overhead = longueurCp(serializeCapped(messages, 0, argsMax));
+  if (!maxTotal || maxTotal <= 0 || text.length <= maxTotal) return text;
+  const overhead = serializeCapped(messages, 0, argsMax).length;
   let cap = waterFillCap(
-    messages.filter(estDict).map((m) => longueurCp(contentText(m))),
+    messages.filter(estDict).map((m) => contentText(m).length),
     maxTotal - overhead,
   );
   if (cap !== null) {
     cap = Math.max(SER_MIN_CHARS_PER_MSG, Math.min(maxPerMsg, cap));
     text = serializeCapped(messages, cap, argsMax);
   }
-  if (longueurCp(text) > maxTotal) text = truncateHeadTail(text, maxTotal, "compression input over budget");
+  if (text.length > maxTotal) text = truncateHeadTail(text, maxTotal, "compression input over budget");
   return text;
 }

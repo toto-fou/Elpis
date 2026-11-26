@@ -381,12 +381,12 @@
   },
   "apps/core/src/context/config-contexte.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 10
     }
   },
   "apps/core/src/context/elagage.ts": {
     "elpis/no-python-shim": {
-      "count": 19
+      "count": 16
     }
   },
   "apps/core/src/context/etat-compression.ts": {
@@ -401,7 +401,7 @@
   },
   "apps/core/src/context/tokens.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/ecoute.ts": {

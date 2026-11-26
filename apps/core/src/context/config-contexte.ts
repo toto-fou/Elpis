@@ -8,15 +8,12 @@ import {
   bestEffort,
   estErreurPython,
   isErrno,
-  stripPy,
   strPy,
   veritePy,
   estDict,
   exigerDict,
   iterPy,
   lire,
-  longueurPy,
-  lowerPy,
   warnThrottled,
   intPy,
   floatPy,
@@ -62,7 +59,7 @@ export function resolveText(node: unknown, defaut = ""): string {
   const fichier = lire(node, "file");
   if (veritePy(fichier)) {
     const texte = lirePrompt(resolveRel(strPy(fichier), config.PROJECT_ROOT));
-    if (stripPy(texte)) return texte;
+    if (texte.trim()) return texte;
   }
   return asStr(lire(node, "inline"), defaut);
 }
@@ -104,7 +101,7 @@ export class ContextConfig {
     const node = deepGet(this.raw, chemin, null);
     if (node === null || node === undefined) return fallback;
     const texte = resolveText(node, fallback);
-    return texte && stripPy(texte) ? texte : fallback;
+    return texte && texte.trim() ? texte : fallback;
   }
 
   /** Faux seulement si `tools.<name>.enabled` est explicitement faux. */
@@ -152,15 +149,15 @@ export class ContextConfig {
     const mots = texte
       .slice("keyword:".length)
       .split(",")
-      .filter((k) => stripPy(k) !== "")
-      .map((k) => lowerPy(stripPy(k)));
-    const bas = lowerPy(keywordsText || "");
+      .filter((k) => k.trim() !== "")
+      .map((k) => k.trim().toLowerCase());
+    const bas = (keywordsText || "").toLowerCase();
     return !mots.some((k) => bas.includes(k));
   }
 
-  /** Estimation en tokens : `len(s)` en points de code × `budgets.tokens_per_char` (sinon 1/`CHARS_PER_TOKEN`). */
+  /** Estimation en tokens : `s.length` (unités UTF-16) × `budgets.tokens_per_char` (sinon 1/`CHARS_PER_TOKEN`). */
   estTokens(s: string | null | undefined): number {
-    return intPy(longueurPy(s || "") * this.tpc);
+    return intPy((s || "").length * this.tpc);
   }
 
   /** Budgets d'avertissement au chargement (`fail_on_overrun` lève), puis signal du gating inerte. */

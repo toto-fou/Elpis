@@ -252,7 +252,7 @@ export function pinTaskAnchor(kept: readonly unknown[], dropped: readonly unknow
       .join(" ");
   }
   let texte = strPy(veritePy(content) ? content : "").trim() || ANCHOR_FALLBACK_TEXT;
-  if (Array.from(texte).length > ANCHOR_PIN_MAX_CHARS) {
+  if (texte.length > ANCHOR_PIN_MAX_CHARS) {
     texte = truncateHeadTail(texte, ANCHOR_PIN_MAX_CHARS, "mission épinglée");
   }
   return [anchorPin(avecJobs(texte))];

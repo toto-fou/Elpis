@@ -4,21 +4,24 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
 
 import {
+  bestEffort,
+  ErreurPython,
   estAlnumPy,
-  FlottantPy,
   floatPy,
-  lowerPy,
+  FlottantPy,
   longueurPy,
+  lowerPy,
   prefixePy,
   pyJsonDumps,
   reprPy,
   rstripPy,
   splitlinesPy,
   splitPy,
-  strPy,
   stripPy,
+  strPy,
   texteOu,
   utf8Remplace,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -153,11 +156,7 @@ export function identiteMemoire(id: IdentiteAppel): [string, string] {
 
 /** `_memory_limits` : limites relues sur disque (config illisible : celles du process). */
 export function limitesMemoire(): [number, number] {
-  try {
-    reloadMemoryConfigFromDisk();
-  } catch {
-    return limitesCourantes();
-  }
+  bestEffort("[memory] config reload", reloadMemoryConfigFromDisk);
   return limitesCourantes();
 }
 
@@ -279,8 +278,8 @@ async function auditer(
       { ensureAscii: false },
     );
     await appendFile(cheminPy(memDir, ".audit.jsonl"), ligne + "\n", "utf8");
-  } catch {
-    return;
+  } catch (e) {
+    warnThrottled("[memory] audit write", e);
   }
 }
 
@@ -389,8 +388,9 @@ export function isoDay(ts: unknown): string {
     if (Number.isNaN(d.getTime())) return "";
     const deux = (n: number): string => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof ErreurPython) return "";
+    throw e;
   }
 }
 

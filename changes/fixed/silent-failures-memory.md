@@ -1,0 +1,1 @@
+- Memory: failures that were swallowed (provider hooks, audit and journal writes, config reload, session search, chat title lookups, store reads other than a missing file) are now logged with a label and error name, and only the expected cases (missing file, invalid BigInt text) still fall back silently.

@@ -6,20 +6,22 @@ import path from "node:path";
 
 import {
   arrondiPy,
+  bestEffort,
+  BLANC_PY,
   blocsCorrespondants,
   casefoldPy,
   ErreurPython,
   fixePy,
   FlottantPy,
   formatValeursPy,
-  nfcPy,
-  reprFlottant,
-  stripPy,
-  strPy,
-  BLANC_PY,
+  isErrno,
   longueurPy,
   lstripPy,
+  nfcPy,
+  reprFlottant,
   rstripPy,
+  stripPy,
+  strPy,
 } from "@elpis/common";
 import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
@@ -280,12 +282,11 @@ function temporaire(dossier: string): string {
 
 /** En-tête du gabarit `memory.header_template` (`{label}`, `{chars}`, `{limit}`, `{pct}`) ; `null` s'il est vide ou invalide. */
 function enTeteGabarit(label: string, chars: number, limit: number, pct: number): string | null {
-  try {
+  const rendu = bestEffort("[memory] header template", () => {
     const gabarit = CTX.override("memory.header_template", "");
     return gabarit ? formatValeursPy(gabarit, { label, chars, limit, pct: new FlottantPy(pct) }) : null;
-  } catch {
-    return null;
-  }
+  });
+  return rendu ?? null;
 }
 
 export interface OptionsMagasin {
@@ -309,11 +310,12 @@ export class MarkdownStore {
 
   /** Lecture indulgente (affichage, rendu) : absent ou illisible → vide. */
   async entries(): Promise<string[]> {
-    try {
-      return parseEntries(await lireTextePy(this.path));
-    } catch {
-      return [];
-    }
+    const texte = await bestEffort(
+      "[memory] store read",
+      () => lireTextePy(this.path),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
+    );
+    return texte === undefined ? [] : parseEntries(texte);
   }
 
   async charCount(): Promise<number> {
@@ -548,7 +550,7 @@ export class MarkdownStore {
       }
       await rename(tmp, this.path);
     } catch (e) {
-      await unlink(tmp).catch(() => undefined);
+      await bestEffort("[memory] temp file cleanup", () => unlink(tmp));
       throw e;
     }
   }

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 import { mkdir, rename, stat, utimes, writeFile } from "node:fs/promises";
 
+import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import { ErreurCheminBac, ouvrirFeuille, parcourirSous, supprimerEntreeSous } from "@elpis/security";
 import type { DossierParcouru } from "@elpis/security";
@@ -18,8 +19,9 @@ async function existe(chemin: string): Promise<boolean> {
   try {
     await stat(chemin);
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return false;
+    throw e;
   }
 }
 
@@ -32,7 +34,8 @@ async function recopier(base: string, rel: string, cible: string, aCeCompte: boo
   let suivant: IteratorResult<DossierParcouru>;
   try {
     suivant = parcours.next();
-  } catch {
+  } catch (e) {
+    warnThrottled("[memory] legacy store walk", e);
     return 0;
   }
   let n = 0;
@@ -102,13 +105,13 @@ export async function migrateLegacyMemory(
         journal("memory").info(`store migré ${cheminPy(r, rel)} → ${neuf}`);
         break;
       } finally {
-        await supprimerEntreeSous(tmp).catch(() => undefined);
+        await bestEffort("[memory] migration temp cleanup", () => supprimerEntreeSous(tmp));
       }
     }
     await mkdir(neuf, { recursive: true });
   } catch (e) {
     journal("memory").warn(`migration legacy KO (${neuf}) : ${e instanceof Error ? e.message : String(e)}`);
-    await mkdir(neuf, { recursive: true }).catch(() => undefined);
+    await bestEffort("[memory] migration fallback mkdir", () => mkdir(neuf, { recursive: true }));
   }
   return neuf;
 }

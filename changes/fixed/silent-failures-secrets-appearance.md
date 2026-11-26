@@ -1,0 +1,1 @@
+- Vault and appearance: stored scope and JSON reads rethrow unexpected errors and trace invalid ones, key rotation traces secrets it could not re-encrypt, and skin file reads no longer swallow every failure.

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/cle.ts — clé du coffre vue des commandes d'exploitation : secrets comptés par clé (`kid`), rechiffrement des secrets d'une ancienne clé vers la clé courante ; les secrets de webhook des routines, chiffrés sur place par la même clé, suivent. */
+import { warnThrottled } from "@elpis/common";
 import { aadWebhookRoutine, estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { chiffrerSecret, dechiffrerSecret, kidDe } from "@elpis/security";
@@ -64,7 +65,8 @@ async function rechiffrerWebhooks(
     let enc: string;
     try {
       enc = chiffrerSecret(dechiffrerSecret(w.enc, aad, [ancienne]), aad, courante);
-    } catch {
+    } catch (e) {
+      warnThrottled("[vault] secret not re-encrypted during key rotation", e);
       r.echecs += 1;
       continue;
     }
@@ -98,7 +100,9 @@ async function recalculerEmpreintesDeTest(
     let test: { h?: unknown; s?: unknown };
     try {
       test = JSON.parse(String(l.tested_hash)) as { h?: unknown; s?: unknown };
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled("[vault] stored provider test result unreadable during key rotation", e);
       continue;
     }
     if (typeof test.h !== "string" || typeof test.s !== "string") continue;
@@ -107,7 +111,8 @@ async function recalculerEmpreintesDeTest(
     let valeur: string;
     try {
       valeur = dechiffrerLigne(ligne);
-    } catch {
+    } catch (e) {
+      warnThrottled("[vault] provider secret not readable during key rotation, test result left", e);
       continue;
     }
     const contexte = contexteSecretTeste(l.provider_id);
@@ -141,7 +146,8 @@ export async function rechiffrerCoffre(
     let enc: string;
     try {
       enc = chiffrerSecret(dechiffrerSecret(l.secret_enc, aad, [ancienne]), aad, courante);
-    } catch {
+    } catch (e) {
+      warnThrottled("[vault] secret not re-encrypted during key rotation", e);
       r.echecs += 1;
       continue;
     }

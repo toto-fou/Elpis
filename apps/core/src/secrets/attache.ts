@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/attache.ts — secrets attachés à une conversation (`chats.meta_json.secrets` de la conversation racine) : lecture, remplacement contrôlé et journalisé, héritage des sous-agents (`racine#task-…`), runs de routine (politique seule). */
-import { poserCle } from "@elpis/common";
+import { poserCle, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { GENRES_ATTACHABLES, SECRETS_ATTACHES_MAX } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";
@@ -132,7 +132,8 @@ async function creerConversationVierge(base: Base, uid: number, chatId: string):
   try {
     await upsertChat(base, uid, chatId, TITRE_PAR_DEFAUT, [], maintenantChat());
     return true;
-  } catch {
+  } catch (e) {
+    warnThrottled("[vault] blank conversation not created, attachment refused", e);
     return false;
   }
 }

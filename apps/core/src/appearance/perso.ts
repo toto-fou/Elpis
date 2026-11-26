@@ -377,7 +377,8 @@ function feuille(id: string, clair: Jetons, sombre: Jetons, communsSombre: Reado
 function taille(m: unknown): number {
   try {
     return Buffer.byteLength(JSON.stringify(m) ?? "", "utf8");
-  } catch {
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
     return Number.POSITIVE_INFINITY;
   }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/stockage.ts — table `vault_secrets` : création, modification (« vide = inchangé »), rotation, vérification, suppression et liste, valeur chiffrée jamais relue par l'API et liée aux colonnes qui décident de son usage ; chaque écriture au journal de sécurité, sans valeur. */
+import { warnThrottled } from "@elpis/common";
 import { POLITIQUE_SECRET_DEFAUT, SECRETS_PAR_PROPRIETAIRE_MAX } from "@elpis/contracts";
 import type { EtatSecret, GenreSecret, PolitiqueSecret, PorteeSecret, Secret } from "@elpis/contracts";
 import { apresValidation, ErreurIntegrite, NOM_CLE_IMAGES, tableColumns } from "@elpis/db";
@@ -106,7 +107,8 @@ function journaliserChangement(
 function kidCourant(): string | null {
   try {
     return kidCoffre();
-  } catch {
+  } catch (e) {
+    warnThrottled("[vault] current key id unreadable", e);
     return null;
   }
 }
@@ -125,7 +127,9 @@ export function porteeDe(l: LigneSecret): PorteeSecret {
       proprietaire: nombreOuNul(l.user_id),
       nom: l.name,
     });
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurSecret)) throw e;
+    warnThrottled("[vault] stored scope invalid, treated as empty", e);
     return {};
   }
 }

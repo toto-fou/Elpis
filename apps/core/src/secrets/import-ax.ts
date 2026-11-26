@@ -19,7 +19,8 @@ export function origineDeCle(site: string): string | null {
   if (!site.includes("://")) return null;
   try {
     return origines(normaliserPortee("http-auth", { origins: [site] }))[0] ?? null;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurSecret)) throw e;
     return null;
   }
 }
@@ -77,7 +78,8 @@ async function importerPourCompte(
     let identifiant: string | null;
     try {
       identifiant = validerIdentifiant(l.username);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurSecret)) throw e;
       results.push(issue(l.site, "skipped", "invalid_username"));
       continue;
     }

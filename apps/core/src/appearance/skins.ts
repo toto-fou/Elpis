@@ -31,6 +31,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, liveConfigValue, pyJoin, realpathPy } from "@elpis/config";
@@ -477,8 +478,8 @@ function aliasIntegres(): ReadonlyMap<string, AliasSkin> {
         const palette = getOu(brut[k], "palette", "");
         if (typeof skin === "string" && typeof palette === "string") out.set(k, { skin, palette });
       }
-  } catch {
-    /* registre illisible : déjà journalisé par `builtinSkins` */
+  } catch (e) {
+    warnThrottled("[appearance] built-in skin aliases unreadable", e);
   }
   return out;
 }

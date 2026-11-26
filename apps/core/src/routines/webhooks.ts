@@ -4,8 +4,7 @@ import {
   ErreurPython,
   estDict,
   lire,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   pyJsonDumps,
   reprPy,
   splitlinesPy,
@@ -38,18 +37,18 @@ function serialiser(payload: Dict, indent?: number): string {
   }
 }
 
-/** `_event_summary` : champs Git choisis, sinon le JSON du payload (lisible s'il tient), borné à 2000 caractères. */
+/** `_event_summary` : champs Git choisis, sinon le JSON du payload (lisible s'il tient), borné à 2000 unités UTF-16. */
 export function resumeEvenement(event: string, payload: Dict): string {
   const lignes = [`- type: ${event || "unknown"}`];
   if (!CLES_GIT.some((k) => Object.hasOwn(payload, k))) {
     if (veritePy(payload)) {
       let corps = serialiser(payload);
-      if (longueurPy(corps) <= CTX_CAP - 200) corps = serialiser(payload, 2);
-      if (longueurPy(corps) > CTX_CAP - 200)
-        corps = prefixePy(corps, CTX_CAP - 200) + "\n… (payload truncated)";
+      if (corps.length <= CTX_CAP - 200) corps = serialiser(payload, 2);
+      if (corps.length > CTX_CAP - 200)
+        corps = safeSlice(corps, 0, CTX_CAP - 200) + "\n… (payload truncated)";
       lignes.push("- payload:\n```json\n" + corps + "\n```");
     }
-    return prefixePy(lignes.join("\n"), CTX_CAP);
+    return safeSlice(lignes.join("\n"), 0, CTX_CAP);
   }
   const depot = asStr(lire(asDict(lire(payload, "repository")), "full_name"));
   if (depot) lignes.push(`- repository: ${depot}`);
@@ -60,7 +59,7 @@ export function resumeEvenement(event: string, payload: Dict): string {
     const base = asStr(lire(asDict(lire(pr, "base")), "ref"));
     const tete = asStr(lire(asDict(lire(pr, "head")), "ref"));
     const numero = Object.hasOwn(pr, "number") ? strPy(pr["number"]) : "?";
-    lignes.push(`- pull request #${numero}: ${prefixePy(asStr(lire(pr, "title")).trim(), 200)}`);
+    lignes.push(`- pull request #${numero}: ${safeSlice(asStr(lire(pr, "title")).trim(), 0, 200)}`);
     if (base || tete) lignes.push(`- branches: ${tete} → ${base}`);
     if (veritePy(lire(payload, "action"))) lignes.push(`- action: ${strPy(payload["action"])}`);
   }
@@ -68,13 +67,13 @@ export function resumeEvenement(event: string, payload: Dict): string {
   if (veritePy(lire(commit, "message"))) {
     const premiere = splitlinesPy(strPy(commit["message"]).trim())[0];
     if (premiere === undefined) throw new ErreurPython("IndexError", "list index out of range");
-    lignes.push("- last commit: " + prefixePy(premiere, 200));
+    lignes.push("- last commit: " + safeSlice(premiere, 0, 200));
   }
   const auteur =
     asStr(lire(asDict(lire(payload, "pusher")), "login")) ||
     asStr(lire(asDict(lire(payload, "sender")), "login"));
   if (auteur) lignes.push(`- author: ${auteur}`);
-  return prefixePy(lignes.join("\n"), CTX_CAP);
+  return safeSlice(lignes.join("\n"), 0, CTX_CAP);
 }
 
 /** `_branch_of` : PR → branche cible (base), push → `refs/heads/x` sans préfixe, sinon la ref telle quelle. */

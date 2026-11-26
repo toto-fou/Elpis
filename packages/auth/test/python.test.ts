@@ -310,3 +310,12 @@ describe("_resolve_client_ip", () => {
     expect(ipClient(c.pair, entetes, analyserMandataires(c.spec))).toBe(c.ip);
   });
 });
+
+describe("require_service_token : blancs de bord", () => {
+  const avec = (authorization: string) => ({ headers: { authorization } }) as unknown as FastifyRequest;
+
+  it("un U+0085 final donne 401 (verdict fermé), un U+00A0 reste retiré", () => {
+    expect(() => exigerJetonService(avec("Bearer s3cret\u0085"), "s3cret")).toThrow(HttpError);
+    expect(() => exigerJetonService(avec("Bearer s3cret "), "s3cret")).not.toThrow();
+  });
+});

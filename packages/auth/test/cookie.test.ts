@@ -37,3 +37,10 @@ describe("cookie de session", () => {
     expect(valeurCookie(undefined, "a")).toBeUndefined();
   });
 });
+
+describe("blancs de bord d'un cookie", () => {
+  it("un U+0085 final n'est plus retiré (verdict fermé : la valeur ne vérifiera aucune session)", () => {
+    expect(valeurCookie("mcpwebui_session=v\u0085", "mcpwebui_session")).toBe("v\u0085");
+    expect(valeurCookie("mcpwebui_session=v ", "mcpwebui_session")).toBe("v");
+  });
+});

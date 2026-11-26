@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/admin/serveur.ts — redémarrage du serveur depuis la console : confirmation, bandeau d'alerte et rechargement dès que `/api/health` répond. */
 import type { BaseAdmin } from "./etat";
+import { journal } from "../../platform/journal";
 
 export function creerServeur(b: BaseAdmin) {
   const { ctx, e } = b;
@@ -17,8 +18,8 @@ export function creerServeur(b: BaseAdmin) {
     if (!confirme) return;
     try {
       await ctx.fetchAuth("/api/admin/restart", { method: "POST" });
-    } catch {
-      /* le serveur coupe la connexion en redémarrant */
+    } catch (err) {
+      journal.debug("[admin-serveur] connection cut while restarting", err);
     }
     // La modale s'affiche tout de suite, sans attendre le flux d'événements.
     ctx.systemAlert.value = "Redémarrage du serveur. Reconnexion automatique…";
@@ -33,8 +34,8 @@ export function creerServeur(b: BaseAdmin) {
           window.location.reload();
           return;
         }
-      } catch {
-        /* serveur encore arrêté */
+      } catch (err) {
+        journal.debug("[admin-serveur] server still down", err);
       }
       setTimeout(() => void essayer(tentative + 1), 1000);
     };

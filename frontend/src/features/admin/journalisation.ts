@@ -5,11 +5,12 @@ import type { EtatJournal, ReglagesJournal } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { copierTexte } from "../../utils/dom";
-import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
+import { corpsJson, detailErreur, lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
 import { confirmerParMot } from "./confirmation";
 import type { BaseAdmin } from "./etat";
 import { suivreChargement } from "./suivi-chargement";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 const NOM_CHARGEUR = "loadAuditStatus";
@@ -132,13 +133,18 @@ export function creerJournalisation(b: BaseAdmin) {
   /** Relit l'état seul (après un gel ou une levée) sans toucher au formulaire ; la conservation de la réponse du PUT prime sur un état relu plus ancien. */
   async function rafraichirEtat(apresPut?: ReglagesJournal): Promise<void> {
     try {
-      const etat = await lireSchema(await fetchAuth("/api/admin/audit/status"), schemaEtatJournal);
+      const etat = await lireSchemaOuSignaler(
+        await fetchAuth("/api/admin/audit/status"),
+        schemaEtatJournal,
+        () => showToast("État du journal indisponible : demandez à votre administrateur.", "error"),
+      );
       if (etat) {
         auditEtat.value = etat;
         if (apresPut) appliquerRetention(apresPut);
       }
-    } catch {
-      /* l'état se relira au prochain chargement */
+    } catch (err) {
+      journal.avertir("[admin-journalisation] status refresh failed", err);
+      showToast("État du journal indisponible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -156,7 +162,8 @@ export function creerJournalisation(b: BaseAdmin) {
         return { erreur: detailErreur(await corpsJson(res), "Enregistrement refusé par le serveur.") };
       const r = await lireSchema(res, schemaReglagesJournal);
       return r ? { r } : { erreur: "Réponse du serveur inattendue." };
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-journalisation] settings save failed", err);
       return { erreur: "Erreur réseau." };
     }
   }

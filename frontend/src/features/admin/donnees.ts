@@ -7,6 +7,7 @@ import type { Ref } from "vue";
 import { corpsJson, detailErreur, listeObjets, objet, texte } from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
 import type { BaseAdmin } from "./etat";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
@@ -372,7 +373,8 @@ export function creerDonnees(b: BaseAdmin) {
         true,
       );
       res = r?.ok ? objet(await corpsJson(r)) : null;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-donnees] voice models request failed", err);
       res = null;
     }
     if (seq !== sequenceVoix[section]) return;
@@ -450,9 +452,15 @@ export function creerDonnees(b: BaseAdmin) {
       if (r?.ok) {
         const d = objet(await corpsJson(r));
         imageKey.value = { ...imageKey.value, has: !!d["has_key"], stale: !!d["stale"] };
+      } else {
+        showToast(
+          "État de la clé du moteur d'images indisponible : demandez à votre administrateur.",
+          "error",
+        );
       }
-    } catch {
-      /* état inconnu : champ vide */
+    } catch (err) {
+      journal.avertir("[admin-donnees] image key state failed", err);
+      showToast("État de la clé du moteur d'images indisponible : demandez à votre administrateur.", "error");
     }
   }
   /** Ligne d'état du test : « ✓ Qwen-Image · 42 ms · max 2048 · 8/lot ». */
@@ -537,7 +545,8 @@ export function creerDonnees(b: BaseAdmin) {
         true,
       );
       res = r ? objet(await r.json()) : null;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-donnees] image models request failed", err);
       res = null;
     }
     if (seq !== sequenceImages) return;
@@ -573,7 +582,14 @@ export function creerDonnees(b: BaseAdmin) {
         headers: ENTETES_JSON,
         body: JSON.stringify({ api_key: cle, url: String(formImage().url || "").trim() }),
       });
-      const d = r ? objet(await r.json().catch(() => ({}))) : {};
+      const d = r
+        ? objet(
+            await r.json().catch((err: unknown) => {
+              journal.avertir("[admin-donnees] image key response unreadable", err);
+              return {};
+            }),
+          )
+        : {};
       if (!r || !r.ok) {
         const det = d["detail"];
         throw new Error(

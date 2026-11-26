@@ -13,6 +13,7 @@ import type { RapportQuotidien } from "@elpis/contracts";
 import type { ClientHttp } from "../../platform/http/client";
 import { messageErreur, valeurOuNull } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
+import { journal } from "../../platform/journal";
 
 export type { RapportQuotidien };
 
@@ -22,7 +23,8 @@ const CLE_GRAPHIQUES = "elpis_rapport_graphiques";
 function lireGraphiques(): boolean {
   try {
     return localStorage.getItem(CLE_GRAPHIQUES) !== "0";
-  } catch {
+  } catch (err) {
+    journal.debug("[admin-rapport] charts choice unreadable", err);
     return true;
   }
 }
@@ -30,8 +32,8 @@ function lireGraphiques(): boolean {
 function ecrireGraphiques(on: boolean): void {
   try {
     localStorage.setItem(CLE_GRAPHIQUES, on ? "1" : "0");
-  } catch {
-    /* stockage indisponible */
+  } catch (err) {
+    journal.debug("[admin-rapport] charts choice not stored", err);
   }
 }
 

@@ -45,3 +45,14 @@ export async function lireSchema<T>(res: Response | null, schema: ZodType<T>): P
   const lu = schema.safeParse(await corpsJson(res));
   return lu.success ? lu.data : null;
 }
+
+/** Comme `lireSchema`, mais une réponse absente, en échec ou hors schéma appelle `signaler` (l'utilisateur doit le voir). */
+export async function lireSchemaOuSignaler<T>(
+  res: Response | null,
+  schema: ZodType<T>,
+  signaler: () => void,
+): Promise<T | null> {
+  const lu = await lireSchema(res, schema);
+  if (lu === null) signaler();
+  return lu;
+}

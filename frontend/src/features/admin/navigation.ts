@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 import type { BaseAdmin } from "./etat";
 import { chargeursDe, type PageAdmin } from "./registre";
 import { chargementDe } from "./suivi-chargement";
+import { journal } from "../../platform/journal";
 
 const PAGE_PAR_DEFAUT = "overview";
 
@@ -39,8 +40,8 @@ export function creerNavigation(b: BaseAdmin) {
     if (!adminOnly() || !nav.pages[page]?.onglets.length) return;
     try {
       if (location.hash !== ancreDe(page, onglet)) history.replaceState(null, "", ancreDe(page, onglet));
-    } catch {
-      /* historique indisponible */
+    } catch (err) {
+      journal.debug("[admin-navigation] history unavailable", err);
     }
   };
   // Lien profond : admin.html#<page>[/<onglet>] (ou un ancien identifiant, via les alias) ; page réservée aux admins refusée aux autres.
@@ -57,8 +58,8 @@ export function creerNavigation(b: BaseAdmin) {
       // Compte inconnu : l'ancre reste intacte, le compte la réécrit sans nouvelle entrée d'historique.
       if (b.refs.user.value) reecrireAncre(lienProfond.page, ongletActif(lienProfond.page));
     }
-  } catch {
-    /* adresse illisible : page d'arrivée */
+  } catch (err) {
+    journal.avertir("[admin-navigation] unreadable address, landing page used", err);
   }
 
   /** Onglets que le rôle peut ouvrir ; une barre n'a de sens qu'à partir de deux. */
@@ -165,8 +166,8 @@ export function creerNavigation(b: BaseAdmin) {
           const actuelle = nav.resolveLien(location.hash.slice(1));
           const memeLien = actuelle?.page === tab && (!onglet || actuelle.onglet === onglet);
           if (!memeLien) history.pushState(null, "", "#" + tab + (onglet ? "/" + onglet : ""));
-        } catch {
-          /* historique indisponible */
+        } catch (err) {
+          journal.debug("[admin-navigation] history unavailable", err);
         }
       }
       if (ancien && ancien[0] === tab) return;
@@ -196,8 +197,8 @@ export function creerNavigation(b: BaseAdmin) {
     if (autrePage && lien.adminDirtyCount()) {
       try {
         history.pushState(null, "", "#" + adminTab.value);
-      } catch {
-        /* historique indisponible */
+      } catch (err) {
+        journal.debug("[admin-navigation] history unavailable", err);
       }
       if (!(await lien.adminConfirmLeave())) return;
     }

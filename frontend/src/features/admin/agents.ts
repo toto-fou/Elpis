@@ -53,15 +53,27 @@ export function creerAgentsAdmin(b: BaseAdmin) {
         body: JSON.stringify(corps),
       });
       if (!res || !res.ok) {
-        const detail = detailErreur(await corpsJson(res), res ? "HTTP " + res.status : "sans réponse");
-        ctx.showToast("Sauvegarde refusée : " + detail, "error");
+        if (!res) ctx.showToast("Sauvegarde impossible : serveur injoignable. Réessayez.", "error");
+        else
+          ctx.showToast(
+            "Sauvegarde refusée : " + detailErreur(await corpsJson(res), "HTTP " + res.status),
+            "error",
+          );
         return false;
       }
       const d = await lireSchema(res, schemaReponseReglagesAgentsEcrits);
-      if (!d) return false;
+      if (!d) {
+        ctx.showToast(
+          "Sauvegarde non confirmée : vérifiez les réglages ou demandez à votre administrateur.",
+          "error",
+        );
+        return false;
+      }
       e.agentsConfig.value = d.config;
       return true;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-agents] save failed", err);
+      ctx.showToast("Sauvegarde impossible : demandez à votre administrateur.", "error");
       return false;
     } finally {
       agentsSaving.value = false;

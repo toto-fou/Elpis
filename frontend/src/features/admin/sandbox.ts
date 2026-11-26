@@ -13,13 +13,14 @@ import type { CompteProfilReseau, MachineReseau } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { copierTexte } from "../../utils/dom";
-import { lireSchema } from "../../utils/lecture-json";
+import { lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
 import { DISQUE_PAR_DEFAUT, JOBS_PAR_DEFAUT } from "./etat";
 import type { BaseAdmin, ConfigExecEditee, ProfilReseauEdite } from "./etat";
 import { pluriel } from "./formats";
 import { domainesSansAdresse, IPV4, profilDurci, reglesPosees, texteRegles } from "./reseau-vue";
 import type { ContexteVue, EtatServeur } from "./reseau-vue";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
@@ -435,8 +436,8 @@ export function creerSandboxAdmin(b: BaseAdmin) {
         try {
           const r = await fetchAuth(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
           if (r?.ok) reussis++;
-        } catch {
-          /* bilan global ci-dessous */
+        } catch (err) {
+          journal.avertir("[admin-sandbox] stale network cleanup failed for " + c.user_id, err);
         }
       }
       showToast(
@@ -597,9 +598,15 @@ export function creerSandboxAdmin(b: BaseAdmin) {
 
   async function loadSandboxContainers(): Promise<void> {
     try {
-      const d = await lireSchema(await fetchAuth("/api/admin/sandbox/containers"), schemaReponseConteneurs);
+      const d = await lireSchemaOuSignaler(
+        await fetchAuth("/api/admin/sandbox/containers"),
+        schemaReponseConteneurs,
+        () => showToast("Liste des conteneurs indisponible : demandez à votre administrateur.", "error"),
+      );
       sandboxContainers.value = d ? d.containers : [];
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-sandbox] containers failed", err);
+      showToast("Liste des conteneurs indisponible : demandez à votre administrateur.", "error");
       sandboxContainers.value = [];
     }
   }

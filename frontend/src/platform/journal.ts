@@ -3,6 +3,7 @@
 /* eslint-disable no-console */
 
 export const journal = {
+  debug: (...args: unknown[]): void => console.debug(...args),
   info: (...args: unknown[]): void => console.info(...args),
   avertir: (...args: unknown[]): void => console.warn(...args),
   erreur: (...args: unknown[]): void => console.error(...args),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/admin/periode.ts — période commune des pages de la Supervision (24 h, 7 j, 30 j), mémorisée : la choisir sur une page vaut pour les autres. */
+import { journal } from "../../platform/journal";
 
 const CLE = "elpis_dashboard_scope_hours";
 export const PERIODES: readonly { heures: number; libelle: string }[] = Object.freeze([
@@ -32,7 +33,7 @@ export function ecrirePeriode(h: number): void {
   courante = periodeValide(h);
   try {
     localStorage.setItem(CLE, String(courante));
-  } catch {
-    /* stockage indisponible */
+  } catch (err) {
+    journal.debug("[admin-periode] period not stored", err);
   }
 }

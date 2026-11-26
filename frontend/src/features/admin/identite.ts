@@ -35,6 +35,7 @@ import { confirmerParMot } from "./confirmation";
 import type { BaseAdmin } from "./etat";
 import { suivreChargement } from "./suivi-chargement";
 import type { FetchAuth } from "./types";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 const NOM_CHARGEUR = "loadEnterpriseAuth";
@@ -55,7 +56,8 @@ export async function envoyerJson(
     });
     if (!res) return { statut: 0, res: null, donnees: null };
     return { statut: res.status, res, donnees: res.ok ? null : await corpsJson(res) };
-  } catch {
+  } catch (err) {
+    journal.avertir("[admin-identite] request failed", err);
     return { statut: 0, res: null, donnees: null };
   }
 }

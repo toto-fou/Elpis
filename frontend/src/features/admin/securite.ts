@@ -6,10 +6,11 @@ import type { Ref } from "vue";
 
 import { confirmerParMot } from "./confirmation";
 
-import { corpsJson, detailErreur, lireSchema, objet } from "../../utils/lecture-json";
+import { corpsJson, detailErreur, lireSchemaOuSignaler, objet } from "../../utils/lecture-json";
 import { estUrlHttp } from "../../utils/url-sure";
 import type { BaseAdmin } from "./etat";
 import { poserChemin } from "./etat";
+import { journal } from "../../platform/journal";
 
 type VueSessions = typeof schemaReponseSessionsConsole._output;
 const ENTETES_JSON = { "Content-Type": "application/json" };
@@ -28,13 +29,15 @@ export function creerSecurite(b: BaseAdmin) {
 
   async function loadSecurityOverview(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/admin/security/sessions", {}, true),
         schemaReponseSessionsConsole,
+        () => showToast("Sessions indisponibles : demandez à votre administrateur.", "error"),
       );
       if (d) securityOverview.value = d;
-    } catch {
-      /* la barre montre « — » */
+    } catch (err) {
+      journal.avertir("[admin-securite] sessions overview failed", err);
+      showToast("Sessions indisponibles : demandez à votre administrateur.", "error");
     }
   }
 
@@ -68,13 +71,15 @@ export function creerSecurite(b: BaseAdmin) {
 
   async function loadHttpsStatus(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/admin/security/https", {}, true),
         schemaReponseEtatHttps,
+        () => showToast("État HTTPS indisponible : demandez à votre administrateur.", "error"),
       );
       if (d) httpsStatus.value = d;
-    } catch {
-      /* le panneau reste sur « Chargement… » */
+    } catch (err) {
+      journal.avertir("[admin-securite] https status failed", err);
+      showToast("État HTTPS indisponible : demandez à votre administrateur.", "error");
     }
   }
 

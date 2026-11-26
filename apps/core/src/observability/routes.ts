@@ -11,13 +11,12 @@ import {
   FlottantPy,
   HttpError,
   intPy,
-  prefixePy,
   sansFormule,
-  stripPy,
   strPy,
   veritePy,
   versFlottantPy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readConfigJson, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
@@ -128,7 +127,7 @@ function jetonScrape(): string {
       const m = veritePy(metrics) ? metrics : {};
       if (!estDict(m)) return "";
       const jeton = m["scrape_token"];
-      return stripPy(strPy(veritePy(jeton) ? jeton : ""));
+      return strPy(veritePy(jeton) ? jeton : "").trim();
     }) ?? ""
   );
 }
@@ -153,13 +152,13 @@ function clausePurge(cible: string, corps: Dict): [string, string, Valeur[]] {
   }
   const types = corps["event_types"];
   if (cible === "metric_events" && Array.isArray(types) && types.length) {
-    const noms = types.map((t) => prefixePy(strPy(t), 64)).slice(0, 40);
+    const noms = types.map((t) => safeSlice(strPy(t), 0, 64)).slice(0, 40);
     sql.push(`event_type IN (${noms.map(() => "?").join(",")})`);
     params.push(...noms);
   }
   const sources = corps["sources"];
   if (cible === "usage_events" && Array.isArray(sources) && sources.length) {
-    const noms = sources.map((s) => prefixePy(strPy(s), 32)).slice(0, 20);
+    const noms = sources.map((s) => safeSlice(strPy(s), 0, 32)).slice(0, 20);
     sql.push(`source IN (${noms.map(() => "?").join(",")})`);
     params.push(...noms);
   }
@@ -347,7 +346,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           if (query.ids) {
             const voulus = query.ids
               .split(",")
-              .map((s) => stripPy(s))
+              .map((s) => s.trim())
               .filter((s) => s)
               .slice(0, 100);
             corps = { data: await registre.getWidgetsData(dep.contexte, voulus, portee), partial: true };
@@ -400,7 +399,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         traiter: async (req, rep) => {
           const autorise = scrapeAutorise(
             jetonScrape(),
-            strPy(req.headers.authorization ?? ""),
+            req.headers.authorization ?? "",
             parametre(req, "token"),
           );
           if (!autorise) await exigerEquipe(req);
@@ -693,7 +692,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           const filtres = {
             du: jour(depuis),
             au: jour(maintenant),
-            action: stripPy(query.action_prefix || "").slice(0, 120) || null,
+            action: (query.action_prefix || "").trim().slice(0, 120) || null,
             utilisateur: query.filter_user_id === null ? null : String(query.filter_user_id),
           };
           const page = await rechercheSousPlafond(() =>

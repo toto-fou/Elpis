@@ -2,7 +2,7 @@
 /** apps/core/src/cli/lanceur.ts — réglages que `./elpis` lisait par des scripts Python intégrés (écoute, HTTPS, PostgreSQL local, sauvegarde par SSH, unité de la base, dossiers d'écriture hors du dépôt, chemins de config.json) : config.json et environnement, sans charger la configuration de l'app. */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, estDict, existePy, isErrno, pyJsonLoads, stripPy, strPy, veritePy } from "@elpis/common";
+import { bestEffort, estDict, existePy, isErrno, pyJsonLoads, strPy, veritePy } from "@elpis/common";
 
 export const QUESTIONS = [
   "ecoute",
@@ -63,7 +63,7 @@ export function ecoute(s: SourcesLanceur): string {
       if (veritePy(get(ou(get(sec, "https"), {}), "enabled"))) return "127.0.0.1";
       const listen = get(sec, "listen");
       if (listen === null) return "0.0.0.0";
-      return stripPy(strPy(listen)).toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
+      return strPy(listen).trim().toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
     }) ?? "127.0.0.1"
   );
 }
@@ -121,7 +121,7 @@ export function uniteBase(s: SourcesLanceur): string {
 function texteConfig(conf: unknown, ...cles: string[]): string {
   let v = conf;
   for (const c of cles) v = estDict(v) && Object.hasOwn(v, c) ? v[c] : null;
-  return typeof v === "string" ? stripPy(v) : "";
+  return typeof v === "string" ? v.trim() : "";
 }
 
 /** `ecritures` : une ligne « services<TAB>dossier » par dossier absolu écrit hors du dépôt (cache des aperçus Office et historique des fichiers, à l'hôte d'outils seul ; destination montée de la sauvegarde distante). */
@@ -134,9 +134,9 @@ export function ecritures(s: SourcesLanceur): string {
   const lignes: [string, string][] = [
     [
       "toolhost",
-      stripPy(s.env["APP_OFFICE_CACHE_DIR"] ?? "") || texteConfig(conf, "office_preview", "cache_dir"),
+      (s.env["APP_OFFICE_CACHE_DIR"] ?? "").trim() || texteConfig(conf, "office_preview", "cache_dir"),
     ],
-    ["toolhost", stripPy(s.env["APP_FILE_HISTORY_DIR"] ?? "")],
+    ["toolhost", (s.env["APP_FILE_HISTORY_DIR"] ?? "").trim()],
     ["main admin", montee ? texteConfig(conf, "backup", "remote", "dest_path") : ""],
   ];
   return lignes

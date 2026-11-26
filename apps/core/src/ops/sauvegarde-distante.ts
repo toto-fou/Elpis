@@ -38,13 +38,12 @@ import {
   isErrno,
   modePartage,
   ouPy,
-  prefixePy,
   pyJsonDumps,
-  rstripPy,
-  stripPy,
   strPy,
   veritePy,
   warnThrottled,
+  safeSlice,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -147,7 +146,7 @@ export function normalizeRemoteConfig(brut: unknown): Dict {
   const r: Dict = estDict(brut) ? brut : {};
   const s = (k: string, d = ""): string => {
     const v = get(r, k, d);
-    return v !== null && v !== undefined ? stripPy(strPy(v)) : d;
+    return v !== null && v !== undefined ? strPy(v).trim() : d;
   };
   const entier = (k: string, d: number): number => {
     try {
@@ -404,8 +403,8 @@ export async function executerCommande(
   }
   if (sortie === null) return [false, "Délai dépassé"];
   if (sortie.code === 0) return [true, ""];
-  const premiere = stripPy(sortie.stderr.toString("utf8")).split("\n")[0] ?? "";
-  const msg = prefixePy(premiere, 300);
+  const premiere = sortie.stderr.toString("utf8").trim().split("\n")[0] ?? "";
+  const msg = safeSlice(premiere, 0, 300);
   return [false, msg || `Échec (code ${sortie.code})`];
 }
 
@@ -417,7 +416,7 @@ export async function keyFingerprint(keyPath?: string): Promise<string | null> {
       if (!chemin || !existeOs(chemin)) return null;
       const sortie = await lancer(["ssh-keygen", "-lf", chemin], 10);
       if (sortie === null) return null;
-      return stripPy(sortie.stdout.toString("utf8")) || null;
+      return sortie.stdout.toString("utf8").trim() || null;
     })) ?? null
   );
 }
@@ -466,7 +465,7 @@ async function avecClePrivee<T>(cfg: Dict, f: (cfg: Dict) => Promise<T>): Promis
 }
 
 function rstripBarres(s: string): string {
-  return rstripPy(s, "/");
+  return trimEndChars(s, "/");
 }
 
 export function buildTestArgv(cfg: Dict): string[] {

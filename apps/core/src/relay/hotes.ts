@@ -4,8 +4,6 @@ import { readFileSync, statSync } from "node:fs";
 
 import {
   hostname,
-  rstripPy,
-  stripPy,
   urlsplit,
   ErreurPython,
   isErrno,
@@ -14,6 +12,7 @@ import {
   estDict,
   lire,
   texteOu,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
@@ -42,10 +41,12 @@ function aUneEntreeToolhost(racine: Dict): boolean {
   const serveurs = lire(racine, Object.hasOwn(racine, "mcpServers") ? "mcpServers" : "servers");
   if (!estDict(serveurs)) return false;
   return Object.entries(serveurs).some(([nom, spec]) => {
-    if (!stripPy(nom) || !estDict(spec)) return false;
+    if (!nom.trim() || !estDict(spec)) return false;
     const xe = lire(spec, "x-elpis");
     return (
-      stripPy(texteOu(estDict(xe) ? lire(xe, "role") : undefined, "external")).toLowerCase() === "toolhost"
+      texteOu(estDict(xe) ? lire(xe, "role") : undefined, "external")
+        .trim()
+        .toLowerCase() === "toolhost"
     );
   });
 }
@@ -113,13 +114,13 @@ function construire(brut: Dict, texte: string): HotesDeclares {
     }
   }
   if (!defaut) defaut = hotes.keys().next().value ?? "";
-  const url = stripPy(process.env["LOCAL_MCP_URL"] ?? "");
+  const url = (process.env["LOCAL_MCP_URL"] ?? "").trim();
   if (url && aUneEntreeToolhost(racine)) {
     const origine = stripMcpPath(url);
     const hote = hotes.get(defaut);
     if (hote) hote["url"] = origine;
   }
-  const jeton = stripPy(process.env["LOCAL_MCP_TOKEN"] ?? "");
+  const jeton = (process.env["LOCAL_MCP_TOKEN"] ?? "").trim();
   const hote = hotes.get(defaut);
   if (jeton && hote) hote["token"] = jeton;
   return { hotes, placement };
@@ -176,12 +177,12 @@ export function isLoopback(url: string): boolean {
 
 /** `host_from_spec` : `relay` explicite, sinon actif hors loopback ; `null` sans URL. */
 export function hostFromSpec(id: string, spec: Dict): SandboxHost | null {
-  const url = stripPy(texteOu(lire(spec, "url"), ""));
+  const url = texteOu(lire(spec, "url"), "").trim();
   if (!url) return null;
   const relay = lire(spec, "relay");
   return {
     id,
-    url: rstripPy(url, "/"),
+    url: trimEndChars(url, "/"),
     token: texteOu(lire(spec, "token"), ""),
     relay: typeof relay === "boolean" ? relay : !isLoopback(url),
   };

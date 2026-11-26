@@ -11,12 +11,10 @@ import {
   HttpError,
   intPy,
   iterExige,
-  longueurPy,
   nomTypePy,
-  prefixePy,
-  stripPy,
   strPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { COLLECTIONS_CHAT_RAG_MAX, REGLAGE_RAG_CHAT_DEFAUT } from "@elpis/contracts";
@@ -81,12 +79,12 @@ function longueurContenu(messages: unknown): number {
     const role = getOu(m, "role", null);
     if (role === "system" || role === "notice") continue;
     const c = getOu(m, "content", null);
-    if (typeof c === "string") total += longueurPy(c);
+    if (typeof c === "string") total += c.length;
     else if (Array.isArray(c)) {
       for (const part of c) {
         if (!estDict(part)) continue;
         const t = getOu(part, "text", null);
-        total += typeof t === "string" ? longueurPy(t) : 1;
+        total += typeof t === "string" ? t.length : 1;
       }
     }
   }
@@ -106,7 +104,7 @@ function avecEtatCompression(existant: Dict, messages: unknown): unknown {
     const resume = champ("summary_xml", "");
     if (typeof resume !== "string")
       throw new ErreurPython("AttributeError", `'${nomTypePy(resume)}' object has no attribute 'strip'`);
-    if (!stripPy(resume)) return messages;
+    if (!resume.trim()) return messages;
     return [
       buildStateSystemMessage(
         resume,
@@ -280,14 +278,14 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
           let titre = getPy(data, "title", "");
           if (dep.generationEnCours?.(uid, chatId)) {
             log.info(
-              `[save-messages] chat=${prefixePy(chatId, 12)} tenu par un run en cours : sauvegarde partielle ignorée (le run persiste lui-même).`,
+              `[save-messages] chat=${safeSlice(chatId, 0, 12)} tenu par un run en cours : sauvegarde partielle ignorée (le run persiste lui-même).`,
             );
             return { ok: true, skipped: "generation_running" };
           }
           const existant = await getChat(base, uid, chatId);
           if (!existant) {
             log.info(
-              `[save-messages] chat=${prefixePy(chatId, 12)} absent : sauvegarde partielle ignorée (conversation supprimée entre-temps).`,
+              `[save-messages] chat=${safeSlice(chatId, 0, 12)} absent : sauvegarde partielle ignorée (conversation supprimée entre-temps).`,
             );
             return { ok: true, skipped: "absent" };
           }
@@ -297,7 +295,7 @@ export function creerFamilleChats(dep: DependancesChats): Famille {
             longueurContenu(messages) < longueurContenu(getOu(existant, "messages", []))
           ) {
             log.info(
-              `[save-messages] payload périmé ignoré pour chat=${prefixePy(chatId, 12)} (contenu entrant plus court que le stocké) — garde anti-écrasement de la sauvegarde finale.`,
+              `[save-messages] payload périmé ignoré pour chat=${safeSlice(chatId, 0, 12)} (contenu entrant plus court que le stocké) — garde anti-écrasement de la sauvegarde finale.`,
             );
             return { ok: true, skipped: "stale" };
           }

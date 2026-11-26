@@ -5,8 +5,8 @@ import {
   comparePointsDeCode,
   estErreurAnnulation,
   estErreurPython,
-  prefixePy,
   strPy,
+  safeSlice,
 } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -45,7 +45,7 @@ export function record(tag: string, e: unknown): void {
     compte.n += 1;
     compte.last_ts = Date.now() / 1000;
     compte.last_type = nomType(e);
-    compte.last_msg = prefixePy(e instanceof Error ? e.message : strPy(e), 200);
+    compte.last_msg = safeSlice(e instanceof Error ? e.message : strPy(e), 0, 200);
   });
 }
 

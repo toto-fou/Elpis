@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/series.ts — séries temporelles : calendrier explicite des seaux (frise datée, seaux vides à 0), agrégats SQL et rendu Chart.js (shared_infra/observability/metrics/series.py). */
-import { arrondiPy, comparePointsDeCode, FlottantPy, intPy, stripPy, strPy } from "@elpis/common";
+import { arrondiPy, comparePointsDeCode, FlottantPy, intPy, strPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
@@ -24,7 +24,7 @@ export interface Fuseau {
 
 /** `resolve_tz` : zone nommée valide, sinon le fuseau du serveur (abréviation courante, « local » à défaut). */
 export function resolveTz(nom: string = config.METRICS_TIMEZONE): Fuseau {
-  const cle = stripPy(nom || "");
+  const cle = (nom || "").trim();
   if (cle) {
     try {
       return { zone: zoneNommee(cle), decalageFixe: 0, nom: cle, serveur: false };

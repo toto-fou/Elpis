@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/gabarits.ts — templates de prompt d'un compte (shared_infra/chat/prompt_templates_store.py), appelés par « /template <nom> ». */
-import {
-  estDict,
-  getOu,
-  longueurPy,
-  lowerPy,
-  prefixePy,
-  splitPy,
-  stripPy,
-  strPy,
-  veritePy,
-  versFlottantPy,
-} from "@elpis/common";
+import { estDict, getOu, splitPy, strPy, veritePy, versFlottantPy, safeSlice } from "@elpis/common";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
@@ -50,17 +39,17 @@ function champ(d: Record<string, unknown>, cle: string): string {
 /** `normalize` : champs reçus du client → valeurs validées, ErreurGabarit (400) sinon. */
 export function normaliser(data: unknown): Gabarit {
   const d = estDict(data) ? data : {};
-  let name = lowerPy(stripPy(champ(d, "name")));
+  let name = champ(d, "name").trim().toLowerCase();
   if (name.startsWith("/")) name = name.slice(1);
   if (!NOM.test(name))
     throw new ErreurGabarit(
       "Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
     );
   const content = champ(d, "content");
-  if (!stripPy(content)) throw new ErreurGabarit("Contenu requis.");
-  if (longueurPy(content) > CONTENU_MAX)
+  if (!content.trim()) throw new ErreurGabarit("Contenu requis.");
+  if (content.length > CONTENU_MAX)
     throw new ErreurGabarit(`Contenu trop long (${CONTENU_MAX} caractères au plus).`);
-  const title = prefixePy(splitPy(champ(d, "title")).join(" "), TITRE_MAX) || name;
+  const title = safeSlice(splitPy(champ(d, "title")).join(" "), 0, TITRE_MAX) || name;
   return { name, title, content };
 }
 

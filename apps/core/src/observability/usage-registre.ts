@@ -6,12 +6,9 @@ import {
   FlottantPy,
   floatPy,
   intPy,
-  maxPy,
-  minPy,
-  prefixePy,
-  stripPy,
   strPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
@@ -87,10 +84,10 @@ export function tokenBreakdown(
 ): Decoupe {
   const inp = entierPositif(inputTokens);
   const out = entierPositif(outputTokens);
-  const cache = minPy(entierPositif(o.cacheReadTokens ?? 0), inp);
-  const ecrit = minPy(entierPositif(o.cacheCreationTokens ?? 0), inp - cache);
-  const tools = minPy(entierPositif(o.toolTokens ?? 0), inp);
-  const think = minPy(entierPositif(o.thinkingTokens ?? 0), out);
+  const cache = Math.min(entierPositif(o.cacheReadTokens ?? 0), inp);
+  const ecrit = Math.min(entierPositif(o.cacheCreationTokens ?? 0), inp - cache);
+  const tools = Math.min(entierPositif(o.toolTokens ?? 0), inp);
+  const think = Math.min(entierPositif(o.thinkingTokens ?? 0), out);
   return {
     input: inp,
     cache,
@@ -141,9 +138,9 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
   const inT = entierPositif(l.inputTokens ?? 0);
   const outT = entierPositif(l.outputTokens ?? 0);
   const thinkT = outT
-    ? minPy(entierPositif(l.thinkingTokens ?? 0), outT)
+    ? Math.min(entierPositif(l.thinkingTokens ?? 0), outT)
     : entierPositif(l.thinkingTokens ?? 0);
-  const st = stripPy(l.status || "ok") || "ok";
+  const st = (l.status || "ok").trim() || "ok";
   if (inT === 0 && outT === 0 && st === "ok") return false;
   let uid: number | null;
   try {
@@ -161,7 +158,7 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
       [
         floatPy(l.ts ?? Date.now() / 1000),
         uid,
-        stripPy(l.source || "unknown") || "unknown",
+        (l.source || "unknown").trim() || "unknown",
         texte(l.originId),
         texte(l.parentId),
         texte(l.model),
@@ -176,11 +173,11 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
         entierPositif(l.durationMs ?? 0),
         entierPositif(l.iterations ?? 0),
         st,
-        prefixePy(texte(l.errorKind), 120),
-        prefixePy(texte(l.runId), 191),
-        minPy(entierPositif(l.toolTokens ?? 0), inT),
+        safeSlice(texte(l.errorKind), 0, 120),
+        safeSlice(texte(l.runId), 0, 191),
+        Math.min(entierPositif(l.toolTokens ?? 0), inT),
         entierPositif(l.cacheReportedCalls ?? 0),
-        minPy(entierPositif(l.cacheHitCalls ?? 0), entierPositif(l.cacheReportedCalls ?? 0)),
+        Math.min(entierPositif(l.cacheHitCalls ?? 0), entierPositif(l.cacheReportedCalls ?? 0)),
       ],
     );
     return true;
@@ -248,8 +245,8 @@ export async function usageTotals(
   const out: Ligne = { ...(row ?? {}) };
   const lu = (cle: string): number => entier(Object.hasOwn(out, cle) ? out[cle] : 0);
   out["total_tokens"] = lu("input_tokens") + lu("output_tokens");
-  out["response_tokens"] = maxPy(0, lu("output_tokens") - lu("thinking_tokens"));
-  out["input_new_tokens"] = maxPy(0, lu("input_tokens") - lu("cache_read_tokens"));
+  out["response_tokens"] = Math.max(0, lu("output_tokens") - lu("thinking_tokens"));
+  out["input_new_tokens"] = Math.max(0, lu("input_tokens") - lu("cache_read_tokens"));
   return out;
 }
 
@@ -294,7 +291,7 @@ export async function usageGroup(
                    COALESCE(SUM(CASE WHEN status != 'ok' THEN 1 ELSE 0 END), 0) AS failures
             FROM usage_events WHERE ${where}
             GROUP BY ${col} ORDER BY value DESC LIMIT ?`,
-    [...params, maxPy(1, intPy(o.limit ?? 10))],
+    [...params, Math.max(1, intPy(o.limit ?? 10))],
   );
 }
 

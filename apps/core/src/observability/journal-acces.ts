@@ -4,7 +4,7 @@ import type { ServerResponse } from "node:http";
 
 import { ipDuClient } from "@elpis/auth";
 import type { Reseau, Session } from "@elpis/auth";
-import { bestEffort, estErreurPython, intPy, prefixePy, reprPy } from "@elpis/common";
+import { bestEffort, estErreurPython, intPy, reprPy, safeSlice } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 
@@ -195,7 +195,7 @@ function journaliserRequete(
   const categorie = categoriser(chemin);
   const niveau = niveauAcces(statut, chemin, o.service);
   let message = `${requete.method} ${chemin} → ${statut} (${duree}ms) ${uid === null ? "uid=-" : `uid=${uid}`} ip=${ip}`;
-  if (erreur !== undefined) message += ` err=${prefixePy(reprErreur(erreur), 200)}`;
+  if (erreur !== undefined) message += ` err=${safeSlice(reprErreur(erreur), 0, 200)}`;
   const live =
     niveau !== "DEBUG" &&
     (statut >= 400 || ["admin", "auth", "security"].includes(categorie) || chemin.startsWith("/api/admin"));

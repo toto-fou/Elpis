@@ -6,12 +6,11 @@ import {
   floatPy,
   HttpError,
   intPy,
-  prefixePy,
-  stripPy,
   strPy,
   texteOu,
   veritePy,
   versFlottantPy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
@@ -146,7 +145,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
   try {
     const corps = corpsJson(req);
     if (estDict(corps)) {
-      model = stripPy(texteOu(corps["model"], "")) || null;
+      model = texteOu(corps["model"], "").trim() || null;
       connecteur = corps["connector_id"] ?? null;
     }
   } catch {
@@ -248,7 +247,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
         round: intPy(veritePy(recu["round"]) ? recu["round"] : 1),
         tokens_after: apres,
         content: `Conversation compactée — contexte ≈ ${milliers(apres)} tokens`,
-        summary: prefixePy(texteOu(recu["summary_xml"], ""), 12000),
+        summary: safeSlice(texteOu(recu["summary_xml"], ""), 0, 12000),
       };
       const nouveaux = [etatMsg, ...stripSummaryMessages(persistes), jalon];
       try {
@@ -297,7 +296,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
           ? stats["duration_ms"]
           : Math.trunc((Date.now() / 1000 - t0) * 1000),
         path: get("path"),
-        summary_xml: prefixePy(texteOu(recu["summary_xml"], ""), 12000),
+        summary_xml: safeSlice(texteOu(recu["summary_xml"], ""), 0, 12000),
       },
     });
   } finally {

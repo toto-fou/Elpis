@@ -16,9 +16,9 @@ import {
   intPy,
   port,
   reprPy,
-  stripPy,
   strPy,
   urlsplit,
+  trimChars,
 } from "@elpis/common";
 import { dbPassword } from "@elpis/config";
 import {
@@ -125,7 +125,7 @@ function valeursRequete(query: string, cle: string): string[] {
 
 /** `parse_target` : `sqlite:/chemin` ou `postgres://user@hôte:port/base?tls=…` ; le mot de passe se passe à part. */
 export function parseTarget(texte: string | null, password?: string): Cible {
-  const t = stripPy(texte ?? "");
+  const t = (texte ?? "").trim();
   if (t.startsWith("sqlite:")) {
     let chemin = t.slice("sqlite:".length);
     if (chemin.startsWith("//")) chemin = chemin.slice(2);
@@ -135,14 +135,14 @@ export function parseTarget(texte: string | null, password?: string): Cible {
   const u = urlsplit(t);
   const backend = SCHEMAS[u.scheme.toLowerCase()];
   const hote = hostname(u);
-  if (backend === undefined || !hote || !stripPy(u.path, "/"))
+  if (backend === undefined || !hote || !trimChars(u.path, "/"))
     throw new RangeError(`cible illisible : ${reprPy(t)} (attendu sqlite:/… ou postgres://…)`);
   const [utilisateur, motDePasse] = infoUtilisateur(u.netloc);
   return {
     backend,
     host: hote,
     port: port(u) || 5432,
-    name: unquotePy(stripPy(u.path, "/")),
+    name: unquotePy(trimChars(u.path, "/")),
     user: unquotePy(utilisateur || "elpis"),
     password: password !== undefined ? password : unquotePy(motDePasse || ""),
     tls: valeursRequete(u.query, "tls")[0] ?? "off",
@@ -232,7 +232,7 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       if (typeof v === "bigint") return v;
       if (typeof v === "number" && Number.isInteger(v)) return v;
       if (v instanceof Uint8Array) throw new ErreurCoercition(`entier attendu : ${reprPy(textePy(v))}`);
-      const s = stripPy(textePy(v));
+      const s = textePy(v).trim();
       try {
         return intPy(s);
       } catch (e) {
@@ -247,7 +247,7 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       if (typeof v === "bigint") return new FlottantPy(Number(v)) as unknown as Valeur;
       if (v instanceof FlottantPy) return new FlottantPy(v.valeur) as unknown as Valeur;
       if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
-      return new FlottantPy(floatPy(stripPy(textePy(v)))) as unknown as Valeur;
+      return new FlottantPy(floatPy(textePy(v).trim())) as unknown as Valeur;
     }
     return textePy(v);
   } catch (e) {

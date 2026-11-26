@@ -10,7 +10,6 @@ import {
   intPy,
   maxPy,
   reprFlottant,
-  stripPy,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -103,8 +102,8 @@ async function usernames(x: Executeur): Promise<Map<number, string>> {
 /** `business_hours_cfg` : début, fin et jours ISO de la plage de bureau (lundi à vendredi par défaut). */
 export function businessHoursCfg(): [number, number, number[]] {
   const jours: number[] = [];
-  for (const brut of strPy(config.METRICS_BUSINESS_DAYS || "").split(",")) {
-    const morceau = stripPy(brut);
+  for (const brut of (config.METRICS_BUSINESS_DAYS || "").split(",")) {
+    const morceau = brut.trim();
     if (estChiffresPy(morceau) && intPy(morceau) >= 1 && intPy(morceau) <= 7) jours.push(intPy(morceau));
   }
   return [

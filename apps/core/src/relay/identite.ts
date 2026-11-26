@@ -13,7 +13,6 @@ import {
   pyJsonLoads,
   pyJsonLoadsOctets,
   reprPy,
-  stripPy,
   texteNet,
   texteOu,
   veritePy,
@@ -32,8 +31,8 @@ export { profilReseauDesReglages as resolveNetworkProfileId };
 
 /** `resolve_network_profile_id` : profil forcé par l'admin, sinon choisi, sinon « isolated ». */
 export function profilReseauDesReglages(reglages: Dict): string {
-  const force = stripPy(texteOu(lire(reglages, "forced_network_profile_id"), ""));
-  return force || stripPy(texteOu(lire(reglages, "network_profile_id"), "")) || "isolated";
+  const force = texteOu(lire(reglages, "forced_network_profile_id"), "").trim();
+  return force || texteOu(lire(reglages, "network_profile_id"), "").trim() || "isolated";
 }
 
 /** `get_user_settings` sur la colonne lue : `{}` si absente, illisible ou pas un objet. */

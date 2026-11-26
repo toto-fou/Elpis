@@ -9,13 +9,10 @@ import {
   estDict,
   HttpError,
   intPy,
-  lowerPy,
-  lstripPy,
   pyJsonLoadsOctets,
-  rstripPy,
-  stripPy,
-  strPy,
   veritePy,
+  trimEndChars,
+  trimStartChars,
 } from "@elpis/common";
 import {
   delegationToken,
@@ -111,7 +108,7 @@ export interface PontMcp {
 
 /** Segment `family` de l'URL, sans blancs ni barres aux extrémités ; lu avant toute authentification. */
 export function familleNette(family: string): string {
-  return lstripPy(rstripPy(stripPy(family), "/"), "/");
+  return trimStartChars(trimEndChars(family.trim(), "/"), "/");
 }
 
 /** Première valeur d'un en-tête, comme `request.headers[...]` de Starlette (Node joint les doublons). */
@@ -123,9 +120,9 @@ export function premiereValeur(requete: FastifyRequest, nom: string): string | u
 
 /** `_caller_token` : `Authorization: Bearer …`, sinon `x-elpis-token`, sinon "". */
 export function jetonAppelant(requete: FastifyRequest): string {
-  const auth = stripPy(premiereValeur(requete, "authorization") ?? "");
-  if (lowerPy(auth).startsWith("bearer ")) return stripPy(auth.slice(7));
-  return stripPy(premiereValeur(requete, "x-elpis-token") ?? "");
+  const auth = (premiereValeur(requete, "authorization") ?? "").trim();
+  if (auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
+  return (premiereValeur(requete, "x-elpis-token") ?? "").trim();
 }
 
 /** `verify_client` : jeton d'outils puis jeton d'accès OAuth ; un vérificateur en panne ne refuse rien d'autre. */
@@ -139,8 +136,8 @@ export async function verifierClient(
       if (!d) return null;
       return {
         user_id: intPy(veritePy(d.user_id) ? d.user_id : 0),
-        username: strPy(veritePy(d.username) ? d.username : ""),
-        kind: strPy(veritePy(d.kind) ? d.kind : ""),
+        username: veritePy(d.username) ? d.username : "",
+        kind: veritePy(d.kind) ? d.kind : "",
         families: [...d.families],
       };
     },
@@ -282,7 +279,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     const fam = familleNette(family);
     const { jeton, client } = await authentifier(requete, fam);
     if (enProcessus !== null) {
-      if (!stripPy(client.username))
+      if (!client.username.trim())
         throw new HttpError(401, "Jeton invalide, expiré ou révoqué.", {
           "WWW-Authenticate": wwwAuthenticate(requete, config, fam, "invalid_token"),
         });
@@ -294,7 +291,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     const entree = fam ? load().entryForFamily(fam) : null;
     let url: string;
     if (entree !== null && entree.role === ROLE_APP && entree.isNetwork) {
-      url = rstripPy(entree.url, "/");
+      url = trimEndChars(entree.url, "/");
       if (!url.endsWith(`/${fam}`)) url = `${url}/${fam}`;
       jetonService = entree.token || jetonService;
     } else url = fam ? `${base}/${fam}` : base;

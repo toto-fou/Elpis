@@ -8,7 +8,9 @@ import {
   comparePointsDeCode,
   ErreurPython,
   intPy,
+  rstripPy,
   strPy,
+  stripPy,
   urlsplit,
   urlunsplit,
   veritePy,
@@ -18,7 +20,6 @@ import {
   poserCle,
   reprPy,
   texteNet,
-  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
@@ -81,7 +82,7 @@ function racineProjet(): string {
 /** `sys.executable` du core Python : `ELPIS_PYTHON`, sinon le venv du dépôt, sinon `python3` (le core TS n'a pas d'interpréteur). */
 export function interpreteurPython(): string {
   if (surcharges.python !== null) return surcharges.python;
-  const env = (process.env["ELPIS_PYTHON"] ?? "").trim();
+  const env = stripPy(process.env["ELPIS_PYTHON"] ?? "");
   if (env) return env;
   const venv = path.join(racineProjet(), "venv", "bin", "python");
   return existsSync(venv) ? venv : "python3";
@@ -126,7 +127,7 @@ function joindre(racine: string, p: string): string {
 
 /** `APP_MCP_MANIFEST` (relu à chaque appel) sinon `<racine>/mcp.json`. */
 export function manifestPath(): string {
-  const brut = (process.env["APP_MCP_MANIFEST"] ?? "").trim();
+  const brut = stripPy(process.env["APP_MCP_MANIFEST"] ?? "");
   if (brut) {
     const p = cheminPy(expanduser(brut));
     return p.startsWith("/") ? p : joindre(racineProjet(), p);
@@ -161,7 +162,7 @@ export function substitute(
   if (Array.isArray(value)) return value.map((v) => substitute(v, { root, warnings }));
   if (typeof value !== "string" || !value.includes("${")) return value;
   return value.replace(SUBST_RE, (tout: string, kind: string, brut: string | undefined) => {
-    const arg = (brut ?? "").trim();
+    const arg = stripPy(brut ?? "");
     if (kind === "env") {
       const v = process.env[arg];
       if (v === undefined) warnings?.push(`variable d'environnement absente : ${arg}`);
@@ -172,7 +173,7 @@ export function substitute(
       if (!p.startsWith("/")) p = joindre(root, p);
       try {
         const contenu = lireTexteUtf8(p);
-        return contenu ? premiereLigne(contenu).trim() : "";
+        return contenu ? stripPy(premiereLigne(contenu)) : "";
       } catch {
         warnings?.push(`fichier illisible : ${arg}`);
         return "";
@@ -186,7 +187,7 @@ export function substitute(
 
 /** `http://h:8765/mcp/git` → `http://h:8765` : retire un segment de famille connue puis le montage (`/mcp` ou `/sse`). */
 export function stripMcpPath(url: string | null | undefined): string {
-  const u = trimEndChars((url || "").trim(), "/");
+  const u = rstripPy(stripPy(url || ""), "/");
   if (!u) return "";
   const parts = urlsplit(u);
   if (!parts.netloc) return u;
@@ -199,7 +200,7 @@ export function stripMcpPath(url: string | null | undefined): string {
     }
     break;
   }
-  return trimEndChars(
+  return rstripPy(
     urlunsplit({
       scheme: parts.scheme,
       netloc: parts.netloc,
@@ -260,7 +261,7 @@ export class ServerEntry {
     for (const [k, v] of Object.entries(this.headers)) {
       if (k.toLowerCase() !== "authorization") continue;
       const val = texteNet(v);
-      return val.toLowerCase().startsWith("bearer") ? val.slice(6).trim() : val;
+      return val.toLowerCase().startsWith("bearer") ? stripPy(val.slice(6)) : val;
     }
     return "";
   }
@@ -299,7 +300,7 @@ export class ServerEntry {
         cfg["url"] = this.url;
         if (Object.keys(this.headers).length > 0) cfg["headers"] = { ...this.headers };
       } else if (this.type === TYPE_STDIO) {
-        cfg["command"] = [this.command, ...this.args].join(" ").trim();
+        cfg["command"] = stripPy([this.command, ...this.args].join(" "));
         if (Object.keys(this.env).length > 0) cfg["env"] = { ...this.env };
       }
     }
@@ -310,7 +311,7 @@ export class ServerEntry {
   /** Les façons de joindre cette entrée depuis un applicatif tiers (HTTP streamable, SSE, stdio du repli). */
   endpoints(baseUrl = ""): Dict {
     const fam = this.families.length === 1 ? (this.families[0] ?? "") : "";
-    let base = trimEndChars(baseUrl || "", "/");
+    let base = rstripPy(baseUrl || "", "/");
     if (!base && this.url) base = stripMcpPath(this.url);
     const seg = fam ? `/${fam}` : "";
     const out: Dict = {};
@@ -371,7 +372,7 @@ export class Manifest {
 
   /** Origine de l'hôte d'outils : descripteur d'hôte, sinon dérivée d'une entrée toolhost réseau. */
   hostBaseUrl(key: unknown = ""): string {
-    const url = trimEndChars(texteNet(lire(this.host(key), "url")), "/");
+    const url = rstripPy(texteNet(lire(this.host(key), "url")), "/");
     if (url) return stripMcpPath(url);
     for (const e of this.toolhosts()) if (e.isNetwork) return stripMcpPath(e.url);
     return "";
@@ -386,7 +387,7 @@ export class Manifest {
   /** Jeton de service de l'hôte : descripteur, sinon `Authorization` d'une entrée toolhost. */
   hostToken(key: unknown = ""): string {
     const tok = texteNet(lire(this.host(key), "token"));
-    if (tok) return tok.toLowerCase().startsWith("bearer") ? tok.slice(7).trim() : tok;
+    if (tok) return tok.toLowerCase().startsWith("bearer") ? stripPy(tok.slice(7)) : tok;
     for (const e of this.toolhosts()) if (e.token) return e.token;
     return "";
   }
@@ -442,7 +443,7 @@ export class Manifest {
     const masquer = (h: Record<string, string>): Dict => {
       const out: Dict = {};
       for (const [k, v] of Object.entries(h))
-        poserCle(out, k, k.toLowerCase() === "authorization" && v ? "***" : v);
+        poserCle(out, k, k.toLowerCase() === "authorization" && v ? "***" : strPy(v));
       return out;
     };
     const base = this.hostBaseUrl();
@@ -493,7 +494,7 @@ export function exportServers(
   entries: ServerEntry[],
   options: { baseUrl?: string; transport?: string; token?: string; prefix?: string } = {},
 ): Dict {
-  let transport = (options.transport || "http").trim().toLowerCase();
+  let transport = stripPy(options.transport || "http").toLowerCase();
   if (["streamable-http", "streamable_http", "remote"].includes(transport)) transport = "http";
   const out: Dict = {};
   for (const e of entries) {
@@ -580,7 +581,7 @@ function listeFamilles(
     return raw ? [...FAMILY_NAMES] : [];
   }
   if (Array.isArray(raw)) {
-    const voulues = new Set(raw.filter((x) => typeof x === "string").map((x) => x.trim().toLowerCase()));
+    const voulues = new Set(raw.filter((x) => typeof x === "string").map((x) => stripPy(x).toLowerCase()));
     for (const u of [...voulues].filter((x) => !FAMILY_NAMES.includes(x)).sort(comparePointsDeCode))
       warnings.push(`${where} : famille d'outils inconnue ignorée : ${reprPy(u)}`);
     return FAMILY_NAMES.filter((f) => voulues.has(f));
@@ -602,9 +603,7 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
     .map((a) => strPy(a));
   const xeBrut = lire(raw, "x-elpis");
   const xe: Dict = estDict(xeBrut) ? xeBrut : {};
-  let role = strPy(veritePy(lire(xe, "role")) ? lire(xe, "role") : ROLE_EXTERNAL)
-    .trim()
-    .toLowerCase();
+  let role = stripPy(strPy(veritePy(lire(xe, "role")) ? lire(xe, "role") : ROLE_EXTERNAL)).toLowerCase();
   if (!ROLES.includes(role)) {
     warnings.push(`${name} : rôle inconnu ${reprPy(role)} → external`);
     role = ROLE_EXTERNAL;
@@ -626,9 +625,9 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
   }
 
   const identiteDefaut = isBuiltin ? IDENTITY_META : IDENTITY_TOKEN;
-  let identity = strPy(veritePy(lire(xe, "identity")) ? lire(xe, "identity") : identiteDefaut)
-    .trim()
-    .toLowerCase();
+  let identity = stripPy(
+    strPy(veritePy(lire(xe, "identity")) ? lire(xe, "identity") : identiteDefaut),
+  ).toLowerCase();
   if (identity !== IDENTITY_META && identity !== IDENTITY_TOKEN) {
     warnings.push(`${name} : identity inconnue ${reprPy(identity)}`);
     identity = identiteDefaut;
@@ -656,7 +655,7 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
   if (estDict(fb) && texteNet(lire(fb, "command"))) {
     fallback = {
       type: TYPE_STDIO,
-      command: strPy(lire(fb, "command")).trim(),
+      command: stripPy(strPy(lire(fb, "command"))),
       args: iterExige(veritePy(lire(fb, "args")) ? lire(fb, "args") : []).map((a) => strPy(a)),
       env: dictDeTextes(lire(fb, "env")),
     };
@@ -756,7 +755,7 @@ function toolhostHerite(warnings: string[]): Dict {
       `sans mcp.json, l'hôte d'outils ne sert plus les familles du compte (${compte.join(", ")}) : ./elpis configure écrit mcp.json, qui les fait servir par main`,
     );
   const entry: Dict = {
-    type: url ? (trimEndChars(url, "/").endsWith("/sse") ? TYPE_SSE : TYPE_HTTP) : TYPE_STDIO,
+    type: url ? (rstripPy(url, "/").endsWith("/sse") ? TYPE_SSE : TYPE_HTTP) : TYPE_STDIO,
     description: "Outils intégrés (service local d'outils)",
     "x-elpis": {
       role: ROLE_TOOLHOST,
@@ -776,7 +775,7 @@ function serveursHerites(warnings: string[]): Dict {
   const raw: unknown = config.LOCAL_MCP_SERVERS_RAW;
   const out: Dict = {};
   if (!estDict(raw)) return out;
-  const extras = Object.entries(raw).filter(([k]) => k.trim() !== "" && k !== "local-tools");
+  const extras = Object.entries(raw).filter(([k]) => stripPy(k) !== "" && k !== "local-tools");
   if (extras.length > 0)
     warnings.push(
       "config.json › mcp.local_servers est déprécié : déclarez ces serveurs dans mcp.json (mcpServers)",
@@ -788,7 +787,7 @@ function serveursHerites(warnings: string[]): Dict {
     delete d["transport"];
     poserCle(d, "type", type);
     poserCle(d, "x-elpis", { role: ROLE_EXTERNAL });
-    poserCle(out, name.trim(), d);
+    poserCle(out, stripPy(name), d);
   }
   return out;
 }
@@ -817,10 +816,10 @@ function appliquerSurchargesEnv(
     }
   }
   if (!hk && hosts.size > 0) hk = hosts.keys().next().value ?? "";
-  const url = (process.env["LOCAL_MCP_URL"] || "").trim();
+  const url = stripPy(process.env["LOCAL_MCP_URL"] || "");
   if (url && ths.length > 0) {
     const base = stripMcpPath(url);
-    const segs = urlsplit(trimEndChars(url, "/"))
+    const segs = urlsplit(rstripPy(url, "/"))
       .path.split("/")
       .filter((x) => x !== "");
     const montage = segs.includes("sse") ? "/sse" : "/mcp";
@@ -831,7 +830,7 @@ function appliquerSurchargesEnv(
     }
     if (hk) poserCle(hosts.get(hk) ?? {}, "url", base);
   }
-  const tok = (process.env["LOCAL_MCP_TOKEN"] || "").trim();
+  const tok = stripPy(process.env["LOCAL_MCP_TOKEN"] || "");
   if (tok) {
     if (hk) poserCle(hosts.get(hk) ?? {}, "token", tok);
     const cibles = [...ths, ...[...servers.values()].filter((x) => x.role === ROLE_APP && x.isNetwork)];
@@ -844,7 +843,7 @@ function appliquerSurchargesEnv(
     }
   }
   const fams = process.env["LOCAL_MCP_TOOL_FAMILIES"];
-  if (fams !== undefined && fams.trim()) {
+  if (fams !== undefined && stripPy(fams)) {
     const voulues = new Set(parseFamilies(fams, (m) => warnings.push(m)));
     for (const [name, e] of [...servers]) {
       if (!e.isBuiltin) continue;
@@ -887,8 +886,8 @@ function construire(
   const serversRaw = estDict(lire(rawSub, cleRacine)) ? (rawSub[cleRacine] as Dict) : {};
   const m = new Manifest();
   for (const [name, spec] of Object.entries(serversRaw)) {
-    if (!name.trim()) continue;
-    const e = normalizeEntry(name.trim(), spec, warnings);
+    if (!stripPy(name)) continue;
+    const e = normalizeEntry(stripPy(name), spec, warnings);
     if (e !== null) m.servers.set(e.name, e);
   }
   for (const cle of ["sandboxHosts", "toolHosts"]) {

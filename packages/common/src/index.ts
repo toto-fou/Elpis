@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/index.ts — point d'entrée des utilitaires partagés. */
-export {
-  canonicalJson,
-  comparePointsDeCode,
-  FlottantPy,
-  pyJsonDumps,
-  reprFlottant,
-  versFlottantPy,
-} from "./json";
+export { canonicalJson, suffixSignatureJson } from "./canonical-json";
+export { codePointLength, trimKeyText, truncateCodePoints } from "./code-points";
+export { parseJsonExactInts, parseStoredJson } from "./json-parse";
+export { comparePointsDeCode, FlottantPy, pyJsonDumps, reprFlottant, versFlottantPy } from "./json";
 export type { OptionsDumps } from "./json";
 export {
   chargerJsonPy,

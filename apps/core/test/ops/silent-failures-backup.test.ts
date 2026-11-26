@@ -45,21 +45,22 @@ afterEach(async () => {
 
 describe("backup of an unreadable folder", () => {
   it.skipIf(process.getuid?.() === 0)(
-    "lists the folder in backup-warnings instead of dropping it",
+    "lists the folder in backup-warnings and names the archive incomplete",
     async () => {
       const secret = join(R, "user_db", "secret");
       mkdirSync(secret);
       writeFileSync(join(secret, "f.txt"), "x");
       chmodSync(secret, 0o000);
+      const warn = vi.fn();
       try {
         const { chemin, nom } = await makeBackupZip(base, "db", {
           dossier: R,
           maintenant: () => 1_800_000_000,
+          journal: { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() },
         });
         const zf = await LecteurZip.ouvrir(chemin);
         expect(warn).toHaveBeenCalledWith(expect.stringContaining("entrée(s) ignorée(s)"));
         expect(nom).toMatch(/_incomplet\.zip$/u);
-        expect(zf.noms()).toContain("backup-warnings.txt");
         expect((await zf.lireNom("backup-warnings.txt")).toString()).toContain(secret);
         await zf.fermer();
       } finally {

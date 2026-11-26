@@ -278,9 +278,9 @@ async function construire(
 
   const critiques: string[] = [];
   let critiqueManquee = false;
-  const consigner = (lieu: string, texte: string): void => {
+  const consigner = (lieu: string, texte: string, critique = true): void => {
     skipped.push(`${lieu} — ${texte}`);
-    if (critiques.some((r) => lieu === r || lieu.startsWith(`${r}/`) || lieu.startsWith(`${r} `)))
+    if (critique && critiques.some((r) => lieu === r || lieu.startsWith(`${r}/`) || lieu.startsWith(`${r} `)))
       critiqueManquee = true;
   };
   const signaler = (lieu: string, e: unknown): void => {
@@ -302,6 +302,7 @@ async function construire(
           consigner(
             abs,
             `OSError: ${existePy(abs) ? "lien symbolique, non suivi" : "fichier spécial ou lien mort"}`,
+            false,
           );
         else signaler(abs, avecChemin(e, abs));
         return;

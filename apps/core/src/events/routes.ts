@@ -40,15 +40,15 @@ export function identiteDeSession(dep: DependancesAuth): ResoudreIdentite {
     const loginTs = requete.session.get("_login_ts");
     const sid = requete.session.get("_sid");
     const meta = metaSession(requete.session);
-    const sessionStillValid = guardRevalidation(() => revaliderFlux(dep, uid, loginTs, sid, meta));
+    const stillValid = guardRevalidation(async () => {
+      if (!(await revaliderFlux(dep, uid, loginTs, sid, meta))) return false;
+      return !staff || estStaff(await ligneUtilisateur(dep.base, uid));
+    }, "[events]");
     return {
       uid,
       sid: typeof sid === "string" && sid !== "" ? sid : null,
       staff,
-      encoreValide: async () => {
-        if (!(await sessionStillValid())) return false;
-        return !staff || estStaff(await ligneUtilisateur(dep.base, uid));
-      },
+      encoreValide: stillValid,
     };
   };
 }

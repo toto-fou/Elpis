@@ -213,7 +213,7 @@ async function runEvents(
   try {
     const flux = evenementsDuRun(suivi, {
       signal: sortie.signal,
-      revalider: guardRevalidation(() => revaliderFlux(dep.auth, uid, loginTs, sid, meta)),
+      revalider: guardRevalidation(() => revaliderFlux(dep.auth, uid, loginTs, sid, meta), "[run/events]"),
     });
     for await (const ev of flux) {
       if (sortie.signal.aborted) break;

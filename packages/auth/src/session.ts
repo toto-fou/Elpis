@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/session.ts — session de requête (lue / modifiée comme `Session` de Starlette) et portes de validité de deps.py. */
-import { ErreurPython, warnThrottled, floatPy, intPy, journalDe, veritePy } from "@elpis/common";
+import {
+  ErreurPython,
+  estErreurAnnulation,
+  warnThrottled,
+  floatPy,
+  intPy,
+  journalDe,
+  veritePy,
+} from "@elpis/common";
 import { estTableAbsente } from "@elpis/db";
 
 import { lire, sousObjet } from "./dict";
@@ -182,6 +190,7 @@ async function lookupOrThrow(lookup: () => Promise<boolean>): Promise<boolean> {
   try {
     return await lookup();
   } catch (e) {
+    if (estErreurAnnulation(e)) throw e;
     const code = e instanceof Error && "code" in e && typeof e.code === "string" ? e.code : undefined;
     const safe = Object.assign(new Error(""), { name: e instanceof Error ? e.name : "non-error", code });
     warnThrottled("[auth] stream revalidation: lookup failed", safe, journalDe("auth"));
@@ -189,7 +198,7 @@ async function lookupOrThrow(lookup: () => Promise<boolean>): Promise<boolean> {
   }
 }
 
-/** `stream_session_still_valid` : revalidation d'un flux ouvert, sans inactivité ni écriture, et ; un échec des lectures (compte, révocation) est relancé à l'appelant, qui ferme le flux. */
+/** `stream_session_still_valid` : revalidation d'un flux ouvert, sans inactivité ni écriture ; un échec des lectures (compte, révocation) est relancé à l'appelant, qui ferme le flux. */
 export async function fluxEncoreValide(
   uid: number,
   loginTs: unknown,
@@ -233,5 +242,15 @@ export async function fluxEncoreValide(
     return !(await dep.sessionAdmise(meta.auth, ligne));
   });
   if (compteRefuse) return false;
-  return !(veritePy(sid) && (await lookupOrThrow(() => dep.revoquee(String(sid)))));
+  return !(
+    veritePy(sid) &&
+    (await lookupOrThrow(async () => {
+      try {
+        return await dep.revoquee(String(sid));
+      } catch (e) {
+        if (estTableAbsente(e)) return false;
+        throw e;
+      }
+    }))
+  );
 }

@@ -995,7 +995,10 @@ async function fluxFile(
   const sid = req.session.get("_sid");
   const meta = metaSession(req.session);
   const sortie = ouvrirFlux(rep, ENTETES_FILE, dep.arret);
-  const sessionStillValid = guardRevalidation(() => revaliderFlux(dep.auth, uid, loginTs, sid, meta));
+  const sessionStillValid = guardRevalidation(
+    () => revaliderFlux(dep.auth, uid, loginTs, sid, meta),
+    "[queue-status/stream]",
+  );
   const file = diffuseur.abonner();
   let controle = performance.now();
   try {

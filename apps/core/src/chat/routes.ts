@@ -15,6 +15,7 @@ import {
 import type { Dict } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { guardRevalidation } from "../relay/revalidation-guard";
 import type { DefinitionRoute, Famille } from "../routes";
 import { runTurn } from "../turn/execution";
 import { ligneNdjson } from "../turn/ndjson";
@@ -27,9 +28,6 @@ import type { CoreModule } from "../core-module";
 
 export { admettreTour, ouvrirTour } from "../turn/ouverture";
 export type { TourOuvert } from "../turn/ouverture";
-
-/** Consecutive revalidation errors tolerated before the stream is closed as a lost session. */
-export const ECHECS_REVALIDATION_TOLERES = 3;
 
 export const REVALIDATION_CHAT_MS = 60_000;
 const PERDUE: unique symbol = Symbol("sessionPerdue");
@@ -92,7 +90,7 @@ async function streamer(dep: DependancesChat, req: FastifyRequest, rep: FastifyR
   }
 }
 
-/** Revalide la session toutes les `revalidationMs` ; session perdue → `surPerte` une fois ; panne transitoire = flux gardé ; renvoie l'arrêt de la minuterie. */
+/** Revalide la session toutes les `revalidationMs` ; session perdue → `surPerte` une fois ; panne transitoire tolérée par `guardRevalidation` ; renvoie l'arrêt de la minuterie. */
 export function surveillerSession(
   dep: DependancesChat,
   uid: number,
@@ -104,22 +102,15 @@ export function surveillerSession(
   const loginTs = req.session.get("_login_ts");
   const sid = req.session.get("_sid");
   const meta = metaSession(req.session);
+  const stillValid = guardRevalidation(() => revaliderFlux(auth, uid, loginTs, sid, meta), "[chat]");
   let enCours = false;
   let fini = false;
-  let echecsDeSuite = 0;
   const minuterie = setInterval(() => {
     if (enCours || fini) return;
     enCours = true;
     void (async () => {
       try {
-        if (await revaliderFlux(auth, uid, loginTs, sid, meta)) {
-          echecsDeSuite = 0;
-          return;
-        }
-      } catch (e) {
-        echecsDeSuite++;
-        warnThrottled("[chat] stream session revalidation", e);
-        if (echecsDeSuite <= ECHECS_REVALIDATION_TOLERES) return;
+        if (await stillValid()) return;
       } finally {
         enCours = false;
       }

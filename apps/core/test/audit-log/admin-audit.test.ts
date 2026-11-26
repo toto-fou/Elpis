@@ -313,9 +313,13 @@ describe("/api/admin/audit/events, export, verify", () => {
       "admin.audit.settings",
       "admin.audit.export",
     ]);
-    expect(lignes().at(-1)).toMatchObject({
+    expect(lignes().at(-2)).toMatchObject({
       action: "admin.audit.export",
       details: { from: jour, to: jour, format: "jsonl", filters: { action: "admin.audit" } },
+    });
+    expect(lignes().at(-1)).toMatchObject({
+      action: "admin.audit.export_done",
+      details: { from: jour, to: jour, format: "jsonl", skipped: 0 },
     });
     const csv = await appel("POST", `/api/admin/audit/export?from=${jour}&to=${jour}`, "1");
     expect(csv.headers["content-type"]).toBe("text/csv; charset=utf-8");

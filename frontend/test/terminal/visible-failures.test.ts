@@ -63,3 +63,68 @@ describe("history terminal input", () => {
     if (v.etat.sseWatchdog) clearTimeout(v.etat.sseWatchdog);
   });
 });
+
+describe("lost keystrokes message", () => {
+  it("promises a reconnection only while one will happen", async () => {
+    reponse = () => new Response("{}", { status: 200 });
+    const v = monter();
+    const nomme = (sid: string) => ({
+      sid,
+      transport: "sse",
+      term: { write: (t: string) => v.ecrit.push(t) },
+      inputDropWarned: false as boolean | undefined,
+    });
+    v.t._sendInputFor(nomme("s1") as never, "a");
+    expect(v.ecrit.at(-1)).toContain("Reconnexion en cours");
+    v.t.termSessionStatus.value = { s2: "closed" };
+    v.t._sendInputFor(nomme("s2") as never, "a");
+    expect(v.ecrit.at(-1)).not.toContain("Reconnexion en cours");
+    expect(v.ecrit.at(-1)).toContain("Rouvrez le terminal");
+  });
+});
+
+describe("terminal list failure", () => {
+  function monterListe(rep: () => Response | null, ouvert = true) {
+    const session = new GestionnaireSession();
+    session.ouvrir(COMPTE_A);
+    const appels: string[] = [];
+    const toasts: Array<[string, string | undefined]> = [];
+    const t = setupEditorTerminal(
+      session,
+      { user: ref<unknown>({ id: 1 }), monacoRef: { instance: null } },
+      {
+        fetchAuth: (url, init) => {
+          appels.push((init?.method ?? "GET") + " " + url);
+          return Promise.resolve(rep());
+        },
+        showToast: (m, ty) => toasts.push([m, ty]),
+      },
+      { verifierDisqueBientot: () => undefined, liens: () => undefined, apresCommande: () => undefined },
+    );
+    if (!ouvert) session.fermer("expiration");
+    return { t, appels, toasts };
+  }
+
+  it.each([
+    ["a 500 response", () => new Response("{}", { status: 500 })],
+    ["no response", () => null],
+  ])("%s is not an empty list: a toast, and no session is created", async (_nom, rep) => {
+    const v = monterListe(rep);
+    await v.t._initTerminalPanel();
+    expect(v.toasts).toEqual([
+      [
+        "Liste des terminaux indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      ],
+    ]);
+    expect(v.appels.some((a) => a.startsWith("POST"))).toBe(false);
+    expect(v.t.termSessions.value).toEqual([]);
+  });
+
+  it("after a logout no toast is shown", async () => {
+    const v = monterListe(() => null, false);
+    await v.t._initTerminalPanel();
+    expect(v.toasts).toEqual([]);
+    expect(v.appels.some((a) => a.startsWith("POST"))).toBe(false);
+  });
+});

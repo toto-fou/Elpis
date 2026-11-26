@@ -131,7 +131,12 @@ export class ConnexionTerminal {
       try {
         const url = this.opts.url();
         ws = this.opts.fabrique ? this.opts.fabrique(url) : new WebSocket(url);
-      } catch {
+      } catch (err) {
+        journal.warnThrottled(
+          "terminal:socket creation",
+          "[terminal] socket creation failed:",
+          err instanceof Error ? err.name : "error",
+        );
         const repli = this.rappels.echecInitial();
         if (!repli) this.rappels.statut("closed");
         resolve(repli);
@@ -188,7 +193,7 @@ export class ConnexionTerminal {
           journal.warnThrottled(
             "terminal:unreadable server message",
             "[terminal] unreadable server message:",
-            err,
+            err instanceof Error ? err.name : "error",
           );
           return;
         }

@@ -130,7 +130,7 @@ async function lire<S extends z.ZodType>(res: Response, schema: S): Promise<z.in
   try {
     brut = await res.json();
   } catch (err) {
-    journal.avertir("[terminal] response body is not JSON:", err);
+    journal.avertir("[terminal] response body is not JSON:", err instanceof Error ? err.name : "error");
     return null;
   }
   const r = schema.safeParse(brut);
@@ -214,7 +214,12 @@ export function setupEditorTerminal(
     let etat: z.infer<typeof schemaReponseBacMoi> | null;
     try {
       etat = await sonderBac();
-    } catch {
+    } catch (err) {
+      journal.warnThrottled(
+        "terminal:sandbox probe",
+        "[terminal] sandbox probe failed:",
+        err instanceof Error ? err.name : "error",
+      );
       etat = null;
     }
     if (etat?.container?.running) return true;
@@ -275,7 +280,12 @@ export function setupEditorTerminal(
     let ok: boolean;
     try {
       ok = await initBac;
-    } catch {
+    } catch (err) {
+      journal.warnThrottled(
+        "terminal:sandbox start",
+        "[terminal] sandbox start failed:",
+        err instanceof Error ? err.name : "error",
+      );
       ok = false;
     }
     if (!ok) initBac = null;
@@ -452,9 +462,13 @@ export function setupEditorTerminal(
   function prevenirFrappePerdue(state: EtatTerminal): void {
     if (state.inputDropWarned) return;
     state.inputDropWarned = true;
+    // « Reconnexion en cours » seulement si une reprise va avoir lieu (pas après une fermeture définitive).
+    const reprise = state.sid === SID_HISTORIQUE || termSessionState(state.sid) !== "closed";
     try {
       state.term?.write(
-        "\r\n\x1b[33m── connexion au terminal perdue : les touches ne sont plus transmises. Reconnexion en cours…\x1b[0m\r\n",
+        "\r\n\x1b[33m── connexion au terminal perdue : les touches ne sont plus transmises." +
+          (reprise ? " Reconnexion en cours…" : " Rouvrez le terminal.") +
+          "\x1b[0m\r\n",
       );
     } catch (err) {
       journal.debug("[terminal] terminal already disposed:", err);
@@ -609,6 +623,12 @@ export function setupEditorTerminal(
   }
 
   function passerEnHistorique(): void {
+    if (sessionVivante()) {
+      showToast(
+        "Terminaux multiples indisponibles : un seul terminal est ouvert. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "warning",
+      );
+    }
     termMultiSession.value = false;
     termSessions.value = [
       { id: SID_HISTORIQUE, name: "Terminal", created_at: Math.floor(Date.now() / 1000) },
@@ -620,11 +640,29 @@ export function setupEditorTerminal(
     });
   }
 
+  /** Faux après une déconnexion : une réponse nulle n'est alors pas une panne à afficher. */
+  function sessionVivante(): boolean {
+    return session.compte !== null;
+  }
+
   /** Première ouverture : sessions du serveur (une créée s'il n'y en a pas), WS de la première ; repli historique sinon. */
   async function _initTerminalPanel(): Promise<void> {
+    const gen = session.generation;
     const liste = await listerSessions();
-    if (liste) termMaxSessions.value = liste.max || 4;
-    let lignes = liste?.sessions ?? [];
+    if (!liste) {
+      // Une liste illisible n'est pas une liste vide : ne rien créer, le dire.
+      journal.warnThrottled("terminal:sessions list", "[terminal] sessions list unavailable");
+      if (session.estCourante(gen) && sessionVivante()) {
+        showToast(
+          "Liste des terminaux indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+          "error",
+        );
+      }
+      showTerminal.value = false;
+      return;
+    }
+    termMaxSessions.value = liste.max || 4;
+    let lignes = liste.sessions ?? [];
     let creeeIci = false;
     if (lignes.length === 0) {
       const cree = await creerSession();

@@ -11,10 +11,11 @@ import {
   fixePy,
   intPy,
   isErrno,
+  longueurPy,
+  prefixePy,
   pyJsonDumps,
   strPy,
   warnThrottled,
-  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -62,30 +63,30 @@ export function msgEntry(i: number, m: Dict): Dict {
   const e: Dict = { i, role };
   const complet = drapeau("LLAMA_WATCH_FULL");
   if (typeof c === "string") {
-    e["chars"] = c.length;
+    e["chars"] = longueurPy(c);
     if (role === "tool") {
       if (m["tool_call_id"]) e["tcid"] = m["tool_call_id"];
       if (c.includes(PRUNE_MARKER)) e["pruned"] = true;
     }
     if (complet) e["content"] = c;
-    else if (c) e["head"] = safeSlice(c, 0, HEAD_CHARS);
+    else if (c) e["head"] = prefixePy(c, HEAD_CHARS);
   } else if (Array.isArray(c)) {
     const txt = c
       .filter((b) => estDict(b) && typeof b["text"] === "string")
       .map((b) => (b as Record<string, string>)["text"])
       .join("");
-    e["chars"] = txt.length;
+    e["chars"] = longueurPy(txt);
     e["imgs"] = c.filter((b) => estDict(b) && b["type"] === "image_url").length;
     if (c.some((b) => estDict(b) && strPy(b["text"] || "").includes(VISION_MARKER)))
       e["vision_pruned"] = true;
     if (complet) e["content"] = txt;
-    else if (txt) e["head"] = safeSlice(txt, 0, HEAD_CHARS);
+    else if (txt) e["head"] = prefixePy(txt, HEAD_CHARS);
   }
   const tcs = m["tool_calls"];
   if (Array.isArray(tcs) && tcs.length)
     e["tool_calls"] = tcs.filter(estDict).map((tc) => {
       const fn = estDict(tc["function"]) ? tc["function"] : {};
-      return { name: fn["name"] ?? null, args_chars: strPy(fn["arguments"] || "").length };
+      return { name: fn["name"] ?? null, args_chars: longueurPy(strPy(fn["arguments"] || "")) };
     });
   return e;
 }
@@ -109,7 +110,7 @@ export function recordLlmCall(a: AppelSurveille): Dict {
   const timings = a.timings || {};
   const rec: Dict = {
     kind: "llm_call",
-    chat: a.chatId || "",
+    chat: strPy(a.chatId || ""),
     path: a.path,
     iter: a.iteration,
     model: a.model || "",
@@ -122,9 +123,8 @@ export function recordLlmCall(a: AppelSurveille): Dict {
     rec["msgs"] = entrees;
   }
   if (a.toolsPayload && a.toolsPayload.length) {
-    const chars = bestEffort(
-      "[watch] tools payload size",
-      () => pyJsonDumps(a.toolsPayload ?? [], { ensureAscii: false, sortKeys: true }).length,
+    const chars = bestEffort("[watch] tools payload size", () =>
+      longueurPy(pyJsonDumps(a.toolsPayload ?? [], { ensureAscii: false, sortKeys: true })),
     );
     rec["tools"] = chars === undefined ? { n: a.toolsPayload.length } : { n: a.toolsPayload.length, chars };
   }
@@ -169,7 +169,7 @@ export function watchToolCall(t: {
   ecrire({
     kind: "tool",
     ts: arrondiPy(Date.now() / 1000, 3),
-    chat: t.chatId || "",
+    chat: strPy(t.chatId || ""),
     iter: t.iteration,
     tool: t.tool,
     args_chars: Math.trunc(t.argsChars),

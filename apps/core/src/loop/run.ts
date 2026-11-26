@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/run.ts — état d'un run de la boucle : dépendances injectées, constantes du run, trace (historique d'outils borné, lot en cours, usage). */
 import { config } from "@elpis/config";
-import { bestEffort, estDict, estErreurAnnulation, intPy, pyJsonDumps, strPy } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  estErreurAnnulation,
+  intPy,
+  longueurPy,
+  pyJsonDumps,
+  strPy,
+  stripPy,
+} from "@elpis/common";
 
 import { estTokensText, toolPromptTokens } from "../context/tokens";
 import type { Slot } from "../llm/scheduler";
@@ -29,15 +38,15 @@ export const THINKING_HISTORY_TRUNC_MARKER = "[…reasoning from earlier iterati
 export function clipThinkingHistory(parts: string[]): void {
   const max = Math.max(0, intPy(config.THINKING_HISTORY_MAX_CHARS || 0));
   if (max <= 0 || parts.length <= 1) return;
-  const total = parts.reduce((n, p) => n + p.length, 0);
+  const total = parts.reduce((n, p) => n + longueurPy(p), 0);
   if (total <= max) return;
   const gardes: string[] = [];
   let acc = 0;
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i]!;
-    if (gardes.length && acc + p.length > max) break;
+    if (gardes.length && acc + longueurPy(p) > max) break;
     gardes.push(p);
-    acc += p.length;
+    acc += longueurPy(p);
   }
   gardes.reverse();
   if (gardes.length < parts.length) gardes.unshift(THINKING_HISTORY_TRUNC_MARKER);
@@ -50,7 +59,7 @@ export const RUN_TOOL_HISTORY_MAX_BYTES = Math.max(
 );
 
 function poidsJson(v: unknown): number {
-  return bestEffort("[loop] json weight", () => pyJsonDumps(v, { ensureAscii: false }).length) ?? 0;
+  return bestEffort("[loop] json weight", () => longueurPy(pyJsonDumps(v, { ensureAscii: false }))) ?? 0;
 }
 
 /** Poids des `tool_calls` d'un message (noms + arguments). */
@@ -61,9 +70,9 @@ export function toolCallArgsWeight(msg: Dict): number {
     if (!estDict(tc)) continue;
     const fn = tc["function"] || {};
     if (!estDict(fn)) continue;
-    if (typeof fn["name"] === "string") total += fn["name"].length;
+    if (typeof fn["name"] === "string") total += longueurPy(fn["name"]);
     const args = fn["arguments"];
-    if (typeof args === "string") total += args.length;
+    if (typeof args === "string") total += longueurPy(args);
     else if (args !== null && args !== undefined) total += poidsJson(args);
   }
   return total;
@@ -73,7 +82,7 @@ export function toolCallArgsWeight(msg: Dict): number {
 export function toolMsgWeight(msg: Dict): number {
   const c = msg["content"];
   let total = 0;
-  if (typeof c === "string") total += c.length;
+  if (typeof c === "string") total += longueurPy(c);
   else if (c !== null && c !== undefined) total += poidsJson(c);
   return total + toolCallArgsWeight(msg);
 }
@@ -115,7 +124,7 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
         if (!estDict(tc)) return tc;
         const fn: Dict = { ...(estDict(tc["function"]) ? tc["function"] : {}) };
         const args = fn["arguments"];
-        const n = typeof args === "string" ? args.length : 0;
+        const n = typeof args === "string" ? longueurPy(args) : 0;
         if (n >= 512)
           fn["arguments"] = pyJsonDumps(
             { _elided: `arguments pruned — ${n} characters (tool_history budget reached)` },
@@ -439,7 +448,7 @@ export class RunRecord {
       const m = this.runToolHistory[i];
       if (estDict(m) && m["role"] === "assistant") {
         const t = contentText(m["content"]);
-        if (t.trim()) return t;
+        if (stripPy(t)) return t;
       }
     }
     return "";

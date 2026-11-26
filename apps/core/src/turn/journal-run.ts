@@ -27,8 +27,10 @@ import {
   FlottantPy,
   intPy,
   isErrno,
+  longueurPy,
   pyJsonDumps,
   pyJsonLoads,
+  strPy,
   texteOu,
   veritePy,
   versFlottantPy,
@@ -254,7 +256,7 @@ export class RunJournal {
 
   constructor(userId: number, chatId: string, runId: string, meta: Dict = {}) {
     this.userId = Math.trunc(userId);
-    this.chatId = chatId;
+    this.chatId = strPy(chatId);
     this.runId = safeRunId(runId);
     this.meta = { ...meta };
     this.dir = chatDir(this.userId, this.chatId);
@@ -390,7 +392,7 @@ export class RunJournal {
         warnThrottled("[run-journal] event serialization", e);
         continue;
       }
-      this.octets += ligne.length;
+      this.octets += longueurPy(ligne);
       lignes.push(ligne);
     }
     if (!lignes.length) return;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reprise-raisonnement.ts — reprise in-run d'un raisonnement ou d'une rédaction coupés par le plafond : décisions, queue de messages, usage cumulé (pur). */
-import { ErreurPython, veritePy, poserCle, estDict, intPy } from "@elpis/common";
+import { ErreurPython, stripPy, veritePy, poserCle, estDict, longueurPy, intPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -43,7 +43,7 @@ function suffixePy(s: string, n: number): string {
 /** Raisonnement rejoué borné : au-delà de la limite, le suffixe seul, précédé du marqueur. */
 export function clipResumeThinking(thinking: string | null | undefined): string {
   const t = thinking || "";
-  if (t.length <= MAX_RESUME_THINKING_CHARS || t.length <= MAX_RESUME_THINKING_CHARS) return t;
+  if (t.length <= MAX_RESUME_THINKING_CHARS || longueurPy(t) <= MAX_RESUME_THINKING_CHARS) return t;
   return RESUME_TRUNC_MARKER + suffixePy(t, MAX_RESUME_THINKING_CHARS);
 }
 
@@ -96,7 +96,7 @@ function fenetrePleine(
 export function shouldAutoResumeContent(e: EtatReprise & { nativeOk?: boolean }): Decision {
   const resumesDone = e.resumesDone ?? 0;
   if ((e.finish || "") !== "length") return [false, "finish!=length"];
-  if (!(e.content || "").trim()) return [false, "aucune prose à continuer"];
+  if (!stripPy(e.content || "")) return [false, "aucune prose à continuer"];
   if (e.hadToolCalls) return [false, "tool_calls présents (reprise mi-séquence interdite)"];
   if (!e.nativeOk)
     return [
@@ -106,7 +106,7 @@ export function shouldAutoResumeContent(e: EtatReprise & { nativeOk?: boolean })
   if (LLAMA_CONTENT_RESUME_MAX <= 0) return [false, "reprise de contenu désactivée (content_resume_max=0)"];
   if (resumesDone >= LLAMA_CONTENT_RESUME_MAX)
     return [false, `plafond de reprises atteint (${resumesDone}/${LLAMA_CONTENT_RESUME_MAX})`];
-  const longueur = (e.content || "").length;
+  const longueur = longueurPy(e.content || "");
   if (longueur > MAX_RESUME_CONTENT_CHARS)
     return [
       false,
@@ -124,8 +124,8 @@ export function shouldAutoResume(
   const resumesDone = e.resumesDone ?? 0;
   const thinkTokensDone = e.thinkTokensDone ?? 0;
   if ((e.finish || "") !== "length") return [false, "finish!=length"];
-  if ((e.content || "").trim()) return [false, "contenu visible présent"];
-  if (!(e.thinking || "").trim()) return [false, "aucun raisonnement accumulé"];
+  if (stripPy(e.content || "")) return [false, "contenu visible présent"];
+  if (!stripPy(e.thinking || "")) return [false, "aucun raisonnement accumulé"];
   if (e.hadToolCalls) return [false, "tool_calls présents (reprise mi-séquence interdite)"];
   if (LLAMA_THINK_RESUME_MAX <= 0) return [false, "auto-reprise désactivée (think_resume_max=0)"];
   if (resumesDone >= LLAMA_THINK_RESUME_MAX)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/systeme.ts — bus système en mémoire (`SystemEvents`) : diffusion, logs staff, notifications par compte. */
-import { intPy, pyJsonDumps, strPy, veritePy } from "@elpis/common";
+import { ErreurPython, intPy, pyJsonDumps, strPy, veritePy, warnThrottled } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import { ABANDON, DELAI, FileAttente } from "./file";
@@ -83,7 +83,8 @@ function destinataire(message: Message): number | null {
   if (data === undefined) return null;
   try {
     return intPy(data["user_id"] ?? null);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
     return null;
   }
 }
@@ -171,8 +172,9 @@ export class SystemEvents {
           let valide: boolean;
           try {
             valide = Boolean(await options.validityCheck());
-          } catch {
-            valide = true;
+          } catch (e) {
+            warnThrottled("[events] session validity check failed, session closed", e);
+            valide = false;
           }
           if (!valide) {
             yield pyJsonDumps({ type: "session_expired" });
@@ -265,7 +267,8 @@ export class SystemEvents {
     if (texte === undefined) {
       try {
         texte = pyJsonDumps(message);
-      } catch {
+      } catch (e) {
+        warnThrottled("[events] relay payload not serializable", e);
         return;
       }
     }
@@ -304,8 +307,9 @@ export class SystemEvents {
           let permis: boolean;
           try {
             permis = Boolean(this.options.peutVoirModeles?.(uid) ?? true);
-          } catch {
-            permis = true;
+          } catch (e) {
+            warnThrottled("[events] model access check failed, event withheld", e);
+            permis = false;
           }
           acces.set(uid, permis);
         }

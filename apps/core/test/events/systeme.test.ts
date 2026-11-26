@@ -65,7 +65,7 @@ describe("routage (test_system_events_notifications)", () => {
     expect(files.map((f) => f.taille)).toEqual([1, 2]);
   });
 
-  it("l'état des modèles ne part qu'aux comptes qui ont accès au moteur intégré (repli : accès)", () => {
+  it("l'état des modèles ne part qu'aux comptes qui ont accès au moteur intégré (échec du contrôle : événement retenu)", () => {
     const vus: number[] = [];
     const bus = new SystemEvents({
       peutVoirModeles: (uid) => {
@@ -80,7 +80,7 @@ describe("routage (test_system_events_notifications)", () => {
       return f;
     });
     bus.broadcast({ type: "model_status", data: { models: [] } });
-    expect(files.map((f) => f.taille)).toEqual([1, 0, 0, 1, 1]);
+    expect(files.map((f) => f.taille)).toEqual([1, 0, 0, 0, 1]);
     expect(vus).toEqual([1, 2, 3]);
   });
 
@@ -177,7 +177,7 @@ describe("flux d'un client", () => {
     expect((await attente).done).toBe(true);
   });
 
-  it("revalidation : session invalide ⇒ session_expired puis fin ; erreur ⇒ le flux continue", async () => {
+  it("revalidation : session invalide ⇒ session_expired puis fin ; erreur ⇒ session_expired puis fin (échec fermé)", async () => {
     const bus = new SystemEvents({ attenteMs: 20, revalidationMs: 30 });
     let etat: "ok" | "erreur" | "expire" = "erreur";
     const flux = bus.listen({
@@ -188,11 +188,17 @@ describe("flux d'un client", () => {
       },
     });
     const attente = premier(flux);
-    await new Promise((r) => setTimeout(r, 120));
-    expect(bus.nombreClients).toBe(1);
-    etat = "expire";
     expect((await attente).value).toBe('{"type": "session_expired"}');
     expect((await flux.next()).done).toBe(true);
+    expect(bus.nombreClients).toBe(0);
+    etat = "expire";
+    const autre = bus.listen({
+      userId: 1,
+      validityCheck: () => etat === "ok",
+    });
+    const attente2 = premier(autre);
+    expect((await attente2).value).toBe('{"type": "session_expired"}');
+    expect((await autre.next()).done).toBe(true);
     expect(bus.nombreClients).toBe(0);
   });
 

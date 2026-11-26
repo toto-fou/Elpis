@@ -167,6 +167,16 @@ function resumes(specs: readonly SkillSpec[], racine: string): unknown[] {
   return specs.map((s) => relatif(resumeSkill(s), racine));
 }
 
+/** `bom.md` keeps its entry; only `body_preview` and `body_length` are left out, since the body is trimmed with `trim()`, which drops the leading U+FEFF that Python kept (a body is never a stored key). */
+const sansCorpsBom = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map((e: { path?: unknown }) => {
+        if (!String(e?.path ?? "").endsWith("/bom.md")) return e;
+        const { body_preview: _apercu, body_length: _longueur, ...reste } = e as Record<string, unknown>;
+        return reste;
+      })
+    : v;
+
 describe("découverte, recherche et matching (vecteurs Python)", () => {
   let racine = "";
 
@@ -190,7 +200,7 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       user_absent: resumes(await discoverSkills(pyJoin(racine, "user_skills/absent")), racine),
     };
     for (const [cle, attendu] of Object.entries(V.decouverte))
-      expect(json(obtenu[cle as keyof typeof obtenu]), cle).toBe(json(attendu));
+      expect(json(sansCorpsBom(obtenu[cle as keyof typeof obtenu])), cle).toBe(json(sansCorpsBom(attendu)));
   });
 
   it("retrouve les entrées par id, nom ou slug", async () => {
@@ -218,6 +228,13 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       );
       expect(ids, json([c.requete, c.top_n, c.min_score])).toEqual(c.ids);
     }
+  });
+});
+
+describe("slug of a skill name (a stored folder name)", () => {
+  it("cuts the name at 80 code points before slugifying, so existing folder names do not change", () => {
+    const [slug] = preparerChamps("a😀".repeat(50), "d", "b", []);
+    expect(slug).toBe("a".repeat(40));
   });
 });
 

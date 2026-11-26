@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import {
   arrondiEntierPy,
   intPy,
+  bestEffort,
   pyJsonDumps,
   strPy,
   utf8Remplace,
@@ -61,7 +62,7 @@ export function noteRealUsage(
   promptTokens: number,
   nImages = 0,
 ): void {
-  try {
+  bestEffort("[context] measured ratio", () => {
     if (!promptTokens || promptTokens <= 0 || promptChars <= 0) return;
     if (veritePy(nImages) && intPy(nImages) > 0) return;
     const r = promptChars / promptTokens;
@@ -75,9 +76,7 @@ export function noteRealUsage(
       const avant = measuredRatio.get(cle);
       measuredRatio.set(cle, avant === undefined ? r : avant + RATIO_ALPHA * (r - avant));
     }
-  } catch {
-    return;
-  }
+  });
 }
 
 /** Ratio mesuré du modèle ; un modèle nommé jamais mesuré garde l'amorce, un appel sans modèle hérite du repli du process. */
@@ -151,11 +150,11 @@ export function countImageBlocks(messages: readonly unknown[] | null | undefined
 
 /** Forfait d'un bloc image (`CTX_IMAGE_TOKEN_COST`, plancher 256), relu à l'usage. */
 export function imageTokenCost(): number {
-  try {
-    return Math.max(256, intPy(config.CTX_IMAGE_TOKEN_COST || 1500));
-  } catch {
-    return 1500;
-  }
+  return (
+    bestEffort("[context] image token cost", () =>
+      Math.max(256, intPy(config.CTX_IMAGE_TOKEN_COST || 1500)),
+    ) ?? 1500
+  );
 }
 
 /** Figé au chargement, comme l'import Python (comptage par message). */
@@ -295,12 +294,8 @@ function noteEchecTokenize(r: Dict | null, engine: EngineRef, nbChars: number): 
 /** Disjoncteur de `/tokenize` ouvert pour ce serveur ? Une résolution en échec vaut « fermé ». */
 export function tokenizeBackoffActive(engine: EngineRef | null = null): boolean {
   if (tokenizeDownUntil.size === 0) return false;
-  let url: string;
-  try {
-    [url] = engineUrlHeaders("/tokenize", engine);
-  } catch {
-    return false;
-  }
+  const url = bestEffort("[context] tokenize endpoint", () => engineUrlHeaders("/tokenize", engine)[0]);
+  if (url === undefined) return false;
   const jusque = tokenizeDownUntil.get(url);
   return jusque !== undefined && monotonic() < jusque;
 }
@@ -673,14 +668,14 @@ export async function countToolsTokensEx(
   modelId: string | null = null,
 ): Promise<[number, boolean]> {
   if (!toolsPayload || toolsPayload.length === 0) return [0, false];
-  try {
-    const tj = pyJsonDumps(toolsPayload, { ensureAscii: false });
-    const tt = await countTokensExact(tj, modelId, { timeout: 5.0 });
-    if (tt !== null) return [intPy(tt), false];
-    return [Math.max(1, estTokensText(tj)), true];
-  } catch {
-    return [0, true];
-  }
+  return (
+    (await bestEffort("[context] tools payload tokens", async (): Promise<[number, boolean]> => {
+      const tj = pyJsonDumps(toolsPayload, { ensureAscii: false });
+      const tt = await countTokensExact(tj, modelId, { timeout: 5.0 });
+      if (tt !== null) return [intPy(tt), false];
+      return [Math.max(1, estTokensText(tj)), true];
+    })) ?? [0, true]
+  );
 }
 
 surChangementDeModele("tokenize", () => invalidateTokenizeCache());

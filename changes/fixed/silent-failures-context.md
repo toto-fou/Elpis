@@ -1,0 +1,1 @@
+- Context assembly and compaction: unreadable settings, prompt files, network or capability lookups and token counts no longer fall back silently; the fallback stays the same and the cause is logged once per minute. The system prompt bytes are unchanged.

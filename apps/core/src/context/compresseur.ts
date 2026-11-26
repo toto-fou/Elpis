@@ -2,6 +2,7 @@
 /** apps/core/src/context/compresseur.ts — compaction de conversation : résumé ancré par LLM, compaction partielle, gardes, événements et état. */
 import {
   arrondiPy,
+  bestEffort,
   ErreurPython,
   estDict,
   exigerDict,
@@ -96,11 +97,7 @@ export async function closeEndpointClient(): Promise<void> {
   const c = endpointClient;
   endpointClient = null;
   if (c && !c.isClosed) {
-    try {
-      await c.aclose();
-    } catch {
-      return;
-    }
+    await bestEffort("[context] endpoint client close", () => c.aclose());
   }
 }
 
@@ -464,12 +461,9 @@ export class ConversationCompressor {
     let zoneTokens = 0;
     const usable = o.usableTokens ?? null;
     if (!o.force && usable && usable > 0) {
-      let ratio: number;
-      try {
-        ratio = floatPy(config.COMPACTION_PARTIAL_TARGET_RATIO);
-      } catch {
-        ratio = PARTIAL_TARGET_RATIO;
-      }
+      const ratio =
+        bestEffort("[context] partial target ratio", () => floatPy(config.COMPACTION_PARTIAL_TARGET_RATIO)) ??
+        PARTIAL_TARGET_RATIO;
       targetAfter = intPy(usable * ratio);
       const excess = tokensBefore + extraFixed - targetAfter;
       if (excess > 0) {
@@ -795,11 +789,12 @@ function resynchroniser(logPrefix: string): void {
 
 /** Le moteur de la cible compte les jetons exactement (sinon l'estimation mesurée suffit). */
 function cibleTokenisationExacte(): boolean {
-  try {
-    return currentTarget().profil.capacites.tokenisation !== null;
-  } catch {
-    return true;
-  }
+  return (
+    bestEffort(
+      "[context] exact tokenization capability",
+      () => currentTarget().profil.capacites.tokenisation !== null,
+    ) ?? true
+  );
 }
 
 /** Cycle complet « vérifier → compresser → émettre » partagé par la boucle et la compaction manuelle ; jamais fatal. */

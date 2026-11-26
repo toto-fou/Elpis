@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/etat-compression.ts — état persisté de la compression (porteur du résumé, ligne META, tours couverts). */
-import { intPy, maxPy, minPy, stripPy, strPy, veritePy, estDict, lire } from "@elpis/common";
+import { bestEffort, intPy, maxPy, minPy, stripPy, strPy, veritePy, estDict, lire } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -38,11 +38,11 @@ export function extractPreviousSummary(messages: readonly unknown[]): string | n
 }
 
 function noteSurchargee(): string {
-  try {
-    return CTX.override("compression.reinjection_note", "");
-  } catch {
-    return "";
-  }
+  return (
+    bestEffort("[context] reinjection note override", () =>
+      CTX.override("compression.reinjection_note", ""),
+    ) ?? ""
+  );
 }
 
 /** Message system porteur : marqueurs, note de ré-injection (`compression.reinjection_note`, `{n}`), registre hors marqueurs ; résumé et registre aux marqueurs de tour inertes. */
@@ -220,11 +220,12 @@ export function dropLeadingTurns(messages: readonly unknown[], nTurns: number): 
 
 /** Zones conservées après le drop : `COMPRESSION_KEEP_RECENT + COMPRESSION_KEEP_BRIDGE` (9 si illisible). */
 function toursConserves(): number {
-  try {
-    return intPy(config.COMPRESSION_KEEP_RECENT) + intPy(config.COMPRESSION_KEEP_BRIDGE);
-  } catch {
-    return 9;
-  }
+  return (
+    bestEffort(
+      "[context] kept turns",
+      () => intPy(config.COMPRESSION_KEEP_RECENT) + intPy(config.COMPRESSION_KEEP_BRIDGE),
+    ) ?? 9
+  );
 }
 
 /** Ré-applique l'état : résumé dédoublonné, tours couverts retirés (drop partiel si l'historique a bougé), porteur inséré après les system de tête. */

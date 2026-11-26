@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/porte-compaction.ts — les deux seuils de la compaction (plafond technique, seuil du compte) et le cap par conversation. */
-import { estErreurPython, getOu, intPy, maxPy, minPy, veritePy } from "@elpis/common";
+import { bestEffort, estErreurPython, getOu, intPy, maxPy, minPy, veritePy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { effectiveGenerationCap, LLAMA_GEN_CAP_FLOOR } from "../llm/constantes";
@@ -113,11 +113,11 @@ export function resolveThreshold(userSettings: Reglages = null): CompactionThres
     lireReglage(userSettings, USER_KEY_TOKENS),
   );
   if (own.isSet) return own;
-  try {
-    return thresholdFrom(config.COMPACTION_THRESHOLD_PCT, config.COMPACTION_THRESHOLD_TOKENS);
-  } catch {
-    return AUTO;
-  }
+  return (
+    bestEffort("[context] compaction threshold", () =>
+      thresholdFrom(config.COMPACTION_THRESHOLD_PCT, config.COMPACTION_THRESHOLD_TOKENS),
+    ) ?? AUTO
+  );
 }
 
 /** Les deux seuils résolus pour une fenêtre ; `ctxSize <= 0` → tout à 0 (pas de compaction auto). */
@@ -150,12 +150,8 @@ export class CompactionGate {
 
 /** Marge sous le plafond : `llm.compaction.buffer_tokens`, 0 = auto `min(20k, 10 % du n_ctx)`. */
 export function bufferTokens(ctxSize: number): number {
-  let buf: number;
-  try {
-    buf = intPy(config.COMPACTION_BUFFER_TOKENS || 0);
-  } catch {
-    buf = 0;
-  }
+  let buf =
+    bestEffort("[context] compaction buffer tokens", () => intPy(config.COMPACTION_BUFFER_TOKENS || 0)) ?? 0;
   if (buf <= 0) buf = minPy(20_000, intPy(ctxSize * 0.1));
   return buf;
 }

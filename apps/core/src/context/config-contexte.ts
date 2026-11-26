@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import {
   comparePointsDeCode,
   ErreurPython,
+  bestEffort,
   estErreurPython,
+  isErrno,
   stripPy,
   strPy,
   veritePy,
@@ -18,6 +20,7 @@ import {
   longueurPy,
   lowerPy,
   ouPy as ou,
+  warnThrottled,
 } from "@elpis/common";
 import {
   asStr,
@@ -45,7 +48,8 @@ function lirePrompt(chemin: string): string {
   if (!chemin.isWellFormed()) return "";
   try {
     return DECODEUR.decode(readFileSync(chemin)).replace(/\r\n?/g, "\n");
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[context] system prompt file read", e);
     return "";
   }
 }
@@ -66,7 +70,8 @@ export function resolveText(node: unknown, defaut = ""): string {
 function entierOuZero(v: unknown): number {
   try {
     return entierPy(v);
-  } catch {
+  } catch (e) {
+    if (!estErreurPython(e, "TypeError", "ValueError", "OverflowError")) throw e;
     return 0;
   }
 }
@@ -79,13 +84,10 @@ export class ContextConfig {
   constructor(raw: unknown) {
     this.raw = (veritePy(raw) ? raw : {}) as Dict;
     const defaut = 1.0 / CHARS_PER_TOKEN;
-    let tpc: number;
-    try {
-      tpc = flottantPy(deepGet(this.raw, "budgets.tokens_per_char", defaut));
-    } catch {
-      tpc = defaut;
-    }
-    this.tpc = tpc;
+    this.tpc =
+      bestEffort("[context] tokens per char", () =>
+        flottantPy(deepGet(this.raw, "budgets.tokens_per_char", defaut)),
+      ) ?? defaut;
   }
 
   get(chemin: string, defaut: unknown = null): unknown {
@@ -201,7 +203,7 @@ export class ContextConfig {
 
   /** Noms de `gated` absents du registre ; registre vide ou illisible : rien à dire. */
   private signalerCategoriesInconnues(noms: string[]): void {
-    try {
+    bestEffort("[context] tool gating categories check", () => {
       if (manifestSource() === "empty") return;
       const connues = new Set(getCategories(true).map((c) => c.name));
       const inconnues = [...new Set(noms)].filter((n) => !connues.has(n)).sort(comparePointsDeCode);
@@ -210,9 +212,7 @@ export class ContextConfig {
           `tool_gating.gated : catégorie(s) inconnue(s) du registre : ${inconnues.join(", ")} ` +
             `(connues : ${[...connues].sort(comparePointsDeCode).join(", ")})`,
         );
-    } catch {
-      return;
-    }
+    });
   }
 }
 

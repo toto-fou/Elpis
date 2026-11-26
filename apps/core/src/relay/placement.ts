@@ -7,29 +7,21 @@ import { journal } from "../journal";
 import { lire, texteOu } from "./dict";
 import type { Spec } from "./dict";
 
-/** Hôte affecté au compte, ou `null` (aucune affectation, base illisible). */
+/** Hôte affecté au compte, ou `null` (aucune affectation) ; une erreur de base remonte. */
 export async function placementOf(uid: number): Promise<string | null> {
-  try {
-    const ligne = await base().get<{ host_id: unknown }>(
-      "SELECT host_id FROM sandbox_placements WHERE user_id=?",
-      [uid],
-    );
-    return ligne ? strPy(ligne.host_id) : null;
-  } catch {
-    return null;
-  }
+  const ligne = await base().get<{ host_id: unknown }>(
+    "SELECT host_id FROM sandbox_placements WHERE user_id=?",
+    [uid],
+  );
+  return ligne ? strPy(ligne.host_id) : null;
 }
 
-/** Nombre de comptes par hôte ; vide si la base est illisible. */
+/** Nombre de comptes par hôte ; une erreur de base remonte. */
 export async function countsByHost(): Promise<Map<string, number>> {
-  try {
-    const lignes = await base().all<{ host_id: unknown; n: unknown }>(
-      "SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id",
-    );
-    return new Map(lignes.map((l) => [strPy(l.host_id), intPy(l.n)]));
-  } catch {
-    return new Map();
-  }
+  const lignes = await base().all<{ host_id: unknown; n: unknown }>(
+    "SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id",
+  );
+  return new Map(lignes.map((l) => [strPy(l.host_id), intPy(l.n)]));
 }
 
 /** Hôte le moins peuplé, l'ordre de déclaration départageant ; `defaut` si aucun hôte n'a d'URL. */

@@ -9,7 +9,7 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy } from "@elpis/common";
+import { estDict, getPy, HttpError, intPy, lowerPy, ouPy, stripPy, strPy, ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
@@ -147,8 +147,9 @@ function texteDe(v: unknown): string {
 function hoteSaisi(cible: string): string {
   try {
     return lowerPy(detectProvider(cible)?.host || normalizeHost(cible) || "");
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    throw e;
   }
 }
 

@@ -393,6 +393,15 @@ describe("relais WebSocket : session revalidée par main", () => {
     expect(await hote.ws[0]?.fermeture).toEqual({ code: 4001, raison: "session expired" });
   });
 
+  it("revalidation en échec : session_expired puis 4001, comme une session révoquée", async () => {
+    const c = await ouvrirWs(banc, "/ws/terminal/s1", { cookie });
+    await attendreQue(() => c.messages.length === 1);
+    banc.config["security"] = { session: { max_age_sec: "abc" } };
+    expect(await c.fermeture).toEqual({ code: 4001, raison: "session expired" });
+    expect(c.messages.at(-1)).toBe('{"type": "session_expired"}');
+    expect(await hote.ws[0]?.fermeture).toEqual({ code: 4001, raison: "session expired" });
+  });
+
   it("session valide : le terminal reste ouvert au fil des revalidations", async () => {
     const c = await ouvrirWs(banc, "/ws/terminal/s1", { cookie });
     await attendre(450);
@@ -422,12 +431,10 @@ describe("relais WebSocket : session revalidée par main", () => {
     expect(revalidations).toBe(apres);
   });
 
-  it("erreur pendant la revalidation (réglage illisible) : session gardée, comme _session_valide", async () => {
+  it("erreur pendant la revalidation (réglage illisible) : session close, jamais gardée", async () => {
     const c = await ouvrirWs(banc, "/ws/terminal/s1", { cookie });
     banc.config["security"] = { session: { max_age_sec: "abc" } };
-    await attendre(350);
-    expect(c.ws.readyState).toBe(WebSocket.OPEN);
-    c.ws.close();
+    expect((await c.fermeture).code).toBe(4001);
   });
 
   it("aperçu (pvs) : jamais revalidé, son identité est celle du jeton", async () => {

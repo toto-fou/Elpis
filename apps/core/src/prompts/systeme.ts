@@ -2,7 +2,18 @@
 /** apps/core/src/prompts/systeme.ts — message système unique (socle, en-tête d'exécution, lecture seule, mémoire, skills) et fragments de capacité selon les outils actifs ; port de llm_core/_system_prompts.py. */
 import { readdir, stat } from "node:fs/promises";
 
-import { comparePointsDeCode, strPy, stripPy, longueurPy, lowerPy, prefixePy, rstripPy } from "@elpis/common";
+import {
+  bestEffort,
+  comparePointsDeCode,
+  isErrno,
+  longueurPy,
+  lowerPy,
+  prefixePy,
+  rstripPy,
+  strPy,
+  stripPy,
+  warnThrottled,
+} from "@elpis/common";
 import { config, racineDepot } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -80,11 +91,7 @@ export function reglerSystemePourTests(remplacement: Partial<typeof reglages>): 
 
 /** `CTX.override(chemin, défaut)`, défaut en cas d'erreur. */
 function surcharge(chemin: string, defaut: string): string {
-  try {
-    return CTX.override(chemin, defaut);
-  } catch {
-    return defaut;
-  }
+  return bestEffort("[prompts] context override", () => CTX.override(chemin, defaut)) ?? defaut;
 }
 
 // ── Bloc des skills ──────────────────────────────────────────────────────
@@ -252,7 +259,8 @@ async function chargerFragment(stem: string): Promise<string> {
   let mtime: number;
   try {
     mtime = (await stat(p)).mtimeMs;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[prompts] fragment stat", e);
     return "";
   }
   const cache = cacheFragments.get(stem);
@@ -262,6 +270,7 @@ async function chargerFragment(stem: string): Promise<string> {
     texte = stripPy(await lireTextePy(p));
   } catch (e) {
     if (!estErreurOs(e)) throw e;
+    warnThrottled("[prompts] fragment read", e);
   }
   cacheFragments.set(stem, [mtime, texte]);
   return texte;
@@ -284,7 +293,7 @@ function fragmentsDuManifeste(): Map<string, string> {
         out.set(Object.hasOwn(FAMILY_CATEGORY, cle) ? (FAMILY_CATEGORY[cle] ?? cle) : cle, stem);
       }
   } catch (e) {
-    log().debug(`fragments du manifeste indisponibles : ${texteErreur(e)}`);
+    warnThrottled("[prompts] manifest fragments", e);
     return new Map();
   }
   return out;
@@ -369,7 +378,7 @@ export async function buildAttachedSkillsBlock(
     }
     ids = etendus;
   } catch (e) {
-    log().debug(`expansion paquet ignorée: ${texteErreur(e)}`);
+    warnThrottled("[prompts] skill pack expansion", e);
   }
   return blocSkills(uid, ids, false);
 }
@@ -381,7 +390,8 @@ export async function listKnownCategories(): Promise<string[]> {
   let noms: string[];
   try {
     noms = await readdir(dossier);
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[prompts] fragments listing", e);
     return [];
   }
   return noms

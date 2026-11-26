@@ -2,7 +2,16 @@
 /** apps/core/src/chat/routes.ts — génération d'un tour de chat en flux NDJSON : ouverture commune au tour « Images » et au réveilleur des jobs (`turn/ouverture.ts`), puis le tour (chatbot_app/routes/chats.py). */
 import { metaSession, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { estDict, HttpError, pyJsonLoads, texteJsonPy } from "@elpis/common";
+import {
+  ErreurJsonPy,
+  ErreurLecturePy,
+  estDict,
+  estErreurAnnulation,
+  HttpError,
+  pyJsonLoads,
+  texteJsonPy,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -33,7 +42,8 @@ export function corpsDuTour(octets: Uint8Array): Dict {
   let data: unknown;
   try {
     data = octets.length ? pyJsonLoads(texteJsonPy(octets)) : {};
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurJsonPy || e instanceof ErreurLecturePy)) throw e;
     throw new HttpError(400, "invalid_json");
   }
   if (!estDict(data)) throw new HttpError(400, "invalid_json");
@@ -64,7 +74,9 @@ async function streamer(dep: DependancesChat, req: FastifyRequest, rep: FastifyR
     for (;;) {
       const suivant = await Promise.race([evenements.next(), sessionPerdue]);
       if (suivant === PERDUE) {
-        void evenements.return?.(undefined).catch(() => undefined);
+        void evenements.return?.(undefined).catch((e: unknown) => {
+          if (!estErreurAnnulation(e)) warnThrottled("[chat] turn stream close", e);
+        });
         await sortie.ecrire(ligneNdjson({ type: "session_expired" }));
         break;
       }
@@ -97,14 +109,17 @@ export function surveillerSession(
     void (async () => {
       try {
         if (await revaliderFlux(auth, uid, loginTs, sid, meta)) return;
-      } catch {
+      } catch (e) {
+        warnThrottled("[chat] stream session revalidation", e);
         return;
       } finally {
         enCours = false;
       }
       fini = true;
       clearInterval(minuterie);
-      await surPerte().catch(() => undefined);
+      await surPerte().catch((e: unknown) => {
+        if (!estErreurAnnulation(e)) warnThrottled("[chat] session loss handler", e);
+      });
     })();
   }, dep.revalidationMs ?? REVALIDATION_CHAT_MS);
   minuterie.unref();

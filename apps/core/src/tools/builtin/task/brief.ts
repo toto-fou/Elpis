@@ -5,7 +5,6 @@ import {
   jsonLoads,
   longueurPy,
   prefixePy,
-  stripPy,
   strPy,
   JSONDecodeError,
   ErreurPython,
@@ -143,13 +142,12 @@ export function traceDuTour(outils: readonly Dict[]): {
       if (fn === null || args === null) continue;
       for (const k of CLES_CHEMIN)
         for (const v of [args[k]].flat()) {
-          const c = typeof v === "string" ? stripPy(v) : "";
+          const c = typeof v === "string" ? v.trim() : "";
           if (c && !chemins.includes(c) && chemins.length < HERITAGE_CHEMINS_MAX) chemins.push(c);
         }
       if (!strPy(fn["name"]).startsWith("git_")) continue;
       appelsGit.add(strPy(tc["id"]));
-      const depot =
-        typeof args["repo"] === "string" && stripPy(args["repo"]) ? stripPy(args["repo"]) : "/work";
+      const depot = typeof args["repo"] === "string" && args["repo"].trim() ? args["repo"].trim() : "/work";
       git = { depot, branche: git?.depot === depot ? git.branche : null };
     }
   }
@@ -160,7 +158,7 @@ export function traceDuTour(outils: readonly Dict[]): {
 export function blocHerite(parent: ContexteParent | null, todos: readonly unknown[] | null): string | null {
   const borne = (t: string, max: number): string => (longueurPy(t) > max ? prefixePy(t, max - 1) + "…" : t);
   const lignes: string[] = [];
-  const demande = stripPy(parent?.demande ?? "");
+  const demande = (parent?.demande ?? "").trim();
   if (demande) lignes.push(`User request: ${borne(demande, HERITAGE_DEMANDE_MAX)}`);
   const trace = traceDuTour(parent?.outilsDuTour ?? []);
   if (trace.chemins.length) lignes.push(`Files read or written in this turn: ${trace.chemins.join(", ")}`);

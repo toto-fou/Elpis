@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/canal.ts — outils du parent sur un enfant en fond de sa conversation : `task_status` (lire), `task_wait` (attendre son rapport), `task_send` (lui parler, le faire conclure). */
-import { CancelledError, estDict, longueurPy, pyJsonDumps, strPy, stripPy, texteOu } from "@elpis/common";
+import { CancelledError, estDict, pyJsonDumps, strPy, texteOu } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { ATTENTE_DEFAUT_S, ATTENTE_MAX_S } from "../../../llm/constantes";
@@ -124,7 +124,7 @@ async function rapportOuEtat(
 
 /** `task_id` des arguments d'un outil du canal. */
 function idDe(args: Dict): string {
-  return stripPy(texteOu(estDict(args) ? args["task_id"] : "", ""));
+  return texteOu(estDict(args) ? args["task_id"] : "", "").trim();
 }
 
 /** `task_status` : progression d'un enfant en fond, ou son rapport s'il est fini et pas encore remis. */
@@ -176,10 +176,10 @@ export async function envoyerTache(o: OptionsTache, args: Dict): Promise<string>
         fix: "wait for its report, then resume it with task(task_id=…) if more is needed",
       }),
     );
-  const message = stripPy(texteOu(estDict(args) ? args["message"] : "", ""));
+  const message = texteOu(estDict(args) ? args["message"] : "", "").trim();
   if (!message)
     return pyJsonDumps(err("empty_message", "message is empty", { fix: "write the instruction in message" }));
-  if (longueurPy(message) > TASK_SEND_MAX)
+  if (message.length > TASK_SEND_MAX)
     return pyJsonDumps(
       err("message_too_long", `message is longer than ${TASK_SEND_MAX} characters`, {
         fix: "shorten it, or write the details to a file under /work and name that file",

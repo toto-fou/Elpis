@@ -7,12 +7,10 @@ import {
   ErreurLecturePy,
   estDict,
   HttpError,
-  lowerPy,
   pyJsonLoads,
   pyJsonLoadsOctets,
-  rstripPy,
-  stripPy,
   texteJsonPy,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -49,15 +47,15 @@ export interface DependancesOpenapi {
 
 /** `Authorization: Bearer …` seul : ni cookie de session ni `x-elpis-token`. */
 function bearer(requete: FastifyRequest): string {
-  const auth = stripPy(premiereValeur(requete, "authorization") ?? "");
-  return lowerPy(auth).startsWith("bearer ") ? stripPy(auth.slice(7)) : "";
+  const auth = (premiereValeur(requete, "authorization") ?? "").trim();
+  return auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
 }
 
 /** Origine publique de l'app ; un Host non reconnu donne une URL relative, valide en OpenAPI 3.1. */
 function urlServeur(requete: FastifyRequest, family: string): string {
   let base: string;
   try {
-    base = rstripPy(urlAppStricte(requete), "/");
+    base = trimEndChars(urlAppStricte(requete), "/");
   } catch {
     base = "";
   }

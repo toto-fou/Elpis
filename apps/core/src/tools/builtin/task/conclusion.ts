@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/conclusion.ts — conclusion d'un enfant : bloc du harnais (statut corrigé, branche relue, rapport masqué, plafonné et sauvé s'il déborde) et enveloppe rendue au modèle selon son état. */
-import { estErreurAnnulation, longueurPy, pyJsonDumps } from "@elpis/common";
+import { estErreurAnnulation, pyJsonDumps } from "@elpis/common";
 import { toContainer } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -47,7 +47,7 @@ async function rapportRendu(
       fait = false;
     }
     sauve = fait ? toContainer(rel) : null;
-    rapport += noteDebord(longueurPy(prepare.complet), sauve);
+    rapport += noteDebord(prepare.complet.length, sauve);
   }
   return { rapport, complet: prepare.complet, masques: prepare.masques, sauve };
 }
@@ -86,7 +86,7 @@ export async function conclure(r: RunEnfant): Promise<{ bilan: Bilan; rapport: s
     errors: r.suivi.erreurs,
     ...(reste ? { remaining_work: reste } : {}),
     ...(verdict ? { verdict } : {}),
-    report_chars: longueurPy(complet),
+    report_chars: complet.length,
     ...(sauve ? { report_saved_to: sauve } : {}),
     ...(masques ? { secrets_masked: masques } : {}),
   });

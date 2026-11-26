@@ -3,11 +3,11 @@
 import {
   estDict,
   jsonLoads,
-  prefixePy,
   strPy,
   warnThrottled,
   JSONDecodeError,
   ErreurPython,
+  safeSlice,
 } from "@elpis/common";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { sousAgentEnDict } from "@elpis/security";
@@ -115,7 +115,7 @@ export const hoteTacheParDefaut: PortsHoteTache = {
     if (r === null) return "tool host unreachable";
     if (r === "absent") return "browser tools (pw_*) are not served by this tool host";
     if (r["ok"] === false || r["error"])
-      return prefixePy(`${strPy(r["error"] || "error")}: ${strPy(r["message"] || r["fix"] || "")}`, 300);
+      return safeSlice(`${strPy(r["error"] || "error")}: ${strPy(r["message"] || r["fix"] || "")}`, 0, 300);
     if (o.isolee !== false && typeof r["child_slots_left"] === "number" && r["child_slots_left"] <= 0)
       return {
         raison: `browser session quota reached for this account (${strPy(r["max_sessions_per_group"] ?? "?")} sessions, sub-agents included)`,

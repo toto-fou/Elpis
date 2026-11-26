@@ -8,7 +8,6 @@ import {
   comparePointsDeCode,
   ErreurPython,
   pyJsonDumps,
-  stripPy,
   strPy,
   veritePy,
   contientPy,
@@ -17,13 +16,12 @@ import {
   exigerDict,
   iterPy,
   lire,
-  lowerPy,
-  prefixePy,
   splitPy,
   warnThrottled,
   floatPy,
   ouPy,
   poserCle,
+  safeSlice,
 } from "@elpis/common";
 import { config, readJsonFile } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -69,7 +67,7 @@ const DISK_TTL_SEC = 5;
 
 /** `" ".join(s.split())[:n]`, en points de code. */
 function resumer(s: string, n: number): string {
-  return prefixePy(splitPy(s).join(" "), n);
+  return safeSlice(splitPy(s).join(" "), 0, n);
 }
 
 /** Premier attribut ou clé non nul parmi `noms` (un outil est un objet du SDK ou un dict). */
@@ -167,14 +165,15 @@ export function extractCategory(tool: unknown): [string, Dict | null] | [null, n
   if (estDict(meta)) {
     const fastmcp = lire(meta, "_fastmcp");
     const cat = ouPy(lire(meta, "category"), lire(estDict(fastmcp) ? fastmcp : {}, "category"));
-    if (estDict(cat) && veritePy(lire(cat, "name"))) return [lowerPy(stripPy(strPy(lire(cat, "name")))), cat];
-    if (typeof cat === "string" && stripPy(cat)) return [lowerPy(stripPy(cat)), null];
+    if (estDict(cat) && veritePy(lire(cat, "name")))
+      return [strPy(lire(cat, "name")).trim().toLowerCase(), cat];
+    if (typeof cat === "string" && cat.trim()) return [cat.trim().toLowerCase(), null];
   }
   const tags = iterPy(ouPy(champ(tool, "tags"), [])) ?? [];
   const liste = tags
     .map(strPy)
-    .filter((t) => stripPy(t) !== "")
-    .map((t) => lowerPy(stripPy(t)))
+    .filter((t) => t.trim() !== "")
+    .map((t) => t.trim().toLowerCase())
     .sort(comparePointsDeCode);
   const connu = liste.find((t) => Object.hasOwn(STATIC_DISPLAY, t));
   if (connu !== undefined) return [connu, null];
@@ -206,13 +205,13 @@ function normaliserPolitique(cle: (typeof POLICY_KEYS)[number], v: unknown): unk
     return s <= 0 ? undefined : s;
   }
   if (cle === "serial" || cle === "replay_safe") return veritePy(v);
-  if (cle === "prune") return lowerPy(stripPy(strPy(v)));
+  if (cle === "prune") return strPy(v).trim().toLowerCase();
   const roles = Array.isArray(v) || v instanceof Set ? [...v] : [v];
   const uniques = new Set(
     roles
       .map(strPy)
-      .filter((x) => stripPy(x) !== "")
-      .map((x) => lowerPy(stripPy(x))),
+      .filter((x) => x.trim() !== "")
+      .map((x) => x.trim().toLowerCase()),
   );
   return [...uniques].sort(comparePointsDeCode);
 }
@@ -416,7 +415,7 @@ export function categorize(toolName: string | null | undefined): string {
 }
 
 export function isHidden(category: string | null | undefined): boolean {
-  const d = lire(descripteurs(), lowerPy(stripPy(category || "")));
+  const d = lire(descripteurs(), (category || "").trim().toLowerCase());
   return veritePy(d) && veritePy(lire(exigerDict(d), "hidden"));
 }
 
@@ -457,7 +456,7 @@ export function toolsDeniedFor(
   const source = Object.hasOwn(reg, "source") ? reg.source : "empty";
   if (!veritePy(politiques) || source === "empty" || !veritePy(lire(reg, "tool_to_category")))
     return new Set(fallback ?? []);
-  const r = lowerPy(stripPy(role || ""));
+  const r = (role || "").trim().toLowerCase();
   const refuses = new Set<string>();
   for (const [outil, p] of Object.entries(exigerDict(politiques)))
     if (contientPy(ouPy(lire(exigerDict(p), "deny_for"), []), r)) refuses.add(outil);

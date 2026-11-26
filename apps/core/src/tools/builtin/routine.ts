@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/routine.ts — outil `routine_save` du tour : crée une routine planifiée toujours en pause, par la validation partagée du formulaire. */
-import { HttpError, pyJsonDumps, stripPy, warnThrottled } from "@elpis/common";
+import { HttpError, pyJsonDumps, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { err, ok } from "@elpis/mcp-tools";
@@ -108,7 +108,7 @@ function categoriesDemandees(brut: unknown): string[] {
   const out: string[] = [];
   if (brut != null && !Array.isArray(brut)) throw new HttpError(400, "tool_categories must be a list");
   for (const c of brut ?? []) {
-    const n = stripPy(String(c)).toLowerCase();
+    const n = String(c).trim().toLowerCase();
     if (!connues.includes(n))
       throw new HttpError(
         400,
@@ -145,8 +145,8 @@ export async function routineSave(base: Base, uid: number, a: Dict): Promise<Dic
   if (inconnus.length)
     return err("invalid_argument", `unexpected argument(s): ${inconnus.join(", ")}`, { retryable: true });
   try {
-    if (!stripPy(String(a["cron_expr"] ?? ""))) throw new HttpError(400, "cron_expr required");
-    if (!stripPy(String(a["task_prompt"] ?? ""))) throw new HttpError(400, "task_prompt required");
+    if (!String(a["cron_expr"] ?? "").trim()) throw new HttpError(400, "cron_expr required");
+    if (!String(a["task_prompt"] ?? "").trim()) throw new HttpError(400, "task_prompt required");
     if (a["thinking_mode"] != null && typeof a["thinking_mode"] !== "boolean")
       throw new HttpError(400, "thinking_mode must be a boolean");
     const cats = categoriesDemandees(a["tool_categories"]);

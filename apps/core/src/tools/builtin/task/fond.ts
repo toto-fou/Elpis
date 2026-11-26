@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/fond.ts — sous-agents lancés en fond par ce process : registre, inscription parmi les jobs, progression, fin inscrite, arrêt ciblé. */
-import { longueurPy, prefixePy, pyJsonDumps, warnThrottled } from "@elpis/common";
+import { pyJsonDumps, warnThrottled, safeSlice } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -94,7 +94,7 @@ function suivreFond(r: RunEnfant, ev: Dict): void {
     if (typeof ev["calls"] === "number") d["tool_calls"] = ev["calls"];
     if (typeof ev["tool"] === "string") d["last_tool"] = ev["tool"];
   } else if (st === "text" && typeof ev["text"] === "string")
-    d["last_text"] = prefixePy(masquerSecretsTexte(ev["text"]).texte, 400);
+    d["last_text"] = safeSlice(masquerSecretsTexte(ev["text"]).texte, 0, 400);
   else if (st === "tick" && ev["started"] === true) {
     d["started_at"] = r.t0;
     d["queued_s"] = attenteAuMoteur(r);
@@ -148,7 +148,7 @@ function entreeUsage(r: RunEnfant, jobId: string): Dict {
     id: r.childId,
     agent: r.agentType,
     label: r.description,
-    prompt: longueurPy(r.prompt) <= 2000 ? r.prompt : prefixePy(r.prompt, 2000) + "…",
+    prompt: r.prompt.length <= 2000 ? r.prompt : safeSlice(r.prompt, 0, 2000) + "…",
     result: "",
     state: "running",
     background: true,
@@ -255,7 +255,7 @@ async function terminerFond(r: RunEnfant, jobId: string, out: string): Promise<v
     ...(bilan ? { status: bilan.status, harness: bilan } : {}),
     duration_s: dureeS,
     queued_s: attenteAuMoteur(r),
-    result: prefixePy(masquerSecretsTexte(r.finalText || "").texte, 2000),
+    result: safeSlice(masquerSecretsTexte(r.finalText || "").texte, 0, 2000),
   };
   const enFond = FOND.get(r.k);
   if (enFond) {
@@ -292,7 +292,7 @@ export function lancerEnFond(r: RunEnfant, executer: () => Promise<string>): str
     .catch((e: unknown) => {
       log.warn(`[task_tool] sous-agent en fond '${r.agentType}' ${r.childId} en échec : ${String(e)}`);
       r.etat = "failed";
-      return pyJsonDumps(err("task_failed", prefixePy(String(e), 300), { task_id: r.childId }));
+      return pyJsonDumps(err("task_failed", safeSlice(String(e), 0, 300), { task_id: r.childId }));
     })
     .then((out) => terminerFond(r, lance.jobId, out))
     .finally(() => {

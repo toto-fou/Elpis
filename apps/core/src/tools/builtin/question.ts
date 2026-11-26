@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/question.ts — outil `ask_user` du tour : questionnaire affiché au-dessus de la barre de saisie, réponses dans le message suivant. */
-import { estDict, pyJsonDumps, reprPy, stripPy, veritePy, longueurPy, prefixePy } from "@elpis/common";
+import { estDict, pyJsonDumps, reprPy, veritePy, safeSlice } from "@elpis/common";
 import { asList, asStr } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
@@ -58,17 +58,17 @@ export function askUser(args: { questions: unknown }): Dict {
     const d: Dict = x;
     const champ = (k: string): unknown => (Object.hasOwn(d, k) ? d[k] : undefined);
     const qBrut = asStr(veritePy(champ("q")) ? champ("q") : champ("question"));
-    const q = stripPy(prefixePy(qBrut, ASK_MAX_Q_CHARS));
+    const q = safeSlice(qBrut, 0, ASK_MAX_Q_CHARS).trim();
     if (!q) continue;
-    if (longueurPy(qBrut) > ASK_MAX_Q_CHARS) coupes.push(`question text cut at ${ASK_MAX_Q_CHARS} chars`);
+    if (qBrut.length > ASK_MAX_Q_CHARS) coupes.push(`question text cut at ${ASK_MAX_Q_CHARS} chars`);
     const optsBrutes = asList(champ("options"))
       .map((o) => asStr(o))
       .filter((o) => o);
     if (optsBrutes.length > ASK_MAX_OPTIONS)
       coupes.push(
-        `${optsBrutes.length - ASK_MAX_OPTIONS} option(s) dropped on ${reprPy(prefixePy(q, 40))} (max ${ASK_MAX_OPTIONS})`,
+        `${optsBrutes.length - ASK_MAX_OPTIONS} option(s) dropped on ${reprPy(safeSlice(q, 0, 40))} (max ${ASK_MAX_OPTIONS})`,
       );
-    const options = optsBrutes.slice(0, ASK_MAX_OPTIONS).map((o) => prefixePy(o, ASK_MAX_OPT_CHARS));
+    const options = optsBrutes.slice(0, ASK_MAX_OPTIONS).map((o) => safeSlice(o, 0, ASK_MAX_OPT_CHARS));
     items.push({ q, options, multi: veritePy(champ("multi")) });
   }
   if (items.length === 0)

@@ -7,7 +7,6 @@ import {
   longueurPy,
   prefixePy,
   strPy,
-  stripPy,
   texteOu,
 } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
@@ -141,12 +140,12 @@ function issueDelaiDur(r: RunEnfant): void {
   r.etat = "timeout";
   r.statut = "timeout";
   r.stopReason = "wallclock_hard";
-  const synthese = stripPy(r.texteSynthese);
+  const synthese = r.texteSynthese.trim();
   r.finalText = synthese
     ? rapportCoupe(synthese, `report cut by the harness at the ${r.dureeMax} s time limit`)
     : rapportDeGarde({
         dureeMaxS: r.dureeMax,
-        narration: stripPy(r.tampon) || r.dernierTexte,
+        narration: r.tampon.trim() || r.dernierTexte,
         appels: r.transcript,
         appelsTotal: r.appelsVus,
         enVol: [...new Set(r.debutsAppels.values())],

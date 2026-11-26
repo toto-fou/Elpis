@@ -6,12 +6,12 @@ import {
   comparePointsDeCode,
   copieProfondePy,
   estDict,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   strPy,
   veritePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -323,7 +323,7 @@ export function validationErrors(outil: Dict, args: unknown): { path: string; me
     const erreurs = erreursSchema(compilerSchema(schema, "2020-12"), schema, args);
     return erreurs.slice(0, 10).map((e) => ({
       path: e.chemin.map(String).join("/") || "(racine)",
-      message: prefixePy(e.message, 300),
+      message: safeSlice(e.message, 0, 300),
     }));
   } catch (e) {
     log.warn({ err: e }, `schéma d'entrée illisible pour ${strPy(outil["name"] ?? null)}`);
@@ -377,7 +377,7 @@ export async function callTool(
       log.warn({ err: e }, `appel ${family}/${nom} en échec de transport`);
       throw new FamilyUnavailable(family);
     }
-    return { ok: false, error: prefixePy(flattenExceptionMessage(e), 2000) };
+    return { ok: false, error: safeSlice(flattenExceptionMessage(e), 0, 2000) };
   }
   return responseValue(res, outil);
 }

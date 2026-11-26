@@ -5,17 +5,15 @@ import {
   casefoldPy,
   estDict,
   getOu,
-  lowerPy,
   nfcPy,
   ouPy,
   poserCle,
-  prefixePy,
   ratio,
   reprPy,
-  rstripPy,
   strPy,
-  stripPy,
   texteOu,
+  safeSlice,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -70,7 +68,7 @@ export function strictItemSchema(schema: Dict): void {
 /** `_norm_text` : NFC, repli de casse, blancs réduits à un espace, ponctuation finale ` .;:` retirée. */
 export function normText(s: unknown): string {
   const t = casefoldPy(nfcPy(texteOu(s, ""))).replace(SUITES_DE_BLANCS, " ");
-  return rstripPy(stripPy(t), " .;:");
+  return trimEndChars(t.trim(), " .;:");
 }
 
 /** `_similar` : deux libellés décrivent-ils la même tâche (rapport de séquence d'au moins 0,6, autojunk de Python compris) ? */
@@ -83,9 +81,7 @@ export function similar(a: unknown, b: unknown): boolean {
 
 /** `_norm_status` : statut canonique (synonymes tolérés), `null` si absent ou inconnu. */
 export function normStatus(s: unknown): string | null {
-  const t = lowerPy(stripPy(texteOu(s, "")))
-    .replaceAll("-", "_")
-    .replaceAll(" ", "_");
+  const t = texteOu(s, "").trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
   if (!t) return null;
   if (VALID_STATUS.includes(t)) return t;
   return STATUS_SYNONYMS.get(t.replaceAll("_", "")) ?? STATUS_SYNONYMS.get(t) ?? null;
@@ -101,10 +97,10 @@ interface Brute {
 function brute(it: unknown): Brute | null {
   const d: unknown = typeof it === "string" ? { content: it } : it;
   if (!estDict(d)) return null;
-  const content = stripPy(texteOu(getOu(d, "content", null), ""));
+  const content = texteOu(getOu(d, "content", null), "").trim();
   if (!content) return null;
   return {
-    content: prefixePy(content, MAX_CONTENT_CHARS),
+    content: safeSlice(content, 0, MAX_CONTENT_CHARS),
     status: getOu(d, "status", null),
     priority: getOu(d, "priority", null),
   };
@@ -137,14 +133,14 @@ export function normalize(
     let status = normStatus(it.status);
     if (status === null) {
       const herite = normStatus(getOu(correspondance, "status", null)) ?? "pending";
-      const donne = stripPy(texteOu(it.status, ""));
+      const donne = texteOu(it.status, "").trim();
       const pourquoi = donne ? `unknown status ${reprPy(donne)}` : "no status";
       notes.push(`Item ${i + 1}: ${pourquoi} — kept [${herite}]. Always send the status of every item.`);
       status = herite;
     }
-    let priority = lowerPy(
-      stripPy(strPy(ouPy(ouPy(getOu(correspondance, "priority", null), it.priority), ""))),
-    );
+    let priority = strPy(ouPy(ouPy(getOu(correspondance, "priority", null), it.priority), ""))
+      .trim()
+      .toLowerCase();
     if (!VALID_PRIORITY.includes(priority)) priority = "medium";
     out.push({ content: it.content, status, priority });
   });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/traits.ts — ce qu'un outil fait (sériel, rejouable, lecture seule, mutant), décidé en un seul endroit. */
-import { stripPy, veritePy, lowerPy, warnThrottled } from "@elpis/common";
+import { veritePy, warnThrottled } from "@elpis/common";
 
 import { LLAMA_TOOL_SERIAL_PREFIXES } from "../llm/constantes";
 import { extractAnnotations, toolInfo, toolPolicy } from "./categories";
@@ -21,7 +21,7 @@ function commencePar(nom: string, prefixes: readonly string[]): boolean {
 
 /** Traits de `name` : l'objet de `list_tools()` fait foi s'il est fourni, sinon le registre ; non déclaré = replis prudents par nom. */
 export function toolTraits(name: string | null | undefined, tool: unknown = null): ToolTraits {
-  const nom = stripPy(name || "");
+  const nom = (name || "").trim();
   let pol: Record<string, unknown>;
   let ann: Record<string, unknown>;
   try {
@@ -43,6 +43,8 @@ export function toolTraits(name: string | null | undefined, tool: unknown = null
     replaySafe,
     readOnly: veritePy(ro),
     mutates:
-      ro !== null && ro !== undefined ? !veritePy(ro) : commencePar(lowerPy(nom), LLAMA_TOOL_SERIAL_PREFIXES),
+      ro !== null && ro !== undefined
+        ? !veritePy(ro)
+        : commencePar(nom.toLowerCase(), LLAMA_TOOL_SERIAL_PREFIXES),
   });
 }

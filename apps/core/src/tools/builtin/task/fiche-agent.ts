@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/fiche-agent.ts — fiche d'un agent du compte (`custom_agents`) : bornes, nom libre, description, budget, catégories et serveurs MCP normalisés. */
-import {
-  ErreurPython,
-  estErreurPython,
-  intPy,
-  longueurPy,
-  lowerPy,
-  prefixePy,
-  splitPy,
-  stripPy,
-  texteOu,
-} from "@elpis/common";
+import { ErreurPython, estErreurPython, intPy, splitPy, texteOu, safeSlice } from "@elpis/common";
 
 import { tokenHex } from "../../../loop/ports";
 import { manifesteMcp } from "../../ports";
@@ -38,20 +28,20 @@ export function customDefaultCategories(): string[] {
 }
 
 /** Nom d'agent ou slug normalisé (blancs retirés, minuscules). */
-export const nomDe = (v: unknown): string => lowerPy(stripPy(texteOu(v, "")));
+export const nomDe = (v: unknown): string => texteOu(v, "").trim().toLowerCase();
 
 /** Description sur UNE ligne (blancs repliés), bornée. */
 export function normDesc(raw: unknown): string {
-  return prefixePy(splitPy(texteOu(raw, "")).join(" "), CUSTOM_DESC_MAX);
+  return safeSlice(splitPy(texteOu(raw, "")).join(" "), 0, CUSTOM_DESC_MAX);
 }
 
 /** Nom libre dérivé d'un nom devenu réservé. */
 export function freeAgentName(base: string, taken: ReadonlySet<string>): string {
   const sansBords = (s: string): string => s.replace(/[-_]+$/u, "");
-  const stem = sansBords(prefixePy(base || "agent", 24)) || "agent";
+  const stem = sansBords(safeSlice(base || "agent", 0, 24)) || "agent";
   for (const cand of [`${stem}-custom`, ...Array.from({ length: 18 }, (_, i) => `${stem}-custom${i + 2}`)])
     if (!taken.has(cand) && !RESERVED_AGENT_NAMES.has(cand)) return cand;
-  return `${sansBords(prefixePy(stem, 20)) || "agent"}-${tokenHex(3)}`;
+  return `${sansBords(safeSlice(stem, 0, 20)) || "agent"}-${tokenHex(3)}`;
 }
 
 /** Budget d'itérations fixé par l'agent, borné à 1..200 ; `null` = suivre le défaut (TypeError et ValueError seuls, l'OverflowError d'un infini remonte). */
@@ -86,8 +76,8 @@ export function catsOf(raw: unknown): string[] {
 export function mcpIdsOf(raw: unknown): string[] {
   const ids: string[] = [];
   for (const s of Array.isArray(raw) ? raw.slice(0, CUSTOM_MCP_MAX) : []) {
-    const sid = stripPy(texteOu(s, ""));
-    if (sid && longueurPy(sid) <= 64 && !ids.includes(sid)) ids.push(sid);
+    const sid = texteOu(s, "").trim();
+    if (sid && sid.length <= 64 && !ids.includes(sid)) ids.push(sid);
   }
   return ids;
 }

@@ -34,19 +34,16 @@ import {
   ErreurLecturePy,
   HttpError,
   intPy,
-  longueurPy,
-  lowerPy,
   pyJsonLoads,
   pyJsonLoadsOctets,
   quotePy,
-  rstripPy,
-  stripPy,
   strPy,
   texteJsonPy,
   urlsplit,
   veritePy,
   warnThrottled,
   bestEffort,
+  trimEndChars,
 } from "@elpis/common";
 import { httpsEnabled, httpsPorts } from "@elpis/config";
 import { isFamilyName } from "@elpis/mcp";
@@ -137,7 +134,7 @@ export function urlApp(requete: FastifyRequest): string {
     warnThrottled("[mcp] public app url refused the Host header, using the raw request base", e);
     const hote =
       entete(requete, "host") ?? `${requete.socket.localAddress ?? ""}:${requete.socket.localPort ?? ""}`;
-    return rstripPy(`${requete.protocol}://${hote}/`, "/");
+    return trimEndChars(`${requete.protocol}://${hote}/`, "/");
   }
 }
 
@@ -269,10 +266,10 @@ function formulaire(requete: FastifyRequest): Map<string, string> {
 /** `(client_id, secret)` : en-tête Basic (RFC 6749 § 2.3.1, décodé comme `b64decode`) ou corps. */
 function identifiantsClient(requete: FastifyRequest, form: Map<string, string>): [string, string | null] {
   const auth = entete(requete, "authorization") ?? "";
-  if (lowerPy(auth).startsWith("basic ")) {
+  if (auth.toLowerCase().startsWith("basic ")) {
     let brut: string;
     try {
-      brut = decoderUtf8Py(urlsafeB64Decode(stripPy(auth.slice(6)).replace(/[-_]/gu, "")));
+      brut = decoderUtf8Py(urlsafeB64Decode(auth.slice(6).trim().replace(/[-_]/gu, "")));
     } catch (e) {
       warnThrottled("[mcp] oauth Basic header unreadable", e);
       throw new ErreurOAuth("invalid_client", "En-tête Basic illisible.", 401);
@@ -390,7 +387,7 @@ export function creerFamilleOAuth(dep: DependancesFamilleOAuth): Famille {
     if (q.get("response_type") !== "code")
       return refus("unsupported_response_type", "response_type=code attendu.");
     const challenge = q.get("code_challenge") ?? "";
-    const n = longueurPy(challenge);
+    const n = challenge.length;
     if (!challenge || q.get("code_challenge_method") !== "S256" || n < 43 || n > 128)
       return refus("invalid_request", "PKCE S256 obligatoire.");
     let ressource: string;

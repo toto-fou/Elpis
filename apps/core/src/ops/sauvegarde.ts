@@ -578,7 +578,7 @@ async function construire(
       journal?.warn(
         "[backup] des fichiers de user_db ou du journal de sécurité n'ont pas pu être lus : archive incomplète",
       );
-    logMetric("backup_incomplete", 1, { scope, accounts: travauxManques.length, user_data: critiqueManquee });
+    logMetric("backup_incomplete", 1, { scope, accounts: travauxManques.length });
     return { chemin, nom: `backup_${libelle}_${ts}${BACKUP_INCOMPLETE_SUFFIX}.zip` };
   }
   logMetric("backup_created", 1, { scope, skipped: skipped.length, bytes: statSync(chemin).size });

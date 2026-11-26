@@ -7,6 +7,8 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { isErrno } from "@elpis/common";
+
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -75,7 +77,8 @@ beforeAll(async () => {
         try {
           ext.modes.push(statSync(join(ext.racine, source)).mode & 0o777);
           texte = readFileSync(join(ext.racine, source), "utf8");
-        } catch {
+        } catch (e) {
+          if (!isErrno(e, "ENOENT")) throw e;
           return void res
             .writeHead(404, { "content-type": "application/json" })
             .end('{"detail":{"code":"not_found"}}');

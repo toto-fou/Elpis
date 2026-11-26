@@ -15,6 +15,7 @@ import {
   nfcPy,
   pyJsonDumps,
   pyJsonLoads,
+  isErrno,
 } from "@elpis/common";
 
 import { CTX } from "../../src/context/config-contexte";
@@ -96,7 +97,8 @@ afterAll(async () => {
 async function octets(chemin: string): Promise<string | null> {
   try {
     return (await readFile(chemin)).toString("hex");
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return null;
   }
 }

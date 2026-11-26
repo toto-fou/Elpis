@@ -9,10 +9,10 @@ export const REQUETE = { method: "POST", url: "http://moteur.invalid/v1/chat/com
 export class FauxFlux {
   readonly statusCode: number;
   readonly lignes: readonly string[];
-  readonly coupure: unknown;
+  readonly coupure: Error | undefined;
   ferme = false;
 
-  constructor(lignes: readonly string[], o: { statut?: number; coupure?: unknown } = {}) {
+  constructor(lignes: readonly string[], o: { statut?: number; coupure?: Error } = {}) {
     this.lignes = lignes;
     this.statusCode = o.statut ?? 200;
     this.coupure = o.coupure;

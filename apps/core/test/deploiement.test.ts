@@ -113,8 +113,8 @@ async function sante(p: Processus, delaiMs = 60_000): Promise<unknown> {
     try {
       const r = await fetch(`http://127.0.0.1:${p.port}/api/health`);
       if (r.ok) return await r.json();
-    } catch {
-      // pas encore à l'écoute
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
     }
     if (Date.now() > limite) throw new Error(`/api/health muet sur ${p.port} :\n${p.journal()}`);
     await new Promise((ok) => setTimeout(ok, 200));

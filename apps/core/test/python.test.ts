@@ -14,6 +14,7 @@ import {
   rstripPy,
   splitlinesPy,
   splitPy,
+  ErreurPython,
 } from "@elpis/common";
 
 import { FlottantPy } from "../src/skills/frontmatter";
@@ -86,8 +87,9 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
 function entierOuNaN(c: string): number {
   try {
     return entierPy(c);
-  } catch {
-    return Number.NaN;
+  } catch (e) {
+    if (e instanceof ErreurPython) return Number.NaN;
+    throw e;
   }
 }
 

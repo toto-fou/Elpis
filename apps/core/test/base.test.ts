@@ -3,6 +3,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { bestEffort } from "@elpis/common";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { invalidateConfigCache, retiredBackendMessage, surchargerConfig } from "@elpis/config";
@@ -28,11 +30,7 @@ function surcharger(partiel: Parameters<typeof surchargerConfig>[0]): void {
 afterEach(async () => {
   while (restaurations.length) restaurations.pop()?.();
   invalidateConfigCache();
-  try {
-    await base().fermer();
-  } catch {
-    // aucune base ouverte par ce test
-  }
+  await bestEffort("[test] close the base", async () => base().fermer());
   remplacerBase(undefined);
 });
 afterAll(() => rmSync(dossier, { recursive: true, force: true }));

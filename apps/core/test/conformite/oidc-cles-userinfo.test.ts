@@ -2,6 +2,8 @@
 /** apps/core/test/conformite/oidc-cles-userinfo.test.ts — conformité des clés de signature et du point d'informations : RFC 7517 (jeu de clés), RFC 7518 §3 (RSA, courbes), RFC 8037 (EdDSA), OIDC Core §5.3 (UserInfo), §5.5-5.6 (revendications agrégées et distribuées), RFC 6750 §2.1 (jeton porteur). */
 import type { webcrypto } from "node:crypto";
 
+import { bestEffort } from "@elpis/common";
+
 import { exportJWK } from "jose";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -14,7 +16,7 @@ import { codeRefus, causeDuDernierRefus } from "./aides-oidc";
 describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("clés de signature et UserInfo (%s)", (moteur) => {
   let b: BancOidc;
   const ouvrir = async (o: Parameters<typeof ouvrirBancOidc>[1] = {}): Promise<void> => {
-    await b?.fermer().catch(() => undefined);
+    await bestEffort("[test] close the base", async () => b?.fermer());
     b = await ouvrirBancOidc(moteur, o);
   };
   beforeEach(async () => {

@@ -1,3 +1,4 @@
+import { bestEffort } from "@elpis/common";
 // SPDX-License-Identifier: MIT
 /** apps/core/test/conformite/oidc-produits.test.ts — interopérabilité OIDC : le parcours complet (découverte, départ, retour, compte, groupes, déconnexion) joué avec la forme propre à chaque produit d'identité ; le verdict de chaque produit repose sur ces tests. */
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,14 +14,14 @@ import { PROFILS } from "./profils-oidc";
 let b: BancOidc | undefined;
 
 const ouvrirProfil = async (...a: Parameters<typeof ouvrirProfilAide>): Promise<BancOidc> => {
-  await b?.fermer().catch(() => undefined);
+  await bestEffort("[test] close the base", async () => b?.fermer());
   b = await ouvrirProfilAide(...a);
   return b;
 };
 
 afterEach(async () => {
   expect(b?.idp.erreurs ?? []).toEqual([]);
-  await b?.fermer().catch(() => undefined);
+  await bestEffort("[test] close the base", async () => b?.fermer());
   b = undefined;
 });
 

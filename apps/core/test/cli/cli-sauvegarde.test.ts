@@ -421,7 +421,7 @@ describe("arrêt par signal", () => {
       nettoyerTemporaires();
       expect(readdirSync(dest)).toEqual([]);
       liberer();
-      await enCours.catch(() => undefined);
+      await Promise.allSettled([enCours]);
     } finally {
       brancherTravail(null);
       liberer();

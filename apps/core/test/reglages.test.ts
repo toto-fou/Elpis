@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 import { createUser, dependancesParDefaut, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { estDict, pyJsonDumps, pyJsonLoads, reprFlottant } from "@elpis/common";
+import { estDict, pyJsonDumps, pyJsonLoads, reprFlottant, ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configView, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -112,7 +112,8 @@ function normaliser(texte: unknown): unknown {
   let d: unknown;
   try {
     d = pyJsonLoads(texte);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurPython)) throw e;
     return texte;
   }
   const serveurs = estDict(d) ? d["mcp_servers"] : undefined;

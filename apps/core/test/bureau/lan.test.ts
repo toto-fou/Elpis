@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { FlottantPy, pyJsonDumps, pyJsonLoads, bestEffort } from "@elpis/common";
 import pngjs from "pngjs";
 import { describe, expect, it } from "vitest";
 
@@ -101,11 +101,8 @@ describe("bureau (LAN) : images de l'agent", () => {
   it("base64 de Python : tolérant (hors alphabet ignoré) et strict (validate=True)", () => {
     for (const [s, tolerant, strict] of V["base64"]!) {
       const enc = (f: () => Uint8Array): unknown => {
-        try {
-          return { valeur: Buffer.from(f()).toString("base64") };
-        } catch {
-          return { erreur: true };
-        }
+        const sortie = bestEffort("[test] base64 decode", f);
+        return sortie === undefined ? { erreur: true } : { valeur: Buffer.from(sortie).toString("base64") };
       };
       expect(
         enc(() => b64decodePy(s as string)),

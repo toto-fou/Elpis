@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isErrno } from "@elpis/common";
+
 import { describe, expect, it } from "vitest";
 
 const RACINE = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -32,7 +34,8 @@ describe("création des comptes", () => {
         .flatMap((e) => {
           try {
             return sources(join(RACINE, d, e.name, "src"));
-          } catch {
+          } catch (e) {
+            if (!isErrno(e, "ENOENT")) throw e;
             return [];
           }
         }),

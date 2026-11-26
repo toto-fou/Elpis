@@ -4,6 +4,8 @@ import { createServer } from "node:net";
 import type { Server } from "node:net";
 import { URL } from "node:url";
 
+import { bestEffort } from "@elpis/common";
+
 import { validerFournisseur } from "../../src/identity/reglages";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -28,13 +30,13 @@ const profil = (cle: string): ProfilProduit => {
   return p;
 };
 const ouvrirProfil = async (...a: Parameters<typeof ouvrirProfilAide>): Promise<BancOidc> => {
-  await b?.fermer().catch(() => undefined);
+  await bestEffort("[test] close the base", async () => b?.fermer());
   b = await ouvrirProfilAide(...a);
   return b;
 };
 afterEach(async () => {
   expect(b?.idp.erreurs ?? []).toEqual([]);
-  await b?.fermer().catch(() => undefined);
+  await bestEffort("[test] close the base", async () => b?.fermer());
   b = undefined;
 });
 

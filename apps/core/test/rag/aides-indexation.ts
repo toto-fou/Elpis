@@ -7,6 +7,8 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 
+import { isErrno } from "@elpis/common";
+
 import type { Base } from "@elpis/db";
 import { ErreurRag, hacherToken, tokeniser } from "@elpis/rag";
 import type { Distance, InfoCollection, PointAEcrire } from "@elpis/rag";
@@ -36,7 +38,8 @@ async function corpsJson(req: IncomingMessage): Promise<unknown> {
   const brut = Buffer.concat(morceaux).toString("utf8");
   try {
     return JSON.parse(brut) as unknown;
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return null;
   }
 }
@@ -122,7 +125,8 @@ export async function demarrerFauxExtracteur(racine: () => string): Promise<Faux
     try {
       if (source.startsWith("/") || source.split("/").includes("..")) throw new Error("hors magasin");
       texte = readFileSync(path.join(racine(), source), "utf8");
-    } catch {
+    } catch (e) {
+      if (!isErrno(e, "ENOENT") && !(e instanceof Error && e.message === "hors magasin")) throw e;
       res
         .writeHead(404, { "content-type": "application/json" })
         .end('{"detail":{"code":"not_found","message":"x"}}');

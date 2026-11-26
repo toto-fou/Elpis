@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { analyserMandataires, creerGardes, installerAuth, ipDuClient, signerSession } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
+import { HttpError, isErrno } from "@elpis/common";
 import { MANDATAIRES_DE_CONFIANCE } from "@elpis/http";
 import { configureAudit, oublierConfigurationAudit, texteBorne, viderRafalesAudit } from "@elpis/security";
 import Fastify from "fastify";
@@ -77,7 +77,8 @@ const lignes = (): Record<string, unknown>[] => {
         .filter(Boolean)
         .map((l) => JSON.parse(l) as Record<string, unknown>),
     );
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) throw e;
     return [];
   }
 };

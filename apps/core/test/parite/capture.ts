@@ -13,9 +13,14 @@ import {
   stripPy,
   strPy,
   texteJsonPy,
+  ErreurPython,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
+
+function estErreurJson(e: unknown): boolean {
+  return e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurPython;
+}
 
 export const CORPS_MAX = 256 * 1024;
 const EVENEMENTS_MAX = 500;
@@ -115,8 +120,8 @@ export class Anonymiseur {
     if (ct.endsWith("json") && !ct.includes("ndjson")) {
       try {
         return { json: this.valeur("", pyJsonLoads(texteJsonPy(brut))) };
-      } catch {
-        // pas du JSON : relevé comme un autre type
+      } catch (e) {
+        if (!estErreurJson(e)) throw e;
       }
     }
     if (ct.includes("ndjson") || ct.includes("event-stream"))
@@ -135,7 +140,8 @@ export class Anonymiseur {
       let ev: unknown;
       try {
         ev = pyJsonLoads(ligne);
-      } catch {
+      } catch (e) {
+        if (!estErreurJson(e)) throw e;
         continue;
       }
       if (estObjet(ev) && ev["type"] === "ping") continue;

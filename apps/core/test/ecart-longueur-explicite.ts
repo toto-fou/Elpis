@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/ecart-longueur-explicite.ts — écart voulu au Python : une longueur explicite n'est plus plafonnée par `clampGenerationBudget` (bornée à l'envoi par `bornerLongueurALaFenetre`). */
-import { intPy as entierPy } from "@elpis/common";
+import { intPy as entierPy, ErreurPython } from "@elpis/common";
 
 type Dict = Record<string, unknown>;
 
@@ -11,8 +11,9 @@ export function sortieSansPlafondExplicite(payload: Dict, sampling: Dict, sortie
   const explicite = CLES.some((k) => {
     try {
       return entierPy(sampling[k]) > 0;
-    } catch {
-      return false;
+    } catch (e) {
+      if (e instanceof ErreurPython) return false;
+      throw e;
     }
   });
   if (!explicite) return sortiePython;

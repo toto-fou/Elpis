@@ -96,7 +96,7 @@ async function rejouer(base: Base, operations: Dict[]): Promise<Dict[]> {
             if (erreur) throw erreur[0]();
           },
         );
-        fin.catch(() => undefined);
+        void Promise.allSettled([fin]);
         return { ...(await prete), fin };
       };
       const dans = "dans" in c ? ouvertes.get(String(c["dans"])) : undefined;

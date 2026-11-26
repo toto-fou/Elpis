@@ -4,6 +4,8 @@ import { appendFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { bestEffort } from "@elpis/common";
+
 import { auditEvent, configureAudit, FICHIER_AUDIT, oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -120,11 +122,11 @@ function lignes(): Ligne[] {
 
 /** Lecture complète sans préfiltre, comme avant : JSON.parse de chaque ligne puis `filtreJournal`. */
 function lire(l: Ligne): EntreeJournal | null {
-  try {
-    return entreeDepuis(JSON.parse(l.octets.toString("utf8")), `${l.jour}:${l.offset}`);
-  } catch {
-    return null;
-  }
+  return (
+    bestEffort("[test] line read", () =>
+      entreeDepuis(JSON.parse(l.octets.toString("utf8")), `${l.jour}:${l.offset}`),
+    ) ?? null
+  );
 }
 
 const FILTRES: Omit<FiltresJournal, "du" | "au">[] = [

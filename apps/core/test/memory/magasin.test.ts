@@ -19,7 +19,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { ErreurPython, strPy } from "@elpis/common";
+import { ErreurPython, strPy, isErrno } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/locks";
 
@@ -59,7 +59,10 @@ afterAll(async () => {
 const existe = (p: string): Promise<boolean> =>
   stat(p).then(
     () => true,
-    () => false,
+    (e: unknown) => {
+      if (!isErrno(e, "ENOENT")) throw e;
+      return false;
+    },
   );
 
 describe("magasin : verrous bornés", () => {

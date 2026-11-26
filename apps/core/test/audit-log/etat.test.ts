@@ -5,6 +5,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, write
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { bestEffort } from "@elpis/common";
+
 import { auditEvent, configureAudit, demarrerAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -386,11 +388,7 @@ describe("latence de la boucle d'événements", () => {
     expect(noms()).toContain("proc_event_loop_p99_ms");
     const valeur = (nom: string): number | null => {
       const g = echantillonsDuProcess(null).find(([n]) => n === nom);
-      try {
-        return g ? g[1]() : null;
-      } catch {
-        return null;
-      }
+      return g ? (bestEffort("[test] gauge read", () => g[1]()) ?? null) : null;
     };
     expect(valeur("proc_event_loop_p99_ms")).toBeNull();
     suivreBoucle(300, 20);

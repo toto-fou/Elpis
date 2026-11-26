@@ -4,6 +4,8 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
+
+import { isErrno } from "@elpis/common";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { VerrouFichier } from "@elpis/locks";
@@ -33,7 +35,10 @@ async function verrouDeTest(): Promise<[VerrouEcritureSkills, string]> {
 const existe = (p: string): Promise<boolean> =>
   stat(p).then(
     () => true,
-    () => false,
+    (e: unknown) => {
+      if (!isErrno(e, "ENOENT")) throw e;
+      return false;
+    },
   );
 
 describe("verrou des écritures de skills", () => {

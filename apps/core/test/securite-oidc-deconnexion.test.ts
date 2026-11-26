@@ -1,3 +1,4 @@
+import { bestEffort, warnThrottled } from "@elpis/common";
 // SPDX-License-Identifier: MIT
 /** apps/core/test/securite-oidc-deconnexion.test.ts — la déconnexion par le fournisseur OIDC ne ferme que ses propres sessions et seulement sur un jeton signé conforme (rien du jeton ne sort), et celle d'Elpis réussit toujours sans appel sortant, avec une adresse de fin de session limitée à l'origine de l'émetteur (SQLite, PostgreSQL si ELPIS_TEST_PG). */
 import { schemaReponseDeconnexion } from "@elpis/contracts";
@@ -89,7 +90,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("déconnexion OIDC (%s)", (mo
   let b: BancOidc;
 
   const ouvrir = async (o: Parameters<typeof ouvrirBancOidc>[1] = {}): Promise<void> => {
-    await b?.fermer().catch(() => undefined);
+    await bestEffort("[test] close the base", async () => b?.fermer());
     b = await ouvrirBancOidc(moteur, { ...o, extra: { ...REGLAGE, ...o.extra } });
   };
   const vivante = async (cookie: string): Promise<boolean> =>
@@ -149,8 +150,8 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("déconnexion OIDC (%s)", (mo
           try {
             for await (const morceau of rep.body as unknown as AsyncIterable<Uint8Array>)
               (recus[i] as { texte: string }).texte += Buffer.from(morceau).toString();
-          } catch {
-            // flux interrompu par le test
+          } catch (e) {
+            warnThrottled("[test] stream interrupted by the test", e);
           }
         })();
       }),

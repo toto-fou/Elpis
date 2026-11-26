@@ -5,6 +5,8 @@ import { createServer } from "node:http";
 import type { IncomingMessage, Server as ServeurHttp, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { bestEffort } from "@elpis/common";
+
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -173,11 +175,11 @@ export async function demarrerFauxServeur(
     annulations: 0,
     initialisations: 0,
     oublierSessions: () => {
-      for (const t of sessions.values()) void t.close().catch(() => undefined);
+      for (const t of sessions.values()) void bestEffort("[test] transport close", () => t.close());
       sessions.clear();
     },
     fermerFluxSse: () => {
-      for (const t of sse.values()) void t.close().catch(() => undefined);
+      for (const t of sse.values()) void bestEffort("[test] transport close", () => t.close());
       sse.clear();
     },
     oublierSessionsSse: () => {
@@ -185,7 +187,7 @@ export async function demarrerFauxServeur(
     },
     fermer: async () => {
       etat.oublierSessions();
-      for (const t of sse.values()) await t.close().catch(() => undefined);
+      for (const t of sse.values()) await bestEffort("[test] transport close", () => t.close());
       http.closeAllConnections();
       await new Promise<void>((r) => http.close(() => r()));
     },

@@ -46,7 +46,7 @@ const MODULES = {
 
 function makeRefs(messages: MessageChat[] = []): RefsRacineChat {
   return {
-    user: Vue.ref(null),
+    user: Vue.ref({ id: 1 }),
     settings: Vue.ref({ enable_editor: false }),
     config: Vue.ref({ active_mcp_ids: [] }),
     messages: Vue.ref(messages),
@@ -88,9 +88,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mountWith(statut: number | "null", toasts: string[]): { api: Api; r: RefsRacineChat } {
+function mountWith(statut: number | "null", toasts: string[], delayMs = 0): { api: Api; r: RefsRacineChat } {
   const c = makeCtx(toasts);
   c.fetchAuth = async (): Promise<Response | null> => {
+    if (delayMs) await new Promise((ok) => setTimeout(ok, delayMs));
     if (statut === "null") return null;
     return new Response("{}", { status: statut });
   };
@@ -124,6 +125,37 @@ describe("stop request", () => {
     api.stopGeneration();
     await vi.advanceTimersByTimeAsync(0);
     expect(toasts).toEqual([]);
+  });
+});
+
+describe("session ended (401 or logout)", () => {
+  it("does not toast a stop request that gets no response once the user is gone", async () => {
+    const toasts: string[] = [];
+    const { api, r } = mountWith("null", toasts, 50);
+    api.stopGeneration();
+    (r.user as Vue.Ref<unknown>).value = null;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(toasts).toEqual([]);
+  });
+
+  it("does not toast a stop request issued during logout", async () => {
+    const toasts: string[] = [];
+    const { api, r } = mountWith("null", toasts);
+    (r.user as Vue.Ref<unknown>).value = null;
+    api.stopGeneration();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(toasts).toEqual([]);
+  });
+
+  it("does not toast the saved tools when the session ended before the answer", async () => {
+    const toasts: string[] = [];
+    const { api, r } = mountWith("null", toasts, 5000);
+    const outils = api["localTools"] as Vue.Ref<Record<string, boolean>>;
+    outils.value = { ...outils.value, shell: true };
+    await vi.advanceTimersByTimeAsync(700);
+    (r.user as Vue.Ref<unknown>).value = null;
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(toasts.filter((t) => t.includes("outils choisis"))).toEqual([]);
   });
 });
 

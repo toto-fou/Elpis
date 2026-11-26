@@ -173,8 +173,8 @@ export class SystemEvents {
           try {
             valide = Boolean(await options.validityCheck());
           } catch (e) {
-            warnThrottled("[events] session validity check failed, session kept", e);
-            valide = true;
+            warnThrottled("[events] session validity check failed, session closed", e);
+            valide = false;
           }
           if (!valide) {
             yield pyJsonDumps({ type: "session_expired" });
@@ -308,8 +308,8 @@ export class SystemEvents {
           try {
             permis = Boolean(this.options.peutVoirModeles?.(uid) ?? true);
           } catch (e) {
-            warnThrottled("[events] model access check failed, event delivered", e);
-            permis = true;
+            warnThrottled("[events] model access check failed, event withheld", e);
+            permis = false;
           }
           acces.set(uid, permis);
         }

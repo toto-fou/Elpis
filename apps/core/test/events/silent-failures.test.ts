@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/events/silent-failures.test.ts — the shared log writer reports what it cannot do instead of failing silently. */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -32,8 +32,10 @@ describe("shared log writer", () => {
     const fichier = path.join(racine, "plain");
     writeFileSync(fichier, "x");
     const ecrire = ecrivainJournalCommun(path.join(fichier, "sub", "app.log.jsonl"), "main");
-    expect(() => ecrire({ level: "INFO", category: "app", message: "m", logger: "t" })).not.toThrow();
-    expect(logs.join("\n")).toContain("[events] open log file");
+    const ligne = { level: "INFO", category: "app", message: "m", logger: "t" };
+    expect(() => ecrire(ligne)).not.toThrow();
+    expect(() => ecrire(ligne)).not.toThrow();
+    expect(logs.filter((l) => l.includes("[events] open log file"))).toHaveLength(1);
   });
 
   it("a rotation that fails is reported and the log keeps its name", () => {
@@ -46,6 +48,7 @@ describe("shared log writer", () => {
     const sortie = logs.join("\n");
     expect(sortie).toContain("[events] remove oldest log rotation");
     expect(sortie).toContain("[events] rotate log file");
+    expect(readFileSync(chemin, "utf8")).toBe("0123456789");
   });
 
   it("a missing log file is expected: no rotation, no warning", () => {

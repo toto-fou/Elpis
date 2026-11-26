@@ -4296,7 +4296,7 @@
   },
   "packages/mcp/src/manifeste.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "packages/mcp/src/origines.ts": {

@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-import { journalDe, stripPy, suffixePy } from "@elpis/common";
+import { journalDe, safeSlice } from "@elpis/common";
 
 import { decoderRemplace, which } from "./outils-hote";
 
@@ -63,7 +63,7 @@ function essayer(chemin: string): Promise<boolean> {
       if (signal) journalDe("sandbox").warn(`[bwrap] sonde échouée : délai de 5 s dépassé`);
       else
         journalDe("sandbox").warn(
-          `[bwrap] inutilisable : ${suffixePy(stripPy(decoderRemplace(Buffer.concat(erreur))), 200)}`,
+          `[bwrap] inutilisable : ${safeSlice(decoderRemplace(Buffer.concat(erreur)).trim(), -200)}`,
         );
       ok(false);
     });

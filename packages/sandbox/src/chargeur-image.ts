@@ -2,7 +2,7 @@
 /** packages/sandbox/src/chargeur-image.ts — chargement de l'image du bac depuis son archive hors ligne (executors/_image_loader.py) : état du process, `docker load` en tâche de fond, attente bornée. */
 import { statSync } from "node:fs";
 
-import { arrondiPy, FlottantPy, journalDe, prefixePy, stripPy } from "@elpis/common";
+import { arrondiPy, FlottantPy, journalDe, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { appelDocker, decoderRemplace } from "./docker";
@@ -87,13 +87,13 @@ async function dockerLoad(archive: string, image: string): Promise<[boolean, str
   const r = await appelDocker(["load", "-i", archive], reglagesChargement.chargementMs);
   if (r.delaiDepasse) return [false, `Timeout (>5min) sur docker load ${archive}`];
   if (r.code !== 0)
-    return [false, `docker load échec : ${prefixePy(stripPy(decoderRemplace(r.erreur)), 500)}`];
+    return [false, `docker load échec : ${safeSlice(decoderRemplace(r.erreur).trim(), 0, 500)}`];
   if (!(await imageChargee(image)))
     return [
       false,
       `docker load OK mais l'image '${image}' n'est pas listée. L'archive contient-elle bien cette image ?`,
     ];
-  return [true, prefixePy(stripPy(decoderRemplace(r.sortie)), 300)];
+  return [true, safeSlice(decoderRemplace(r.sortie).trim(), 0, 300)];
 }
 
 async function chargerEnFond(archive: string, image: string): Promise<void> {

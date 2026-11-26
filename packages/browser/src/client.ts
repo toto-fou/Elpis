@@ -5,16 +5,14 @@ import {
   estDict,
   estErreurPython,
   intPy,
-  lowerPy,
   poserCle,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   quotePy,
   reprPy,
-  stripPy,
   strPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { clipText, err } from "@elpis/mcp-tools";
@@ -96,7 +94,8 @@ export function codeNavigateur(msg: unknown): string {
   const texte = strPy(msg);
   if (/^[a-z][a-z0-9_]{0,39}$/u.test(texte)) return texte;
   for (const [motif, code] of CODES_MESSAGE) if (motif.test(texte)) return code;
-  const slug = lowerPy(texte)
+  const slug = texte
+    .toLowerCase()
     .replace(SLUG, "_")
     .replace(/^_+|_+$/gu, "")
     .slice(0, 40);
@@ -175,7 +174,7 @@ export function clipResult(obj: unknown, strCap = 2000): unknown {
       ok: true,
       _truncated: true,
       note: "page result too large even after clipping — use level='lite', viewport_only=True, or a narrower selector/target",
-      partial: prefixePy(reprPy(rogne), budget),
+      partial: safeSlice(reprPy(rogne), 0, budget),
     };
   return rogne;
 }
@@ -386,7 +385,7 @@ export class ClientNavigateur {
           ...onglet,
         });
       if (r.statut === 404) return errPw("Session not found", "start one with pw_session(action='start')");
-      return errPw(msg || `Playwright error (${r.statut})`, msg ? null : prefixePy(r.texte, 500) || null, {
+      return errPw(msg || `Playwright error (${r.statut})`, msg ? null : safeSlice(r.texte, 0, 500) || null, {
         code: codeDuService(msg),
         ...onglet,
       });
@@ -411,7 +410,7 @@ export class ClientNavigateur {
       return [r.statut, estDict(corps) ? corps : { value: corps }];
     } catch (e) {
       warnNameOnly("[browser] service response is not JSON", e);
-      return [r.statut, { error: prefixePy(r.texte || "", 500) }];
+      return [r.statut, { error: safeSlice(r.texte || "", 0, 500) }];
     }
   }
 
@@ -489,13 +488,13 @@ export function parseTargetDsl(target: string): Dict {
   for (const morceau of target.split(SEPARATEUR_DSL)) {
     const i = morceau.indexOf("=");
     if (i < 0) continue;
-    const k = lowerPy(stripPy(morceau.slice(0, i)));
+    const k = morceau.slice(0, i).trim().toLowerCase();
     const v = morceau.slice(i + 1).replace(/\\\|/gu, "|");
     if (!DSL_KEYS.has(k)) continue;
     if (k !== "nth") out[k] = v;
     else
       try {
-        out[k] = intPy(stripPy(v));
+        out[k] = intPy(v.trim());
       } catch (e) {
         if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
       }
@@ -635,7 +634,7 @@ export function buildLocatorPayload(o: Locateur = {}): [Dict, Dict] {
 
 /** `_first` : premier synonyme texte non vide, nettoyé. */
 export function first(...candidats: unknown[]): string {
-  for (const c of candidats) if (typeof c === "string" && stripPy(c)) return stripPy(c);
+  for (const c of candidats) if (typeof c === "string" && c.trim()) return c.trim();
   return "";
 }
 
@@ -650,9 +649,9 @@ export const pwVerb = pwVerbOf;
 
 /** `_merge_target` : `target` (DSL) l'emporte ; un `selector` CSS brut devient `css=…`, un `selector` déjà en DSL reste tel quel. */
 export function mergeTarget(target: string, selector: string): string {
-  const t = stripPy(target || "");
+  const t = (target || "").trim();
   if (t) return t;
-  const s = stripPy(selector || "");
+  const s = (selector || "").trim();
   if (!s) return "";
   return Object.keys(parseTargetDsl(s)).length ? s : `css=${s}`;
 }

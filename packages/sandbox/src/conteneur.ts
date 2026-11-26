@@ -24,18 +24,15 @@ import {
   getPy,
   groupeDonnees,
   journalDe,
-  lowerPy,
   bestEffort,
   isErrno,
   messageErreurOs,
   modePartage,
   ouPy,
-  prefixePy,
   pyJsonLoads,
   splitPy,
-  stripPy,
-  suffixePy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 import { config, configView, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/security";
@@ -168,8 +165,8 @@ export function loadAdminConfig(): ConfigSandbox {
 /** `resolve_network_profile_id` : imposition de l'admin, sinon choix du compte, sinon « isolated ». */
 export function resolveNetworkProfileIdReglages(reglages: unknown): string {
   const s = ouPy(reglages, {});
-  const force = stripPy(String(ouPy(getPy(s, "forced_network_profile_id"), "")));
-  return force || stripPy(String(ouPy(getPy(s, "network_profile_id"), ""))) || "isolated";
+  const force = String(ouPy(getPy(s, "forced_network_profile_id"), "")).trim();
+  return force || String(ouPy(getPy(s, "network_profile_id"), "")).trim() || "isolated";
 }
 
 /** `ExecError` : panne d'infrastructure (démon, image, démarrage), avec les journaux du conteneur s'il a planté. */
@@ -479,7 +476,7 @@ export class UserSandbox implements BacPourAgent {
     );
     const absent = etat({ exists: false, running: false, container_name: this.containerName });
     if (rc !== 0) return absent;
-    const ligne = stripPy(decoderRemplace(out));
+    const ligne = decoderRemplace(out).trim();
     if (!ligne) return absent;
     const [cid = "", nom = "", enMarche = "", image = "", debut = ""] = [
       ...ligne.split("|"),
@@ -491,7 +488,7 @@ export class UserSandbox implements BacPourAgent {
     ];
     return etat({
       exists: true,
-      running: lowerPy(enMarche) === "true",
+      running: enMarche.toLowerCase() === "true",
       container_id: cid,
       container_name: nom.replace(/^\/+/u, ""),
       image,
@@ -528,7 +525,7 @@ export class UserSandbox implements BacPourAgent {
       signal,
     );
     if (rc !== 0) return !exact;
-    const source = stripPy(decoderRemplace(out));
+    const source = decoderRemplace(out).trim();
     if (!source) return !exact;
     try {
       return realpathPy(source) === realpathPy(this.sandboxPath);
@@ -621,7 +618,7 @@ export class UserSandbox implements BacPourAgent {
       return !this.durci(profil);
     }
     const [cur = "", spec = "", image = "", agent = "", entree = "", durci = "", exec = "", nav = ""] = [
-      ...stripPy(decoderRemplace(out)).split("|"),
+      ...decoderRemplace(out).trim().split("|"),
       "",
       "",
       "",
@@ -743,7 +740,7 @@ export class UserSandbox implements BacPourAgent {
     this.modesVerified = true;
     const marqueur = pyJoin(pyParent(this.sandboxPath), MODES_MARKER);
     const proprietaire = this.utilisateurExec();
-    const faitPour = stripPy(decoderRemplace(lireMarqueur(marqueur) ?? Buffer.alloc(0)));
+    const faitPour = decoderRemplace(lireMarqueur(marqueur) ?? Buffer.alloc(0)).trim();
     const tout = faitPour !== proprietaire;
     try {
       await this.exigerEntree(null, signal);
@@ -764,7 +761,7 @@ export class UserSandbox implements BacPourAgent {
       );
       if (rc !== 0) {
         journalDe("sandbox").warn(
-          `[sandbox] droits de /work non repris (${this.containerName}, rc=${rc}) : ${err.length ? prefixePy(decoderRemplace(err), 200) : ""}`,
+          `[sandbox] droits de /work non repris (${this.containerName}, rc=${rc}) : ${err.length ? safeSlice(decoderRemplace(err), 0, 200) : ""}`,
         );
       } else if (tout) {
         bestEffort("[sandbox] permissions marker not written", () => ecrireMarqueur(marqueur, proprietaire));
@@ -790,8 +787,8 @@ export class UserSandbox implements BacPourAgent {
   /** `daemon_reachable` : (vrai, version du serveur) ou (faux, première ligne de l'erreur). */
   async daemonReachable(): Promise<[boolean, string]> {
     const [rc, out, err] = await this.appel(["version", "--format", "{{.Server.Version}}"], 5);
-    if (rc === 0) return [true, stripPy(decoderUtf8(out))];
-    return [false, stripPy(decoderRemplace(err)).split("\n")[0] ?? ""];
+    if (rc === 0) return [true, decoderUtf8(out).trim()];
+    return [false, decoderRemplace(err).trim().split("\n")[0] ?? ""];
   }
 
   /** `ensure_running` : en marche, créé ou redémarré ; création sérialisée par compte (verrou de cycle de vie). */
@@ -844,12 +841,12 @@ export class UserSandbox implements BacPourAgent {
       let oom = false;
       let exitCode: number;
       try {
-        const texte = stripPy(decoderUtf8(outInspect));
+        const texte = decoderUtf8(outInspect).trim();
         const i = texte.indexOf("|");
         const code = i < 0 ? texte : texte.slice(0, i);
         const reste = i < 0 ? "" : texte.slice(i + 1);
         exitCode = rcInspect === 0 ? intPy(code) : -1;
-        oom = lowerPy(stripPy(reste)) === "true";
+        oom = reste.trim().toLowerCase() === "true";
       } catch (e) {
         if (!(e instanceof Error) || e.name !== "ValueError") throw e;
         exitCode = -1;
@@ -1074,19 +1071,19 @@ export class UserSandbox implements BacPourAgent {
         10,
         signal,
       );
-      return rc === 0 ? stripPy(decoderRemplace(out)) : null;
+      return rc === 0 ? decoderRemplace(out).trim() : null;
     };
     let vu = await lire();
     let erreur = "";
     if (vu === null) {
       const [, , err] = await this.appel(argvCreationReseau(), 20, signal);
-      erreur = stripPy(decoderRemplace(err));
+      erreur = decoderRemplace(err).trim();
       vu = await lire();
     }
     if (vu === RESEAU_CONFORME) return;
     const motif =
       vu === null
-        ? `création refusée : ${prefixePy(erreur, 300)}`
+        ? `création refusée : ${safeSlice(erreur, 0, 300)}`
         : `il existe en ${vu} au lieu de ${RESEAU_CONFORME} (docker network rm ${RESEAU_BACS} une fois les bacs arrêtés : il sera recréé)`;
     journalDe("sandbox").warn(`[sandbox] réseau Docker ${RESEAU_BACS} inutilisable : ${motif}`);
     throw new ExecError("Le réseau de la sandbox est indisponible. Demandez à votre administrateur.");
@@ -1173,8 +1170,8 @@ export class UserSandbox implements BacPourAgent {
       );
     const [rc, , err] = await this.appel(lancement.args, 60, signal);
     if (rc !== 0) {
-      const texte = stripPy(decoderRemplace(err));
-      if (lowerPy(texte).includes("already in use")) {
+      const texte = decoderRemplace(err).trim();
+      if (texte.toLowerCase().includes("already in use")) {
         const st = await this.status(signal);
         if (st.running) {
           journalDe("sandbox").info(
@@ -1184,7 +1181,7 @@ export class UserSandbox implements BacPourAgent {
         }
       }
       journalDe("sandbox").warn(
-        `[sandbox] ${this.containerName} : docker run a échoué : ${prefixePy(texte, 400)}`,
+        `[sandbox] ${this.containerName} : docker run a échoué : ${safeSlice(texte, 0, 400)}`,
       );
       throw new ExecError(DEMARRAGE_IMPOSSIBLE);
     }
@@ -1195,16 +1192,16 @@ export class UserSandbox implements BacPourAgent {
       signal,
     );
     if (rcEtat === 0) {
-      const etatTexte = stripPy(decoderUtf8(outEtat));
+      const etatTexte = decoderUtf8(outEtat).trim();
       if (etatTexte.startsWith("exited") || etatTexte.startsWith("dead")) {
         const [rcLogs, outLogs] = await this.appel(["logs", "--tail", "30", this.containerName], 5, signal);
-        const texteLogs = rcLogs === 0 ? stripPy(decoderRemplace(outLogs)) : "(logs indisponibles)";
+        const texteLogs = rcLogs === 0 ? decoderRemplace(outLogs).trim() : "(logs indisponibles)";
         journalDe("sandbox").warn(
-          `[sandbox] container ${this.containerName} a crashé (état=${etatTexte}). Logs:\n${suffixePy(texteLogs, 500)}`,
+          `[sandbox] container ${this.containerName} a crashé (état=${etatTexte}). Logs:\n${safeSlice(texteLogs, -500)}`,
         );
         throw new ExecError(
           `Container a crashé au démarrage (état=${etatTexte}).`,
-          suffixePy(texteLogs, 1500),
+          safeSlice(texteLogs, -1500),
         );
       }
     }
@@ -1254,12 +1251,12 @@ export class UserSandbox implements BacPourAgent {
       );
     };
     let [rc, , err] = await vider();
-    if (rc !== 0 && lowerPy(decoderRemplace(err)).includes("is not running")) {
+    if (rc !== 0 && decoderRemplace(err).toLowerCase().includes("is not running")) {
       if ((await this.ensureRunning()).running) [rc, , err] = await vider();
     }
     if (rc !== 0)
       throw new ExecError(
-        `${this.containerName} : /work non vidé : ${prefixePy(stripPy(decoderRemplace(err)), 300)}`,
+        `${this.containerName} : /work non vidé : ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
       );
     await this.destroy();
   }
@@ -1339,7 +1336,7 @@ export class UserSandbox implements BacPourAgent {
     );
     if (rc !== 0)
       throw new ExecError(
-        `Agent non démarré dans ${this.containerName} : ${prefixePy(stripPy(decoderRemplace(err)), 300)}`,
+        `Agent non démarré dans ${this.containerName} : ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
       );
   }
 
@@ -1369,7 +1366,7 @@ export class UserSandbox implements BacPourAgent {
     );
     if (rc !== 0)
       throw new ExecError(
-        `Service navigateur non démarré dans ${this.containerName} : ${prefixePy(stripPy(decoderRemplace(err)), 300)}`,
+        `Service navigateur non démarré dans ${this.containerName} : ${safeSlice(decoderRemplace(err).trim(), 0, 300)}`,
       );
   }
 
@@ -1500,7 +1497,7 @@ export class UserSandbox implements BacPourAgent {
     const err = erreur.value();
     const rc = codeFin;
     if (rc !== null && rc !== 0 && rc !== 124) {
-      const bas = lowerPy(decoderRemplace(err));
+      const bas = decoderRemplace(err).toLowerCase();
       if (bas.includes("no such container") || bas.includes("is not running"))
         getReadinessCache().recordStopped(this.containerName);
     }
@@ -1535,7 +1532,7 @@ export class UserSandbox implements BacPourAgent {
     );
     if (rc !== 0) return {};
     try {
-      return pyJsonLoads(stripPy(decoderUtf8(out)));
+      return pyJsonLoads(decoderUtf8(out).trim());
     } catch (e) {
       warnThrottled("[sandbox] docker stats output unreadable", e);
       return {};

@@ -13,10 +13,8 @@ import {
   estReserveeIp,
   ipv4Mappee,
   iterExige,
-  lowerPy,
   reseauPy,
   splitPy,
-  stripPy,
   strPy,
   texteIp,
   veritePy,
@@ -88,7 +86,7 @@ function listeBlanche(entrees: unknown): ListeBlanche {
   const suffixes: string[] = [];
   const reseaux: Reseau[] = [];
   for (const e0 of brut) {
-    const e = lowerPy(stripPy(veritePy(e0) ? strPy(e0) : ""));
+    const e = (veritePy(e0) ? strPy(e0) : "").trim().toLowerCase();
     if (!e) continue;
     const r = reseauPy(e);
     if (r !== null) reseaux.push(r);
@@ -263,9 +261,9 @@ export function jugeRelaisBac(
         `port ${portVoulu} is not one of the sandbox's allowed ports`,
         `port ${portVoulu} is not allowed by the sandbox network profile '${p.id}'`,
       );
-    const nom = lowerPy(hote);
+    const nom = hote.toLowerCase();
     const marques = [p.block_metadata, p.block_lan, p.block_host].map((b) => (b === true ? 1 : 0)).join("");
-    const cle = `${strPy(p.id)}\u0000${strPy(p.mode)}\u0000${marques}\u0000${nom}`;
+    const cle = `${p.id}\u0000${strPy(p.mode)}\u0000${marques}\u0000${nom}`;
     const t = Date.now();
     const connu = cache.get(cle);
     if (connu !== undefined && t < connu.expire) return connu.v;

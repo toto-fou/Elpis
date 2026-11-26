@@ -12,7 +12,6 @@ import {
   modePartage,
   ouPy,
   pyJsonLoads,
-  stripPy,
   strPy,
   veritePy,
   isErrno,
@@ -34,7 +33,7 @@ const empreinte = (texte: string): string =>
 
 /** Propriétaire transmis au service navigateur : le nom s'il est sûr et d'une forme libre, sinon une empreinte stable (jamais deux comptes confondus, jamais un nom qui imite un propriétaire dérivé). */
 export function pwOwner(username: string | null | undefined): string {
-  const u = stripPy(username || "") || "guest";
+  const u = (username || "").trim() || "guest";
   if (OWNER_OK.test(u) && !OWNER_DERIVE.test(u)) return u;
   if (!u.isWellFormed())
     throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
@@ -46,8 +45,8 @@ export function pwOwnerEnfant(
   username: string | null | undefined,
   enfantId: string | null | undefined,
 ): string {
-  const u = stripPy(username || "") || "guest";
-  const e = stripPy(enfantId || "") || "-";
+  const u = (username || "").trim() || "guest";
+  const e = (enfantId || "").trim() || "-";
   return "s_" + empreinte(`${u}\u0000task\u0000${e}`);
 }
 
@@ -74,7 +73,7 @@ export function pwVerbOf(outil: string, args: unknown): string {
   const cles = Object.hasOwn(PW_VERB_ALIASES, outil) ? (PW_VERB_ALIASES[outil] ?? ["action"]) : ["action"];
   for (const k of cles) {
     const v = lire(args, k);
-    if (typeof v === "string" && stripPy(v)) return stripPy(v);
+    if (typeof v === "string" && v.trim()) return v.trim();
   }
   return "";
 }
@@ -89,7 +88,7 @@ const TTL_S = 24 * 3600;
 export function pwOwnersDir(): string {
   return (
     process.env["PW_OWNERS_DIR"] ||
-    pyJoin(stripPy(process.env["ELPIS_RUNTIME_DIR"] ?? "") || "/tmp", "elpis_pw_owners")
+    pyJoin((process.env["ELPIS_RUNTIME_DIR"] ?? "").trim() || "/tmp", "elpis_pw_owners")
   );
 }
 
@@ -161,9 +160,9 @@ async function lireCompagnon(sid: unknown): Promise<string | null> {
   const chemin = pwOwnerPath(sid);
   if (chemin === null || !(await dossierOk())) return null;
   try {
-    const owner = stripPy(
-      new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await readFile(chemin)),
-    );
+    const owner = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+      .decode(await readFile(chemin))
+      .trim();
     return owner || null;
   } catch (e) {
     if (!isErrno(e, "ENOENT")) warnNameOnly("[browser] session owner file unreadable", e);

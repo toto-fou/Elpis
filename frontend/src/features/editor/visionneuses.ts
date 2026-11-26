@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/visionneuses.ts — visionneuses de l'éditeur sans modèle Monaco : mode d'affichage par fichier, image, hexadécimal, lecture seule, aperçus Office et PDF (`/office/prepare`, passe complète suivie, grille xlsx par morceaux). */
+import { journal } from "../../platform/journal";
 import { computed, ref, watch } from "vue";
 import type { ComputedRef, Ref } from "vue";
 import { schemaErreurApi, schemaReponsePreparerApercu } from "@elpis/contracts";
@@ -101,7 +102,8 @@ async function lirePreparation(res: Response | null): Promise<LecturePreparation
     const r = schemaReponsePreparerApercu.safeParse(brut);
     if (r.success) return { data: r.data };
     return { data: null, detail: schemaErreurApi.safeParse(brut).data?.detail };
-  } catch {
+  } catch (err) {
+    journal.avertir("[editor] preview preparation response unreadable:", err);
     return { data: null, detail: undefined };
   }
 }
@@ -144,8 +146,8 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
     if (!ed) return;
     try {
       ed.updateOptions({ readOnly: _isReadOnlyTab(activeTabPath.value) });
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] read-only update skipped:", err);
     }
   }
   watch(activeTabPath, () => _applyActiveReadOnly());
@@ -364,8 +366,8 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
     if (res && res.ok && data && data.key) {
       try {
         r.poserMtime(chemin, data.mtime);
-      } catch {
-        /* base optionnelle */
+      } catch (err) {
+        journal.debug("[editor] base mtime not set:", err);
       }
       const meme = !!(cur && cur.status === "ready" && cur.key === data.key && cur.view === data.view);
       if (meme && !o.reload) return;

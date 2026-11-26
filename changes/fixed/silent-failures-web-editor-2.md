@@ -1,0 +1,1 @@
+- Editor (language features, diff, Git, tools): a failed Git repositories list, commit diff or code copy is now shown to the user; the other swallowed errors (disposed editor, assistant stream, layout, terminal links) are logged in the browser console with an `[editor]` prefix.

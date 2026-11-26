@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/apercu.ts — aperçu web de l'éditeur : source fichier ou serveur du conteneur, saisie libre de l'URL, jeton d'URL signé (lié à la génération de session), rafraîchissement « live » pendant la frappe. */
+import { journal } from "../../platform/journal";
 import { computed, ref } from "vue";
 import { schemaReponseJetonApercu } from "@elpis/contracts";
 
@@ -51,7 +52,7 @@ export interface DepsApercu {
   fetchAuth: FetchAuth;
   ongletActif(): string | null;
   apercuScinde(): boolean;
-  enregistrer(opts: { silent: boolean; path: string }): Promise<unknown>;
+  enregistrer(opts: { silent: boolean; path: string }): Promise<boolean>;
 }
 
 export function setupEditorPreview(session: GestionnaireSession | null, deps: DepsApercu) {
@@ -94,7 +95,13 @@ export function setupEditorPreview(session: GestionnaireSession | null, deps: De
           expiration = d.data.expires;
           generationJeton = gen;
         })
-        .catch(() => {})
+        .catch((err: unknown) =>
+          journal.warnThrottled(
+            "editor:preview token request failed",
+            "[editor] preview token request failed:",
+            err,
+          ),
+        )
         .finally(() => {
           enCours = null;
         });
@@ -159,10 +166,14 @@ export function setupEditorPreview(session: GestionnaireSession | null, deps: De
     _cancelPreviewLive();
     minuterieLive = setTimeout(() => {
       minuterieLive = null;
-      void deps
-        .enregistrer({ silent: true, path: chemin })
-        .catch(() => undefined)
-        .then(() => refreshPreview());
+      void deps.enregistrer({ silent: true, path: chemin }).then((enregistre) => {
+        if (enregistre) refreshPreview();
+        else
+          journal.warnThrottled(
+            "editor:live preview save",
+            "[editor] live preview: file not saved, preview not refreshed",
+          );
+      });
     }, DELAI_LIVE_MS);
   }
   function togglePreviewLive(): void {
@@ -173,8 +184,8 @@ export function setupEditorPreview(session: GestionnaireSession | null, deps: De
   function openPreviewInNewTab(): void {
     try {
       window.open(previewSrc.value, "_blank", "noopener");
-    } catch {
-      /* fenêtre bloquée */
+    } catch (err) {
+      journal.debug("[editor] window open failed:", err);
     }
   }
 

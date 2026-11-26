@@ -132,7 +132,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     fetchAuth,
     ongletActif: () => activeTabPath.value,
     apercuScinde: () => e.splitView.value && e.splitMode.value === "preview",
-    enregistrer: (o) => enr.saveEditorContent(o),
+    enregistrer: (o) => enr.saveEditorContentOk(o),
   });
   const vis = setupEditorViewers(
     { openTabs, activeTabPath, settings, showEditor, features: ctx.features, monacoRef },
@@ -219,7 +219,9 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       if (document.visibilityState === "visible" && showEditor.value) void fs.loadSandboxQuota();
     }, SONDAGE_QUOTA_MS);
     void fs.loadSandboxQuota();
-    git.gitBackgroundInit().catch(() => undefined);
+    git
+      .gitBackgroundInit()
+      .catch((err: unknown) => journal.avertir("[editor] git background init failed:", err));
     fs.loadSnapshots()
       .then(() => {
         if (fs.restoreIncomplete.value)
@@ -229,7 +231,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
             "error",
           );
       })
-      .catch(() => undefined);
+      .catch((err: unknown) => journal.avertir("[editor] snapshots startup check failed:", err));
   });
 
   const memoire = setupEditorTabMemory(
@@ -472,8 +474,8 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       try {
         monacoRef.instance.setModel(neuf);
         if (vue) monacoRef.instance.restoreViewState(vue);
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] editor already disposed:", err);
       }
     }
   }
@@ -552,8 +554,8 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
             splitRatio: e.splitRatio.value,
           }),
         );
-      } catch {
-        /* stockage plein ou interdit */
+      } catch (err) {
+        journal.debug("[editor] layout memory not persisted:", err);
       }
     }, 400);
   });
@@ -578,8 +580,8 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
         const { j, sombre: surface } = jetonsDe(racine, sombre);
         terminal.appliquerThemeTerminaux(themeTerminal(j, surface));
       }
-    } catch {
-      /* aucun éditeur encore créé */
+    } catch (err) {
+      journal.debug("[editor] terminal theme skipped:", err);
     }
   }
 
@@ -762,8 +764,8 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     try {
       const m = models[p];
       if (m) monacoRef.instance?.setModel(m);
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] editor already disposed:", err);
     }
     onglets._restoreViewStateFor(p);
     page._smoothOpenLayout();
@@ -773,10 +775,12 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
   function resetOnLogout(): void {
     try {
       git.resetOnLogout();
-    } catch {
-      /* déjà nettoyé */
+    } catch (err) {
+      journal.avertir("[editor] git logout cleanup failed:", err);
     }
-    terminal._destroyAllTerminals().catch(() => undefined);
+    terminal
+      ._destroyAllTerminals()
+      .catch((err: unknown) => journal.avertir("[editor] terminal cleanup failed:", err));
     vis._resetViewersState();
   }
 
@@ -799,8 +803,8 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       if (avant === undefined || actif) return;
       try {
         onglets._saveCurrentViewState();
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] view state not saved:", err);
       }
       const gardes = rescueDirtyBuffers().saved;
       if (gardes)
@@ -811,8 +815,8 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       showEditor.value = false;
       try {
         await disposeAll();
-      } catch {
-        /* libération partielle */
+      } catch (err) {
+        journal.avertir("[editor] partial editor disposal:", err);
       }
     },
   );
@@ -873,8 +877,8 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       editeurs.appliquerPreferences(settings.value);
       try {
         for (const m of window.monaco.editor.getModels()) barre._detectIndentation(m);
-      } catch {
-        /* modèle libéré */
+      } catch (err) {
+        journal.debug("[editor] indentation detection skipped:", err);
       }
       barre._updateStatusExtras();
       editeurs.mettreEnPage();

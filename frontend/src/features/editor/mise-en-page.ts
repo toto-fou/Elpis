@@ -82,8 +82,8 @@ export function setupEditorLayout(e: EtatEditeur, showSidebar: () => Ref<boolean
             r.restaurerVue(chemin);
             _forceLayout();
           }
-        } catch {
-          /* éditeur libéré */
+        } catch (err) {
+          journal.debug("[editor] layout restore skipped:", err);
         }
       }, 330),
     );

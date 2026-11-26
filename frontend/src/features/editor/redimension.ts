@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/redimension.ts — glissements de redimensionnement de l'éditeur : hauteur du terminal, largeur de l'explorateur, partage éditeur/chat (porté de `editor/_resize.js`). */
+import { journal } from "../../platform/journal";
 import { ref } from "vue";
 import type { Ref } from "vue";
 
@@ -80,15 +81,15 @@ export function setupEditorResize(refs: RefsRedimension, r: RappelsRedimension) 
   const mettreEnPage = (): void => {
     try {
       monacoRef.instance?.layout();
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] layout skipped:", err);
     }
   };
   const ajuster = (): void => {
     try {
       r.ajustement()?.fit();
-    } catch {
-      /* terminal démonté */
+    } catch (err) {
+      journal.debug("[editor] terminal fit skipped:", err);
     }
   };
 

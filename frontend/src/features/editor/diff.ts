@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/editor/diff.ts — vue diff de l'éditeur (dernier enregistrement, dernier commit, version donnée par l'appelant), proposition de l'IA (Accepter / Rejeter), marge Git du code, pastilles de l'arbre et branche de la barre d'état. */
+import { journal } from "../../platform/journal";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
@@ -72,8 +73,8 @@ export function setupEditorDiff(
       window.monaco?.editor.setModelLanguage(original, modifie.getLanguageId());
       diff.setModel({ original, modified: modifie });
       diff.layout();
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] diff model not set:", err);
     }
   }
 
@@ -161,8 +162,8 @@ export function setupEditorDiff(
         if (m && !m.isDisposed()) {
           try {
             ed.setModel(m);
-          } catch {
-            /* éditeur libéré */
+          } catch (err) {
+            journal.debug("[editor] editor already disposed:", err);
           }
         }
       }
@@ -171,8 +172,8 @@ export function setupEditorDiff(
         const m = models[chemin];
         if (m && !m.isDisposed()) window.monaco?.editor.setModelLanguage(original, langageDe(chemin));
         diff.setModel({ original, modified: m ?? original });
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] diff model not set:", err);
       }
       isDiffView.value = true;
       l.robustLayout();
@@ -202,8 +203,8 @@ export function setupEditorDiff(
     } catch {
       try {
         tmp.dispose();
-      } catch {
-        /* déjà libéré */
+      } catch (err) {
+        journal.debug("[editor] proposal model already disposed:", err);
       }
       return false;
     }
@@ -215,8 +216,8 @@ export function setupEditorDiff(
       l.robustLayout();
       try {
         monacoRef.diff?.getModifiedEditor().revealLineInCenter(p.range.startLineNumber);
-      } catch {
-        /* éditeur libéré */
+      } catch (err) {
+        journal.debug("[editor] reveal skipped:", err);
       }
     });
     return true;
@@ -228,8 +229,8 @@ export function setupEditorDiff(
     aiProposal.value = null;
     try {
       monacoRef.diff?.getModifiedEditor().updateOptions({ readOnly: false });
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] read-only reset skipped:", err);
     }
     if (isDiffView.value && diffBase.value === "proposal") {
       isDiffView.value = false;
@@ -237,13 +238,13 @@ export function setupEditorDiff(
     }
     try {
       if (monacoRef.diff && pr) monacoRef.diff.setModel(null);
-    } catch {
-      /* éditeur libéré */
+    } catch (err) {
+      journal.debug("[editor] diff model reset skipped:", err);
     }
     try {
       pr?.tmp.dispose();
-    } catch {
-      /* déjà libéré */
+    } catch (err) {
+      journal.debug("[editor] proposal model already disposed:", err);
     }
     void nextTick(() => l.robustLayout());
   }
@@ -309,7 +310,12 @@ export function setupEditorDiff(
         true,
       );
       if (res && res.ok) texte = (await lireJson(res, schemaGitFichier))?.content ?? null;
-    } catch {
+    } catch (err) {
+      journal.warnThrottled(
+        "editor:head text",
+        "[editor] committed text unavailable:",
+        err instanceof Error ? err.name : "error",
+      );
       texte = null;
     }
     tete[chemin] = { text: texte };
@@ -367,8 +373,8 @@ export function setupEditorDiff(
     }
     try {
       decorations[chemin] = m.deltaDecorations(decorations[chemin] || [], decos);
-    } catch {
-      /* modèle libéré */
+    } catch (err) {
+      journal.debug("[editor] decorations skipped:", err);
     }
   }
   function _clearScm(chemin: string): void {
@@ -377,8 +383,8 @@ export function setupEditorDiff(
     if (m && !m.isDisposed() && ids) {
       try {
         m.deltaDecorations(ids, []);
-      } catch {
-        /* modèle libéré */
+      } catch (err) {
+        journal.debug("[editor] decorations clear skipped:", err);
       }
     }
     delete decorations[chemin];

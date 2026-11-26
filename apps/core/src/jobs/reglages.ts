@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/jobs/reglages.ts — réglages des tâches de fond (section `jobs` de la configuration des exécuteurs) : défauts, bornes, lecture vivante. */
-import { estDict, getPy, HttpError, intPy, ouPy } from "@elpis/common";
+import { bestEffort, ErreurPython, estDict, getPy, HttpError, intPy, ouPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
 
@@ -51,7 +51,8 @@ export function assainirReglagesJobs(brut: unknown): ReglagesJobs {
     let v: number;
     try {
       v = intPy(getPy(brut, cle, DEFAUTS_JOBS[cle]));
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurPython)) throw e;
       throw new HttpError(400, `jobs.${cle} doit être un entier`);
     }
     const [bas, haut] = BORNES_JOBS[cle];
@@ -69,7 +70,8 @@ export function reglagesJobsDepuis(brut: unknown): ReglagesJobs {
     let v: number;
     try {
       v = intPy(getPy(src, cle, DEFAUTS_JOBS[cle]));
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurPython)) throw e;
       v = DEFAUTS_JOBS[cle];
     }
     const [bas, haut] = BORNES_JOBS[cle];
@@ -80,9 +82,9 @@ export function reglagesJobsDepuis(brut: unknown): ReglagesJobs {
 
 /** Réglages en vigueur, relus dans la vue vivante de config.json. */
 export function reglagesJobs(): ReglagesJobs {
-  try {
-    return reglagesJobsDepuis(getPy(ouPy(getPy(configView(), "executors"), {}), "jobs"));
-  } catch {
-    return DEFAUTS_JOBS;
-  }
+  return (
+    bestEffort("[jobs] read jobs settings", () =>
+      reglagesJobsDepuis(getPy(ouPy(getPy(configView(), "executors"), {}), "jobs")),
+    ) ?? DEFAUTS_JOBS
+  );
 }

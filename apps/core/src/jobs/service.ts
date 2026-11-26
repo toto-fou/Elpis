@@ -11,7 +11,7 @@ import {
   ligneUtilisateur,
 } from "@elpis/auth";
 import type { PorteFraicheur } from "@elpis/auth";
-import { estDict, HttpError, poserCle, pyJsonDumps } from "@elpis/common";
+import { bestEffort, estDict, HttpError, poserCle, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -841,11 +841,12 @@ export class ServiceJobs {
   /** « Ne pas me réveiller » effectif : réglage de la conversation, sinon défaut du compte (`jobs_wake`, vrai par défaut). */
   async reveilCoupe(uid: number, meta: Dict): Promise<boolean> {
     if (typeof meta["wake_disabled"] === "boolean") return meta["wake_disabled"];
-    try {
-      return (await getUserSettings(this.base, uid))["jobs_wake"] === false;
-    } catch {
-      return false;
-    }
+    return (
+      (await bestEffort(
+        "[jobs] read wake setting",
+        async () => (await getUserSettings(this.base, uid))["jobs_wake"] === false,
+      )) ?? false
+    );
   }
 
   /** File du compte : au plus `wake_concurrency` tours de réveil, dans l'ordre d'arrivée. */

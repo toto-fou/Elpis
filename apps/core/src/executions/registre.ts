@@ -4,8 +4,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomBytes } from "node:crypto";
 
 import {
-  estErreurAnnulation,
+  bestEffort,
   dormirMs,
+  ErreurPython,
+  estErreurAnnulation,
   floatPy,
   intPy,
   prefixePy,
@@ -16,6 +18,7 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TABLES } from "@elpis/db";
@@ -44,7 +47,9 @@ let horloge: () => number = () => Date.now() / 1000;
 let base: Executeur | null = null;
 let echantillonneur: ((uid: number) => Promise<{ cpu_pct?: unknown; mem_mb?: unknown } | null>) | null = null;
 let dormir: (s: number, signal: AbortSignal) => Promise<void> = (s, signal) =>
-  dormirMs(s * 1000, signal).catch(() => undefined);
+  dormirMs(s * 1000, signal).catch((e: unknown) => {
+    if (!estErreurAnnulation(e)) throw e;
+  });
 
 /** Base où s'écrivent les lignes (`null` : aucune écriture, mesures en mémoire seulement). */
 export function installerBaseExecutions(x: Executeur | null): void {
@@ -76,7 +81,8 @@ function entier(v: unknown): number {
   let n: number;
   try {
     n = intPy(veritePy(v) ? v : 0);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurPython)) throw e;
     return 0;
   }
   return n > 0 ? n : 0;
@@ -170,8 +176,8 @@ export class Execution {
       try {
         const v = t[cle];
         this[attr] += Math.max(0, intPy(floatPy(veritePy(v) ? v : 0)));
-      } catch {
-        // valeur illisible : rien n'est ajouté
+      } catch (e) {
+        if (!(e instanceof ErreurPython)) throw e;
       }
     }
   }
@@ -314,12 +320,11 @@ export async function getRun(x: Executeur, runId: string): Promise<Dict | null> 
   const r = await x.get("SELECT * FROM runs WHERE id = ?", [runId]);
   if (r === undefined) return null;
   const d = lignePy("runs", r);
-  try {
-    const brut = d["tool_families"];
-    d["tool_families"] = pyJsonLoads(typeof brut === "string" && brut ? brut : "{}");
-  } catch {
-    d["tool_families"] = {};
-  }
+  const brut = d["tool_families"];
+  const familles = bestEffort("[executions] parse run tool families", () => ({
+    valeur: pyJsonLoads(typeof brut === "string" && brut ? brut : "{}"),
+  }));
+  d["tool_families"] = familles === undefined ? {} : familles.valeur;
   return d;
 }
 
@@ -365,8 +370,9 @@ async function echantillonner(e: Execution, signal: AbortSignal): Promise<void> 
         }),
       ]);
       if (st) e.noteSandbox(st.cpu_pct, st.mem_mb);
-    } catch {
-      continue;
+    } catch (err) {
+      if (signal.aborted || estErreurAnnulation(err)) return;
+      warnThrottled("[executions] sandbox sampling failed", err);
     }
   }
 }
@@ -398,7 +404,8 @@ export async function runScope<T>(
   if (o.userId !== null && o.userId !== undefined)
     try {
       uid = intPy(o.userId);
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurPython)) throw e;
       uid = null;
     }
   const e = new Execution({
@@ -415,7 +422,10 @@ export async function runScope<T>(
   try {
     return await courante.run(e, async () => {
       e.ecrire();
-      if ((o.sampleSandbox ?? true) && uid && parent === null) void echantillonner(e, arret.signal);
+      if ((o.sampleSandbox ?? true) && uid && parent === null)
+        void echantillonner(e, arret.signal).catch((err: unknown) =>
+          warnThrottled("[executions] sandbox sampler stopped", err),
+        );
       return fn(e);
     });
   } catch (err) {

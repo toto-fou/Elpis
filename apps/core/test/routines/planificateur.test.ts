@@ -28,6 +28,7 @@ import { createConnector } from "../../src/llm/connecteurs";
 import { currentEngine } from "../../src/llm/moteurs";
 import type { Slot } from "../../src/llm/scheduler";
 import { listNotifications } from "../../src/notifications/stockage";
+import type * as Categories from "../../src/tools/categories";
 import type * as Systeme from "../../src/prompts/systeme";
 import * as R from "../../src/routines/magasin";
 import * as P from "../../src/routines/planificateur";
@@ -37,6 +38,7 @@ import type { PorteeRoutine } from "../../src/routines/ports";
 
 const etat = vi.hoisted(() => ({
   reglagesEnPanne: false,
+  politiqueEnPanne: false,
   appelsReglages: 0,
   bloc: null as null | ((uid: unknown, ids: unknown) => Promise<string | null>),
 }));
@@ -49,6 +51,17 @@ vi.mock("@elpis/auth", async (orig) => {
       etat.appelsReglages += 1;
       if (etat.reglagesEnPanne) throw new Error("database is locked");
       return reel.getUserSettings(...a);
+    },
+  };
+});
+
+vi.mock("../../src/tools/categories", async (orig) => {
+  const reel = await orig<typeof Categories>();
+  return {
+    ...reel,
+    toolsDeniedFor: (...a: Parameters<typeof reel.toolsDeniedFor>) => {
+      if (etat.politiqueEnPanne) throw new Error("policy file corrupt");
+      return reel.toolsDeniedFor(...a);
     },
   };
 });
@@ -149,6 +162,7 @@ beforeEach(async () => {
       [nom, admin],
     );
   etat.reglagesEnPanne = false;
+  etat.politiqueEnPanne = false;
   etat.appelsReglages = 0;
   etat.bloc = null;
   reprises = mkdtempSync(join(tmpdir(), "elpis-routines-reprises-"));
@@ -263,6 +277,22 @@ describe("exécuteur", () => {
     }).executerRun(r, runId);
     expect(etat.appelsReglages).toBe(3);
     expect((await ligne(runId))["error"]).toBe("réglages du compte illisibles — run non lancé");
+    expect(appels).toEqual([]);
+  });
+
+  it("politique d'outils illisible : run en échec avec un texte générique, jamais lancé avec moins de refus", async () => {
+    etat.politiqueEnPanne = true;
+    const appels: OptionsRun[] = [];
+    const r = await routine();
+    const runId = await admettre(r);
+    await planif(async (o) => {
+      appels.push(o);
+      return ["x", [], {}];
+    }).executerRun(r, runId);
+    const l = await ligne(runId);
+    expect(l["status"]).toBe("error");
+    expect(String(l["error"])).toContain("Outils indisponibles : demandez à votre administrateur.");
+    expect(String(l["error"])).not.toContain("corrupt");
     expect(appels).toEqual([]);
   });
 

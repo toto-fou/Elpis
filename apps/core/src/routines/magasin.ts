@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/magasin.ts — routines planifiées et journal de leurs exécutions (scheduling/routines_store.py) : CRUD cloisonné par propriétaire, admission atomique, transitions terminales, rétention, dédup des webhooks, secret de webhook chiffré par le coffre. */
 import {
+  bestEffort,
   entierOuNulPy,
   ErreurJsonPy,
   ErreurLecturePy,
@@ -70,11 +71,12 @@ const dumps = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 /** `json.loads(x or défaut)` sous `except Exception` : vide ou illisible rend `defaut`. */
 function chargerOu(texte: unknown, defaut: () => unknown): unknown {
   if (typeof texte !== "string" || !texte) return defaut();
-  try {
-    return pyJsonLoads(texte);
-  } catch {
-    return defaut();
-  }
+  const lu = bestEffort(
+    "[routines] parse stored json",
+    () => ({ valeur: pyJsonLoads(texte) }),
+    (e) => e instanceof ErreurJsonPy,
+  );
+  return lu === undefined ? defaut() : lu.valeur;
 }
 
 /** Ids de skills : textes non vides, rognés, dédupliqués dans l'ordre. */

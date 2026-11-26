@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 
+import { bestEffort, estErreurAnnulation, isErrno, warnThrottled } from "@elpis/common";
 import { nomProcessus, VerrouFichier } from "@elpis/locks";
 
 import { journal } from "../journal";
@@ -24,17 +25,18 @@ const hex2 = (n: bigint): string => n.toString(16).padStart(2, "0");
 
 /** PID du détenteur d'un `flock` sur ce fichier (cron_lock.py d'un process Python), lu dans /proc/locks ; `null` sinon ou hors Linux. */
 export async function detenteurFlock(chemin: string, table = "/proc/locks"): Promise<number | null> {
-  let cle: string;
-  let lignes: string;
-  try {
-    const st = await stat(chemin, { bigint: true });
-    const majeur = ((st.dev >> 8n) & 0xfffn) | ((st.dev >> 32n) & ~0xfffn);
-    const mineur = (st.dev & 0xffn) | ((st.dev >> 12n) & ~0xffn);
-    cle = `${hex2(majeur)}:${hex2(mineur)}:${st.ino}`;
-    lignes = await readFile(table, "utf8");
-  } catch {
-    return null;
-  }
+  const lu = await bestEffort(
+    "[CRON] read flock holder",
+    async () => {
+      const st = await stat(chemin, { bigint: true });
+      const majeur = ((st.dev >> 8n) & 0xfffn) | ((st.dev >> 32n) & ~0xfffn);
+      const mineur = (st.dev & 0xffn) | ((st.dev >> 12n) & ~0xffn);
+      return { cle: `${hex2(majeur)}:${hex2(mineur)}:${st.ino}`, lignes: await readFile(table, "utf8") };
+    },
+    (e) => isErrno(e, "ENOENT") || isErrno(e, "EACCES"),
+  );
+  if (lu === undefined) return null;
+  const { cle, lignes } = lu;
   for (const ligne of lignes.split("\n")) {
     const champs = ligne.trim().split(/\s+/);
     if (champs[1] === "FLOCK" && champs[5] === cle) return Number(champs[4]);
@@ -91,7 +93,12 @@ export class Meneur {
     this.verrou = null;
     if (v === null) return this.liberation;
     const p = this.liberation.then(() => v.rendre());
-    this.liberation = p.catch(() => undefined);
+    this.liberation = p.then(
+      () => undefined,
+      (e: unknown) => {
+        if (!estErreurAnnulation(e)) warnThrottled("[CRON] release leader lock", e);
+      },
+    );
     return p;
   }
 
@@ -143,7 +150,8 @@ export class Meneur {
     try {
       const c = JSON.parse(brut) as { pid?: unknown; proc?: unknown };
       return c.pid === process.pid && c.proc === this.processus;
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       return false;
     }
   }

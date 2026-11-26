@@ -13,6 +13,7 @@ import {
 } from "@elpis/auth";
 import type { Fraicheurs } from "@elpis/auth";
 import {
+  bestEffort,
   CancelledError,
   cleHashPy,
   dormirMs,
@@ -32,6 +33,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -232,8 +234,9 @@ export function deniedForRoutine(): Set<string> {
   const dur = ["ask_user", "routine_save", "agent_save", "task", "task_status", "task_wait", "task_send"];
   try {
     return new Set([...dur, ...toolsDeniedFor("routine", dur)]);
-  } catch {
-    return new Set(dur);
+  } catch (e) {
+    log.error({ err: e }, "[routines] tool policy unreadable");
+    throw new Error("Outils indisponibles : demandez à votre administrateur.", { cause: e });
   }
 }
 
@@ -309,11 +312,17 @@ export async function rehydrateMcpSecrets(
 /** Vrai si la promesse se règle avant le délai ; ses erreurs remontent, une fin tardive est tue. */
 async function avantDelai(promesse: Promise<unknown>, ms: number): Promise<boolean> {
   let minuterie: NodeJS.Timeout | undefined;
+  let expire = false;
   const delai = new Promise<false>((fin) => {
-    minuterie = setTimeout(() => fin(false), ms);
+    minuterie = setTimeout(() => {
+      expire = true;
+      fin(false);
+    }, ms);
     minuterie.unref();
   });
-  promesse.catch(() => undefined);
+  promesse.catch((e: unknown) => {
+    if (expire) warnThrottled("[routines] operation failed after its deadline", e);
+  });
   try {
     return await Promise.race([promesse.then(() => true as const), delai]);
   } finally {
@@ -366,11 +375,13 @@ interface RunActif {
 
 /** `owner_user_id` d'une routine ; 0 si illisible (le run lui-même échoue plus loin sur cette valeur). */
 function proprietaire(routine: Dict): number {
-  try {
-    return intPy(routine["owner_user_id"]);
-  } catch {
-    return 0;
-  }
+  return (
+    bestEffort(
+      "[routines] read run owner",
+      () => intPy(routine["owner_user_id"]),
+      (e) => e instanceof ErreurPython,
+    ) ?? 0
+  );
 }
 
 /** Planificateur d'un process : un seul leader évalue les crons ; tout process lance les runs qu'on lui demande (run-now, webhook, chaîne). */
@@ -437,15 +448,13 @@ export class Planificateur {
         }
         if (cle === derniere) continue;
         if (derniere) {
-          try {
+          bestEffort("[routines] skipped minutes metric", () => {
             const trou = minutesNonEvaluees(maintenant, derniere);
             if (trou > 0) {
               logMetric("scheduler_skip", trou, { from: derniere, to: cle });
               log.warn(`[ROUTINES] ${trou} minute(s) non évaluée(s) entre ${derniere} et ${cle}`);
             }
-          } catch {
-            // mesure au mieux, jamais bloquante
-          }
+          });
         }
         derniere = cle;
         let routines: Dict[];
@@ -497,11 +506,9 @@ export class Planificateur {
   private async sauterPourPeremption(rid: number, uid: number, trigger: string): Promise<void> {
     const neuve = await signalerPeremption(this.base, uid);
     if (trigger !== "schedule" || neuve)
-      try {
-        await insertSkippedRun(this.base, rid, uid, { trigger, reason: RAISON_PEREMPTION });
-      } catch {
-        // journal au mieux
-      }
+      await bestEffort("[routines] record skipped run (stale account)", () =>
+        insertSkippedRun(this.base, rid, uid, { trigger, reason: RAISON_PEREMPTION }),
+      );
     log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (compte à reconnecter)`);
   }
 
@@ -523,11 +530,9 @@ export class Planificateur {
     }
     if (compteSuspendu(acces)) {
       if (o.trigger !== "schedule")
-        try {
-          await insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: "compte suspendu" });
-        } catch {
-          // journal au mieux
-        }
+        await bestEffort("[routines] record skipped run (suspended account)", () =>
+          insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: "compte suspendu" }),
+        );
       log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (compte suspendu)`);
       return null;
     }
@@ -539,17 +544,14 @@ export class Planificateur {
     });
     if (runId === null) {
       let raison = "cap de runs simultanés atteint";
-      try {
-        if ((await countRunningForRoutine(this.base, rid, ORPHAN_STALE_AFTER_S)) > 0)
-          raison = "run déjà en cours pour cette routine";
-      } catch {
-        // libellé seulement : la décision d'admettre est déjà prise
-      }
-      try {
-        await insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: raison });
-      } catch {
-        // journal au mieux
-      }
+      const enCoursDeja = await bestEffort(
+        "[routines] count running runs",
+        async () => (await countRunningForRoutine(this.base, rid, ORPHAN_STALE_AFTER_S)) > 0,
+      );
+      if (enCoursDeja === true) raison = "run déjà en cours pour cette routine";
+      await bestEffort("[routines] record skipped run (admission refused)", () =>
+        insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: raison }),
+      );
       log.info(`[ROUTINES] SKIP routine=${strPy(routine["id"])} user=${uid} (${raison})`);
       return null;
     }
@@ -834,12 +836,12 @@ export class Planificateur {
         const estAnnule = (): boolean => this.annule(compte, cleRun);
         entree.enregistre = true;
         void this.battre(runId, battement.signal);
-        let memoire = false;
-        try {
-          memoire = veritePy(config.MEMORY_ENABLED) && veritePy(lire(reglages, "memory_enabled") ?? false);
-        } catch {
-          memoire = false;
-        }
+        const memoire =
+          bestEffort(
+            "[routines] memory setting",
+            () => veritePy(config.MEMORY_ENABLED) && veritePy(lire(reglages, "memory_enabled") ?? false),
+            (e) => e instanceof ErreurPython,
+          ) ?? false;
         let slotParent: number | null = null;
         let sortie: SortieRun | null = null;
         const refuses = deniedForRoutine();
@@ -884,13 +886,11 @@ export class Planificateur {
         }
         const m: Dict = sortie?.[2] ?? {};
         const brut = stripPy(sortie?.[0] || "");
-        let resume: string;
-        try {
-          const [, visible] = brut ? extractThinking(brut) : ["", ""];
-          resume = prefixePy(stripPy(visible || ""), 4000);
-        } catch {
-          resume = prefixePy(brut, 4000);
-        }
+        const resume =
+          bestEffort("[routines] extract run summary", () => {
+            const [, visible] = brut ? extractThinking(brut) : ["", ""];
+            return prefixePy(stripPy(visible || ""), 4000);
+          }) ?? prefixePy(brut, 4000);
         const jetonsEntree = intPy(ouPy(m["input_tokens"], 0));
         const jetonsSortie = intPy(ouPy(m["output_tokens"], 0));
         if (veritePy(m["ended_with_error"])) {
@@ -925,38 +925,28 @@ export class Planificateur {
     } catch (e) {
       const arretUtilisateur = uid !== null && cle !== null && this.annule(uid, cle);
       if (estErreurAnnulation(e) || signal.aborted) {
-        try {
+        await bestEffort("[routines] mark cancelled run", async () => {
           if (arretUtilisateur) await markRunCancelled(this.base, runId, ms());
           else
             await markRunError(this.base, runId, { error: "annulé (shutdown / cancel)", durationMs: ms() });
-        } catch {
-          // journal au mieux sur le chemin d'annulation
-        }
+        });
         throw e;
       }
       if (arretUtilisateur) {
         log.info(`[ROUTINES] run ${runId} arrêté par l'utilisateur (${texte(e)})`);
-        try {
-          await markRunCancelled(this.base, runId, ms());
-        } catch {
-          // journal au mieux
-        }
+        await bestEffort("[routines] mark user-stopped run", () => markRunCancelled(this.base, runId, ms()));
         return;
       }
       log.warn(`[ROUTINES] run ${runId} échoué : ${texte(e)}`);
       const detail = `${nomType(e)}: ${texte(e)}`;
-      let marque = false;
-      try {
-        marque = await markRunError(this.base, runId, { error: detail, durationMs: ms() });
-      } catch {
-        // le journal fait foi : sans transition, ni notification ni chaîne
-      }
+      const marque =
+        (await bestEffort("[routines] mark failed run", () =>
+          markRunError(this.base, runId, { error: detail, durationMs: ms() }),
+        )) ?? false;
       if (marque) {
-        try {
-          await this.notifierFin(routine, intPy(routine["owner_user_id"]), false, prefixePy(detail, 300));
-        } catch {
-          // notification au mieux
-        }
+        await bestEffort("[routines] failure notification", () =>
+          this.notifierFin(routine, intPy(routine["owner_user_id"]), false, prefixePy(detail, 300)),
+        );
         await this.declencherAval(routine, runId, "error", detail, chainDepth);
       }
     } finally {
@@ -990,8 +980,9 @@ export class Planificateur {
           }
         }
       }
-    } catch {
-      return;
+    } catch (e) {
+      if (signal.aborted || estErreurAnnulation(e)) return;
+      log.warn({ err: e }, `[ROUTINES] heartbeat run ${runId} arrêté`);
     }
   }
 
@@ -1059,14 +1050,12 @@ export class Planificateur {
         log.warn(
           `[ROUTINES] chaîne coupée (profondeur > ${REGLAGES.chainMaxDepth}) : ${strPy(routine["id"])} → ${strPy(d["id"])}`,
         );
-        try {
-          await insertSkippedRun(this.base, intPy(d["id"]), intPy(d["owner_user_id"]), {
+        await bestEffort("[routines] record skipped run (chain depth)", () =>
+          insertSkippedRun(this.base, intPy(d["id"]), intPy(d["owner_user_id"]), {
             trigger: "chain",
             reason: `profondeur d'enchaînement max (${REGLAGES.chainMaxDepth})`,
-          });
-        } catch {
-          // journal au mieux
-        }
+          }),
+        );
         continue;
       }
       let contexte = `- upstream routine: ${strPy(ouPy(routine["name"], ""))} (run #${runId})\n- status: ${statut}`;
@@ -1095,7 +1084,8 @@ export function planificateurDuProcess(): Planificateur | null {
 async function llmJoignable(): Promise<boolean> {
   try {
     return veritePy((await getLlmHealth())["server_reachable"]);
-  } catch {
+  } catch (e) {
+    warnThrottled("[routines] llm health probe failed, run allowed", e);
     return true;
   }
 }

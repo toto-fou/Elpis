@@ -74,44 +74,9 @@
       "count": 4
     }
   },
-  "apps/core/src/executions/chronologie.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/executions/registre.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "apps/core/src/familles/bureau.ts": {
     "elpis/no-silent-failure": {
       "count": 3
-    }
-  },
-  "apps/core/src/jobs/magasin.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/jobs/reglages.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/jobs/rendu.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/jobs/routes-interne.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/jobs/service.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
     }
   },
   "apps/core/src/llm/acces-moteurs.ts": {
@@ -360,26 +325,6 @@
   "apps/core/src/rag/vision.ts": {
     "elpis/no-silent-failure": {
       "count": 2
-    }
-  },
-  "apps/core/src/routines/magasin.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/routines/meneur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/routines/planificateur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 15
-    }
-  },
-  "apps/core/src/routines/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
     }
   },
   "apps/core/src/tools/builtin/routine.ts": {

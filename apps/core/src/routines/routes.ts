@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import {
+  bestEffort,
   estDict,
   floatPy,
   HttpError,
@@ -191,13 +192,12 @@ export function creerFamilleRoutines(dep: DependancesRoutines): Famille {
         const runId = await planificateur.lancerRun(r, { trigger: "manual" });
         if (runId === null) {
           let raison = "cap de runs simultanés atteint";
-          try {
-            const dernier = (await listRuns(base, rid, uid, { limit: 1 }))[0];
-            if (dernier && dernier["status"] === "skipped" && veritePy(dernier["error"]))
-              raison = strPy(dernier["error"]);
-          } catch {
-            // libellé par défaut
-          }
+          const dernier = await bestEffort(
+            "[routines] read skipped run reason",
+            async () => (await listRuns(base, rid, uid, { limit: 1 }))[0],
+          );
+          if (dernier && dernier["status"] === "skipped" && veritePy(dernier["error"]))
+            raison = strPy(dernier["error"]);
           return reponseJsonPy(rep, { ok: false, skipped: true, reason: raison });
         }
         return { ok: true, run_id: runId };

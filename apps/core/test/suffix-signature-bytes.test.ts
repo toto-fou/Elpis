@@ -24,10 +24,16 @@ const CASES: [string, number, unknown, string][] = [
     ],
     "2:02e3d52554e94100",
   ],
-  ["float", 1, { a: 1.5, b: [0.1, 1e-7, 2.0], c: 12345678901234567890 }, "1:6ab58d24ac47063b"],
+  ["float", 1, { a: 1.5, b: [0.1, 1e-7, 2.0], c: 12345678901234567000 }, "1:6ab58d24ac47063b"],
   ["nan", 1, { a: NaN, b: Infinity }, "1:e89a66ef11165968"],
 ];
 
 it.each(CASES)("signature of %s", (_name, index, content, expected) => {
   expect(userSuffixSig(index, content)).toBe(expected);
+});
+
+it("fails loudly on a cyclic content instead of inventing a signature", () => {
+  const cyclic: Record<string, unknown> = {};
+  cyclic["self"] = cyclic;
+  expect(() => userSuffixSig(1, cyclic)).toThrow(TypeError);
 });

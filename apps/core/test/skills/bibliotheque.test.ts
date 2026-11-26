@@ -8,11 +8,12 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 type FsPromises = typeof import("node:fs/promises"); // eslint-disable-line @typescript-eslint/consistent-type-imports
-const echecRename = vi.hoisted(() => ({ motif: "" }));
+const echecRename = vi.hoisted(() => ({ motif: "", restauration: false }));
 vi.mock("node:fs/promises", async (importOriginal) => {
   const reel = await importOriginal<FsPromises>();
   const rename: typeof reel.rename = async (de, vers) => {
     if (echecRename.motif && String(de).endsWith(echecRename.motif)) throw new Error("ENOSPC simulé");
+    if (echecRename.restauration && /\.bak-[0-9a-f]+$/u.test(String(de))) throw new Error("ENOSPC simulé");
     return reel.rename(de, vers);
   };
   return { ...reel, default: { ...reel, rename }, rename };
@@ -511,6 +512,39 @@ describe("import .zip en écrasement, mise de côté en échec", () => {
     expect(readFileSync(pyJoin(dest, "b/ancien.txt"), "utf-8")).toBe("b");
     expect(readFileSync(pyJoin(dest, "c/ancien.txt"), "utf-8")).toBe("c");
     expect(readdirSync(dest).sort()).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("import .zip en écrasement, restauration en échec", () => {
+  it("une restauration impossible est journalisée avec les deux chemins, l'erreur d'origine remonte", async () => {
+    const racine = await nouvelleRacine();
+    const dest = pyJoin(racine, "import");
+    for (const n of ["a", "b"]) {
+      await mkdir(pyJoin(dest, n), { recursive: true });
+      await writeFile(pyJoin(dest, `${n}/ancien.txt`), n);
+    }
+    environnement(racine);
+    const entree = (nom: string): EntreeZipEcrite => ({
+      nom,
+      donnees: Buffer.from(`---\nname: ${nom[0]}\ndescription: d\n---\nb\n`),
+      dateHeure: [2026, 1, 1, 0, 0, 0],
+      attributsExternes: (0o600 << 16) >>> 0,
+    });
+    const zip = ecrireZip(["a", "b"].map((n) => entree(`${n}/SKILL.md`)));
+    const ecrit = vi.spyOn(process.stderr, "write");
+    echecRename.motif = "/import/b";
+    echecRename.restauration = true;
+    try {
+      await expect(installSkillZip(zip, dest, { source: "global", overwrite: true })).rejects.toThrow(
+        "ENOSPC simulé",
+      );
+      const lignes = ecrit.mock.calls.map((c) => String(c[0])).join("");
+      expect(lignes).toMatch(/could not restore .*\.a\.bak-[0-9a-f]+ to .*\/import\/a/u);
+    } finally {
+      echecRename.motif = "";
+      echecRename.restauration = false;
+      ecrit.mockRestore();
+    }
   });
 });
 

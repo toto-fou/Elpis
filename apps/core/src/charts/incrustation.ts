@@ -17,6 +17,8 @@ import {
   pyJsonLoads,
   strPy,
   texteUtf8,
+  isErrno,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { pyPath } from "@elpis/config";
@@ -130,7 +132,8 @@ class Ecarte extends Error {}
 function estLien(chemin: string): boolean {
   try {
     return lstatSync(chemin).isSymbolicLink();
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[charts] link check", e);
     return false;
   }
 }

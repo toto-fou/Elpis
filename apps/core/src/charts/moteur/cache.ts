@@ -14,7 +14,15 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { encoderUtf8Py, ErreurPython, intPy, modePartage, pyJsonDumps } from "@elpis/common";
+import {
+  encoderUtf8Py,
+  ErreurPython,
+  intPy,
+  modePartage,
+  pyJsonDumps,
+  bestEffort,
+  isErrno,
+} from "@elpis/common";
 import { pyPath } from "@elpis/config";
 
 import { baseGraphiques, idGraphiqueSur, lireCacheGraphique, nomSur } from "../incrustation";
@@ -30,28 +38,31 @@ function chartCacheMax(): number {
   const brut = process.env["TOOL_CHART_CACHE_MAX"];
   try {
     return Math.max(50, brut ? Number(intPy(brut)) : 1000);
-  } catch {
-    return 1000;
+  } catch (e) {
+    if (e instanceof ErreurPython) return 1000;
+    throw e;
   }
 }
 
 /** `Path.unlink()` dont l'échec est ignoré. */
 function supprimerSiPresent(p: string): void {
-  try {
-    unlinkSync(p);
-  } catch {
-    return;
-  }
+  bestEffort(
+    "[charts] cache file removal",
+    () => unlinkSync(p),
+    (e) => isErrno(e, "ENOENT"),
+  );
 }
 
 /** `_chmod_cross_writable` : 0700 (dossier) ou 0600 (fichier), lisibles par le groupe des données s'il y en a un (l'hôte d'outils y lit les graphiques d'Office), sans suivre les liens, sans jamais échouer. */
 function chmodPrive(p: string, dossier: boolean): void {
-  try {
-    if (lstatSync(p).isSymbolicLink()) return;
-    chmodSync(p, modePartage(dossier ? 0o700 : 0o600, true));
-  } catch {
-    return;
-  }
+  bestEffort(
+    "[charts] cache chmod",
+    () => {
+      if (lstatSync(p).isSymbolicLink()) return;
+      chmodSync(p, modePartage(dossier ? 0o700 : 0o600, true));
+    },
+    (e) => isErrno(e, "ENOENT"),
+  );
 }
 
 /** `_charts_dir` : dossier du compte, créé au besoin, base et compte en 0700. */
@@ -66,16 +77,18 @@ export function chartsDir(username: string | null | undefined): string {
 
 /** `_prune_charts` : supprime les configs les plus anciennes au-delà de `keep`. */
 export function pruneCharts(d: string, keep: number = chartCacheMax()): void {
-  try {
-    const fichiers = readdirSync(d)
-      .filter((nom) => nom.endsWith(".json"))
-      .map((nom) => ({ nom, mtime: statSync(path.join(d, nom)).mtimeMs }))
-      .sort((a, b) => a.mtime - b.mtime);
-    for (const { nom } of fichiers.slice(0, keep === 0 ? 0 : Math.max(0, fichiers.length - keep)))
-      supprimerSiPresent(path.join(d, nom));
-  } catch {
-    return;
-  }
+  bestEffort(
+    "[charts] cache prune",
+    () => {
+      const fichiers = readdirSync(d)
+        .filter((nom) => nom.endsWith(".json"))
+        .map((nom) => ({ nom, mtime: statSync(path.join(d, nom)).mtimeMs }))
+        .sort((a, b) => a.mtime - b.mtime);
+      for (const { nom } of fichiers.slice(0, keep === 0 ? 0 : Math.max(0, fichiers.length - keep)))
+        supprimerSiPresent(path.join(d, nom));
+    },
+    (e) => isErrno(e, "ENOENT"),
+  );
 }
 
 function jsonStrict(cfg: unknown, triee: boolean): string {

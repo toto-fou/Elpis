@@ -73,6 +73,12 @@ describe("fichiers statiques", () => {
     expect((await app.inject({ method: "GET", url: "/static/lien-interne.js" })).statusCode).toBe(200);
   });
 
+  it("un nom trop long ou un octet nul se résout en 404, pas en erreur serveur", async () => {
+    for (const url of [`/static/${"a".repeat(300)}.js`, "/static/x%00.js"]) {
+      expect((await app.inject({ method: "GET", url })).statusCode, url).toBe(404);
+    }
+  });
+
   it("règle de cache sur le chemin normalisé", async () => {
     const r = await app.inject({ method: "GET", url: "/static/vendor/../js/app.js?v=1" });
     expect(r.headers["cache-control"]).toBe("no-cache, must-revalidate");

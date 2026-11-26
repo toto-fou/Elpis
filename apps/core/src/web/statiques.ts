@@ -8,7 +8,7 @@ import { extname, join, relative, sep } from "node:path";
 import { send } from "@fastify/send";
 import type { FileSendResult } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { HttpError } from "@elpis/common";
+import { HttpError, bestEffort, isErrno } from "@elpis/common";
 
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { COMPRESSIBLE, VariantesEnMemoire, encodageAccepte } from "./compression";
@@ -63,6 +63,9 @@ const TYPES: Readonly<Record<string, string>> = {
 const NON_SERVIS = /^(?:src\/|test\/|node_modules\/|dist\/\.vite\/|[^/]+\.(?:ts|mts|json)$)/;
 
 const ENCODAGES = new Set([".gz", ".z", ".bz2", ".xz", ".br"]);
+
+const UNSERVABLE_PATH = ["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP", "ERR_INVALID_ARG_VALUE"];
+const MISSING_FILE = (e: unknown): boolean => UNSERVABLE_PATH.some((code) => isErrno(e, code));
 
 /** Type de `mimetypes` (Python 3.13, ajouts de server/app.py ; `x.js.gz` prend le type intérieur), charset sur les `text/*`. */
 export function typeStatique(chemin: string): string {
@@ -131,12 +134,8 @@ export function servirStatique(frontend: string, prefixe = "/static") {
   } as const;
   /** Chemin relatif servi (sans le suffixe d'une variante) ; `null` hors de `frontend/` par un lien ou jamais servi. */
   const servi = (absolu: string, suffixe = ""): string | null => {
-    let reel: string;
-    try {
-      reel = realpathSync(absolu);
-    } catch {
-      return null;
-    }
+    const reel = bestEffort("[web] static path resolution", () => realpathSync(absolu), MISSING_FILE);
+    if (reel === undefined) return null;
     const chemin = relative(frontend, absolu).split(sep).join("/");
     const nu = chemin.slice(0, chemin.length - suffixe.length);
     return reel.startsWith(racineReelle + sep) && !NON_SERVIS.test(nu) ? nu : null;

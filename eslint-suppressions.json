@@ -2706,7 +2706,7 @@
   },
   "apps/toolhost/src/mcp/fs/code/index.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/toolhost/src/mcp/fs/code/python.ts": {
@@ -2736,7 +2736,7 @@
   },
   "apps/toolhost/src/mcp/fs/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/toolhost/src/mcp/fs/liste.ts": {

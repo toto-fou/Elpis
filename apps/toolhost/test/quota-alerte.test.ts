@@ -7,8 +7,8 @@ import { invalidateSandboxUsage } from "@elpis/sandbox";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { RAPPEL_ABSENT } from "../src/fichiers/commun";
-import { alerteRemplissage, refusRemplissage, reglagesRemplissage } from "../src/fichiers/quota";
+import { RAPPEL_ABSENT } from "../src/files/commun";
+import { alerteRemplissage, refusRemplissage, reglagesRemplissage } from "../src/files/quota";
 import { ATTENTE_DISQUE_MS, auPlus } from "../src/mcp/disque";
 import { dossierTemporaire } from "../../../packages/fichiers/test/aides";
 

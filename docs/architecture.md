@@ -2523,7 +2523,7 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
 | **Page CSP** | `apps/core/src/interface/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/familles/interface.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
 | **Anti-SSRF** | `packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts` | Remote Git URLs, AX diagnostics |
 | **Bounded bodies** | `packages/http/src/app.ts` (`limiteCorps` per route) | An upload beyond its route's limit is refused |
-| **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/fichiers/`); links resolved by the container agent | Single chokepoint |
+| **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/files/`); links resolved by the container agent | Single chokepoint |
 | **Toolhost** | `apps/toolhost/src/porte.ts` | Outside `/health`, two proofs: service token as Bearer (`user_db/.local_mcp_token`) and signed identity (`X-Elpis-Identity`, HMAC of the token, bounded timestamp, `packages/security/src/identite.ts`). `/mcp*` requires the Bearer |
 | **Shell boundary** | Docker container | The sandbox **is** the boundary; no application policy |
 

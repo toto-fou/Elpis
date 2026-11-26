@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/fichiers/commun";
+import { RAPPEL_ABSENT } from "../src/files/commun";
 import { attendreTachesOffice } from "../src/office/apercu";
 import { countPdfPages, sofficeBin, surchargerDossierVerrous } from "../src/office/conversion";
 import { routesOffice } from "../src/office/routes";

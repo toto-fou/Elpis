@@ -38,7 +38,7 @@ import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/type
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMcpHttp, pickToolPayload } from "../../core/src/outils/mcp/clients";
-import { RAPPEL_ABSENT } from "../src/fichiers/commun";
+import { RAPPEL_ABSENT } from "../src/files/commun";
 import { NOTE_CONCURRENTE } from "../src/mcp/changements";
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
 import { demarrerTs } from "../../../packages/mcp-tools/test/differentiel";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/bac/console.ts — routes internes `/api/internal/sandboxes/*` de la console : santé du démon, conteneurs des comptes, arrêt, destruction et GC des inactifs ; seul l'hôte lance docker. */
+/** apps/toolhost/src/sandbox/console.ts — routes internes `/api/internal/sandboxes/*` de la console : santé du démon, conteneurs des comptes, arrêt, destruction et GC des inactifs ; seul l'hôte lance docker. */
 import { lstatSync, readdirSync, statSync } from "node:fs";
 
 import {

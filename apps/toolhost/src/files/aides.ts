@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/aides.ts — aides des routes de fichiers (routes_files.py) : état d'un chemin par l'agent, verrou d'écriture partagé avec l'assistant, historique de session, archives relayées en flux, en-têtes de téléchargement. */
+/** apps/toolhost/src/files/aides.ts — aides des routes de fichiers (routes_files.py) : état d'un chemin par l'agent, verrou d'écriture partagé avec l'assistant, historique de session, archives relayées en flux, en-têtes de téléchargement. */
 import { Readable } from "node:stream";
 
 import { estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";

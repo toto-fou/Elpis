@@ -19,7 +19,7 @@ import { oublierConfigurationAudit } from "@elpis/security";
 import { avecVerrou } from "@elpis/locks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { delaisDocker } from "../src/bac/console";
+import { delaisDocker } from "../src/sandbox/console";
 import { dossierTemporaire, enveloppe, entetes, hoteTest, SVC } from "./aides";
 import type { HoteTest } from "./aides";
 

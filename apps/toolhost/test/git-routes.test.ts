@@ -16,8 +16,8 @@ import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/t
 import { BASIC, demarrerAmont, git, JETON } from "../../../packages/fichiers/test/amont-git";
 import type { Amont } from "../../../packages/fichiers/test/amont-git";
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/fichiers/commun";
-import type { RappelFichiers } from "../src/fichiers/commun";
+import { RAPPEL_ABSENT } from "../src/files/commun";
+import type { RappelFichiers } from "../src/files/commun";
 import { reglagesGit, routesGit } from "../src/git/routes";
 import { configTest, entetes, journalMuet } from "./aides";
 

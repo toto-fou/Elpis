@@ -23,7 +23,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/fichiers/commun";
+import { RAPPEL_ABSENT } from "../src/files/commun";
 import { attendreTachesOffice, oublierElagages } from "../src/office/apercu";
 import {
   acquireFirst,

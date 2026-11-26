@@ -1,0 +1,4 @@
+[
+  { "from": "apps/toolhost/src/bac", "to": "apps/toolhost/src/sandbox" },
+  { "from": "apps/toolhost/src/fichiers", "to": "apps/toolhost/src/files" }
+]

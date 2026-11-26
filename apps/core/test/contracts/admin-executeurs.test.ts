@@ -18,7 +18,7 @@ import {
 import { oublierHotes } from "../../src/relais/hotes";
 import { journalMuet } from "../aides";
 import { creerAppToolhost } from "../../../toolhost/src/app";
-import { routesConsole } from "../../../toolhost/src/bac/console";
+import { routesConsole } from "../../../toolhost/src/sandbox/console";
 import { configParDefaut } from "../../../toolhost/src/config";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";

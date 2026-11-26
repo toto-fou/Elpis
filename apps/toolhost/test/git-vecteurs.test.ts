@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 
 import { creerAppToolhost } from "../src/app";
-import { RAPPEL_ABSENT } from "../src/fichiers/commun";
+import { RAPPEL_ABSENT } from "../src/files/commun";
 import {
   dansDepot,
   hashArg,

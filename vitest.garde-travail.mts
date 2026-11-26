@@ -37,7 +37,7 @@ export const EXCEPTIONS: Readonly<
     ops: ["readdir"],
     raison: "occupation (du) : noms et métadonnées, liens non suivis",
   },
-  "apps/toolhost/src/bac/console.ts": {
+  "apps/toolhost/src/sandbox/console.ts": {
     ops: ["readdir"],
     raison: "dernière activité (arrêt des conteneurs inactifs) : mtime des journaux de .bg, liens non suivis",
   },

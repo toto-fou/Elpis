@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/outils.ts — analyse et formatage du Python de l'éditeur par `ruff` (routes_files.py `/lint`, `/format`), lancé sur l'hôte avec le texte sur l'entrée standard. */
+/** apps/toolhost/src/files/outils.ts — analyse et formatage du Python de l'éditeur par `ruff` (routes_files.py `/lint`, `/format`), lancé sur l'hôte avec le texte sur l'entrée standard. */
 import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";

@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { BacTest, PYTHON } from "../../../packages/fichiers/test/aides";
 import { fermerBaseHote, ouvrirBaseHote } from "../src/base-hote";
-import { arreterFilsCalcul } from "../src/fichiers/calcul-execution";
+import { arreterFilsCalcul } from "../src/files/calcul-execution";
 import { configTest, dossierTemporaire, entetes, hoteTest, journalMuet } from "./aides";
 import type { HoteTest } from "./aides";
 

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import type { Dict } from "@elpis/common";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { SessionCalcul } from "../src/fichiers/calcul-execution";
+import { SessionCalcul } from "../src/files/calcul-execution";
 import { ErreurCodec } from "../src/mcp/fs/codecs";
 import {
   appliquerEdition,

@@ -17,7 +17,7 @@ import { vi } from "vitest";
 
 import { schemaDetailRefusEnregistrement } from "@elpis/contracts";
 import { attendreTachesOffice } from "../../src/office/apercu";
-import { arreterFilsCalcul } from "../../src/fichiers/calcul-execution";
+import { arreterFilsCalcul } from "../../src/files/calcul-execution";
 import { configTest, dossierTemporaire } from "../aides";
 import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";

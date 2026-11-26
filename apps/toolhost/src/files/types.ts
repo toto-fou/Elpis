@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/fichiers/types.ts — fichiers binaires et Office (sandbox/filetypes.py), règle partagée avec `frontend/src/utils/office-model.ts`. */
+/** apps/toolhost/src/files/types.ts — fichiers binaires et Office (sandbox/filetypes.py), règle partagée avec `frontend/src/utils/office-model.ts`. */
 
 export const OFFICE_KINDS: Readonly<Record<string, string>> = {
   ".docx": "docx",

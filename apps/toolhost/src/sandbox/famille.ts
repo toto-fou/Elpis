@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/bac/famille.ts — famille de routes du cycle de vie du bac (`/api/sandbox/me*`, `/api/sandbox/snapshots*`, suppression interne), sous jeton de service et enveloppe. */
+/** apps/toolhost/src/sandbox/famille.ts — famille de routes du cycle de vie du bac (`/api/sandbox/me*`, `/api/sandbox/snapshots*`, suppression interne), sous jeton de service et enveloppe. */
 import type { Famille } from "../app";
 import type { Journal } from "../journal";
 import { routesConsole } from "./console";

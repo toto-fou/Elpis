@@ -12,7 +12,7 @@ import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, oublierConfigurationAudit, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { oublierCachesMe } from "../../src/bac/routes-me";
+import { oublierCachesMe } from "../../src/sandbox/routes-me";
 import { dossierTemporaire, SVC } from "../aides";
 import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aides";
 import type { HoteTest } from "./aides";

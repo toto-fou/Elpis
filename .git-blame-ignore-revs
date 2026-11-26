@@ -24,3 +24,6 @@ b633f88d76ceeac49c42520d991e792f0303a993
 
 # 3.9 core: comptes/identite/apparence/journal-securite/administration → English
 5f38def547afdadd6a2f5fc74f6b7202c045c72c
+
+# 3.10 core: exploitation/observabilite/interface + familles/* → feature folders
+236c3a8831c6eec74d418aa65e27cc4e138bfd1f

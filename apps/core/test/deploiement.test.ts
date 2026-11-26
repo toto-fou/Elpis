@@ -177,7 +177,7 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
     expect(fait.sources).toEqual(
       expect.arrayContaining([
         "apps/core/package.json",
-        "apps/core/src/cli.ts",
+        "apps/core/src/exploitation.ts",
         "apps/core/src/main.ts",
         "package-lock.json",
         "packages/db/package.json",

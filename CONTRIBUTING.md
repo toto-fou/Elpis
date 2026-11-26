@@ -20,7 +20,7 @@ npm ci          # Node ≥ 24 (.nvmrc): TypeScript development tools
 
 | I am changing… | Folder |
 |---|---|
-| an HTTP route of the core | its family in `apps/core/src/familles/` (mounting: `apps/core/src/familles.ts`); tool host routes: `apps/toolhost/src/` |
+| an HTTP route of the core | its `routes*.ts` in its feature folder of `apps/core/src/` (mounting: `apps/core/src/modules.ts`); tool host routes: `apps/toolhost/src/` |
 | the agent loop | `apps/core/src/loop/` (orchestrator, LLM turn, tool execution) |
 | the flow of a chat turn | `apps/core/src/chat/routes.ts`, `chat-controle.ts` and `apps/core/src/turn/` (admission, execution, recording, NDJSON) |
 | the context, the scheduling | `apps/core/src/context/`, `apps/core/src/llm/scheduler/` |

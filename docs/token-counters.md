@@ -39,7 +39,7 @@ OpenAI's meaning:
   of previous turns: it weighs only once, in output.
 
 Displayed items — `tokenBreakdown` on the server side
-(`apps/core/src/observabilite/usage-registre.ts`), `tokenBreakdown` on the
+(`apps/core/src/observability/usage-registre.ts`), `tokenBreakdown` on the
 front side (`frontend/src/utils/utils-purs.ts`):
 
 | Item | Meaning | Computation |

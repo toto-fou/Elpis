@@ -91,8 +91,8 @@ A chat turn, from the request to the last event:
 ### `apps/core/` — the TypeScript core
 
 - `src/main.ts` (process, signals), `composition.ts` (assembly),
-  `familles/` (HTTP routes by family, mounted according to `APP_MODE`; list in
-  `familles.ts`).
+  `routes*.ts` per feature folder (HTTP routes by family, mounted according to `APP_MODE`; list in
+  `modules.ts`).
 - **Chat**: `turn/` (admission, preparation, execution, NDJSON pump,
   persistence, a turn's history), `loop/` (agent loop: tool
   dispatch, calls written in text, stream tags, result contract),
@@ -104,8 +104,8 @@ A chat turn, from the request to the last event:
   tools), `relay/` (to the tool host), `memory/`, `skills/`,
   `charts/`, `images/`, `rag/`, `voice/`.
 - **Operations**: `admin/` (console), `ops/`
-  (backups, database switchover, maintenance, restart), `observabilite/`,
-  `events/`, `routines/`, `executions/`, `notifications/`, `interface/`
+  (backups, database switchover, maintenance, restart), `observability/`,
+  `events/`, `routines/`, `executions/`, `notifications/`, `web/`
   (pages, static files).
 - `packages/`: packages shared with the tool host (`contracts` for the stream
   events, `db` for the schema and engines, `http` for the Fastify

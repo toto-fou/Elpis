@@ -216,7 +216,7 @@ data: {"type": "code.event", ...}
 
 ## RAG routes
 
-> Served by main (`apps/core/src/familles/rag*.ts`). Every route goes through
+> Served by main (`apps/core/src/rag/routes*.ts`). Every route goes through
 > `apps/core/src/rag/acces.ts`: the account's RAG right (`rag.groups`), then its role
 > on the collection (`proprietaire` or `lecteur`). A collection that the account
 > cannot read answers **404**, like a missing collection; the admin has no implicit

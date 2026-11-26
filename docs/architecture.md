@@ -735,7 +735,7 @@ counter stays true, and `finishOnLimit` receives the actual cause.
 
 ## The flow of a chat turn
 
-`POST /api/chat-saved-stream3` (`apps/core/src/familles/chat.ts`) only chains
+`POST /api/chat-saved-stream3` (`apps/core/src/chat/routes.ts`) only chains
 steps. The turn itself lives in `apps/core/src/turn/`, which never imports
 the routes; its invariants and the order of its events are written
 in [apps/core/src/turn/README.md](../apps/core/src/turn/README.md).
@@ -951,7 +951,7 @@ through `POST /api/admin/cache/invalidate`, or with the admin button.
 
 | Table | What it answers | Written by |
 |---|---|---|
-| **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observabilite/usage-contexte.ts`), called **in the LLM loop** |
+| **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observability/usage-contexte.ts`), called **in the LLM loop** |
 | `metric_events` | Non-LLM counters: sign-ins, sandbox writes, RAG, latency, throughput, `proc_*` | `logMetric()` (`observabilite/metriques-evenements.ts`) |
 
 **Why this split.** Consumption used to be measured *at the caller*: the chat route
@@ -981,7 +981,7 @@ await usageScope("routine", { userId: uid, originId: runKey }, async () => {
 
 `GET /api/admin/stats-dynamic` returns `layout` (ordered list of widgets) +
 `data` (indexed by id); `?ids=a,b` recomputes only the requested widgets
-(path of the "live" loop). The registry (`apps/core/src/observabilite/registre.ts`)
+(path of the "live" loop). The registry (`apps/core/src/observability/registre.ts`)
 computes all widgets **in parallel**, with a bounded count.
 
 **Observation window** (`scope_hours` = 24 / 168 / 720, i.e. 1 d / 7 d /
@@ -989,7 +989,7 @@ computes all widgets **in parallel**, with a bounded count.
 `scopeHours()` / `scopeLabel()`. Instant gauges (RAM, disk,
 database size, engine state, live load) ignore it, rightly so.
 
-Three families in `apps/core/src/observabilite/fournisseurs/`: `moteur.ts`
+Three families in `apps/core/src/observability/fournisseurs/`: `moteur.ts`
 (adoption, performance, system), `usage.ts` (consumption, attribution, operations — reads
 `usage_events` and `editor_routine_runs`), `outils.ts` (tools). Each `layout`
 entry carries `default` (membership in the **curated set** shown by default, see
@@ -1037,7 +1037,7 @@ offline). Entry points: `src/entries/main.ts` (application: chat, editor,
 routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 `diagnostic.ts` (error window if nothing is mounted). `index.html` and
 `admin.html` place them with `<!-- @entree … -->`, which
-`apps/core/src/interface/pages.ts` replaces with the tags of the Vite manifest
+`apps/core/src/web/pages.ts` replaces with the tags of the Vite manifest
 (hashed names, long cache).
 
 | Area | Role |
@@ -1090,7 +1090,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
   point (`<div id="app">`), the diagnostic window and two
   `<!-- @entree … -->` markers: `diagnostic` (shows captured errors if nothing is
   mounted) then `main` or `admin`. No inline script or style: the page
-  styles live in `src/styles/`. `apps/core/src/interface/pages.ts`
+  styles live in `src/styles/`. `apps/core/src/web/pages.ts`
   expands the markers from the Vite manifest and versions the static files
   (`?v=`).
 - **SFC roots.** `src/entries/main.ts` and `admin.ts` mount
@@ -1120,8 +1120,8 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 ### Content security policy (CSP)
 
 The `/` (chat), `/` and `/admin` (console) pages receive `POLITIQUE_CSP`
-(`apps/core/src/interface/pages.ts`), set by
-`apps/core/src/familles/interface.ts` according to `security.csp` in `config.json`,
+(`apps/core/src/web/pages.ts`), set by
+`apps/core/src/web/routes.ts` according to `security.csp` in `config.json`,
 reread on each page ([configuration](configuration/startup.md#content-security-policy-securitycsp)):
 
 ```
@@ -2161,8 +2161,8 @@ write-only: no route returns it, except the internal resolution for the tool hos
 |---|---|---|
 | Encryption | `packages/security/src/coffre.ts` | `chiffrerSecret(clair, aad)` → `v1.<kid>.<nonce>.<ciphertext+tag>` (AES-256-GCM, random 96-bit nonce, 128-bit tag, base64url); `dechiffrerSecret(enc, aad)` throws `SecretIndechiffrable` (format, unknown `kid`, altered data or another AAD) and never returns `""`; `chargerCleCoffre()`, `cleCoffre()`, `kidCoffre()`, `etatCleCoffre()` |
 | Store | `apps/core/src/secrets/` | `creerSecret`, `modifierSecret`, `rotation`, `verifierSecret`, `supprimerSecret`, `listerSecrets` (metadata only), `lireSecretPourUsage`; `rechiffrerCoffre` for `rekey` |
-| Routes | `apps/core/src/familles/secrets.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
-| Commands | `apps/core/src/exploitation/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
+| Routes | `apps/core/src/secrets/routes.ts` | Account, console and internal routes below; contracts in `packages/contracts/src/rest/secrets.ts` |
+| Commands | `apps/core/src/cli/coffre.ts` | `./elpis vault status\|rekey`, `./elpis secret ls`, the vault lines of `./elpis doctor`; `vault setup` is done by the launcher (root) |
 
 ```
 vault_secrets
@@ -2512,15 +2512,15 @@ Settings › Secrets › Git accounts (`/api/git/connectors`). Providers: `githu
 | Mechanism | Module | Note |
 |---|---|---|
 | **CSRF** | `packages/auth/src/csrf.ts` | On mutating requests; `Sec-Fetch-Site` primary, `Origin` as fallback; no cookie ⇒ tolerated; exemptions `/api/sandbox/preview/`, `/api/webhooks/`; WebSocket handshakes are checked separately |
-| **Swallowed errors** | `apps/core/src/observabilite/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
+| **Swallowed errors** | `apps/core/src/observability/traces.ts` | Deliberately swallowed error: counted and logged with its stack, without changing the flow; never a cancellation |
 | **Sessions** | `packages/config/src/vivant.ts` › `sessionCookieAttrs()`; signed cookie `packages/auth/src/cookie.ts` | **Single** source of cookie attributes; `max_age` aligned with the logical expiry |
 | **Revocation** | `revoked_sessions` + `security.session.global_min_ts` | Logout really revokes server-side |
-| **Anti-fixation** | `apps/core/src/familles/comptes.ts` | Session cleared before the account is associated |
+| **Anti-fixation** | `apps/core/src/accounts/routes.ts` | Session cleared before the account is associated |
 | **Audit** | `packages/security/src/audit.ts` | Every login attempt (success/failure, real IP behind trusted proxies, reason) |
 | **Encryption at rest** | `packages/security/src/chiffrement.ts` | Fernet (format also read by the remaining Python): `decryptStrict` reads, without ever creating a key, the former LLM connector, image engine and MCP values and the AX site passwords being moved into the secrets vault |
 | **Secrets vault** | `packages/security/src/coffre.ts`, `apps/core/src/secrets/` | AES-256-GCM, AAD per secret, key outside the database (`/etc/elpis/vault.key`); a value reaches the tool host only, by the signed internal resolution; see [Secrets vault](#secrets-vault) |
 | **Security headers** | `packages/http/src/entetes.ts` | `nosniff`, `Referrer-Policy`, `frame-ancestors` set if absent, errors included |
-| **Page CSP** | `apps/core/src/interface/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/familles/interface.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
+| **Page CSP** | `apps/core/src/web/pages.ts` › `POLITIQUE_CSP`, `POLITIQUE_APERCU_CODE`; set by `apps/core/src/web/routes.ts` | Chat and console: `script-src 'self'` plus the hash of the appearance script (`SCRIPT_HABILLAGE`), no other inline script nor `eval`, per `security.csp` (`enforce` by default). HTML preview of code blocks (`/apercu-code`): its own policy, always set (`allow-scripts` sandbox, inline content scripts, no network access) |
 | **Anti-SSRF** | `packages/security/src/ssrf.ts`, `apps/core/src/git/garde.ts` | Remote Git URLs, AX diagnostics |
 | **Bounded bodies** | `packages/http/src/app.ts` (`limiteCorps` per route) | An upload beyond its route's limit is refused |
 | **Path traversal** | editor paths normalized by the tool host (`apps/toolhost/src/fichiers/`); links resolved by the container agent | Single chokepoint |

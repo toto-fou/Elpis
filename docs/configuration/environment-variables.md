@@ -263,7 +263,7 @@ Authentication by `ept_` tool token only; scope = the token's families ∩
 (404). The call goes out with the SERVICE token and the identity of the token's
 owner in the MCP `_meta`, with the tool's own timeout; at most 4
 simultaneous calls per account and per worker (429). Code:
-`apps/core/src/tools/openapi.ts`, `apps/core/src/familles/openapi.ts`.
+`apps/core/src/tools/openapi.ts`, `apps/core/src/tools/routes-openapi.ts`.
 
 **MCP compliance.** The tool service follows the MCP
 specification (revisions 2024-11-05 to 2025-11-25, streamable HTTP transport), verified by
@@ -283,7 +283,7 @@ service: a missing header (native clients) passes, otherwise the origin must app
 in `mcp.allowed_origins` (re-read live, `scheme://host:*` pattern accepted),
 `app.cors_origins` or `LOCAL_MCP_ALLOWED_ORIGINS` (never inferred from the `Host`
 header, relay included). The relay never forwards the client's token: it verifies it
-(`apps/core/src/familles/pont-mcp.ts`) then presents the service with a
+(`apps/core/src/relay/routes.ts`) then presents the service with a
 `dlg_…` DELEGATION token (`packages/mcp/src/delegation.ts`) — an HMAC envelope
 signed with the service token, with audience `elpis-mcp`, valid ±60 s, carrying
 the account, the client type and its families. The service derives from it the restrictions

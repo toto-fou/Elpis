@@ -4,6 +4,7 @@ import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import type { MetaOutils } from "@elpis/contracts";
 
 import type { EtapeOutil } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 type Objet = Record<string, unknown>;
 
@@ -85,7 +86,8 @@ export function ragResultLabel(name: unknown, resultStr: unknown): string {
       return n > 0 ? `${n} fichier${n > 1 ? "s" : ""} en indexation` : "Aucun fichier ajouté";
     }
     return "";
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] result summary unreadable", err);
     return "Résultat reçu";
   }
 }
@@ -98,7 +100,8 @@ export function resultIsError(result: unknown): boolean {
     if (!estObjet(p)) return false;
     if ("ok" in p && p["ok"] === false) return true;
     return "error" in p && Object.keys(p).length === 1;
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] result is not JSON", err);
     return false;
   }
 }
@@ -119,7 +122,8 @@ export function shellFieldsFromResult(resStr: unknown): ChampsShell | null {
     };
     if (full) out.shellOut = full.length > 65536 ? full.slice(-65536) : full;
     return out;
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] result is not JSON", err);
     return null;
   }
 }

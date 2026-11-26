@@ -2,6 +2,7 @@
 /** frontend/src/features/chat/message/graphiques-tour.ts — graphiques tracés par un outil du tour que la réponse finale ne cite pas : tracés à sa suite, seul endroit où un graphique est rendu. */
 import type { EtapeOutil } from "../tools/types.ts";
 import type { MessageFil } from "./chronologie.ts";
+import { journal } from "../../../platform/journal";
 
 const REF = /^![0-9a-f]{12}$/i;
 
@@ -12,7 +13,8 @@ export function refGraphique(s: EtapeOutil): string {
   if (typeof r === "string") {
     try {
       r = JSON.parse(r);
-    } catch {
+    } catch (err) {
+      journal.debug("[chat] chart result is not JSON", err);
       return "";
     }
   }

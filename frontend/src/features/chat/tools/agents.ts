@@ -13,6 +13,7 @@ import {
 } from "./bilan-tache.ts";
 import type { EtapeOutil, ExecutionSousAgent } from "./types.ts";
 import { texteEtape } from "./verbes.ts";
+import { journal } from "../../../platform/journal";
 
 export interface EntreeAgent {
   text?: string;
@@ -38,8 +39,8 @@ function argumentsLus(apercu: string): Record<string, unknown> {
   try {
     const o: unknown = JSON.parse(apercu);
     if (o && typeof o === "object" && !Array.isArray(o)) return o as Record<string, unknown>;
-  } catch {
-    /* aperçu tronqué ou non JSON */
+  } catch (err) {
+    journal.debug("[chat] preview is not JSON", err);
   }
   return apercu ? { query: apercu } : {};
 }

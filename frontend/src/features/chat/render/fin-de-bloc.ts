@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/render/fin-de-bloc.ts — répare la fin inachevée du texte affiché du bloc actif (marqueurs Markdown sans fermeture) avant son analyse. */
+import { journal } from "../../../platform/journal";
 
 const BLANC = /\s/;
 const PONCTUATION = /[\p{P}\p{S}]/u;
@@ -73,7 +74,8 @@ export function reparerFinDeBloc(texte: string): string {
       courant = suivant;
     }
     return courant;
-  } catch {
+  } catch (err) {
+    journal.warnThrottled("block-end", "[chat] block end repair failed, text kept", err);
     return texte;
   }
 }

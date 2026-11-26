@@ -149,6 +149,7 @@ export function setupChat(
     {
       fetchAuth: ctx.fetchAuth,
       showToast: ctx.showToast,
+      readUser: () => user.value,
       sendMessage: () => l.sendMessage(),
       manualCompress: () => l.manualCompress(),
       setPlanMode: (on: boolean) => outils.setPlanMode(on),
@@ -287,6 +288,7 @@ export function setupChat(
       selectedEngineMeta: e.selectedEngineMeta,
     } as RefsModeles,
     ctx,
+    () => user.value,
   );
   const composeurTyped = composeur as typeof composeur & {
     pinnedSkills: { value: { name: string; description?: string; domain?: string }[] };

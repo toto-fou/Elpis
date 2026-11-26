@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 
 import { depotDejaTraite } from "../../../utils/depot.ts";
 import type { PieceJointe } from "./composeur";
+import { journal } from "../../../platform/journal";
 
 export interface RefsDepot {
   attachedFiles: Ref<PieceJointe[]>;
@@ -40,7 +41,8 @@ function contientFichiers(e: DragEvent): boolean {
   try {
     const types = e.dataTransfer?.types;
     return !!types && Array.from(types).includes("Files");
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] drag types unreadable", err);
     return false;
   }
 }

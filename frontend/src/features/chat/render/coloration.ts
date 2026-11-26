@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/chat/render/coloration.ts — coloration différée des blocs de code : un bloc par tranche de temps libre, blocs visibles d'abord, détection de langue bornée, cache langue + texte, sélection gardée. */
 import { ensureVendor } from "../../../platform/vendor.ts";
+import { journal } from "../../../platform/journal";
 
 export interface Coloreur {
   getLanguage(nom: string): unknown;
@@ -128,8 +129,8 @@ function reposerSelection(code: HTMLElement, [a, f]: [Bord, Bord]): void {
   const [fn, fo] = f.dedans === null ? [f.noeud, f.decalage] : point(code, f.dedans);
   try {
     window.getSelection()?.setBaseAndExtent(an, ao, fn, fo);
-  } catch {
-    /* bord extérieur disparu entre-temps */
+  } catch (err) {
+    journal.debug("[chat] selection restore skipped", err);
   }
 }
 
@@ -191,8 +192,8 @@ function chauffer(hl: Coloreur, lang: string): void {
   chauffees.add(lang);
   try {
     hl.highlight("", { language: lang });
-  } catch {
-    /* grammaire inutilisable : elle échouera de même au passage du bloc */
+  } catch (err) {
+    journal.debug("[chat] grammar warm-up failed", err);
   }
 }
 

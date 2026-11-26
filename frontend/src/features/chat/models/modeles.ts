@@ -4,6 +4,8 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 
 import type { FetchAuth } from "../stream/aides.ts";
+import { journal } from "../../../platform/journal";
+import { captureSessionGuard } from "../core/session-guard";
 
 export type VueModeles = Pick<typeof Vue, "watch" | "ref" | "nextTick" | "computed"> &
   Partial<Pick<typeof Vue, "onScopeDispose">>;
@@ -148,15 +150,16 @@ function modeConsole(): boolean {
 function stocker(cle: string, valeur: string): void {
   try {
     localStorage.setItem(cle, valeur);
-  } catch {
-    /* stockage indisponible */
+  } catch (err) {
+    journal.debug("[chat] storage unavailable", err);
   }
 }
 
 function relire(cle: string): string {
   try {
     return localStorage.getItem(cle) || "";
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] storage unavailable", err);
     return "";
   }
 }
@@ -208,7 +211,12 @@ export function fmtPropVal(val: unknown): string {
 
 const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxModeles) {
+export function setupChatModels(
+  vue: VueModeles,
+  refs: RefsModeles,
+  ctx: CtxModeles,
+  readUser?: () => unknown,
+) {
   const { watch, ref, nextTick, computed } = vue;
   const onScopeDispose = vue.onScopeDispose ?? ((_fn: () => void): void => undefined);
   const {
@@ -277,11 +285,28 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
     }
   }
 
+  // Un seul avis tant que les connecteurs n'ont pas pu être relus.
+  let connecteursSignales = false;
+  function signalerConnecteurs(cause: unknown, sessionActive: () => boolean): void {
+    journal.avertir("[chat] model connectors load failed", cause);
+    if (connecteursSignales || !sessionActive()) return;
+    connecteursSignales = true;
+    showToast(
+      "La liste des modèles n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   async function loadLlmConnectors(): Promise<void> {
     if (modeConsole()) return;
+    const sessionActive = captureSessionGuard(readUser);
     try {
       const res = await fetchAuth("/api/llm/connectors", {}, true);
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) {
+        signalerConnecteurs(res ? `HTTP ${res.status}` : "no response", sessionActive);
+        return;
+      }
+      connecteursSignales = false;
       const d: unknown = await res.json();
       const o = estObjet(d) ? d : {};
       const liste = (v: unknown): ConnecteurModele[] =>
@@ -294,8 +319,8 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
       connectorsLoaded.value = true;
       try {
         restaurerConnecteur();
-      } catch {
-        /* stockage illisible */
+      } catch (err) {
+        journal.debug("[chat] stored connector unreadable", err);
       }
       const choisi = connecteurChoisi();
       if (choisi && !pickerConnectors.value.some((c) => String(c.id) === String(choisi))) {
@@ -304,8 +329,8 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
       }
       if (!builtinAllowed.value && !connecteurChoisi()) premierConnecteurAutorise();
       for (const c of pickerConnectors.value) void loadConnModels(c.id);
-    } catch {
-      /* réseau : le sélecteur réessaiera */
+    } catch (err) {
+      signalerConnecteurs(err, sessionActive);
     }
   }
 
@@ -400,8 +425,8 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
     showModelManager.value = false;
     try {
       ctx.announce?.("Modèle sélectionné : " + m);
-    } catch {
-      /* annonceur absent */
+    } catch (err) {
+      journal.debug("[chat] announcer unavailable", err);
     }
   }
 
@@ -415,8 +440,8 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
     showModelManager.value = false;
     try {
       ctx.announce?.("Modèle " + model + " via " + (conn.label || conn.provider_type || ""));
-    } catch {
-      /* annonceur absent */
+    } catch (err) {
+      journal.debug("[chat] announcer unavailable", err);
     }
   }
 
@@ -497,8 +522,8 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
           rafraichirMetaMoteur();
         }
       }
-    } catch {
-      /* propriété indisponible */
+    } catch (err) {
+      journal.debug("[chat] context size unavailable", err);
     } finally {
       ctxEnCours.delete(ck);
     }
@@ -539,8 +564,8 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
             if (h) llmHealth.value = { ...h, props: { ...h.props, n_ctx: n } };
           }
         }
-      } catch {
-        /* propriété indisponible */
+      } catch (err) {
+        journal.debug("[chat] context size unavailable", err);
       }
     }
     ctxEnCours.delete(modelId);
@@ -757,8 +782,8 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
           const cible = (liste as unknown[]).find((m) => estObjet(m) && m["id"] === modelId);
           if (estObjet(cible) && (cible["status"] === "loaded") === attenduCharge) return true;
         }
-      } catch {
-        /* réessayé au tour suivant */
+      } catch (err) {
+        journal.debug("[chat] model status poll failed, retried", err);
       }
     }
     return false;
@@ -775,21 +800,23 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
           encodeURIComponent(modelId) +
           (engineKey && engineKey !== "builtin" ? "&engine=" + encodeURIComponent(engineKey) : ""),
       );
-    } catch {
+    } catch (err) {
+      journal.avertir("[chat] model load event source unavailable", err);
       return () => undefined;
     }
     const fermer = (): void => {
       try {
         es.close();
-      } catch {
-        /* déjà fermé */
+      } catch (err) {
+        journal.debug("[chat] event source already closed", err);
       }
     };
     es.onmessage = (ev: MessageEvent<string>) => {
       let d: unknown;
       try {
         d = JSON.parse(ev.data);
-      } catch {
+      } catch (err) {
+        journal.debug("[chat] model load event not JSON", err);
         return;
       }
       if (!estObjet(d) || d["supported"] === false || d["done"]) {
@@ -941,7 +968,12 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(charge ? { model_id: modelId, engine } : { model_path: modelId, engine }),
       });
-      const data: unknown = res ? await res.json().catch(() => ({})) : {};
+      const data: unknown = res
+        ? await res.json().catch((err: unknown) => {
+            journal.debug("[chat] model load response unreadable", err);
+            return {};
+          })
+        : {};
       const d = estObjet(data) ? data : {};
       if (res && res.ok && d["ok"]) {
         const pret = await sonderStatutConnecteur(conn.id, modelId, !charge);

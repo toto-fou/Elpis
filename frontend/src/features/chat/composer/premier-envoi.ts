@@ -3,6 +3,7 @@
 import { nextTick } from "vue";
 
 import { mouvementReduit } from "../../../utils/dom";
+import { journal } from "../../../platform/journal";
 
 function jeton(nom: string, defaut: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(nom).trim() || defaut;
@@ -50,7 +51,9 @@ export function glisserAuPremierEnvoi(bande: HTMLElement | null, page: HTMLEleme
     if (copie) {
       page.appendChild(copie);
       const a = copie.animate([{ opacity: 1 }, { opacity: 0 }], { ...fondu, fill: "forwards" });
-      void a.finished.catch(() => undefined).finally(() => copie.remove());
+      void a.finished
+        .catch((err: unknown) => journal.debug("[chat] fade animation cancelled", err))
+        .finally(() => copie.remove());
     }
     const ecart = avant - bande.getBoundingClientRect().top;
     if (!ecart) return;

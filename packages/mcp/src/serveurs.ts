@@ -1,6 +1,21 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/serveurs.ts — serveurs MCP des comptes : bibliothèque partagée (admin, en base) et serveurs perso ; leurs secrets (jeton, en-têtes, variables) forment un secret du coffre par serveur, relu à chaque connexion, jamais renvoyé au navigateur ; reprise des anciens champs (Fernet, clair). */
-import { ErreurLecturePy, ErreurPython, intPy, strPy, stripPy, veritePy } from "@elpis/common";
+import {
+  ErreurLecturePy,
+  ErreurPython,
+  intPy,
+  strPy,
+  stripPy,
+  veritePy,
+  ErreurCle,
+  estDict,
+  lire,
+  nomTypePy,
+  poserCle,
+  reprPy,
+  texteNet,
+} from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/security";
@@ -8,8 +23,7 @@ import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/secur
 import { coffreMcp, estVide, SecretMcpIndisponible, secretsVides, serveurDePortee } from "./coffre";
 import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } from "./coffre";
 import { BUILTIN_SENTINEL } from "./manifeste";
-import { ErreurCle, estDict, lire, nomType, poser, repr, texte, texteNet } from "./outils";
-import type { Dict } from "./outils";
+import { texte } from "./outils";
 import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
 
 export const SERVER_TYPES = ["sse", "stdio", "http"] as const;
@@ -97,7 +111,7 @@ function quatreVingtsPremiers(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw.slice(0, MAX_PAIRS * 4);
   if (typeof raw === "string") return [];
   if (estDict(raw)) throw new ErreurCle(`slice(None, ${MAX_PAIRS * 4}, None)`);
-  throw new ErreurPython("TypeError", `'${nomType(raw)}' object is not subscriptable`);
+  throw new ErreurPython("TypeError", `'${nomTypePy(raw)}' object is not subscriptable`);
 }
 
 /** Liste client → paires propres ; `strict` lève `InvalidPair` sur un nom refusé ; doublons : la dernière valeur gagne, la première place reste. */
@@ -169,12 +183,12 @@ function pairesEnDict(pairs: unknown, kind: string): Record<string, string> {
       if (!signales.has(`${kind}\u0000${nom}`)) {
         signales.add(`${kind}\u0000${nom}`);
         journalDe("mcp").warn(
-          `${kind} : nom enregistré refusé par la validation, paire ignorée : ${repr(nom)}`,
+          `${kind} : nom enregistré refusé par la validation, paire ignorée : ${reprPy(nom)}`,
         );
       }
       continue;
     }
-    poser(out, nom, p["value"]);
+    poserCle(out, nom, p["value"]);
   }
   return out;
 }
@@ -325,7 +339,7 @@ export function drapeauSecret(src: unknown): MotifSecretMcp | null {
 
 /** Serveur laissé de côté à la connexion faute de pouvoir lire son secret (jamais connecté avec une partie de ses secrets) : signalé une fois par heure et par motif, pas à chaque tour. */
 export function signalerServeurIgnore(nom: unknown, motif: MotifSecretMcp): void {
-  const libelle = repr(prefixe(strPy(nom ?? "?"), 80));
+  const libelle = reprPy(prefixe(strPy(nom ?? "?"), 80));
   const cle = `${motif}\u0000${libelle}`;
   const t = Date.now();
   const vu = ignores.get(cle);
@@ -516,12 +530,12 @@ export function drapeauReprise(r: RepriseHeritee): "not_migrated" | "undecryptab
 
 /** Entrée perso telle que la migration la laisse : type et mode repris, champs hérités retirés sauf les chiffrés illisibles (signalés, sinon le drapeau d'avant est levé), `secret_id` posé. */
 export function entreeReprise(srv: Dict, r: RepriseHeritee, secretId: number | null): void {
-  if (srv["type"] !== r.type) poser(srv, "type", r.type);
-  if (r.mode !== null) for (const [k, v] of Object.entries(r.mode)) poser(srv, k, v);
+  if (srv["type"] !== r.type) poserCle(srv, "type", r.type);
+  if (r.mode !== null) for (const [k, v] of Object.entries(r.mode)) poserCle(srv, k, v);
   for (const k of r.cles) if (!r.gardees.includes(k)) delete srv[k];
-  if (secretId !== null) poser(srv, "secret_id", secretId);
+  if (secretId !== null) poserCle(srv, "secret_id", secretId);
   const drapeau = drapeauReprise(r);
-  if (drapeau) poser(srv, "secret_error", drapeau);
+  if (drapeau) poserCle(srv, "secret_error", drapeau);
   else delete srv["secret_error"];
 }
 
@@ -599,8 +613,8 @@ function fusionnerSecrets(s: Saisie, etat: EtatSecrets, herite: Heritage | null)
 function garderIllisibles(cible: Dict, ancien: Dict, illisibles: readonly PartieSecrete[]): void {
   if (illisibles.length === 0) return;
   for (const k of illisibles.flatMap((p) => CLES_DES_PARTIES[p]))
-    if (Object.hasOwn(ancien, k)) poser(cible, k, ancien[k]);
-  poser(cible, "secret_error", "undecryptable");
+    if (Object.hasOwn(ancien, k)) poserCle(cible, k, ancien[k]);
+  poserCle(cible, "secret_error", "undecryptable");
 }
 
 // ── Bibliothèque partagée : lectures ─────────────────────────────────────────
@@ -624,7 +638,7 @@ function secretsMontres(r: RepriseHeritee | null, etat: EtatSecrets): SecretsSer
 /** Vue sans secret ; un compte ordinaire n'a que de quoi reconnaître le serveur (`has_auth` : un secret est enregistré, sans le déchiffrer ; drapeau de la migration) ; l'admin : `has_auth`, `has_value` lisibles avec la clé actuelle (`etat`). */
 function vuePublique(r: Ligne, admin: boolean, etat: EtatSecrets | null): Dict {
   const d: Dict = {};
-  for (const k of admin ? COLONNES_ADMIN : COLONNES_COMPTE) poser(d, k, r[k]);
+  for (const k of admin ? COLONNES_ADMIN : COLONNES_COMPTE) poserCle(d, k, r[k]);
   d["id"] = publicId(d["id"]);
   d["enabled"] = veritePy(d["enabled"]);
   d["shared"] = true;
@@ -822,7 +836,7 @@ function appliquerModeAuth(cfg: Dict, mode: unknown, user: unknown, secret: stri
     const nom = stripPy(u) || DEFAULT_HEADER_NAME;
     if (headerNameOk(nom)) {
       const h: Dict = estDict(cfg["headers"]) ? { ...cfg["headers"] } : {};
-      poser(h, nom, secret);
+      poserCle(h, nom, secret);
       cfg["headers"] = h;
     }
   }
@@ -915,15 +929,15 @@ const CLES_HORS_CONFIG = new Set([...CLES_HERITEES, "has_auth", "visible", "secr
 export function personalPublic(srv: unknown, etat: EtatSecrets = etatSansSecret()): Dict {
   if (!estDict(srv)) return {};
   const out: Dict = {};
-  for (const [k, v] of Object.entries(srv)) if (!CLES_PRIVEES_PERSO.has(k)) poser(out, k, v);
+  for (const [k, v] of Object.entries(srv)) if (!CLES_PRIVEES_PERSO.has(k)) poserCle(out, k, v);
   const r = repriseHeritee(srv);
-  if (r?.mode) for (const [k, v] of Object.entries(r.mode)) poser(out, k, v);
+  if (r?.mode) for (const [k, v] of Object.entries(r.mode)) poserCle(out, k, v);
   const vus = secretsMontres(r, etat);
   out["has_auth"] = veritePy(vus.auth);
-  poser(out, "headers", pairsPublic(vus.headers));
-  poser(out, "env", pairsPublic(vus.env));
+  poserCle(out, "headers", pairsPublic(vus.headers));
+  poserCle(out, "env", pairsPublic(vus.env));
   const erreur = etat.erreur ?? drapeauSecret(srv);
-  if (erreur !== null) poser(out, "secret_error", erreur);
+  if (erreur !== null) poserCle(out, "secret_error", erreur);
   return out;
 }
 
@@ -971,15 +985,15 @@ export async function personalToConfig(
   if (texte(srv["type"]).toLowerCase() === "stdio" && !confiance) return {};
   if (estHttp(srv["type"]) && !confiance && veritePy(await personalUrlBlockReason(srv["url"]))) return {};
   const cfg: Dict = confiance ? marquerConfiance({}) : {};
-  for (const [k, v] of Object.entries(srv)) if (!CLES_HORS_CONFIG.has(k)) poser(cfg, k, v);
+  for (const [k, v] of Object.entries(srv)) if (!CLES_HORS_CONFIG.has(k)) poserCle(cfg, k, v);
   const secrets = options.secrets ?? secretsVides();
   const stype = srv["type"];
   if (stype === "stdio") {
     const envMap = pairesEnDict(secrets.env, "env");
-    if (Object.keys(envMap).length > 0) poser(cfg, "env", envMap);
+    if (Object.keys(envMap).length > 0) poserCle(cfg, "env", envMap);
   } else if (estHttp(stype)) {
     const enTetes = pairesEnDict(secrets.headers, "headers");
-    if (Object.keys(enTetes).length > 0) poser(cfg, "headers", enTetes);
+    if (Object.keys(enTetes).length > 0) poserCle(cfg, "headers", enTetes);
     appliquerModeAuth(
       cfg,
       srv["auth_mode"],
@@ -1019,9 +1033,9 @@ export async function mergePersonalMcp(
   for (const srv of Array.isArray(newList) ? newList : []) {
     if (!estDict(srv)) continue;
     const entry: Dict = {};
-    for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) poser(entry, k, srv[k]);
+    for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) poserCle(entry, k, srv[k]);
     const stype = stripPy(texte(veritePy(entry["type"]) ? entry["type"] : "sse")).toLowerCase();
-    poser(entry, "type", (SERVER_TYPES as readonly string[]).includes(stype) ? stype : "sse");
+    poserCle(entry, "type", (SERVER_TYPES as readonly string[]).includes(stype) ? stype : "sse");
     const idClient = strPy(srv["id"] ?? null);
     if (entry["type"] === "stdio") {
       const prec = veritePy(srv["id"])
@@ -1054,17 +1068,17 @@ export async function mergePersonalMcp(
       }
     }
     const mode = stripPy(texte(entry["auth_mode"])).toLowerCase();
-    poser(entry, "auth_mode", (AUTH_MODES as readonly string[]).includes(mode) ? mode : "");
-    poser(entry, "name", prefixe(texte(entry["name"]), 120));
+    poserCle(entry, "auth_mode", (AUTH_MODES as readonly string[]).includes(mode) ? mode : "");
+    poserCle(entry, "name", prefixe(texte(entry["name"]), 120));
     for (const k of ["url", "command"])
-      if (Object.hasOwn(entry, k)) poser(entry, k, prefixe(texte(entry[k]), 2000));
-    poser(entry, "auth_user", prefixe(texte(entry["auth_user"]), 200));
+      if (Object.hasOwn(entry, k)) poserCle(entry, k, prefixe(texte(entry[k]), 2000));
+    poserCle(entry, "auth_user", prefixe(texte(entry["auth_user"]), 200));
     if (entry["auth_mode"] === "header") {
       const nom = stripPy(entry["auth_user"] as string) || DEFAULT_HEADER_NAME;
-      if (headerNameOk(nom)) poser(entry, "auth_user", nom);
-      else poser(entry, "auth_mode", "");
+      if (headerNameOk(nom)) poserCle(entry, "auth_user", nom);
+      else poserCle(entry, "auth_mode", "");
     }
-    if (!entry["auth_mode"]) poser(entry, "auth_user", "");
+    if (!entry["auth_mode"]) poserCle(entry, "auth_user", "");
 
     const ancien = anciens.get(idClient);
     const fusion = fusionnerSecrets(
@@ -1080,11 +1094,11 @@ export async function mergePersonalMcp(
     );
     if (ancien !== undefined) {
       const sid = idSecretServeur(ancien["secret_id"]);
-      if (sid !== null) poser(entry, "secret_id", sid);
+      if (sid !== null) poserCle(entry, "secret_id", sid);
       garderIllisibles(entry, ancien, fusion.illisibles);
     }
     if (fusion.utilisateur !== null && entry["auth_mode"] === "basic" && !stripPy(texte(entry["auth_user"])))
-      poser(entry, "auth_user", fusion.utilisateur);
+      poserCle(entry, "auth_user", fusion.utilisateur);
     out.push({ entree: entry, valeur: fusion.valeur, changee: fusion.changee });
   }
   return out;
@@ -1116,7 +1130,7 @@ export async function appliquerSecretsPerso(
     }
     if (sid !== null) {
       pris.add(sid);
-      poser(e, "secret_id", sid);
+      poserCle(e, "secret_id", sid);
     }
     out.push(e);
   }

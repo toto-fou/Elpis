@@ -80,7 +80,6 @@ export {
   getOu,
   getPy,
   inPy,
-  isdigitPy,
   itemPy,
   iterExige,
   iterPy,

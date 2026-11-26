@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/revocations.ts — révocation des sessions : par `_sid` (déconnexion) et par compte (`session_min_ts`). */
-import { ErreurPython, intPy } from "@elpis/common";
+import { ErreurPython, getOu, intPy } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
-import { lire, sousObjet } from "./dict";
+import { sousObjet } from "./dict";
 
 function sid128(sid: string): string {
   return Array.from(sid).slice(0, 128).join("");
@@ -65,7 +65,7 @@ export const DUREE_MAX_SESSION_S = 2_592_000;
 export function dureeMaxSession(config: unknown): number {
   try {
     return Math.min(
-      intPy(lire(sousObjet(sousObjet(config, "security"), "session"), "max_age_sec", 86400)),
+      intPy(getOu(sousObjet(sousObjet(config, "security"), "session"), "max_age_sec", 86400)),
       DUREE_MAX_SESSION_S,
     );
   } catch (e) {

@@ -15,7 +15,8 @@ import {
   TAR_BLOCK_SIZE,
   tarPadding,
 } from "@elpis/common";
-import { pyJoin, rglob } from "@elpis/skills";
+import { rglob } from "@elpis/skills";
+import { pyJoin } from "@elpis/config";
 
 const BLOC = TAR_BLOCK_SIZE;
 /** Plus grand entier d'un champ numérique ustar de 8 octets (`8**7 - 1`) ; au-delà, 0 et un enregistrement pax. */

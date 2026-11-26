@@ -6,8 +6,6 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { HttpError } from "./erreurs";
 import { erreurValidation } from "./pydantic";
 
-export { decoderJsonPy, ErreurJsonPy, ErreurLecturePy, pyJsonLoadsOctets, texteJsonPy } from "@elpis/common";
-
 declare module "fastify" {
   interface FastifyRequest {
     readonly corpsBrut: Buffer;

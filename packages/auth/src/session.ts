@@ -8,10 +8,11 @@ import {
   intPy,
   journalDe,
   veritePy,
+  getOu,
 } from "@elpis/common";
 import { estTableAbsente } from "@elpis/db";
 
-import { lire, sousObjet } from "./dict";
+import { sousObjet } from "./dict";
 import { compteSuspendu } from "./etat-compte";
 import { DUREE_MAX_SESSION_S } from "./revocations";
 
@@ -135,9 +136,9 @@ export async function validerSession(
   dep: DependancesSession,
 ): Promise<{ valide: boolean; ligne?: LigneUtilisateur }> {
   const cfg = reglages(dep.config());
-  const maxAge = Math.min(intPy(lire(cfg, "max_age_sec", 86400)), DUREE_MAX_SESSION_S);
-  const inactivite = intPy(lire(cfg, "idle_timeout_sec", 0));
-  const minGlobal = floatPy(lire(cfg, "global_min_ts", 0.0));
+  const maxAge = Math.min(intPy(getOu(cfg, "max_age_sec", 86400)), DUREE_MAX_SESSION_S);
+  const inactivite = intPy(getOu(cfg, "idle_timeout_sec", 0));
+  const minGlobal = floatPy(getOu(cfg, "global_min_ts", 0.0));
   const refus = () => {
     session.vider();
     return { valide: false };
@@ -217,8 +218,8 @@ export async function fluxEncoreValide(
     throw e;
   }
   const cfg = reglages(dep.config());
-  const maxAge = Math.min(intPy(lire(cfg, "max_age_sec", 86400)), DUREE_MAX_SESSION_S);
-  const minGlobal = floatPy(lire(cfg, "global_min_ts", 0.0));
+  const maxAge = Math.min(intPy(getOu(cfg, "max_age_sec", 86400)), DUREE_MAX_SESSION_S);
+  const minGlobal = floatPy(getOu(cfg, "global_min_ts", 0.0));
   const maintenant = dep.maintenant();
   if (maintenant - login > maxAge) return false;
   if (!echeanceRespectee(meta.exp, maintenant)) return false;

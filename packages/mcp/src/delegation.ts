@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/delegation.ts — jeton de délégation `dlg_` du relais MCP : enveloppe HMAC signée avec le jeton de service, jamais le jeton du client. */
-import { intPy, strPy, stripPy, veritePy } from "@elpis/common";
+import { intPy, strPy, stripPy, veritePy, iterExige, lire } from "@elpis/common";
 import { DELEGATION_AUDIENCE, signClaims, verifyClaims } from "@elpis/security";
-
-import { iterer, lire } from "./outils";
 
 export const DELEGATION_TOKEN_PREFIX = "dlg_";
 
@@ -29,7 +27,7 @@ export function delegationToken(
     sub: strPy(ou(lire(client, "username"), "")),
     uid: intPy(ou(lire(client, "user_id"), 0)),
     kind: strPy(ou(lire(client, "kind"), "")),
-    families: iterer(ou(lire(client, "families"), [])).map((f) => strPy(f)),
+    families: iterExige(ou(lire(client, "families"), [])).map((f) => strPy(f)),
   };
   return (
     DELEGATION_TOKEN_PREFIX +

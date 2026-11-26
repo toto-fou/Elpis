@@ -52,7 +52,7 @@ import {
   userSkillsDir,
 } from "./bibliotheque";
 import type { SkillSpec } from "./bibliotheque";
-import { estErreurOs, estSous, nomDe, pyJoin, pyPath, resoudre, stemDe } from "./chemins";
+import { estErreurOs, estSous, nomDe, stemDe } from "./chemins";
 import { splitFrontmatter, strFrontmatter, veriteFrontmatter } from "./frontmatter";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
@@ -69,7 +69,7 @@ import {
 import type { ErreurPy, FichierRecu, Formulaire } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { getUsernameById } from "@elpis/auth";
-import { config, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import { installerComptesSkills } from "./ports";
 
 export interface DependancesSkills {
@@ -432,8 +432,8 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           let cible: string;
           let fichier: boolean;
           try {
-            cible = resoudre(pyJoin(spec.skillDir, rel));
-            if (cible !== resoudre(spec.skillDir) && !estSous(cible, spec.skillDir))
+            cible = realpathPy(pyJoin(spec.skillDir, rel));
+            if (cible !== realpathPy(spec.skillDir) && !estSous(cible, spec.skillDir))
               throw new HttpError(400, "chemin hors du skill");
             fichier = await estFichierPy(cible);
           } catch (e) {

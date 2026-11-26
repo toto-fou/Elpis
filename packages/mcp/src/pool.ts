@@ -12,7 +12,10 @@ import {
   strPy,
   stripPy,
   veritePy,
+  estDict,
+  lire,
 } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import {
   course,
@@ -25,8 +28,6 @@ import {
 } from "./concurrence";
 import { BUILTIN_SENTINEL } from "./manifeste";
 import type { ConfigMcp } from "./manifeste";
-import { estDict, lire } from "./outils";
-import type { Dict } from "./outils";
 import { deConfiance, journalDe } from "./ports";
 
 export { estAnnulationDemandee as estAnnulation };

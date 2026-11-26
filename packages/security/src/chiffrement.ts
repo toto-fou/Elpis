@@ -13,13 +13,13 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute } from "node:path";
 
-import { ErreurPython, stripPy } from "@elpis/common";
+import { encoderUtf8Py, ErreurPython, estErreurPython, stripPy } from "@elpis/common";
 import { avecVerrouSync } from "@elpis/locks";
 
 import { ErreurBase64, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
 import { fsyncDirectory } from "./fsync-directory";
 import { egauxEnTempsConstant } from "./mots-de-passe";
-import { decoderUtf8Py, encoderUtf8Py, estAscii, estErreurPython } from "./outils";
+import { decoderUtf8Py, estAscii } from "./outils";
 import { journalDe } from "./ports";
 
 export class InvalidToken extends Error {

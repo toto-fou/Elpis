@@ -2,8 +2,6 @@
 /** packages/auth/src/dict.ts — lecture des dict de configuration comme `cfg.get(clé, défaut)` et `(cfg.get(clé) or {})` de Python. */
 import { getOu, veritePy } from "@elpis/common";
 
-export { getOu as lire };
-
 export function sousObjet(objet: unknown, cle: string): Record<string, unknown> {
   const v = getOu(objet, cle, undefined);
   return v !== null && typeof v === "object" && !Array.isArray(v) && veritePy(v)

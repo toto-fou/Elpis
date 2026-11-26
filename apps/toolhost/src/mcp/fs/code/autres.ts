@@ -3,7 +3,6 @@
 import type { Correspondance, Dict, MotifPy } from "@elpis/common";
 import {
   chercher,
-  clesOrdonnees as clesJson,
   compilerPy,
   echapperPy,
   FlottantPy,
@@ -18,6 +17,7 @@ import {
   splitPy,
   stripPy,
   trouverTout,
+  clesOrdonnees,
 } from "@elpis/common";
 
 const motifs = new Map<string, MotifPy>();
@@ -465,7 +465,7 @@ export function outlineJson(texte: string): Dict[] {
     !(donnees instanceof FlottantPy)
   ) {
     const objet = donnees as Record<string, unknown>;
-    return clesJson(objet).map((k) => ({
+    return clesOrdonnees(objet).map((k) => ({
       kind: "key",
       name: k,
       line: localiserCle(texte, k),

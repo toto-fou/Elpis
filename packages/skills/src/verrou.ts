@@ -6,8 +6,7 @@ import { lowerPy, stripPy } from "@elpis/common";
 import { journal } from "@elpis/http";
 import { Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
-
-import { pyJoin, pyPath } from "./chemins";
+import { pyJoin, pyPath } from "@elpis/config";
 
 /** Plafond d'attente du verrou de fichier sous contention avant fail-open. */
 export const VERROU_DELAI_S = 5.0;

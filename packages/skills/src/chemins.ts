@@ -3,9 +3,7 @@
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
 import { comparePointsDeCode, ErreurPython, isErrno, journalDe, warnThrottled } from "@elpis/common";
-import { pyJoin, pyParent, pyPath, realpathPy } from "@elpis/config";
-
-export { pyJoin, pyParent, pyPath };
+import { pyJoin, pyPath, realpathPy } from "@elpis/config";
 
 /** `PurePosixPath(p)` découpé : racine (`""`, `/` ou `//`) et noms. */
 function decomposer(p: string): [string, string[]] {
@@ -48,11 +46,6 @@ export function ancetres(p: string): string[] {
   const sortie: string[] = [];
   for (let i = noms.length - 1; i >= 0; i--) sortie.push(racine + noms.slice(0, i).join("/") || ".");
   return sortie;
-}
-
-/** `Path.resolve()` non strict. */
-export function resoudre(p: string): string {
-  return realpathPy(p);
 }
 
 /** `_is_under` : `p.resolve()` sous `base.resolve()` (ou égal) ; faux sur toute erreur. */
@@ -176,9 +169,4 @@ export async function deplacer(src: string, dst: string): Promise<void> {
     });
     await rm(src, { recursive: true });
   }
-}
-
-/** `PurePath.parent`. */
-export function parentDe(p: string): string {
-  return pyParent(p);
 }

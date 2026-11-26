@@ -14,13 +14,19 @@ import {
   urlsplit,
   urlunsplit,
   veritePy,
+  estDict,
+  iterExige,
+  lire,
+  poserCle,
+  reprPy,
+  texteNet,
 } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 
 import { APP_FAMILIES, FAMILY_CATEGORY, FAMILY_NAMES, parseFamilies } from "./familles";
-import { estDict, iterer, lire, poser, repr, texte, texteNet } from "./outils";
-import type { Dict } from "./outils";
+import { texte } from "./outils";
 import { journalDe, marquerConfiance } from "./ports";
 import { compilerSchema, erreursSchema } from "./schema-json";
 
@@ -150,7 +156,7 @@ export function substitute(
   const warnings = options.warnings ?? null;
   if (estDict(value)) {
     const out: Dict = {};
-    for (const [k, v] of Object.entries(value)) poser(out, k, substitute(v, { root, warnings }));
+    for (const [k, v] of Object.entries(value)) poserCle(out, k, substitute(v, { root, warnings }));
     return out;
   }
   if (Array.isArray(value)) return value.map((v) => substitute(v, { root, warnings }));
@@ -437,7 +443,7 @@ export class Manifest {
     const masquer = (h: Record<string, string>): Dict => {
       const out: Dict = {};
       for (const [k, v] of Object.entries(h))
-        poser(out, k, k.toLowerCase() === "authorization" && v ? "***" : strPy(v));
+        poserCle(out, k, k.toLowerCase() === "authorization" && v ? "***" : strPy(v));
       return out;
     };
     const base = this.hostBaseUrl();
@@ -464,8 +470,8 @@ export class Manifest {
     const hotes: Dict = {};
     for (const [k, v] of this.sandbox_hosts) {
       const h: Dict = {};
-      for (const [kk, vv] of Object.entries(v)) poser(h, kk, kk === "token" && veritePy(vv) ? "***" : vv);
-      poser(hotes, k, h);
+      for (const [kk, vv] of Object.entries(v)) poserCle(h, kk, kk === "token" && veritePy(vv) ? "***" : vv);
+      poserCle(hotes, k, h);
     }
     return {
       version: this.version,
@@ -507,7 +513,7 @@ export function exportServers(
       if (options.token) spec["headers"] = { Authorization: `Bearer ${options.token}` };
     }
     if (e.description) spec["description"] = e.description;
-    poser(out, name, spec);
+    poserCle(out, name, spec);
   }
   return { mcpServers: out };
 }
@@ -546,12 +552,12 @@ function dictDeTextes(raw: unknown): Record<string, string> {
     for (const [k, v] of paires) vues.set(k, v);
     const out: Record<string, string> = {};
     for (const [k, v] of vues)
-      if (typeof k === "string" && k && v !== null && v !== undefined) poser(out, k, strPy(v));
+      if (typeof k === "string" && k && v !== null && v !== undefined) poserCle(out, k, strPy(v));
     return out;
   }
   if (!estDict(d)) return {};
   const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(d)) if (k && v !== null && v !== undefined) poser(out, k, strPy(v));
+  for (const [k, v] of Object.entries(d)) if (k && v !== null && v !== undefined) poserCle(out, k, strPy(v));
   return out;
 }
 
@@ -577,7 +583,7 @@ function listeFamilles(
   if (Array.isArray(raw)) {
     const voulues = new Set(raw.filter((x) => typeof x === "string").map((x) => stripPy(x).toLowerCase()));
     for (const u of [...voulues].filter((x) => !FAMILY_NAMES.includes(x)).sort(comparePointsDeCode))
-      warnings.push(`${where} : famille d'outils inconnue ignorée : ${repr(u)}`);
+      warnings.push(`${where} : famille d'outils inconnue ignorée : ${reprPy(u)}`);
     return FAMILY_NAMES.filter((f) => voulues.has(f));
   }
   warnings.push(`${where} : liste de familles invalide (${nomTypePy(raw)})`);
@@ -592,14 +598,14 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
   }
   const url = texteNet(lire(raw, "url"));
   const command = texteNet(lire(raw, "command"));
-  const args = iterer(veritePy(lire(raw, "args")) ? lire(raw, "args") : [])
+  const args = iterExige(veritePy(lire(raw, "args")) ? lire(raw, "args") : [])
     .filter((a) => typeof a === "string" || typeof a === "number" || typeof a === "boolean")
     .map((a) => strPy(a));
   const xeBrut = lire(raw, "x-elpis");
   const xe: Dict = estDict(xeBrut) ? xeBrut : {};
   let role = stripPy(strPy(veritePy(lire(xe, "role")) ? lire(xe, "role") : ROLE_EXTERNAL)).toLowerCase();
   if (!ROLES.includes(role)) {
-    warnings.push(`${name} : rôle inconnu ${repr(role)} → external`);
+    warnings.push(`${name} : rôle inconnu ${reprPy(role)} → external`);
     role = ROLE_EXTERNAL;
   }
   let typ = normaliserType(lire(raw, "type"), Boolean(url), Boolean(command));
@@ -623,7 +629,7 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
     strPy(veritePy(lire(xe, "identity")) ? lire(xe, "identity") : identiteDefaut),
   ).toLowerCase();
   if (identity !== IDENTITY_META && identity !== IDENTITY_TOKEN) {
-    warnings.push(`${name} : identity inconnue ${repr(identity)}`);
+    warnings.push(`${name} : identity inconnue ${reprPy(identity)}`);
     identity = identiteDefaut;
   }
   if (identity === IDENTITY_META && !isBuiltin) {
@@ -650,7 +656,7 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
     fallback = {
       type: TYPE_STDIO,
       command: stripPy(strPy(lire(fb, "command"))),
-      args: iterer(veritePy(lire(fb, "args")) ? lire(fb, "args") : []).map((a) => strPy(a)),
+      args: iterExige(veritePy(lire(fb, "args")) ? lire(fb, "args") : []).map((a) => strPy(a)),
       env: dictDeTextes(lire(fb, "env")),
     };
   } else if (fb !== null && fb !== undefined) {
@@ -660,7 +666,7 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
   const serveBrut = lire(xe, "serve");
   const pfBrut = lire(xe, "prompt_fragments");
   const pf: Record<string, string> = {};
-  if (estDict(pfBrut)) for (const [k, v] of Object.entries(pfBrut)) poser(pf, k, strPy(v));
+  if (estDict(pfBrut)) for (const [k, v] of Object.entries(pfBrut)) poserCle(pf, k, strPy(v));
 
   return new ServerEntry({
     name,
@@ -729,7 +735,9 @@ export function validateRaw(raw: unknown): string[] {
       errors.push(`${ou} : ${e.message}`);
     }
   } catch (e) {
-    errors.push(`validation impossible : ${e instanceof Error ? `${e.name}(${repr(e.message)})` : strPy(e)}`);
+    errors.push(
+      `validation impossible : ${e instanceof Error ? `${e.name}(${reprPy(e.message)})` : strPy(e)}`,
+    );
   }
   return errors;
 }
@@ -777,16 +785,16 @@ function serveursHerites(warnings: string[]): Dict {
     const d: Dict = { ...spec };
     const type = Object.hasOwn(d, "transport") ? d["transport"] : (d["type"] ?? null);
     delete d["transport"];
-    poser(d, "type", type);
-    poser(d, "x-elpis", { role: ROLE_EXTERNAL });
-    poser(out, stripPy(name), d);
+    poserCle(d, "type", type);
+    poserCle(d, "x-elpis", { role: ROLE_EXTERNAL });
+    poserCle(out, stripPy(name), d);
   }
   return out;
 }
 
 function synthetiser(warnings: string[]): Dict {
   const servers: Dict = { [DEFAULT_TOOLHOST_NAME]: toolhostHerite(warnings) };
-  for (const [k, v] of Object.entries(serveursHerites(warnings))) poser(servers, k, v);
+  for (const [k, v] of Object.entries(serveursHerites(warnings))) poserCle(servers, k, v);
   return { version: MANIFEST_VERSION, mcpServers: servers };
 }
 
@@ -820,16 +828,17 @@ function appliquerSurchargesEnv(
       e.url = `${base}${montage}` + (fam ? `/${fam}` : "");
       e.type = montage === "/sse" ? TYPE_SSE : TYPE_HTTP;
     }
-    if (hk) poser(hosts.get(hk) ?? {}, "url", base);
+    if (hk) poserCle(hosts.get(hk) ?? {}, "url", base);
   }
   const tok = stripPy(process.env["LOCAL_MCP_TOKEN"] || "");
   if (tok) {
-    if (hk) poser(hosts.get(hk) ?? {}, "token", tok);
+    if (hk) poserCle(hosts.get(hk) ?? {}, "token", tok);
     const cibles = [...ths, ...[...servers.values()].filter((x) => x.role === ROLE_APP && x.isNetwork)];
     for (const e of cibles) {
       const h: Record<string, string> = {};
-      for (const [k, v] of Object.entries(e.headers)) if (k.toLowerCase() !== "authorization") poser(h, k, v);
-      poser(h, "Authorization", `Bearer ${tok}`);
+      for (const [k, v] of Object.entries(e.headers))
+        if (k.toLowerCase() !== "authorization") poserCle(h, k, v);
+      poserCle(h, "Authorization", `Bearer ${tok}`);
       e.headers = h;
     }
   }
@@ -887,7 +896,7 @@ function construire(
     for (const [k, v] of Object.entries(brut)) {
       if (!estDict(v)) continue;
       const cible = m.sandbox_hosts.get(k) ?? {};
-      for (const [kk, vv] of Object.entries(v)) poser(cible, kk, vv);
+      for (const [kk, vv] of Object.entries(v)) poserCle(cible, kk, vv);
       m.sandbox_hosts.set(k, cible);
     }
   }

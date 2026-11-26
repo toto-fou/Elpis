@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: MIT
+/** packages/security/test/identity-pins.test.ts — identity envelopes: what the signer writes for fixed inputs and which signed bodies the verifier accepts or refuses. */
+import { describe, expect, it } from "vitest";
+
+import { creerIdentite, sign, signClaims, verify, verifyClaims } from "../src/identite";
+import { BODIES, envelope, KEY, NOW } from "./pin-identity-cases";
+
+const SIGNED = {
+  ascii:
+    "eyJjaGF0X2lkIjoiYy0xIiwiaXNfYWRtaW4iOmZhbHNlLCJuZXR3b3JrX3Byb2ZpbGVfaWQiOiJsYW4iLCJyb2xlcyI6WyJhZG1pbiIsInVzZXIiXSwidHMiOjE3NjQwMDAwMDAuNSwidHlwIjoiaWRlbnRpdGUiLCJ1c2VyX2lkIjo3LCJ1c2VybmFtZSI6Imh1Z28ifQ.ev9PPI_6Nsj1vgrm-a68_EAD5vs4mahVlkvDfhxJFeM",
+  nonAscii:
+    "eyJjaGF0X2lkIjoiIiwiaXNfYWRtaW4iOmZhbHNlLCJuZXR3b3JrX3Byb2ZpbGVfaWQiOiJpc29sYXRlZCIsInJvbGVzIjpbXSwidHMiOjE3NjQwMDAwMDAuNSwidHlwIjoiaWRlbnRpdGUiLCJ1c2VyX2lkIjo4LCJ1c2VybmFtZSI6IlpvXHUwMGViIFx1NjVlNVx1NjcyYyBcdWQ4M2RcdWRlMDAifQ.bP8TwZ9tqc0Od5fCnr7AmQ66B5fSxlkSoEah781MUkY",
+  integralTs:
+    "eyJjaGF0X2lkIjoiYy0xIiwiaXNfYWRtaW4iOmZhbHNlLCJuZXR3b3JrX3Byb2ZpbGVfaWQiOiJsYW4iLCJyb2xlcyI6WyJhZG1pbiIsInVzZXIiXSwidHMiOjE3NjQwMDAwMDAuMCwidHlwIjoiaWRlbnRpdGUiLCJ1c2VyX2lkIjo3LCJ1c2VybmFtZSI6Imh1Z28ifQ.heOYU-rqfeO_ox7sRwDBcq2hy1XKbFsFPGT2LTHrYF4",
+  claims:
+    "eyJhdWQiOiJlbHBpcy1tY3AiLCJuIjoxLjUsInNjb3BlcyI6WyJhIiwiYiJdLCJ0cyI6MTc2NDAwMDAwMC41LCJ1c2VyX2lkIjo3LCJ1c2VybmFtZSI6Imh1Z28ifQ.3mNqhXCSQ3D9ysmlLwiG3MHtj1YLZBK5UP5KVkTdNOs",
+  claimsNonAscii:
+    "eyJhdWQiOiJlbHBpcy1tY3AiLCJuYW1lIjoiXHUwMGU5XHVkODNkXHVkZTAwIiwidHMiOjE3NjQwMDAwMDAuNX0.DO4rgSq4NDWAGdyNXw_wk5lSMg-yhDK5VC7Lx2RwfUU",
+  loneSurrogate:
+    "eyJhdWQiOiJlbHBpcy1tY3AiLCJuYW1lIjoiYVx1ZDgwMCIsInRzIjoxNzY0MDAwMDAwLjV9.h8Q2BGCZRwBvgcmTWcnXpgQrhAY6WnEBdIk8Xjf2GPc",
+  nan: "eyJhdWQiOiJlbHBpcy1tY3AiLCJuIjpOYU4sInRzIjoxNzY0MDAwMDAwLjV9.yhGnrUEnu40aTBd_CYFHmpyKK9rzKmkgXt85jL2F5QQ",
+  bigint:
+    "eyJhdWQiOiJlbHBpcy1tY3AiLCJuIjoxMTgwNTkxNjIwNzE3NDExMzAzNDI0LCJ0cyI6MTc2NDAwMDAwMC41fQ.yuD049Mxe_ftxC8n2yFQmOFfpAPzkQBrstpL24TNqVg",
+};
+
+const hugo = creerIdentite({
+  user_id: 7,
+  username: "hugo",
+  roles: ["admin", "user"],
+  network_profile_id: "lan",
+  chat_id: "c-1",
+});
+
+/** What the verifier returns for each body in BODIES: null (refused) or the JSON of what it returned. */
+const VERIFIED: Record<string, string | null> = {
+  "other key order, integer ts":
+    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
+  "ts float":
+    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
+  "ts numeric string":
+    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
+  "ts numeric string with spaces":
+    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
+  "ts string nan":
+    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
+  "ts string inf": null,
+  "ts string hex": null,
+  "ts string empty": null,
+  "ts string text": null,
+  "ts true": null,
+  "ts null": null,
+  "ts missing": null,
+  "ts array": null,
+  "ts object": null,
+  "ts overflow to Infinity": null,
+  "ts at the skew edge (+60)":
+    '{"user_id":7,"username":"hugo","roles":[],"network_profile_id":"","chat_id":"","is_admin":false,"forced_network_profile_id":null}',
+  "ts past the skew edge": null,
+  "ts below the skew edge": null,
+  "body is an array": null,
+  "body is a string": null,
+  "body is not JSON": null,
+  "other type": null,
+  "type is not a string": null,
+  "audience carried, identity verifier": null,
+  "audience matches": '{"ts":1764000000.5,"aud":"elpis-mcp","x":1}',
+  "audience differs": null,
+  "audience missing": null,
+  "audience is a number": null,
+  "audience empty asked empty": '{"ts":1764000000.5,"aud":"","x":1}',
+  "audience matches, ts string": '{"ts":"1764000000.5","aud":"elpis-mcp","x":1}',
+};
+
+describe("signer output for fixed inputs", () => {
+  it("an ASCII identity at a fractional time", () => {
+    expect(sign(hugo, KEY, { now: NOW })).toBe(SIGNED.ascii);
+  });
+  it("claims with an audience", () => {
+    const claims = { user_id: 7, username: "hugo", scopes: ["a", "b"], n: 1.5 };
+    expect(signClaims(claims, KEY, { aud: "elpis-mcp", now: NOW })).toBe(SIGNED.claims);
+  });
+  it("a non-ASCII username", () => {
+    const id = creerIdentite({
+      user_id: 8,
+      username: "Zoë 日本 😀",
+      roles: [],
+      network_profile_id: "isolated",
+      chat_id: "",
+    });
+    expect(sign(id, KEY, { now: NOW })).toBe(SIGNED.nonAscii);
+  });
+  it("an integral time", () => {
+    expect(sign(hugo, KEY, { now: 1764000000 })).toBe(SIGNED.integralTs);
+  });
+  it("non-ASCII claims", () => {
+    expect(signClaims({ name: "é😀" }, KEY, { aud: "elpis-mcp", now: NOW })).toBe(SIGNED.claimsNonAscii);
+  });
+});
+
+describe("verifier outcomes for signed bodies", () => {
+  for (const c of BODIES) {
+    it(c.label, () => {
+      const e = envelope(c.body);
+      const got =
+        c.aud === null ? verify(e, KEY, { now: NOW }) : verifyClaims(e, KEY, { now: NOW, aud: c.aud });
+      expect(got === null ? null : JSON.stringify(got)).toBe(VERIFIED[c.label]);
+    });
+  }
+
+  it("a boolean ts is read as 1 or 0", () => {
+    expect(verify(envelope('{"ts":true,"username":"hugo","user_id":7}'), KEY, { now: 1 })?.username).toBe(
+      "hugo",
+    );
+  });
+  it("a string ts that reads as NaN passes the skew check", () => {
+    expect(
+      verify(envelope('{"ts":"nan","username":"hugo","user_id":7}'), KEY, { now: 1764000000 })?.username,
+    ).toBe("hugo");
+  });
+  it("an envelope that is not signed with the key, or is not base64, is refused", () => {
+    expect(
+      verify(envelope('{"ts":1764000000.5,"username":"hugo","user_id":7}', "other"), KEY, { now: NOW }),
+    ).toBeNull();
+    expect(verify("!!.!!", KEY, { now: NOW })).toBeNull();
+    expect(verify(null, KEY, { now: NOW })).toBeNull();
+    expect(verify(sign(hugo, KEY, { now: NOW }), null, { now: NOW })).toBeNull();
+  });
+  it("the verifier takes a signature over a body with another key order", () => {
+    expect(
+      verify(envelope('{"username":"hugo","user_id":7,"ts":1764000000}'), KEY, { now: NOW })?.user_id,
+    ).toBe(7);
+  });
+});

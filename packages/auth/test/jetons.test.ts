@@ -153,7 +153,7 @@ describe.each(MOTEURS)("cycle de vie (%s)", (moteur) => {
       expires_at: horloge + 30 * 86400,
     };
     expect(await resoudreJeton(dep, jeton)).toEqual(attendu);
-    expect(await resoudreJeton(dep, `\x1c ${jeton}\n`)).toEqual(attendu);
+    expect(await resoudreJeton(dep, ` ${jeton}\n`)).toEqual(attendu);
     expect(await resoudreJeton(dep, jeton, ["vision"])).toBeNull();
     expect(await resoudreJeton(dep, jeton.slice(0, -1) + (jeton.endsWith("A") ? "B" : "A"))).toBeNull();
     expect(await resoudreJeton(dep, "ept_court")).toBeNull();

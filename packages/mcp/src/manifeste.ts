@@ -259,7 +259,7 @@ export class ServerEntry {
   get token(): string {
     for (const [k, v] of Object.entries(this.headers)) {
       if (k.toLowerCase() !== "authorization") continue;
-      const val = texteNet(v);
+      const val = v.trim();
       return val.toLowerCase().startsWith("bearer") ? val.slice(6).trim() : val;
     }
     return "";
@@ -385,7 +385,7 @@ export class Manifest {
 
   /** Jeton de service de l'hôte : descripteur, sinon `Authorization` d'une entrée toolhost. */
   hostToken(key: unknown = ""): string {
-    const tok = texteNet(lire(this.host(key), "token"));
+    const tok = texte(lire(this.host(key), "token")).trim();
     if (tok) return tok.toLowerCase().startsWith("bearer") ? tok.slice(7).trim() : tok;
     for (const e of this.toolhosts()) if (e.token) return e.token;
     return "";
@@ -746,8 +746,8 @@ export function validateRaw(raw: unknown): string[] {
 // ── Synthèse depuis la config héritée (aucun fichier) ───────────────────────
 
 function toolhostHerite(warnings: string[]): Dict {
-  const url = texteNet(config.LOCAL_MCP_URL);
-  const token = texteNet(config.LOCAL_MCP_TOKEN);
+  const url = config.LOCAL_MCP_URL.trim();
+  const token = config.LOCAL_MCP_TOKEN; // already trimmed where the config reads it
   const famsBrut = texte(config.LOCAL_MCP_TOOL_FAMILIES) || "all";
   const familles = parseFamilies(famsBrut, (m) => warnings.push(m));
   const compte = familles.filter((f) => (APP_FAMILIES as readonly string[]).includes(f));

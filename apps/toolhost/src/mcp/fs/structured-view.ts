@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { stringify } from "yaml";
 
-import { parseYamlDocuments, YAML_OPTIONS, yamlValue } from "./yaml-read";
+import { parseYamlDocuments, yamlValue } from "./yaml-read";
 
 export type StructuredView =
   | { readonly kind: "pretty"; readonly content: string }
@@ -63,7 +63,7 @@ export function yamlView(text: string): StructuredView {
     if (doc === undefined) return rawView("Raw text shown. The file holds no YAML document.", true);
     if (others.length > 0) return rawView("Raw text shown. The file holds several YAML documents.", true);
     const value = yamlValue(doc);
-    const dumped = stringify(value, YAML_OPTIONS);
+    const dumped = stringify(value);
     const [again, ...extra] = parseYamlDocuments(dumped);
     const same =
       again !== undefined &&

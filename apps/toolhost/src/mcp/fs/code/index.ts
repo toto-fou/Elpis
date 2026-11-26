@@ -70,27 +70,17 @@ function moduleAnsible(t: Map<unknown, unknown>): unknown {
   return null;
 }
 
-/** Name of a YAML key as the outline shows it: `str()` of the key (`on:` is "True", `~:` is "None"), pinned by the vectors. */
+/** Name of a YAML key as the outline shows it. */
 function strYaml(v: unknown): string {
-  if (v instanceof Date) {
-    const iso = v.toISOString();
-    return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : iso;
-  }
-  if (v === null) return "None";
-  if (typeof v === "boolean") return v ? "True" : "False";
-  if (typeof v === "string" || typeof v === "number" || typeof v === "bigint") return String(v);
+  if (
+    typeof v === "string" ||
+    typeof v === "number" ||
+    typeof v === "bigint" ||
+    typeof v === "boolean" ||
+    v === null
+  )
+    return String(v);
   throw new TypeError("unsupported YAML key");
-}
-
-/** Top-level entries with `true` and `1` as one key (first key, last value, first position): pinned by the x.yml vector. */
-function entreesDict(m: ReadonlyMap<unknown, unknown>): [unknown, unknown][] {
-  const vues = new Map<unknown, [unknown, unknown]>();
-  for (const [k, v] of m) {
-    const id = typeof k === "boolean" ? BigInt(k) : k;
-    const deja = vues.get(id);
-    vues.set(id, [deja ? deja[0] : k, v]);
-  }
-  return [...vues.values()];
 }
 
 /** A YAML document refused: message and line (1…) of the problem, shown as an `error` element of the outline. */
@@ -208,7 +198,7 @@ export function outlineYaml(texte: string): Dict[] {
       });
     } else if (doc instanceof Map) {
       let curseur = 1;
-      for (const [cle, val] of entreesDict(doc)) {
+      for (const [cle, val] of doc) {
         const ligne = localiserCle(texte, strYaml(cle), curseur);
         curseur = ligne + 1;
         const noeud: Dict = {

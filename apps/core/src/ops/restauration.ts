@@ -7,10 +7,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
+  bestEffort,
   ecrireSecret,
   ErreurPython,
   floatPy,
   groupeDonnees,
+  isErrno,
   modePartage,
   pyJsonDumps,
   pyJsonLoads,
@@ -74,11 +76,13 @@ export function destSous(base: string, rel: string): string {
 }
 
 function estDossier(p: string): boolean {
-  try {
-    return statSync(p).isDirectory();
-  } catch {
-    return false;
-  }
+  return (
+    bestEffort(
+      "[restore] stat folder",
+      () => statSync(p).isDirectory(),
+      (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
+    ) ?? false
+  );
 }
 
 /** `Path.mkdir(parents=True, exist_ok=True)`. */
@@ -207,8 +211,8 @@ export async function fermerToutesSessions(chemin: string, ts: number = Date.now
     try {
       const v = floatPy(session["global_min_ts"] ?? 0);
       if (Number.isFinite(v)) actuel = v;
-    } catch {
-      actuel = 0;
+    } catch (e) {
+      if (!(e instanceof ErreurPython)) throw e;
     }
     session["global_min_ts"] = versFlottantPy(Math.max(actuel, ts));
     securite["session"] = session;

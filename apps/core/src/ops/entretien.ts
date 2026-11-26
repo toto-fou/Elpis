@@ -2,7 +2,7 @@
 /** apps/core/src/ops/entretien.ts — passe d'entretien quotidienne de main (purges, balayages, checkpoint WAL, digest), boucle de fond résiliente (shared_infra/ops/maintenance.py). */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { intPy, reprPy, veritePy } from "@elpis/common";
+import { estErreurAnnulation, intPy, reprPy, veritePy } from "@elpis/common";
 import { config, liveConfigValue } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -172,8 +172,9 @@ export async function boucleEntretien(dep: DependancesBoucleEntretien): Promise<
   for (;;) {
     try {
       await attendre(dep.tickMs ?? TICK_SECONDS * 1000, undefined, { signal: dep.arret });
-    } catch {
-      return;
+    } catch (e) {
+      if (dep.arret.aborted || estErreurAnnulation(e)) return;
+      throw e;
     }
     try {
       if (dep.leader && !(await dep.leader())) continue;

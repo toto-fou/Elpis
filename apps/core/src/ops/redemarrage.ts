@@ -2,7 +2,7 @@
 /** apps/core/src/ops/redemarrage.ts — rechargement gracieux du process (`schedule_self_reload`), générations en cours et appel de `restart-self` de main. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { rstripPy } from "@elpis/common";
+import { bestEffort, estErreurAnnulation, rstripPy, warnThrottled } from "@elpis/common";
 
 import type { PortCycleVie } from "../admin/securite";
 import type { CycleDeVie } from "../cycle";
@@ -17,13 +17,9 @@ const DELAI_APPEL_MAIN_MS = 5_000;
 /** Générations en cours vues par un process : les siennes (main), celles de main par le canal interne (admin) ; `null` = inconnu. */
 export type SourceGenerations = () => Promise<number | null>;
 
-/** `active_generations` : verrous « gen » tenus par les tours du chat de ce process ; une panne vaut 0. */
-export function activeGenerations(): Promise<number> {
-  try {
-    return Promise.resolve(verrousChat.countHeld("gen"));
-  } catch {
-    return Promise.resolve(0);
-  }
+/** `active_generations` : verrous « gen » tenus par les tours du chat de ce process ; une panne remonte (un compte inconnu n'est jamais pris pour zéro). */
+export async function activeGenerations(): Promise<number> {
+  return verrousChat.countHeld("gen");
 }
 
 export const CHEMIN_GENERATIONS = "/api/internal/generations";
@@ -41,13 +37,14 @@ export async function lireGenerationsMain(appel: {
       signal: AbortSignal.timeout(appel.delaiMs ?? DELAI_APPEL_MAIN_MS),
     });
     if (!r.ok) {
-      await r.body?.cancel().catch(() => undefined);
+      await bestEffort("[reload] cancel main response body", async () => r.body?.cancel());
       return null;
     }
     const corps = (await r.json()) as { active_generations?: unknown } | null;
     const n = corps?.active_generations;
     return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("[reload] main generations unreadable", e);
     return null;
   }
 }
@@ -67,12 +64,14 @@ export function planifierRechargement(
   sourceGenerations: SourceGenerations = activeGenerations,
   options: { locales?: SourceGenerations; drainMs?: number; pauseMs?: number } = {},
 ): void {
-  void sourceGenerations().then((n) => {
-    if (n)
-      journal.warn(
-        `[reload] ${n} génération(s) en cours : le redémarrage attend leur fin (plafond ${gracefulDrainSeconds()} s), les requêtes restent servies jusque-là.`,
-      );
-  });
+  void sourceGenerations()
+    .then((n) => {
+      if (n)
+        journal.warn(
+          `[reload] ${n} génération(s) en cours : le redémarrage attend leur fin (plafond ${gracefulDrainSeconds()} s), les requêtes restent servies jusque-là.`,
+        );
+    })
+    .catch((e: unknown) => journal.warn({ err: e }, "[reload] générations en cours illisibles"));
   if (minuterie !== undefined) {
     journal.info("[reload] rechargement déjà planifié");
     return;
@@ -83,22 +82,34 @@ export function planifierRechargement(
   const drainer = async (): Promise<void> => {
     const limite = performance.now() + drainMs;
     for (;;) {
-      const n = await locales();
+      let n: number | null;
+      try {
+        n = await locales();
+      } catch (e) {
+        warnThrottled("[reload] local generations unreadable, waiting for the ceiling", e);
+        n = null;
+      }
       if (arret.aborted) return;
       if (n === 0 || performance.now() >= limite) break;
       try {
         await attendre(options.pauseMs ?? 1_000, undefined, { signal: arret });
-      } catch {
-        return;
+      } catch (e) {
+        if (arret.aborted || estErreurAnnulation(e)) return;
+        throw e;
       }
     }
     minuterie = undefined;
     if (!cycle.demanderRedemarrage())
-      journal.error(
-        "[reload] rechargement impossible (arrêt déjà en cours ou non branché) — les binds n'ont PAS changé",
-      );
+      journal.error("[reload] rechargement impossible (arrêt déjà en cours ou non branché)");
   };
-  const t = setTimeout(() => void drainer(), delaiMs);
+  const t = setTimeout(
+    () =>
+      void drainer().catch((e: unknown) => {
+        minuterie = undefined;
+        journal.error({ err: e }, "[reload] rechargement abandonné");
+      }),
+    delaiMs,
+  );
   minuterie = t;
   arret.addEventListener(
     "abort",

@@ -25,14 +25,17 @@ import path from "node:path";
 import { setTimeout as attendre } from "node:timers/promises";
 
 import {
+  bestEffort,
   ecrireSecret,
   ErreurPython,
   estDict,
+  estErreurAnnulation,
   FlottantPy,
   floatPy,
   getPy,
   gidGroupeCle,
   intPy,
+  isErrno,
   modePartage,
   ouPy,
   prefixePy,
@@ -41,6 +44,7 @@ import {
   stripPy,
   strPy,
   veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -122,12 +126,16 @@ export function lireDernierEnvoi(remote: Dict): Dict {
 /** `os.path.exists` : toute erreur vaut faux. */
 function existeOs(p: string): boolean {
   if (!p.isWellFormed() || p.includes("\0")) return false;
-  try {
-    statSync(p);
-    return true;
-  } catch {
-    return false;
-  }
+  return (
+    bestEffort(
+      "[backup] stat path",
+      () => {
+        statSync(p);
+        return true;
+      },
+      estErreurOs,
+    ) ?? false
+  );
 }
 
 function get(d: Dict, cle: string, defaut: unknown): unknown {
@@ -144,7 +152,8 @@ export function normalizeRemoteConfig(brut: unknown): Dict {
   const entier = (k: string, d: number): number => {
     try {
       return intPy(ouPy(get(r, k, d), d));
-    } catch {
+    } catch (e) {
+      if (!(e instanceof ErreurPython)) throw e;
       return d;
     }
   };
@@ -291,20 +300,23 @@ function assurerKnownHosts(cfg: Dict): void {
   const gid = gidGroupeCle();
   const chemin = strPy(cfg["known_hosts"]);
   if (gid === null || !chemin) return;
-  let fd: number;
-  try {
-    fd = openSync(
-      chemin,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-      0o600,
-    );
-  } catch {
-    return;
-  }
+  const ouvert = bestEffort(
+    "[backup] create known_hosts",
+    () =>
+      openSync(
+        chemin,
+        constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
+        0o600,
+      ),
+    (e) => isErrno(e, "EEXIST"),
+  );
+  if (ouvert === undefined) return;
+  const fd = ouvert;
   try {
     fchownSync(fd, -1, gid);
     fchmodSync(fd, 0o660);
-  } catch {
+  } catch (e) {
+    warnThrottled("[backup] known_hosts group setup failed, file removed", e);
     rmSync(chemin, { force: true });
   } finally {
     closeSync(fd);
@@ -399,15 +411,15 @@ export async function executerCommande(
 
 /** `key_fingerprint` : `ssh-keygen -lf` (best-effort, `null` si absente ou en échec). */
 export async function keyFingerprint(keyPath?: string): Promise<string | null> {
-  try {
-    const chemin = keyPath || (getRemoteConfig()["key_path"] as string);
-    if (!chemin || !existeOs(chemin)) return null;
-    const sortie = await lancer(["ssh-keygen", "-lf", chemin], 10);
-    if (sortie === null) return null;
-    return stripPy(sortie.stdout.toString("utf8")) || null;
-  } catch {
-    return null;
-  }
+  return (
+    (await bestEffort("[backup] key fingerprint", async () => {
+      const chemin = keyPath || (getRemoteConfig()["key_path"] as string);
+      if (!chemin || !existeOs(chemin)) return null;
+      const sortie = await lancer(["ssh-keygen", "-lf", chemin], 10);
+      if (sortie === null) return null;
+      return stripPy(sortie.stdout.toString("utf8")) || null;
+    })) ?? null
+  );
 }
 
 function sshOpts(cfg: Dict): string[] {
@@ -437,13 +449,12 @@ function sshOpts(cfg: Dict): string[] {
 /** `f` avec une config dont la clé est privée : celle de la config si elle l'est déjà (0600), sinon une copie 0600 dans un dossier 0700 du temporaire (OpenSSH refuse une clé lisible par le groupe), retirée après l'appel. */
 async function avecClePrivee<T>(cfg: Dict, f: (cfg: Dict) => Promise<T>): Promise<T> {
   const cle = strPy(cfg["key_path"]);
-  let mode: number;
-  try {
-    mode = statSync(cle).mode;
-  } catch {
-    return f(cfg);
-  }
-  if ((mode & 0o077) === 0) return f(cfg);
+  const mode = bestEffort(
+    "[backup] stat ssh key",
+    () => statSync(cle).mode,
+    (e) => isErrno(e, "ENOENT"),
+  );
+  if (mode === undefined || (mode & 0o077) === 0) return f(cfg);
   const dossier = mkdtempSync(path.join(tmpdir(), "elpis-cle-ssh-"));
   try {
     const copie = path.join(dossier, "cle");
@@ -578,17 +589,18 @@ export function sshError(msg: string): string {
 }
 
 function dossierInscriptible(d: string): boolean {
-  try {
-    if (!statSync(d).isDirectory()) return false;
-  } catch {
-    return false;
-  }
-  try {
-    accessSync(d, constants.W_OK);
-    return true;
-  } catch {
-    return false;
-  }
+  const estDossier = bestEffort("[backup] stat destination", () => statSync(d).isDirectory(), estErreurOs);
+  if (estDossier !== true) return false;
+  return (
+    bestEffort(
+      "[backup] check destination writable",
+      () => {
+        accessSync(d, constants.W_OK);
+        return true;
+      },
+      estErreurOs,
+    ) ?? false
+  );
 }
 
 /** `run_test` : connexion ou destination testée selon le connecteur. */
@@ -598,13 +610,8 @@ export async function runTest(): Promise<Dict> {
   if (!ok) return { ok: false, error: err };
   if (cfg["connector"] === "mounted") {
     const d = cfg["dest_path"] as string;
-    let estDossier: boolean;
-    try {
-      estDossier = statSync(d).isDirectory();
-    } catch {
-      estDossier = false;
-    }
-    if (!estDossier) return { ok: false, error: "Dossier introuvable (monté ?)" };
+    const estDossier = bestEffort("[backup] stat destination", () => statSync(d).isDirectory(), estErreurOs);
+    if (estDossier !== true) return { ok: false, error: "Dossier introuvable (monté ?)" };
     if (!dossierInscriptible(d)) return { ok: false, error: "Dossier non inscriptible" };
     return { ok: true, error: "" };
   }
@@ -787,8 +794,9 @@ export async function boucleSauvegarde(dep: DependancesBoucleSauvegarde): Promis
   for (;;) {
     try {
       await attendre(dep.tickMs ?? TICK_SECONDS * 1000, undefined, { signal: dep.arret });
-    } catch {
-      return;
+    } catch (e) {
+      if (dep.arret.aborted || estErreurAnnulation(e)) return;
+      throw e;
     }
     try {
       if (dep.leader && !(await dep.leader())) continue;

@@ -1412,7 +1412,7 @@
       ]
     },
     "db": {
-      "nom": "backup_db_1800000000.zip",
+      "nom": "backup_db_1800000000_incomplet.zip",
       "mode": 384,
       "membres": [
         {
@@ -1560,12 +1560,11 @@
       },
       "metriques": [
         [
-          "backup_created",
+          "backup_incomplete",
           1.0,
           {
             "scope": "db",
-            "skipped": 4,
-            "bytes": "<octets>"
+            "accounts": 0
           }
         ]
       ]

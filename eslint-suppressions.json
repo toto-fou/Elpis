@@ -302,59 +302,6 @@
       "count": 2
     }
   },
-  "apps/core/src/ops/bascule.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "apps/core/src/ops/entretien.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/ops/purge-revocations.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/ops/redemarrage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/ops/restauration.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/ops/sauvegarde-distante.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
-  "apps/core/src/ops/sauvegarde.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/ops/transfert.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/ops/travail-hote.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/ops/zip-disque.ts": {
-    "@typescript-eslint/only-throw-error": {
-      "count": 1
-    },
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/core/src/prompts/systeme.ts": {
     "elpis/no-silent-failure": {
       "count": 3

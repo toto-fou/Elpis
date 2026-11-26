@@ -170,7 +170,7 @@ function translate(src: string): Translation {
   let quantified = false;
   while (i < src.length) {
     const c = src[i] as string;
-    const wasQuantifier = quantified;
+    const wasQuantifier: boolean = quantified;
     quantified = false;
     if (c === "\\") i = escape(src, i, t, false);
     else if (c === "[") i = characterClass(src, i, t);

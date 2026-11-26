@@ -93,7 +93,9 @@ async function announcedModel(cfg: ConfigImage): Promise<string> {
   const delai = new Promise<never>((_, refus) =>
     controle.signal.addEventListener("abort", () => refus(controle.signal.reason), { once: true }),
   );
-  delai.catch(() => undefined);
+  delai.catch((e: unknown) => {
+    if (!controle.signal.aborted) throw e;
+  });
   try {
     return modelName({}, await Promise.race([capabilities(cfg, controle.signal), delai]));
   } catch (e) {

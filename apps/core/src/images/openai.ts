@@ -120,11 +120,7 @@ export class OpenAIProvider implements ImageProvider {
   private async appelBorne(c: ClientImages, req: ImageRequest, signal: AbortSignal | undefined) {
     if (signal?.aborted) throw annule();
     const controleur = new AbortController();
-    let cause: ImageError | null = null;
-    const couper = (e: ImageError): void => {
-      cause ??= e;
-      controleur.abort(e);
-    };
+    const couper = (e: ImageError): void => controleur.abort(e);
     const surStop = (): void => couper(annule());
     signal?.addEventListener("abort", surStop, { once: true });
     const minuterie = setTimeout(
@@ -153,7 +149,8 @@ export class OpenAIProvider implements ImageProvider {
         signal: controleur.signal,
       });
     } catch (e) {
-      if (cause !== null && e instanceof CancelledError) throw cause;
+      const raison: unknown = controleur.signal.reason;
+      if (raison instanceof ImageError && e instanceof CancelledError) throw raison;
       throw e;
     } finally {
       clearTimeout(minuterie);

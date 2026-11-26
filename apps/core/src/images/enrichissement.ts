@@ -3,7 +3,16 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { stripPy, BLANC_PY, longueurPy, lowerPy, prefixePy, splitPy } from "@elpis/common";
+import {
+  stripPy,
+  BLANC_PY,
+  longueurPy,
+  lowerPy,
+  prefixePy,
+  splitPy,
+  isErrno,
+  warnThrottled,
+} from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -33,7 +42,8 @@ function fragment(nom: string): string {
   let mtime: number;
   try {
     mtime = statSync(chemin).mtimeMs;
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[images] prompt fragment stat", e);
     return "";
   }
   const connu = cacheFragments.get(nom);
@@ -41,7 +51,8 @@ function fragment(nom: string): string {
   let texte: string;
   try {
     texte = stripPy(readFileSync(chemin, "utf-8").replace(/\r\n?/g, "\n"));
-  } catch {
+  } catch (e) {
+    warnThrottled("[images] prompt fragment read", e);
     texte = "";
   }
   cacheFragments.set(nom, [mtime, texte]);

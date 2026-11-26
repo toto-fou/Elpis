@@ -15,6 +15,7 @@ import {
   lire,
   longueurPy,
   prefixePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { prepareSource } from "@elpis/images";
@@ -257,7 +258,9 @@ export async function prendreCreneau(
     let pris = false;
     attente.then(
       () => (pris = true),
-      () => undefined,
+      (e: unknown) => {
+        if (!(e instanceof LLMQueueAborted)) warnThrottled("[images] queue slot wait failed", e);
+      },
     );
     await new Promise<void>((ok) => setImmediate(ok));
     if (!pris) await onWait();
@@ -267,7 +270,10 @@ export async function prendreCreneau(
       controleur.abort();
       attente.then(
         (s) => s.release(),
-        () => undefined,
+        (e2: unknown) => {
+          if (e2 !== e && !(e2 instanceof LLMQueueAborted))
+            warnThrottled("[images] queue slot release failed", e2);
+        },
       );
     }
     if (e instanceof LLMQueueAborted)

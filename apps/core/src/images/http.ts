@@ -17,6 +17,8 @@ import {
   estDict,
   lire,
   prefixePy,
+  bestEffort,
+  warnThrottled,
 } from "@elpis/common";
 import { certificatsPem } from "@elpis/http";
 
@@ -43,7 +45,8 @@ const contextes = new Map<string, ContexteTls>();
 function magasinSysteme(): readonly string[] {
   try {
     return getCACertificates("system");
-  } catch {
+  } catch (e) {
+    warnThrottled("[images] system CA store unavailable, bundled roots used", e);
     return rootCertificates;
   }
 }
@@ -87,7 +90,7 @@ export class ClientImages {
   }
 
   async fermer(): Promise<void> {
-    await this.agent.destroy().catch(() => undefined);
+    await bestEffort("[images] agent close", () => this.agent.destroy());
   }
 }
 

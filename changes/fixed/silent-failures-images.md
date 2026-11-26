@@ -1,1 +1,1 @@
-- Images: a truncated EXIF block still reads as "no orientation", but any other failure while parsing it is no longer swallowed.
+- Images: swallowed failures are narrowed or logged (system CA store fallback, prompt fragment reads, path and stat probes, agent close, queue slot waits); only missing files and invalid number or URL text still fall back silently.

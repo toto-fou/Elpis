@@ -67,7 +67,7 @@ A chat turn, from the request to the last event:
    **tool host** (`apps/toolhost`, :8765, a required service: the core never
    launches it itself); the account's identity travels in `_meta`. The
    account-bound families (memory, tasks, skills, charts) are served
-   in-process by main (`outils/mcp/en-processus.ts`).
+   in-process by main (`tools/mcp/en-processus.ts`).
 7. **Execution.** Shell commands run in the user's container
    (`docker exec`, privileges lowered to UID 10001). File tools, the editor and Git
    go through that container's agent

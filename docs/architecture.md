@@ -284,13 +284,13 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    `APP_MODE=admin` (console, `/api/admin/*`). `src/main.ts` (process,
    signals), `composition.ts` (dependency wiring), `familles/`
    (HTTP routes by family, mounted according to `APP_MODE`, listed in
-   `familles.ts`); chat: `tour/` (admission, preparation, execution, NDJSON
-   pump, persistence) and `boucle/` (agent loop); LLM: `llm/`
-   (providers, scheduler, health) and `contexte/` (budget, pruning,
-   compression, tokens); tools: `outils/`, `relais/` (to the tool host),
-   `memoire/`, `skills/`, `graphiques/`, `images/`, `rag/`, `voix/`;
-   operations: `admin/`, `administration/`, `ops/`, `observabilite/`,
-   `evenements/`, `routines/`, `executions/`, `notifications/`, `interface/`
+   `familles.ts`); chat: `turn/` (admission, preparation, execution, NDJSON
+   pump, persistence) and `loop/` (agent loop); LLM: `llm/`
+   (providers, scheduler, health) and `context/` (budget, pruning,
+   compression, tokens); tools: `tools/`, `relay/` (to the tool host),
+   `memory/`, `skills/`, `charts/`, `images/`, `rag/`, `voice/`;
+   operations: `admin/`, `administration/`, `ops/`, `observability/`,
+   `events/`, `routines/`, `executions/`, `notifications/`, `web/`
    (pages, static files, Vite manifest).
 2. **`apps/toolhost/`** — the tool host (`dist/main.mjs`): native MCP
    families, sandbox API (`bac/`, `fichiers/`, `git/`, `office/`, previews),
@@ -469,7 +469,7 @@ module variable:
 | **Database** | `packages/db` | Any state that must outlive the process (chats, routines, revoked sessions, subagent resume) |
 | **Internal main → admin channel** | `apps/core/src/events/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
 | **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
-| **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`tour/journal-run.ts`), shared JSONL journal (`evenements/journal-commun.ts`), tool category cache (`outils/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
+| **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`turn/journal-run.ts`), shared JSONL journal (`events/journal-commun.ts`), tool category cache (`tools/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
 
 A cancellation never goes through system events: a Stop ends the
 turn through its AbortSignal; the ✕ of a subagent targets the child, never the
@@ -535,8 +535,8 @@ flowchart LR
 Rules to follow without exception:
 
 - **A single `role:system`.** Some Jinja templates return 400 on the second one.
-  `foldOperationalBlock` (`contexte/assemblage.ts`) merges them;
-  `coalesceSystemMessages` (`boucle/chat-commun.ts`) coalesces at send time.
+  `foldOperationalBlock` (`context/assemblage.ts`) merges them;
+  `coalesceSystemMessages` (`loop/chat-commun.ts`) coalesces at send time.
 - **Fixed order** — a golden test checks that the system head is byte-identical
   across iterations. A variable order destroys the KV prefix cache.
 - **Structural exception**: messages carrying a compression summary
@@ -548,7 +548,7 @@ Rules to follow without exception:
   fragment alone, without `FRAGMENT_TOOLS`.
 - The `<runtime_context>` is **truthful**: it carries the **actual** reach of the
   sandbox network, resolved at assembly time from the account's applied profile
-  (`contexte/reseau.ts`: none; the allowed domains and ports, with only the
+  (`context/reseau.ts`: none; the allowed domains and ports, with only the
   number of address ranges and DNS resolvers, never an address range or
   resolver; or full access minus the ticked protections and IPv6; on both, no
   IPv6 for the shell and what the browser relay always refuses; the Git relay
@@ -630,7 +630,7 @@ the orchestrator: it imports them.
 | `contrat-resultat.ts` | tool failures | `resultIsError`, `resultIsToolFailure` |
 | `@elpis/contracts` (`stream-events.gen.ts`) | NDJSON stream registry | `STREAM_EVENTS`, `LOOP_EVENTS`, `NOT_DISPLAYED` |
 
-Calls written as text are parsed in `boucle/analyse-appels.ts`
+Calls written as text are parsed in `loop/analyse-appels.ts`
 (`extractToolCalls`, `stripToolCallMarkup`). A reply is a call only when it
 contains nothing else (`<tool_call>` or `<function=…>` tags, or bare JSON
 outside a code block); JSON or tags inside prose stay text and are shown as
@@ -728,8 +728,8 @@ counter stays true, and `finishOnLimit` receives the actual cause.
 
 **Injected dependencies.** The stream function and the tool call metric
 (`recordToolCallMetricSafe`) go through `LoopDeps`, set at startup
-(`boucle/branchements.ts`); the ports still open are in
-`boucle/ports.ts`.
+(`loop/branchements.ts`); the ports still open are in
+`loop/ports.ts`.
 
 ---
 
@@ -763,17 +763,17 @@ sequenceDiagram
 
 | Module (`apps/core/src/`) | Role |
 |---|---|
-| `familles/chat.ts` | the stream route, opening shared by the "Images" turn and the background task waker |
-| `familles/chat-controle.ts` | "Answer now", Stop, subagent Stop, generation state, active runs, reattachment (`/run/events`) |
-| `familles/chat-compression.ts` | manual compression and its state |
-| `tour/ouverture.ts`, `tour/admission.ts` | admission; presence lock (`acquireGenPresence`, reservation until `runTurn`), manual compactions in flight |
-| `tour/preparation.ts` | `prepareTurn` |
-| `tour/execution.ts` | `runTurn` (NDJSON generator): engine wait, loop, title, save, `final`, detach |
-| `tour/evenements.ts` | NDJSON pump (`drainCoalesced`), event filter after a Stop, model load tracking (`queue_status`) |
-| `tour/persistance.ts` | turn or partial message (`messageAssistant`, `messagePartiel`), optimistic write, end-of-turn `meta_json` writes |
-| `tour/historique.ts` | client ↔ database ↔ model history (`normalizeClientMessages`, `expandHistoryForLlm`), "Continue" (`splitForContinue`) |
-| `tour/journal-run.ts`, `tour/suivi-run.ts` | journal of a run's events, readable to reattach, including after a restart |
-| `tour/image.ts` | "Images" turn (body with `image_gen`): after the same guards as the model turn, handed to the image engine (`apps/core/src/images/`); same presence lock, same resumable journal, `kind=image` run; events `image_progress`, `image`, `image_prompt`, `image_error` |
+| `chat/routes.ts` | the stream route, opening shared by the "Images" turn and the background task waker |
+| `chat/routes-controle.ts` | "Answer now", Stop, subagent Stop, generation state, active runs, reattachment (`/run/events`) |
+| `chat/routes-compression.ts` | manual compression and its state |
+| `turn/ouverture.ts`, `turn/admission.ts` | admission; presence lock (`acquireGenPresence`, reservation until `runTurn`), manual compactions in flight |
+| `turn/preparation.ts` | `prepareTurn` |
+| `turn/execution.ts` | `runTurn` (NDJSON generator): engine wait, loop, title, save, `final`, detach |
+| `turn/evenements.ts` | NDJSON pump (`drainCoalesced`), event filter after a Stop, model load tracking (`queue_status`) |
+| `turn/persistance.ts` | turn or partial message (`messageAssistant`, `messagePartiel`), optimistic write, end-of-turn `meta_json` writes |
+| `turn/historique.ts` | client ↔ database ↔ model history (`normalizeClientMessages`, `expandHistoryForLlm`), "Continue" (`splitForContinue`) |
+| `turn/journal-run.ts`, `turn/suivi-run.ts` | journal of a run's events, readable to reattach, including after a restart |
+| `turn/image.ts` | "Images" turn (body with `image_gen`): after the same guards as the model turn, handed to the image engine (`apps/core/src/images/`); same presence lock, same resumable journal, `kind=image` run; events `image_progress`, `image`, `image_prompt`, `image_error` |
 
 **Main interfaces**
 
@@ -881,7 +881,7 @@ flowchart LR
   `base_url` of a user connector comes from the preset (anti-SSRF); only the
   admin enters a free one.
 - **OpenCode Zen** (`opencode`): gateway of the opencode project,
-  OpenAI-compatible, `https://opencode.ai/zen/v1`. `llm/fournisseurs/decouverte.ts`
+  OpenAI-compatible, `https://opencode.ai/zen/v1`. `llm/providers/decouverte.ts`
   spots the free models (suffix `-free`, the provider's convention —
   `GET /v1/models` carries no price), moves them to the top of the list and
   returns them in `free`, which the selector marks with a "Free" chip.
@@ -952,7 +952,7 @@ through `POST /api/admin/cache/invalidate`, or with the admin button.
 | Table | What it answers | Written by |
 |---|---|---|
 | **`usage_events`** | "Who consumed what, when, through which path?" — **one row per LLM turn**, ACTUAL backend usage, with `user_id`, `source`, `model`, `status` | `recordTurnUsage()` (`apps/core/src/observability/usage-contexte.ts`), called **in the LLM loop** |
-| `metric_events` | Non-LLM counters: sign-ins, sandbox writes, RAG, latency, throughput, `proc_*` | `logMetric()` (`observabilite/metriques-evenements.ts`) |
+| `metric_events` | Non-LLM counters: sign-ins, sandbox writes, RAG, latency, throughput, `proc_*` | `logMetric()` (`observability/metriques-evenements.ts`) |
 
 **Why this split.** Consumption used to be measured *at the caller*: the chat route
 logged the turn's metrics. Two consequences, both
@@ -1004,7 +1004,7 @@ entry carries `default` (membership in the **curated set** shown by default, see
 
 ### Time series
 
-`observabilite/series.ts` first builds **the calendar** of the window,
+`observability/series.ts` first builds **the calendar** of the window,
 then pours the aggregates into it: a bucket without data is `0` and each label
 carries its date (ISO); a window spanning midnight does not merge two
 days, and quiet hours are zero instead of disappearing. Time zone:
@@ -1014,7 +1014,7 @@ The "business hours" range (`metrics.business_hours`, default 8 am–7 pm
 Mon–Fri) separates what runs while someone is watching from what runs alone.
 
 To add a widget: one more entry in one of the families of
-`observabilite/fournisseurs/`, on the contract of `fournisseurs/base.ts`:
+`observability/fournisseurs/`, on the contract of `fournisseurs/base.ts`:
 
 ```ts
 fournisseur({
@@ -1257,7 +1257,7 @@ the other colors are semantic (status).
   (active feature) without changing its shape; `GET /api/skins/perso` gives `max`; the setting `skin = "perso:<id>"` is accepted only for the
   owner. Config: `skins.user_custom` (true by default, false: routes return
   403 and the skin goes back to the default) and `skins.user_max` (10). The account's folder goes
-  away with the account (`comptes/suppression.ts`) and follows the `SKINS_DIR` backup.
+  away with the account (`accounts/suppression.ts`) and follows the `SKINS_DIR` backup.
 - **Mascots.** A single registry `frontend/assets/mascotte/mascottes.json`,
   read by the server (validation of `welcome_mascot`) and served to the interface
   (`mascottes_catalogue`). Off by default: `welcome_mascot_on` absent or false
@@ -1456,7 +1456,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   `D` = `max_seconds` bounded by `TASK_CHILD_TIMEOUT_S` (`agents.background_timeout_s` in the background).
   *Hard deadline* `D`: a timer that cancels the child. *Soft deadline* `D − R`, reserve
   `R = min(D / 3, max(120 s, D / 10))` (`reserveSouple`). At the soft deadline, the current generation is
-  cut (`coupureAEcheance` in `boucle/tour-llm.ts`, text kept, half-emitted calls never executed)
+  cut (`coupureAEcheance` in `loop/tour-llm.ts`, text kept, half-emitted calls never executed)
   and the loop writes its synthesis without tools (`finishOnLimit`, `CONSIGNE_CLOTURE`: `Status: partial`,
   remaining work under `Left open`). Each tool call of the child is bounded by the core at
   the soft deadline (`executeSingleToolCall`: cut three seconds later, `timeout` "execution NOT
@@ -1511,7 +1511,7 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
   unwritten point. Every envelope of an interrupted run carries the `task_id` as soon as the child has a tool
   result; `TASK_RESUMES_MAX_PAR_TOUR` (3) resumes of the same agent per turn. **Interrupted
   children**: after a restart, the chat's first user turn receives
-  `<interrupted_subagents>` (`tour/enfants-interrompus.ts`, chat journals without `.end`, five children
+  `<interrupted_subagents>` (`turn/enfants-interrompus.ts`, chat journals without `.end`, five children
   at most) through the question suffix, marked once (`<run>.annonce`). **Parent turn Stop**:
   `AppelIntegre.rendreSiAnnule` deposits `task_cancelled` with the `task_id` in the partial batch before
   the snapshot.
@@ -1656,7 +1656,7 @@ sequenceDiagram
 - **No button for thinking models**: resuming an incomplete chain of thought
   gives inconsistent results.
 - ⚠ A run's tool history (`RunRecord.runToolHistory`,
-  `boucle/run.ts`) is a **delta**, not a running total: a running total made
+  `loop/run.ts`) is a **delta**, not a running total: a running total made
   "Generation interrupted" appear.
 
 ---
@@ -1902,9 +1902,9 @@ business skills are those of the accounts or the admin. ⚠ Do not bundle an orp
 **Creation assistants.** On the frontend, `features/chat/core/assistants.ts` describes each assistant (scoping
 fields, tool categories, pinned skill, opener); a single `FormulaireAssistant` and a single `lancerAssistant`
 serve them. In the core, `routine_save` and `ask_user` are **built-in tools of the turn** (like `generate_image`,
-`task` and `rag_*`), with no MCP family: `outils/integres/routine.ts` creates a routine **always paused** through the
+`task` and `rag_*`), with no MCP family: `tools/integres/routine.ts` creates a routine **always paused** through the
 shared validation `routines/validation.ts` (the form's), with only the known local categories and
-no external server; `outils/integres/question.ts` shows the questionnaire. `routine_save` is offered when
+no external server; `tools/integres/question.ts` shows the questionnaire. `routine_save` is offered when
 tools are active, outside plan mode, and the `routine_tool_enabled` setting is not unchecked; `ask_user` as soon as
 tools are active, plan mode included. Neither is offered to an ephemeral turn (Studio). They are
 hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_for` policy, and
@@ -1914,7 +1914,7 @@ hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_f
 `creer-un-agent` (category `skill`); the Agents page opens it through the header's Assistant button and through a card
 as long as no personal agent exists. The `fonction:agents` prerequisite of `manquantes` reads `features`: with subagents
 turned off by the administrator, a toast says the agent will be drafted without being saved. In the core,
-`outils/integres/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
+`tools/integres/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
 non-empty persona and description, known local categories, `mcp_server_ids` among the account's servers open
 to agents, bounded budgets, thinking), then passes it to `validateCustomAgents`, the validation of PUT
 `/api/settings`, and writes it to the account's `custom_agents` with `enabled: false`, under `mergeUserSettings`. A name
@@ -2061,7 +2061,7 @@ stays in Python, in the `rag_app` extractor.
 | Component | Where | Role |
 |---|---|---|
 | Rights | `rag/acces.ts` | The account's RAG right (`rag.groups`; the admin always has it), owner or reader role, readable collections; 3 s cache invalidated across processes |
-| Collections, publication | `rag/collections.ts`, `familles/rag.ts` | A collection belongs to one account; visibility private, groups or everyone; a reader modifies nothing |
+| Collections, publication | `rag/collections.ts`, `rag/routes.ts` | A collection belongs to one account; visibility private, groups or everyone; a reader modifies nothing |
 | Store | `rag/magasin.ts` | `<rag.store_dir>/<uid>/<collection>/sources/<doc>.<ext>` (original), `extraits/<doc>.json` (structured text, reindexing without re-extracting), `pages/<doc>/<n>.webp` (render cache); paths built from validated identifiers, no link followed; `.purges/` keeps the purges to redo |
 | Upload | `rag/depot.ts` | Streamed write (`.part`, sha256, caps), quotas and duplicates under lock |
 | Indexing | `rag/travailleur.ts`, `rag/indexeur.ts` | Single leader in main; database queue (`rag_jobs`), 2 documents at a time across the instance and 1 per account (`rag.indexation`), resume after restart; extraction, chunking (512 tokens, overlap 64; a regex runs in a thread: too slow (2 s per run) or over 60 s for the document, the document fails with `chunking_timeout`), batched embeddings, BM25, Qdrant write then removal of the old passages |
@@ -2110,7 +2110,7 @@ exactly the format whisper expects, so no transcoding server-side. Splitting the
 response into sentences also lives in the browser:
 it works on a stream that is still being generated. The server cleans up the
 markdown of each chunk (`apps/core/src/voice/texte.ts`) and filters whisper
-hallucinations (`voix/filtre.ts`) — two runtime guarantees that hold
+hallucinations (`voice/filtre.ts`) — two runtime guarantees that hold
 for any caller.
 
 **Reading a tool-using turn.** Once a `tool_call` has passed, the frontend routes

@@ -225,7 +225,7 @@ enforce it, with a suppression baseline that only shrinks.
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
   chat, editor, terminal, admin, reglages, routines, studio, images, voix,
   mascotte, skills), `components/<domain>/` (SFCs
-  `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `modeles/`
+  `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `models/`
   (pure functions), `app/root/` (root: shared state, session, module
   mounting, keyboard).
 - Network: JSON received as `unknown` and validated at the boundaries by the Zod schemas

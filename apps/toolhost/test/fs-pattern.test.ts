@@ -144,7 +144,7 @@ describe("Python-only constructs are refused by name", () => {
     ["(?a)x", "inline flag", "(?a)"],
   ])("%s", (pattern, construct, token) => {
     const message = refused(pattern).message;
-    expect(message).toContain(`unsupported Python-only construct: ${construct}`);
+    expect(message).toContain(`unsupported construct: ${construct}`);
     expect(message).toContain(token);
     expect(message).toContain("JavaScript regular expression");
   });
@@ -249,4 +249,17 @@ describe("guards kept", () => {
       installerDelaiRegex(null);
     }
   }, 30_000);
+});
+
+describe("compiling never runs the model's pattern", () => {
+  it("a heavily nested optional pattern compiles at once and keeps its group count", () => {
+    const debut = performance.now();
+    const p = compilePattern("(?:(?:(a?){100}){100}){100}");
+    expect(performance.now() - debut).toBeLessThan(50);
+    expect(p.groups).toBe(1);
+  });
+  it("a very deeply nested pattern compiles without being run", () => {
+    const deep = `${"(?:".repeat(20000)}a${")".repeat(20000)}`;
+    expect(compilePattern(deep).groups).toBe(0);
+  });
 });

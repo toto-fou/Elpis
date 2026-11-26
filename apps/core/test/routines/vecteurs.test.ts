@@ -21,6 +21,7 @@ import {
   stripMcpSecrets,
 } from "../../src/routines/magasin";
 import { sansAgentsDeRoutine } from "../ecart-routines-sans-agents";
+import { astral } from "../vecteurs-moteur";
 
 type Cas<E, S> = { entree: E; sortie: S };
 
@@ -71,9 +72,6 @@ describe("validate_cron", () => {
     expect(obtenu).toEqual(V.cron);
   });
 });
-
-/** Retired vector cases: they pin Python code-point cuts; the cuts now count UTF-16 units, so a case with an astral character is not comparable. */
-const astral = (x: unknown): boolean => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(x));
 
 describe("normalisations du magasin", () => {
   it("skills, compteurs, politique de notification, titres", () => {

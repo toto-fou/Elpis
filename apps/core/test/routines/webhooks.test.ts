@@ -19,6 +19,7 @@ import { createRoutine, markRunCancelled, setRoutineWebhook } from "../../src/ro
 import { Planificateur } from "../../src/routines/planificateur";
 import { brancheDe, LimiteurDebit, resumeEvenement } from "../../src/routines/webhooks";
 import { appTest } from "../aides";
+import { astral } from "../vecteurs-moteur";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
 configurerCoffre({
@@ -53,9 +54,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-
-/** Retired vector cases: they pin Python code-point cuts; the cuts now count UTF-16 units, so a case with an astral character is not comparable. */
-const astral = (x: unknown): boolean => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(x));
 
 describe("résumé d'événement et branche (vecteurs purs)", () => {
   it.each(V.resumes.map((r, i) => [i, ...r] as const))("cas %i", (i, event, texte) => {

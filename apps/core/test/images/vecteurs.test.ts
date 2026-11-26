@@ -68,6 +68,7 @@ import { decoder, lireVecteurs } from "../vecteurs-moteur";
 import { lireJpeg, webpAvecAlpha } from "./fabrique";
 import { FauxMoteur } from "./faux-moteur";
 import type { ReponseScriptee } from "./faux-moteur";
+import { astral } from "../vecteurs-moteur";
 
 type V = Record<string, unknown>;
 const vecteurs = lireVecteurs<V>("images");
@@ -131,9 +132,6 @@ async function issueAsync(f: () => Promise<unknown>): Promise<V> {
     return { erreur: { code: e.code, message: e.message, status: e.status } };
   }
 }
-
-/** Retired vector cases: they pin Python code-point counts; the caps now count UTF-16 units, so a case with an astral character is not comparable. */
-const astral = (x: unknown): boolean => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(x));
 
 describe("configuration (shared_infra/image/config.py)", () => {
   it("parse_size, round_step, size_for_ratio, engine_origin", () => {

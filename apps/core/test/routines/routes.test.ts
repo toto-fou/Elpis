@@ -23,6 +23,7 @@ import { invalidateSkillsScanCache } from "../../src/skills/bibliotheque";
 import { appTest } from "../aides";
 import { sansAgentsDeRoutine } from "../ecart-routines-sans-agents";
 import { ecrireArbre, poserEnv } from "../skills/arbre";
+import { astral } from "../vecteurs-moteur";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
 configurerCoffre({
@@ -166,11 +167,8 @@ describe.each(MOTEURS)("routes des routines rejouées contre le Python (%s)", (m
   }, 60_000);
 });
 
-/** Retired vector cases: they pin Python code-point cuts; the cuts now count UTF-16 units, so a case with an astral character is not comparable. */
-const astral = (x: unknown): boolean => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(x));
-
 describe("validations sans équivalent dans les vecteurs", () => {
-  it("prompts bornés à 200 000 unités UTF-16 (une émoji = deux)", async () => {
+  it("prompts are capped at 200,000 UTF-16 units (an emoji counts two)", async () => {
     const banc = await monterBanc("sqlite");
     try {
       const poster = (corps: unknown) =>

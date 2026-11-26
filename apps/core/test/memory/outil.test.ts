@@ -30,8 +30,8 @@ import {
 } from "../../src/memory/outil";
 import type { DependancesMemoire } from "../../src/memory/outil";
 import { storeFor } from "../../src/memory/portee";
-import { lireVecteurs } from "../vecteurs-moteur";
-import { astral, sansCompteurs } from "./aides-astral";
+import { astral, lireVecteurs } from "../vecteurs-moteur";
+import { sansCompteurs } from "./aides-astral";
 import { remplirSessions } from "./aides-sessions";
 import type { SpecSessions } from "./aides-sessions";
 

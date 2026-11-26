@@ -19,7 +19,8 @@ import {
 } from "@elpis/common";
 
 import { CTX } from "../../src/context/config-contexte";
-import { astral } from "./aides-astral";
+import { sansCompteurs } from "./aides-astral";
+import { astral } from "../vecteurs-moteur";
 import * as journalMemoire from "../../src/memory/journal";
 import type { Ecriture } from "../../src/memory/journal";
 import {
@@ -164,7 +165,6 @@ describe("magasin : découpage, ids, normalisation (vecteurs Python)", () => {
 
 describe("magasin : scénarios d'écriture (résultats et octets du fichier)", () => {
   it.each(V.scenarios.map((s, i) => [i, s] as const))("scénario %i", async (_i, sc) => {
-    if (astral(sc)) return;
     const chemin = path.join(await dossierTemporaire(), "MEMORY.md");
     if (sc.initial !== null && sc.initial !== undefined) await writeFile(chemin, sc.initial, "utf8");
     if (sc.initial_octets) await writeFile(chemin, Buffer.from(sc.initial_octets, "hex"));
@@ -179,7 +179,10 @@ describe("magasin : scénarios d'écriture (résultats et octets du fichier)", (
         expect(levee, contexte).toBeInstanceOf(Error);
         expect((levee as ErreurPython).type, contexte).toBe(TYPES[etape.erreur] ?? etape.erreur);
       } else {
-        expect(json(await appliquer(store, etape.op)), contexte).toBe(json(etape.resultat));
+        const obtenu = await appliquer(store, etape.op);
+        if (astral(sc))
+          expect(json(sansCompteurs(obtenu)), contexte).toBe(json(sansCompteurs(etape.resultat)));
+        else expect(json(obtenu), contexte).toBe(json(etape.resultat));
       }
       expect(await octets(chemin), contexte).toBe(etape.fichier);
     }
@@ -191,15 +194,14 @@ describe("magasin : bloc du prompt système", () => {
     const espion = vi.spyOn(CTX, "override");
     try {
       for (const c of V.rendus) {
-        if (astral(c)) continue;
         espion.mockImplementation((chemin: string, defaut = "") =>
           chemin === "memory.header_template" ? c.gabarit : defaut,
         );
         const chemin = path.join(await dossierTemporaire(), c.label);
         if (c.brut) await writeFile(chemin, c.brut, "utf8");
-        expect(await new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock(), json(c)).toBe(
-          c.rendu,
-        );
+        const rendu = await new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock();
+        if (astral(c)) expect(sansCompteurs(rendu), json(c)).toBe(sansCompteurs(c.rendu));
+        else expect(rendu, json(c)).toBe(c.rendu);
       }
     } finally {
       espion.mockRestore();

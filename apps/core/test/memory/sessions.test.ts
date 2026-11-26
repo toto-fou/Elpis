@@ -20,8 +20,8 @@ import {
   sessionSearchFts,
   sessionSearchSnippets,
 } from "../../src/memory/sessions";
-import { lireVecteurs } from "../vecteurs-moteur";
-import { astral } from "./aides-astral";
+import { astral, lireVecteurs } from "../vecteurs-moteur";
+
 import { degraderPleinTexte, rejouerRecherches, remplirSessions } from "./aides-sessions";
 import type { Reponse, SpecSessions } from "./aides-sessions";
 

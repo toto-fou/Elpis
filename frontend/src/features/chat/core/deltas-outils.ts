@@ -10,6 +10,7 @@ import type { EtatChampChaine } from "../../../utils/helpers-json.ts";
 import { fmtTokens, PREFIXE_STATUT_DELTA } from "./formats.ts";
 import type { CoeurChat } from "./liens.ts";
 import type { DonneesFlux } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 interface EtatEcriture {
   key: string;
@@ -53,8 +54,8 @@ export function creerDeltasOutils(c: CoeurChat) {
     if (st.opened && !st.failed && st.path)
       try {
         void ctx.streamFinalize?.(st.path, { success: false });
-      } catch {
-        /* éditeur absent */
+      } catch (err) {
+        journal.debug("[chat] editor stream finalize unavailable", err);
       }
   }
 
@@ -86,7 +87,9 @@ export function creerDeltasOutils(c: CoeurChat) {
       .finally(() => {
         if (files.get(key) === suite) files.delete(key);
       })
-      .catch(() => undefined);
+      .catch((err: unknown) =>
+        journal.debug("[chat] tool stream delta failed (reported by its own caller)", err),
+      );
     return suite;
   }
 
@@ -262,7 +265,10 @@ export function creerDeltasOutils(c: CoeurChat) {
   ): Promise<{ handled: boolean; ok?: boolean; path?: string; preSnapshot?: string | null }> {
     const enVol: Promise<void>[] = [];
     for (const [k, p] of files.entries()) if (k.startsWith((chatId || "local") + ":")) enVol.push(p);
-    if (enVol.length) await Promise.all(enVol.map((p) => p.catch(() => undefined)));
+    if (enVol.length)
+      await Promise.all(
+        enVol.map((p) => p.catch((err: unknown) => journal.debug("[chat] tool stream delta failed", err))),
+      );
     const nomResultat = String(data.name || "").toLowerCase();
     const entrees = [...etats.entries()]
       .filter(([, v]) => v.chatId === chatId && v.opened && !v.failed)
@@ -278,8 +284,8 @@ export function creerDeltasOutils(c: CoeurChat) {
     try {
       const p: unknown = JSON.parse(typeof o.resultStr === "string" && o.resultStr ? o.resultStr : "{}");
       if (p && typeof p === "object" && (p as { ok?: unknown }).ok === false) ok = false;
-    } catch {
-      /* résultat non JSON */
+    } catch (err) {
+      journal.debug("[chat] tool result is not JSON", err instanceof Error ? err.name : "unknown");
     }
     const preSnapshot = meilleur.preSnapshot || null;
     const chemin = meilleur.path || "";
@@ -304,8 +310,8 @@ export function creerDeltasOutils(c: CoeurChat) {
       if (v.opened && !v.failed && v.path)
         try {
           await ctx.streamFinalize?.(v.path, { success: false });
-        } catch {
-          /* éditeur absent */
+        } catch (err) {
+          journal.debug("[chat] editor stream finalize unavailable", err);
         }
     }
     if (chatId !== undefined) purgeToolStreams(chatId);
@@ -321,7 +327,9 @@ export function creerDeltasOutils(c: CoeurChat) {
   async function resetToolStreamsForIter(chatId: string, iter: unknown): Promise<void> {
     const pref = chatId + ":" + String(iter) + ":";
     const enVol: Promise<void>[] = [];
-    for (const [k, p] of files.entries()) if (k.startsWith(pref)) enVol.push(p.catch(() => undefined));
+    for (const [k, p] of files.entries())
+      if (k.startsWith(pref))
+        enVol.push(p.catch((err: unknown) => journal.debug("[chat] tool stream delta failed", err)));
     if (enVol.length) await Promise.all(enVol);
     for (const [k, v] of Array.from(etats.entries())) {
       if (v.chatId !== chatId || v.iter !== iter) continue;

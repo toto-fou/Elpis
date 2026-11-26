@@ -11,6 +11,7 @@ import { cloreTour } from "./cloture.ts";
 import type { RunLu } from "./etat.ts";
 import { fmtTokens } from "./formats.ts";
 import type { CoeurChat } from "./liens.ts";
+import { captureSessionGuard } from "./session-guard.ts";
 import { garderPourPersistance, projeterPourPersistance } from "./persistance.ts";
 import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./rendu-flux.ts";
 import type { DonneesFlux, MessageChat, Objet } from "./types.ts";
@@ -176,7 +177,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       }
       e.chats.value.unshift({ id, title: titre, updated_at: Date.now() / 1000 });
       return id;
-    } catch {
+    } catch (err) {
+      journal.avertir("[chat] chat creation failed", err);
       return false;
     }
   }
@@ -237,8 +239,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       try {
         const corps: unknown = await rep.json();
         detail = estObjet(corps) ? corps["detail"] : null;
-      } catch {
-        /* corps illisible */
+      } catch (err) {
+        journal.debug("[chat] error body unreadable", err);
       }
       const codes: Readonly<Record<number, string>> = {
         403: "forbidden",
@@ -265,8 +267,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       const corps: unknown = await rep.json();
       detail = estObjet(corps) ? corps["detail"] : null;
       raison = typeof detail === "string" ? detail : String((estObjet(detail) && detail["code"]) || "");
-    } catch {
-      /* corps illisible */
+    } catch (err) {
+      journal.debug("[chat] error body unreadable", err);
     }
     if (raison === "engine_unavailable" && imageGen) {
       marquerErreur({
@@ -292,8 +294,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
         e.selectedConnector.value = "";
         try {
           localStorage.setItem("selected_connector", "");
-        } catch {
-          /* stockage indisponible */
+        } catch (err) {
+          journal.debug("[chat] selected connector not stored", err);
         }
       }
       void l.loadLlmConnectors();
@@ -579,8 +581,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
           if (rep.ok) l.markRunActive(run.chatId);
           try {
             ctl.abort();
-          } catch {
-            /* déjà interrompu */
+          } catch (err) {
+            journal.debug("[chat] abort already done", err);
           }
           return;
         }
@@ -640,8 +642,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       if (e.abortController.value) {
         try {
           e.abortController.value.abort();
-        } catch {
-          /* déjà interrompu */
+        } catch (err) {
+          journal.debug("[chat] abort already done", err);
         }
         e.abortController.value = null;
         await attendre(0);
@@ -740,8 +742,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
             }
           }
         }
-      } catch {
-        /* non bloquant */
+      } catch (err) {
+        journal.debug("[chat] compression step cleanup failed", err);
       }
     e.compressionProgress.value = 0;
     e.compressionStatus.value = null;
@@ -798,15 +800,39 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     );
   }
 
-  function annulerCote(chatId: string): void {
-    const cid = chatId.startsWith("__") ? r.currentChatId.value || "" : chatId;
+  /** Demande l'arrêt côté serveur ; un refus serveur ou une panne de transport est signalé à l'utilisateur. */
+  function demanderArret(cid: string): void {
+    const sessionActive = captureSessionGuard(() => r.user.value, session);
+    const prevenir = (): void => {
+      if (!sessionActive()) return;
+      ctx.showToast(
+        "L'arrêt n'a pas pu être demandé au serveur. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      );
+    };
     void ctx
       .fetchAuth("/api/chat/cancel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cid ? { chat_id: cid } : {}),
       })
-      .catch(() => null);
+      .then(
+        (rep) => {
+          if (!rep || rep.status >= 500) {
+            journal.avertir(`[chat] cancel request failed: ${rep ? "HTTP " + rep.status : "no response"}`);
+            prevenir();
+          }
+        },
+        (err: unknown) => {
+          journal.avertir("[chat] cancel request failed", err);
+          prevenir();
+        },
+      );
+  }
+
+  function annulerCote(chatId: string): void {
+    const cid = chatId.startsWith("__") ? r.currentChatId.value || "" : chatId;
+    demanderArret(cid);
   }
 
   function stopGeneration(): void {
@@ -819,8 +845,8 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     if (e.abortController.value) {
       try {
         e.abortController.value.abort();
-      } catch {
-        /* déjà interrompu */
+      } catch (err) {
+        journal.debug("[chat] abort already done", err);
       }
       e.abortController.value = null;
     }
@@ -884,28 +910,27 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chat_id: cid0 }),
         });
-        const d: unknown = rep ? await rep.json().catch(() => null) : null;
+        const d: unknown = rep
+          ? await rep.json().catch((err: unknown) => {
+              journal.debug("[chat] side cancel body unreadable", err);
+              return null;
+            })
+          : null;
         if (estObjet(d) && d["ok"]) {
           l.patch(assistantIdx, { thinkingOpen: false });
           return;
         }
       }
-    } catch {
-      /* moteur ancien : repli */
+    } catch (err) {
+      journal.debug("[chat] side cancel unavailable, falling back", err);
     }
     const cid = r.currentChatId.value || "";
-    void ctx
-      .fetchAuth("/api/chat/cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cid ? { chat_id: cid } : {}),
-      })
-      .catch(() => null);
+    demanderArret(cid);
     if (e.abortController.value) {
       try {
         e.abortController.value.abort();
-      } catch {
-        /* déjà interrompu */
+      } catch (err) {
+        journal.debug("[chat] abort already done", err);
       }
       e.abortController.value = null;
     }

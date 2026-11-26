@@ -1227,9 +1227,109 @@ describe("historique : suppression et actions groupées", () => {
   });
 });
 
+describe("visible failures", () => {
+  it("chat list: a refused refresh shows one message until the list loads again", async () => {
+    let ok = false;
+    const { api, toasts } = monter(null, {
+      fetch: async () => (ok ? json({ items: [] }) : json({}, 500)),
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await api.loadChatsList();
+    await api.loadChatsList();
+    expect(toasts.map((t) => t.message)).toEqual([
+      expect.stringContaining("La liste des conversations n'a pas pu être mise à jour"),
+    ]);
+    ok = true;
+    await api.loadChatsList();
+    ok = false;
+    await api.loadChatsList();
+    expect(toasts).toHaveLength(2);
+  });
+
+  it("chat list: no response is traced only, without a message", async () => {
+    const { api, toasts } = monter(null, { fetch: async () => null });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await api.loadChatsList();
+    expect(toasts).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[chat] chat list load: no response"));
+  });
+});
+
 describe("recherche", () => {
-  const monterRecherche = (fetchAuth: (url: string) => Promise<Response | null>) =>
-    creerRechercheChat(Vue, null, { fetchAuth });
+  const monterRecherche = (
+    fetchAuth: (url: string) => Promise<Response | null>,
+    showToast: (message: string, type?: string) => void = () => undefined,
+    readUser?: () => unknown,
+  ) => creerRechercheChat(Vue, null, { fetchAuth, showToast, readUser });
+
+  it("search: a refused or failed request shows a message", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const messages: string[] = [];
+    const r = monterRecherche(
+      () => Promise.resolve(json({}, 500)),
+      (m) => messages.push(m),
+    );
+    (r.chatSearch as Ref<string | null>).value = "abc";
+    await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    expect(messages).toEqual([expect.stringContaining("La recherche n'a pas abouti")]);
+    expect(r.isSearchingChats.value).toBe(false);
+  });
+
+  it("search: a failing search warns once until a search succeeds again", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const messages: string[] = [];
+    let ok = false;
+    const r = monterRecherche(
+      () => Promise.resolve(ok ? json({ items: [] }) : json({}, 500)),
+      (m) => messages.push(m),
+    );
+    for (const saisie of ["a", "ab", "abc"]) {
+      (r.chatSearch as Ref<string | null>).value = saisie;
+      await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    }
+    expect(messages).toHaveLength(1);
+    ok = true;
+    (r.chatSearch as Ref<string | null>).value = "abcd";
+    await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    ok = false;
+    (r.chatSearch as Ref<string | null>).value = "abcde";
+    await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    expect(messages).toHaveLength(2);
+  });
+
+  it("search: no message when the null response only means the session ended", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const messages: string[] = [];
+    let user: { id: number } | null = { id: 1 };
+    const r = monterRecherche(
+      async () => {
+        user = null;
+        return null;
+      },
+      (m) => messages.push(m),
+      () => user,
+    );
+    (r.chatSearch as Ref<string | null>).value = "abc";
+    await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    expect(messages).toEqual([]);
+  });
+
+  it("search: no response shows a message", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const messages: string[] = [];
+    const r = monterRecherche(
+      () => Promise.resolve(null),
+      (m) => messages.push(m),
+    );
+    (r.chatSearch as Ref<string | null>).value = "abc";
+    await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);
+    expect(messages).toEqual([expect.stringContaining("La recherche n'a pas abouti")]);
+    expect(r.isSearchingChats.value).toBe(false);
+  });
 
   it("surlignage différé, effacement immédiat, fermeture qui vide", async () => {
     vi.useFakeTimers();

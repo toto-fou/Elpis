@@ -6,6 +6,7 @@ import { fmtTokenCount, tokenBreakdown } from "../../utils/utils-purs.ts";
 import type { DetailTokens } from "../../utils/utils-purs.ts";
 import { telechargerBlob } from "./export.ts";
 import type { FetchAuth } from "./stream/aides.ts";
+import { journal } from "../../platform/journal";
 
 export interface EtatDetailsRun {
   runId: string;
@@ -174,7 +175,8 @@ export function runEventState(ev: EvenementRun | null | undefined): string {
 export function runClock(ts: unknown): string {
   try {
     return new Date(Number(ts) * 1000).toLocaleTimeString("fr-FR");
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] timestamp not formattable", err);
     return "";
   }
 }
@@ -251,7 +253,10 @@ export function setupRunDetails(_vue: unknown, ctx: { fetchAuth?: FetchAuth } | 
       const r = await lire(runExportHref(id), { headers: { [ENTETE_CONSOLE]: "1" } }, true);
       if (!r) return echec("Export impossible (réseau ou session).");
       if (!r.ok) {
-        const corps = (await r.json().catch(() => null)) as { detail?: unknown } | null;
+        const corps = (await r.json().catch((err: unknown) => {
+          journal.debug("[chat] export error body unreadable", err);
+          return null;
+        })) as { detail?: unknown } | null;
         return echec(typeof corps?.detail === "string" ? corps.detail : `Export refusé (HTTP ${r.status}).`);
       }
       telechargerBlob(await r.blob(), `execution-${id}.json`);

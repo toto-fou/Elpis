@@ -5,6 +5,7 @@ import { getToolPillsFor, mdSnippet, toolKeyArg } from "./formats.ts";
 import type { Pastilles } from "./formats.ts";
 import type { CoeurChat, EntreeAffichee } from "./liens.ts";
 import type { EtapeChat, ExecutionTache, MessageChat } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 export interface MetaShell {
   n: number;
@@ -225,8 +226,8 @@ export function creerSegmentsVue(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ child_id: run.id }),
       });
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[chat] child run acknowledgement failed", err);
     }
   }
 

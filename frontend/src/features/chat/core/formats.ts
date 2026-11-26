@@ -5,6 +5,7 @@ import { fmtDuree } from "../tools/format.ts";
 import type { DetailTokens } from "../../../utils/utils-purs.ts";
 import { libelleChargementModele } from "../affichage.ts";
 import type { EtapeChat, MessageChat, Objet } from "./types.ts";
+import { journal } from "../../../platform/journal";
 
 export const PREFIXE_STATUT_DELTA = "Appel d'outil";
 
@@ -57,7 +58,8 @@ export function fmtNoticeTs(ts: unknown): string {
       hour: "2-digit",
       minute: "2-digit",
     });
-  } catch {
+  } catch (err) {
+    journal.debug("[chat] timestamp not formattable", err);
     return "";
   }
 }

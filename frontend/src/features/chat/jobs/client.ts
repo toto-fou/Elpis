@@ -2,6 +2,7 @@
 /** frontend/src/features/chat/jobs/client.ts — routes des tâches de fond : liste, arrêt, interrupteur de réveil, saisie en cours ; JSON validé par les schémas du contrat. */
 import { schemaReponseArretJobs, schemaReponseJobs, schemaReponseReveilChat } from "@elpis/contracts";
 import type { ReponseArretJobs, ReponseJobs } from "@elpis/contracts";
+import { journal } from "../../../platform/journal";
 
 export type FetchJobs = (
   url: string,
@@ -22,7 +23,10 @@ async function lire<T>(
   schema: { safeParse(x: unknown): { success: true; data: T } | { success: false } },
 ): Promise<T | null> {
   if (!res || !res.ok) return null;
-  const brut: unknown = await res.json().catch(() => null);
+  const brut: unknown = await res.json().catch((err: unknown) => {
+    journal.avertir("[chat] jobs response unreadable", err);
+    return null;
+  });
   const r = schema.safeParse(brut);
   return r.success ? r.data : null;
 }

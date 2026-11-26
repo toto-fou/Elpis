@@ -2,6 +2,9 @@
 /** frontend/src/features/chat/history/recherche.ts — recherche dans la conversation (surlignage différé) et dans l'historique des chats (titres du volet filtrés aussitôt, requête différée qui les complète, seule la dernière s'applique). */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
+import { journal } from "../../../platform/journal";
+import { captureSessionGuard } from "../core/session-guard";
+import type { SessionGenerations } from "../core/session-guard";
 
 export type FetchAuth = (
   url: string,
@@ -72,10 +75,16 @@ export function fusionnerResultats<C extends LigneTrouvee, S extends LigneTrouve
 export function creerRechercheChat(
   vue: VueFabrique,
   _refs: unknown,
-  ctx: { fetchAuth: FetchAuth },
+  ctx: {
+    fetchAuth: FetchAuth;
+    showToast(message: string, type?: string): void;
+    /** Current user, to stay silent when a null response only means the session ended. */
+    readUser?: () => unknown;
+    session?: SessionGenerations | null;
+  },
 ): RechercheChat {
   const { ref, watch, nextTick } = vue;
-  const { fetchAuth } = ctx;
+  const { fetchAuth, showToast } = ctx;
   const messageSearch = ref("");
   const messageSearchActive = ref(false);
   // Miroir différé de la saisie : seul lui re-rend les lignes ; l'effacement est immédiat.
@@ -123,15 +132,33 @@ export function creerRechercheChat(
   // Jeton : une réponse lente d'une requête dépassée n'écrit rien et n'éteint pas l'indicateur.
   let sequence = 0;
 
+  // One message until a search succeeds again (a failing search would otherwise warn on every keystroke).
+  let echecSignale = false;
+  function signalerRechercheEchouee(cause: unknown, sessionActive: () => boolean): void {
+    journal.avertir("[chat] chat search failed", cause);
+    if (echecSignale || !sessionActive()) return;
+    echecSignale = true;
+    showToast(
+      "La recherche n'a pas abouti. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   async function chercher(q: string, seq: number): Promise<void> {
+    const sessionActive = captureSessionGuard(ctx.readUser, ctx.session);
     try {
       const res = await fetchAuth("/api/saved/chats/search?q=" + encodeURIComponent(q), {}, true);
       if (res && res.ok) {
         const corps: unknown = await res.json();
-        if (seq === sequence) chatSearchResults.value = lireResultats(corps);
+        if (seq === sequence) {
+          echecSignale = false;
+          chatSearchResults.value = lireResultats(corps);
+        }
+      } else if (seq === sequence) {
+        signalerRechercheEchouee(res ? `HTTP ${res.status}` : "no response", sessionActive);
       }
-    } catch {
-      /* recherche non fatale : les résultats affichés restent */
+    } catch (err) {
+      if (seq === sequence) signalerRechercheEchouee(err, sessionActive);
     } finally {
       if (seq === sequence) isSearchingChats.value = false;
     }

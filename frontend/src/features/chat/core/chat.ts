@@ -60,6 +60,7 @@ import { creerRuns } from "./runs";
 import { creerSegmentsVue } from "./segments-vue";
 import type { CtxChat, MessageChat, Objet, RefsRacineChat } from "./types";
 import { creerVueFlux } from "./vue-flux";
+import { journal } from "../../../platform/journal";
 import type { TacheSession } from "../tools/types";
 
 /** Modules du chat que la racine fournit : la console n'embarque que ceux qu'elle monte. */
@@ -100,7 +101,11 @@ export function setupChat(
     { _getStreamMsgs: () => l.getStreamMsgs(), _patch: (i, p) => l.patch(i, p) },
   );
   const manuelle = creerCompressionManuelle(c);
-  const recherche = creerRechercheChat(Vue, {}, { fetchAuth: ctx.fetchAuth });
+  const recherche = creerRechercheChat(
+    Vue,
+    {},
+    { fetchAuth: ctx.fetchAuth, showToast: ctx.showToast, readUser: () => user.value, session },
+  );
   const echantillonnage = modules.echantillonnage(
     {
       selectedModel: e.selectedModel,
@@ -500,8 +505,8 @@ export function setupChat(
             [path]: { additions: o["lines_added"], deletions: o["lines_removed"] || 0 },
           },
         });
-      } catch {
-        /* résultat non JSON */
+      } catch (err) {
+        journal.debug("[chat] tool result is not JSON", err instanceof Error ? err.name : "unknown");
       }
     },
     recordDiffForMessage: aides._recordDiffForMessage,
@@ -538,15 +543,15 @@ export function setupChat(
   function resetOnLogout(explicite?: boolean): void {
     try {
       voix.cancelVoice();
-    } catch {
-      /* voix absente */
+    } catch (err) {
+      journal.debug("[chat] voice cancel on logout", err);
     }
     if (explicite) generation.stopGeneration();
     else {
       try {
         e.abortController.value?.abort();
-      } catch {
-        /* déjà interrompu */
+      } catch (err) {
+        journal.debug("[chat] abort on logout", err);
       }
       e.abortController.value = null;
       isStreaming.value = false;
@@ -567,8 +572,8 @@ export function setupChat(
     jobs.jobsReinitialiser();
     try {
       sse.disconnectSystemEvents();
-    } catch {
-      /* flux déjà fermé */
+    } catch (err) {
+      journal.debug("[chat] system events disconnect on logout", err);
     }
   }
 

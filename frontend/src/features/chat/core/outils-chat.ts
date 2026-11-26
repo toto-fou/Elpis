@@ -5,6 +5,7 @@ import { nextTick, watch } from "vue";
 
 import type { CategorieMcp, ServeurManifeste } from "./etat.ts";
 import type { CoeurChat } from "./liens.ts";
+import { captureSessionGuard } from "./session-guard.ts";
 import type { Objet } from "./types.ts";
 
 const estObjet = (v: unknown): v is Objet => !!v && typeof v === "object" && !Array.isArray(v);
@@ -23,6 +24,7 @@ export function creerOutilsChat(c: CoeurChat) {
   let minuteriePut: ReturnType<typeof setTimeout> | null = null;
   let putEnAttente: { chatId: string; tools: string[] } | null = null;
   let derniereSignature = "";
+  let dernierAvisOutils = 0;
 
   // Serveurs MCP externes affichables par ce compte (liste du module Paramètres, repli sur les serveurs perso).
   function pinnedServers(): { id?: unknown; name?: string; type?: string; shared?: boolean }[] {
@@ -98,6 +100,19 @@ export function creerOutilsChat(c: CoeurChat) {
     e.toolInfo.value = null;
   }
 
+  /** Les outils choisis ne sont pas gardés pour cette conversation : un avis au plus toutes les 30 s. */
+  function signalerOutilsNonEnregistres(cause: unknown, sessionActive: () => boolean): void {
+    journal.avertir("[chat] chat tools not saved", cause);
+    if (!sessionActive()) return;
+    const maintenant = Date.now();
+    if (maintenant - dernierAvisOutils < 30_000) return;
+    dernierAvisOutils = maintenant;
+    ctx.showToast(
+      "Les outils choisis n'ont pas pu être enregistrés pour cette conversation. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
+  }
+
   function envoyerOutils(): void {
     const p = putEnAttente;
     putEnAttente = null;
@@ -107,6 +122,7 @@ export function creerOutilsChat(c: CoeurChat) {
     }
     if (!p || !p.chatId) return;
     derniereSignature = p.chatId + "|" + p.tools.join(",");
+    const sessionActive = captureSessionGuard(() => r.user.value);
     void ctx
       .fetchAuth(
         "/api/saved/chats/" + encodeURIComponent(p.chatId) + "/tools",
@@ -117,7 +133,13 @@ export function creerOutilsChat(c: CoeurChat) {
         },
         true,
       )
-      .catch(() => null);
+      .then(
+        (res) => {
+          if (!res || !res.ok)
+            signalerOutilsNonEnregistres(res ? `HTTP ${res.status}` : "no response", sessionActive);
+        },
+        (err: unknown) => signalerOutilsNonEnregistres(err, sessionActive),
+      );
   }
 
   /** Restauration au chargement : null = chat d'avant la fonction (état courant gardé), [] = tout décoché. */
@@ -181,7 +203,8 @@ export function creerOutilsChat(c: CoeurChat) {
         true,
       );
       if (!res || !res.ok) return false;
-    } catch {
+    } catch (err) {
+      journal.avertir("[chat] plan mode request failed", err);
       return false;
     }
     e.planMode.value = !!on;

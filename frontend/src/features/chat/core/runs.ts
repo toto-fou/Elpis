@@ -17,7 +17,10 @@ const SUIVI_MAX_TOURS = 5400;
 const SUIVI_MAX_ECHECS = 15;
 
 function lireJson(r: Response): Promise<unknown> {
-  return r.json().catch(() => null);
+  return r.json().catch((err: unknown) => {
+    journal.debug("[chat] run status body unreadable", err);
+    return null;
+  });
 }
 
 export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
@@ -59,9 +62,14 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
         const d = await lireJson(rep);
         const brut = d && typeof d === "object" ? (d as { chat_ids?: unknown }).chat_ids : null;
         if (Array.isArray(brut)) ids = brut.map(String);
+      } else if (rep) {
+        journal.warnThrottled(
+          "active-runs",
+          `[chat] active runs poll refused: HTTP ${rep.status}, retried at next poll`,
+        );
       }
-    } catch {
-      /* réessayé au sondage suivant */
+    } catch (err) {
+      journal.warnThrottled("active-runs", "[chat] active runs poll failed, retried at next poll", err);
     }
     if (ids === null) {
       planifierSondage();
@@ -77,16 +85,16 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     if (finis.length) {
       try {
         void l.loadChatsList();
-      } catch {
-        /* liste relue plus tard */
+      } catch (err) {
+        journal.debug("[chat] chat list refresh failed", err);
       }
       for (const id of finis) {
         if (id === affiche) continue;
         const titre = e.chats.value.find((x) => String(x.id) === id)?.title || "Conversation";
         try {
           ctx.notifyChatDone?.(id, titre);
-        } catch {
-          /* notification indisponible */
+        } catch (err) {
+          journal.debug("[chat] chat done notification failed", err);
         }
       }
     }
@@ -192,8 +200,8 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
           const d = await lireJson(rep);
           if (d && typeof d === "object") enCours = !!(d as StatutGeneration).generation_running;
         } else if (rep && rep.status === 404) disparu = true;
-      } catch {
-        /* réseau : nouvelle tentative */
+      } catch (err) {
+        journal.warnThrottled("run-status", "[chat] run status poll failed, retried", err);
       }
       if (e.followedRunChatId.value !== id) return;
       if (disparu) {
@@ -216,16 +224,16 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
         if (String(r.currentChatId.value) === id && !r.isStreaming.value) {
           try {
             await l.loadChat(id, { force: true });
-          } catch {
-            /* rechargement manuel possible */
+          } catch (err) {
+            journal.avertir("[chat] chat reload after run failed", err);
           }
           ctx.showToast("Génération terminée — conversation à jour.", "success", { duration: 5000 });
         } else {
           ctx.showToast("Une génération en arrière-plan est terminée.", "info", { duration: 5000 });
           try {
             void ctx.loadChatsList?.();
-          } catch {
-            /* liste relue plus tard */
+          } catch (err) {
+            journal.debug("[chat] chat list refresh failed", err);
           }
         }
         return;
@@ -268,8 +276,8 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     if (run.posted && e.abortController.value) {
       try {
         e.abortController.value.abort();
-      } catch {
-        /* déjà interrompu */
+      } catch (err) {
+        journal.debug("[chat] abort already done", err);
       }
     }
     e.abortController.value = null;
@@ -295,8 +303,8 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
         const d = await lireJson(rep);
         st = d && typeof d === "object" ? (d as StatutGeneration) : null;
       }
-    } catch {
-      /* état inconnu */
+    } catch (err) {
+      journal.avertir("[chat] run status unknown", err);
     }
     if (String(r.currentChatId.value) !== id) {
       if (st?.generation_running) markRunActive(id);
@@ -305,8 +313,8 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     if (!st || !st.generation_running) {
       try {
         await l.loadChat(id, { force: true, noAttach: true });
-      } catch {
-        /* rechargement manuel possible */
+      } catch (err) {
+        journal.avertir("[chat] chat reload failed", err);
       }
       return;
     }
@@ -432,8 +440,8 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
         perdu = true;
         try {
           await ctx.checkAuth?.();
-        } catch {
-          /* session réglée par l'authentification */
+        } catch (err) {
+          journal.avertir("[chat] auth check after lost stream failed", err);
         }
       } else if (!rep.ok || !rep.body) perdu = true;
       else {
@@ -495,8 +503,8 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     if ((perdu || !finalVu) && !run.stopped && String(r.currentChatId.value) === id) {
       try {
         await l.loadChat(id, { force: true, noAttach: true });
-      } catch {
-        /* rechargement manuel possible */
+      } catch (err) {
+        journal.avertir("[chat] chat reload after stream failed", err);
       }
     } else if (finalVu)
       void nextTick(() => {
@@ -521,7 +529,10 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chat_id: id }),
         })
-        .catch(() => null);
+        .catch((err: unknown) => {
+          journal.avertir("[chat] cancel before delete failed", err);
+          return null;
+        });
       if (suivi) stopFollowRun();
       markRunDone(id);
       return true;

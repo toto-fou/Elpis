@@ -4,26 +4,6 @@
       "count": 1
     }
   },
-  "apps/core/src/appearance/comptes-perso.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/appearance/perso.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/appearance/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/appearance/skins.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/core/src/chat/routes-controle.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -543,26 +523,6 @@
   "apps/core/src/routines/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 1
-    }
-  },
-  "apps/core/src/secrets/attache.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/secrets/import-ax.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/secrets/portee.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/secrets/stockage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
     }
   },
   "apps/core/src/tools/builtin/routine.ts": {

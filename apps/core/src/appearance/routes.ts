@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 
 import { ligneUtilisateur } from "@elpis/auth";
-import { encoderUtf8Py, HttpError } from "@elpis/common";
+import { encoderUtf8Py, HttpError, isErrno, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { corpsJson } from "@elpis/http";
 import { ouvrirDossierSous, ouvrirFeuille } from "@elpis/security";
@@ -109,7 +109,9 @@ function lireImage(skinId: string, nom: string): Buffer | null {
     } finally {
       closeSync(fd);
     }
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR") && !isErrno(e, "ELOOP"))
+      warnThrottled("[appearance] skin image unreadable", e);
     return null;
   } finally {
     if (dfd >= 0) closeSync(dfd);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/cle.ts — clé du coffre vue des commandes d'exploitation : secrets comptés par clé (`kid`), rechiffrement des secrets d'une ancienne clé vers la clé courante ; les secrets de webhook des routines, chiffrés sur place par la même clé, suivent. */
+import { warnThrottled } from "@elpis/common";
 import { aadWebhookRoutine, estTableAbsente } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 import { chiffrerSecret, dechiffrerSecret, kidDe } from "@elpis/security";
@@ -49,6 +50,8 @@ export interface RapportRechiffrement {
   echecs: number;
   /** Secrets restés sur une autre clé que la courante (ni l'ancienne ni la courante). */
   restants: number;
+  /** Identifiants des secrets en échec (`secret:<id>`, `webhook:<id>`), présents seulement s'il y en a. */
+  echoues?: string[];
 }
 
 /** Secrets de webhook de `ancienne` rechiffrés avec `courante` (même garde qu'aux secrets du coffre). */
@@ -64,8 +67,10 @@ async function rechiffrerWebhooks(
     let enc: string;
     try {
       enc = chiffrerSecret(dechiffrerSecret(w.enc, aad, [ancienne]), aad, courante);
-    } catch {
+    } catch (e) {
+      warnThrottled("[vault] secret not re-encrypted during key rotation", e);
       r.echecs += 1;
+      (r.echoues ??= []).push(`webhook:${w.id}`);
       continue;
     }
     const fait = await base.ecriture((x) =>
@@ -98,7 +103,9 @@ async function recalculerEmpreintesDeTest(
     let test: { h?: unknown; s?: unknown };
     try {
       test = JSON.parse(String(l.tested_hash)) as { h?: unknown; s?: unknown };
-    } catch {
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled("[vault] stored provider test result unreadable during key rotation", e);
       continue;
     }
     if (typeof test.h !== "string" || typeof test.s !== "string") continue;
@@ -107,7 +114,8 @@ async function recalculerEmpreintesDeTest(
     let valeur: string;
     try {
       valeur = dechiffrerLigne(ligne);
-    } catch {
+    } catch (e) {
+      warnThrottled("[vault] provider secret not readable during key rotation, test result left", e);
       continue;
     }
     const contexte = contexteSecretTeste(l.provider_id);
@@ -135,14 +143,17 @@ export async function rechiffrerCoffre(
   for (const l of lignes) {
     if (!estGenre(l.kind)) {
       r.echecs += 1;
+      (r.echoues ??= []).push(`secret:${l.id}`);
       continue;
     }
     const aad = aadLigne(l);
     let enc: string;
     try {
       enc = chiffrerSecret(dechiffrerSecret(l.secret_enc, aad, [ancienne]), aad, courante);
-    } catch {
+    } catch (e) {
+      warnThrottled("[vault] secret not re-encrypted during key rotation", e);
       r.echecs += 1;
+      (r.echoues ??= []).push(`secret:${l.id}`);
       continue;
     }
     const fait = await base.ecriture((x) =>

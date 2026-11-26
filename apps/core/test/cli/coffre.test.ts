@@ -198,9 +198,10 @@ describe("./elpis vault", () => {
     const x = await lancer(commandeVault, ["rekey", "--from", r.repli]);
     expect([x.code, x.sortie]).toEqual([
       1,
-      `0 secret(s) rechiffré(s) (kid ${ancienne.kid} → ${lireCleCoffre(r.systeme as string).kid}), 1 en échec (altérés).\n` +
+      `0 secret(s) rechiffré(s) (kid ${ancienne.kid} → ${lireCleCoffre(r.systeme as string).kid}), 1 en échec.\n` +
         "1 secret(s) encore chiffré(s) par une autre clé : ./elpis vault status\n",
     ]);
+    expect(x.erreur).toMatch(/secrets non rechiffrés .* secret:\d+\n/u);
   });
 
   it("rekey : secrets d'une clé tierce restants, code 3 (rien d'altéré)", async () => {

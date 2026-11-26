@@ -189,8 +189,10 @@ async function rechiffrer(
   retenir?.({ rekeyed: r.rechiffres, failed: r.echecs, remaining: r.restants });
   s.sortie(
     `${r.rechiffres} secret(s) rechiffré(s) (kid ${ancienne.kid} → ${courante.kid})` +
-      `${r.echecs ? `, ${r.echecs} en échec (altérés)` : ""}.\n`,
+      `${r.echecs ? `, ${r.echecs} en échec` : ""}.\n`,
   );
+  if (r.echoues?.length)
+    s.erreur(`secrets non rechiffrés (déchiffrement ou type invalide) : ${r.echoues.join(", ")}\n`);
   if (r.restants > 0)
     s.sortie(`${r.restants} secret(s) encore chiffré(s) par une autre clé : ./elpis vault status\n`);
   return r.echecs > 0 ? 1 : r.restants > 0 ? 3 : 0;

@@ -293,7 +293,8 @@ export function objetJson(texte: unknown): Record<string, unknown> {
   try {
     const v: unknown = JSON.parse(typeof texte === "string" ? texte : "{}");
     return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return {};
   }
 }

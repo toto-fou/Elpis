@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 
-import { decoderUtf8, pyJsonLoads } from "@elpis/common";
+import { decoderUtf8, isErrno, pyJsonLoads, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import type { Dict } from "@elpis/common";
 import { liveConfigValue, pyJoin } from "@elpis/config";
@@ -63,7 +63,8 @@ function lire(uid: number, id: string): Lu | null {
       rapport: ev.rapport,
       rev: createHash("sha1").update(octets).digest("hex").slice(0, 12),
     };
-  } catch {
+  } catch (e) {
+    if (!isErrno(e, "ENOENT")) warnThrottled("[appearance] personal skin unreadable, ignored", e);
     return null;
   }
 }

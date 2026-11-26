@@ -193,12 +193,12 @@ export function maybeReprobeCapabilities(): void {
   if (maintenant - (probeState.ts || 0.0) < PROBE_RETRY_TTL_S) return;
   probeState.ts = maintenant;
   probeState.inflight = true;
-  const tache = bestEffort("[llm] capabilities re-probe failed", () => detectLlamaCapabilities(3.0)).finally(
-    () => {
-      probeState.inflight = false;
-      resondages.delete(tache);
-    },
-  );
+  const tache = bestEffort("[llm] capabilities re-probe failed", async () => {
+    await detectLlamaCapabilities(3.0);
+  }).finally(() => {
+    probeState.inflight = false;
+    resondages.delete(tache);
+  });
   resondages.add(tache);
 }
 

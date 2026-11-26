@@ -11,10 +11,9 @@ import {
   rstripPy,
   splitlinesPy,
   stripPy,
-  strPy,
 } from "@elpis/common";
 
-import { chargerTout, DatePy, DictPy, ErreurYaml } from "../yaml-py";
+import { parseYamlDocuments, yamlValue } from "../yaml-read";
 import {
   localiserCle,
   localiserNom,
@@ -66,17 +65,52 @@ export function detecterLangage(p: string): string {
 
 const META_ANSIBLE = new Set(["name", "when", "with_items", "loop", "tags", "register", "become", "become_user", "delegate_to", "run_once", "ignore_errors", "vars", "notify", "changed_when", "failed_when", "no_log", "block", "rescue", "always"]); // prettier-ignore
 
-function moduleAnsible(t: DictPy): unknown {
+function moduleAnsible(t: Map<unknown, unknown>): unknown {
   for (const [k] of t) if (typeof k !== "string" || !META_ANSIBLE.has(k)) return k;
   return null;
 }
 
-/** `str(x)` de Python pour une clé ou un nom YAML. */
+/** Name of a YAML key as the outline shows it. */
 function strYaml(v: unknown): string {
-  if (v instanceof DatePy) return v.iso;
-  if (v === null) return "None";
-  if (typeof v === "boolean") return v ? "True" : "False";
-  return strPy(v);
+  if (
+    typeof v === "string" ||
+    typeof v === "number" ||
+    typeof v === "bigint" ||
+    typeof v === "boolean" ||
+    v === null
+  )
+    return String(v);
+  throw new TypeError("unsupported YAML key");
+}
+
+/** A YAML document refused: message and line (1…) of the problem, shown as an `error` element of the outline. */
+class YamlRefuse extends Error {
+  constructor(
+    message: string,
+    readonly ligne: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Value of each YAML document; the first error or warning (unresolved tag) is a refusal. */
+function documentsYaml(texte: string): unknown[] {
+  const docs = parseYamlDocuments(texte);
+  for (const d of docs) {
+    const e = d.errors[0] ?? d.warnings[0];
+    if (e !== undefined) {
+      const premiere = (e.message.split("\n")[0] ?? "").replace(/ at line \d+, column \d+:?$/u, "");
+      throw new YamlRefuse(premiere, e.linePos?.[0].line ?? 1);
+    }
+  }
+  return docs.map((d) => {
+    try {
+      return yamlValue(d);
+    } catch (e) {
+      if (e instanceof Error) throw new YamlRefuse(e.message, 1);
+      throw e;
+    }
+  });
 }
 
 /** `re.escape` n'accepte qu'une chaîne : une autre valeur lève comme Python. */
@@ -90,14 +124,14 @@ function texteAEchapper(v: unknown): string {
 function vrai(v: unknown): boolean {
   if (v === null || v === undefined || v === false || v === "" || v === 0n || v === 0) return false;
   if (Array.isArray(v)) return v.length > 0;
-  if (v instanceof DictPy) return v.taille > 0;
+  if (v instanceof Map) return v.size > 0;
   return true;
 }
 
 function tachesYaml(texte: string, liste: unknown[], curseur: number, kind: string): [Dict[], number] {
   const sortie: Dict[] = [];
   for (const t of liste) {
-    if (!(t instanceof DictPy)) continue;
+    if (!(t instanceof Map)) continue;
     const nomVal = vrai(t.get("name")) ? t.get("name") : "";
     const mod = vrai(moduleAnsible(t)) ? moduleAnsible(t) : "";
     const tn = vrai(nomVal) ? nomVal : vrai(mod) ? mod : "<unnamed>";
@@ -115,10 +149,9 @@ function tachesYaml(texte: string, liste: unknown[], curseur: number, kind: stri
 export function outlineYaml(texte: string): Dict[] {
   let docs: unknown[];
   try {
-    docs = chargerTout(texte);
+    docs = documentsYaml(texte);
   } catch (e) {
-    if (e instanceof ErreurYaml && ["ValueError", "KeyError", "RecursionError"].includes(e.nature)) throw e;
-    if (e instanceof ErreurYaml)
+    if (e instanceof YamlRefuse)
       return [{ kind: "error", name: "yaml_error", line: e.ligne, message: e.message }];
     throw e;
   }
@@ -128,7 +161,7 @@ export function outlineYaml(texte: string): Dict[] {
     if (Array.isArray(doc)) {
       let curseur = 1;
       doc.forEach((item, pi) => {
-        if (!(item instanceof DictPy)) return;
+        if (!(item instanceof Map)) return;
         if (item.has("hosts")) {
           const ligne = vrai(item.get("name"))
             ? localiserNom(texte, texteAEchapper(item.get("name") || ""), curseur)
@@ -163,13 +196,13 @@ export function outlineYaml(texte: string): Dict[] {
           items.push({ kind: "task", name: tn, line: l });
         }
       });
-    } else if (doc instanceof DictPy) {
+    } else if (doc instanceof Map) {
       let curseur = 1;
       for (const [cle, val] of doc) {
         const ligne = localiserCle(texte, strYaml(cle), curseur);
         curseur = ligne + 1;
         const noeud: Dict = {
-          kind: Array.isArray(val) || val instanceof DictPy ? "section" : "key",
+          kind: Array.isArray(val) || val instanceof Map ? "section" : "key",
           name: strYaml(cle),
           line: ligne,
         };
@@ -213,8 +246,8 @@ export function outline(texte: string, langage: string, maxDepth = 4, fidele = t
   } catch (e) {
     const x = e as Error;
     const m = /^(\w+): ([\s\S]*)$/u.exec(x.message);
-    const type = x instanceof ErreurYaml ? x.nature : (m?.[1] ?? x.name);
-    const message = x instanceof ErreurYaml ? x.message : (m?.[2] ?? x.message);
+    const type = m?.[1] ?? x.name;
+    const message = m?.[2] ?? x.message;
     return [{ kind: "error", name: "outline_failed", line: 1, message: `${type}: ${message}` }];
   }
 }

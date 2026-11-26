@@ -2711,7 +2711,7 @@
   },
   "apps/toolhost/src/mcp/fs/code/index.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 10
     }
   },
   "apps/toolhost/src/mcp/fs/code/python.ts": {
@@ -2741,7 +2741,7 @@
   },
   "apps/toolhost/src/mcp/fs/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 12
     }
   },
   "apps/toolhost/src/mcp/fs/liste.ts": {
@@ -2757,16 +2757,6 @@
   "apps/toolhost/src/mcp/fs/texte.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/fs/yaml-emission.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/fs/yaml-py.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/mcp/git/action.ts": {
@@ -3091,11 +3081,6 @@
   "apps/toolhost/test/fs-regex.test.ts": {
     "elpis/no-python-shim": {
       "count": 5
-    }
-  },
-  "apps/toolhost/test/fs-yaml.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/toolhost/test/fs.test.ts": {

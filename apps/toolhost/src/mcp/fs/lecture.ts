@@ -3,15 +3,12 @@
 import { estErreurAgent } from "@elpis/sandbox";
 import {
   compilerPy,
-  ErreurJsonPy,
   ErreurPython,
   ErreurRe,
   intPy,
   longueurPy,
   poserCle,
   prefixePy,
-  pyJsonDumps,
-  pyJsonLoads,
   RE_IGNORECASE,
   splitlinesPy,
   strPy,
@@ -29,7 +26,7 @@ import { errAgentLien, HASH_MAX, mime, relDe, sha256, statEntree, strErreur } fr
 import { decoderPy } from "./codecs";
 import { errFs, estValueError, verifierRegexSure } from "./edition";
 import { conventions, encodageBom, estTexte, formaterLignes, tronquer, tronquerSur } from "./texte";
-import { charger, dumpPy, ErreurYaml } from "./yaml-py";
+import { jsonView, yamlView } from "./structured-view";
 
 export const MAX_READ_CHARS = 2_000_000;
 export const MAX_FILE_TEXT = 10_000_000;
@@ -655,31 +652,17 @@ async function lireUn(
   const limiteLigne = maxChars > MAX_CHARS_DEFAUT ? maxChars : LIGNE_MAX;
   const vue = (l: string): string => coupeLigne(l, limiteLigne);
 
-  if (a.format === "json") {
-    let joli: string;
-    try {
-      joli = pyJsonDumps(pyJsonLoads(text), { indent: 2, ensureAscii: false });
-    } catch (x) {
-      if (!(x instanceof ErreurJsonPy)) throw x;
-      return errFs(
-        `invalid_json: ${x.msgPy} at line ${x.lineno} col ${x.colno}`,
-        `Error at line ${x.lineno}. Read that range first.`,
-        info,
-      );
-    }
-    const [contenu, coupe] = tronquer(joli, maxChars);
-    return ok({ ...info, format: "json", valid: true, content: contenu, truncated: coupe });
-  }
-  if (a.format === "yaml") {
-    let joli: string;
-    try {
-      joli = dumpPy(charger(text));
-    } catch (x) {
-      if (!(x instanceof ErreurYaml)) throw x;
-      return errFs(`invalid_yaml: ${x.message}`, "Check indentation and special chars.", info);
-    }
-    const [contenu, coupe] = tronquer(joli, maxChars);
-    return ok({ ...info, format: "yaml", valid: true, content: contenu, truncated: coupe });
+  if (a.format === "json" || a.format === "yaml") {
+    const view = a.format === "json" ? jsonView(text) : yamlView(text);
+    const [contenu, coupe] = tronquer(view.kind === "pretty" ? view.content : text, maxChars);
+    return ok({
+      ...info,
+      format: a.format,
+      valid: view.kind === "pretty" || view.valid,
+      content: contenu,
+      truncated: coupe,
+      ...(view.kind === "raw" ? { hint: view.note } : {}),
+    });
   }
 
   if (plages.length) {

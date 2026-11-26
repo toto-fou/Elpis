@@ -1,0 +1,11 @@
+{
+  "outline": [
+    {
+      "kind": "error",
+      "name": "yaml_error",
+      "line": 1,
+      "message": "Nested mappings are not allowed in compact mappings"
+    }
+  ],
+  "symbols": []
+}

@@ -1,0 +1,61 @@
+{
+  "outline": [
+    {
+      "kind": "key",
+      "name": "name",
+      "line": 3
+    },
+    {
+      "kind": "section",
+      "name": "on",
+      "line": 5
+    },
+    {
+      "kind": "section",
+      "name": "permissions",
+      "line": 8
+    },
+    {
+      "kind": "section",
+      "name": "concurrency",
+      "line": 11
+    },
+    {
+      "kind": "section",
+      "name": "jobs",
+      "line": 15
+    }
+  ],
+  "symbols": [
+    {
+      "kind": "key",
+      "name": "name",
+      "line": 3,
+      "end_line": 3
+    },
+    {
+      "kind": "section",
+      "name": "on",
+      "line": 5,
+      "end_line": 5
+    },
+    {
+      "kind": "section",
+      "name": "permissions",
+      "line": 8,
+      "end_line": 8
+    },
+    {
+      "kind": "section",
+      "name": "concurrency",
+      "line": 11,
+      "end_line": 11
+    },
+    {
+      "kind": "section",
+      "name": "jobs",
+      "line": 15,
+      "end_line": 15
+    }
+  ]
+}

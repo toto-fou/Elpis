@@ -167,5 +167,23 @@ describe.skipIf(!PYTHON)(
       const doc = "Long lines end with …[+N chars], e.g. …[+3000 chars].\n";
       expect(await appeler("write_file", { path: "doc.md", content: doc })).toMatchObject({ ok: true });
     });
+
+    it("a pair straddling the cut leaves a prefix one unit short: the marker is still recognised and the write refused", async () => {
+      const paire = `${"a".repeat(1999)}😀${"b".repeat(3000)}`;
+      writeFileSync(travail("p.txt"), `${paire}\n`);
+      const lu = await appeler("read_file", {
+        path: "p.txt",
+        start_line: 1,
+        end_line: 1,
+        with_line_numbers: false,
+      });
+      const ligne = String(lu["content"]);
+      expect(ligne).toBe(`${"a".repeat(1999)}…[+${3002} chars]`);
+      expect(await appeler("write_file", { path: "p.txt", content: `${ligne}\n` })).toMatchObject({
+        ...REFUS_COUPE,
+        field: "content",
+      });
+      expect(readFileSync(travail("p.txt"), "utf8")).toBe(`${paire}\n`);
+    });
   },
 );

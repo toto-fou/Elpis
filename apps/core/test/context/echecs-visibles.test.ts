@@ -14,6 +14,7 @@ import { networkStatusLine } from "../../src/context/assemblage";
 import { resolveText } from "../../src/context/config-contexte";
 import { chargerJson } from "../../src/context/elagage";
 import { installerProfilReseau } from "../../src/context/ports";
+import { bufferTokens } from "../../src/context/porte-compaction";
 import { imageTokenCost } from "../../src/context/tokens";
 
 const warn = vi.fn();
@@ -50,6 +51,24 @@ describe("prompt assembly fallbacks", () => {
       restaurer();
     }
     expect(warned("[context] image token cost")).toBe(true);
+  });
+});
+
+describe("legitimate values are not replaced by a fallback", () => {
+  it("a zero buffer setting stays zero (automatic margin) and an explicit one is kept, without a trace", () => {
+    const restaurer = surchargerConfig({ COMPACTION_BUFFER_TOKENS: 0 } as never);
+    try {
+      expect(bufferTokens(100_000)).toBe(10_000);
+    } finally {
+      restaurer();
+    }
+    const restaurer2 = surchargerConfig({ COMPACTION_BUFFER_TOKENS: 5000 } as never);
+    try {
+      expect(bufferTokens(100_000)).toBe(5000);
+    } finally {
+      restaurer2();
+    }
+    expect(warn).not.toHaveBeenCalled();
   });
 });
 

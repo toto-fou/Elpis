@@ -124,6 +124,17 @@ function dormirReel(s: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/** Loggable cause of a failure: name, code and the first stack frames, never the message. */
+function descriptionPanne(e: unknown): string {
+  if (!(e instanceof Error)) return "non-error";
+  const code = "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
+  const frames = (e.stack ?? "")
+    .split("\n")
+    .filter((l) => l.trimStart().startsWith("at "))
+    .slice(0, 3);
+  return `${e.name}${code}${frames.length ? ` ${frames.map((l) => l.trim()).join(" | ")}` : ""}`;
+}
+
 /** Best-effort step in a flow where an abort is expected: an abort ends it quietly, any other failure is logged. */
 async function bestEffortUnlessAborted<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
   try {
@@ -151,12 +162,7 @@ async function admissionRapportee<T>(o: OptionsAdmission, fn: (slot: Slot | null
       await reglages.dormir(0.25, admission.signal);
       if (admis || admission.signal.aborted) return;
       const attendu = monotone() - t0;
-      let abandon: boolean;
-      try {
-        abandon = o.cancelProbe();
-      } catch {
-        abandon = false;
-      }
+      const abandon = bestEffort("[turn] cancel probe", () => o.cancelProbe()) ?? false;
       if (abandon) {
         admission.abort(new LLMQueueAborted("attente du modèle interrompue à votre demande"));
         return;
@@ -240,12 +246,11 @@ export async function ctxUsageSnapshot(
     return null;
   const used = kvGaugeUsedTokens(metrics);
   if (used <= 0) return null;
-  let total: number;
-  try {
-    total = Math.trunc((await useLlmTarget(target, () => reglages.contexteModele(model || ""))) || 0);
-  } catch {
-    total = 0;
-  }
+  const total = Math.trunc(
+    (await bestEffortUnlessAborted("[turn] model context size", () =>
+      useLlmTarget(target, () => reglages.contexteModele(model || "")),
+    )) || 0,
+  );
   if (total <= 0) return null;
   return {
     used,
@@ -372,7 +377,7 @@ export async function* runTurn(
       journalRun = new RunJournal(uid, chatId, plan.runId, jmeta);
       if (!(await journalRun.open({ ...jmeta, chat_id: chatId }))) journalRun = null;
     } catch (e) {
-      log.debug(`[chat.run_journal.open] ${String(e)}`);
+      warnThrottled("[turn] run journal open", e);
       journalRun = null;
     }
   }
@@ -519,7 +524,7 @@ export async function* runTurn(
         baselineTitle = plan.title;
       }
     } catch (e) {
-      log.debug(`[chat.persist_question] ${String(e)}`);
+      warnThrottled("[turn] early question write", e);
     }
   };
 
@@ -530,7 +535,7 @@ export async function* runTurn(
   const controleur = new AbortController();
   const estAnnule = (): boolean => isChatCancelled(uid, chatId);
 
-  const worker = async (): Promise<void> => {
+  const corpsWorker = async (): Promise<void> => {
     clearChatCancellation(uid, chatId);
     let finalAssistant = "";
     let tourPersiste = false;
@@ -751,14 +756,14 @@ export async function* runTurn(
         try {
           ordonnanceur().recordLlmDuration(engine.key, selectedModel, Date.now() - debutLlm);
         } catch (e) {
-          log.debug(`[chat.worker.3] ${String(e)}`);
+          warnThrottled("[turn] LLM duration record", e);
         }
       }
       let ctxSnap: Dict | null = null;
       try {
         ctxSnap = await ctxUsageSnapshot(metrics, selectedModel, target);
       } catch (e) {
-        log.debug(`[chat.worker.ctx_snapshot] ${String(e)}`);
+        warnThrottled("[turn] context usage snapshot", e);
       }
       const [msg, avant, apres, contenu] = messageAssistant(assistant, thinkingText, metrics, {
         execId: plan.execId,
@@ -836,7 +841,7 @@ export async function* runTurn(
         try {
           [suffixes, rangSuffixe] = suffixeQuestion(plan.messages, plan.existingChat, nouveauSuffixe);
         } catch (e) {
-          log.debug(`[chat.user_suffix_sig] ${String(e)}`);
+          warnThrottled("[turn] user suffix signature", e);
         }
       }
       let planDone = false;
@@ -860,7 +865,7 @@ export async function* runTurn(
             if (ok) for (const run of plan.runsAnnonces ?? []) marquerAnnonce(uid, chatId, run);
           }
         } catch (e) {
-          log.debug(`[chat.worker.4] ${String(e)}`);
+          warnThrottled("[turn] turn metadata write", e);
         }
       }
       finalAssistant = assistant;
@@ -873,7 +878,7 @@ export async function* runTurn(
             pct: ctxSnap["pct"],
           });
         } catch (e) {
-          log.debug(`[chat.worker.6] ${String(e)}`);
+          warnThrottled("[turn] kv_cache event", e);
         }
       }
       await onEvent(
@@ -890,7 +895,7 @@ export async function* runTurn(
       try {
         if (res.memManager !== null) await res.memManager.syncTurn(plan.lastUserText, assistant);
       } catch (e) {
-        log.debug(`[chat.worker.5] ${String(e)}`);
+        warnThrottled("[turn] memory sync", e);
       }
       logMetric("message_sent", 1, { role: "user", user: plan.username }, uid);
       logMetric("message_sent", 1, { role: "assistant", user: plan.username }, uid);
@@ -932,7 +937,7 @@ export async function* runTurn(
         try {
           await res.memManager.shutdown();
         } catch (e) {
-          log.debug(`[chat.worker.7] ${String(e)}`);
+          warnThrottled("[turn] memory shutdown", e);
         }
       }
       fluxOuvert = false;
@@ -1022,6 +1027,20 @@ export async function* runTurn(
           }
         }
       }
+    }
+  };
+
+  /** Runs the turn body; a failure escaping it ends the stream with one `error` event, and the terminator is queued exactly once. */
+  const worker = async (): Promise<void> => {
+    try {
+      await corpsWorker();
+    } catch (e) {
+      log.error(`[chat_stream] worker failed: ${descriptionPanne(e)}`);
+      if (!(drapeaux.finalEnvoye || drapeaux.detache || drapeaux.lecteurParti))
+        await bestEffortUnlessAborted("[turn] worker failure event", () =>
+          onEvent({ type: "error", text: "Flux interrompu : erreur interne du serveur." }),
+        );
+    } finally {
       if (!(drapeaux.detache || drapeaux.lecteurParti)) await q.put(null);
     }
   };
@@ -1042,14 +1061,7 @@ export async function* runTurn(
     },
     () => usageScope("chat", { userId: uid, originId: chatId }, () => worker()),
   )
-    .catch(async (e: unknown) => {
-      log.error(`[chat_stream] worker failed: ${e instanceof Error ? e.name : "non-error"}`);
-      if (drapeaux.finalEnvoye || drapeaux.detache || drapeaux.lecteurParti) return;
-      await bestEffortUnlessAborted("[turn] worker failure event", async () => {
-        await onEvent({ type: "error", text: "Flux interrompu : erreur interne du serveur." });
-        await q.put(null);
-      });
-    })
+    .catch((e: unknown) => log.error(`[chat_stream] worker scope failed: ${descriptionPanne(e)}`))
     .finally(async () => {
       const journalAFermer = journalRun as RunJournal | null;
       if (journalAFermer !== null) {

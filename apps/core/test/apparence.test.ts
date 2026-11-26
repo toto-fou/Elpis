@@ -40,6 +40,8 @@ import {
   listSkins,
   mascotIds,
   mascotsCatalogue,
+  normalizeManifest,
+  pluginSkins,
   reecrireCss,
   renderCss,
   resolveUserSkin,
@@ -51,6 +53,7 @@ import {
 } from "../src/appearance/skins";
 import { creerFamilleApparence } from "../src/appearance/routes";
 import { appTest } from "./aides";
+import { astral } from "./vecteurs-moteur";
 import { sansEnteteSpdx } from "./ecart-spdx-css";
 import { sansContrasteAA } from "./ecart-contraste-skins";
 import { configSansFusion, sansFusion, texteSansFusion } from "./ecart-fusion-skins";
@@ -106,10 +109,6 @@ async function capturer(f: () => unknown): Promise<Resultat> {
   }
 }
 
-/** Retired vector cases: they pin Python code-point cuts; the cuts now count UTF-16 units, so a case with an astral character is not comparable. */
-const ASTRAL = /[\u{10000}-\u{10FFFF}]/u;
-const astral = (x: unknown): boolean => ASTRAL.test(JSON.stringify(x));
-
 describe("validations pures (vecteurs)", () => {
   it("noms d'images : ASCII seulement, extension et type", () => {
     for (const c of V.noms_images) {
@@ -120,7 +119,8 @@ describe("validations pures (vecteurs)", () => {
 
   it("valeurs de jetons", async () => {
     for (const c of V.jetons) {
-      if (astral(c.valeur)) continue;
+      // Retired: 200 emoji were accepted at 200 code points, they are 400 UTF-16 units now.
+      if (astral(c.valeur) && !("erreur" in c)) continue;
       const { valeur, ...attendu } = c;
       expect(await capturer(() => checkTokenValue(valeur, "Jeton")), JSON.stringify(valeur)).toEqual(attendu);
     }
@@ -143,12 +143,35 @@ describe("validations pures (vecteurs)", () => {
 
   it("manifestes normalisés (ordre des clés compris) ou refusés", async () => {
     for (const c of V.manifestes) {
-      if (astral(c.donnees)) continue;
+      // Retired here, covered by the stored-skin test below: 40 emoji are 80 UTF-16 units, over the editor's cap.
+      if (astral(c.donnees) && !("erreur" in c)) continue;
       const { donnees, has_css, ...attendu } = c;
       expect(
         await capturer(() => validateManifest(donnees, { hasCss: has_css })),
         JSON.stringify(donnees),
       ).toEqual(attendu);
+    }
+  });
+
+  it("a stored skin whose label is 40 code points still loads; a new import of it is refused", () => {
+    const astralCase = V.manifestes.find((c) => astral(c.donnees) && !("erreur" in c));
+    if (astralCase === undefined) throw new Error("vector with an astral manifest not found");
+    const { donnees, has_css, ...attendu } = astralCase;
+    expect(pyJsonDumps(normalizeManifest(donnees, { hasCss: has_css }), { ensureAscii: false })).toBe(
+      attendu.resultat,
+    );
+    expect(() => validateManifest(donnees, { hasCss: has_css })).toThrow("Nom : 40 caractères au plus.");
+    const dossier = mkdtempSync(join(tmpdir(), "elpis-skin-stocke-"));
+    const restaurer = surchargerConfig({ SKINS_DIR: dossier });
+    try {
+      viderCachesSkins();
+      mkdirSync(join(dossier, "brume"));
+      writeFileSync(join(dossier, "brume", "skin.json"), JSON.stringify(donnees));
+      expect(pluginSkins().map((e) => e["label"])).toEqual([(donnees as { label: string }).label]);
+    } finally {
+      restaurer();
+      viderCachesSkins();
+      rmSync(dossier, { recursive: true, force: true });
     }
   });
 

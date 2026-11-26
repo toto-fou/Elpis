@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("journal commun (write_event)", () => {
-  it("une ligne par événement, à l'octet près celle du Python hors `ts` et `pid` ; message borné à 2000 unités UTF-16 ; dossier créé à la volée", async () => {
+  it("one line per event, byte for byte the Python line apart from `ts` and `pid` for a message within the bound; a longer message is cut at 2000 UTF-16 units; directory created on the fly", async () => {
     const chemin = cheminJournalCommun(racineTemporaire());
     expect(chemin.endsWith(path.join("user_db", "logs", "app.log.jsonl"))).toBe(true);
     const suivi = new FileTail(chemin);

@@ -33,6 +33,7 @@ import {
   pruneRefNotifications,
 } from "../src/notifications/stockage";
 import { appTest } from "./aides";
+import { astral } from "./vecteurs-moteur";
 
 type Envoi = [string, string, string, string, string, number | string | null, boolean, number];
 
@@ -66,10 +67,6 @@ async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTes
   for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
   return t;
 }
-
-/** Retired vector cases: they pin Python code-point cuts; the cuts now count UTF-16 units, so a case with an astral character is not comparable. */
-const ASTRAL = /[\u{10000}-\u{10FFFF}]/u;
-const astral = (x: unknown): boolean => ASTRAL.test(JSON.stringify(x));
 
 describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur) => {
   let t: BaseDeTest;
@@ -275,7 +272,7 @@ describe("envoi (test_notifications_push)", () => {
     expect(await pousserNotification(t.base, 2, "routine_ok", "T", { body: "b" })).toBe(2);
   });
 
-  it("live: false n'émet rien ; corps de l'aperçu borné à LIVE_BODY_MAX unités UTF-16", async () => {
+  it("live: false emits nothing; the preview body is cut at LIVE_BODY_MAX UTF-16 units", async () => {
     const vus: Record<string, unknown>[] = [];
     installerPublicationNotifications((m) => void vus.push(m));
     await pousserNotification(t.base, 2, "k", "T", { live: false });

@@ -3,6 +3,9 @@
 import { brancherJournal } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { EngineUnavailable, resolveLlmTarget } from "../../src/llm/cible";
+import { peutVoirModeles } from "../../src/llm/cache-modeles";
+import { installerAccesMoteurs, installerConnecteurs } from "../../src/llm/ports";
 import { errorBodyText } from "../../src/llm/reprises";
 import { ResponseNotRead } from "../../src/llm/client-http";
 import {
@@ -76,6 +79,41 @@ describe("circuit breaker", () => {
     );
     expect(() => d.noteTransportFailure("m", new Error("x"))).not.toThrow();
     expect(messages().some((m) => m.includes("[llm] circuit breaker could not classify an error"))).toBe(
+      true,
+    );
+  });
+});
+
+describe("allow-list lookups fail closed", () => {
+  afterEach(() => {
+    installerConnecteurs(null);
+    installerAccesMoteurs(null);
+  });
+
+  it("denies the provider and traces when the allowed provider types cannot be read", async () => {
+    installerConnecteurs({
+      getSecretForUser: () =>
+        Promise.resolve({ id: 7, scope: "user", provider_type: "openai", enabled: true } as never),
+      bumpLastUsed: () => Promise.resolve(),
+      getMeta: () => Promise.resolve(null),
+      allowedProviderTypes: () => Promise.reject(new Error("db down")),
+    });
+    const refus = await resolveLlmTarget(1, 7, null, { strict: true, touch: false }).catch((e: unknown) => e);
+    expect(refus).toBeInstanceOf(EngineUnavailable);
+    expect((refus as EngineUnavailable).reason).toBe("provider");
+    expect(messages().some((m) => m.includes("[llm] allowed provider types lookup failed, denying"))).toBe(
+      true,
+    );
+  });
+
+  it("hides model status from an account whose access cannot be checked", () => {
+    installerAccesMoteurs({
+      peutUtiliserMoteur: () => {
+        throw new Error("db down");
+      },
+    });
+    expect(peutVoirModeles(1)).toBe(false);
+    expect(messages().some((m) => m.includes("[llm] model_status audience check failed, denying"))).toBe(
       true,
     );
   });

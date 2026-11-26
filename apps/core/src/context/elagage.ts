@@ -15,6 +15,7 @@ import {
   prefixePy,
   splitPy,
   pyJsonDumps,
+  suffixSignatureJson,
   pyJsonLoads,
   stripPy,
   strPy,
@@ -305,14 +306,7 @@ export function mergeUserSuffix(content: unknown, suffix: string): unknown {
 
 /** Rang de la question + empreinte sha1 (16 hex) de son contenu. */
 export function userSuffixSig(index: number, content: unknown): string {
-  let raw: string;
-  if (typeof content === "string") raw = content;
-  else {
-    raw =
-      bestEffort("[context] user suffix signature", () =>
-        pyJsonDumps(content, { ensureAscii: false, sortKeys: true }),
-      ) ?? strPy(content);
-  }
+  const raw = typeof content === "string" ? content : suffixSignatureJson(content);
   return `${intPy(index)}:${createHash("sha1").update(utf8Remplace(raw)).digest("hex").slice(0, 16)}`;
 }
 

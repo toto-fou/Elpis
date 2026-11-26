@@ -311,7 +311,7 @@
   },
   "apps/core/src/chat/gabarits.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 5
     }
   },
   "apps/core/src/chat/prompts.ts": {
@@ -321,12 +321,12 @@
   },
   "apps/core/src/chat/routes-chats.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 11
     }
   },
   "apps/core/src/chat/routes-compression.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/core/src/chat/routes-controle.ts": {
@@ -341,7 +341,7 @@
   },
   "apps/core/src/chat/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 21
+      "count": 18
     }
   },
   "apps/core/src/cli/base.ts": {
@@ -351,7 +351,7 @@
   },
   "apps/core/src/cli/diagnostic.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/cli/identite.ts": {
@@ -361,7 +361,7 @@
   },
   "apps/core/src/cli/lanceur.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/cli/sauvegarde.ts": {
@@ -416,7 +416,7 @@
   },
   "apps/core/src/ecoute.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/erreur-bilingue.ts": {
@@ -964,7 +964,7 @@
   },
   "apps/core/src/observability/journal-acces.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/observability/metriques-evenements.ts": {
@@ -979,12 +979,12 @@
   },
   "apps/core/src/observability/outils-metriques.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/core/src/observability/providers/base.ts": {
@@ -1004,12 +1004,12 @@
   },
   "apps/core/src/observability/providers/usage.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/src/observability/rapports.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/observability/routes-usage.ts": {
@@ -1019,12 +1019,12 @@
   },
   "apps/core/src/observability/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/observability/series.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/observability/sondes.ts": {
@@ -1034,7 +1034,7 @@
   },
   "apps/core/src/observability/traces.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/observability/usage-compte.ts": {
@@ -1044,17 +1044,17 @@
   },
   "apps/core/src/observability/usage-contexte.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 3
     }
   },
   "apps/core/src/observability/usage-registre.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 7
     }
   },
   "apps/core/src/ops/bascule.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/ops/entretien.ts": {
@@ -1067,11 +1067,6 @@
       "count": 2
     }
   },
-  "apps/core/src/ops/redemarrage.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/ops/restauration.ts": {
     "elpis/no-python-shim": {
       "count": 8
@@ -1079,7 +1074,7 @@
   },
   "apps/core/src/ops/sauvegarde-distante.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 11
     }
   },
   "apps/core/src/ops/sauvegarde.ts": {
@@ -1089,7 +1084,7 @@
   },
   "apps/core/src/ops/transfert.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/ops/travail-hote.ts": {
@@ -1227,12 +1222,12 @@
   },
   "apps/core/src/relay/hotes.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/relay/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/relay/http.ts": {
@@ -1242,7 +1237,7 @@
   },
   "apps/core/src/relay/identite.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/relay/index.ts": {
@@ -1252,12 +1247,12 @@
   },
   "apps/core/src/relay/placement.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/relay/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 6
     }
   },
   "apps/core/src/relay/services.ts": {

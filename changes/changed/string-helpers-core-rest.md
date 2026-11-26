@@ -1,0 +1,1 @@
+- Internal: apps/core/src observability, relay, chat, ops, cli, root files call sites of the Python-emulation string helpers now use native string forms (`trim`, `toLowerCase`, `Math.max`, `safeSlice`, `trimChars`), mechanically.

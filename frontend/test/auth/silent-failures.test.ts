@@ -13,9 +13,8 @@ import { creerHttpLegacy } from "../../src/platform/http/legacy";
 import { journal } from "../../src/platform/journal";
 import { json } from "../aides";
 
-let avertir: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
-  avertir = vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+  vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
 

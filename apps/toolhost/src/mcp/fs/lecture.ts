@@ -1,17 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
 import { estErreurAgent } from "@elpis/sandbox";
-import {
-  ErreurPython,
-  intPy,
-  longueurPy,
-  poserCle,
-  prefixePy,
-  splitlinesPy,
-  strPy,
-  suffixePy,
-  veritePy,
-} from "@elpis/common";
+import { ErreurPython, intPy, poserCle, safeSlice, splitlinesPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { asList, getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -42,18 +32,22 @@ const MARQUEUR_COUPE = /…\[\+\d+ chars\]/gu;
 /** Caractères de lignes d'un gros fichier passés d'un coup au thread de recherche. */
 const PAQUET_GREP = 1 << 20;
 
-/** Ligne affichée coupée à `limite` caractères, le reste compté dans le marqueur `…[+N chars]`. */
+/** Ligne affichée coupée à `limite` unités UTF-16 (une paire de substitution n'est jamais coupée en deux), le reste compté dans le marqueur `…[+N chars]`. */
 function coupeLigne(l: string, limite: number): string {
-  const n = longueurPy(l);
-  return n <= limite ? l : `${prefixePy(l, limite)}…[+${n - limite} chars]`;
+  if (l.length <= limite) return l;
+  const gardee = safeSlice(l, 0, limite);
+  return `${gardee}…[+${l.length - gardee.length} chars]`;
 }
 
-/** Vrai si une ligne de `v` porte le marqueur de coupe tel que `read_file` le pose (au moins `LIGNE_MAX` caractères puis `…[+N chars]` en fin de ligne). */
+/** Plus petit préfixe qu'une coupe de `coupeLigne` laisse devant le marqueur : `LIGNE_MAX`, moins une unité quand une paire de substitution chevauche la coupe. */
+const PREFIXE_COUPE_MIN = LIGNE_MAX - 1;
+
+/** Vrai si une ligne de `v` porte le marqueur de coupe tel que `read_file` le pose (au moins `PREFIXE_COUPE_MIN` unités puis `…[+N chars]` en fin de ligne). */
 export function porteLigneCoupee(v: unknown): boolean {
   if (typeof v !== "string" || !v.includes("…[+")) return false;
   return v.split(/\r?\n|\r/u).some((l) => {
     const m = /…\[\+[1-9]\d* chars\]$/u.exec(l);
-    return m !== null && longueurPy(l.slice(0, m.index)) >= LIGNE_MAX;
+    return m !== null && m.index >= PREFIXE_COUPE_MIN;
   });
 }
 
@@ -307,11 +301,11 @@ async function lireGrosTexte(
     let utilise = 0;
     for await (const [i, t] of it) {
       if (arret !== null && i > arret) break;
-      utilise += longueurPy(t) + 1;
+      utilise += t.length + 1;
       if (utilise > maxChars) {
         if (rangs.length) return [rangs, true];
         ligneCoupee = true;
-        return [[[i, `${prefixePy(t, maxChars)} …[line cut]`]], true];
+        return [[[i, `${safeSlice(t, 0, maxChars)} …[line cut]`]], true];
       }
       rangs.push([i, t]);
     }
@@ -334,9 +328,9 @@ async function lireGrosTexte(
       }
       const place = maxChars - utilise;
       let ln = place > 0 && t !== null ? `${i}${sep}${t}` : "";
-      if (place <= 0 || longueurPy(ln) > place) ln = `${prefixePy(ln, Math.max(0, place))} …[line cut]`;
+      if (place <= 0 || ln.length > place) ln = `${safeSlice(ln, 0, Math.max(0, place))} …[line cut]`;
       sortie.push(ln);
-      utilise += longueurPy(ln) + 1;
+      utilise += ln.length + 1;
       prec = i;
     };
     const relire = (debut: number): Promise<string | null> =>
@@ -364,13 +358,13 @@ async function lireGrosTexte(
           ajouter(i, "-", t);
           apres--;
         } else if (ctxN) {
-          const n = longueurPy(t);
+          const n = t.length;
           const gardee = garde + n <= maxChars - utilise;
           if (gardee) garde += n;
           avant.ajouter([i, debut, gardee ? t : null]);
           if (avant.taille > ctxN) {
             const vieille = (avant.tete() as [number, number, string | null])[2];
-            if (vieille !== null) garde -= longueurPy(vieille);
+            if (vieille !== null) garde -= vieille.length;
             avant.retirerTete();
           }
         }
@@ -405,7 +399,7 @@ async function lireGrosTexte(
     };
     for await (const [i, t] of lignes()) {
       vues++;
-      const n = longueurPy(t);
+      const n = t.length;
       queue.ajouter([i, t, n]);
       somme += n + 1;
       if (queue.taille > k) retirer();
@@ -417,7 +411,7 @@ async function lireGrosTexte(
       ? [
           [
             (gardees[0] as [number, string, number])[0],
-            ` …[line cut] ${suffixePy((gardees[0] as [number, string, number])[1], maxChars)}`,
+            ` …[line cut] ${safeSlice((gardees[0] as [number, string, number])[1], -maxChars)}`,
           ],
         ]
       : gardees.map(([i, t]) => [i, t] as Rang);
@@ -453,7 +447,7 @@ async function lireGrosTexte(
   let utilise = 0;
   const garde: Rang[] = [];
   for (const r of tete) {
-    utilise += longueurPy(r[1]) + 1;
+    utilise += r[1].length + 1;
     if (utilise > moitie && garde.length) break;
     garde.push(r);
   }
@@ -463,9 +457,9 @@ async function lireGrosTexte(
   for await (const r of lignes()) {
     if (r[0] <= derniereGardee) continue;
     queue.ajouter(r);
-    utiliseQueue += longueurPy(r[1]) + 1;
+    utiliseQueue += r[1].length + 1;
     while (queue.taille && utiliseQueue > moitie) {
-      utiliseQueue -= longueurPy((queue.tete() as Rang)[1]) + 1;
+      utiliseQueue -= (queue.tete() as Rang)[1].length + 1;
       queue.retirerTete();
     }
   }
@@ -504,7 +498,7 @@ function plagesRendues(
   maxChars: number,
 ): [string, boolean] {
   const cumul = new Float64Array(lignes.length + 1);
-  lignes.forEach((l, k) => (cumul[k + 1] = (cumul[k] as number) + longueurPy(l)));
+  lignes.forEach((l, k) => (cumul[k + 1] = (cumul[k] as number) + l.length));
   const longueur = (m: [number, number] | string): number => {
     if (typeof m === "string") return m.length;
     const [s, e] = m;
@@ -518,7 +512,7 @@ function plagesRendues(
   let n = 0;
   const pousser = (t: string): void => {
     bouts.push(t);
-    n += longueurPy(t);
+    n += t.length;
   };
   for (let i = 0; i < morceaux.length && n <= maxChars; i++) {
     if (i) pousser("\n");
@@ -642,7 +636,7 @@ async function lireUn(
   const lignes = splitlinesPy(text);
   const total = lignes.length;
   info["total_lines"] = total;
-  const longueur = longueurPy(text);
+  const longueur = text.length;
   const minifie = total <= 3 && longueur > MINIFIED_LINE_MIN;
   if (minifie) info["minified"] = true;
   const maxChars = Math.max(1, Math.min(a.max_chars, MAX_READ_CHARS));
@@ -807,7 +801,7 @@ async function lireUn(
       ...info,
       format: "preview",
       hint: "Minified file. Use grep or start_line/end_line ranges.",
-      content: `${prefixePy(text, 2000)}\n...[MINIFIED OMITTED]...\n${suffixePy(text, 1000)}`,
+      content: `${safeSlice(text, 0, 2000)}\n...[MINIFIED OMITTED]...\n${safeSlice(text, -1000)}`,
     });
   if (longueur > maxChars || (info["size"] as number) > MAX_FILE_TEXT) {
     let contenu: string;

@@ -4,31 +4,6 @@
       "count": 1
     }
   },
-  "apps/core/src/accounts/http-routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/accounts/ouverture.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/accounts/reglages.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/accounts/routes-jetons.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/accounts/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 8
-    }
-  },
   "apps/core/src/admin/bac.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -617,21 +592,6 @@
       "count": 4
     }
   },
-  "apps/core/src/observability/providers/base.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/moteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/providers/usage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
   "apps/core/src/observability/fuseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
@@ -655,6 +615,21 @@
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-silent-failure": {
       "count": 1
+    }
+  },
+  "apps/core/src/observability/providers/base.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/moteur.ts": {
+    "elpis/no-silent-failure": {
+      "count": 4
+    }
+  },
+  "apps/core/src/observability/providers/usage.ts": {
+    "elpis/no-silent-failure": {
+      "count": 2
     }
   },
   "apps/core/src/observability/rapports.ts": {

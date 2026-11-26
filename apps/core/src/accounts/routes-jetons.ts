@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/routes-jetons.ts — Paramètres › Connexions : jetons personnels du compte connecté (accounts/routes_tokens.py). */
 import { creerJeton, ErreurJeton, listerJetons, politique, regenererJeton, revoquerJeton } from "@elpis/auth";
-import { estDict, FlottantPy, HttpError, rstripPy, strPy, veritePy } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  FlottantPy,
+  HttpError,
+  rstripPy,
+  strPy,
+  veritePy,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { serviceUpstream } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -63,19 +72,20 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
       })(),
       delai,
     ]);
-  } catch {
+  } catch (e) {
+    warnThrottled("[accounts] tool service schema fetch failed", e);
     throw new HttpError(502, "Service d'outils injoignable.");
   } finally {
     clearTimeout(minuterie);
     let borne: NodeJS.Timeout | undefined;
     await Promise.race([
-      transport.terminateSession().catch(() => undefined),
+      bestEffort("[accounts] tool service session end", () => transport.terminateSession()),
       new Promise<void>((fin) => {
         borne = setTimeout(fin, SCHEMA_FIN_MS);
       }),
     ]);
     clearTimeout(borne);
-    await client.close().catch(() => undefined);
+    await bestEffort("[accounts] tool service client close", () => client.close());
   }
   const items = outils
     .map((t) =>
@@ -106,7 +116,8 @@ function corpsTolerant(requete: FastifyRequest): Record<string, unknown> {
   try {
     const v = corpsJson(requete);
     return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch {
+  } catch (e) {
+    if (!(e instanceof HttpError)) throw e;
     return {};
   }
 }

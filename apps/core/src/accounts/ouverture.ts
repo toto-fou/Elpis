@@ -2,7 +2,7 @@
 /** apps/core/src/accounts/ouverture.ts — suites communes d'une connexion réussie, quelle que soit la méthode. */
 import { compteSuspendu, ligneSession, methodeDuCompte, ouvrirSession, revoquerSid } from "@elpis/auth";
 import type { MethodeConnexion, Session } from "@elpis/auth";
-import { HttpError } from "@elpis/common";
+import { bestEffort, HttpError } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { auditLogin } from "@elpis/security";
 
@@ -75,16 +75,10 @@ export async function etablirConnexion(
       throw err;
     }
   }
-  try {
-    await dep.base.run("UPDATE users SET last_login_at=? WHERE id=?", [t, e.uid]);
-  } catch {
-    // la dernière connexion ne bloque pas la connexion
-  }
-  try {
-    await dep.demarrerHistoriqueFichiers?.(e.uid);
-  } catch {
-    // l'historique de fichiers ne bloque pas la connexion
-  }
+  await bestEffort("[auth] last_login_at update", () =>
+    dep.base.run("UPDATE users SET last_login_at=? WHERE id=?", [t, e.uid]),
+  );
+  await bestEffort("[auth] file history start", async () => dep.demarrerHistoriqueFichiers?.(e.uid));
   dep.logMetric?.("user_login", 1, { user: e.username });
   auditLogin({
     userId: e.uid,

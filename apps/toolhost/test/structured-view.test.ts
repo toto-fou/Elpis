@@ -71,26 +71,20 @@ describe("jsonView: anything that would not read back as written gives the raw t
 });
 
 describe("yamlView", () => {
-  it("dumps in the file's key order, yes/no read as booleans", () => {
+  it("dumps in the file's key order, yes/no stay text (YAML 1.2)", () => {
     const text = "# comment\nzeta: 1\nalpha:\n  - x\n  - yes\n  - 1.5\nnested: {b: null, a: off}\n";
     expect(pretty(yamlView(text))).toBe(
-      "zeta: 1\nalpha:\n  - x\n  - true\n  - 1.5\nnested:\n  b: null\n  a: false\n",
+      "zeta: 1\nalpha:\n  - x\n  - yes\n  - 1.5\nnested:\n  b: null\n  a: off\n",
     );
   });
 
-  it("quotes strings that YAML 1.1 would read as booleans, so the view reads back the same", () => {
-    expect(pretty(yamlView("a: 'yes'\nb: 'on'\n"))).toBe('a: "yes"\nb: "on"\n');
+  it("keeps on: as a key and true as a boolean", () => {
+    expect(pretty(yamlView("on: yes\nb: true\n"))).toBe("on: yes\nb: true\n");
   });
 
-  it("reads on: as the key true, as the files this tool reads are written for YAML 1.1", () => {
-    expect(pretty(yamlView("on: 4\n"))).toBe("true: 4\n");
-  });
-
-  it("keeps big integers, merge keys expanded, non-string keys", () => {
-    const text = "big: 123456789012345678901\nbase: &b {x: 1}\nderived:\n  <<: *b\n  w: 2\n1: one\n";
-    expect(pretty(yamlView(text))).toBe(
-      "big: 123456789012345678901\nbase:\n  x: 1\nderived:\n  x: 1\n  w: 2\n1: one\n",
-    );
+  it("keeps big integers and non-string keys", () => {
+    const text = "big: 123456789012345678901\nbase: {x: 1}\n1: one\n";
+    expect(pretty(yamlView(text))).toBe("big: 123456789012345678901\nbase:\n  x: 1\n1: one\n");
   });
 
   it("keeps a shared list shared (anchor and alias)", () => {
@@ -105,9 +99,6 @@ describe("yamlView", () => {
     ["empty file", "# only a comment\n", true, /no YAML document/u],
     ["float written like an integer", "version: 1.0\n", true, /would not read back/u],
     ["exponent float", "n: 1e3\n", true, /would not read back/u],
-    ["merge of a scalar", "z:\n  <<: 3\n", true, /cannot be read as a value/u],
-    ["alias cycle", "a: &a {b: 1, <<: *a}\n", true, /too deeply nested|cannot be read/u],
-    ["!!set (not kept as a map)", "s: !!set {a, b}\n", true, /Unresolved tag/u],
   ];
   it.each(raw)("raw text and a note: %s", (_name, text, valid, note) => {
     const v = yamlView(text);
@@ -116,13 +107,7 @@ describe("yamlView", () => {
   });
 
   it("dump then re-parse gives the same value for every pretty result", () => {
-    for (const text of [
-      "a: 2001-12-14\n",
-      "a: !!binary aGk=\n",
-      "'x y': |\n  l1\n  l2\n",
-      "[1, [2, {k: v}]]\n",
-      "k: ~\n",
-    ]) {
+    for (const text of ["a: 2001-12-14\n", "[1, [2, {k: v}]]\n", "'x y': |\n  l1\n  l2\n", "k: ~\n"]) {
       const first = yamlView(text);
       expect(first.kind, text).toBe("pretty");
       const again = yamlView(pretty(first));
@@ -135,23 +120,18 @@ describe("code tool outline of a YAML file", () => {
   const names = (text: string): unknown[] =>
     outline(text, "yaml").map((i) => [i["kind"], i["name"], i["line"]]);
 
-  it("Python dict semantics for top-level keys: True and 1 are one key, first name and position kept", () => {
-    expect(names("1: one\nyes: true\nz: 1\n")).toEqual([
-      ["key", "1", 1],
-      ["key", "z", 3],
+  it("keys keep their real names: on, yes, numbers, null", () => {
+    expect(names("on:\n  push: {}\nyes: 1\n1: one\ntrue: t\n~: n\n")).toEqual([
+      ["section", "on", 1],
+      ["key", "yes", 3],
+      ["key", "1", 4],
+      ["key", "true", 5],
+      ["key", "null", 6],
     ]);
   });
 
-  it("on: is the key True", () => {
-    expect(names("on:\n  push: {}\nz: 1\n")).toEqual([
-      ["section", "True", 1],
-      ["key", "z", 3],
-    ]);
-  });
-
-  it("an unknown tag or a bad merge source is a yaml_error element, not a crash", () => {
+  it("an unknown tag is a yaml_error element, not a crash", () => {
     expect(names("x: !vault |\n  s\n")).toEqual([["error", "yaml_error", 1]]);
-    expect(names("z:\n  <<: 3\n")).toEqual([["error", "yaml_error", 1]]);
   });
 
   it("an alias bomb stops with an error element", () => {

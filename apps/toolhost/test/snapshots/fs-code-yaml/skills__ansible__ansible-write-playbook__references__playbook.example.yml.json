@@ -1,0 +1,159 @@
+{
+  "outline": [
+    {
+      "kind": "play",
+      "name": "Déployer le service web",
+      "line": 8,
+      "children": [
+        {
+          "kind": "section",
+          "name": "tasks",
+          "line": 16,
+          "children": [
+            {
+              "kind": "task",
+              "name": "Paquets requis présents",
+              "line": 17
+            },
+            {
+              "kind": "task",
+              "name": "Utilisateur applicatif présent",
+              "line": 24
+            },
+            {
+              "kind": "task",
+              "name": "Arborescence applicative",
+              "line": 31
+            },
+            {
+              "kind": "task",
+              "name": "Initialisation one-shot (gardée par un marqueur)",
+              "line": 41
+            },
+            {
+              "kind": "task",
+              "name": "Config nginx à jour (validée AVANT remplacement)",
+              "line": 46
+            },
+            {
+              "kind": "task",
+              "name": "Service nginx démarré et activé au boot",
+              "line": 54
+            }
+          ]
+        },
+        {
+          "kind": "section",
+          "name": "handlers",
+          "line": 60,
+          "children": [
+            {
+              "kind": "handler",
+              "name": "Recharger nginx",
+              "line": 62
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "play",
+      "name": "Poser la crontab de purge sur les workers",
+      "line": 68,
+      "children": [
+        {
+          "kind": "section",
+          "name": "tasks",
+          "line": 71,
+          "children": [
+            {
+              "kind": "task",
+              "name": "Purge nocturne des artefacts",
+              "line": 72
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "symbols": [
+    {
+      "kind": "play",
+      "name": "Déployer le service web",
+      "line": 8,
+      "end_line": 8
+    },
+    {
+      "kind": "section",
+      "name": "tasks",
+      "line": 16,
+      "end_line": 16
+    },
+    {
+      "kind": "task",
+      "name": "Paquets requis présents",
+      "line": 17,
+      "end_line": 17
+    },
+    {
+      "kind": "task",
+      "name": "Utilisateur applicatif présent",
+      "line": 24,
+      "end_line": 24
+    },
+    {
+      "kind": "task",
+      "name": "Arborescence applicative",
+      "line": 31,
+      "end_line": 31
+    },
+    {
+      "kind": "task",
+      "name": "Initialisation one-shot (gardée par un marqueur)",
+      "line": 41,
+      "end_line": 41
+    },
+    {
+      "kind": "task",
+      "name": "Config nginx à jour (validée AVANT remplacement)",
+      "line": 46,
+      "end_line": 46
+    },
+    {
+      "kind": "task",
+      "name": "Service nginx démarré et activé au boot",
+      "line": 54,
+      "end_line": 54
+    },
+    {
+      "kind": "section",
+      "name": "handlers",
+      "line": 60,
+      "end_line": 60
+    },
+    {
+      "kind": "handler",
+      "name": "Recharger nginx",
+      "line": 62,
+      "end_line": 62
+    },
+    {
+      "kind": "play",
+      "name": "Poser la crontab de purge sur les workers",
+      "line": 68,
+      "end_line": 68
+    },
+    {
+      "kind": "section",
+      "name": "tasks",
+      "line": 71,
+      "end_line": 71
+    },
+    {
+      "kind": "task",
+      "name": "Purge nocturne des artefacts",
+      "line": 72,
+      "end_line": 72
+    }
+  ]
+}

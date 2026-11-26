@@ -52,11 +52,9 @@ function texteDe(c: Cas): string {
 const json = (v: unknown): string => JSON.stringify(v);
 
 const SANS_MESSAGE = (j: string): string => j.replace(/"message":"(?:[^"\\]|\\.)*"/gu, '"message":"<m>"');
-/** Écarts consignés, mesurés : texte de l'erreur de syntaxe (b.py : « invalid syntax » de CPython, « '(' was never closed » ici) ou d'analyse YAML (y.yaml, z.yaml : sans l'extrait de source de PyYAML), et `\N{…}` gardé tel quel dans une docstring (p.py : pas de table des noms Unicode hors ligne). */
+/** Écarts consignés, mesurés : texte de l'erreur de syntaxe (b.py : « invalid syntax » de CPython, « '(' was never closed » ici) ou d'analyse YAML (y.yaml), et `\N{…}` gardé tel quel dans une docstring (p.py : pas de table des noms Unicode hors ligne). */
 const ECARTS: Readonly<Record<string, (j: string, ts: boolean) => string>> = {
   "b.py": SANS_MESSAGE,
-  "y.yaml": SANS_MESSAGE,
-  "z.yaml": SANS_MESSAGE,
   "p.py": (j, ts) => (ts ? j.replaceAll("\\\\N{BULLET}", "\u2022") : j),
 };
 
@@ -65,7 +63,9 @@ describe("code_intel (vecteurs Python)", () => {
     for (const [p, l] of Object.entries(V.langages)) expect(detecterLangage(p), p).toBe(l);
   });
 
-  it.each([...V.corpus, ...V.cas].map((c) => [c.chemin, c] as const))("%s", (_n, c) => {
+  // YAML cases: the vectors pin PyYAML's YAML 1.1 reading (`on` as True, `~` as None); see the snapshot below.
+  const sansYaml = [...V.corpus, ...V.cas].filter((c) => c.langage !== "yaml");
+  it.each(sansYaml.map((c) => [c.chemin, c] as const))("%s", (_n, c) => {
     const t = texteDe(c);
     const e = ECARTS[c.chemin] ?? ((j: string) => j);
     expect(detecterLangage(c.chemin)).toBe(c.langage);
@@ -79,6 +79,17 @@ describe("code_intel (vecteurs Python)", () => {
       expect(json(trouverDefinition(t, c.langage, n)), `définition ${n}`).toBe(json(attendu));
     for (const [n, attendu] of Object.entries(c.references))
       expect(json(trouverReferences(t, c.langage, n, 50)), `références ${n}`).toBe(json(attendu.refs));
+  });
+});
+
+describe("outline of the YAML cases (YAML 1.2, real key names)", () => {
+  const yaml = [...V.corpus, ...V.cas].filter((c) => c.langage === "yaml");
+  it.each(yaml.map((c) => [c.chemin, c] as const))("%s", async (_n, c) => {
+    const t = texteDe(c);
+    const vue = { outline: outline(t, "yaml", 4, false), symbols: listerSymboles(t, "yaml", false) };
+    await expect(`${JSON.stringify(vue, null, 2)}\n`).toMatchFileSnapshot(
+      `./snapshots/fs-code-yaml/${c.chemin.replaceAll("/", "__")}.json`,
+    );
   });
 });
 

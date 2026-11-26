@@ -273,7 +273,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
       });
       expect(await appeler(c, "read_file", { path: "c.yaml", format: "yaml" })).toMatchObject({
         format: "yaml",
-        content: "a: 1\nb:\n  - x\n  - true\n  - 1.5\nc:\n  d: null\n",
+        content: "a: 1\nb:\n  - x\n  - yes\n  - 1.5\nc:\n  d: null\n",
       });
       expect(await appeler(c, "read_file", { path: "l.txt", grep: "(a+)+" })).toMatchObject({
         error: "bad_regex", // écart voulu au Python : code stable sans donnée

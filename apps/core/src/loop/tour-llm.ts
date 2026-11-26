@@ -7,8 +7,6 @@ import {
   estDict,
   estErreurAnnulation,
   intPy,
-  longueurPy,
-  minPy,
   strPy,
   stripPy,
 } from "@elpis/common";
@@ -115,7 +113,7 @@ export function flattenToolMessages(messages: readonly unknown[]): Dict[] {
   const systems: Dict[] = [];
   const body: Dict[] = [];
   const pousser = (role: string, texte: string, o: { ephemeral?: boolean; anchor?: boolean } = {}): void => {
-    const t = stripPy(texte || "");
+    const t = (texte || "").trim();
     if (!t) return;
     const prev = body[body.length - 1];
     if (prev && prev["role"] === role) {
@@ -135,7 +133,7 @@ export function flattenToolMessages(messages: readonly unknown[]): Dict[] {
     if (role === "system") systems.push({ ...m, content: texteDe(m) });
     else if (role === "tool") {
       let txt = texteDe(m);
-      if (longueurPy(txt) > 8000) txt = truncateHeadTail(txt, 8000);
+      if (txt.length > 8000) txt = truncateHeadTail(txt, 8000);
       pousser("user", `[Tool result — previous turn]\n${txt}`, { ephemeral: true });
     } else if (role === "assistant") {
       let content = texteDe(m);
@@ -145,7 +143,7 @@ export function flattenToolMessages(messages: readonly unknown[]): Dict[] {
           const fn = tc["function"] || {};
           return strPy(estDict(fn) && Object.hasOwn(fn, "name") ? fn["name"] : "?");
         });
-        content = stripPy(content + `\n[Tools called: ${noms.join(", ")}]`);
+        content = (content + `\n[Tools called: ${noms.join(", ")}]`).trim();
       }
       pousser("assistant", content || "(...)", { ephemeral: Boolean(m["_ephemeral"]) });
     } else {
@@ -292,12 +290,12 @@ export async function garderGenerationCoupee(
   }
   const nouveau = stripToolCallMarkup(turn.live.parts.join(""));
   if (nouveau) await turn.live.emitRest(nouveau, { replaceOnDivergence: false });
-  const pensee = stripPy(stripToolCallMarkup(turn.iterThinking));
+  const pensee = stripToolCallMarkup(turn.iterThinking).trim();
   if (pensee) {
     rec.allThinking.push(pensee);
     clipThinkingHistory(rec.allThinking);
   }
-  const texte = stripPy(stripToolCallMarkup(turn.iterClean));
+  const texte = stripToolCallMarkup(turn.iterClean).trim();
   if (!texte) return;
   const garde: Dict = { role: "assistant", content: texte };
   const rendue =
@@ -485,7 +483,7 @@ export async function callLlm(
             llamaChatFn: deps.llamaChat,
             onEvent: onEvent ?? null,
             model,
-            userId: strPy(username),
+            userId: username,
             logPrefix: `multi_mcp[iter${iteration}]`,
             ctxSizeTokens: rec.ctxSize || null,
             realTokens: occReelle ? occupation : null,
@@ -542,8 +540,7 @@ export async function callLlm(
           signal,
         });
         if (nouvelles.length) {
-          if (!ctx.c.ephemeral)
-            await indexPrunedToolOutputs(workingMessages, nouvelles, strPy(username), chatId);
+          if (!ctx.c.ephemeral) await indexPrunedToolOutputs(workingMessages, nouvelles, username, chatId);
           for (const k of nouvelles) rec.runPruneKeys.add(k);
           rec.pruneKeysNew.push(...nouvelles);
           st.lastRealCtxTok = null;
@@ -672,7 +669,7 @@ export async function callLlm(
             llamaChatFn: deps.llamaChat,
             onEvent: onEvent ?? null,
             model,
-            userId: strPy(username),
+            userId: username,
             logPrefix: `multi_mcp[iter${iteration}:overflow]`,
             ctxSizeTokens: rec.ctxSize || null,
             usableTokens: porte ? porte.usableTokens : null,
@@ -799,7 +796,7 @@ export async function callLlm(
       type: "kv_cache",
       used: ptReel,
       total: kvTotal,
-      pct: minPy(100, arrondiEntierPy((ptReel / kvTotal) * 100)),
+      pct: Math.min(100, arrondiEntierPy((ptReel / kvTotal) * 100)),
     });
   if (ptReel > kvTotal && kvTotal > 0 && !st.fenetreDepasseeSignalee) {
     st.fenetreDepasseeSignalee = true;

@@ -5,7 +5,6 @@ import {
   FlottantPy,
   intPy,
   pyJsonDumps,
-  stripPy,
   strPy,
   veritePy,
   getPy,
@@ -214,7 +213,7 @@ export interface EchangeLlm {
 async function resoudreUid(userId: unknown): Promise<number | null> {
   let uid: number | null;
   try {
-    uid = userId !== null && userId !== undefined && stripPy(strPy(userId)) !== "" ? intPy(userId) : null;
+    uid = userId !== null && userId !== undefined && strPy(userId).trim() !== "" ? intPy(userId) : null;
   } catch (e) {
     if (!typeTolere(e)) throw e;
     uid = await uidPourNom(strPy(userId));

@@ -4,8 +4,6 @@ import {
   arrondiPy,
   ErreurPython,
   FlottantPy,
-  maxPy,
-  minPy,
   veritePy,
   getPy,
   inPy,
@@ -85,13 +83,13 @@ export function calculateMetrics(metaEntree: Dict, totalDuration: number): Dict 
   let thinkTokens =
     declare === null ? (nativeReasoningTokens(usage) ?? 0) : intPy(veritePy(declare) ? declare : 0);
   if (thinkTokens < 0) thinkTokens = 0;
-  if (veritePy(completionTokens)) thinkTokens = minPy(thinkTokens, intPy(completionTokens));
+  if (veritePy(completionTokens)) thinkTokens = Math.min(thinkTokens, intPy(completionTokens));
   const out: Dict = {
     duration: arrondiPy(totalDuration, 2),
     input_tokens: promptTokens,
     output_tokens: completionTokens,
     thinking_tokens: thinkTokens,
-    response_tokens: maxPy(0, intPy(completionTokens) - thinkTokens),
+    response_tokens: Math.max(0, intPy(completionTokens) - thinkTokens),
     thinking_tokens_estimated: veritePy(getPy(meta, "thinking_tokens_estimated")),
     read_tps: arrondiPy(readSpeed, 1),
     write_tps: arrondiPy(writeSpeed, 1),

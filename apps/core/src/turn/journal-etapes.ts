@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/journal-etapes.ts — ce que le direct montre d'un tour à outils et que la `tool_history` ne garde pas (durée, réflexion, capture, arrêt de chaque étape, réflexion finale), enregistré avec le message (`tool_meta`). */
-import { estDict, longueurPy, prefixePy, strPy } from "@elpis/common";
+import { estDict, strPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const PREFIXE_CAPTURE = "/api/playwright/screenshot/";
@@ -72,7 +72,7 @@ export class JournalEtapes {
     const ms = entierPositif(ev["duration_ms"]);
     if (ms !== null) entree["ms"] = ms;
     const capture = ev["screenshot_url"];
-    if (typeof capture === "string" && capture.startsWith(PREFIXE_CAPTURE) && longueurPy(capture) <= 300) {
+    if (typeof capture === "string" && capture.startsWith(PREFIXE_CAPTURE) && capture.length <= 300) {
       entree["shot"] = capture;
       const pas = entierPositif(
         typeof ev["screenshot_step"] === "string" ? Number(ev["screenshot_step"]) : ev["screenshot_step"],
@@ -82,7 +82,7 @@ export class JournalEtapes {
   }
 
   private reflexion(maintenant: number): Dict {
-    const out: Dict = { think: prefixePy(this.pensee, REFLEXION_MAX) };
+    const out: Dict = { think: safeSlice(this.pensee, 0, REFLEXION_MAX) };
     if (this.penseeDebut !== null)
       out["think_ms"] = Math.max(0, (this.penseeFin ?? maintenant) - this.penseeDebut);
     return out;
@@ -111,16 +111,17 @@ export function metaOutilsPropre(brut: unknown): Dict | null {
   if (!estDict(brut) || !estDict(brut["steps"])) return null;
   const steps: Dict = {};
   for (const [id, e] of Object.entries(brut["steps"]).slice(0, ETAPES_MAX)) {
-    if (!id || longueurPy(id) > 128 || !estDict(e)) continue;
+    if (!id || id.length > 128 || !estDict(e)) continue;
     const propre: Dict = {};
     for (const k of ["ms", "think_ms", "shot_step"]) {
       const v = entierPositif(e[k]);
       if (v !== null) propre[k] = v;
     }
-    if (typeof e["think"] === "string" && e["think"]) propre["think"] = prefixePy(e["think"], REFLEXION_MAX);
+    if (typeof e["think"] === "string" && e["think"])
+      propre["think"] = safeSlice(e["think"], 0, REFLEXION_MAX);
     if (e["state"] === "stopped") propre["state"] = "stopped";
     const capture = e["shot"];
-    if (typeof capture === "string" && capture.startsWith(PREFIXE_CAPTURE) && longueurPy(capture) <= 300)
+    if (typeof capture === "string" && capture.startsWith(PREFIXE_CAPTURE) && capture.length <= 300)
       propre["shot"] = capture;
     steps[id] = propre;
   }
@@ -128,7 +129,7 @@ export function metaOutilsPropre(brut: unknown): Dict | null {
   const out: Dict = { steps };
   const queue = brut["tail"];
   if (estDict(queue) && typeof queue["think"] === "string" && queue["think"]) {
-    out["tail"] = { think: prefixePy(queue["think"], REFLEXION_MAX) };
+    out["tail"] = { think: safeSlice(queue["think"], 0, REFLEXION_MAX) };
     const ms = entierPositif(queue["think_ms"]);
     if (ms !== null) (out["tail"] as Dict)["think_ms"] = ms;
   }
@@ -148,9 +149,9 @@ export function fusionnerMetaOutils(prec: unknown, suite: unknown): Dict | null 
 /** Erreur d'un tour en échec, gardée sur son message : texte, détail technique, genre. */
 export function erreurPourMessage(texte: unknown, detail: unknown, kind: unknown): Dict {
   return {
-    text: prefixePy(strPy(texte ?? ""), 2000),
-    detail: prefixePy(strPy(detail ?? ""), 4000),
-    kind: prefixePy(strPy(kind ?? ""), 40),
+    text: safeSlice(strPy(texte ?? ""), 0, 2000),
+    detail: safeSlice(strPy(detail ?? ""), 0, 4000),
+    kind: safeSlice(strPy(kind ?? ""), 0, 40),
   };
 }
 

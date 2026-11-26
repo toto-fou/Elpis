@@ -10,12 +10,10 @@ import {
   getOu,
   HttpError,
   intPy,
-  longueurPy,
-  prefixePy,
   splitPy,
-  stripPy,
   strPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -227,12 +225,11 @@ export async function imageTurn(
   if (!estDict(opts)) throw new HttpError(400, "image_gen doit être un objet");
   const brut = veritePy(data["messages"]) ? data["messages"] : [];
   if (!Array.isArray(brut)) throw new HttpError(400, "messages doit être une liste");
-  if (chatIdDemande && longueurPy(chatIdDemande) > CHAT_ID_MAX)
-    throw new HttpError(400, "Conversation invalide.");
+  if (chatIdDemande && chatIdDemande.length > CHAT_ID_MAX) throw new HttpError(400, "Conversation invalide.");
   const [messages, msgs] = normalizeClientMessages(brut);
   if (!msgs.length || msgs.at(-1)!["role"] !== "user")
     throw new HttpError(400, "messages: le dernier message doit être la demande");
-  const prompt = stripPy(msgText(messages.at(-1)!["content"] ?? ""));
+  const prompt = msgText(messages.at(-1)!["content"] ?? "").trim();
 
   const refId = validId(opts["ref_image_id"]) ? opts["ref_image_id"] : "";
   let caps: Dict;
@@ -278,10 +275,10 @@ export async function imageTurn(
   const base: BaseTour = {
     updatedAt: existing?.["updated_at"] ?? null,
     messages: existing?.["messages"] ?? null,
-    title: stripPy(strPy(veritePy(titreLu) ? titreLu : "")),
+    title: strPy(veritePy(titreLu) ? titreLu : "").trim(),
   };
   const titleGenerated = !base.title || base.title === "Nouveau chat";
-  const title = titleGenerated ? prefixePy(splitPy(prompt).join(" "), 28) || "Images" : base.title;
+  const title = titleGenerated ? safeSlice(splitPy(prompt).join(" "), 0, 28) || "Images" : base.title;
   msgs.at(-1)!["image_request"] = sanitizeRequest({
     size: `${req.width}x${req.height}`,
     n: req.n,
@@ -306,7 +303,7 @@ export async function imageTurn(
         Object.assign(base, {
           updatedAt: frais["updated_at"] ?? null,
           messages: frais["messages"] ?? null,
-          title: stripPy(strPy(veritePy(frais["title"]) ? frais["title"] : "")),
+          title: strPy(veritePy(frais["title"]) ? frais["title"] : "").trim(),
         });
     } catch (e) {
       log.debug(`[image.handover_rebaseline] ${String(e)}`);
@@ -566,7 +563,7 @@ class TourImage {
         model: modelName(this.c.cfg, this.c.caps),
         is_continue: false,
         base_count: this.c.rawCount,
-        user_message: prefixePy(this.c.prompt, 20000),
+        user_message: safeSlice(this.c.prompt, 0, 20000),
         image_request: veritePy(demande) ? demande : {},
       };
       const j = new RunJournal(this.c.uid, this.c.chatId, this.c.runId, meta);

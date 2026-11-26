@@ -769,12 +769,12 @@
   },
   "apps/core/src/loop/appels-uniques.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 2
     }
   },
   "apps/core/src/loop/balises-flux.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/loop/chat-commun.ts": {
@@ -784,22 +784,22 @@
   },
   "apps/core/src/loop/dispatch-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 16
+      "count": 14
     }
   },
   "apps/core/src/loop/execution-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/loop/flux-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/loop/journal-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "apps/core/src/loop/json-errors.ts": {
@@ -809,7 +809,7 @@
   },
   "apps/core/src/loop/metriques.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/loop/orchestrateur.ts": {
@@ -829,7 +829,7 @@
   },
   "apps/core/src/loop/reprise.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 2
     }
   },
   "apps/core/src/loop/run.ts": {
@@ -839,7 +839,7 @@
   },
   "apps/core/src/loop/sortie.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/loop/surveillance.ts": {
@@ -854,12 +854,12 @@
   },
   "apps/core/src/loop/tour-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/loop/travail.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/memory/gestionnaire.ts": {
@@ -1532,7 +1532,7 @@
   },
   "apps/core/src/turn/enfants-interrompus.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/turn/etat.ts": {
@@ -1547,7 +1547,7 @@
   },
   "apps/core/src/turn/execution.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/turn/fichiers-joints.ts": {
@@ -1557,17 +1557,17 @@
   },
   "apps/core/src/turn/historique.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 8
     }
   },
   "apps/core/src/turn/image.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 5
     }
   },
   "apps/core/src/turn/journal-etapes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/turn/journal-run.ts": {
@@ -1582,22 +1582,22 @@
   },
   "apps/core/src/turn/ouverture.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/turn/persistance.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/turn/preparation.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/turn/suivi-run.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/voice/audio.ts": {

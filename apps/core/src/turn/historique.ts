@@ -7,13 +7,11 @@ import {
   floatPy,
   FlottantPy,
   intPy,
-  longueurPy,
   motifPy,
-  prefixePy,
-  stripPy,
   strPy,
   texteOu,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -40,7 +38,7 @@ export function msgText(contenu: unknown): string {
 export function lastUserText(messages: unknown): string {
   if (!Array.isArray(messages)) return "";
   for (const m of [...messages].reverse())
-    if (estDict(m) && m["role"] === "user") return stripPy(msgText(m["content"]));
+    if (estDict(m) && m["role"] === "user") return msgText(m["content"]).trim();
   return "";
 }
 
@@ -50,7 +48,7 @@ export function recentUserText(messages: unknown, k = 3): string {
   const textes: string[] = [];
   for (const m of [...messages].reverse()) {
     if (!estDict(m) || m["role"] !== "user") continue;
-    const t = stripPy(msgText(m["content"]));
+    const t = msgText(m["content"]).trim();
     if (t) textes.push(t);
     if (textes.length >= k) break;
   }
@@ -70,7 +68,7 @@ export function metricsForPersist(met: unknown): Dict {
   for (const [k, v] of Object.entries(met).slice(0, 40)) {
     if (k === "tool_history" || k === "thinking") continue;
     if (v === null || typeof v === "boolean" || nombre(v) !== null) out[k] = v;
-    else if (typeof v === "string" && longueurPy(v) <= 200) out[k] = v;
+    else if (typeof v === "string" && v.length <= 200) out[k] = v;
     else if (k === "kv_cache" && estDict(v)) {
       const kv: Dict = {};
       for (const x of ["used", "total", "pct"])
@@ -120,11 +118,16 @@ export function toolEntrySigs(h: unknown): Set<string> {
       if (!estDict(tc)) continue;
       const fn = estDict(tc["function"]) ? tc["function"] : {};
       sigs.add(
-        JSON.stringify(["tc", cle(tc["id"]), cle(fn["name"]), prefixePy(texteOu(fn["arguments"], ""), 80)]),
+        JSON.stringify([
+          "tc",
+          cle(tc["id"]),
+          cle(fn["name"]),
+          safeSlice(texteOu(fn["arguments"], ""), 0, 80),
+        ]),
       );
     }
   } else if (h["role"] === "tool")
-    sigs.add(JSON.stringify(["tr", cle(h["tool_call_id"]), prefixePy(texteOu(h["content"], ""), 80)]));
+    sigs.add(JSON.stringify(["tr", cle(h["tool_call_id"]), safeSlice(texteOu(h["content"], ""), 0, 80)]));
   return sigs;
 }
 
@@ -142,7 +145,7 @@ const FC_MAX = 200;
 export function fcClean(e: unknown): Dict | null {
   if (!estDict(e)) return null;
   const path = e["path"];
-  if (typeof path !== "string" || !path || longueurPy(path) > 1024) return null;
+  if (typeof path !== "string" || !path || path.length > 1024) return null;
   const out: Dict = { path, change: FC_CHANGES.includes(e["change"] as string) ? e["change"] : "modified" };
   for (const k of ["before", "after"]) {
     const v = e[k];
@@ -152,7 +155,7 @@ export function fcClean(e: unknown): Dict | null {
     const v = e[k];
     if (estEntier(v) && v >= 0 && v < 10 ** 8) out[k] = v;
   }
-  if (typeof e["from"] === "string" && longueurPy(e["from"]) <= 1024) out["from"] = e["from"];
+  if (typeof e["from"] === "string" && e["from"].length <= 1024) out["from"] = e["from"];
   return out;
 }
 
@@ -217,7 +220,7 @@ export function compactionPourMessage(c: Dict): Dict {
     ["model_used", 120],
   ] as const) {
     const v = c[k];
-    if (typeof v === "string" && v) out[k] = prefixePy(v, n);
+    if (typeof v === "string" && v) out[k] = safeSlice(v, 0, n);
   }
   if (typeof c["had_previous_summary"] === "boolean") out["had_previous_summary"] = c["had_previous_summary"];
   return out;
@@ -373,7 +376,7 @@ export function normalizeClientMessages(messages: unknown): [Dict[], Dict[]] {
     }
     if (Array.isArray(m["run_ids"])) {
       const rids = (m["run_ids"] as unknown[])
-        .filter((r): r is string => typeof r === "string" && r.length > 0 && longueurPy(r) <= 64)
+        .filter((r): r is string => typeof r === "string" && r.length > 0 && r.length <= 64)
         .slice(0, 64);
       if (rids.length) mm["run_ids"] = rids;
     }
@@ -412,7 +415,7 @@ export function normalizeClientMessages(messages: unknown): [Dict[], Dict[]] {
 /** Tronc gardé devant la continuation d'un « Continuer » : jamais le marqueur d'interface d'un Stop sans prose. */
 export function troncPourReprise(prev: Dict): string {
   const texte = msgText("content" in prev ? prev["content"] : "");
-  return stripPy(texte) === CANCEL_PLACEHOLDER ? "" : texte;
+  return texte.trim() === CANCEL_PLACEHOLDER ? "" : texte;
 }
 
 /** Dernier assistant d'un fil qui peut finir par des notices : `[prev, avant, après]`, `prev` vide sans assistant final. */
@@ -467,7 +470,7 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
   let dernier = messages.length - 1;
   while (dernier >= 0 && (messages[dernier] ?? {})["role"] === "notice") dernier -= 1;
   const reprise = (contenu: unknown, m: Dict): void => {
-    const c = veritePy(contenu) ? stripPy(strPy(contenu)) : "";
+    const c = veritePy(contenu) ? strPy(contenu).trim() : "";
     if (c && c !== CANCEL_PLACEHOLDER) {
       out.push(
         { role: "assistant", content: contenu },

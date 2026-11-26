@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/appels-uniques.ts — appels LLM uniques sans outils (E23) : résumé du compresseur, titre d'un chat neuf, enrichissement d'un prompt d'image. */
 import { config } from "@elpis/config";
-import {
-  CancelledError,
-  estErreurAnnulation,
-  longueurPy,
-  prefixePy,
-  splitlinesPy,
-  strPy,
-  stripPy,
-} from "@elpis/common";
+import { CancelledError, estErreurAnnulation, splitlinesPy, strPy, safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -104,12 +96,12 @@ export async function llamaChatStreamTokens(
   const usage = (reponse["usage"] || {}) as Dict;
   const finish = choix["finish_reason"] ?? "";
   const brut = pensees.join("");
-  let pensee = stripPy(brut);
-  let contenu = stripPy(strPy(message["content"] || ""));
+  let pensee = brut.trim();
+  let contenu = strPy(message["content"] || "").trim();
   let extrait = false;
   if (!brut) {
     const orpheline = splitOrphanThinkClose(contenu);
-    if (orpheline !== null) [extrait, pensee, contenu] = [true, stripPy(orpheline[0]), orpheline[1]];
+    if (orpheline !== null) [extrait, pensee, contenu] = [true, orpheline[0].trim(), orpheline[1]];
   }
   const contenuVide = !contenu;
   [pensee, contenu] = reconcileThinkingContent(pensee, contenu, {
@@ -119,9 +111,7 @@ export async function llamaChatStreamTokens(
   });
   const promu = contenuVide && Boolean(contenu);
   if (promu)
-    log.warn(
-      `réponse piégée dans le raisonnement — promue en réponse visible (chars=${longueurPy(contenu)}).`,
-    );
+    log.warn(`réponse piégée dans le raisonnement — promue en réponse visible (chars=${contenu.length}).`);
   const partiel = Boolean(reponse["partial"]);
   recordTurnUsage({
     model: modele,
@@ -218,9 +208,9 @@ export async function generateChatTitle(
 ): Promise<string | null> {
   const t0 = performance.now();
   try {
-    const question = prefixePy(stripPy(firstUserText || ""), 600);
+    const question = safeSlice((firstUserText || "").trim(), 0, 600);
     if (!question) return null;
-    const reponse = prefixePy(stripPy(assistantText || ""), 240);
+    const reponse = safeSlice((assistantText || "").trim(), 0, 240);
     const msgs = [
       { role: "system", content: TITLE_PROMPT },
       {
@@ -263,21 +253,21 @@ export async function generateChatTitle(
       clearTimeout(minuterie);
       o.signal?.removeEventListener("abort", relais);
     }
-    const lignes = splitlinesPy(stripPy(r[1] || ""));
+    const lignes = splitlinesPy((r[1] || "").trim());
     if (!lignes.length) {
       log.info(
         `[chat_title] sortie vide (finish=${strPy(r[2]["finish_reason"] ?? "")}${r[0] ? ", raisonnement seul" : ""}) — fallback tronqué`,
       );
       return null;
     }
-    let t = stripPy(lignes[0]!);
-    t = stripPy(nettoyerBords(nettoyerBords(t, "\"'`«»", true), ".…:;,", false));
-    if (!t || longueurPy(t) < 3 || t.includes("<think") || longueurPy(t) > 80) {
+    let t = lignes[0]!.trim();
+    t = nettoyerBords(nettoyerBords(t, "\"'`«»", true), ".…:;,", false).trim();
+    if (!t || t.length < 3 || t.includes("<think") || t.length > 80) {
       log.info("[chat_title] sortie inutilisable — fallback tronqué");
       return null;
     }
     log.info(`[chat_title] titre généré en ${Math.trunc(performance.now() - t0)} ms`);
-    return prefixePy(t, 60);
+    return safeSlice(t, 0, 60);
   } catch (e) {
     if (estErreurAnnulation(e) || o.signal?.aborted) throw e;
     log.info(`[chat_title] échec (${e instanceof Error ? e.name : typeof e}) — fallback tronqué`);

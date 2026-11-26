@@ -8,7 +8,6 @@ import {
   floatPy,
   FlottantPy,
   intPy,
-  stripPy,
   strPy,
   veritePy,
   versFlottantPy,
@@ -113,8 +112,8 @@ export async function persistTurn(
     return [false, title];
   }
   if (!egalPy(current["messages"] ?? null, b.baselineMessages ?? null)) return [false, title];
-  const stocke = stripPy(strPy(veritePy(current["title"]) ? current["title"] : ""));
-  if (stocke && stocke !== stripPy(b.baselineTitle || "")) title = stocke;
+  const stocke = strPy(veritePy(current["title"]) ? current["title"] : "").trim();
+  if (stocke && stocke !== (b.baselineTitle || "").trim()) title = stocke;
   log.info(
     `[chat_stream] conflit bénin (chat modifié sans nouveau message, ex. renommage) chat=${Array.from(chatId).slice(0, 12).join("")} — réécriture sur la nouvelle base`,
   );
@@ -261,8 +260,8 @@ export function messagePartiel(
   partialToolHistory: readonly unknown[],
   a: AccumulateursTour,
 ): MessagePartiel {
-  let partiel = stripPy(contentParts.join(""));
-  const raisonnement = stripPy(thinkingParts.join(""));
+  let partiel = contentParts.join("").trim();
+  const raisonnement = thinkingParts.join("").trim();
   let avant = a.msgs;
   let apres: Dict[] = [];
   let raisonnementPrec = "";

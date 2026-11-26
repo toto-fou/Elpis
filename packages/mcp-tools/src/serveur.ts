@@ -16,7 +16,6 @@ import {
   pyJsonLoads,
   reprPy,
   strPy,
-  stripPy,
   veritePy,
   warnThrottled,
 } from "@elpis/common";
@@ -424,7 +423,7 @@ export class ServeurOutils {
   /** `apply_config_disables` : outils éteints par la configuration retirés pour tous, noms inconnus signalés une fois. */
   appliquerExtinctions(): string[] {
     if (this.eteintsVoulus === null) return [];
-    const voulus = new Set([...this.eteintsVoulus()].map((n) => strPy(n)));
+    const voulus = new Set([...this.eteintsVoulus()].map((n) => n));
     const nouveaux = [...voulus].filter((n) => this.outils.has(n) && !this.eteints.has(n));
     for (const n of nouveaux) this.eteints.add(n);
     const inconnus = [...voulus].filter((n) => !this.outils.has(n)).sort();
@@ -513,7 +512,7 @@ export class ServeurOutils {
           ident = creerIdentite({
             user_id: intPy(d.user_id),
             username: ident.username,
-            network_profile_id: ident.network_profile_id || strPy(d.network_profile_id || ""),
+            network_profile_id: ident.network_profile_id || d.network_profile_id || "",
             chat_id: ident.chat_id,
             is_admin: Boolean(d.is_admin),
             subagent: ident.subagent ?? null,
@@ -781,7 +780,7 @@ function avecTitre(definition: Dict): Dict {
   const ann = definition["annotations"];
   if (veritePy(definition["title"]) || (estDict(ann) && veritePy(ann["title"]))) return definition;
   const nom = strPy(definition["name"] ?? "");
-  const titre = titlePy(stripPy(nom.replaceAll("_", " "))) || nom;
+  const titre = titlePy(nom.replaceAll("_", " ").trim()) || nom;
   const sortie: Dict = { name: definition["name"], title: titre };
   for (const k of clesOrdonnees(definition)) if (k !== "name" && k !== "title") sortie[k] = definition[k];
   return sortie;

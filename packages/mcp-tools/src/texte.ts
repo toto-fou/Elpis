@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/texte.ts — `str.title()` de Python et texte JSON de `pydantic_core.to_json` (résultats des outils). */
-import { clesOrdonnees, ErreurPython, estDict, FlottantPy, lowerPy, reprFlottant } from "@elpis/common";
+import { clesOrdonnees, ErreurPython, estDict, FlottantPy, reprFlottant } from "@elpis/common";
 
 const CASSE = /\p{Cased}/u;
 
@@ -53,7 +53,7 @@ export function titlePy(s: string): string {
   let sortie = "";
   let precedentCasse = false;
   for (const c of s) {
-    sortie += precedentCasse ? lowerPy(c) : titreCaractere(c);
+    sortie += precedentCasse ? c.toLowerCase() : titreCaractere(c);
     precedentCasse = CASSE.test(c);
   }
   return sortie;

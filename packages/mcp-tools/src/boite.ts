@@ -14,15 +14,14 @@ import {
   floatPy,
   fnmatchPy,
   intPy,
-  lowerPy,
   pyJsonLoads,
   reprPy,
   sansAccentsPy,
   splitlinesPy,
   strPy,
-  stripPy,
   veritePy,
   warnThrottled,
+  trimChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
@@ -34,7 +33,7 @@ import type { ContexteAppel } from "./contexte";
 /** `_env_int` : entier ≥ 1 lu dans l'environnement, défaut si illisible. */
 function entierEnv(nom: string, defaut: number): number {
   try {
-    return Math.max(1, intPy(stripPy(process.env[nom] ?? "") || defaut));
+    return Math.max(1, intPy((process.env[nom] ?? "").trim() || defaut));
   } catch (e) {
     warnThrottled(`[mcp] ${nom} unreadable, default used`, e);
     return defaut;
@@ -145,13 +144,13 @@ const PAIRES_GUILLEMETS: readonly (readonly [string, string])[] = [
 /** Retire les guillemets superflus qu'un modèle ajoute, couches imbriquées et typographiques comprises. */
 export function unquote(s: unknown): string {
   if (s === null || s === undefined) return "";
-  let t = stripPy(strPy(s));
+  let t = strPy(s).trim();
   let change = true;
   while (change && t.length >= 2) {
     change = false;
     for (const [a, b] of PAIRES_GUILLEMETS) {
       if (t.startsWith(a) && t.endsWith(b)) {
-        t = stripPy(t.slice(a.length, t.length - b.length));
+        t = t.slice(a.length, t.length - b.length).trim();
         change = true;
         break;
       }
@@ -186,7 +185,7 @@ const FAUX = new Set(["false", "0", "no", "n", "off", "non", ""]);
 export function asBool(v: unknown, defaut = false): boolean {
   if (typeof v === "boolean") return v;
   if (v === null || v === undefined) return defaut;
-  const s = lowerPy(unquote(v));
+  const s = unquote(v).toLowerCase();
   if (VRAIS.has(s)) return true;
   if (FAUX.has(s)) return false;
   return defaut;
@@ -197,7 +196,7 @@ export function asList(v: unknown): unknown[] {
   if (v === null || v === undefined) return [];
   if (Array.isArray(v)) return v;
   if (typeof v === "string") {
-    const s = stripPy(v);
+    const s = v.trim();
     if (s.startsWith("[") && s.endsWith("]")) {
       try {
         const lu = pyJsonLoads(s);
@@ -211,7 +210,7 @@ export function asList(v: unknown): unknown[] {
   return [v];
 }
 
-const normaliserChoix = (s: string): string => lowerPy(s).replaceAll("-", "_").replaceAll(" ", "_");
+const normaliserChoix = (s: string): string => s.toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
 
 /** Une des `choix` (casse, tirets et espaces normalisés par défaut), sinon `defaut`. */
 export function asEnum(
@@ -474,10 +473,10 @@ export function tagKw(categorie: Categorie): { tags: string[] } {
 /** Glob d'un chemin relatif POSIX : sans `/` sur le nom à toute profondeur, sinon segment par segment avec `**`. */
 export function globMatch(rel: string, motif: string): boolean {
   if (!motif) return true;
-  let pat = stripPy(motif);
+  let pat = motif.trim();
   while (pat.startsWith("./")) pat = pat.slice(2);
   if (!pat.includes("/")) return fnmatchPy(rel.slice(rel.lastIndexOf("/") + 1), pat) || fnmatchPy(rel, pat);
-  const psegs = stripPy(pat, "/")
+  const psegs = trimChars(pat, "/")
     .split("/")
     .filter((s) => s !== "");
   const rsegs = rel.split("/").filter((s) => s !== "");

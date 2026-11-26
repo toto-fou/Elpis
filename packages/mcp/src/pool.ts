@@ -10,7 +10,6 @@ import {
   fixePy,
   pyJsonDumps,
   strPy,
-  stripPy,
   veritePy,
   estDict,
   lire,
@@ -158,7 +157,7 @@ export function estErreurTransport(e: unknown): boolean {
     if (/^Streamable HTTP error: /.test(message) && typeof code === "number") return true;
     if (/^SSE error: /.test(message) || /^Error POSTing to endpoint \(HTTP \d+\)/.test(message)) return true;
     const [codeMcp, msg] = codeMessageMcp(cur);
-    if ((codeMcp === -32000 && stripPy(msg).toLowerCase() === "connection closed") || estSessionPerdue(cur))
+    if ((codeMcp === -32000 && msg.trim().toLowerCase() === "connection closed") || estSessionPerdue(cur))
       return true;
     const groupe = champ(cur, "errors");
     if (Array.isArray(groupe)) pile.push(...groupe);
@@ -272,7 +271,7 @@ export function makeKey(cfg: ConfigMcp): string {
   } else if (ctype === "stdio") {
     if (g("command", "") === BUILTIN_SENTINEL) {
       parts = [ctype, BUILTIN_SENTINEL];
-      const mf = stripPy(veritePy(g("manifest", null)) ? strPy(g("manifest", null)) : "");
+      const mf = (veritePy(g("manifest", null)) ? strPy(g("manifest", null)) : "").trim();
       if (mf) parts.push(mf);
     } else {
       parts = [

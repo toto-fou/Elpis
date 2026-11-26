@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/origines.ts — contrôle de l'en-tête `Origin` des requêtes MCP (anti DNS rebinding), règle commune au relais et au service d'outils. */
-import { rstripPy, strPy, stripPy, estChiffresPy } from "@elpis/common";
+import { strPy, estChiffresPy, trimEndChars } from "@elpis/common";
 import { liveConfigValue } from "@elpis/config";
 
 const ORIGINE_LONGUEUR_MAX = 2048;
 
 function normaliser(origin: unknown): string {
-  return rstripPy(stripPy(strPy(origin ?? "") || ""), "/").toLowerCase();
+  return trimEndChars((strPy(origin ?? "") || "").trim(), "/").toLowerCase();
 }
 
 /** Texte « a, b » ou liste → éléments non vides (`str(x).strip()`). */
@@ -14,10 +14,9 @@ function enListe(v: unknown): string[] {
   if (typeof v === "string")
     return v
       .split(",")
-      .map((x) => stripPy(x))
+      .map((x) => x.trim())
       .filter((x) => x !== "");
-  if (Array.isArray(v) || v instanceof Set)
-    return [...v].map((x) => stripPy(strPy(x))).filter((x) => x !== "");
+  if (Array.isArray(v) || v instanceof Set) return [...v].map((x) => strPy(x).trim()).filter((x) => x !== "");
   return [];
 }
 
@@ -44,7 +43,7 @@ function correspond(origin: string, motifs: Set<string>): boolean {
 
 /** `true` si la requête peut passer au vu de son `Origin` : absent = client natif accepté ; `null` jamais autorisé. */
 export function originAllowed(origin: string | null | undefined): boolean {
-  if (origin === null || origin === undefined || stripPy(origin) === "") return true;
+  if (origin === null || origin === undefined || origin.trim() === "") return true;
   if (origin.length > ORIGINE_LONGUEUR_MAX) return false;
   const o = normaliser(origin);
   if (o === "null" || !o.includes("://")) return false;

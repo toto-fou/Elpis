@@ -344,14 +344,9 @@
       "count": 21
     }
   },
-  "apps/core/src/cli/arguments.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/cli/base.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/cli/diagnostic.ts": {
@@ -371,7 +366,7 @@
   },
   "apps/core/src/cli/sauvegarde.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/context/assemblage.ts": {
@@ -1827,11 +1822,6 @@
     }
   },
   "apps/core/test/cli/bascule.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/cli/cli-arguments.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

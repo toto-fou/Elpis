@@ -31,8 +31,8 @@ import { cibleActive } from "../ops/bascule";
 import { classeErreurPy, texteErreurPy } from "../ops/erreurs-os";
 import { checkTarget, describe, ErreurTransfert, parseTarget, transferer } from "../ops/transfert";
 import type { Cible, CibleServeur } from "../ops/transfert";
-import { lireArguments } from "./arguments";
-import type { Commande } from "./arguments";
+import { helpExit, parseCommandLine, usageExit } from "./arguments";
+import type { CommandText, Exit } from "./arguments";
 import { sortieArguments, sortiesProcessus } from "./commun";
 import type { Sorties } from "./commun";
 import type { RetenirAudit } from "./journal-cli";
@@ -43,10 +43,10 @@ const USAGE_TRANSFER =
   "./elpis db transfer [-h] --to TO [--from SOURCE] [--dry-run]\n                           [--report REPORT]";
 const AIDE_COURTE = "options:\n  -h, --help  show this help message and exit\n";
 
-export const COMMANDE_BASE: Commande = {
+export const TEXTE_BASE: CommandText = {
   prog: "./elpis db",
   usage: USAGE_DB,
-  aide:
+  help:
     `usage: ${USAGE_DB}\n\nBase de données de l'instance : état, test, copie et choix du moteur.\n\n` +
     "positional arguments:\n  {info,check,transfer,use}\n" +
     "    info                moteur actif, version, taille, schéma\n" +
@@ -55,49 +55,99 @@ export const COMMANDE_BASE: Commande = {
     "    use                 choisir la base de l'application\n\noptions:\n" +
     "  -h, --help            show this help message and exit\n  --password-env PASSWORD_ENV\n" +
     "                        variable d'environnement qui porte le mot de passe\n",
-  options: [{ drapeaux: ["--password-env"], dest: "password_env", valeur: true }],
-  sous: {
-    dest: "cmd",
-    commandes: {
-      info: {
-        prog: "./elpis db info",
-        usage: "./elpis db info [-h]",
-        aide: `usage: ./elpis db info [-h]\n\n${AIDE_COURTE}`,
-      },
-      check: {
-        prog: "./elpis db check",
-        usage: "./elpis db check [-h] target",
-        aide: `usage: ./elpis db check [-h] target\n\npositional arguments:\n  target\n\n${AIDE_COURTE}`,
-        positionnels: [{ dest: "target" }],
-      },
-      transfer: {
-        prog: "./elpis db transfer",
-        usage: USAGE_TRANSFER,
-        aide:
-          `usage: ${USAGE_TRANSFER}\n\noptions:\n  -h, --help       show this help message and exit\n` +
-          "  --to TO\n  --from SOURCE    défaut : la base active\n  --dry-run\n" +
-          "  --report REPORT  écrire le rapport JSON dans ce fichier\n",
-        options: [
-          { drapeaux: ["--to"], dest: "to", valeur: true, requis: true },
-          { drapeaux: ["--from"], dest: "source", valeur: true },
-          { drapeaux: ["--dry-run"], dest: "dry_run", valeur: false },
-          { drapeaux: ["--report"], dest: "report", valeur: true },
-        ],
-      },
-      use: {
-        prog: "./elpis db use",
-        usage: "./elpis db use [-h] [--force] target",
-        aide:
-          "usage: ./elpis db use [-h] [--force] target\n\npositional arguments:\n" +
-          "  target      sqlite ou une CIBLE serveur\n\noptions:\n" +
-          "  -h, --help  show this help message and exit\n" +
-          "  --force     quitter un moteur retiré sans transfert\n",
-        positionnels: [{ dest: "target" }],
-        options: [{ drapeaux: ["--force"], dest: "force", valeur: false }],
-      },
+};
+
+/** Texts, accepted options and positional arguments (`target`: one, required) of each sub-command. */
+const SOUS_COMMANDES: Readonly<
+  Record<string, { text: CommandText; options: readonly string[]; target: boolean }>
+> = {
+  info: {
+    text: {
+      prog: "./elpis db info",
+      usage: "./elpis db info [-h]",
+      help: `usage: ./elpis db info [-h]\n\n${AIDE_COURTE}`,
     },
+    options: [],
+    target: false,
+  },
+  check: {
+    text: {
+      prog: "./elpis db check",
+      usage: "./elpis db check [-h] target",
+      help: `usage: ./elpis db check [-h] target\n\npositional arguments:\n  target\n\n${AIDE_COURTE}`,
+    },
+    options: [],
+    target: true,
+  },
+  transfer: {
+    text: {
+      prog: "./elpis db transfer",
+      usage: USAGE_TRANSFER,
+      help:
+        `usage: ${USAGE_TRANSFER}\n\noptions:\n  -h, --help       show this help message and exit\n` +
+        "  --to TO\n  --from SOURCE    défaut : la base active\n  --dry-run\n" +
+        "  --report REPORT  écrire le rapport JSON dans ce fichier\n",
+    },
+    options: ["to", "from", "dry-run", "report"],
+    target: false,
+  },
+  use: {
+    text: {
+      prog: "./elpis db use",
+      usage: "./elpis db use [-h] [--force] target",
+      help:
+        "usage: ./elpis db use [-h] [--force] target\n\npositional arguments:\n" +
+        "  target      sqlite ou une CIBLE serveur\n\noptions:\n" +
+        "  -h, --help  show this help message and exit\n" +
+        "  --force     quitter un moteur retiré sans transfert\n",
+    },
+    options: ["force"],
+    target: true,
   },
 };
+
+/** `./elpis db [--password-env NAME] {info,check,transfer,use} ...`: the values the command reads, or the help / usage error to print. */
+function lireLigneBase(argv: readonly string[]): { readonly v: Record<string, unknown> } | Exit {
+  const lu = parseCommandLine(argv, {
+    "password-env": { type: "string" },
+    to: { type: "string" },
+    from: { type: "string" },
+    report: { type: "string" },
+    "dry-run": { type: "boolean" },
+    force: { type: "boolean" },
+  });
+  if ("error" in lu) return usageExit(TEXTE_BASE, lu.error);
+  const [cmd, ...rest] = lu.positionals;
+  const sous = cmd === undefined || !Object.hasOwn(SOUS_COMMANDES, cmd) ? undefined : SOUS_COMMANDES[cmd];
+  if (lu.values["help"] === true) return helpExit(sous?.text ?? TEXTE_BASE);
+  if (cmd === undefined) return usageExit(TEXTE_BASE, "the following arguments are required: cmd");
+  if (sous === undefined)
+    return usageExit(
+      TEXTE_BASE,
+      `argument cmd: invalid choice: '${cmd}' (choose from ${Object.keys(SOUS_COMMANDES).join(", ")})`,
+    );
+  const allowed = new Set(["help", "password-env", ...sous.options]);
+  const refused = Object.keys(lu.values).filter((k) => !allowed.has(k));
+  if (refused.length)
+    return usageExit(sous.text, `unrecognized arguments: ${refused.map((k) => `--${k}`).join(" ")}`);
+  const [target, ...extra] = sous.target ? rest : [undefined, ...rest];
+  if (sous.target && target === undefined)
+    return usageExit(sous.text, "the following arguments are required: target");
+  if (extra.length) return usageExit(sous.text, `unrecognized arguments: ${extra.join(" ")}`);
+  if (cmd === "transfer" && lu.values["to"] === undefined)
+    return usageExit(sous.text, "the following arguments are required: --to");
+  const v = {
+    cmd,
+    password_env: lu.values["password-env"] ?? null,
+    target,
+    to: lu.values["to"],
+    source: lu.values["from"] ?? null,
+    dry_run: lu.values["dry-run"] === true,
+    report: lu.values["report"] ?? null,
+    force: lu.values["force"] === true,
+  };
+  return { v };
+}
 
 export interface DependancesBase {
   readonly sorties?: Sorties;
@@ -158,10 +208,9 @@ function message(e: unknown): string {
 export async function commandeBase(argv: readonly string[], dep: DependancesBase = {}): Promise<number> {
   const s = dep.sorties ?? sortiesProcessus;
   const env = dep.env ?? process.env;
-  const lu = lireArguments(COMMANDE_BASE, argv);
-  const sortie = sortieArguments(lu, s);
-  if (sortie !== null || !("valeurs" in lu)) return sortie ?? 2;
-  const v = lu.valeurs;
+  const lu = lireLigneBase(argv);
+  if ("code" in lu) return sortieArguments(lu, s);
+  const { v } = lu;
   const terminalEntree = dep.entreeTerminal ?? Boolean(process.stdin.isTTY);
   const terminalErreur = dep.erreurTerminal ?? Boolean(process.stderr.isTTY);
   const demander = dep.demanderMotDePasse ?? saisieMasquee;

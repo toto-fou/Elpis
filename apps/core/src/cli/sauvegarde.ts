@@ -20,29 +20,43 @@ import type { Base } from "@elpis/db";
 import { remplacerBase } from "../base";
 import { installerMetriquesBoucle } from "../loop/ports";
 import { logMetric } from "../observability/metriques-evenements";
-import { backupIncomplete, brancherTravail, makeBackupZip, SCOPES } from "../ops/sauvegarde";
+import { backupIncomplete, brancherTravail, estPortee, makeBackupZip, SCOPES } from "../ops/sauvegarde";
 import type { PortTravail, Portee } from "../ops/sauvegarde";
 import { portTravailHote } from "../ops/travail-hote";
 import { LecteurZip } from "../ops/zip-disque";
-import { lireArguments } from "./arguments";
-import type { Commande } from "./arguments";
+import { helpExit, parseCommandLine, usageExit } from "./arguments";
+import type { CommandText, Exit } from "./arguments";
 import { baseALaDemande, journalCli, sortieArguments, sortiesProcessus } from "./commun";
 import type { Sorties } from "./commun";
 import type { RetenirAudit } from "./journal-cli";
 
 const USAGE = "./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]";
 
-export const COMMANDE_SAUVEGARDE: Commande = {
+export const TEXTE_SAUVEGARDE: CommandText = {
   prog: "./elpis backup",
   usage: USAGE,
-  aide:
+  help:
     `usage: ${USAGE}\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n` +
     "  {full,db,sandboxes,mcp}\n\noptions:\n" +
     "  -h, --help            show this help message and exit\n" +
     "  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
-  positionnels: [{ dest: "scope", nargs: "?", choix: SCOPES, defaut: "full" }],
-  options: [{ drapeaux: ["--dest"], dest: "dest", valeur: true }],
 };
+
+/** `./elpis backup [--dest DEST] [scope]`: scope and destination, or the help / usage error to print. */
+export function lireLigneSauvegarde(argv: readonly string[]): { scope: Portee; dest: string | null } | Exit {
+  const lu = parseCommandLine(argv, { dest: { type: "string" } });
+  if ("error" in lu) return usageExit(TEXTE_SAUVEGARDE, lu.error);
+  if (lu.values["help"] === true) return helpExit(TEXTE_SAUVEGARDE);
+  const [scope = "full", ...extra] = lu.positionals;
+  if (extra.length) return usageExit(TEXTE_SAUVEGARDE, `unrecognized arguments: ${extra.join(" ")}`);
+  if (!estPortee(scope))
+    return usageExit(
+      TEXTE_SAUVEGARDE,
+      `argument scope: invalid choice: '${scope}' (choose from ${SCOPES.join(", ")})`,
+    );
+  const dest = lu.values["dest"];
+  return { scope, dest: typeof dest === "string" ? dest : null };
+}
 
 /** Archive CHEMIN recopiée sur le descripteur FD (sortie standard : root la reçoit sous un compte par service). */
 function recopier(chemin: string, fd: number): void {
@@ -72,15 +86,14 @@ export interface DependancesSauvegarde {
 /** `main` de backup_cli : chemin de l'archive sur stdout, fichiers ignorés sur stderr. */
 export async function sauvegarder(argv: readonly string[], dep: DependancesSauvegarde = {}): Promise<number> {
   const s = dep.sorties ?? sortiesProcessus;
-  const lu = lireArguments(COMMANDE_SAUVEGARDE, argv);
-  const sortie = sortieArguments(lu, s);
-  if (sortie !== null || !("valeurs" in lu)) return sortie ?? 2;
-  const scope = lu.valeurs["scope"] as Portee;
+  const lu = lireLigneSauvegarde(argv);
+  if ("code" in lu) return sortieArguments(lu, s);
+  const { scope } = lu;
   dep.retenirAudit?.({ scope });
   // Un compte par service : ./elpis (root) reçoit l'archive sur la sortie standard et la range dans backups/, que ce compte n'écrit pas.
   const fdSortie = dep.fdSortie ?? (process.env["ELPIS_SAUVEGARDE_SUR_SORTIE"] === "1" ? 1 : null);
   const versSortie = fdSortie !== null;
-  const destBrut = lu.valeurs["dest"];
+  const destBrut = lu.dest;
   const dest = versSortie
     ? mkdtempSync(pyJoin(tmpdir(), "elpis-sauvegarde-"))
     : typeof destBrut === "string" && destBrut

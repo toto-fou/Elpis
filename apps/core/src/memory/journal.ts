@@ -9,7 +9,6 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   strPy,
-  stripPy,
   veritePy,
   estDict,
   iterPy,
@@ -54,7 +53,7 @@ function isMissing(e: unknown): boolean {
 
 async function lireLignes(chemin: string): Promise<string[]> {
   const texte = await bestEffort("[memory] journal read", () => lireTextePy(chemin), isMissing);
-  return texte === undefined ? [] : splitlinesPy(texte).filter((l) => stripPy(l) !== "");
+  return texte === undefined ? [] : splitlinesPy(texte).filter((l) => l.trim() !== "");
 }
 
 /** Toutes les lignes lisibles (dict à `op` vrai), de la plus ancienne à la plus récente. */
@@ -74,7 +73,7 @@ export async function records(memDir: string): Promise<Dict[]> {
 }
 
 export async function get(memDir: string, op: unknown): Promise<Dict | null> {
-  const cle = stripPy(veritePy(op) ? strPy(op) : "").toLowerCase();
+  const cle = (veritePy(op) ? strPy(op) : "").trim().toLowerCase();
   if (!cle) return null;
   return (await records(memDir)).findLast((r) => lire(r, "op") === cle) ?? null;
 }

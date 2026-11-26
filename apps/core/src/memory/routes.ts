@@ -22,12 +22,12 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   stMtimePy,
-  stripPy,
   strPy,
   veritePy,
   bestEffort,
   isErrno,
   warnThrottled,
+  trimKeyText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, reloadMemoryConfigFromDisk } from "@elpis/config";
@@ -332,7 +332,7 @@ async function vueOp(dossier: string, username: string, rec: Dict): Promise<Dict
 
 /** `_valid_op` : 4 à 16 chiffres hexadécimaux, sinon 404. */
 function opValide(brut: string): string {
-  const op = stripPy(brut).toLowerCase();
+  const op = brut.trim().toLowerCase();
   if (!/^[0-9a-f]{4,16}$/u.test(op)) throw new HttpError(404, "écriture inconnue");
   return op;
 }
@@ -393,7 +393,7 @@ async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
   }
   if (lignes.at(-1) === "") lignes.pop();
   for (const brute of lignes.slice(-limite)) {
-    const ligne = stripPy(brute);
+    const ligne = brute.trim();
     if (!ligne) continue;
     try {
       sortie.push(pyJsonLoads(ligne));
@@ -441,7 +441,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           const brut = estDict(charge) ? lire(charge, "entries") : undefined;
           if (!Array.isArray(brut)) throw new HttpError(400, "champ « entries » manquant (liste attendue)");
           if (brut.length > MAX_ENTREES) throw new HttpError(400, `trop d'entrées (max ${MAX_ENTREES})`);
-          const entries = brut.map((e) => stripPy(strPy(ouPy(e, "")))).filter((e) => e !== "");
+          const entries = brut.map((e) => trimKeyText(strPy(ouPy(e, "")))).filter((e) => e !== "");
           if (entries.reduce((n, e) => n + e.length, 0) > MAX_CARACTERES)
             throw new HttpError(400, "contenu démesuré");
           const dossier = await dossierMemoire(username);

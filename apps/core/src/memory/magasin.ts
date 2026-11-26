@@ -14,13 +14,9 @@ import {
   formatValeursPy,
   nfcPy,
   reprFlottant,
-  stripPy,
   trimKeyText,
   strPy,
   BLANC_PY,
-  longueurPy,
-  lstripPy,
-  rstripPy,
   bestEffort,
   isErrno,
 } from "@elpis/common";
@@ -98,19 +94,20 @@ export function exigerUtf8(texte: string): void {
   }
 }
 
+// Entry text is trimmed with `trimKeyText` everywhere in this feature: stored entries and their ids depend on it.
 export function serialize(entries: readonly string[]): string {
   return entries
-    .map((x) => stripPy(x))
+    .map((x) => trimKeyText(x))
     .filter((e) => e !== "")
     .join(`\n${DELIM}\n`);
 }
 
 /** Découpe un document en entrées non vides. */
 export function parseEntries(raw: string): string[] {
-  if (!raw || !stripPy(raw)) return [];
+  if (!raw || !trimKeyText(raw)) return [];
   return raw
     .split(SEPARATEUR)
-    .map((x) => stripPy(x))
+    .map((x) => trimKeyText(x))
     .filter((p) => p !== "");
 }
 
@@ -118,23 +115,23 @@ export function parseEntries(raw: string): string[] {
 export function decouperReecriture(content: string): string[] {
   return (content || "")
     .split(SEPARATEUR_REECRITURE)
-    .map((x) => stripPy(x))
+    .map((x) => trimKeyText(x))
     .filter((p) => p !== "");
 }
 
 /** Forme de comparaison d'une cible : NFC, casefold, blancs repliés, ellipses de bord retirées. */
 export function normalizeForMatch(s: string | null | undefined): string {
-  let t = stripPy(casefoldPy(nfcPy(s || "")).replace(BLANCS, " "));
+  let t = trimKeyText(casefoldPy(nfcPy(s || "")).replace(BLANCS, " "));
   let change = true;
   while (change && t) {
     change = false;
     for (const e of ELLIPSES) {
       if (t.startsWith(e)) {
-        t = lstripPy(t.slice(e.length));
+        t = trimKeyText(t.slice(e.length));
         change = true;
       }
       if (t.endsWith(e)) {
-        t = rstripPy(t.slice(0, t.length - e.length));
+        t = trimKeyText(t.slice(0, t.length - e.length));
         change = true;
       }
     }
@@ -184,7 +181,7 @@ export function resolveTarget(
     closest_index: null,
     closest_score: 0,
   });
-  let cible = stripPy(target || "");
+  let cible = trimKeyText(target || "");
   if (!cible || entries.length === 0) return rien();
   const ids = entryIds(entries);
   const parId = (jeton: string): ResolutionCible | null => {
@@ -197,7 +194,7 @@ export function resolveTarget(
   if (crochets) {
     const r = parId(crochets[1] ?? "");
     if (r !== null) return r;
-    const reste = stripPy(crochets[2] ?? "");
+    const reste = trimKeyText(crochets[2] ?? "");
     if (!reste) return rien();
     cible = reste;
   } else if (ID_NU.test(cible)) {
@@ -319,8 +316,9 @@ export class MarkdownStore {
     return texte === undefined ? [] : parseEntries(texte);
   }
 
+  /** Size of the serialized store in UTF-16 units: the memory character limit (`charLimit`), counted like the memory routes and the settings page. */
   async charCount(): Promise<number> {
-    return longueurPy(serialize(await this.entries()));
+    return serialize(await this.entries()).length;
   }
 
   async usagePct(): Promise<FlottantPy> {
@@ -330,7 +328,7 @@ export class MarkdownStore {
   }
 
   async add(content: string | null | undefined): Promise<StoreOpResult> {
-    const c = sanitizeEntryText(stripPy(content || ""));
+    const c = sanitizeEntryText(trimKeyText(content || ""));
     if (!c)
       return this.resultat(false, "add", await this.entries(), "content is empty", {
         error_code: "empty_content",
@@ -341,7 +339,7 @@ export class MarkdownStore {
       if (entrees.includes(c))
         return this.resultat(true, "add", entrees, null, { before: entrees, unchanged: true });
       const candidat = [...entrees, c];
-      const taille = longueurPy(serialize(candidat));
+      const taille = serialize(candidat).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -360,7 +358,7 @@ export class MarkdownStore {
     target: string | null | undefined,
     content: string | null | undefined,
   ): Promise<StoreOpResult> {
-    const c = sanitizeEntryText(stripPy(content || ""));
+    const c = sanitizeEntryText(trimKeyText(content || ""));
     if (!c)
       return this.resultat(false, "replace", await this.entries(), "content is empty", {
         error_code: "empty_content",
@@ -372,7 +370,7 @@ export class MarkdownStore {
       if (res.index === null) return this.cibleIntrouvable("replace", entrees, res);
       const candidat = [...entrees];
       candidat[res.index] = c;
-      const taille = longueurPy(serialize(candidat));
+      const taille = serialize(candidat).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -409,7 +407,7 @@ export class MarkdownStore {
   /** Remplace tout le magasin par `entries` (déjà découpées) ; vide et dépassement refusés ; répare un fichier illisible. */
   async setEntries(entries: readonly unknown[] | null | undefined): Promise<StoreOpResult> {
     const parts = (entries ?? [])
-      .map((e) => stripPy(strPy(e)))
+      .map((e) => trimKeyText(strPy(e)))
       .filter((e) => e !== "")
       .map((e) => sanitizeEntryText(e));
     return this.transaction(async () => {
@@ -422,7 +420,7 @@ export class MarkdownStore {
           "empty content: rewrite replaces the WHOLE store and requires at least one entry (separate them with a --- line)",
           { error_code: "empty_content" },
         );
-      const taille = longueurPy(serialize(parts));
+      const taille = serialize(parts).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -441,9 +439,9 @@ export class MarkdownStore {
     expected: readonly unknown[] | null | undefined,
     entries: readonly unknown[] | null | undefined,
   ): Promise<StoreOpResult> {
-    const voulu = (expected ?? []).map((e) => stripPy(strPy(e))).filter((e) => e !== "");
+    const voulu = (expected ?? []).map((e) => trimKeyText(strPy(e))).filter((e) => e !== "");
     const parts = (entries ?? [])
-      .map((e) => stripPy(strPy(e)))
+      .map((e) => trimKeyText(strPy(e)))
       .filter((e) => e !== "")
       .map((e) => sanitizeEntryText(e));
     return this.transaction(async () => {
@@ -459,7 +457,7 @@ export class MarkdownStore {
             error_code: "changed",
           },
         );
-      const taille = longueurPy(serialize(parts));
+      const taille = serialize(parts).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -479,7 +477,7 @@ export class MarkdownStore {
   async renderBlock(): Promise<string> {
     const entrees = await this.entries();
     if (entrees.length === 0) return "";
-    const chars = longueurPy(serialize(entrees));
+    const chars = serialize(entrees).length;
     const pct = this.charLimit ? arrondiPy((100 * chars) / this.charLimit, 1) : 0;
     const tete =
       enTeteGabarit(this.label, chars, this.charLimit, pct) ??
@@ -569,8 +567,8 @@ export class MarkdownStore {
       unchanged?: boolean;
     } = {},
   ): StoreOpResult {
-    const propres = entrees.filter((e) => stripPy(e) !== "");
-    const chars = longueurPy(serialize(entrees));
+    const propres = entrees.filter((e) => trimKeyText(e) !== "");
+    const chars = serialize(entrees).length;
     return {
       ok,
       action,
@@ -584,7 +582,7 @@ export class MarkdownStore {
       entry_ids: entryIds(propres),
       closest_index: o.closest_index ?? null,
       candidate_indexes: [...(o.candidate_indexes ?? [])],
-      before: (o.before ?? []).filter((e) => stripPy(e) !== ""),
+      before: (o.before ?? []).filter((e) => trimKeyText(e) !== ""),
       unchanged: Boolean(o.unchanged),
     };
   }

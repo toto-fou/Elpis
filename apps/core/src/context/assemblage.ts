@@ -2,6 +2,7 @@
 /** apps/core/src/context/assemblage.ts — message système de tête byte-stable : socle, runtime_context, manifeste et fragments de capacité ; mémoire AX rendue à part (suffixe de la question). */
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import {
+  bestEffort,
   comparePointsDeCode,
   estErreurAnnulation,
   reprPy,
@@ -10,6 +11,7 @@ import {
   veritePy,
   estDict,
   lire,
+  warnThrottled,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -38,15 +40,15 @@ function ligneSansRoot(filtre: boolean): string {
 
 /** Capacité réseau réelle du bac du compte (niveau, règle du relais Git, root), jamais le nom du profil ; phrase neutre si la résolution échoue. */
 export async function networkStatusLine(username: string): Promise<string> {
-  try {
+  const ligne = await bestEffort("[context] network status line", async () => {
     const capacite = capaciteReseau(await portProfilReseau().profilReseau(username));
     return texteReseau(capacite) + ligneSansRoot(capacite.filtre);
-  } catch {
-    return (
-      "  • Network: depends on the sandbox profile; if blocked, outbound connections fail with a connection error " +
+  });
+  return (
+    ligne ??
+    "  • Network: depends on the sandbox profile; if blocked, outbound connections fail with a connection error " +
       "(expected, not a bug)."
-    );
-  }
+  );
 }
 
 /** `str.format(username=…, root=…)` de Python limité aux champs nommés ; tout autre champ lève (le gabarit est alors rendu brut). */
@@ -87,11 +89,9 @@ const LIGNE_COMMANDES_LONGUES = `  • Long commands (tests, builds, servers): s
 `;
 
 function prefixeSurcharge(): string {
-  try {
-    return CTX.override("context.sandbox_prefix", "");
-  } catch {
-    return "";
-  }
+  return (
+    bestEffort("[context] sandbox prefix override", () => CTX.override("context.sandbox_prefix", "")) ?? ""
+  );
 }
 
 /** Message système `<runtime_context>` du bac à sable (chemins sous /work, git, shell, réseau réel ; puce des commandes longues si `shell_job` est offert) ; `""` sans compte. */
@@ -102,11 +102,9 @@ export async function buildRuntimeSandboxContext(
   if (!username) return "";
   const ov = prefixeSurcharge();
   if (ov) {
-    try {
-      return formatPy(ov, { username, root: username });
-    } catch {
-      return ov;
-    }
+    return (
+      bestEffort("[context] sandbox prefix template", () => formatPy(ov, { username, root: username })) ?? ov
+    );
   }
   const netLine = await networkStatusLine(username);
   return `<runtime_context>
@@ -227,7 +225,7 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
     return axText;
   } catch (e) {
     if (estErreurAnnulation(e)) throw e;
-    if (!(e instanceof SautAx)) log.debug(`[ax] inject failed (non-fatal): ${String(e)}`);
+    if (!(e instanceof SautAx)) warnThrottled("[context] ax notes injection", e);
     return "";
   }
 }
@@ -287,20 +285,17 @@ export async function assembleOperationalContext(
   const defaultSys = stripPy(config.SYSTEM_PROMPT_DEFAULT || "");
   if (!hasSystem && defaultSys) working.push({ role: "system", content: defaultSys });
 
-  let active: Set<string>;
-  try {
-    active = new Set(allowed.map((n) => categorize(strPy(n))));
-    active.delete("other");
-    if (allowed.some((n) => strPy(n).startsWith("rag_"))) active.add("rag");
-  } catch {
-    active = new Set();
-  }
-  let wantRuntimeCtx: boolean;
-  try {
-    wantRuntimeCtx = portPromptsCapacites().capabilityWantsRuntimeContext(active);
-  } catch {
-    wantRuntimeCtx = true;
-  }
+  const active: Set<string> =
+    bestEffort("[context] active categories", () => {
+      const categories = new Set(allowed.map((n) => categorize(strPy(n))));
+      categories.delete("other");
+      if (allowed.some((n) => strPy(n).startsWith("rag_"))) categories.add("rag");
+      return categories;
+    }) ?? new Set();
+  const wantRuntimeCtx: boolean =
+    bestEffort("[context] runtime context wanted", () =>
+      portPromptsCapacites().capabilityWantsRuntimeContext(active),
+    ) ?? true;
   const alreadyHasCtx = messages.some((m) => lire(m, "role") === "system" && contientRuntimeContext(m));
   const shellJob = allowed.some((n) => stripPy(strPy(n)) === "shell_job");
   const runtimeCtx =
@@ -310,18 +305,12 @@ export async function assembleOperationalContext(
   working = sanitizeMessageHistory(working);
   const ax = await buildAxMemoryBlock(working, username || "");
 
-  let capBlock: string | null;
-  try {
-    capBlock = await portPromptsCapacites().buildCapabilityBlock(active);
-  } catch {
-    capBlock = null;
-  }
-  let manifest: string;
-  try {
-    manifest = buildActiveToolsManifest(allowed);
-  } catch {
-    manifest = "";
-  }
+  const capBlock: string | null =
+    (await bestEffort("[context] capability block", () =>
+      portPromptsCapacites().buildCapabilityBlock(active),
+    )) ?? null;
+  const manifest: string =
+    bestEffort("[context] active tools manifest", () => buildActiveToolsManifest(allowed)) ?? "";
   const opParts = [manifest, runtimeCtx, capBlock].filter((p): p is string => veritePy(p));
   if (opParts.length) foldOperationalBlock(working, opParts.join(SEP));
   return [working, ax];

@@ -1,0 +1,2 @@
+- Context assembly and compaction: unreadable settings, prompt files, network or capability lookups and token counts no longer fall back silently; the fallback stays the same and the cause is logged once per minute. The system prompt bytes are unchanged.
+- Pruning: when the prune settings (enabled flag, protected tokens, minimum gain) cannot be read, each one now falls back on its own default instead of all three together; the cause is logged.

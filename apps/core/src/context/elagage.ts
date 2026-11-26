@@ -24,6 +24,9 @@ import {
   estDict,
   lire,
   splitlinesPy,
+  bestEffort,
+  ErreurJsonPy,
+  ErreurLecturePy,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/mcp-tools";
@@ -62,7 +65,8 @@ export function cleHash(v: unknown): unknown {
 export function chargerJson(texte: string): { ok: true; valeur: unknown } | { ok: false } {
   try {
     return { ok: true, valeur: pyJsonLoads(texte) };
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ErreurJsonPy || e instanceof ErreurLecturePy)) throw e;
     return { ok: false };
   }
 }
@@ -265,12 +269,12 @@ function eliderAppels(tcs: unknown[], ks: ReadonlySet<string>): unknown[] {
 
 /** Politique `prune` d'un outil (registre), vide si illisible. */
 function politiqueElagage(toolName: string): string {
-  try {
-    const p = lire(toolPolicy(toolName), "prune");
-    return strPy(veritePy(p) ? p : "");
-  } catch {
-    return "";
-  }
+  return (
+    bestEffort("[context] prune policy", () => {
+      const p = lire(toolPolicy(toolName), "prune");
+      return strPy(veritePy(p) ? p : "");
+    }) ?? ""
+  );
 }
 
 function estOutilEcriture(nom: unknown): boolean {
@@ -304,11 +308,10 @@ export function userSuffixSig(index: number, content: unknown): string {
   let raw: string;
   if (typeof content === "string") raw = content;
   else {
-    try {
-      raw = pyJsonDumps(content, { ensureAscii: false, sortKeys: true });
-    } catch {
-      raw = strPy(content);
-    }
+    raw =
+      bestEffort("[context] user suffix signature", () =>
+        pyJsonDumps(content, { ensureAscii: false, sortKeys: true }),
+      ) ?? strPy(content);
   }
   return `${intPy(index)}:${createHash("sha1").update(utf8Remplace(raw)).digest("hex").slice(0, 16)}`;
 }
@@ -433,16 +436,12 @@ export async function selectPruneKeys(
   const ctxSize = options.ctxSize;
   if (!ctxSize || ctxSize <= 0 || !workingMessages.length) return [];
   const marked = versEnsemble(options.alreadyMarked);
-  let protect: number;
-  let minGain: number;
-  try {
-    if (!veritePy(config.PRUNE_ENABLED ?? true)) return [];
-    protect = reglageEntier(config.PRUNE_PROTECT_TOKENS);
-    minGain = reglageEntier(config.PRUNE_MIN_TOKENS);
-  } catch {
-    protect = 0;
-    minGain = 0;
-  }
+  if (bestEffort("[context] prune enabled", () => veritePy(config.PRUNE_ENABLED ?? true)) === false)
+    return [];
+  let protect =
+    bestEffort("[context] prune protect tokens", () => reglageEntier(config.PRUNE_PROTECT_TOKENS)) ?? 0;
+  let minGain =
+    bestEffort("[context] prune minimum tokens", () => reglageEntier(config.PRUNE_MIN_TOKENS)) ?? 0;
   if (protect <= 0) protect = intPy(ctxSize * 0.2);
   if (minGain <= 0) minGain = minPy(20_000, intPy(ctxSize * 0.1));
 

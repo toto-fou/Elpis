@@ -14,41 +14,6 @@
       "count": 3
     }
   },
-  "apps/core/src/context/assemblage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/context/compresseur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/context/config-contexte.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/context/elagage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/context/etat-compression.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/context/porte-compaction.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/context/tokens.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
   "apps/core/src/familles/bureau.ts": {
     "elpis/no-silent-failure": {
       "count": 3

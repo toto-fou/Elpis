@@ -50,6 +50,8 @@ export interface RapportRechiffrement {
   echecs: number;
   /** Secrets restés sur une autre clé que la courante (ni l'ancienne ni la courante). */
   restants: number;
+  /** Identifiants des secrets en échec (`secret:<id>`, `webhook:<id>`), présents seulement s'il y en a. */
+  echoues?: string[];
 }
 
 /** Secrets de webhook de `ancienne` rechiffrés avec `courante` (même garde qu'aux secrets du coffre). */
@@ -68,6 +70,7 @@ async function rechiffrerWebhooks(
     } catch (e) {
       warnThrottled("[vault] secret not re-encrypted during key rotation", e);
       r.echecs += 1;
+      (r.echoues ??= []).push(`webhook:${w.id}`);
       continue;
     }
     const fait = await base.ecriture((x) =>
@@ -140,6 +143,7 @@ export async function rechiffrerCoffre(
   for (const l of lignes) {
     if (!estGenre(l.kind)) {
       r.echecs += 1;
+      (r.echoues ??= []).push(`secret:${l.id}`);
       continue;
     }
     const aad = aadLigne(l);
@@ -149,6 +153,7 @@ export async function rechiffrerCoffre(
     } catch (e) {
       warnThrottled("[vault] secret not re-encrypted during key rotation", e);
       r.echecs += 1;
+      (r.echoues ??= []).push(`secret:${l.id}`);
       continue;
     }
     const fait = await base.ecriture((x) =>

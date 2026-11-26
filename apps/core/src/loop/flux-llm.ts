@@ -8,9 +8,8 @@ import {
   comparePointsDeCode,
   estDict,
   estErreurAnnulation,
-  longueurPy,
-  prefixePy,
   pyJsonDumps,
+  safeSlice,
   strPy,
   veritePy,
   warnThrottled,
@@ -205,7 +204,7 @@ function reasoningGuard(
   return async (segment: string) => {
     if (inner) await inner(segment);
     if (declenche) return;
-    vus += longueurPy(segment || "");
+    vus += (segment || "").length;
     if (vus < capChars || !sse.completionId) return;
     declenche = true;
     log.warn(
@@ -215,14 +214,14 @@ function reasoningGuard(
   };
 }
 
-/** Rappel qui saute les `already` premiers points de code déjà reçus par le client (reprise rejouée depuis le début). */
+/** Rappel qui saute les `already` premiers unités UTF-16 déjà reçues par le client (reprise rejouée depuis le début). */
 export function skipping(cb: SurTexte, already: number): SurTexte {
   let reste = Math.max(0, Math.trunc(already));
   return async (segment: string) => {
     if (reste > 0) {
-      const n = Math.min(reste, longueurPy(segment));
+      const n = Math.min(reste, segment.length);
       reste -= n;
-      segment = segment.slice(prefixePy(segment, n).length);
+      segment = segment.slice(n);
       if (!segment) return;
     }
     if (cb) await cb(segment);
@@ -236,7 +235,7 @@ export function keepResumedText(previous: SseStreamResult | null, fresh: SseStre
     const ancien = previous[canal];
     const neuf = fresh[canal];
     if (!neuf.length) continue;
-    if (longueurPy(neuf.join("")) > longueurPy(ancien.join(""))) ancien.splice(0, ancien.length, ...neuf);
+    if (neuf.join("").length > ancien.join("").length) ancien.splice(0, ancien.length, ...neuf);
   }
 }
 
@@ -273,8 +272,8 @@ async function resumeCutStream(
   log.warn(
     `[LLM_REQ ${c.reqId}] flux coupé (${nom}) → REPRISE depuis le tampon du moteur (${strPy(ligne["total_bytes"])} octets déjà produits, terminé=${strPy(ligne["is_done"])})`,
   );
-  const vusContenu = longueurPy(c.previous.contentParts.join(""));
-  const vusPensee = longueurPy(c.previous.thinkingParts.join(""));
+  const vusContenu = c.previous.contentParts.join("").length;
+  const vusPensee = c.previous.thinkingParts.join("").length;
   const fresh = new SseStreamResult();
   try {
     const r2 = await resumeRequest(client, base, convId, model, 0, c.streamTimeout, {
@@ -300,13 +299,13 @@ async function resumeCutStream(
   } catch (e2) {
     if (estErreurAnnulation(e2)) throw e2;
     log.warn(
-      `[LLM_REQ ${c.reqId}] reprise du flux impossible (${prefixePy(String(e2), 150)}) — repli sur le partiel`,
+      `[LLM_REQ ${c.reqId}] reprise du flux impossible (${safeSlice(String(e2), 0, 150)}) — repli sur le partiel`,
     );
     keepResumedText(c.previous, fresh);
     return null;
   }
   log.info(
-    `[LLM_REQ ${c.reqId}] reprise réussie : ${longueurPy(fresh.content())} caractères au total (${vusContenu} déjà lus)`,
+    `[LLM_REQ ${c.reqId}] reprise réussie : ${fresh.content().length} caractères au total (${vusContenu} déjà lus)`,
   );
   return fresh;
 }
@@ -358,7 +357,7 @@ async function repli500(
   } catch (fbErr) {
     if (estErreurAnnulation(fbErr)) throw fbErr;
     log.warn(
-      `[tools_stream] Fallback non-stream a aussi échoué (${prefixePy(String(fbErr), 200)}) → retry SANS tools, parsing manuel`,
+      `[tools_stream] Fallback non-stream a aussi échoué (${safeSlice(String(fbErr), 0, 200)}) → retry SANS tools, parsing manuel`,
     );
   }
   const sansOutils: Dict = Object.fromEntries(
@@ -407,7 +406,7 @@ async function repli500(
     };
   } catch (ntErr) {
     if (!estErreurAnnulation(ntErr))
-      log.error(`[tools_stream] Fallback sans-tools a échoué aussi : ${prefixePy(String(ntErr), 200)}`);
+      log.error(`[tools_stream] Fallback sans-tools a échoué aussi : ${safeSlice(String(ntErr), 0, 200)}`);
     throw ntErr;
   }
 }
@@ -492,7 +491,7 @@ export async function llamaChatWithToolsStream(
   const reqId = randomUUID().replace(/-/gu, "").slice(0, 8);
   const promptChars = msgs.reduce<number>((n, m) => {
     const c = estDict(m) ? m["content"] : null;
-    return n + (typeof c === "string" ? longueurPy(c) : 0);
+    return n + (typeof c === "string" ? c.length : 0);
   }, 0);
   log.info(
     `[LLM_REQ ${reqId}] START_TOOLS user=${strPy(userId)} model=${targetModel} ${toolsPayload?.length ? `n_tools=${toolsPayload.length}` : "(pas d'outils)"} msgs=${msgs.length} prompt_chars=${promptChars}`,
@@ -692,7 +691,7 @@ export async function llamaChatWithToolsStream(
         } else if (thinkingParts.join("").trim()) noterObservation(currentEngine(), "outils_avales");
       }
       log.info(
-        `[LLM_REQ ${reqId}] END_TOOLS user=${strPy(userId)} n_tool_calls=${builtTcs.length} content_chars=${longueurPy(finalContent)} finish=${strPy(finishReason || "stop")}`,
+        `[LLM_REQ ${reqId}] END_TOOLS user=${strPy(userId)} n_tool_calls=${builtTcs.length} content_chars=${finalContent.length} finish=${strPy(finishReason || "stop")}`,
       );
       if (silentCut && !builtTcs.length && !finalContent.trim() && !thinkingParts.join("").trim())
         throw new Error("flux SSE terminé sans finish_reason (0 token)");
@@ -757,7 +756,9 @@ export async function llamaChatWithToolsStream(
         throw e;
       }
       lastErr = e;
-      log.warn(`[LLM_REQ ${reqId}] tools_stream attempt ${attempt + 1} failed: ${prefixePy(String(e), 200)}`);
+      log.warn(
+        `[LLM_REQ ${reqId}] tools_stream attempt ${attempt + 1} failed: ${safeSlice(String(e), 0, 200)}`,
+      );
       if (contentParts.length || thinkingParts.length || toolCallsAcc.size) {
         log.warn(
           `[LLM_REQ ${reqId}] tools_stream interrompu après émission partielle — pas de retry, retour du partiel.`,
@@ -776,7 +777,7 @@ export async function llamaChatWithToolsStream(
             timings,
             finishReason: "partial",
             status: "partial",
-            error: prefixePy(String(e instanceof Error ? e.message : e), 500),
+            error: safeSlice(String(e instanceof Error ? e.message : e), 0, 500),
           }),
         );
         return {
@@ -804,7 +805,9 @@ export async function llamaChatWithToolsStream(
           payload = await construire(false);
           continue;
         }
-        log.warn(`[LLM_REQ ${reqId}] erreur non-retryable (${prefixePy(String(e), 150)}) — abandon immédiat`);
+        log.warn(
+          `[LLM_REQ ${reqId}] erreur non-retryable (${safeSlice(String(e), 0, 150)}) — abandon immédiat`,
+        );
         break;
       }
       if (attempt < retries)
@@ -825,7 +828,7 @@ export async function llamaChatWithToolsStream(
       requestPayload: payload,
       content: "",
       status: "error",
-      error: prefixePy(llmErrorDetail(lastErr), 1000),
+      error: safeSlice(llmErrorDetail(lastErr), 0, 1000),
     }),
   );
   noterPanneTransport(targetModel, lastErr);

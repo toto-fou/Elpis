@@ -13,7 +13,6 @@ import {
   estErreurAnnulation,
   floatPy,
   intPy,
-  longueurPy,
   strPy,
   veritePy,
   versFlottantPy,
@@ -738,7 +737,7 @@ export async function* runTurn(
               ephemeral: plan.ephemeral,
               denyToolNames: plan.denyTools,
               readOnly: plan.planMode,
-              userSuffixRoom: SUFFIXE_LLM_MAX - (suffixeTour ? longueurPy(suffixeTour) + 2 : 0),
+              userSuffixRoom: SUFFIXE_LLM_MAX - (suffixeTour ? suffixeTour.length + 2 : 0),
               slot,
               slotPrefere: () => slotParent,
               surSlot: (pris) => {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
-import { compilerRe, echapperPy, estAlnumPy, longueurPy, prefixePy, rfindPy, stripPy } from "@elpis/common";
+import { estAlnumPy, longueurPy, prefixePy, rfindPy, stripPy } from "@elpis/common";
 
 export const ANNONCE_CODE = "Bloc de code.";
 export const ANNONCE_TABLEAU = "Tableau.";
@@ -10,51 +10,54 @@ const ENTREE_MAX = 8000;
 
 type Remplacement = string | ((m: string, g1: string | undefined) => string);
 
-/** Motif de `re` de Python (sémantique exacte), parcouru en entier comme `re.sub`. */
-function motif(source: string): RegExp {
-  const r = compilerRe(source);
-  return new RegExp(r.source, r.flags + "g");
+/** `\w` of Python: letters, digits and `_` of any script (JavaScript's own is ASCII only). */
+const W = String.raw`\p{L}\p{N}_`;
+
+/** Unicode pattern, applied to the whole text like `re.sub`. */
+function motif(source: string, flags = ""): RegExp {
+  return new RegExp(source, `${flags}gu`);
 }
 
 const groupe1 = (suffixe: string) => (_m: string, g1: string | undefined) => (g1 ?? "") + suffixe;
 
 const REMPLACEMENTS: readonly (readonly [RegExp, Remplacement])[] = [
-  [motif("(?i)<think>[\\s\\S]*?</think>"), " "],
+  [motif("<think>[\\s\\S]*?</think>", "i"), " "],
   [motif("```[\\s\\S]*?```"), ` ${ANNONCE_CODE} `],
   [motif("```[\\s\\S]*$"), ` ${ANNONCE_CODE} `],
   [motif("~~~[\\s\\S]*?~~~"), ` ${ANNONCE_CODE} `],
   [motif("`([^`]*)`"), groupe1("")],
   [motif("!\\[[^\\]]*\\]\\([^)]*\\)"), " "],
   [motif("\\[([^\\]]*)\\]\\([^)]*\\)"), groupe1("")],
-  [motif("</?[A-Za-z][\\w:-]*(?:\\s[^<>\\n]{0,200})?/?>"), " "],
-  [motif("(?m)^\\s{0,3}#{1,6}\\s*"), ""],
-  [motif("(?m)^\\s{0,3}>\\s?"), ""],
-  [motif("(?m)^\\s{0,3}[-*+]\\s+"), ""],
-  [motif("(?m)^\\s{0,3}\\d{1,3}[.)]\\s+"), ""],
-  [motif("(?m)^[^\\S\\n]*\\|[-:\\s|]+\\|\\s*$"), " "],
-  [motif("(?m)^[^\\S\\n]*\\|.*\\|\\s*$"), ` ${ANNONCE_TABLEAU} `],
+  [motif(`</?[A-Za-z][${W}:-]*(?:\\s[^<>\\n]{0,200})?/?>`), " "],
+  [motif("^\\s{0,3}#{1,6}\\s*", "m"), ""],
+  [motif("^\\s{0,3}>\\s?", "m"), ""],
+  [motif("^\\s{0,3}[-*+]\\s+", "m"), ""],
+  [motif("^\\s{0,3}\\p{Nd}{1,3}[.)]\\s+", "m"), ""],
+  [motif("^[^\\S\\n]*\\|[-:\\s|]+\\|\\s*$", "m"), " "],
+  [motif("^[^\\S\\n]*\\|.*\\|\\s*$", "m"), ` ${ANNONCE_TABLEAU} `],
   [motif("~~([^~]+)~~"), groupe1("")],
   [motif("\\*\\*([^*]+)\\*\\*"), groupe1("")],
-  [motif("(?<!\\w)[*_]([^*_\\n]+)[*_](?!\\w)"), groupe1("")],
-  [motif("(?m)^[^\\S\\n]*[-*_]{3,}\\s*$"), " "],
+  [motif(`(?<![${W}])[*_]([^*_\\n]+)[*_](?![${W}])`), groupe1("")],
+  [motif("^[^\\S\\n]*[-*_]{3,}\\s*$", "m"), " "],
   [motif("\\[\\^[^\\]]*\\]"), " "],
   [motif("[\u{1F000}-\u{1FAFF}☀-➿⌀-⏿⬀-⯿️‍⃣]"), " "],
 ];
 
 const PRONONCIATION: readonly (readonly [RegExp, Remplacement])[] = [
-  [motif("(\\d)\\s*°C"), groupe1(" degrés")],
-  [motif("(\\d)\\s*%"), groupe1(" pour cent")],
-  [motif("(?<=\\d)\\s*€"), " euros"],
-  [motif("(?<=\\d)\\s*\\$"), " dollars"],
+  [motif("(\\p{Nd})\\s*°C"), groupe1(" degrés")],
+  [motif("(\\p{Nd})\\s*%"), groupe1(" pour cent")],
+  [motif("(?<=\\p{Nd})\\s*€"), " euros"],
+  [motif("(?<=\\p{Nd})\\s*\\$"), " dollars"],
   [motif("(?<=\\s)&(?=\\s)"), " et "],
   [motif("(?:(?<!\\s)\\s+)?(?:-->|->|=>)\\s*"), " vers "],
   [motif("[•▪●▸→←]"), " "],
-  [motif("(?<![\\w@])(?:https?://|www\\.)\\S+"), " lien "],
+  [motif(`(?<![${W}@])(?:https?://|www\\.)\\S+`), " lien "],
 ];
 
-const ANNONCES_REPETEES: readonly (readonly [string, RegExp])[] = [ANNONCE_CODE, ANNONCE_TABLEAU].map(
-  (a) => [a, motif(`${echapperPy(a)}(?:\\s+${echapperPy(a)})+`)] as const,
-);
+const ANNONCES_REPETEES: readonly (readonly [string, RegExp])[] = [ANNONCE_CODE, ANNONCE_TABLEAU].map((a) => {
+  const litteral = a.replaceAll(".", "\\.");
+  return [a, motif(`${litteral}(?:\\s+${litteral})+`)] as const;
+});
 
 const ESPACES = motif("\\s+");
 const PONCTUATION_ORPHELINE = motif("\\s+([,.])");

@@ -246,7 +246,7 @@ export function stripToolCallMarkup<T extends string | null | undefined>(text: T
   if (!text) return text;
   let s: string = text;
   for (const re of NETTOYAGES) s = s.replace(re, "");
-  return stripPy(s) as T;
+  return s.trim() as T;
 }
 
 const SEGMENT_APPEL = new RegExp(`<${TC}>.*?</${TC}>|<${FN}=[^>]*>(?:.*?</${FN}>|.*$)|</?${TC}>`, "gsu");

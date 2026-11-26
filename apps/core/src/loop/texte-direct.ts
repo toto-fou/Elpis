@@ -12,7 +12,7 @@ export const LIVE_MARKUP_SUSPECT_RE = new RegExp(
     `|<\\||\\{${B}*"${motifPy("name")}"${B}*:`,
   "u",
 );
-const BLANCS_FIN = new RegExp(`${B}+$`, "u");
+const BLANCS_FIN = /\s+$/u;
 /** Premier caractère d'un contenu qui peut n'être qu'un appel d'outil en texte (clôture, JSON, balise). */
 const DEBUT_PRUDENT = /^[`[{<]/u;
 

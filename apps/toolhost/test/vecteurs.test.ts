@@ -163,9 +163,11 @@ describe("vecteurs de toolhost/config.py", () => {
 
 describe("vecteurs de toolhost/auth.py et __main__.py", () => {
   it("bearer_matches", () => {
-    // Retired cases: U+001C and U+0085 around the header are blank only for Python; Node does not deliver them in a header value.
-    for (const b of V.bearer.filter((x) => !["\x1c", "\x85"].some((c) => x.entete.includes(c))))
-      expect(bearerMatches(b.entete || undefined, b.jeton), b.entete).toBe(b.attendu);
+    // Retired case: U+001C is refused by Node in a header value. U+0085 now fails closed (blank only for Python).
+    for (const b of V.bearer.filter((x) => !x.entete.includes("\x1c")))
+      expect(bearerMatches(b.entete || undefined, b.jeton), b.entete).toBe(
+        b.entete.includes("\x85") ? false : b.attendu,
+      );
   });
 
   it("_parse_families", () => {

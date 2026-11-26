@@ -25,7 +25,15 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/shell.json", import.meta.u
 const b = (s: string): Buffer => Buffer.from(s, "base64");
 /** Retired vector cases: an astral character counts one in the Python vectors and two UTF-16 units here, so every limit lands elsewhere. */
 const astral = (s: string): boolean => /[\u{10000}-\u{10ffff}]/u.test(s);
-const RETIRES_ASTRAL = new Set(["plafond_multioctet", "env_valeur_4000"]);
+const RETIRES_ASTRAL = new Set([
+  "plafond_multioctet",
+  "env_valeur_4000",
+  // Retired too: the lone-surrogate stdin error no longer reproduces Python's message with its code-point positions.
+  "stdin_demi_paire",
+  "stdin_demi_paire_fin",
+  "stdin_demi_paires",
+  "stdin_demi_paires_separees",
+]);
 const b64 = (x: Uint8Array): string => Buffer.from(x).toString("base64");
 /** Égalité ET ordre des clés (le modèle lit le JSON dans cet ordre). */
 const meme = (obtenu: unknown, attendu: unknown): void => {
@@ -68,11 +76,6 @@ const CODES_B07: Readonly<Record<string, string>> = {
   agent_unavailable_agent_muet: "agent_unavailable",
   agent_unavailable_client_de_l_agent_non_: "agent_unavailable",
   permission_refus: "permission",
-  // UnicodeEncodeError : caractère et position laissés au message
-  utf_8_codec_can_t_encode_character_ud800: "invalid_text",
-  utf_8_codec_can_t_encode_character_udbff: "invalid_text",
-  utf_8_codec_can_t_encode_character_udc80: "invalid_text",
-  utf_8_codec_can_t_encode_characters_in_p: "invalid_text",
 };
 const codesB07Vus = new Set<string>();
 

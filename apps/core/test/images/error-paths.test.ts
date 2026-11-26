@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/images/error-paths.test.ts — images: failures that used to vanish are logged, expected ones stay quiet. */
+import type * as Fs from "node:fs";
+import type * as Tls from "node:tls";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
@@ -10,7 +12,7 @@ brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }))
 const sysFail = vi.hoisted(() => ({ ca: true, fragment: true }));
 
 vi.mock("node:tls", async (importOriginal) => {
-  const real = await importOriginal<typeof import("node:tls")>();
+  const real = await importOriginal<typeof Tls>();
   return {
     ...real,
     default: real,
@@ -22,7 +24,7 @@ vi.mock("node:tls", async (importOriginal) => {
 });
 
 vi.mock("node:fs", async (importOriginal) => {
-  const real = await importOriginal<typeof import("node:fs")>();
+  const real = await importOriginal<typeof Fs>();
   const eacces = (): never => {
     throw Object.assign(new Error("denied"), { code: "EACCES" });
   };

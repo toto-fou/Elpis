@@ -19,11 +19,11 @@ import {
   ErreurPython,
   isErrno,
   modePartage,
-  prefixePy,
   pyJsonDumps,
   reprPy,
   versFlottantPy,
   warnThrottled,
+  safeSlice,
 } from "@elpis/common";
 
 import type { EcrireJournal, LigneJournal } from "./systeme";
@@ -97,7 +97,7 @@ function extrasSurs(extras: Readonly<Record<string, unknown>>): Record<string, u
       surs[cle] = valeur;
     } catch (e) {
       if (!(e instanceof ErreurPython || e instanceof TypeError || e instanceof RangeError)) throw e;
-      surs[cle] = prefixePy(reprPy(valeur), 200);
+      surs[cle] = safeSlice(reprPy(valeur), 0, 200);
     }
   }
   return surs;
@@ -110,7 +110,7 @@ export function ligneJournal(entree: LigneJournal, service: string): string {
     service,
     level: entree.level,
     category: entree.category,
-    message: prefixePy(entree.message, 2000),
+    message: safeSlice(entree.message, 0, 2000),
     logger: entree.logger,
     pid: process.pid,
   };

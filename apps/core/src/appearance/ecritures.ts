@@ -22,12 +22,11 @@ import {
   nomTypePy,
   ouPy,
   poserCle,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
-  stripPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict, EntreeZipEcrite, MembreZip } from "@elpis/common";
 import { mettreAJourConfigJson, pyJoin, writeTextAtomic } from "@elpis/config";
@@ -185,14 +184,14 @@ function membresRetenus(zf: ArchiveZip): Map<string, MembreZip> {
   for (const i of infos) {
     const arc = i.nom.replaceAll("\\", "/");
     if (arc.includes("\0") || arc.startsWith("/") || /^[A-Za-z]:/.test(arc))
-      throw new SkinError(`Chemin d'archive dangereux : ${reprPy(prefixePy(arc, 80))}.`);
+      throw new SkinError(`Chemin d'archive dangereux : ${reprPy(safeSlice(arc, 0, 80))}.`);
     const parties = arc.split("/").filter((p) => p !== "" && p !== ".");
     if (parties.length === 0) continue;
     if (parties.includes(".."))
-      throw new SkinError(`Chemin d'archive dangereux (zip-slip) : ${prefixePy(arc, 80)}.`);
+      throw new SkinError(`Chemin d'archive dangereux (zip-slip) : ${safeSlice(arc, 0, 80)}.`);
     if (parties[0] === "__MACOSX" || parties.some((p) => p.startsWith("."))) continue;
     if (((i.attributsExternes >>> 16) & 0o170000) === 0o120000)
-      throw new SkinError(`Lien symbolique refusé : ${prefixePy(arc, 80)}.`);
+      throw new SkinError(`Lien symbolique refusé : ${safeSlice(arc, 0, 80)}.`);
     if (i.drapeaux & 0x1) throw new SkinError("Archive chiffrée refusée.");
     membres.set(parties.join("/"), i);
   }
@@ -227,7 +226,8 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
   const images = new Map<string, Buffer>();
   const annexes = new Map<string, Buffer>();
   for (const [k, info] of membres) {
-    if (!k.startsWith(prefixe)) throw new SkinError(`Fichier hors du dossier du skin : ${prefixePy(k, 80)}.`);
+    if (!k.startsWith(prefixe))
+      throw new SkinError(`Fichier hors du dossier du skin : ${safeSlice(k, 0, 80)}.`);
     const rel = k.slice(prefixe.length);
     const parties = rel.split("/");
     let plafond: number;
@@ -236,11 +236,11 @@ export async function importZip(octets: Uint8Array, overwrite = false): Promise<
     else if (EXTRA_FILES.includes(rel)) plafond = MAX_EXTRA_BYTES;
     else if (parties.length === 2 && parties[0] === "assets") {
       if (!ASSET_RE.test(parties[1] ?? ""))
-        throw new SkinError(`Image refusée : ${prefixePy(rel, 80)} (png, jpg, webp ou gif ; pas de SVG).`);
+        throw new SkinError(`Image refusée : ${safeSlice(rel, 0, 80)} (png, jpg, webp ou gif ; pas de SVG).`);
       plafond = MAX_ASSET_BYTES;
     } else {
       throw new SkinError(
-        `Fichier non autorisé : ${prefixePy(rel, 80)} (admis : skin.json, ` +
+        `Fichier non autorisé : ${safeSlice(rel, 0, 80)} (admis : skin.json, ` +
           "skin.css, editeur.css, assets/*.png|jpg|webp|gif, README, LICENSE).",
       );
     }
@@ -301,12 +301,12 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
   const miseAJour = veritePy(getPy(payload, "update"));
   const cssTexte = ouPy(getPy(payload, "css"), "");
   if (typeof cssTexte !== "string") throw new SkinError("CSS avancé : texte attendu.");
-  const hasCss = stripPy(cssTexte) !== "";
+  const hasCss = cssTexte.trim() !== "";
   // Absent du corps : la feuille d'éditeur reste telle quelle ; vide : retirée.
   const editeurTexte: unknown = getPy(payload, "editeur_css") ?? null;
   if (editeurTexte !== null && typeof editeurTexte !== "string")
     throw new SkinError("CSS de l'éditeur : texte attendu.");
-  const hasEditeur = typeof editeurTexte === "string" && stripPy(editeurTexte) !== "";
+  const hasEditeur = typeof editeurTexte === "string" && editeurTexte.trim() !== "";
   const manifeste: Dict = {};
   for (const k of [
     "id",
@@ -413,7 +413,7 @@ function estLien(chemin: string): boolean {
 function tranche(v: unknown, n: number): string {
   if (typeof v !== "string")
     throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object is not subscriptable`);
-  return prefixePy(v, n);
+  return safeSlice(v, 0, n);
 }
 
 /** Feuille d'éditeur d'un skin intégré pour son modèle : ses sélecteurs visent le skin lui-même ; vide s'il n'en a pas. */

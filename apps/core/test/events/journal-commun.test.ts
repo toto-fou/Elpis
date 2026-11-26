@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("journal commun (write_event)", () => {
-  it("une ligne par événement, à l'octet près celle du Python hors `ts` et `pid` ; message borné à 2000 caractères ; dossier créé à la volée", async () => {
+  it("one line per event, byte for byte the Python line apart from `ts` and `pid` for a message within the bound; a longer message is cut at 2000 UTF-16 units; directory created on the fly", async () => {
     const chemin = cheminJournalCommun(racineTemporaire());
     expect(chemin.endsWith(path.join("user_db", "logs", "app.log.jsonl"))).toBe(true);
     const suivi = new FileTail(chemin);
@@ -38,13 +38,13 @@ describe("journal commun (write_event)", () => {
     const lignes = readFileSync(chemin, "utf8").split("\n");
     expect(lignes.map((l) => l.replace(/^\{"ts": [\d.]+, /u, "{").replace(/, "pid": \d+\}$/u, "}"))).toEqual([
       '{"service": "main", "level": "INFO", "category": "app", "message": "é中😀 \\"q\\" \\\\ \\n", "logger": "system_events"}',
-      `{"service": "main", "level": "WARNING", "category": 3, "message": "${"😀".repeat(2000)}", "logger": "system_events"}`,
+      `{"service": "main", "level": "WARNING", "category": 3, "message": "${"😀".repeat(1000)}", "logger": "system_events"}`,
       "",
     ]);
     expect(lignes[0]).toMatch(new RegExp(`, "pid": ${process.pid}\\}$`, "u"));
     expect((await suivi.readNew()).map((rec) => logRecordToEvent(rec))).toEqual([
       expect.objectContaining({ type: "log", message: '[main/app] é中😀 "q" \\ \n', level: "INFO" }),
-      expect.objectContaining({ type: "log", message: `[main/3] ${"😀".repeat(2000)}`, level: "WARNING" }),
+      expect.objectContaining({ type: "log", message: `[main/3] ${"😀".repeat(1000)}`, level: "WARNING" }),
     ]);
   });
 

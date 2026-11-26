@@ -5,7 +5,6 @@ import * as tls from "node:tls";
 
 import {
   arrondiPy,
-  compilerRe,
   ErreurPython,
   estDict,
   FlottantPy,
@@ -68,13 +67,9 @@ class UnsupportedProtocol extends TransportError {
   override name = "UnsupportedProtocol";
 }
 
-function motif(source: string, global = false): RegExp {
-  const r = compilerRe(source);
-  return global ? new RegExp(r.source, r.flags + "g") : r;
-}
-
-const THINK = motif("(?i)<think>[\\s\\S]*?</think>", true);
-const FENCES = motif("^```[a-zA-Z]*\\n?|\\n?```$", true);
+const THINK = /<think>[\s\S]*?<\/think>/giu;
+/** `$` de Python : fin du texte ou juste avant un dernier `\n`. */
+const FENCES = /^```[a-zA-Z]*\n?|\n?```(?=\n?(?![^]))/gu;
 
 function texte(v: unknown): string {
   return v === null || v === undefined ? "" : strPy(v);

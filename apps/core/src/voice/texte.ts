@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
-import { compilerRe, echapperPy, estAlnumPy, longueurPy, prefixePy, rfindPy, stripPy } from "@elpis/common";
+import { estAlnumPy, longueurPy, prefixePy, rfindPy, stripPy } from "@elpis/common";
 
 export const ANNONCE_CODE = "Bloc de code.";
 export const ANNONCE_TABLEAU = "Tableau.";
@@ -10,54 +10,63 @@ const ENTREE_MAX = 8000;
 
 type Remplacement = string | ((m: string, g1: string | undefined) => string);
 
-/** Motif de `re` de Python (sémantique exacte), parcouru en entier comme `re.sub`. */
-function motif(source: string): RegExp {
-  const r = compilerRe(source);
-  return new RegExp(r.source, r.flags + "g");
+/** `\w`, `\d`, `\s` de Python : lettres, chiffres et `_` ; chiffres décimaux ; blancs de `str.isspace`. */
+const W = String.raw`\p{L}\p{N}_`;
+const D = String.raw`\p{Nd}`;
+const S = String.raw`\t\n\v\f\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000`;
+const S_SANS_NL = S.replace(String.raw`\n`, "");
+/** `^` et `$` de Python en mode multiligne : après et avant un `\n` seulement. */
+const DEBUT_LIGNE = String.raw`(?<![^\n])`;
+const FIN_LIGNE = String.raw`(?![^\n])`;
+
+/** Motif Unicode parcouru en entier comme `re.sub`. */
+function motif(source: string, flags = ""): RegExp {
+  return new RegExp(source, `${flags}gu`);
 }
 
 const groupe1 = (suffixe: string) => (_m: string, g1: string | undefined) => (g1 ?? "") + suffixe;
 
 const REMPLACEMENTS: readonly (readonly [RegExp, Remplacement])[] = [
-  [motif("(?i)<think>[\\s\\S]*?</think>"), " "],
+  [motif("<think>[\\s\\S]*?</think>", "i"), " "],
   [motif("```[\\s\\S]*?```"), ` ${ANNONCE_CODE} `],
   [motif("```[\\s\\S]*$"), ` ${ANNONCE_CODE} `],
   [motif("~~~[\\s\\S]*?~~~"), ` ${ANNONCE_CODE} `],
   [motif("`([^`]*)`"), groupe1("")],
   [motif("!\\[[^\\]]*\\]\\([^)]*\\)"), " "],
   [motif("\\[([^\\]]*)\\]\\([^)]*\\)"), groupe1("")],
-  [motif("</?[A-Za-z][\\w:-]*(?:\\s[^<>\\n]{0,200})?/?>"), " "],
-  [motif("(?m)^\\s{0,3}#{1,6}\\s*"), ""],
-  [motif("(?m)^\\s{0,3}>\\s?"), ""],
-  [motif("(?m)^\\s{0,3}[-*+]\\s+"), ""],
-  [motif("(?m)^\\s{0,3}\\d{1,3}[.)]\\s+"), ""],
-  [motif("(?m)^[^\\S\\n]*\\|[-:\\s|]+\\|\\s*$"), " "],
-  [motif("(?m)^[^\\S\\n]*\\|.*\\|\\s*$"), ` ${ANNONCE_TABLEAU} `],
+  [motif(`</?[A-Za-z][${W}:-]*(?:[${S}][^<>\\n]{0,200})?/?>`), " "],
+  [motif(`${DEBUT_LIGNE}[${S}]{0,3}#{1,6}[${S}]*`), ""],
+  [motif(`${DEBUT_LIGNE}[${S}]{0,3}>[${S}]?`), ""],
+  [motif(`${DEBUT_LIGNE}[${S}]{0,3}[-*+][${S}]+`), ""],
+  [motif(`${DEBUT_LIGNE}[${S}]{0,3}${D}{1,3}[.)][${S}]+`), ""],
+  [motif(`${DEBUT_LIGNE}[${S_SANS_NL}]*\\|[-:${S}|]+\\|[${S}]*${FIN_LIGNE}`), " "],
+  [motif(`${DEBUT_LIGNE}[${S_SANS_NL}]*\\|[^\\n]*\\|[${S}]*${FIN_LIGNE}`), ` ${ANNONCE_TABLEAU} `],
   [motif("~~([^~]+)~~"), groupe1("")],
   [motif("\\*\\*([^*]+)\\*\\*"), groupe1("")],
-  [motif("(?<!\\w)[*_]([^*_\\n]+)[*_](?!\\w)"), groupe1("")],
-  [motif("(?m)^[^\\S\\n]*[-*_]{3,}\\s*$"), " "],
+  [motif(`(?<![${W}])[*_]([^*_\\n]+)[*_](?![${W}])`), groupe1("")],
+  [motif(`${DEBUT_LIGNE}[${S_SANS_NL}]*[-*_]{3,}[${S}]*${FIN_LIGNE}`), " "],
   [motif("\\[\\^[^\\]]*\\]"), " "],
   [motif("[\u{1F000}-\u{1FAFF}☀-➿⌀-⏿⬀-⯿️‍⃣]"), " "],
 ];
 
 const PRONONCIATION: readonly (readonly [RegExp, Remplacement])[] = [
-  [motif("(\\d)\\s*°C"), groupe1(" degrés")],
-  [motif("(\\d)\\s*%"), groupe1(" pour cent")],
-  [motif("(?<=\\d)\\s*€"), " euros"],
-  [motif("(?<=\\d)\\s*\\$"), " dollars"],
-  [motif("(?<=\\s)&(?=\\s)"), " et "],
-  [motif("(?:(?<!\\s)\\s+)?(?:-->|->|=>)\\s*"), " vers "],
+  [motif(`(${D})[${S}]*°C`), groupe1(" degrés")],
+  [motif(`(${D})[${S}]*%`), groupe1(" pour cent")],
+  [motif(`(?<=${D})[${S}]*€`), " euros"],
+  [motif(`(?<=${D})[${S}]*\\$`), " dollars"],
+  [motif(`(?<=[${S}])&(?=[${S}])`), " et "],
+  [motif(`(?:(?<![${S}])[${S}]+)?(?:-->|->|=>)[${S}]*`), " vers "],
   [motif("[•▪●▸→←]"), " "],
-  [motif("(?<![\\w@])(?:https?://|www\\.)\\S+"), " lien "],
+  [motif(`(?<![${W}@])(?:https?://|www\\.)[^${S}]+`), " lien "],
 ];
 
-const ANNONCES_REPETEES: readonly (readonly [string, RegExp])[] = [ANNONCE_CODE, ANNONCE_TABLEAU].map(
-  (a) => [a, motif(`${echapperPy(a)}(?:\\s+${echapperPy(a)})+`)] as const,
-);
+const ANNONCES_REPETEES: readonly (readonly [string, RegExp])[] = [ANNONCE_CODE, ANNONCE_TABLEAU].map((a) => {
+  const litteral = a.replaceAll(".", "\\.");
+  return [a, motif(`${litteral}(?:[${S}]+${litteral})+`)] as const;
+});
 
-const ESPACES = motif("\\s+");
-const PONCTUATION_ORPHELINE = motif("\\s+([,.])");
+const ESPACES = motif(`[${S}]+`);
+const PONCTUATION_ORPHELINE = motif(`[${S}]+([,.])`);
 
 function appliquer(texte: string, re: RegExp, r: Remplacement): string {
   re.lastIndex = 0;

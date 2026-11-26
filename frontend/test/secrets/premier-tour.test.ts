@@ -4,9 +4,9 @@ import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
-import { setupChat } from "../../src/features/chat/coeur/chat";
-import type { ModulesChat } from "../../src/features/chat/coeur/chat";
-import type { CtxChat, MessageChat, RefsRacineChat } from "../../src/features/chat/coeur/types";
+import { setupChat } from "../../src/features/chat/core/chat";
+import type { ModulesChat } from "../../src/features/chat/core/chat";
+import type { CtxChat, MessageChat, RefsRacineChat } from "../../src/features/chat/core/types";
 import type { SecretsChat } from "../../src/features/secrets/chat";
 import { fauxServeur, json, secret } from "./aides";
 

@@ -234,7 +234,7 @@ body {
 .aide-guide h3 { font-size: 1.125rem; margin-top: 2em; }
 .aide-guide h4 { font-size: 1rem; font-weight: 600; margin-top: 1.5em; margin-bottom: 0.5em; color: var(--prose-heading); }
 
-/* Clip de démonstration du guide (fenêtre d'aide, features/reglages/aide-rendu.ts) : cadre 16:10 réservé avant le chargement, repère de lecture tant que le clip est en pause. */
+/* Clip de démonstration du guide (fenêtre d'aide, features/settings/aide-rendu.ts) : cadre 16:10 réservé avant le chargement, repère de lecture tant que le clip est en pause. */
 .aide-clip { margin: 1rem 0 1.5rem; }
 .aide-clip-cadre {
     position: relative;

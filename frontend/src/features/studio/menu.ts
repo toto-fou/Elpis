@@ -3,7 +3,7 @@
 import { computed, getCurrentScope, markRaw, nextTick, onScopeDispose, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 
-import { anchorQuality, targetKwargs } from "../../modeles/automation-model.ts";
+import { anchorQuality, targetKwargs } from "../../models/automation-model.ts";
 import {
   a11yAudit,
   a11yAuditCsv,
@@ -18,8 +18,8 @@ import {
   indexerElements,
   layerOrdinal,
   realName,
-} from "../../modeles/scenario-model.ts";
-import type { ElementUi } from "../../modeles/scenario-model.ts";
+} from "../../models/scenario-model.ts";
+import type { ElementUi } from "../../models/scenario-model.ts";
 import { parImage } from "../editor/redimension.ts";
 import type { LecteurBureau } from "./api.ts";
 

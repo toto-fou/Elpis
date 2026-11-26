@@ -5,7 +5,7 @@ import { computed } from "vue";
 
 import { CLE_FIL, domaine } from "../../../features/chat/page/domaines";
 
-import LibelleVivant from "../../communs/LibelleVivant.vue";
+import LibelleVivant from "../../common/LibelleVivant.vue";
 import type { LigneEffet } from "../../../features/chat/message/types";
 
 const props = defineProps<{ line: LigneEffet }>();

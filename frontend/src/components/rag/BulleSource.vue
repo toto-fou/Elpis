@@ -7,7 +7,7 @@ import { fermerQuandLaPageBouge, ID_BULLE_SOURCE, positionDansFenetre } from "..
 import { domaineRagOptionnel } from "../../features/rag/domaine";
 import { emplacementPassage, formaterScore, iconeFichier } from "../../features/rag/format";
 import { collectionAffichee, droitSources, extensionDe } from "../../features/rag/sources-affichage";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 import TexteSurligne from "./TexteSurligne.vue";
 
 const rag = domaineRagOptionnel();

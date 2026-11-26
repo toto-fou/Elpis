@@ -6,7 +6,7 @@ import { computed, inject } from "vue";
 import type { ResumeJob } from "@elpis/contracts";
 
 import { CLE_FIL, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
-import { estReveil } from "../../../features/chat/liste/regroupement";
+import { estReveil } from "../../../features/chat/list/regroupement";
 import { textesDuTour } from "../../../features/chat/message/chronologie";
 import { attenteDeBulle } from "../../../features/chat/message/taches-fond";
 

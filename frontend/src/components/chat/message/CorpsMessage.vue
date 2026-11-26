@@ -7,9 +7,9 @@ import type { ResumeJob } from "@elpis/contracts";
 
 import { textesDuTour } from "../../../features/chat/message/chronologie";
 import { graphiquesNonCites } from "../../../features/chat/message/graphiques-tour";
-import { avecJobFond } from "../../../features/chat/outils/agents";
+import { avecJobFond } from "../../../features/chat/tools/agents";
 import { CLE_FIL, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
-import { preferencesChat } from "../../../features/reglages/affichage-chat";
+import { preferencesChat } from "../../../features/settings/affichage-chat";
 import { domaineRagOptionnel } from "../../../features/rag/domaine";
 
 import FilBloc from "./FilBloc.vue";
@@ -17,9 +17,9 @@ import FilJournal from "./FilJournal.vue";
 import FilTour from "./FilTour.vue";
 import ReflexionMessage from "./ReflexionMessage.vue";
 import TravailAssistant from "./TravailAssistant.vue";
-import LibelleVivant from "../../communs/LibelleVivant.vue";
+import LibelleVivant from "../../common/LibelleVivant.vue";
 import ContenuMarkdown from "../ContenuMarkdown.vue";
-import SousAgents from "../outils/SousAgents.vue";
+import SousAgents from "../tools/SousAgents.vue";
 import CapturesWeb from "./CapturesWeb.vue";
 import EffetsMessage from "./EffetsMessage.vue";
 import FichiersModifies from "./FichiersModifies.vue";

@@ -2,8 +2,8 @@
 /** frontend/src/features/studio/dialogue.ts — Studio : mini-chat latéral qui pilote la cible desktop (flux éphémère limité aux outils desktop), clic direct, menu contextuel, glisser-déposer, zone, modale de saisie. */
 import { nextTick, ref } from "vue";
 
-import { resultOk } from "../../modeles/scenario-model.ts";
-import type { ElementUi } from "../../modeles/scenario-model.ts";
+import { resultOk } from "../../models/scenario-model.ts";
+import type { ElementUi } from "../../models/scenario-model.ts";
 import type { SurfaceMenuStudio, TrameFil } from "./menu.ts";
 import type { LecteurBureau } from "./api.ts";
 

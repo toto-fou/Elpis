@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Fixture AGENTIC : phases d'un tour avec R rounds d'outils, conformes aux
-// gestionnaires du front (features/chat/coeur/vue-flux.ts) :
+// gestionnaires du front (features/chat/core/vue-flux.ts) :
 //   content_token {text}     — narration pré-outil (en phase outils : ligne
 //                              live, buffer preContent, 40 ms)
 //   tool_call    {name, args} — pousse un step dans toolSteps (+ patch Vue)

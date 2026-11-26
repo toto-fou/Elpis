@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import BoutonAssistant from "../communs/BoutonAssistant.vue";
+import BoutonAssistant from "../common/BoutonAssistant.vue";
 import { domaineRoutines } from "../../features/routines/domaine";
 
 const rt = domaineRoutines();

@@ -4,8 +4,8 @@ import { nextTick, ref } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerClavier } from "../../../src/app/racine/clavier";
-import type { EtatClavier } from "../../../src/app/racine/clavier";
+import { creerClavier } from "../../../src/app/root/clavier";
+import type { EtatClavier } from "../../../src/app/root/clavier";
 import BarreComposeur from "../../../src/components/chat/page/BarreComposeur.vue";
 import MenuModele from "../../../src/components/chat/page/MenuModele.vue";
 import {
@@ -23,7 +23,7 @@ import {
   tailleContexte,
 } from "../../../src/features/chat/page/menu-modele";
 import type { SourceMenu } from "../../../src/features/chat/page/menu-modele";
-import { clesModifiees } from "../../../src/features/reglages/echantillonnage";
+import { clesModifiees } from "../../../src/features/settings/echantillonnage";
 import { appelsDe, demonter, etat, monter, noms } from "./montage";
 
 vi.mock("../../../src/components/voix/BoutonMicro.vue", async () => {

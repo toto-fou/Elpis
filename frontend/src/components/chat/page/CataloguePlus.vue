@@ -12,7 +12,7 @@ import {
   naviguerMenu,
 } from "../../../features/chat/page/menu-clavier";
 import type { GabaritCatalogue, PromptCatalogue, SkillCatalogue } from "../../../features/chat/page/types";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 import PartagesRecus from "./PartagesRecus.vue";
 
 type SousMenu = "skills" | "prompts" | "gabarits";

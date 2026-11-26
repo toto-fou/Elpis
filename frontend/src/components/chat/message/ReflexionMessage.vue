@@ -4,7 +4,7 @@
 import { computed } from "vue";
 
 import { CLE_FIL, domaine } from "../../../features/chat/page/domaines";
-import { preferencesChat } from "../../../features/reglages/affichage-chat";
+import { preferencesChat } from "../../../features/settings/affichage-chat";
 
 import { suivreReflexionOuverte } from "../../../utils/dom";
 import type { EntreeMessage } from "../../../features/chat/message/types";

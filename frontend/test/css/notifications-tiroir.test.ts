@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { readSheet } from "./sheet";
 
 const STYLE = readSheet(join(import.meta.dirname, "../../css/style.css"));
-const CHROME = readFileSync(join(import.meta.dirname, "../../src/components/racine/ChromeApp.vue"), "utf8");
+const CHROME = readFileSync(join(import.meta.dirname, "../../src/components/root/ChromeApp.vue"), "utf8");
 
 describe("notifications et tiroir ouvert", () => {
   it("le conteneur des notifications porte sa classe, et un tiroir ouvert le place hors du pied", () => {

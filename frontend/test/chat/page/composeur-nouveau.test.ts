@@ -15,7 +15,7 @@ import {
   CLE_PAGE,
 } from "../../../src/features/chat/page/domaines";
 import { abregerModele, compteTaches, puceContexte } from "../../../src/features/chat/page/puces";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 import { appelsDe, demonter, etat, monter, noms } from "./montage";
 

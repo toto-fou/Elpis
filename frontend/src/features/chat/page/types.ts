@@ -2,11 +2,11 @@
 /** frontend/src/features/chat/page/types.ts — domaines de la page de chat (en-tête, fil, composeur, modèles, images) lus et modifiés par ses composants. */
 import type { Secret } from "@elpis/contracts";
 
-import type { SurfaceChat } from "../coeur/chat";
-import type { PieceJointe } from "../composeur/composeur";
-import type { CacheConversation } from "../coeur/formats";
+import type { SurfaceChat } from "../core/chat";
+import type { PieceJointe } from "../composer/composeur";
+import type { CacheConversation } from "../core/formats";
 import type { CollectionActiveChat } from "../../rag/collections-chat";
-import type { DonneesParametres, SurchargeEchantillonnage } from "../../reglages/echantillonnage";
+import type { DonneesParametres, SurchargeEchantillonnage } from "../../settings/echantillonnage";
 
 export interface ReglagesPage {
   enable_model_selector?: boolean;

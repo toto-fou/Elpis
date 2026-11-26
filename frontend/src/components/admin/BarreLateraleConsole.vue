@@ -4,8 +4,8 @@
 import { ref } from "vue";
 
 import { domaineAdmin } from "../../features/admin/domaine";
-import { useVolet } from "../../features/communs/volet";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import { useVolet } from "../../features/common/volet";
+import TransitionMenu from "../common/TransitionMenu.vue";
 import NavigationConsoleDepliee from "./NavigationConsoleDepliee.vue";
 
 const adm = domaineAdmin();

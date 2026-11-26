@@ -4,8 +4,8 @@
 import { computed } from "vue";
 
 import { groupesAgents } from "../../features/agents/page";
-import { domaineReglages } from "../../features/reglages/domaine";
-import BoutonAssistant from "../communs/BoutonAssistant.vue";
+import { domaineReglages } from "../../features/settings/domaine";
+import BoutonAssistant from "../common/BoutonAssistant.vue";
 import CarteAgent from "./CarteAgent.vue";
 
 const rg = domaineReglages();

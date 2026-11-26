@@ -2,7 +2,7 @@
 <!-- frontend/src/components/editor/BarreEtat.vue — barre d'état de l'éditeur : branche Git, curseur, problèmes du fichier, langage, indentation, encodage et fins de ligne, état d'enregistrement. -->
 <script setup lang="ts">
 import { domaineEditeur } from "../../features/editor/domaine";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = domaineEditeur();
 </script>

@@ -5,7 +5,7 @@ import { defineAsyncComponent } from "vue";
 
 import { domaineAdmin } from "../../features/admin/domaine";
 import { formateurDate } from "../../features/admin/horodatage";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 import BarreLateraleConsole from "./BarreLateraleConsole.vue";
 import EnteteConsole from "./EnteteConsole.vue";
 import PageApercu from "./PageApercu.vue";

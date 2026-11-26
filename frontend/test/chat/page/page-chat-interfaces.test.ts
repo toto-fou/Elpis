@@ -13,12 +13,12 @@ const { bouchon } = vi.hoisted(() => ({
     return { default: defineComponent({ name: nom, render: () => h("div", { "data-bouchon": nom }) }) };
   },
 }));
-vi.mock("../../../src/components/mascotte/MascottePerchee.vue", () => bouchon("MascottePerchee"));
+vi.mock("../../../src/components/mascot/MascottePerchee.vue", () => bouchon("MascottePerchee"));
 vi.mock("../../../src/components/voix/BoutonMicro.vue", () => bouchon("BoutonMicro"));
-vi.mock("../../../src/components/chat/composeur/MenuMention.vue", () => bouchon("MenuMention"));
-vi.mock("../../../src/components/chat/composeur/PiecesJointes.vue", () => bouchon("PiecesJointes"));
-vi.mock("../../../src/components/chat/composeur/ZoneSaisie.vue", () => bouchon("ZoneSaisie"));
-vi.mock("../../../src/components/chat/outils/PuceJobs.vue", () => bouchon("PuceJobs"));
+vi.mock("../../../src/components/chat/composer/MenuMention.vue", () => bouchon("MenuMention"));
+vi.mock("../../../src/components/chat/composer/PiecesJointes.vue", () => bouchon("PiecesJointes"));
+vi.mock("../../../src/components/chat/composer/ZoneSaisie.vue", () => bouchon("ZoneSaisie"));
+vi.mock("../../../src/components/chat/tools/PuceJobs.vue", () => bouchon("PuceJobs"));
 vi.mock("../../../src/components/chat/page/AlerteContexte.vue", () => bouchon("AlerteContexte"));
 vi.mock("../../../src/components/chat/page/BarreComposeur.vue", () => bouchon("BarreComposeur"));
 vi.mock("../../../src/components/chat/page/BarreImage.vue", () => bouchon("BarreImage"));

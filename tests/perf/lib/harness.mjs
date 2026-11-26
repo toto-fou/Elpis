@@ -67,7 +67,7 @@ export async function wrapLibs(page) {
         // marked.parse est un getter non-configurable sur l'export UMD →
         // impossible à remplacer. On passe par l'API marked.use({hooks}) :
         // preprocess/postprocess encadrent chaque parse (durée totale, y
-        // compris le postprocess sanitize du moteur Markdown, features/chat/rendu/markdown.ts).
+        // compris le postprocess sanitize du moteur Markdown, features/chat/render/markdown.ts).
         if (window.marked && window.marked.use && !window.__markedCounted) {
             window.__markedCounted = true;
             let t0 = 0;

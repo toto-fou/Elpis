@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { appuiLigne, oublierPrecharge } from "../../../features/chat/historique/ouverture";
+import { appuiLigne, oublierPrecharge } from "../../../features/chat/history/ouverture";
 import { CLE_BARRE, domaine } from "../../../features/chat/page/domaines";
 import type { ChatResume } from "../../../features/chat/page/types";
 

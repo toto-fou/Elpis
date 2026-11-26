@@ -46,7 +46,7 @@ try {
 
     // ════ 0bis. Anti-exfiltration : médias externes neutralisés au rendu ═════
     // P0 audit harness 2026-07-24 — neutralisation des médias distants (purification,
-    // features/chat/rendu/purification.ts, sous tout rendu Markdown) : <img> tierce →
+    // features/chat/render/purification.ts, sous tout rendu Markdown) : <img> tierce →
     // chip-lien cliquable (aucun chargement auto), data:image/même-origine
     // conservées, video/style url() désarmés. Testé par le purificateur et le moteur de la racine.
     {
@@ -135,7 +135,7 @@ try {
        !!colBox && !!panBox && Math.abs(panBox.width - colBox.width) < 2 && Math.abs(panBox.x - colBox.x) < 2);
     await page.screenshot({ path: path.join(SHOTS, 'ux3-slash-panel.png') });
     // Cibler la RANGÉE, pas son libellé : le menu « / » est un registre
-    // (features/chat/composeur/slash.ts) dont les libellés suivent la règle « un ou deux mots ».
+    // (features/chat/composer/slash.ts) dont les libellés suivent la règle « un ou deux mots ».
     // Un sélecteur textuel se casserait au moindre remaniement de formulation.
     await page.locator('#slash-list li[data-slash-row]')
         .filter({ hasText: '/compact' }).first().click();

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/agents/PanneauOutils.vue — onglet Outils de la fiche : catégories d'outils cochables, puis serveurs MCP de l'agent. -->
 <script setup lang="ts">
-import { domaineReglages } from "../../features/reglages/domaine";
+import { domaineReglages } from "../../features/settings/domaine";
 import LigneOutil from "./LigneOutil.vue";
 
 const rg = domaineReglages();

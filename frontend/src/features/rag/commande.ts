@@ -3,7 +3,7 @@
 import type { CollectionVueRag, PassageTrouveRag, ResultatDepotRag, TravailRag } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import type { PieceJointe } from "../chat/composeur/composeur";
+import type { PieceJointe } from "../chat/composer/composeur";
 import type { ApiRag, ResultatRag } from "./api";
 import { bilanDepot, corpsDepot, decouperEnLots, phraseBilan, preparerDepot } from "./depot";
 import { accorder, pourcentage } from "./format";

@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from "vue";
 
-import { resumeCharge } from "../../../features/chat/modeles/charge";
+import { resumeCharge } from "../../../features/chat/models/charge";
 import { CLE_ENTETE, CLE_MODELES, domaine } from "../../../features/chat/page/domaines";
 import { contientFocus, focusPremiere, naviguerMenu } from "../../../features/chat/page/menu-clavier";
 import {
@@ -15,9 +15,9 @@ import {
 } from "../../../features/chat/page/menu-modele";
 import type { ActionModele, LigneModele } from "../../../features/chat/page/menu-modele";
 import { libelleEffort } from "../../../features/chat/page/puces";
-import { clesModifiees } from "../../../features/reglages/echantillonnage";
+import { clesModifiees } from "../../../features/settings/echantillonnage";
 import { fmtTokenCount } from "../../../utils/utils-purs";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 // `etroit` : rangée du composeur sous 420 px, nom plus court.
 const props = defineProps<{ etroit?: boolean }>();

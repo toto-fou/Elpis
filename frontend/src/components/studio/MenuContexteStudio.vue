@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { RACCOURCIS_TOUCHES } from "../../features/studio/dialogue";
 import { domaineStudio } from "../../features/studio/domaine";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 interface Entree {
   faire: () => void;

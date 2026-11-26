@@ -271,7 +271,7 @@ body.elpis-dark-surface .elpis-changed-line-highlight {
    finale, rogné par le volet : il ne se remet pas en page pendant le geste. Il
    entre en glissant depuis son bord (opacité de la racine de la transition,
    `transform` de ses enfants) et sort de même, un peu plus vite
-   (`features/communs/volet.ts`). Un panneau large (l'éditeur) glisse plus
+   (`features/common/volet.ts`). Un panneau large (l'éditeur) glisse plus
    longtemps : `volet.ts` remplace sur lui `--volet-duree`, et la largeur du
    fil et de la barre de saisie, qui change de règle avec lui, glisse au même
    rythme. En mouvement réduit : largeur posée d'un coup, fondu sur place. Les rails à gauche glissent depuis la gauche, les volets à

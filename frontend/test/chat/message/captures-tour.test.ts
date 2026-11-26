@@ -6,14 +6,14 @@ import type { App } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import CorpsMessage from "../../../src/components/chat/message/CorpsMessage.vue";
-import VisionneuseImages from "../../../src/components/chat/modales/VisionneuseImages.vue";
+import VisionneuseImages from "../../../src/components/chat/modals/VisionneuseImages.vue";
 import { capturesDuTour, visionneuseCaptures } from "../../../src/features/chat/message/captures-tour";
 import type { ContexteMessage, MessageAffiche } from "../../../src/features/chat/message/types";
-import { CLE_MODALES } from "../../../src/features/chat/modales/domaine";
-import type { DomaineModalesChat } from "../../../src/features/chat/modales/domaine";
-import type { EtapeOutil } from "../../../src/features/chat/outils/types";
+import { CLE_MODALES } from "../../../src/features/chat/modals/domaine";
+import type { DomaineModalesChat } from "../../../src/features/chat/modals/domaine";
+import type { EtapeOutil } from "../../../src/features/chat/tools/types";
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 
 let app: App | null = null;

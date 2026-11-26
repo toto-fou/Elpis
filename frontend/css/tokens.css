@@ -12,7 +12,7 @@
  *    - ``body.elpis-app-dark`` → valeurs du mode SOMBRE (= les anciennes
  *                                surcharges hardcodées, déplacées ici).
  *
- *  TROIS classes body pilotent le rendu (posées par features/reglages/apparence.ts) :
+ *  TROIS classes body pilotent le rendu (posées par features/settings/apparence.ts) :
  *    - ``elpis-skin-<id>``     → le skin choisi (fichier css/skins/<id>/skin.css) ;
  *    - ``elpis-app-dark``      → le TOGGLE mode sombre (bloc de tokens
  *                                neutres ci-dessous + blocs sombres des skins) ;

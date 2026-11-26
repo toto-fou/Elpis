@@ -4,10 +4,10 @@ import { inject, onMounted, provide } from "vue";
 import type { InjectionKey, ShallowUnwrapRef } from "vue";
 
 import { journal } from "../../platform/journal";
-import type { ReglagesApp } from "../reglages/types";
+import type { ReglagesApp } from "../settings/types";
 import type { SurfaceAdmin } from "./console";
 import type { setupAdminRuns } from "./executions";
-import type { SurfaceReglages } from "../reglages/reglages";
+import type { SurfaceReglages } from "../settings/reglages";
 import type { setupAdminSkins } from "./skins";
 
 /** Clés de la racine (app.js, auth, chat, réglages) lues par les gabarits de la console. */

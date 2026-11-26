@@ -3,9 +3,9 @@
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
 
-import { suivreLigneActive } from "../../../features/chat/composeur/ligne-active";
+import { suivreLigneActive } from "../../../features/chat/composer/ligne-active";
 import { CLE_COMPOSEUR, domaine } from "../../../features/chat/page/domaines";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const comp = domaine(CLE_COMPOSEUR);
 suivreLigneActive(useTemplateRef<HTMLUListElement>("liste"), () => comp.slashIdx, "li[data-slash-row]");

@@ -3,7 +3,7 @@
 Elpis's visual system: tokens, themes, typography, components and rules.
 The intentions (audience, tone, principles) are in [PRODUCT.md](PRODUCT.md); this
 document describes how the interface applies them, based on the code
-(`frontend/css/style.css`, `frontend/css/skins/`, `frontend/src/features/reglages/apparence.ts`).
+(`frontend/css/style.css`, `frontend/css/skins/`, `frontend/src/features/settings/apparence.ts`).
 
 ## At a glance
 
@@ -48,7 +48,7 @@ grays on a light surface (≥ 4.5:1). On the dark rail, use
 
 ## Themes and dark mode
 
-Three classes on `<body>`, set by `frontend/src/features/reglages/habillage.ts`:
+Three classes on `<body>`, set by `frontend/src/features/settings/habillage.ts`:
 
 | Class | Role |
 |---|---|
@@ -90,7 +90,7 @@ stylesheet under `body.elpis-skin-perso` (+ `.elpis-app-dark`). Same specificity
 as a bundled theme: the stylesheet loads after `style.css`.
 
 **Settings subsections.** A loaded tab splits into a horizontal strip
-of underlined tabs above the content (`sections` in `features/reglages/rail.ts`);
+of underlined tabs above the content (`sections` in `features/settings/rail.ts`);
 the last open section is remembered and the rail search leads to it.
 
 Adding a theme: a file `frontend/css/skins/<id>/skin.css` that redefines the
@@ -176,7 +176,7 @@ De facto scale, to follow so a new layer finds its place:
   root, `transform` on its children; rails from the left, right panels from the
   right) and leaves the same way. The rails get their width from a CSS
   transition; a panel that is itself the transition root is driven by
-  `features/communs/volet.ts`, which also hands the focus over. A panel wider
+  `features/common/volet.ts`, which also hands the focus over. A panel wider
   than 550 px glides proportionally longer, up to 1.5 times (the editor on a
   wide screen: 390 ms to open, 300 ms to close): at equal duration it would move
   three to four times faster than the others. `volet.ts` writes that duration

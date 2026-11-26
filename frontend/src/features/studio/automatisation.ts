@@ -20,8 +20,8 @@ import {
   stepLines,
   timeoutDeclared,
   usesTimeoutVar,
-} from "../../modeles/automation-model.ts";
-import type { EtapeAuto, LignePlan } from "../../modeles/automation-model.ts";
+} from "../../models/automation-model.ts";
+import type { EtapeAuto, LignePlan } from "../../models/automation-model.ts";
 import {
   anchorFromElement,
   diffElements,
@@ -32,8 +32,8 @@ import {
   resultOk,
   scenarioStepFromAct,
   scenarioStepFromDirect,
-} from "../../modeles/scenario-model.ts";
-import type { Ancre, ElementUi, PasScenario } from "../../modeles/scenario-model.ts";
+} from "../../models/scenario-model.ts";
+import type { Ancre, ElementUi, PasScenario } from "../../models/scenario-model.ts";
 import type { ActionDirecte, SurfaceDialogueStudio } from "./dialogue.ts";
 import { glisserPoignee } from "./menu.ts";
 import type { SurfaceMenuStudio } from "./menu.ts";

@@ -19,12 +19,12 @@ The characters of the welcome screen and avatars, in pixel art.
 - `socle-mascottes.json`: the same description, as data (window, states,
   animations of each character).
 - `<perso>/source.json`: the images and anchor points read by the welcome-screen
-  engine (`src/features/mascotte/accueil.ts`).
+  engine (`src/features/mascot/accueil.ts`).
 - `<perso>/*.png`, `<perso>/atlas.webp`: the sprite sheets. Each sheet carries a
   copy of its first frame at the end, which makes the animation independent of
   the display size.
 - `kiki/marionnette.json`: the articulated limbs of the Kiki scene.
-- `accueil.css` (the engine is in `src/features/mascotte/`): the animated welcome screen (the word
+- `accueil.css` (the engine is in `src/features/mascot/`): the animated welcome screen (the word
   ELPIS and the mascot that lives in it).
 
 ## Usage constraint

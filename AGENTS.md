@@ -226,7 +226,7 @@ enforce it, with a suppression baseline that only shrinks.
   chat, editor, terminal, admin, reglages, routines, studio, images, voix,
   mascotte, skills), `components/<domain>/` (SFCs
   `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `modeles/`
-  (pure functions), `app/racine/` (root: shared state, session, module
+  (pure functions), `app/root/` (root: shared state, session, module
   mounting, keyboard).
 - Network: JSON received as `unknown` and validated at the boundaries by the Zod schemas
   of `@elpis/contracts`; `{"detail"}` errors and 422s decoded by `ApiResult`;
@@ -237,8 +237,8 @@ enforce it, with a suppression baseline that only shrinks.
   `inject` key, e.g. `features/chat/page/domaines.ts`,
   `features/editor/domaine.ts`), missing keys named at mount; no `$root`,
   no global store. Monaco, xterm and third-party objects in `shallowRef`/`markRaw`.
-- Roots: `src/components/racine/App.vue` (chat) and `AppConsole.vue`
-  (console), on `creerRacine()` (`src/app/racine/racine.ts`); they
+- Roots: `src/components/root/App.vue` (chat) and `AppConsole.vue`
+  (console), on `creerRacine()` (`src/app/root/racine.ts`); they
   provide the injected domains. `index.html` and `admin.html` are just
   shells (`<div id="app">`): no template in the DOM, no classic
   script. The build embeds the Vue runtime without a template compiler

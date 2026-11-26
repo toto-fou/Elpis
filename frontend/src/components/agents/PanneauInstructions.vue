@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- frontend/src/components/agents/PanneauInstructions.vue — onglet Instructions de la fiche : texte lu par l'agent (anglais), boutons Gabarit et Rétablir. -->
 <script setup lang="ts">
-import { domaineReglages } from "../../features/reglages/domaine";
+import { domaineReglages } from "../../features/settings/domaine";
 
 const rg = domaineReglages();
 const BOUTON =

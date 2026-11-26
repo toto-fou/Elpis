@@ -5,7 +5,7 @@ import { computed } from "vue";
 
 import type { PuceContexte } from "../../../features/chat/page/puces";
 import { SEUIL_CONTEXTE } from "../../../features/chat/page/puces";
-import type { AffichageContexte } from "../../../features/reglages/affichage-chat";
+import type { AffichageContexte } from "../../../features/settings/affichage-chat";
 
 const props = defineProps<{ contexte: PuceContexte; forme: AffichageContexte; etroit?: boolean }>();
 

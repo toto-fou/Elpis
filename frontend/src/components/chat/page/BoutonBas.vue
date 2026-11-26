@@ -24,7 +24,7 @@ function glisser(fil: HTMLElement, depart: number, fin: () => void): () => void 
     actif = false;
     for (const geste of GESTES) fil.removeEventListener(geste, surGeste);
   };
-  // Mêmes intentions que le fil (app/racine/defilement.ts) ; interrompu près du bas, le suivi reprend quand même.
+  // Mêmes intentions que le fil (app/root/defilement.ts) ; interrompu près du bas, le suivi reprend quand même.
   const surGeste = (e: Event): void => {
     const y = (e as TouchEvent).touches?.[0]?.clientY ?? 0;
     if (e.type === "touchstart") toucheY = y;

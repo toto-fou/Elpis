@@ -4,7 +4,7 @@
 import type { RapportMoteur } from "@elpis/contracts";
 import { computed } from "vue";
 
-import { resumeCharge } from "../../features/chat/modeles/charge";
+import { resumeCharge } from "../../features/chat/models/charge";
 
 const props = defineProps<{ rapport: RapportMoteur | null; enCours?: boolean; testable?: boolean }>();
 defineEmits<{ tester: [] }>();

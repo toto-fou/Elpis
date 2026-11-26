@@ -86,7 +86,7 @@ async function chatIdDeLaRequete(req) {
     try { return String(JSON.parse(await readBody(req) || '{}').chat_id || ''); } catch (_) { return ''; }
 }
 
-// Stream NDJSON cadencé. Événements conformes à handleStreamEvent (features/chat/coeur/vue-flux.ts) :
+// Stream NDJSON cadencé. Événements conformes à handleStreamEvent (features/chat/core/vue-flux.ts) :
 // thinking_token / content_token {text}, queue_status {est_ms…},
 // queue_cleared, kv_cache {used,total,pct}, final {assistant, chat_id, run_ids, metrics, persisted}.
 function streamChat(req, res, chatId) {

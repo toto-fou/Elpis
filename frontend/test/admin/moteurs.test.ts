@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import CapacitesMoteur from "../../src/components/admin/CapacitesMoteur.vue";
 import { profilConsole, typeDeclare } from "../../src/features/admin/moteurs";
-import { resumeCharge } from "../../src/features/chat/modeles/charge";
+import { resumeCharge } from "../../src/features/chat/models/charge";
 
 let app: App | null = null;
 afterEach(() => {

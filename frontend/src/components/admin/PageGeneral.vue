@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { domaineAdmin } from "../../features/admin/domaine";
 import { PRODUCT_VERSION } from "../../platform/version";
-import RecadrageImage from "../communs/RecadrageImage.vue";
+import RecadrageImage from "../common/RecadrageImage.vue";
 import InterrupteurConsole from "./InterrupteurConsole.vue";
 
 const adm = domaineAdmin();

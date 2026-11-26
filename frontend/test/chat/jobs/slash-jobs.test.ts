@@ -3,8 +3,8 @@
 import * as Vue from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { creerMenuSlash } from "../../../src/features/chat/composeur/slash";
-import type { CtxSlash } from "../../../src/features/chat/composeur/slash";
+import { creerMenuSlash } from "../../../src/features/chat/composer/slash";
+import type { CtxSlash } from "../../../src/features/chat/composer/slash";
 import type { JobsSlash } from "../../../src/features/chat/jobs/jobs";
 
 afterEach(() => {

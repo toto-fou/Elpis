@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Fixture : chat persisté de N messages pour activer la virtualisation
-// (SEUIL_VIRTUEL = 30, features/chat/liste/defilement-virtuel.ts) et mesurer l'ouverture
+// (SEUIL_VIRTUEL = 30, features/chat/list/defilement-virtuel.ts) et mesurer l'ouverture
 // d'un chat long. Alternance user/assistant ; 1 réponse sur 3 contient
 // un bloc de code de ~30 lignes (coût marked + hljs au premier rendu).
 

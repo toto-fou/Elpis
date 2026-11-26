@@ -7,7 +7,7 @@ import type { ItemMenuRag } from "../../features/rag/base";
 import { domaineRag } from "../../features/rag/domaine";
 import { entreesMenu, naviguerMenu } from "../../features/chat/page/menu-clavier";
 import { elementActif, focusPerdu, surPointeurPage } from "../../features/rag/dom";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const props = defineProps<{
   id: string;

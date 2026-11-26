@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="static/css/style.css?v=1783300021">
     <!-- Habillages intégrés : modèle inerte, après style.css (égalités de spécificité sur les jetons). Le script
          @habillage qui le suit (apps/core/src/interface/pages.ts, autorisé par son empreinte dans la CSP) y prend, avant
-         le premier rendu, les feuilles et la police du dernier habillage de ce navigateur ; features/reglages/habillage.ts
+         le premier rendu, les feuilles et la police du dernier habillage de ce navigateur ; features/settings/habillage.ts
          celles d'un autre, chargées avant la bascule. -->
     <template id="elpis-habillages">
         <link rel="stylesheet" href="static/css/skins/llamacpp/skin.css?v=1783300021" data-habillage="llamacpp">
@@ -55,7 +55,7 @@
     </div>
 </div>
 
-<!-- Point de montage : frontend/src/components/racine/AppConsole.vue. -->
+<!-- Point de montage : frontend/src/components/root/AppConsole.vue. -->
 <div id="app" class="h-full w-full relative flex" v-cloak></div>
 </body>
 </html>

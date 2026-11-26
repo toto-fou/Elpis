@@ -4,9 +4,9 @@
 import { computed } from "vue";
 
 import { bandeDeRangee, etiquetteAgent, metaAgent } from "../../features/agents/page";
-import { domaineReglages } from "../../features/reglages/domaine";
-import { socleAgentPersonnel } from "../../features/reglages/agents";
-import type { RangeeAgent } from "../../features/reglages/agents";
+import { domaineReglages } from "../../features/settings/domaine";
+import { socleAgentPersonnel } from "../../features/settings/agents";
+import type { RangeeAgent } from "../../features/settings/agents";
 import BandeCapacites from "./BandeCapacites.vue";
 
 const props = defineProps<{ agent: RangeeAgent }>();

@@ -4,7 +4,7 @@
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 import { elementActif, empilerCouche, garderDansCadre } from "../../features/editor/couches";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const props = withDefaults(
   defineProps<{ etiquette: string; cote?: "gauche" | "droite"; sens?: "bas" | "haut"; largeur?: string }>(),

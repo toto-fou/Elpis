@@ -4,14 +4,14 @@ import { nextTick, ref } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { creerClavier } from "../../../src/app/racine/clavier";
-import type { EtatClavier } from "../../../src/app/racine/clavier";
+import { creerClavier } from "../../../src/app/root/clavier";
+import type { EtatClavier } from "../../../src/app/root/clavier";
 import BarreLaterale from "../../../src/components/chat/page/BarreLaterale.vue";
 import BoutonBas from "../../../src/components/chat/page/BoutonBas.vue";
 import EpinglesComposeur from "../../../src/components/chat/page/EpinglesComposeur.vue";
 import MenuSlash from "../../../src/components/chat/page/MenuSlash.vue";
-import MenuMention from "../../../src/components/chat/composeur/MenuMention.vue";
-import ZoneSaisie from "../../../src/components/chat/composeur/ZoneSaisie.vue";
+import MenuMention from "../../../src/components/chat/composer/MenuMention.vue";
+import ZoneSaisie from "../../../src/components/chat/composer/ZoneSaisie.vue";
 import {
   CLE_BARRE,
   CLE_COMPOSEUR,

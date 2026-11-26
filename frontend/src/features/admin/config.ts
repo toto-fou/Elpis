@@ -649,7 +649,7 @@ export function creerConfig(b: BaseAdmin) {
     const jeton = ++montage;
     let mod: ModuleAccueil;
     try {
-      mod = await import("../mascotte/accueil");
+      mod = await import("../mascot/accueil");
     } catch (err) {
       journal.erreur("[admin] accueil.js illisible :", err);
       return;

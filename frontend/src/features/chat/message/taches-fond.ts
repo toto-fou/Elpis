@@ -3,7 +3,7 @@
 import type { EvenementReveil, ReponseJobs, ResumeJob, ResumeReveil } from "@elpis/contracts";
 
 import { dureeFr, issueJob, jobActif } from "../jobs/format.ts";
-import type { EtapeOutil } from "../outils/types.ts";
+import type { EtapeOutil } from "../tools/types.ts";
 
 interface MessageJobs {
   role?: string;

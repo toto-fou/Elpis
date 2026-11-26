@@ -86,7 +86,7 @@ describe("Git et rendus", () => {
   });
 });
 
-/** Surface de l'éditeur lue par la racine (frontend/src/app/racine) et le contexte des autres modules. */
+/** Surface de l'éditeur lue par la racine (frontend/src/app/root) et le contexte des autres modules. */
 const SURFACE_RACINE = [
   "attachToChat",
   "capturePreWrite",

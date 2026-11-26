@@ -9,7 +9,7 @@ import HistoriqueSession from "./HistoriqueSession.vue";
 import MenuFichiers from "./MenuFichiers.vue";
 import PanneauGit from "./PanneauGit.vue";
 import { domaineEditeur } from "../../features/editor/domaine";
-import TransitionMenu from "../communs/TransitionMenu.vue";
+import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = domaineEditeur();
 const duSkin = computed(() => ed.interfaceEditeur === "skin");

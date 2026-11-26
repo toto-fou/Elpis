@@ -4,10 +4,10 @@ import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CLE_CHROME } from "../../../src/app/racine/domaine";
+import { CLE_CHROME } from "../../../src/app/root/domaine";
 import BarreLaterale from "../../../src/components/chat/page/BarreLaterale.vue";
 import EnteteConversation from "../../../src/components/chat/page/EnteteConversation.vue";
-import ChromeApp from "../../../src/components/racine/ChromeApp.vue";
+import ChromeApp from "../../../src/components/root/ChromeApp.vue";
 import { executerConversation } from "../../../src/features/chat/page/conversation";
 import type { ActionsConversation } from "../../../src/features/chat/page/conversation";
 import { CLE_BARRE, CLE_ENTETE } from "../../../src/features/chat/page/domaines";

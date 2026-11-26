@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import CorpsMessage from "../../../src/components/chat/message/CorpsMessage.vue";
 import { chronologieTour, textesDuTour } from "../../../src/features/chat/message/chronologie";
 import type { ContexteMessage, MessageAffiche } from "../../../src/features/chat/message/types";
-import type { EtapeOutil } from "../../../src/features/chat/outils/types";
+import type { EtapeOutil } from "../../../src/features/chat/tools/types";
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/reglages/affichage-chat";
+import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
 
 let app: App | null = null;

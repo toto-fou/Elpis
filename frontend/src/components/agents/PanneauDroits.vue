@@ -3,8 +3,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { CHOIX_REFLEXION } from "../../features/reglages/agents";
-import { domaineReglages } from "../../features/reglages/domaine";
+import { CHOIX_REFLEXION } from "../../features/settings/agents";
+import { domaineReglages } from "../../features/settings/domaine";
 import BoutonChoix from "./BoutonChoix.vue";
 
 const props = defineProps<{ navigateur: boolean }>();

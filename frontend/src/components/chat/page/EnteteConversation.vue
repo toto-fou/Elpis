@@ -7,7 +7,7 @@ import { executerConversation } from "../../../features/chat/page/conversation";
 import type { ActionConversation } from "../../../features/chat/page/conversation";
 import { CLE_ENTETE, domaine } from "../../../features/chat/page/domaines";
 import { focusPremiere, naviguerMenu } from "../../../features/chat/page/menu-clavier";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 import MenuConversation from "./MenuConversation.vue";
 
 const ent = domaine(CLE_ENTETE);

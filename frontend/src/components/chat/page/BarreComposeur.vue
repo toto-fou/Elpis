@@ -5,7 +5,7 @@ import { useTemplateRef } from "vue";
 
 import { CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
 import { suivreEtroit } from "../../../features/chat/page/largeur";
-import PuceJobs from "../outils/PuceJobs.vue";
+import PuceJobs from "../tools/PuceJobs.vue";
 import BoutonsEnvoi from "./BoutonsEnvoi.vue";
 import MenuModele from "./MenuModele.vue";
 import OutilsSaisie from "./OutilsSaisie.vue";

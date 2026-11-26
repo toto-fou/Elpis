@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Harnais route-mock pour VÉRIFIER la mascotte du bloc « nouveau chat »
-// (src/features/mascotte + assets/mascotte), sans backend.
+// (src/features/mascot + assets/mascotte), sans backend.
 // Lancement : PERF_PORT=8931 node tests/frontend/mascotte-server.mjs
 //
 // - GET /api/settings sert l'état mocké ; `welcome_mascot` est pilotable via

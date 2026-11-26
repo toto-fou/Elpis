@@ -6,7 +6,7 @@ import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { libelleRole, positionCompte } from "../../../features/chat/page/compte";
 import { CLE_BARRE, domaine } from "../../../features/chat/page/domaines";
 import { focusPremiere, naviguerMenu } from "../../../features/chat/page/menu-clavier";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const props = defineProps<{ compact?: boolean }>();
 const b = domaine(CLE_BARRE);

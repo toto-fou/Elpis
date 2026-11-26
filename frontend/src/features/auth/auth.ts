@@ -8,7 +8,7 @@ import { z } from "zod";
 import type { ClientHttp } from "../../platform/http/client";
 import { PRODUCT_VERSION } from "../../platform/version";
 import type { ApiResult } from "../../platform/http/resultat";
-import { adresseLogo } from "../communs/logo";
+import { adresseLogo } from "../common/logo";
 import type { HttpLegacy, Toast } from "../../platform/http/legacy";
 import type { Compte, GestionnaireSession } from "./session";
 import { adresseHttps, envNavigateur, setupSso } from "./sso";

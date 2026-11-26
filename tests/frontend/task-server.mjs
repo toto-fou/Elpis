@@ -106,7 +106,7 @@ const STREAM_QUEUE = [
 ];
 
 // Chat PERSISTÉ : task_runs + thinking sur le DERNIER assistant (seul le
-// dernier garde son thinking à la réhydratation — features/chat/historique).
+// dernier garde son thinking à la réhydratation — features/chat/history).
 const SAVED_CHAT = {
     id: 'c1', title: 'Demo task persisté',
     messages: [

@@ -2,7 +2,7 @@
 <!-- frontend/src/components/chat/page/PartagesRecus.vue — volet « Partages reçus » ouvert depuis le « + » du composeur : prompts reçus, sélection, suppression. -->
 <script setup lang="ts">
 import { CLE_COMPOSEUR, domaine } from "../../../features/chat/page/domaines";
-import TransitionMenu from "../../communs/TransitionMenu.vue";
+import TransitionMenu from "../../common/TransitionMenu.vue";
 
 const comp = domaine(CLE_COMPOSEUR);
 </script>

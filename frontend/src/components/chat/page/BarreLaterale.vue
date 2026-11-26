@@ -3,12 +3,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { LOGO_ELPIS } from "../../../features/communs/logo";
-import { useVolet } from "../../../features/communs/volet";
+import { LOGO_ELPIS } from "../../../features/common/logo";
+import { useVolet } from "../../../features/common/volet";
 import { CLE_BARRE, domaine } from "../../../features/chat/page/domaines";
 import { vFondu } from "../../../features/chat/page/fondu-defilement";
-import { appuiLigne, oublierPrecharge } from "../../../features/chat/historique/ouverture";
-import { fusionnerResultats } from "../../../features/chat/historique/recherche";
+import { appuiLigne, oublierPrecharge } from "../../../features/chat/history/ouverture";
+import { fusionnerResultats } from "../../../features/chat/history/recherche";
 import ListeHistorique from "./ListeHistorique.vue";
 import MenuCompte from "./MenuCompte.vue";
 import MenuPagesPlus from "./MenuPagesPlus.vue";
@@ -366,7 +366,7 @@ const courante = (id: string): boolean =>
 
         <!-- Recherche : déclenchée par la loupe de la section (ou par le
                    rail réduit). Pas de barre permanente au-dessus des chats — le
-                   champ n'apparaît QUE quand searchOpen. État : src/features/chat/historique/recherche.ts. -->
+                   champ n'apparaît QUE quand searchOpen. État : src/features/chat/history/recherche.ts. -->
         <div v-show="b.searchOpen" class="px-2 pt-2 pb-1 shrink-0">
           <div class="relative">
             <!-- Requête au serveur en cours : la loupe devient une roue, les résultats restent en place. -->

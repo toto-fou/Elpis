@@ -61,7 +61,7 @@ family is not covered until it is added. The text stays readable; ordinary
 Llama 2 and Mistral markers, which are also the HTML tags for strikethrough text, so they receive the joiner like the others; the function is deterministic and idempotent (the engine's prefix cache
 depends on it). The recorded `tool_history` is the version the engine received;
 the interface shows the original text live (the `tool_result` event carries the
-result before neutralization) and recovers it on reload: `features/chat/outils/segments.ts`
+result before neutralization) and recovers it on reload: `features/chat/tools/segments.ts`
 removes the joiner (`restaurerMarqueursTour`) from tool results only, as in live mode, and
 copy removes it (response, code block, subagent report, routine output). The
 assistant's text is never restored before its Markdown rendering, neither live nor
@@ -197,7 +197,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   `apps/core/src/graphiques/moteur/` reads them
   tolerantly (case, synonyms, numbers as text), builds an Apache
   ECharts option as pure JSON and returns an `!id`; rendered by
-  `frontend/src/features/chat/rendu/graphiques.ts` (ECharts, loaded at the first
+  `frontend/src/features/chat/render/graphiques.ts` (ECharts, loaded at the first
   chart).
 - **`office`** (the host's Python worker) — Word and PowerPoint documents **in the sandbox**, seven
   tools by intent (`docx_create` / `docx_read` / `docx_edit`,

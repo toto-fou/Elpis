@@ -9,7 +9,7 @@
 //
 // Pourquoi ce test
 // ================
-// C'est la promesse que `features/chat/liste/defilement-virtuel.ts` existe pour tenir, et rien ne la
+// C'est la promesse que `features/chat/list/defilement-virtuel.ts` existe pour tenir, et rien ne la
 // vérifiait. Trois façons de la casser sans que personne ne le voie :
 //   • un `_vsEnsureTail` mal borné qui rend toute la conversation ;
 //   • une dépendance du `v-memo` des lignes qui change à chaque token, ce qui

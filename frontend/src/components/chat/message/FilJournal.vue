@@ -3,16 +3,16 @@
 <script setup lang="ts">
 import { resumeCompression, utiliserTour } from "../../../features/chat/message/tour-affiche";
 import type { EntreeMessage } from "../../../features/chat/message/types";
-import { fmtDuree } from "../../../features/chat/outils/format";
-import { dernieresLignes, resumeResultat } from "../../../features/chat/outils/sortie";
-import type { EtapeOutil } from "../../../features/chat/outils/types";
-import { libelleEtape } from "../../../features/chat/outils/verbes";
+import { fmtDuree } from "../../../features/chat/tools/format";
+import { dernieresLignes, resumeResultat } from "../../../features/chat/tools/sortie";
+import type { EtapeOutil } from "../../../features/chat/tools/types";
+import { libelleEtape } from "../../../features/chat/tools/verbes";
 
 import ContenuMarkdown from "../ContenuMarkdown.vue";
 import TexteFlux from "../TexteFlux.vue";
-import CarteOutil from "../outils/CarteOutil.vue";
-import LigneJob from "../outils/LigneJob.vue";
-import LignesAgents from "../outils/LignesAgents.vue";
+import CarteOutil from "../tools/CarteOutil.vue";
+import LigneJob from "../tools/LigneJob.vue";
+import LignesAgents from "../tools/LignesAgents.vue";
 import EffetMemoire from "./EffetMemoire.vue";
 
 const props = defineProps<{ entry: EntreeMessage }>();

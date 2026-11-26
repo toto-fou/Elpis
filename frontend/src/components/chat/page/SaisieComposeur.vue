@@ -4,7 +4,7 @@
 import { computed } from "vue";
 
 import { CLE_COMPOSEUR, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
-import ZoneSaisie from "../composeur/ZoneSaisie.vue";
+import ZoneSaisie from "../composer/ZoneSaisie.vue";
 
 const p = domaine(CLE_PAGE);
 const comp = domaine(CLE_COMPOSEUR);

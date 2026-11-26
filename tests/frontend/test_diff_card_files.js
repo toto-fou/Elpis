@@ -138,7 +138,7 @@ t('gabarit : carte seulement éditeur désactivé ET fichiers modifiés (2026-09
     const sfc = lire('src/components/chat/message/FichiersModifies.vue').replace(/\b(?:ctx|fil|liste)\./g, '');
     assert.ok(sfc.includes('!entry.msg.isStreaming && !isDiffEditorEnabled() && hasDiffFiles(entry.msg)'));
     // La ligne n'a plus de v-memo (2026-11) : rien ne fige la bascule de l'éditeur. S'il revient, elle doit y figurer.
-    const liste = lire('src/components/chat/liste/ListeMessages.vue').replace(/\b(?:ctx|fil|liste)\./g, '');
+    const liste = lire('src/components/chat/list/ListeMessages.vue').replace(/\b(?:ctx|fil|liste)\./g, '');
     assert.ok(!/v-memo=/.test(liste) || /v-memo="[^"]*settings\.enable_editor/.test(liste), 'bascule éditeur hors v-memo');
 });
 

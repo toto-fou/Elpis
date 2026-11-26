@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { capturesDuTour, visionneuseCaptures } from "../../../features/chat/message/captures-tour";
 import { CLE_FIL, domaine } from "../../../features/chat/page/domaines";
 import type { EntreeMessage } from "../../../features/chat/message/types";
-import { preferencesChat } from "../../../features/reglages/affichage-chat";
+import { preferencesChat } from "../../../features/settings/affichage-chat";
 
 const props = defineProps<{ entry: EntreeMessage; texte?: string }>();
 const fil = domaine(CLE_FIL);

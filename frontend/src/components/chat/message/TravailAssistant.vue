@@ -4,14 +4,14 @@
 import { computed } from "vue";
 
 import { CLE_FIL, domaine } from "../../../features/chat/page/domaines";
-import { preferencesChat } from "../../../features/reglages/affichage-chat";
+import { preferencesChat } from "../../../features/settings/affichage-chat";
 
-import LibelleVivant from "../../communs/LibelleVivant.vue";
+import LibelleVivant from "../../common/LibelleVivant.vue";
 import ContenuMarkdown from "../ContenuMarkdown.vue";
 import NarrationVivante from "../NarrationVivante.vue";
-import GroupeOutils from "../outils/GroupeOutils.vue";
+import GroupeOutils from "../tools/GroupeOutils.vue";
 import type { EntreeMessage } from "../../../features/chat/message/types";
-import type { EtapeOutil } from "../../../features/chat/outils/types";
+import type { EtapeOutil } from "../../../features/chat/tools/types";
 
 const props = defineProps<{ entry: EntreeMessage }>();
 const fil = domaine(CLE_FIL);

@@ -3,8 +3,8 @@
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerMenuSlash } from "../../src/features/chat/composeur/slash";
-import type { CtxSlash, RagSlash, ValeurArgument } from "../../src/features/chat/composeur/slash";
+import { creerMenuSlash } from "../../src/features/chat/composer/slash";
+import type { CtxSlash, RagSlash, ValeurArgument } from "../../src/features/chat/composer/slash";
 import { creerCommandeRag } from "../../src/features/rag/commande";
 import type { ChatPourRag } from "../../src/features/rag/commande";
 import { collection, fausseApi, idRag, partagee } from "../rag/aides";

@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 
 import { graphiquesNonCites, refGraphique } from "../../../src/features/chat/message/graphiques-tour";
-import type { EtapeOutil } from "../../../src/features/chat/outils/types";
-import { texteEtape } from "../../../src/features/chat/outils/verbes";
+import type { EtapeOutil } from "../../../src/features/chat/tools/types";
+import { texteEtape } from "../../../src/features/chat/tools/verbes";
 
 const REF = "!9dba45deb90f";
 const graphique = (extra: Partial<EtapeOutil> = {}): EtapeOutil => ({

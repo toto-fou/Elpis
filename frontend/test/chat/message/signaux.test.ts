@@ -5,10 +5,10 @@ import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import FichiersModifies from "../../../src/components/chat/message/FichiersModifies.vue";
-import CarteOutil from "../../../src/components/chat/outils/CarteOutil.vue";
-import GroupeOutils from "../../../src/components/chat/outils/GroupeOutils.vue";
+import CarteOutil from "../../../src/components/chat/tools/CarteOutil.vue";
+import GroupeOutils from "../../../src/components/chat/tools/GroupeOutils.vue";
 import type { ContexteMessage } from "../../../src/features/chat/message/types";
-import type { EtapeOutil } from "../../../src/features/chat/outils/types";
+import type { EtapeOutil } from "../../../src/features/chat/tools/types";
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
 
 let app: App | null = null;

@@ -4,12 +4,12 @@
 import { computed, useTemplateRef, watch } from "vue";
 
 import { CLE_COMPOSEUR, CLE_CONVERSATION, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
-import { glisserAuPremierEnvoi } from "../../../features/chat/composeur/premier-envoi";
+import { glisserAuPremierEnvoi } from "../../../features/chat/composer/premier-envoi";
 import { utiliserEchecsJobs } from "../../../features/chat/page/echecs-jobs";
-import { accompagnerVolets } from "../../../features/communs/volet";
-import MascottePerchee from "../../mascotte/MascottePerchee.vue";
-import MenuMention from "../composeur/MenuMention.vue";
-import PiecesJointes from "../composeur/PiecesJointes.vue";
+import { accompagnerVolets } from "../../../features/common/volet";
+import MascottePerchee from "../../mascot/MascottePerchee.vue";
+import MenuMention from "../composer/MenuMention.vue";
+import PiecesJointes from "../composer/PiecesJointes.vue";
 import AlerteContexte from "./AlerteContexte.vue";
 import BarreComposeur from "./BarreComposeur.vue";
 import BoutonBas from "./BoutonBas.vue";
@@ -86,7 +86,7 @@ function surFichiers(e: Event): void {
                            sans lui ils s'ancraient sur la bande pleine largeur et
                            ne suivaient pas la largeur de la barre de prompt. -->
       <!-- ref composeColRef : hauteur observée (ResizeObserver,
-                           features/chat/coeur) pour caler le spacer de fin de chat et le
+                           features/chat/core) pour caler le spacer de fin de chat et le
                            bouton « descendre » au-dessus de la pile de widgets. -->
       <div
         :ref="(el) => (p.composeColRef = el as HTMLElement | null)"
@@ -123,7 +123,7 @@ function surFichiers(e: Event): void {
           :class="{ 'elpis-ask-ouvert': questionnaireOuvert }"
           @keydown="comp.askUserKeydown"
         >
-          <!-- Perchoir de la mascotte (src/components/mascotte) : elle vient dormir sur la barre après trois minutes sans geste. -->
+          <!-- Perchoir de la mascotte (src/components/mascot) : elle vient dormir sur la barre après trois minutes sans geste. -->
           <MascottePerchee
             :actif="p.perchee"
             :perso="p.mascotteId"

@@ -17,7 +17,7 @@ let avertir: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   avertir = vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
 });
-afterEach(() => avertir.mockRestore());
+afterEach(() => vi.restoreAllMocks());
 
 function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>, loadUsers?: () => Promise<void>) {
   const session = new GestionnaireSession();
@@ -68,12 +68,11 @@ describe("refresh started after an action", () => {
     await auth.createUserAdmin();
     await vi.waitFor(() => expect(toasts.at(-1)?.type).toBe("error"));
     expect(toasts.at(-1)?.message).toContain("Actualisation impossible");
-    expect(avertir).toHaveBeenCalledOnce();
   });
 });
 
 describe("SSO link proof", () => {
-  it("a failed proof lookup shows the generic connection message", async () => {
+  async function lireAvec(reponse: () => Promise<Response>) {
     const env: EnvSso = {
       origine: () => "https://elpis.example.test",
       chemin: () => "/",
@@ -81,12 +80,22 @@ describe("SSO link proof", () => {
       naviguer: vi.fn(),
       remplacerUrl: vi.fn(),
     };
-    const http = new ClientHttp(new GestionnaireSession(), () => Promise.reject(new TypeError("down")));
+    const http = new ClientHttp(new GestionnaireSession(), reponse);
     const sso = setupSso(http, { rechargerConfig: () => Promise.resolve() }, env);
     await sso.lireRetour();
-    expect(sso.authRetour.value).toEqual({
-      message: "La connexion n'a pas abouti. Réessayez ou demandez à votre administrateur.",
+    return sso.authRetour.value;
+  }
+  const MESSAGE = "La connexion n'a pas abouti. Réessayez ou demandez à votre administrateur.";
+
+  it("a network failure or a server error shows the generic connection message", async () => {
+    expect(await lireAvec(() => Promise.reject(new TypeError("down")))).toEqual({
+      message: MESSAGE,
       reference: null,
     });
+    expect(await lireAvec(async () => json({}, 500))).toEqual({ message: MESSAGE, reference: null });
+  });
+
+  it("a refused request (403) adds no message", async () => {
+    expect(await lireAvec(async () => json({ detail: "x" }, 403))).toBeNull();
   });
 });

@@ -21,10 +21,12 @@ import {
   comparePointsDeCode,
   groupeDonnees,
   intPy,
+  maxPy,
+  minPy,
   reprPy,
   strPy,
+  stripPy,
   veritePy,
-  trimEndChars,
 } from "@elpis/common";
 import { avecVerrouSync } from "@elpis/locks";
 
@@ -52,6 +54,7 @@ import {
   resolveConfigJsonPath,
   resolvePath,
   resolveRel,
+  rstripPy,
 } from "./brut";
 import type { Dict, Env } from "./brut";
 
@@ -112,12 +115,12 @@ const ALIAS_MOTEUR_LLAMA: ReadonlyMap<string, string> = new Map([
 
 /** Type de moteur d'un `llama.engine` (alias compris) : `llamacpp`, `vllm`, `sglang`, sinon `generic`. */
 export function typeMoteurLlama(brut: string): string {
-  return ALIAS_MOTEUR_LLAMA.get(brut.trim().toLowerCase()) ?? "generic";
+  return ALIAS_MOTEUR_LLAMA.get(stripPy(brut).toLowerCase()) ?? "generic";
 }
 
 /** URL `…/v1/chat/completions` d'un `llama.url` donné en base (`http://h:p`), en `…/v1` ou déjà complet ; vide si vide. */
 export function urlChatLlama(brut: string): string {
-  const u = trimEndChars(brut.trim(), "/");
+  const u = rstripPy(stripPy(brut), "/");
   if (!u || u.endsWith("/chat/completions")) return u;
   return u.endsWith("/v1") ? `${u}/chat/completions` : `${u}/v1/chat/completions`;
 }
@@ -156,7 +159,7 @@ export function retiredBackendMessage(backend: string): string {
 }
 
 function borner(bas: number, haut: number, x: number): number {
-  return Math.max(bas, Math.min(haut, x));
+  return maxPy(bas, minPy(haut, x));
 }
 
 /** Nombre de points de code, le `len()` de Python. */
@@ -171,20 +174,20 @@ export function coerceDesktopTargets(brut: unknown): CibleDesktop[] {
   const cibles: CibleDesktop[] = [];
   for (const t of liste) {
     if (!estDict(t)) continue;
-    const name = asStr(getPy(t, "name"), "").trim();
-    const url = asStr(getPy(t, "agent_url"), "").trim();
+    const name = stripPy(asStr(getPy(t, "name"), ""));
+    const url = stripPy(asStr(getPy(t, "agent_url"), ""));
     if (!name || !url) continue;
-    const access = asStr(getPy(t, "access"), "all").trim().toLowerCase();
+    const access = stripPy(asStr(getPy(t, "access"), "all")).toLowerCase();
     const autorises = getPy(t, "allowed_users");
     cibles.push({
       name,
-      os: asStr(getPy(t, "os"), "linux").trim().toLowerCase() || "linux",
-      agent_url: trimEndChars(url, "/"),
-      agent_token: asStr(getPy(t, "agent_token"), "").trim(),
+      os: stripPy(asStr(getPy(t, "os"), "linux")).toLowerCase() || "linux",
+      agent_url: rstripPy(url, "/"),
+      agent_token: stripPy(asStr(getPy(t, "agent_token"), "")),
       default: veritePy(getPy(t, "default")),
       access: access === "all" || access === "list" ? access : "all",
       allowed_users: Array.isArray(autorises)
-        ? [...new Set(autorises.map((u) => strPy(u).trim()).filter((u) => u !== ""))].sort(
+        ? [...new Set(autorises.map((u) => stripPy(strPy(u))).filter((u) => u !== ""))].sort(
             comparePointsDeCode,
           )
         : [],
@@ -196,20 +199,20 @@ export function coerceDesktopTargets(brut: unknown): CibleDesktop[] {
 /** `_parse_client_tokens` : `tok:user,…` (env, prioritaire) ou `{"tok": "user"}` (config) ; table sans prototype (`constructor` n'est pas un jeton). */
 export function parseClientTokens(envVal: unknown, cfgVal: unknown): Record<string, string> {
   const jetons = Object.create(null) as Record<string, string>;
-  if (typeof envVal === "string" && envVal.trim()) {
+  if (typeof envVal === "string" && stripPy(envVal)) {
     for (const partie of envVal.split(",")) {
       const deuxPoints = partie.indexOf(":");
       if (deuxPoints < 0) continue;
-      const jeton = partie.slice(0, deuxPoints).trim();
-      const compte = (partie.slice(deuxPoints + 1).split(":", 1)[0] ?? "").trim();
+      const jeton = stripPy(partie.slice(0, deuxPoints));
+      const compte = stripPy(partie.slice(deuxPoints + 1).split(":", 1)[0] ?? "");
       if (jeton && compte) poserCle(jetons, jeton, compte);
     }
     return jetons;
   }
   if (estDict(cfgVal)) {
     for (const [jeton, compte] of Object.entries(cfgVal)) {
-      if (typeof compte === "string" && jeton.trim() && compte.trim()) {
-        poserCle(jetons, jeton.trim(), (compte.split(":", 1)[0] ?? "").trim());
+      if (typeof compte === "string" && stripPy(jeton) && stripPy(compte)) {
+        poserCle(jetons, stripPy(jeton), stripPy(compte.split(":", 1)[0] ?? ""));
       }
     }
   }
@@ -220,16 +223,16 @@ function familles(spec: string): string[] {
   return spec
     .replaceAll(",", "+")
     .split("+")
-    .filter((f) => f.trim() !== "")
-    .map((f) => f.trim().toLowerCase());
+    .filter((f) => stripPy(f) !== "")
+    .map((f) => stripPy(f).toLowerCase());
 }
 
 /** `_parse_client_token_families` : troisième segment `tok:user:fam1+fam2` (env) ou `"user:fam1+fam2"` (config). */
 export function parseClientTokenFamilies(envVal: unknown, cfgVal: unknown): Record<string, string[]> {
   const parJeton = Object.create(null) as Record<string, string[]>;
-  if (typeof envVal === "string" && envVal.trim()) {
+  if (typeof envVal === "string" && stripPy(envVal)) {
     for (const partie of envVal.split(",")) {
-      const bouts = partie.split(":").map((x) => x.trim());
+      const bouts = partie.split(":").map((x) => stripPy(x));
       const [jeton = "", , spec = ""] = bouts;
       if (bouts.length >= 3 && jeton && spec) poserCle(parJeton, jeton, familles(spec));
     }
@@ -239,7 +242,7 @@ export function parseClientTokenFamilies(envVal: unknown, cfgVal: unknown): Reco
     for (const [jeton, compte] of Object.entries(cfgVal)) {
       if (typeof compte !== "string" || !compte.includes(":")) continue;
       const liste = familles(compte.slice(compte.indexOf(":") + 1));
-      if (liste.length > 0) poserCle(parJeton, jeton.trim(), liste);
+      if (liste.length > 0) poserCle(parJeton, stripPy(jeton), liste);
     }
   }
   return parJeton;
@@ -258,13 +261,13 @@ export function builtinLocalMcpDepuis(hote: string, port: number, serveursBruts:
   if (estDict(surcharge)) {
     for (const [cle, valeur] of Object.entries(surcharge)) if (valeur !== null) poserCle(d, cle, valeur);
   }
-  const t = strPy(ouPy(d["transport"], "streamable-http")).trim().toLowerCase();
+  const t = stripPy(strPy(ouPy(d["transport"], "streamable-http"))).toLowerCase();
   d["transport"] = ["http", "streamable-http", "streamable_http"].includes(t)
     ? "streamable-http"
     : t === "sse"
       ? "sse"
       : "stdio";
-  if (!strPy(ouPy(d["mount"], "")).trim()) d["mount"] = d["transport"] === "sse" ? "/sse" : "/mcp";
+  if (!stripPy(strPy(ouPy(d["mount"], "")))) d["mount"] = d["transport"] === "sse" ? "/sse" : "/mcp";
   return d;
 }
 
@@ -279,14 +282,14 @@ export function normaliserUrlCompression(url: string): string {
   if (!url) return url;
   const bas = url.toLowerCase();
   if (bas.includes("/v1/chat/completions") || bas.includes("/chat/completions")) return url;
-  return `${trimEndChars(url, "/")}/v1/chat/completions`;
+  return `${rstripPy(url, "/")}/v1/chat/completions`;
 }
 
 /** `_read_local_mcp_token_file` : première ligne du fichier de jeton, `""` s'il manque ou se lit mal. */
 export function lireJetonLocal(fichier: string): string {
   return withFallback(
     "[config] read local token file",
-    () => (statSync(fichier).isFile() ? premiereLignePy(lireTextePy(fichier)).trim() : ""),
+    () => (statSync(fichier).isFile() ? stripPy(premiereLignePy(lireTextePy(fichier))) : ""),
     "",
     isAbsence,
   );
@@ -317,7 +320,7 @@ function chargerPrompt(chemin: string): string {
 }
 
 function avertirSecretFaible(secret: string, source: string): void {
-  const s = secret.trim();
+  const s = stripPy(secret);
   if (!WEAK_SESSION_SECRETS.has(s.toLowerCase()) && longueurPy(s) >= 32) return;
   process.stderr.write(
     `\n[CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (source=${source}, len=${longueurPy(s)}) — cookies de ` +
@@ -329,7 +332,7 @@ function avertirSecretFaible(secret: string, source: string): void {
 /** Secret lu (blancs retirés), `null` si le fichier manque ; un fichier qui n'est pas de l'UTF-8 lève comme Python. */
 function lireSecret(fichier: string): string | null {
   try {
-    return lireTextePy(fichier).trim();
+    return stripPy(lireTextePy(fichier));
   } catch (e) {
     if (estErreurSysteme(e)) return null;
     throw e;
@@ -450,7 +453,7 @@ function resoudreSecretSession(env: Env, sessionJson: string, dbPath: string): s
     process.stderr.write(
       "[WARNING] app.session_secret de config.json ignoré : le secret de session vient de APP_SESSION_SECRET_FILE (installation).\n",
     );
-  } else if (sessionJson && !explicite && !WEAK_SESSION_SECRETS.has(sessionJson.trim().toLowerCase())) {
+  } else if (sessionJson && !explicite && !WEAK_SESSION_SECRETS.has(stripPy(sessionJson).toLowerCase())) {
     avertirSecretFaible(sessionJson, "config.json");
     return sessionJson;
   }
@@ -500,7 +503,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   const urlLlamaEnv = asStr(env["LLAMA_URL"], "");
   const LLAMA_URL =
     urlChatLlama(urlLlamaEnv || urlLlamaJson) || `http://${LLAMA_IP}:${LLAMA_PORT}/v1/chat/completions`;
-  const LLAMA_API_KEY = (asStr(env["LLAMA_API_KEY"], "") || asStr(lire("llama.api_key", ""), "")).trim();
+  const LLAMA_API_KEY = stripPy(asStr(env["LLAMA_API_KEY"], "") || asStr(lire("llama.api_key", ""), ""));
   const LLAMA_MODEL = envStr("LLAMA_MODEL", "llama.model", "local-model");
   const LLAMA_PROVIDER_TYPE = typeMoteurLlama(envStr("LLAMA_ENGINE", "llama.engine", "llamacpp"));
   const LLAMA_ENGINE = LLAMA_PROVIDER_TYPE;
@@ -522,7 +525,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   const LLAMA_MAX_MODELS = envInt("LLAMA_MAX_MODELS", "llama.max_models", 1);
   const LLAMA_MAX_TOOL_ITERATIONS = envInt("LLAMA_MAX_TOOL_ITERATIONS", "llama.max_tool_iterations", 200);
   const LLAMA_TOOL_TIMEOUT_S = envInt("LLAMA_TOOL_TIMEOUT_S", "llama.tool_timeout_s", 300);
-  const LLAMA_TOOL_LOOP_MAX_S = Math.max(0, envInt("LLAMA_TOOL_LOOP_MAX_S", "llama.tool_loop_max_s", 0));
+  const LLAMA_TOOL_LOOP_MAX_S = maxPy(0, envInt("LLAMA_TOOL_LOOP_MAX_S", "llama.tool_loop_max_s", 0));
   const LLAMA_THINKING_BUDGET_TOKENS = envInt(
     "LLAMA_THINKING_BUDGET_TOKENS",
     "llama.thinking_budget_tokens",
@@ -537,25 +540,25 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   );
   const DETACH_RUN_ON_DISCONNECT =
     veritePy(lire("llm.detach_run_on_disconnect", false)) ||
-    ["1", "true", "yes"].includes((env["APP_DETACH_RUN_ON_DISCONNECT"] ?? "").trim().toLowerCase());
-  const LLAMA_CONTENT_RESUME_MAX = Math.max(
+    ["1", "true", "yes"].includes(stripPy(env["APP_DETACH_RUN_ON_DISCONNECT"] ?? "").toLowerCase());
+  const LLAMA_CONTENT_RESUME_MAX = maxPy(
     0,
     envInt("LLAMA_CONTENT_RESUME_MAX", "llama.content_resume_max", 4),
   );
-  const LLAMA_THINK_RESUME_MAX = Math.max(0, envInt("LLAMA_THINK_RESUME_MAX", "llama.think_resume_max", 6));
-  const LLAMA_THINK_RESUME_TOTAL_TOKENS = Math.max(
+  const LLAMA_THINK_RESUME_MAX = maxPy(0, envInt("LLAMA_THINK_RESUME_MAX", "llama.think_resume_max", 6));
+  const LLAMA_THINK_RESUME_TOTAL_TOKENS = maxPy(
     0,
     envInt("LLAMA_THINK_RESUME_TOTAL_TOKENS", "llama.think_resume_total_tokens", 131072),
   );
 
-  const VISION_ENDPOINT_URL = envStr("APP_VISION_ENDPOINT_URL", "vision.endpoint_url", "").trim();
+  const VISION_ENDPOINT_URL = stripPy(envStr("APP_VISION_ENDPOINT_URL", "vision.endpoint_url", ""));
   const VISION_FORMAT =
-    envStr("APP_VISION_FORMAT", "vision.format", "omniparser").trim().toLowerCase() || "omniparser";
+    stripPy(envStr("APP_VISION_FORMAT", "vision.format", "omniparser")).toLowerCase() || "omniparser";
   const VISION_PROMPT = envStr("APP_VISION_PROMPT", "vision.prompt", "");
-  const VISION_MODEL = envStr("APP_VISION_MODEL", "vision.model", "").trim();
+  const VISION_MODEL = stripPy(envStr("APP_VISION_MODEL", "vision.model", ""));
   const VISION_PASSES = borner(1, 3, envInt("APP_VISION_PASSES", "vision.passes", 2));
   const VISION_TIMEOUT_SEC = borner(5, 300, envInt("APP_VISION_TIMEOUT_SEC", "vision.timeout_sec", 30));
-  const VISION_A11Y_SKIP_MIN = Math.max(0, envInt("APP_VISION_A11Y_SKIP_MIN", "vision.a11y_skip_min", 12));
+  const VISION_A11Y_SKIP_MIN = maxPy(0, envInt("APP_VISION_A11Y_SKIP_MIN", "vision.a11y_skip_min", 12));
   const carteVision = lire("vision.response_map", {});
   const VISION_RESPONSE_MAP: Dict = estDict(carteVision) ? carteVision : {};
   const DESKTOP_AGENT_TIMEOUT_SEC = borner(
@@ -568,7 +571,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
     2,
     envInt("APP_DESKTOP_TRANSPORT_RETRIES", "desktop.transport_retries", 1),
   );
-  const DESKTOP_REPLAY_SELF_HEAL_MAX = Math.max(
+  const DESKTOP_REPLAY_SELF_HEAL_MAX = maxPy(
     0,
     envInt("APP_REPLAY_SELF_HEAL_MAX", "desktop.replay_self_heal_max", 10),
   );
@@ -581,22 +584,23 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
     env["APP_DESKTOP_FRAME_STRICT_OWNER"],
     lire("desktop.frame_strict_owner", true),
   );
-  const DESKTOP_ACT_SETTLE_QUIET_MS = Math.max(
+  const DESKTOP_ACT_SETTLE_QUIET_MS = maxPy(
     50,
     envInt("APP_DESKTOP_ACT_SETTLE_QUIET_MS", "desktop.act_settle_quiet_ms", 350),
   );
-  const DESKTOP_ACT_SETTLE_POLL_MS = Math.max(
+  const DESKTOP_ACT_SETTLE_POLL_MS = maxPy(
     30,
     envInt("APP_DESKTOP_ACT_SETTLE_POLL_MS", "desktop.act_settle_poll_ms", 200),
   );
   const DESKTOP_SCREENSHOT_FORMAT =
-    envStr("APP_DESKTOP_SCREENSHOT_FORMAT", "desktop.screenshot_format", "png").trim().toLowerCase() || "png";
+    stripPy(envStr("APP_DESKTOP_SCREENSHOT_FORMAT", "desktop.screenshot_format", "png")).toLowerCase() ||
+    "png";
   const DESKTOP_SCREENSHOT_QUALITY = borner(
     40,
     95,
     envInt("APP_DESKTOP_SCREENSHOT_QUALITY", "desktop.screenshot_quality", 85),
   );
-  const CTX_IMAGE_TOKEN_COST = Math.max(
+  const CTX_IMAGE_TOKEN_COST = maxPy(
     256,
     envInt("APP_CTX_IMAGE_TOKEN_COST", "llm.ctx_image_token_cost", 1500),
   );
@@ -616,15 +620,15 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
     10000,
     envInt("APP_DESKTOP_STUDIO_ACT_SETTLE_MS", "desktop.studio_act_settle_ms", 1500),
   );
-  let DESKTOP_OBSERVE_SCOPE = envStr("APP_DESKTOP_OBSERVE_SCOPE", "desktop.observe_scope", "focus")
-    .trim()
-    .toLowerCase();
+  let DESKTOP_OBSERVE_SCOPE = stripPy(
+    envStr("APP_DESKTOP_OBSERVE_SCOPE", "desktop.observe_scope", "focus"),
+  ).toLowerCase();
   if (!["focus", "monitor", "desktop"].includes(DESKTOP_OBSERVE_SCOPE)) DESKTOP_OBSERVE_SCOPE = "focus";
-  const DESKTOP_TOOL_RESULT_MAX_CHARS = Math.max(
+  const DESKTOP_TOOL_RESULT_MAX_CHARS = maxPy(
     8000,
     envInt("APP_DESKTOP_TOOL_RESULT_MAX_CHARS", "desktop.tool_result_max_chars", 60000),
   );
-  const DESKTOP_TOOL_RESULT_MAX_TOKENS = Math.max(
+  const DESKTOP_TOOL_RESULT_MAX_TOKENS = maxPy(
     0,
     envInt("APP_DESKTOP_TOOL_RESULT_MAX_TOKENS", "desktop.tool_result_max_tokens", 0),
   );
@@ -642,16 +646,16 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   if (!baseDuJeton.startsWith("/")) baseDuJeton = pyJoin(racine, baseDuJeton);
   const LOCAL_MCP_TOKEN_FILE = realpathPy(pyJoin(pyParent(baseDuJeton), ".local_mcp_token"));
   const LOCAL_MCP_TOKEN =
-    envStr("LOCAL_MCP_TOKEN", "mcp.local_token", "").trim() || lireJetonLocal(LOCAL_MCP_TOKEN_FILE);
+    stripPy(envStr("LOCAL_MCP_TOKEN", "mcp.local_token", "")) || lireJetonLocal(LOCAL_MCP_TOKEN_FILE);
   const descripteurIntegre = builtinLocalMcpDepuis(LOCAL_MCP_HOST, LOCAL_MCP_PORT, LOCAL_MCP_SERVERS_RAW);
   const LOCAL_MCP_TRANSPORT =
-    asStr(env["LOCAL_MCP_TRANSPORT"], "").trim() ||
+    stripPy(asStr(env["LOCAL_MCP_TRANSPORT"], "")) ||
     strPy(descripteurIntegre["transport"]) ||
     asStr(lire("mcp.local_transport", "sse"), "sse");
-  const LOCAL_MCP_URL_EXPLICIT = envStr("LOCAL_MCP_URL", "mcp.local_url", "").trim();
+  const LOCAL_MCP_URL_EXPLICIT = stripPy(envStr("LOCAL_MCP_URL", "mcp.local_url", ""));
   const LOCAL_MCP_URL = LOCAL_MCP_URL_EXPLICIT || builtinLocalMcpUrlDepuis(descripteurIntegre);
   const LOCAL_MCP_TOOL_FAMILIES =
-    envStr("LOCAL_MCP_TOOL_FAMILIES", "mcp.local_tool_families", "all").trim() || "all";
+    stripPy(envStr("LOCAL_MCP_TOOL_FAMILIES", "mcp.local_tool_families", "all")) || "all";
   const LOCAL_MCP_CLIENT_TOKENS = parseClientTokens(
     env["LOCAL_MCP_CLIENT_TOKENS"],
     lire("mcp.local_client_tokens", null),
@@ -673,7 +677,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   );
   creerDossierTolerant(MCP_SERVERS_DIR);
 
-  let DB_BACKEND = envStr("APP_DB_BACKEND", "database.backend", "sqlite").trim().toLowerCase() || "sqlite";
+  let DB_BACKEND = stripPy(envStr("APP_DB_BACKEND", "database.backend", "sqlite")).toLowerCase() || "sqlite";
   DB_BACKEND = ALIAS_BASE.get(DB_BACKEND) ?? DB_BACKEND;
   if (!["sqlite", "postgres"].includes(DB_BACKEND) && !DB_BACKENDS_RETIRED.includes(DB_BACKEND)) {
     process.stderr.write(`[config] database.backend=${reprPy(DB_BACKEND)} inconnu — SQLite utilisé.\n`);
@@ -684,22 +688,22 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   const DB_NAME = envStr("APP_DB_NAME", "database.name", "elpis");
   const DB_USER = envStr("APP_DB_USER", "database.user", "elpis");
   const DB_TLS = envStr("APP_DB_TLS", "database.tls", "off").toLowerCase();
-  const DB_POOL_MAX = Math.max(1, envInt("APP_DB_POOL_MAX", "database.pool_max", 8));
-  const DB_TIMEOUT = Math.max(5.0, envFloat("APP_DB_TIMEOUT", "database.timeout", 60.0));
+  const DB_POOL_MAX = maxPy(1, envInt("APP_DB_POOL_MAX", "database.pool_max", 8));
+  const DB_TIMEOUT = maxPy(5.0, envFloat("APP_DB_TIMEOUT", "database.timeout", 60.0));
   const DB_GENERATION = asInt(lire("database.generation", 0), 0);
   if (DB_BACKENDS_RETIRED.includes(DB_BACKEND))
     process.stderr.write(`[config] ${retiredBackendMessage(DB_BACKEND)}\n`);
 
   const MAX_RECENT_CHATS = envInt("APP_MAX_RECENT_CHATS", "app.max_recent_chats", 100);
-  const METRICS_RETENTION_DAYS = Math.max(
+  const METRICS_RETENTION_DAYS = maxPy(
     0,
     envInt("APP_METRICS_RETENTION_DAYS", "maintenance.metrics_retention_days", 90),
   );
-  const USAGE_EVENTS_RETENTION_DAYS = Math.max(
+  const USAGE_EVENTS_RETENTION_DAYS = maxPy(
     0,
     envInt("APP_USAGE_EVENTS_RETENTION_DAYS", "maintenance.usage_events_retention_days", 180),
   );
-  const SESSION_MESSAGES_RETENTION_DAYS = Math.max(
+  const SESSION_MESSAGES_RETENTION_DAYS = maxPy(
     0,
     envInt("APP_SESSION_MESSAGES_RETENTION_DAYS", "maintenance.session_messages_retention_days", 180),
   );
@@ -719,15 +723,15 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
     "metrics.business_hours.days",
     "1,2,3,4,5",
   );
-  const TOOL_METRICS_RETENTION_DAYS = Math.max(
+  const TOOL_METRICS_RETENTION_DAYS = maxPy(
     0,
     envInt("APP_TOOL_METRICS_RETENTION_DAYS", "maintenance.tool_metrics_retention_days", 90),
   );
-  const ROUTINE_RUNS_RETENTION_DAYS = Math.max(
+  const ROUTINE_RUNS_RETENTION_DAYS = maxPy(
     0,
     envInt("APP_ROUTINE_RUNS_RETENTION_DAYS", "maintenance.routine_runs_retention_days", 180),
   );
-  const DAILY_REPORT_RETENTION_DAYS = Math.max(
+  const DAILY_REPORT_RETENTION_DAYS = maxPy(
     0,
     envInt("APP_DAILY_REPORT_RETENTION_DAYS", "maintenance.daily_report_retention_days", 400),
   );
@@ -755,7 +759,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   );
 
   const MAX_UPLOAD_MB = envInt("APP_MAX_UPLOAD_MB", "app.max_upload_mb", 50);
-  const MAX_UPLOAD_BYTES = Math.max(1, MAX_UPLOAD_MB) * 1024 * 1024;
+  const MAX_UPLOAD_BYTES = maxPy(1, MAX_UPLOAD_MB) * 1024 * 1024;
   const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
   const SANDBOX_IMPORT_MAX_PCT_DEFAULT = 60;
 
@@ -765,19 +769,15 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   const COMPRESSION_ENABLED = veritePy(lire("llm.compression.enabled", true));
   let COMPRESSION_KEEP_RECENT = asInt(lire("llm.compression.keep_recent_turns", 6), 6);
   let COMPRESSION_KEEP_BRIDGE = asInt(lire("llm.compression.keep_bridge_turns", 3), 3);
-  const COMPRESSION_EXTERNAL_MODEL = envStr(
-    "APP_COMPRESSION_MODEL",
-    "llm.compression.external_model",
-    "",
-  ).trim();
-  const COMPRESSION_ENDPOINT_URL = normaliserUrlCompression(
-    envStr("APP_COMPRESSION_ENDPOINT_URL", "llm.compression.endpoint_url", "").trim(),
+  const COMPRESSION_EXTERNAL_MODEL = stripPy(
+    envStr("APP_COMPRESSION_MODEL", "llm.compression.external_model", ""),
   );
-  const COMPRESSION_ENDPOINT_MODEL = envStr(
-    "APP_COMPRESSION_ENDPOINT_MODEL",
-    "llm.compression.endpoint_model",
-    "",
-  ).trim();
+  const COMPRESSION_ENDPOINT_URL = normaliserUrlCompression(
+    stripPy(envStr("APP_COMPRESSION_ENDPOINT_URL", "llm.compression.endpoint_url", "")),
+  );
+  const COMPRESSION_ENDPOINT_MODEL = stripPy(
+    envStr("APP_COMPRESSION_ENDPOINT_MODEL", "llm.compression.endpoint_model", ""),
+  );
   let COMPRESSION_ENDPOINT_TIMEOUT_SEC = envInt(
     "APP_COMPRESSION_ENDPOINT_TIMEOUT_SEC",
     "llm.compression.endpoint_timeout_sec",
@@ -788,7 +788,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   COMPRESSION_KEEP_BRIDGE = borner(0, 20, COMPRESSION_KEEP_BRIDGE);
   COMPRESSION_ENDPOINT_TIMEOUT_SEC = borner(10, 600, COMPRESSION_ENDPOINT_TIMEOUT_SEC);
 
-  const COMPACTION_BUFFER_TOKENS = Math.max(
+  const COMPACTION_BUFFER_TOKENS = maxPy(
     0,
     envInt("APP_COMPACTION_BUFFER_TOKENS", "llm.compaction.buffer_tokens", 0),
   );
@@ -803,8 +803,8 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
   const COMPACTION_THRESHOLD_TOKENS = seuilJetons <= 0 ? 0 : borner(2_048, 4_000_000, seuilJetons);
 
   const PRUNE_ENABLED = veritePy(lire("llm.prune.enabled", true));
-  const PRUNE_PROTECT_TOKENS = Math.max(0, envInt("APP_PRUNE_PROTECT_TOKENS", "llm.prune.protect_tokens", 0));
-  const PRUNE_MIN_TOKENS = Math.max(0, envInt("APP_PRUNE_MIN_TOKENS", "llm.prune.min_tokens", 0));
+  const PRUNE_PROTECT_TOKENS = maxPy(0, envInt("APP_PRUNE_PROTECT_TOKENS", "llm.prune.protect_tokens", 0));
+  const PRUNE_MIN_TOKENS = maxPy(0, envInt("APP_PRUNE_MIN_TOKENS", "llm.prune.min_tokens", 0));
   COMPRESSION_MAX_PER_CHAT = borner(0, 64, COMPRESSION_MAX_PER_CHAT);
   const PRUNE_EVERY_ITERS = borner(0, 1000, envInt("APP_PRUNE_EVERY_ITERS", "llm.prune.every_iters", 10));
   const COMPACTIONS_PER_RUN_MAX = borner(
@@ -812,7 +812,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
     64,
     envInt("APP_COMPACTIONS_PER_RUN_MAX", "llm.compaction.per_run_max", 8),
   );
-  const THINKING_HISTORY_MAX_CHARS = Math.max(
+  const THINKING_HISTORY_MAX_CHARS = maxPy(
     0,
     envInt("APP_THINKING_HISTORY_MAX_CHARS", "llm.thinking.history_max_chars", 400_000),
   );
@@ -852,7 +852,7 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
     racine,
   );
   const MEMORY_DIR = resolvePath(
-    envStr("APP_MEMORY_DIR", "app.memory_dir", "").trim(),
+    stripPy(envStr("APP_MEMORY_DIR", "app.memory_dir", "")),
     "user_db/memoire",
     racine,
   );
@@ -871,17 +871,14 @@ export function calculerReglages(env: Env, brut: Dict, racine: string, cheminCon
     "user_skins",
     racine,
   );
-  const SKILLS_MIN_SCORE = Math.max(0.0, envFloat("APP_SKILLS_MIN_SCORE", "skills.min_score", 1.0));
-  const SKILLS_CHAR_BUDGET = Math.max(0, envInt("APP_SKILLS_CHAR_BUDGET", "skills.char_budget", 12000));
-  const SKILLS_INDEX_MAX = Math.max(0, envInt("APP_SKILLS_INDEX_MAX", "skills.index_max", 100));
+  const SKILLS_MIN_SCORE = maxPy(0.0, envFloat("APP_SKILLS_MIN_SCORE", "skills.min_score", 1.0));
+  const SKILLS_CHAR_BUDGET = maxPy(0, envInt("APP_SKILLS_CHAR_BUDGET", "skills.char_budget", 12000));
+  const SKILLS_INDEX_MAX = maxPy(0, envInt("APP_SKILLS_INDEX_MAX", "skills.index_max", 100));
 
   let LLM_DEBUG_ENABLED = veritePy(lire("llm.debug.enabled", true));
   if (env["APP_LLM_DEBUG_ENABLED"] !== undefined) LLM_DEBUG_ENABLED = envVrai(env["APP_LLM_DEBUG_ENABLED"]);
-  const LLM_DEBUG_MAX_ENTRIES = Math.max(
-    10,
-    envInt("APP_LLM_DEBUG_MAX_ENTRIES", "llm.debug.max_entries", 500),
-  );
-  const LLM_DEBUG_MAX_BODY_CHARS = Math.max(
+  const LLM_DEBUG_MAX_ENTRIES = maxPy(10, envInt("APP_LLM_DEBUG_MAX_ENTRIES", "llm.debug.max_entries", 500));
+  const LLM_DEBUG_MAX_BODY_CHARS = maxPy(
     1000,
     envInt("APP_LLM_DEBUG_MAX_BODY_CHARS", "llm.debug.max_body_chars", 100000),
   );

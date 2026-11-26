@@ -100,7 +100,7 @@ function globalsPortes(mode, surcharges) {
         null,
       ),
     setupChatVoice: (vue, refs, ctx) =>
-      require("../../../frontend/src/features/voix/voix.ts").creerVoix(refs, ctx),
+      require("../../../frontend/src/features/voice/voix.ts").creerVoix(refs, ctx),
     setupChatSampling: (vue, refs, ctx) =>
       require("../../../frontend/src/features/settings/echantillonnage.ts").setupEchantillonnage(
         vue,

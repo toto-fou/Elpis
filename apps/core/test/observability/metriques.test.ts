@@ -14,8 +14,8 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { lastHeartbeatAt, sampleOnce } from "../../src/observability/echantillonneur";
-import { dbSizeBytes, dirSizeBytes } from "../../src/observability/fournisseurs/base";
-import type { ContexteMetriques } from "../../src/observability/fournisseurs/base";
+import { dbSizeBytes, dirSizeBytes } from "../../src/observability/providers/base";
+import type { ContexteMetriques } from "../../src/observability/providers/base";
 import { purgeOldMetrics, viderCacheNomsMetriques } from "../../src/observability/metriques-evenements";
 import type { PointSysteme } from "../../src/observability/moniteur";
 import {

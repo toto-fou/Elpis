@@ -10,7 +10,7 @@ import { creerFamilleAdminRuns } from "../../src/admin/routes-runs";
 import { creerFamilleMetriques } from "../../src/observability/routes";
 import { requeteTotal } from "../../src/admin/routes-runs";
 import { conditionRecherche, motifRecherche } from "../../src/admin/liste-paginee";
-import type { ContexteMetriques } from "../../src/observability/fournisseurs/base";
+import type { ContexteMetriques } from "../../src/observability/providers/base";
 import { appTest } from "../aides";
 import { comptesDeTest, gardesDeTest } from "../cli/aides";
 

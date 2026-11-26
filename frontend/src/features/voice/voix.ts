@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/voix/voix.ts — dictée et lecture dans le chat : énoncés transcrits à la suite du brouillon, lecture phrase par phrase des réponses, garde anti-écho. */
+/** frontend/src/features/voice/voix.ts — dictée et lecture dans le chat : énoncés transcrits à la suite du brouillon, lecture phrase par phrase des réponses, garde anti-écho. */
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 

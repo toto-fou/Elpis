@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** frontend/src/features/voix/worklet.ts — capture micro côté thread audio : trames de 20 ms (échantillons et niveau RMS), chargé par URL de module. */
+/** frontend/src/features/voice/worklet.ts — capture micro côté thread audio : trames de 20 ms (échantillons et niveau RMS), chargé par URL de module. */
 
 interface PortAudio {
   onmessage: ((e: { data: { op?: string } | null }) => void) | null;

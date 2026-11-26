@@ -17,7 +17,7 @@ import { utiliserEchecsJobs } from "../../../src/features/chat/page/echecs-jobs"
 import { job } from "../jobs/outils-jobs";
 import { appelsDe, demonter, etat, monter } from "./montage";
 
-vi.mock("../../../src/components/voix/BoutonMicro.vue", async () => {
+vi.mock("../../../src/components/voice/BoutonMicro.vue", async () => {
   const { defineComponent, h } = await import("vue");
   return { default: defineComponent({ render: () => h("button", { "data-stub": "micro" }) }) };
 });

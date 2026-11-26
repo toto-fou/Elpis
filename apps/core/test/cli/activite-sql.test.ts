@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleAdminRuns, parCompte } from "../../src/admin/routes-runs";
 import { creerFamilleMetriques } from "../../src/observability/routes";
-import type { ContexteMetriques } from "../../src/observability/fournisseurs/base";
+import type { ContexteMetriques } from "../../src/observability/providers/base";
 import { recordToolCallMetric } from "../../src/observability/outils-metriques";
 import { appTest } from "../aides";
 import { comptesDeTest, dependancesAuth, gardesDeTest } from "./aides";

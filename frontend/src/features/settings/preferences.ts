@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 
 import { CHOIX_INTERFACES_EDITEUR, lireInterfaceEditeur } from "../editor/interface";
 import type { InterfaceEditeur } from "../editor/interface";
-import { voiceCompat } from "../voix/compat";
+import { voiceCompat } from "../voice/compat";
 import type { Persistance } from "./persistance";
 import type { CtxReglages, ReglagesApp, VueReglages } from "./types";
 

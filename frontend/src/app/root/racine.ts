@@ -26,7 +26,7 @@ import { cleAide } from "../../features/settings/aide";
 import { setupEchantillonnage } from "../../features/settings/echantillonnage";
 import { reglagesHabillage } from "../../features/settings/habillage";
 import { setupReglages } from "../../features/settings/reglages";
-import { creerVoix } from "../../features/voix/voix";
+import { creerVoix } from "../../features/voice/voix";
 import { ClientHttp } from "../../platform/http/client";
 import { journal } from "../../platform/journal";
 import { creerHttpLegacy } from "../../platform/http/legacy";

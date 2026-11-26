@@ -8,8 +8,8 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { creerFamilleMetriques } from "../../src/observability/routes";
-import { fournisseur } from "../../src/observability/fournisseurs/base";
-import type { ContexteMetriques, DefinitionFournisseur } from "../../src/observability/fournisseurs/base";
+import { fournisseur } from "../../src/observability/providers/base";
+import type { ContexteMetriques, DefinitionFournisseur } from "../../src/observability/providers/base";
 import { MetricsRegistry } from "../../src/observability/registre";
 import { appTest } from "../aides";
 

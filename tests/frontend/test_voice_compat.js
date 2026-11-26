@@ -10,7 +10,7 @@
 
 const { t, fin, assert } = require('./lib/harnais.js');
 
-const { diagnostic: diag } = require('../../frontend/src/features/voix/compat.ts');
+const { diagnostic: diag } = require('../../frontend/src/features/voice/compat.ts');
 
 const UA = {
     ffEsr128: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0',

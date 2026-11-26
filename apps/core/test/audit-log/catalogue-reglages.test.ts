@@ -17,7 +17,7 @@ import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { creerFamilleAdminExecuteurs } from "../../src/admin/routes-executeurs";
 import { creerFamilleAdminSecurite } from "../../src/admin/routes-securite";
 import { creerFamilleMetriques } from "../../src/observability/routes";
-import type { ContexteMetriques } from "../../src/observability/fournisseurs/base";
+import type { ContexteMetriques } from "../../src/observability/providers/base";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "./aides-journal";
 import type { JournalDeTest } from "./aides-journal";

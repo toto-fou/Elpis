@@ -7,8 +7,8 @@ import { egauxEnTempsConstant } from "@elpis/security";
 
 import { lastHeartbeatAt } from "./echantillonneur";
 import type { Echantillons } from "./echantillonneur";
-import type { SystemeMetriques } from "./fournisseurs/base";
-import { businessSql } from "./fournisseurs/usage";
+import type { SystemeMetriques } from "./providers/base";
+import { businessSql } from "./providers/usage";
 
 const FENETRES: readonly (readonly [string, number])[] = [
   ["1d", 86400],

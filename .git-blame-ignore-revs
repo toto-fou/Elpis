@@ -33,3 +33,5 @@ b633f88d76ceeac49c42520d991e792f0303a993
 
 # 3.10 core: exploitation/observabilite/interface + familles/* → feature folders
 236c3a8831c6eec74d418aa65e27cc4e138bfd1f
+# 3.19 frontend voix → voice, core observability/fournisseurs → providers
+32ce15447701f296076403e9ebf944aaf17cf183

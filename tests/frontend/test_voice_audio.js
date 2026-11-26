@@ -20,7 +20,7 @@ globalThis.Blob = function (parties, opts) {
     this.size = this._octets.length;
 };
 
-const mod = require('../../frontend/src/features/voix/micro.ts');
+const mod = require('../../frontend/src/features/voice/micro.ts');
 const utils = { reechantillonne: mod.reechantillonne, wavDepuisPcm: mod.wavDepuisPcm };
 const createVoiceMic = mod.createVoiceMic;
 

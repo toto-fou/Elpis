@@ -7,7 +7,7 @@ import type { Base, Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
 import { pousserNotification } from "../notifications/envoi";
-import type { ContexteMetriques } from "./fournisseurs/base";
+import type { ContexteMetriques } from "./providers/base";
 import { registry as registreParDefaut } from "./registre";
 import type { MetricsRegistry } from "./registre";
 

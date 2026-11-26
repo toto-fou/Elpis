@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/fournisseurs/outils.ts — widgets des appels d'outils : taux d'erreur, volume, latence, échecs (shared_infra/observability/metrics/_v17_providers.py). */
+/** apps/core/src/observability/providers/outils.ts — widgets des appels d'outils : taux d'erreur, volume, latence, échecs (shared_infra/observability/metrics/_v17_providers.py). */
 import { arrondiPy, floatPy, intPy, strPy, veritePy } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 

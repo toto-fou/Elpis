@@ -11,7 +11,7 @@ import type { Journal } from "../journal";
 import { cheminExecution } from "../llm/acces-moteurs";
 import { detectLlamaCapabilities } from "../llm/capacites";
 import { sonderAuDemarrage } from "../llm/sonde-moteur";
-import type { ContexteMetriques } from "../observability/fournisseurs/base";
+import type { ContexteMetriques } from "../observability/providers/base";
 import { purgeToolCallMetrics } from "../observability/outils-metriques";
 import { generateAndStoreDailyDigest, purgeDailyReports } from "../observability/rapports";
 import { purgeUsageEvents } from "../observability/usage-registre";

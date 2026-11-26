@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- frontend/src/components/voix/BoutonMicro.vue — bouton de dictée du composeur : état du micro, vumètre (largeur posée dans le DOM par la dictée) et indicateur de transcription. -->
+<!-- frontend/src/components/voice/BoutonMicro.vue — bouton de dictée du composeur : état du micro, vumètre (largeur posée dans le DOM par la dictée) et indicateur de transcription. -->
 <script setup lang="ts">
 defineProps<{ etat: string; occupe: boolean }>();
 defineEmits<{ basculer: [] }>();

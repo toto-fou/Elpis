@@ -18,7 +18,6 @@ import {
   trimKeyText,
   strPy,
   BLANC_PY,
-  longueurPy,
   lstripPy,
   rstripPy,
   bestEffort,
@@ -320,7 +319,7 @@ export class MarkdownStore {
   }
 
   async charCount(): Promise<number> {
-    return longueurPy(serialize(await this.entries()));
+    return serialize(await this.entries()).length;
   }
 
   async usagePct(): Promise<FlottantPy> {
@@ -341,7 +340,7 @@ export class MarkdownStore {
       if (entrees.includes(c))
         return this.resultat(true, "add", entrees, null, { before: entrees, unchanged: true });
       const candidat = [...entrees, c];
-      const taille = longueurPy(serialize(candidat));
+      const taille = serialize(candidat).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -372,7 +371,7 @@ export class MarkdownStore {
       if (res.index === null) return this.cibleIntrouvable("replace", entrees, res);
       const candidat = [...entrees];
       candidat[res.index] = c;
-      const taille = longueurPy(serialize(candidat));
+      const taille = serialize(candidat).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -422,7 +421,7 @@ export class MarkdownStore {
           "empty content: rewrite replaces the WHOLE store and requires at least one entry (separate them with a --- line)",
           { error_code: "empty_content" },
         );
-      const taille = longueurPy(serialize(parts));
+      const taille = serialize(parts).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -459,7 +458,7 @@ export class MarkdownStore {
             error_code: "changed",
           },
         );
-      const taille = longueurPy(serialize(parts));
+      const taille = serialize(parts).length;
       if (taille > this.charLimit)
         return this.resultat(
           false,
@@ -479,7 +478,7 @@ export class MarkdownStore {
   async renderBlock(): Promise<string> {
     const entrees = await this.entries();
     if (entrees.length === 0) return "";
-    const chars = longueurPy(serialize(entrees));
+    const chars = serialize(entrees).length;
     const pct = this.charLimit ? arrondiPy((100 * chars) / this.charLimit, 1) : 0;
     const tete =
       enTeteGabarit(this.label, chars, this.charLimit, pct) ??
@@ -570,7 +569,7 @@ export class MarkdownStore {
     } = {},
   ): StoreOpResult {
     const propres = entrees.filter((e) => stripPy(e) !== "");
-    const chars = longueurPy(serialize(entrees));
+    const chars = serialize(entrees).length;
     return {
       ok,
       action,

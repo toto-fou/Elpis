@@ -9,14 +9,12 @@ import {
   estGlobaleIp,
   getPy,
   iterExige,
-  lowerPy,
   nomTypePy,
   ouPy,
   quotePy,
-  rstripPy,
-  stripPy,
   strPy,
   veritePy,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -70,16 +68,16 @@ export function basicAuthHeader(user: string, token: string): string {
 }
 
 function sansBarreFinale(s: string): string {
-  return rstripPy(s, "/");
+  return trimEndChars(s, "/");
 }
 
 /** `_host_is_private` (Gitea) : IP non globale, `localhost` ou suffixe interne, port et crochets IPv6 retirés. */
 export function hostIsPrivate(host: string): boolean {
-  const hp = stripPy(host || "");
+  const hp = (host || "").trim();
   let h: string;
   if (hp.startsWith("[")) h = hp.includes("]") ? hp.slice(1, hp.indexOf("]")) : hp.slice(1);
   else h = hp.split(":")[0] ?? "";
-  h = lowerPy(stripPy(h));
+  h = h.trim().toLowerCase();
   if (!h) return false;
   const ip = adresseIpOuNul(h);
   if (ip !== null) return !estGlobaleIp(ip);
@@ -137,7 +135,7 @@ function minusculesOuVide(v: unknown): string {
   if (!veritePy(v)) return "";
   if (typeof v !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'lower'`);
-  return lowerPy(v);
+  return v.toLowerCase();
 }
 
 /** `_pick_clone` : URL de clone du schéma demandé dans `links.clone[]`, `""` sinon. */
@@ -159,7 +157,7 @@ const github: Fournisseur = {
   providerType: "github",
   apiBase(host, override = "") {
     if (override) return sansBarreFinale(override);
-    return lowerPy(host || "github.com") === "github.com"
+    return (host || "github.com").toLowerCase() === "github.com"
       ? "https://api.github.com"
       : `https://${host}/api/v3`;
   },
@@ -250,7 +248,7 @@ const gitlab: Fournisseur = {
       const mr = b1[0];
       return { ok: true, pr_url: getPy(mr, "web_url"), pr_number: getPy(mr, "iid"), already_open: true };
     }
-    const brouillon = /^(?:draft:|wip:)/u.test(lowerPy(d.title));
+    const brouillon = /^(?:draft:|wip:)/u.test(d.title.toLowerCase());
     const payload = {
       title: d.draft && !brouillon ? `Draft: ${d.title}` : d.title,
       description: d.body,
@@ -519,7 +517,7 @@ const DETECTE_VERS_COMPARAISON: ReadonlyMap<string, string> = new Map([
 
 /** `get_provider` : fournisseur du type (insensible à la casse), générique à défaut. */
 export function getProvider(providerType: string | null | undefined): Fournisseur {
-  return REGISTRE.get(lowerPy(providerType || "")) ?? generique;
+  return REGISTRE.get((providerType || "").toLowerCase()) ?? generique;
 }
 
 export function providerTypes(): string[] {
@@ -528,10 +526,10 @@ export function providerTypes(): string[] {
 
 /** `compare_url_for` : URL web de repli (sans jeton) ; le type du connecteur prime sur l'hébergeur détecté ; `""` si aucun ne s'applique. */
 export function compareUrlFor(detecte: string, c: Comparaison, providerType = ""): string {
-  const cle = lowerPy(providerType || "");
+  const cle = (providerType || "").toLowerCase();
   let f = cle ? REGISTRE.get(cle) : undefined;
   if (f === undefined) {
-    const type = DETECTE_VERS_COMPARAISON.get(lowerPy(detecte || ""));
+    const type = DETECTE_VERS_COMPARAISON.get((detecte || "").toLowerCase());
     f = type ? REGISTRE.get(type) : undefined;
   }
   return f === undefined ? "" : f.compareUrl(c);

@@ -5,14 +5,12 @@ import {
   getPy,
   HttpError,
   inPy,
-  lowerPy,
   poserCle,
-  prefixePy,
-  stripPy,
   strPy,
   urlsplit,
   veritePy,
   ErreurPython,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { CodeErreurSecret } from "@elpis/contracts";
@@ -66,7 +64,7 @@ export interface DependancesGit {
 
 /** `_clean` : `str(s)` (None = ""), blancs retirés, `n` points de code au plus. */
 function nettoyer(s: unknown, n = MAX): string {
-  return prefixePy(stripPy(s === null || s === undefined ? "" : strPy(s)), n);
+  return safeSlice((s === null || s === undefined ? "" : strPy(s)).trim(), 0, n);
 }
 
 function cid(req: FastifyRequest): number {
@@ -92,7 +90,7 @@ async function preparer(
 /** Schéma `http` ou `https` de l'URL collée, `https` à défaut ou si `urlsplit` lève. */
 function schemaHttp(url: string): string {
   try {
-    const s = lowerPy(urlsplit(url).scheme || "");
+    const s = (urlsplit(url).scheme || "").toLowerCase();
     return s === "http" ? s : "https";
   } catch (e) {
     if (e instanceof RangeError || e instanceof ErreurPython) return "https";
@@ -235,7 +233,7 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         const url = nettoyer(getPy(data, "url"), 500);
         if (!url) return { ok: false };
         const info = detectProvider(url);
-        const host = lowerPy(info?.host || normalizeHost(url) || "");
+        const host = (info?.host || normalizeHost(url) || "").toLowerCase();
         if (!host) return { ok: false };
         const scheme = schemaHttp(url);
         const detecte = defaultProviderType(info?.provider ?? "");
@@ -257,7 +255,7 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         const data = corpsJsonValeurs(req);
         const type = nettoyer(getPy(data, "provider_type"));
         const host = normalizeHost(nettoyer(getPy(data, "host"), 400));
-        const token = stripPy(textePy(getPy(data, "token")));
+        const token = textePy(getPy(data, "token")).trim();
         if (!PROVIDER_TYPES.includes(type))
           throw new HttpError(
             400,
@@ -300,8 +298,8 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         if (champs.host) await exigerServeurPermis(base, uid, champs.host);
         if (inPy("path", data) && getPy(data, "path") !== null)
           champs.path = porteeSaisie(getPy(data, "path"));
-        if (inPy("token", data) && stripPy(textePy(getPy(data, "token"))))
-          champs.token = stripPy(getPy(data, "token") as string);
+        if (inPy("token", data) && textePy(getPy(data, "token")).trim())
+          champs.token = (getPy(data, "token") as string).trim();
         if (!(await avecCoffre(() => updateConnector(base, uid, id, champs, acteur(req, uid)))))
           throw new HttpError(404, "Compte introuvable ou rien à modifier");
         auditer(req, uid, "git.connector.update", { connector_id: id });

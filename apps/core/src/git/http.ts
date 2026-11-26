@@ -11,17 +11,16 @@ import {
   ErreurPython,
   hostname,
   port,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   quoteLatin1,
-  stripPy,
   urljoin,
   urlparse,
   urlsplit,
   urlunparse,
   bestEffort,
   ErreurLecturePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
@@ -115,13 +114,18 @@ function corpsJson(octets: Buffer): unknown {
       e instanceof RangeError ||
       e instanceof ErreurPython ||
       e instanceof ErreurLecturePy;
-    if (pasJson) return { _raw: prefixePy(brut, 500) };
+    if (pasJson) return { _raw: safeSlice(brut, 0, 500) };
     throw e;
   }
 }
 
 function erreurHttp(code: number, raison: string, octets: Buffer): Dict {
-  return { ok: false, status: code, body: prefixePy(texte(octets), 500), error: `HTTP ${code}: ${raison}` };
+  return {
+    ok: false,
+    status: code,
+    body: safeSlice(texte(octets), 0, 500),
+    error: `HTTP ${code}: ${raison}`,
+  };
 }
 
 const RESEAU: Readonly<Record<string, string>> = {
@@ -235,7 +239,7 @@ export async function httpJson(url: string, options: OptionsHttp = {}): Promise<
       });
       const octets = await lireCorps(r.body);
       if (octets === null) return TROP_GROS;
-      const raison = stripPy(r.statusText || "");
+      const raison = (r.statusText || "").trim();
       if (r.statusCode >= 200 && r.statusCode < 300)
         return { ok: true, status: r.statusCode, body: corpsJson(octets) };
       const location = REDIRECTIONS.has(r.statusCode)

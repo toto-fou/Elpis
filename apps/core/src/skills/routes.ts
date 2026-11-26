@@ -11,13 +11,12 @@ import {
   estDict,
   HttpError,
   lire,
-  lowerPy,
   messageErreurOs,
   nomTypePy,
   ouPy,
-  stripPy,
   strPy,
   veritePy,
+  trimChars,
 } from "@elpis/common";
 import type { Dict, ErreurPydantic } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -116,7 +115,7 @@ function scopeValide(scope: unknown, defaut = "user"): string {
   const v = ouPy(scope, defaut);
   if (typeof v !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'strip'`);
-  const s = lowerPy(stripPy(v));
+  const s = v.trim().toLowerCase();
   if (s !== "user" && s !== "learned" && s !== "global")
     throw new HttpError(400, "scope doit être user, learned ou global");
   return s;
@@ -160,13 +159,13 @@ async function skillExiste(scope: string, uid: number, slug: string): Promise<bo
   return (await findGlobalEntry(slug)) !== null;
 }
 
-const texteDe = (data: Dict, cle: string): string => stripPy(strPy(ouPy(lire(data, cle) ?? null, "")));
-const texteFm = (v: unknown): string => stripPy(strFrontmatter(veriteFrontmatter(v) ? v : ""));
+const texteDe = (data: Dict, cle: string): string => strPy(ouPy(lire(data, cle) ?? null, "")).trim();
+const texteFm = (v: unknown): string => strFrontmatter(veriteFrontmatter(v) ? v : "").trim();
 
 /** `_parse_payload` : import d'un markdown complet (`raw_md`) ou champs, `name` et `body` exigés. */
 function lireCharge(data: Dict): Charge {
   const rawMd = lire(data, "raw_md");
-  if (typeof rawMd === "string" && stripPy(rawMd))
+  if (typeof rawMd === "string" && rawMd.trim())
     return { brut: true, rawMd, filename: lire(data, "filename") ?? null };
   const name = texteDe(data, "name");
   if (!name) throw new HttpError(400, "champ 'name' requis");
@@ -186,12 +185,12 @@ function lireCharge(data: Dict): Charge {
 function champs(c: Charge): Champs {
   if (!c.brut) return c;
   const [meta, brut] = splitFrontmatter(c.rawMd || "");
-  const body = stripPy(brut || "");
+  const body = (brut || "").trim();
   let name = texteFm(meta.get("name"));
   if (!name && veritePy(c.filename)) {
     const f = strPy(c.filename);
     const fname = f.slice(f.lastIndexOf("/") + 1);
-    name = lowerPy(fname).endsWith(".md") ? fname.slice(0, -3) : fname;
+    name = fname.toLowerCase().endsWith(".md") ? fname.slice(0, -3) : fname;
   }
   if (!name)
     throw new SkillSaveError("name introuvable : ajoute un frontmatter 'name:' ou un nom de fichier valide");
@@ -460,7 +459,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           const uid = utilisateur(req);
           const brut = parametre(req, "scope");
           const scope = brut ? scopeValide(brut) : null;
-          const ident = stripPy(parametre(req, "id") || nomDuChemin(req));
+          const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           const spec = await trouverSpec(ident, uid, scope);
           if (spec === null) throw new HttpError(404, `Skill introuvable : ${ident}`);
           return repondreAnnote(rep, { ...resumeSkill(spec), body: spec.body });
@@ -501,7 +500,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         traiter: async (req, rep) => {
           const uid = utilisateur(req);
           const data = { ...corpsObjet(req) };
-          const ident = stripPy(stripPy(parametre(req, "id") || nomDuChemin(req)), "/");
+          const ident = trimChars((parametre(req, "id") || nomDuChemin(req)).trim(), "/");
           const feuille = ident.slice(ident.lastIndexOf("/") + 1);
           if (!Object.hasOwn(data, "name")) data["name"] = feuille;
           const scope = scopeValide(lire(data, "scope") ?? null);
@@ -531,7 +530,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         traiter: async (req, rep) => {
           const uid = utilisateur(req);
           const scope = scopeValide(parametre(req, "scope"));
-          const ident = stripPy(parametre(req, "id") || nomDuChemin(req));
+          const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           let supprime: boolean;
           if (scope === "user") supprime = await deleteUserSkill(await dossierPerso(uid), ident);
           else {
@@ -652,7 +651,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
         traiter: async (req, rep) => {
           const uid = utilisateur(req);
           const brut = parametre(req, "scope");
-          const ident = stripPy(parametre(req, "id") || nomDuChemin(req));
+          const ident = (parametre(req, "id") || nomDuChemin(req)).trim();
           const spec = await trouverSpec(ident, uid, brut ? scopeValide(brut) : null);
           if (spec === null) throw new HttpError(404, `skill '${ident}' introuvable`);
           const archive = await enHttp(400, () => exportSkillZip(spec));

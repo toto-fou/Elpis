@@ -8,11 +8,11 @@ import {
   estDict,
   FlottantPy,
   motifPy,
-  prefixePy,
   pyJsonDumps,
   pyJsonLoads,
   strPy,
   versFlottantPy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
@@ -81,14 +81,14 @@ export function argumentPrincipal(argumentsBruts: unknown): string {
     () => (typeof argumentsBruts === "string" ? pyJsonLoads(argumentsBruts) : argumentsBruts),
     (e) => e instanceof ErreurJsonPy || e instanceof ErreurPython,
   );
-  if (args === undefined) return prefixePy(String(argumentsBruts), ARGUMENT_MAX);
-  if (!estDict(args)) return prefixePy(strPy(args), ARGUMENT_MAX);
+  if (args === undefined) return safeSlice(String(argumentsBruts), 0, ARGUMENT_MAX);
+  if (!estDict(args)) return safeSlice(strPy(args), 0, ARGUMENT_MAX);
   for (const cle of CLES_PRINCIPALES) {
     const v = args[cle];
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
-    return prefixePy(`${cle}: ` + (typeof v === "string" ? v : jsonPy(v)), ARGUMENT_MAX);
+    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : jsonPy(v)), 0, ARGUMENT_MAX);
   }
-  return prefixePy(jsonPy(args), ARGUMENT_MAX);
+  return safeSlice(jsonPy(args), 0, ARGUMENT_MAX);
 }
 
 /** `_appels_du_message` : `{call_id: {name, argument, result}}` d'après la `tool_history` du message qui porte `runId`. */
@@ -128,7 +128,7 @@ async function appelsDuMessage(
       } else if (h["role"] === "tool" && h["tool_call_id"]) {
         const contenu = h["content"];
         const texte = typeof contenu === "string" ? contenu : jsonPy(contenu);
-        entree(strPy(h["tool_call_id"]))["result"] = prefixePy(texte || "", RESULTAT_MAX);
+        entree(strPy(h["tool_call_id"]))["result"] = safeSlice(texte || "", 0, RESULTAT_MAX);
       }
     }
   }

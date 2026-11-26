@@ -2,10 +2,7 @@
 /** apps/core/src/git/connecteurs.ts — comptes git (connecteurs) par compte (shared_infra/git/connectors.py) : jeton en écriture seule dans le coffre « Secrets » (genre `git`, portée : l'hôte, avec un chemin d'organisation ou de dépôt facultatif), relu côté serveur seulement, jamais rendu par les vues publiques ; le compte le plus précis qui couvre un dépôt le sert. */
 import {
   hostname,
-  lowerPy,
   port,
-  rstripPy,
-  stripPy,
   strPy,
   urlsplit,
   veritePy,
@@ -13,6 +10,7 @@ import {
   bestEffort,
   ErreurPython,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nomDeriveCoffre } from "@elpis/db";
@@ -322,7 +320,7 @@ export async function createConnector(
   acteur: Acteur,
 ): Promise<number> {
   const t = maintenant();
-  const hote = lowerPy(host || "");
+  const hote = (host || "").toLowerCase();
   const chemin = cheminPourType(champs.path ?? "", providerType);
   return base.ecriture(async () => {
     await exigerPorteeLibre(base, uid, hote, chemin, providerType);
@@ -381,8 +379,8 @@ export async function updateConnector(
       const v = champs[k];
       if (v === null || v === undefined) continue;
       sets.push(`${k}=?`);
-      vals.push(k === "host" ? lowerPy(v) : v);
-      apres[k] = k === "host" ? lowerPy(v) : v;
+      vals.push(k === "host" ? v.toLowerCase() : v);
+      apres[k] = k === "host" ? v.toLowerCase() : v;
     }
     const voulu = champs.path === null || champs.path === undefined ? avant.path : champs.path;
     apres.path = voulu === null ? null : cheminPourType(voulu, apres.provider_type);
@@ -450,7 +448,7 @@ export async function deleteConnector(
 export async function findForHost(x: Executeur, uid: number, host: string): Promise<LigneConnecteur[]> {
   const lignes = await x.all<Record<string, unknown>>(
     "SELECT * FROM git_connectors WHERE owner_user_id=? AND host=? ORDER BY COALESCE(last_used,0) DESC, created_at DESC",
-    [uid, lowerPy(host || "")],
+    [uid, (host || "").toLowerCase()],
   );
   return lignes.map(ligneDe);
 }
@@ -459,7 +457,7 @@ export async function findForHost(x: Executeur, uid: number, host: string): Prom
 export async function hoteEnregistre(x: Executeur, uid: number, host: string): Promise<boolean> {
   const r = await x.get<{ un: unknown }>(
     "SELECT 1 AS un FROM git_connectors c LEFT JOIN users u ON u.id = c.owner_user_id WHERE c.host=? AND (c.owner_user_id=? OR u.is_admin=1) LIMIT 1",
-    [lowerPy(host || ""), uid],
+    [(host || "").toLowerCase(), uid],
   );
   return r !== undefined && r !== null;
 }
@@ -533,7 +531,7 @@ export interface IdentifiantGit {
 
 /** Hôte détecté s'il est celui que joint une connexion à l'URL (`hôte[:port]` d'`urlsplit`, même lecture par WHATWG), sinon `""`. */
 export function hoteJoint(remoteUrl: string, detecte: string): string {
-  const url = stripPy(remoteUrl);
+  const url = remoteUrl.trim();
   if (!url.includes("://")) return detecte;
   try {
     const p = urlsplit(url);
@@ -550,7 +548,7 @@ export function hoteJoint(remoteUrl: string, detecte: string): string {
 /** Dépôt en `http://` : l'identifiant ne part en clair que vers un hôte du réseau local ou un connecteur dont l'API est en http. */
 function clairPermis(remoteUrl: string, host: string, apiBase: string): boolean {
   return (
-    !stripPy(remoteUrl).toLowerCase().startsWith("http://") ||
+    !remoteUrl.trim().toLowerCase().startsWith("http://") ||
     hostIsPrivate(host) ||
     apiBase.startsWith("http://")
   );
@@ -563,14 +561,14 @@ export function cheminPourType(chemin: string, type: string): string {
 
 /** Chemin du dépôt d'une URL, lu comme le relais git le joint (chemin de l'URL, barres finales et un `.git` retirés, rien d'autre), casse gardée ; forme SSH : celui de `detectProvider` ; `null` s'il n'est pas fait de segments simples (requête, encodage, `@`, segment vide, second `.git`) ou n'en a qu'un. */
 export function cheminDeLUrl(remoteUrl: string): string | null {
-  const url = stripPy(remoteUrl || "");
+  const url = (remoteUrl || "").trim();
   let brut: string;
   if (url.includes("://")) {
     let chemin: string;
     try {
       const p = urlsplit(url);
       if (p.query || p.fragment || !p.path.startsWith("/")) return null;
-      chemin = rstripPy(p.path, "/");
+      chemin = trimEndChars(p.path, "/");
     } catch (e) {
       if (e instanceof RangeError || e instanceof ErreurPython) return null;
       throw e;
@@ -609,7 +607,7 @@ async function compteDuDepot(
   if (!uid || !remoteUrl) return null;
   const info = detectProvider(remoteUrl);
   if (!info) return null;
-  const host = hoteJoint(remoteUrl, lowerPy(info.host || ""));
+  const host = hoteJoint(remoteUrl, (info.host || "").toLowerCase());
   const chemin = cheminDeLUrl(remoteUrl);
   const l = host ? compteCouvrant(await findForHost(base, uid, host), chemin) : undefined;
   if (!l) return null;
@@ -631,7 +629,7 @@ export async function resolveGitCredential(
   if (!token) return null;
   await bumpLastUsed(base, c.l.id);
   return {
-    username: strPy(c.l.username || ""),
+    username: c.l.username || "",
     token,
     provider_type: c.l.provider_type,
     host: c.host,

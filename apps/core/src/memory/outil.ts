@@ -7,7 +7,6 @@ import {
   estAlnumPy,
   FlottantPy,
   floatPy,
-  lowerPy,
   longueurPy,
   prefixePy,
   pyJsonDumps,
@@ -107,7 +106,7 @@ export function unquote(s: unknown): string {
   return t;
 }
 
-const normaliserChoix = (s: string): string => lowerPy(s).replaceAll("-", "_").replaceAll(" ", "_");
+const normaliserChoix = (s: string): string => s.toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
 
 /** `_toolkit.as_enum` : la valeur de `choices` dont le nom normalisé (casse, tirets, espaces) égale celui de `v`, sinon `defaut`. */
 export function asEnum<D extends string | null>(

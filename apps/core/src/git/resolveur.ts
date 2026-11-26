@@ -5,10 +5,8 @@ import {
   estDict,
   getPy,
   hostname,
-  lowerPy,
   ouPy,
   pyJsonLoads,
-  stripPy,
   strPy,
   urlsplit,
   ErreurPython,
@@ -42,8 +40,8 @@ const HOTE_CANONIQUE: Readonly<Record<string, string>> = {
 /** `_host_and_provider` : hôte (minuscules) et hébergeur détecté d'une URL de dépôt ou d'un `hôte[:port]` nu ; pour une URL, l'hôte que joint git, sinon `""` (écart : le Python peut lire l'hôte après un `@` du chemin). */
 export function hoteEtFournisseur(cible: string): [string, string] {
   const info = detectProvider(cible || "");
-  if (info?.host) return [hoteJoint(cible, lowerPy(info.host)), info.provider];
-  return [lowerPy(normalizeHost(cible) || ""), "unknown"];
+  if (info?.host) return [hoteJoint(cible, info.host.toLowerCase()), info.provider];
+  return [(normalizeHost(cible) || "").toLowerCase(), "unknown"];
 }
 
 /** Portée où ranger des identifiants saisis au clone, dans la casse de l'URL : celle demandée si elle couvre le dépôt ; sinon celle du compte à chemin qui le couvre, tout l'hôte si aucun compte ne l'a, ou le parent du dépôt quand un compte tient déjà tout l'hôte ; `null` (rien n'est enregistré) quand le dépôt est illisible et que tout l'hôte a déjà son compte, jamais remplacé d'office. */
@@ -74,10 +72,10 @@ export async function saveGitCredential(
   acteur: Acteur,
   portee?: string | null,
 ): Promise<number | null> {
-  if (!(uid && jeton && stripPy(jeton))) return null;
+  if (!(uid && jeton && jeton.trim())) return null;
   const [hote, detecte] = hoteEtFournisseur(cible);
   if (!hote) return null;
-  const net = stripPy(jeton);
+  const net = jeton.trim();
   const comptes = await findForHost(base, uid, hote);
   const chemin = porteeDesSaisis(comptes, cheminDeLUrl(cible), portee);
   if (chemin === null) return null;
@@ -88,7 +86,7 @@ export async function saveGitCredential(
     await updateConnector(base, uid, existant.id, { token: net, username: utilisateur || null }, acteur);
     return existant.id;
   }
-  let type = stripPy(lowerPy(typeFournisseur || ""));
+  let type = (typeFournisseur || "").toLowerCase().trim();
   if (!PROVIDER_TYPES.includes(type)) {
     const det = defaultProviderType(detecte);
     type = det !== "generic" ? det : "gitea";
@@ -107,7 +105,7 @@ export async function saveGitCredential(
 function texte(v: unknown): string {
   const w = ouPy(v, "");
   if (typeof w !== "string") throw new TypeError("valeur non textuelle dans .git-credentials.json");
-  return stripPy(w);
+  return w.trim();
 }
 
 /** `import_legacy_git_credentials` : comptes git créés depuis l'ancien fichier du bac (que l'agent peut écrire), jetons dans le coffre à vérifier par l'utilisateur (`unverified`, source `sandbox-file`) : aucun ne sert avant ; un hôte déjà présent est gardé, un hôte non `admis` compté par `refus` ; `-1` si l'import échoue (fichier gardé). */
@@ -141,9 +139,9 @@ export async function importLegacyGitCredentials(
       const jeton = texte(getPy(entree, "token"));
       if (!jeton) continue;
       const url = texte(getPy(entree, "url"));
-      const fournisseur = lowerPy(strPy(cle));
+      const fournisseur = cle.toLowerCase();
       const hote = url
-        ? lowerPy(hostname(urlsplit(url)) ?? "")
+        ? (hostname(urlsplit(url)) ?? "").toLowerCase()
         : Object.hasOwn(HOTE_CANONIQUE, fournisseur)
           ? (HOTE_CANONIQUE[fournisseur] as string)
           : "";

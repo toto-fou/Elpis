@@ -25,6 +25,7 @@ import {
   BOB,
   connecter,
   environnementAuth,
+  failSessionLookups,
   JETON_INTERNE,
   JETON_TOOLHOST,
   ouvrirFlux,
@@ -211,6 +212,24 @@ describe("/api/system-events avec de vraies sessions", () => {
     await b.env.t.base.run("UPDATE users SET is_admin=0 WHERE id=?", [ADMIN]);
     await fAdmin.fini;
     expect(fAdmin.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(b.evt.systemEvents.nombreClients).toBe(0);
+  });
+
+  it("a lookup failure keeps the stream once, a success resets the count, three in a row close it", async () => {
+    const b = await banc({ attenteMs: 20, revalidationMs: 30 });
+    const f = await flux(`${b.base}/api/system-events`, await session(b, ALICE));
+    await attendreQue(() => b.evt.systemEvents.nombreClients === 1);
+    const intermittent = failSessionLookups(b.env.dep.base, (n) => n % 3 !== 0);
+    await attendreQue(() => intermittent.count() >= 7, 5_000, "seven revalidations");
+    expect(b.evt.systemEvents.nombreClients).toBe(1);
+    expect(f.texte()).not.toContain("session_expired");
+    intermittent.restore();
+    await new Promise((resume) => setTimeout(resume, 150));
+    const persistent = failSessionLookups(b.env.dep.base, () => true);
+    await f.fini;
+    expect(f.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(persistent.count()).toBe(3);
+    persistent.restore();
     expect(b.evt.systemEvents.nombreClients).toBe(0);
   });
 

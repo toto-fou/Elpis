@@ -99,17 +99,20 @@ describe("auth error paths", () => {
     expect(lines.join("\n")).toMatch(/account lookup failed/u);
   });
 
-  it("a transient stream failure keeps the stream and is traced", async () => {
+  it("a stream lookup failure rejects and is traced by name and code only", async () => {
     capture();
-    const dep = {
-      config: () => ({}),
-      sessionMinTs: async () => boom(),
-      revoquee: async () => boom(),
-      maintenant: () => 1001,
-    } satisfies Omit<DependancesSession, "utilisateur"> & { sessionMinTs: () => Promise<never> };
     const meta = metaSession(new Session());
-    expect(await fluxEncoreValide(1, 1000, "s", dep, meta)).toBe(true);
+    const base = { config: () => ({}), maintenant: () => 1001 };
+    const failing = async (): Promise<never> => boom();
+    await expect(
+      fluxEncoreValide(1, 1000, "s", { ...base, sessionMinTs: failing, revoquee: async () => false }, meta),
+    ).rejects.toThrow("backend down");
+    await expect(
+      fluxEncoreValide(1, 1000, "s", { ...base, sessionMinTs: async () => 0, revoquee: failing }, meta),
+    ).rejects.toThrow("backend down");
     expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).toMatch(/stream revalidation: lookup failed/u);
+    expect(lines.join("\n")).not.toContain("backend down");
   });
 
   it("only expected Python-style errors fall back; anything else propagates", () => {

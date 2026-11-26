@@ -45,7 +45,7 @@ import { describeEffectiveParams, describeEffectiveParamsDegraded } from "../../
 import { installerDiffusion } from "../../src/llm/ports";
 import { loadedModelCache } from "../../src/llm/sante";
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
-import { attendreQue, ouvrirFlux } from "../events/aides";
+import { attendreQue, failSessionLookups, ouvrirFlux } from "../events/aides";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 
 type Dict = Record<string, unknown>;
@@ -1090,6 +1090,22 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       await t.base.run("UPDATE users SET session_min_ts=? WHERE id=?", [T, BOB]);
       await flux.fini;
       expect(flux.texte().endsWith('data: {"type": "session_expired"}\n\n')).toBe(true);
+    });
+
+    it("a lookup failure keeps the stream once, a success resets the count, three in a row close it", async () => {
+      Object.assign(reglagesLlm, { intervalleMs: 60_000, keepaliveMs: 20, revalidationMs: 40 });
+      const flux = await ouvrirFlux(await ecouter(), { cookie: cookie(BOB) });
+      await flux.attendreTexte(": keep-alive\n\n");
+      const intermittent = failSessionLookups(t.base, (n) => n % 3 !== 0);
+      await attendreQue(() => intermittent.count() >= 7, 5_000, "seven revalidations");
+      expect(flux.texte()).not.toContain("session_expired");
+      intermittent.restore();
+      await new Promise((resume) => setTimeout(resume, 150));
+      const persistent = failSessionLookups(t.base, () => true);
+      await flux.fini;
+      expect(flux.texte().endsWith('data: {"type": "session_expired"}\n\n')).toBe(true);
+      expect(persistent.count()).toBe(3);
+      persistent.restore();
     });
   });
 });

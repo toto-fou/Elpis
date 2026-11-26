@@ -24,15 +24,15 @@ function withUrl(res: Response, url: string): Response {
   return res;
 }
 
-describe("journal.avertirLimite", () => {
+describe("journal.warnThrottled", () => {
   it("warns once per cause per minute", () => {
     vi.useFakeTimers();
-    journal.avertirLimite("c1", "first");
-    journal.avertirLimite("c1", "again");
-    journal.avertirLimite("c2", "other cause");
+    journal.warnThrottled("c1", "first");
+    journal.warnThrottled("c1", "again");
+    journal.warnThrottled("c2", "other cause");
     expect(warn).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(61_000);
-    journal.avertirLimite("c1", "later");
+    journal.warnThrottled("c1", "later");
     expect(warn).toHaveBeenCalledTimes(3);
   });
 });
@@ -105,6 +105,30 @@ describe("tab session restore", () => {
   });
 });
 
+describe("tab session restore, failure after a partial restore", () => {
+  it("purges the snapshot so the message does not come back at every reload", () => {
+    const toasts: string[] = [];
+    const dep = {
+      user: ref({ id: 7 }),
+      messages: ref([]),
+      currentChatId: ref<string | null>(null),
+      fetchAuth: async () => null,
+      showToast: (m: string) => void toasts.push(m),
+      chat: () => null,
+    };
+    const s = creerSessionOnglet(dep as never);
+    const cle = cleSession({ id: 7 });
+    // A null message makes the rebuild throw after the chat id was already restored.
+    sessionStorage.setItem(cle, JSON.stringify({ chatId: "c9", messages: [null], savedAt: Date.now() }));
+    s.restaurerSession();
+    expect(dep.currentChatId.value).toBe("c9");
+    expect(toasts).toHaveLength(1);
+    expect(sessionStorage.getItem(cle)).toBeNull();
+    s.restaurerSession();
+    expect(toasts).toHaveLength(1);
+  });
+});
+
 describe("shared JSON readers", () => {
   const schema = z.object({ ok: z.boolean() });
 
@@ -114,6 +138,14 @@ describe("shared JSON readers", () => {
     const msg = String(warn.mock.calls[0]?.[0]);
     expect(msg).toContain("http://h/api/x");
     expect(msg).not.toContain("secret");
+  });
+
+  it("keys the throttle on the route pattern, not on each identifier", async () => {
+    for (const id of ["11", "22", "33"]) {
+      const res = withUrl(new Response("{}", { status: 500 }), `http://h/api/chats/${id}/x`);
+      await lireSchema(res, schema);
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("lireSchema traces a refusal and a schema mismatch, and keeps the success path", async () => {

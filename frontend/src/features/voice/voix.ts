@@ -412,8 +412,17 @@ export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
           sampleRate: Number(j.sample_rate) || 16000,
         };
       }
+      journal.warnThrottled(
+        "voice:limits",
+        "[voice] voice limits unavailable, defaults kept:",
+        r ? `HTTP ${r.status}` : "no response",
+      );
     } catch (err) {
-      journal.avertir("[voice] voice limits unavailable, defaults kept:", err);
+      journal.warnThrottled(
+        "voice:limits",
+        "[voice] voice limits unavailable, defaults kept:",
+        err instanceof Error ? err.name : "error",
+      );
     }
     return { maxUtteranceSec: 30, sampleRate: 16000 };
   }

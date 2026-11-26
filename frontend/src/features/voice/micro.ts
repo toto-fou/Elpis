@@ -287,7 +287,10 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
       const pcm = reechantillonne(brut, tauxSource, o.sampleRate);
       void o.onUtterance(wavDepuisPcm(pcm, o.sampleRate), duree, raison);
     } catch (e) {
-      o.onError(`Découpage audio impossible : ${e instanceof Error ? e.message : String(e)}`);
+      journal.warnThrottled("voice:chunking", "[voice] audio chunking failed:", nomErreur(e));
+      o.onError(
+        "Découpage audio impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      );
     }
   }
 
@@ -402,8 +405,8 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
     }
   }
 
-  function messageErreur(e: unknown): string {
-    return e instanceof Error ? e.message : String(e);
+  function nomErreur(e: unknown): string {
+    return e instanceof Error ? e.name : "error";
   }
 
   async function start(): Promise<void> {
@@ -435,6 +438,7 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
       if (maSession !== session) return;
       pose("arrete");
       const nom = (e as { name?: string } | null)?.name || "";
+      journal.warnThrottled("voice:microphone", "[voice] microphone unavailable:", nom || "error");
       o.onError(
         nom === "NotAllowedError"
           ? "Accès au micro refusé. Pour le réautoriser : icône à gauche de l'adresse, puis Micro."
@@ -442,7 +446,7 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
             ? "Aucun micro détecté."
             : nom === "NotReadableError"
               ? "Micro occupé par une autre application."
-              : `Micro indisponible : ${messageErreur(e)}`,
+              : "Micro indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       );
       return;
     }
@@ -477,7 +481,10 @@ export function createVoiceMic(options?: OptionsMicro): MicroVocal {
     } catch (e) {
       if (maSession !== session) return;
       await stop();
-      o.onError(`Capture audio impossible : ${messageErreur(e)}`);
+      journal.warnThrottled("voice:capture", "[voice] audio capture failed:", nomErreur(e));
+      o.onError(
+        "Capture audio impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      );
       return;
     }
     if (maSession !== session) return;

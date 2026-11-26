@@ -5,10 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brancherJournal } from "@elpis/common";
-import type { Journal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CycleDeVie } from "../../src/cycle";
+import type { Journal } from "../../src/journal";
 import {
   activeGenerations,
   annulerRechargement,

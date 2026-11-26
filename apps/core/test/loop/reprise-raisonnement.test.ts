@@ -5,7 +5,6 @@ import "../moteur-environnement";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Reglages } from "@elpis/config";
-import { longueurPy } from "@elpis/common";
 
 import * as R from "../../src/loop/reprise-raisonnement";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
@@ -198,7 +197,7 @@ describe("comportements des tests pytest", () => {
     const sortie = R.clipResumeThinking(long);
     expect(sortie.startsWith(R.RESUME_TRUNC_MARKER)).toBe(true);
     expect(sortie.endsWith("FIN")).toBe(true);
-    expect(longueurPy(sortie)).toBe(longueurPy(R.RESUME_TRUNC_MARKER) + R.MAX_RESUME_THINKING_CHARS);
+    expect(sortie.length).toBe(R.RESUME_TRUNC_MARKER.length + R.MAX_RESUME_THINKING_CHARS);
   });
 
   it("queue native : assistant terminal avec reasoning_content et drapeaux ; repli : réflexion close + consigne", () => {

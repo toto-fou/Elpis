@@ -2,7 +2,7 @@
 /** apps/core/test/skills/vecteurs-skill.ts — développement et résumé des valeurs des vecteurs Python des outils skill et ask_user. */
 import { createHash } from "node:crypto";
 
-import { FlottantPy, longueurPy } from "@elpis/common";
+import { FlottantPy } from "@elpis/common";
 
 type Dict = Record<string, unknown>;
 
@@ -26,10 +26,10 @@ export function developper(v: unknown): unknown {
 
 /** Chaîne de plus de 2 000 caractères résumée comme `_compact` du générateur. */
 export function compacter(v: unknown): unknown {
-  if (typeof v === "string" && longueurPy(v) > 2000)
+  if (typeof v === "string" && v.length > 2000)
     return {
       $long: [
-        longueurPy(v),
+        v.length,
         createHash("sha256").update(Buffer.from(v, "utf8")).digest("hex").slice(0, 16),
         Array.from(v).slice(0, 40).join(""),
       ],

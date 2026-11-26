@@ -2041,11 +2041,6 @@
       "count": 1
     }
   },
-  "apps/core/test/llm/vllm-reel.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/loop/aides.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -2058,7 +2053,7 @@
   },
   "apps/core/test/loop/balises-flux.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/loop/dispatch-outils.test.ts": {
@@ -2103,7 +2098,7 @@
   },
   "apps/core/test/loop/reprise-raisonnement.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/loop/requetes-cache.test.ts": {
@@ -2161,12 +2156,7 @@
   },
   "apps/core/test/mcp/routes-mcp.test.ts": {
     "elpis/no-python-shim": {
-      "count": 8
-    }
-  },
-  "apps/core/test/mcp/securite-origine.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 6
     }
   },
   "apps/core/test/memory/aides-sessions.ts": {
@@ -2251,7 +2241,7 @@
   },
   "apps/core/test/parite/capture.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/test/pont-mcp.test.ts": {
@@ -2391,7 +2381,7 @@
   },
   "apps/core/test/skills/vecteurs-skill.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/stylesheet.test.ts": {
@@ -3271,22 +3261,7 @@
       "count": 1
     }
   },
-  "frontend/src/features/admin/config.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/admin/sandbox.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "frontend/src/features/chat/core/chat.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "frontend/src/features/editor/clonage.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

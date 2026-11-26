@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/admin/sandbox.ts — console › Sandbox : limites et politique, profils réseau (cartes repliables, puces validées à la saisie, ce que voient leurs sandboxes), conteneurs des comptes et nettoyage. */
-import { rstripPy } from "@elpis/common/python";
 import {
   schemaReponseConteneurs,
   schemaReponseEtatExecuteurs,
@@ -21,6 +20,7 @@ import { domainesSansAdresse, IPV4, profilDurci, reglesPosees, texteRegles } fro
 import type { ContexteVue, EtatServeur } from "./reseau-vue";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
 import { journal } from "../../platform/journal";
+import { trimEndChars } from "@elpis/common/text-slicing";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
@@ -157,7 +157,7 @@ const SERVEUR_GIT =
 
 /** Serveur Git saisi, en forme (`https://` et `.git` retirés, hôte sans la casse, chemin tel quel) ; `null` s'il ne se lit pas. */
 function serveurGitSaisi(brut: string): string | null {
-  let s = rstripPy(brut.trim().replace(/^https?:\/\//i, ""), "/");
+  let s = trimEndChars(brut.trim().replace(/^https?:\/\//i, ""), "/");
   if (s.toLowerCase().endsWith(".git")) s = s.slice(0, -4);
   const barre = s.indexOf("/");
   s = barre < 0 ? s.toLowerCase() : s.slice(0, barre).toLowerCase() + s.slice(barre);

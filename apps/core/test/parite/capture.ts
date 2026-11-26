@@ -10,7 +10,6 @@ import {
   pyJsonLoads,
   reprPy,
   splitlinesPy,
-  stripPy,
   strPy,
   texteJsonPy,
   ErreurPython,
@@ -116,7 +115,7 @@ export class Anonymiseur {
 
   corps(brut: Uint8Array, typeContenu: string, taille: number | null = null): unknown {
     if (!brut.length) return null;
-    const ct = stripPy(typeContenu.split(";")[0] ?? "").toLowerCase();
+    const ct = (typeContenu.split(";")[0] ?? "").trim().toLowerCase();
     if (ct.endsWith("json") && !ct.includes("ndjson")) {
       try {
         return { json: this.valeur("", pyJsonLoads(texteJsonPy(brut))) };
@@ -134,8 +133,8 @@ export class Anonymiseur {
   evenements(lignes: Iterable<string>): unknown[] {
     const out: unknown[] = [];
     for (let ligne of lignes) {
-      ligne = stripPy(ligne);
-      if (ligne.startsWith("data:")) ligne = stripPy(ligne.slice(5));
+      ligne = ligne.trim();
+      if (ligne.startsWith("data:")) ligne = ligne.slice(5).trim();
       if (!ligne || ["event:", "id:", "retry:", ":"].some((p) => ligne.startsWith(p))) continue;
       let ev: unknown;
       try {
@@ -196,7 +195,7 @@ export function signature(capture: Dict): Dict {
   const rep = capture["reponse"] as Dict;
   const corps = (rep["corps"] ?? {}) as Dict;
   const enTetes = (rep["en_tetes"] ?? {}) as Dict;
-  const ct = stripPy(strPy(enTetes["content-type"] ?? "").split(";")[0] ?? "").toLowerCase();
+  const ct = (strPy(enTetes["content-type"] ?? "").split(";")[0] ?? "").trim().toLowerCase();
   const sig: Dict = { statut: rep["statut"], type: ct, tronque: Boolean(rep["tronque"]) };
   if (Object.hasOwn(corps, "json")) sig["forme"] = forme(corps["json"]);
   else if (Object.hasOwn(corps, "evenements")) {
@@ -299,7 +298,7 @@ export async function rejouerCapture(
     ...(payload === undefined ? {} : { payload }),
   });
   const brut = r.rawPayload.subarray(0, CORPS_MAX);
-  const ct = strPy(r.headers["content-type"] ?? "");
+  const ct = r.headers["content-type"] ?? "";
   const obtenu: Dict = {
     reponse: {
       statut: r.statusCode,

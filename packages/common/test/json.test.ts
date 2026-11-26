@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/json.test.ts — `pyJsonDumps` et `canonicalJson` rejouent les vecteurs Python. */
+/** packages/common/test/json.test.ts — `pyJsonDumps` et `canonicalJson` (refuse les demi-paires) rejouent les vecteurs Python. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { canonicalJson, comparePointsDeCode, pyJsonDumps, reprFlottant } from "../src/json";
+import { canonicalJson } from "../src";
+import { comparePointsDeCode, pyJsonDumps, reprFlottant } from "../src/json";
 import type { OptionsDumps } from "../src/json";
 
 interface OptionsPython {
@@ -41,6 +42,10 @@ describe("vecteurs Python de json.dumps", () => {
   for (const [i, cas] of vecteurs.cas.entries()) {
     const libelle = `${i} ${cas.nom} ${JSON.stringify(cas.options)}`;
     it(libelle, () => {
+      if (cas.options === "canonique" && cas.nom.endsWith("_demi_paires")) {
+        expect(() => canonicalJson(cas.entree)).toThrow(RangeError);
+        return;
+      }
       const sortie =
         cas.options === "canonique"
           ? canonicalJson(cas.entree)

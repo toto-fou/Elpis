@@ -30,10 +30,22 @@ describe("parseJsonExactInts", () => {
     ]);
   });
 
-  it("leaves strings, booleans and null alone and keeps -0", () => {
+  it("leaves strings, booleans and null alone and reads the literal -0 as 0", () => {
     const parsed = parseJsonExactInts('["9007199254740993", true, null, -0]');
-    expect(parsed).toEqual(["9007199254740993", true, null, -0]);
-    expect(Object.is((parsed as number[])[3], -0)).toBe(true);
+    expect(parsed).toEqual(["9007199254740993", true, null, 0]);
+    expect(Object.is((parsed as number[])[3], 0)).toBe(true);
+  });
+
+  it("accepts a float-spelled integer as a plain number (the old reader gave a float that the integer check rejected)", () => {
+    expect(parseJsonExactInts('{"mtime_ns": 1.0, "n": 1e3}')).toEqual({ mtime_ns: 1, n: 1000 });
+  });
+
+  it("refuses an integer literal of more than 4300 digits, accepts one of exactly 4300", () => {
+    expect(() => parseJsonExactInts(`[1${"0".repeat(4300)}]`)).toThrow(RangeError);
+    expect(() => parseJsonExactInts(`[-1${"0".repeat(4300)}]`)).toThrow(RangeError);
+    const ok = parseJsonExactInts(`[1${"0".repeat(4299)}]`) as bigint[];
+    expect(ok[0]).toBe(10n ** 4299n);
+    expect(parseJsonExactInts(`[1${"0".repeat(4300)}.0]`)).toEqual([Infinity]);
   });
 
   it("throws on invalid JSON", () => {
@@ -62,6 +74,26 @@ describe("parseStoredJson", () => {
       b: null,
       c: 'say "Infinity" -Infinity',
     });
+  });
+
+  it("reads like JSON.parse in plain JS values: an unsafe integer is rounded and 1.0 becomes 1", () => {
+    expect(parseStoredJson("[9007199254740993, 1.0, 12345678901234567890]")).toEqual([
+      9007199254740992, 1, 12345678901234567000,
+    ]);
+    expect(parseStoredJson("[9007199254740993, NaN]")).toEqual([9007199254740992, null]);
+  });
+
+  it("stays linear on a large unterminated string full of escapes", () => {
+    const body = '\\"'.repeat(500_000);
+    for (const text of [
+      `{"a": "${body}`,
+      `{"a": NaN, "b": "${body}`,
+      `"${body}\\`,
+      `{"a": ${'"\\'.repeat(500_000)}`,
+    ]) {
+      expect(() => parseStoredJson(text)).toThrow(SyntaxError);
+    }
+    expect(() => parseStoredJson(`[${"NaN,".repeat(200_000)}`)).toThrow(SyntaxError);
   });
 
   it("rethrows the original error when the text is not repaired by the retry", () => {

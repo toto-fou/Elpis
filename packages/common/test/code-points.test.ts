@@ -75,4 +75,20 @@ describe("truncateCodePoints and codePointLength", () => {
     const text = "\u{10000}".repeat(5);
     for (let n = 0; n <= 5; n++) expect(truncateCodePoints(text, n)).toBe("\u{10000}".repeat(n));
   });
+
+  it("handles a non-integer n like the old prefix helper: truncated toward zero without surrogates, whole string with one", () => {
+    expect(truncateCodePoints("abcdef", 2.5)).toBe("ab");
+    expect(truncateCodePoints("abcdef", -1.5)).toBe("abcde");
+    expect(truncateCodePoints("abcdef", Number.NaN)).toBe("");
+    expect(truncateCodePoints("a\u{1F600}bcd", 1.5)).toBe("a");
+    expect(truncateCodePoints("a\u{1F600}bcd", 2.5)).toBe("a\u{1F600}bcd");
+  });
+
+  it("works on a very large string without surrogates and with one", () => {
+    const big = "x".repeat(1_500_000);
+    expect(codePointLength(big)).toBe(1_500_000);
+    expect(truncateCodePoints(big, 10)).toBe("x".repeat(10));
+    expect(codePointLength(`${big}\u{1F600}`)).toBe(1_500_001);
+    expect(truncateCodePoints(`${big}\u{1F600}`, 1_500_001)).toBe(`${big}\u{1F600}`);
+  });
 });

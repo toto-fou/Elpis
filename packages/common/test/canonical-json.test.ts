@@ -87,6 +87,51 @@ describe("canonicalJson", () => {
   });
 });
 
+/** What the old `FlottantPy` wrapper hands to the writer: `toJSON` returning a raw JSON number text. */
+function floatWrapper(text: string): { toJSON: () => unknown } {
+  const rawJSON: unknown = Reflect.get(JSON, "rawJSON");
+  if (typeof rawJSON !== "function") throw new TypeError("JSON.rawJSON is unavailable");
+  return { toJSON: () => rawJSON(text) as unknown };
+}
+
+function nested(depth: number, wrap: (inner: unknown) => unknown): unknown {
+  let value: unknown = 1;
+  for (let i = 0; i < depth; i++) value = wrap(value);
+  return value;
+}
+
+describe("depth and float wrappers", () => {
+  it("writes 20,000 nested arrays and objects without overflowing the stack", () => {
+    const arrays = nested(20_000, (v) => [v]);
+    expect(canonicalJson(arrays)).toBe(`${"[".repeat(20_000)}1${"]".repeat(20_000)}`);
+    expect(suffixSignatureJson(arrays)).toBe(`${"[".repeat(20_000)}1${"]".repeat(20_000)}`);
+    const objects = nested(20_000, (v) => ({ k: v }));
+    expect(canonicalJson(objects)).toBe(`${'{"k":'.repeat(20_000)}1${"}".repeat(20_000)}`);
+    expect(suffixSignatureJson(objects)).toBe(`${'{"k": '.repeat(20_000)}1${"}".repeat(20_000)}`);
+  });
+
+  it("still detects a cycle deep in the structure", () => {
+    const inner: unknown[] = [];
+    const outer = [[[inner]]];
+    inner.push(outer);
+    expect(() => canonicalJson(outer)).toThrow(TypeError);
+  });
+
+  it("writes a float-spelled integer wrapper as 1.0, like the old writer", () => {
+    expect(canonicalJson({ a: floatWrapper("1.0"), b: [floatWrapper("2.50")] })).toBe('{"a":1.0,"b":[2.50]}');
+    expect(suffixSignatureJson({ a: floatWrapper("1.0") })).toBe('{"a": 1.0}');
+  });
+
+  it("signs a list-of-parts content with non-ASCII and a float exactly as before", () => {
+    const parts = [
+      { type: "text", text: "h\u00e9llo \u4e16\u754c \u{1F600}", w: 1.5, h: floatWrapper("2.0") },
+    ];
+    expect(suffixSignatureJson(parts)).toBe(
+      '[{"h": 2.0, "text": "h\u00e9llo \u4e16\u754c \u{1F600}", "type": "text", "w": 1.5}]',
+    );
+  });
+});
+
 describe("suffixSignatureJson", () => {
   it("uses the default separators with sorted keys and verbatim non-ASCII", () => {
     expect(

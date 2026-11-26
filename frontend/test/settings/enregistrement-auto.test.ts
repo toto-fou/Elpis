@@ -27,7 +27,8 @@ function monter(refuser: { valeur: boolean }, showToast?: CtxReglages["showToast
     }
     if (url === "/api/settings")
       return Promise.resolve(json({ assistant_name: "Elpis", system_prompt: "Avant" }));
-    return Promise.resolve(json({}));
+    // Listes lues à l'ouverture : un corps invalide serait signalé à l'utilisateur.
+    return Promise.resolve(json({ items: [] }));
   };
   const toasts: ToastVu[] = [];
   const settings = ref<ReglagesApp>({});

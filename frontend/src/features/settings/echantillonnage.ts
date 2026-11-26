@@ -244,7 +244,8 @@ export function setupEchantillonnage(
   function ancienStockage(): SurchargeCompacte | null {
     try {
       return compacter(lireSurcharge(JSON.parse(stockage().getItem(CLE_STOCKAGE) || "null")));
-    } catch {
+    } catch (err) {
+      journal.debug("[settings] old sampling storage unreadable", err);
       return null;
     }
   }
@@ -254,8 +255,8 @@ export function setupEchantillonnage(
   function oublierAncienStockage(): void {
     try {
       stockage().removeItem(CLE_STOCKAGE);
-    } catch {
-      /* stockage indisponible */
+    } catch (err) {
+      journal.debug("[settings] old sampling storage not cleared", err);
     }
   }
 

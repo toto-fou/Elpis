@@ -7,6 +7,7 @@ import { escapeHtml } from "../../utils/utils-purs";
 import { enrichirBloc } from "../chat/render/enrichissement";
 import { habillerBlocsCode } from "../chat/render/habillage-code";
 import { moteurMarkdown } from "../chat/render/instance";
+import { journal } from "../../platform/journal";
 
 const CLE = /^<!--\s*aide:\s*([a-z0-9-]+)\s*-->\s*$/;
 /** Lien d'un clip du guide : seul le nom du fichier compte, le dossier est fixe côté serveur. */
@@ -320,7 +321,9 @@ function poserClips(corps: HTMLElement, defilement: HTMLElement): () => void {
     charger(f);
     void video(f)
       .play()
-      .catch(() => {});
+      .catch((err: unknown) => {
+        journal.debug("[settings] help clip not played", err);
+      });
   };
   for (const f of figures) {
     const v = video(f);

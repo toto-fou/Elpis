@@ -12,6 +12,7 @@ import { corpsJson, detailErreur, listeObjets, objet, texte } from "../../utils/
 import type { Persistance } from "./persistance";
 import { clonerValeur } from "./types";
 import type { ConfigChat, CtxReglages, PaireMcp, ReglagesApp, ServeurMcp, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 const MAX_PAIRES = 20;
@@ -257,11 +258,15 @@ export function creerMcp(
   async function loadSharedMcpServers(): Promise<void> {
     try {
       const r = await fetchAuth("/api/mcp/shared-servers", {}, true);
-      if (!r || !r.ok) return;
+      if (!r || !r.ok) {
+        showToast("Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.", "error");
+        return;
+      }
       const lu = schemaReponseServeursPartages.safeParse(await corpsJson(r));
       sharedMcpServers.value = lu.success ? lu.data.servers : [];
-    } catch {
-      /* réseau : la bibliothèque reste vide, le reste marche */
+    } catch (err) {
+      journal.avertir("[settings] shared MCP servers failed", err);
+      showToast("Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -423,8 +428,9 @@ export function creerMcp(
     try {
       const r = await fetchAuth("/api/settings", {}, true);
       if (r && r.ok) lus = normaliserServeursMcp(objet(await corpsJson(r))["mcp_servers"]);
-    } catch {
-      /* réseau : repli sur la copie locale expurgée */
+      else journal.avertir("[settings] MCP servers reread refused, redacted local copy kept", r?.status);
+    } catch (err) {
+      journal.avertir("[settings] MCP servers reread failed, redacted local copy kept", err);
     }
     const propres = lus ?? (settings.value.mcp_servers ?? []).map(sansSecrets);
     settings.value.mcp_servers = propres;
@@ -621,8 +627,8 @@ export function creerMcp(
       if (JSON.stringify(settings.value.mcp_servers ?? []) !== JSON.stringify(snap["mcp_servers"] ?? [])) {
         void persistance.persistKeys(["mcp_servers"]);
       }
-    } catch {
-      /* instantané illisible : rien à comparer */
+    } catch (err) {
+      journal.avertir("[settings] settings snapshot unreadable", err);
     }
     mcpForm.value = null;
     mcpSel.value = null;

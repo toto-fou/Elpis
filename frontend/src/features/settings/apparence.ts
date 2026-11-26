@@ -18,6 +18,7 @@ import {
   supprimerSkinPerso,
 } from "./skins-perso";
 import type { CtxReglages, ReglagesApp, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 export interface PaletteApp {
   id: string;
@@ -70,7 +71,8 @@ export function creerApparence(
       if (skins.length) APP_SKINS.value = skins as SkinApp[];
       if (typeof d["default"] === "string") skinDefaut = d["default"];
       return true;
-    } catch {
+    } catch (err) {
+      journal.avertir("[settings] skin list failed", err);
       return false;
     }
   }
@@ -99,8 +101,8 @@ export function creerApparence(
     mq.addEventListener("change", surChangement);
     if (getCurrentScope() !== undefined)
       onScopeDispose(() => mq.removeEventListener("change", surChangement));
-  } catch {
-    /* matchMedia indisponible */
+  } catch (err) {
+    journal.debug("[settings] matchMedia unavailable", err);
   }
   const appDark = computed(() =>
     settings.value.dark_mode_auto ? prefereSombre.value : !!settings.value.dark_mode,
@@ -164,12 +166,20 @@ export function creerApparence(
   const persoMax = ref(0);
   const skinsInstance = computed(() => APP_SKINS.value.filter((k) => !k.perso));
   const skinsPerso = computed(() => APP_SKINS.value.filter((k) => k.perso));
-  configurerSkinsPerso((url, init) => ctx.fetchAuth(url, init, true));
+  // La lecture de la liste n'est pas « douce » : une panne réseau ou une session expirée est déjà annoncée par fetchAuth.
+  configurerSkinsPerso((url, init) => ctx.fetchAuth(url, init, !(url === "/api/skins/perso" && !init)));
 
   async function chargerSkinsPerso(): Promise<void> {
-    const d = await listerSkinsPerso();
-    persoDispo.value = d !== null;
-    persoMax.value = d?.max ?? 0;
+    try {
+      const d = await listerSkinsPerso();
+      persoDispo.value = d !== null;
+      persoMax.value = d?.max ?? 0;
+    } catch (err) {
+      journal.avertir("[settings] personal skins list failed", err);
+      persoDispo.value = false;
+      persoMax.value = 0;
+      ctx.showToast("Habillages personnels indisponibles : demandez à votre administrateur.", "error");
+    }
   }
   /** Retire un habillage du compte après confirmation ; repasse au défaut s'il était actif. */
   async function supprimerHabillage(skin: SkinApp): Promise<void> {

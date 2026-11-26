@@ -46,6 +46,7 @@ watch(
     if (!e || !e.css) return;
     const modele = await lireArtefactApercu();
     if (etat.value !== e) return;
+    if (!modele) retour.value = "Aperçu visuel indisponible : demandez à votre administrateur.";
     maquette.value = modele;
     await nextTick();
     if (etat.value !== e || !modele) return;

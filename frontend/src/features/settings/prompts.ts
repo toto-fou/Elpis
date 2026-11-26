@@ -11,10 +11,18 @@ import {
 import type { ModelePrompt, Prompt, PromptPartage, ReponseComptesLite } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema, objet, texte } from "../../utils/lecture-json";
+import {
+  corpsJson,
+  detailErreur,
+  lireSchema,
+  lireSchemaOuSignaler,
+  objet,
+  texte,
+} from "../../utils/lecture-json";
 import { elpisTemplates } from "../chat/composer/templates";
 import type { AnalyseTemplate } from "../chat/composer/templates";
 import type { CtxReglages, RefsReglages, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
@@ -76,8 +84,8 @@ const AIDE_SYNTAXE_TEMPLATE =
 function signaler(nom: string): void {
   try {
     window.dispatchEvent(new Event(nom));
-  } catch {
-    /* pas de fenêtre */
+  } catch (err) {
+    journal.debug("[settings] event not dispatched", err);
   }
 }
 
@@ -103,10 +111,15 @@ export function creerPrompts(
 
   async function loadSavedPrompts(): Promise<void> {
     try {
-      const d = await lireSchema(await fetchAuth("/api/prompts", {}, true), schemaReponsePrompts);
+      const d = await lireSchemaOuSignaler(
+        await fetchAuth("/api/prompts", {}, true),
+        schemaReponsePrompts,
+        () => showToast("Liste des prompts indisponible : demandez à votre administrateur.", "error"),
+      );
       if (d) savedPromptsList.value = d.items;
-    } catch {
-      /* liste inchangée */
+    } catch (err) {
+      journal.avertir("[settings] saved prompts failed", err);
+      showToast("Liste des prompts indisponible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -155,7 +168,8 @@ export function creerPrompts(
         month: "short",
         year: "numeric",
       });
-    } catch {
+    } catch (err) {
+      if (!(err instanceof RangeError)) throw err;
       return "";
     }
   }
@@ -163,7 +177,8 @@ export function creerPrompts(
     if (!ts) return "";
     try {
       return new Date(Number(ts) * 1000).toLocaleString("fr-FR");
-    } catch {
+    } catch (err) {
+      if (!(err instanceof RangeError)) throw err;
       return "";
     }
   }
@@ -189,14 +204,17 @@ export function creerPrompts(
     const title = await openPrompt("Sauvegarder", "");
     if (!title) return;
     try {
-      await fetchAuth("/api/prompts", {
+      const res = await fetchAuth("/api/prompts", {
         method: "POST",
         headers: ENTETES_JSON,
         body: JSON.stringify({ title, content }),
       });
+      if (res && !res.ok)
+        showToast("Sauvegarde du prompt impossible : demandez à votre administrateur.", "error");
       signaler("prompts:changed");
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[settings] prompt save failed", err);
+      showToast("Sauvegarde du prompt impossible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -204,11 +222,14 @@ export function creerPrompts(
     const confirme = await openConfirm("Supprimer ce prompt ?", title || "", true, "Supprimer");
     if (!confirme) return;
     try {
-      await fetchAuth(`/api/prompts/${id}`, { method: "DELETE" });
+      const res = await fetchAuth(`/api/prompts/${id}`, { method: "DELETE" });
+      if (res && !res.ok)
+        showToast("Suppression du prompt impossible : demandez à votre administrateur.", "error");
       void loadSavedPrompts();
       signaler("prompts:changed");
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[settings] prompt delete failed", err);
+      showToast("Suppression du prompt impossible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -242,13 +263,15 @@ export function creerPrompts(
 
   async function loadPromptTemplates(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/prompt-templates", {}, true),
         schemaReponseModelesPrompt,
+        () => showToast("Modèles de prompt indisponibles : demandez à votre administrateur.", "error"),
       );
       if (d) templatesList.value = d.items;
-    } catch {
-      /* liste inchangée */
+    } catch (err) {
+      journal.avertir("[settings] prompt templates failed", err);
+      showToast("Modèles de prompt indisponibles : demandez à votre administrateur.", "error");
     }
   }
 
@@ -391,13 +414,15 @@ export function creerPrompts(
 
   async function loadSharedPrompts(): Promise<void> {
     try {
-      const d = await lireSchema(
+      const d = await lireSchemaOuSignaler(
         await fetchAuth("/api/prompts/shared", {}, true),
         schemaReponsePromptsPartages,
+        () => showToast("Prompts partagés indisponibles : demandez à votre administrateur.", "error"),
       );
       if (d) sharedPromptsList.value = d.items;
-    } catch {
-      /* liste inchangée */
+    } catch (err) {
+      journal.avertir("[settings] shared prompts failed", err);
+      showToast("Prompts partagés indisponibles : demandez à votre administrateur.", "error");
     }
   }
 
@@ -405,8 +430,8 @@ export function creerPrompts(
     try {
       const d = await lireSchema(await fetchAuth("/api/inbox/count", {}, true), schemaReponseBoiteReception);
       if (d) inboxCount.value = d.count || 0;
-    } catch {
-      /* compteur inchangé */
+    } catch (err) {
+      journal.avertir("[settings] inbox count failed", err);
     }
   }
 
@@ -446,9 +471,11 @@ export function creerPrompts(
       if (res?.ok) {
         void loadSharedPrompts();
         void refreshInboxCount();
-      }
-    } catch {
-      /* au mieux */
+      } else if (res)
+        showToast("Suppression du partage impossible : demandez à votre administrateur.", "error");
+    } catch (err) {
+      journal.avertir("[settings] shared prompt delete failed", err);
+      showToast("Suppression du partage impossible : demandez à votre administrateur.", "error");
     }
   }
 
@@ -466,9 +493,10 @@ export function creerPrompts(
       if (res?.ok) {
         void loadSharedPrompts();
         void refreshInboxCount();
-      }
-    } catch {
-      /* au mieux */
+      } else if (res) showToast("Boîte de réception non vidée : demandez à votre administrateur.", "error");
+    } catch (err) {
+      journal.avertir("[settings] inbox clear failed", err);
+      showToast("Boîte de réception non vidée : demandez à votre administrateur.", "error");
     }
   }
 
@@ -546,13 +574,18 @@ export function creerPrompts(
     selectedGroupFilter.value = null;
     isShareModalOpen.value = true;
     try {
-      const d = await lireSchema(await fetchAuth("/api/users/lite", {}, true), schemaReponseComptesLite);
+      const d = await lireSchemaOuSignaler(
+        await fetchAuth("/api/users/lite", {}, true),
+        schemaReponseComptesLite,
+        () => showToast("Liste des destinataires indisponible : demandez à votre administrateur.", "error"),
+      );
       if (d) {
         allUsersLite.value = d.users;
         myGroups.value = d.my_groups;
       }
-    } catch {
-      /* listes inchangées */
+    } catch (err) {
+      journal.avertir("[settings] share recipients failed", err);
+      showToast("Liste des destinataires indisponible : demandez à votre administrateur.", "error");
     }
   }
 

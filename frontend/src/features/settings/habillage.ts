@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/settings/habillage.ts — habillage posé sur la page : feuilles de l'habillage actif seulement (chargées avant la bascule), classes du body, et dernier état connu gardé dans le navigateur, relu avant le premier rendu par le script de apps/core/src/web/pages.ts. */
 import { PREFIXE_PERSO } from "@elpis/contracts";
+import { journal } from "../../platform/journal";
 
 /** Clé du stockage local ; sa forme (`MemoireHabillage`) est celle que lit le script d'avant le premier rendu. */
 export const CLE_HABILLAGE = "elpis-habillage";
@@ -61,7 +62,8 @@ export function lireMemoire(): MemoireHabillage | null {
       b: o["b"] === true,
       f: Array.isArray(f) ? f.filter((x): x is string => typeof x === "string" && MOTIF_SERVIE.test(x)) : [],
     };
-  } catch {
+  } catch (err) {
+    journal.debug("[settings] stored theme unreadable", err);
     return null;
   }
 }
@@ -157,8 +159,8 @@ function basculer(h: Habillage, poses: readonly HTMLLinkElement[]): void {
   try {
     const m: MemoireHabillage = { id: h.id, p: h.palette, m: h.mode, b: h.base, f: [...h.feuilles] };
     localStorage.setItem(CLE_HABILLAGE, JSON.stringify(m));
-  } catch {
-    /* stockage indisponible */
+  } catch (err) {
+    journal.debug("[settings] theme not stored", err);
   }
 }
 

@@ -7,6 +7,7 @@ import type { InterfaceEditeur } from "../editor/interface";
 import { voiceCompat } from "../voice/compat";
 import type { Persistance } from "./persistance";
 import type { CtxReglages, ReglagesApp, VueReglages } from "./types";
+import { journal } from "../../platform/journal";
 
 const COMPACTION_PCT_DEFAUT = 70;
 const COMPACTION_TOKENS_DEFAUT = 80000;
@@ -118,8 +119,8 @@ export function creerPreferences(
     if (!val) {
       try {
         ctx.stopSpeaking?.();
-      } catch {
-        /* rien à couper */
+      } catch (err) {
+        journal.debug("[settings] speech not stopped", err);
       }
     }
     return persisterVoix("voice_reply_enabled", val, "Réponse vocale");

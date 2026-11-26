@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/run.ts — état d'un run de la boucle : dépendances injectées, constantes du run, trace (historique d'outils borné, lot en cours, usage). */
 import { config } from "@elpis/config";
-import { estDict, estErreurAnnulation, intPy, longueurPy, pyJsonDumps, strPy, stripPy } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  estErreurAnnulation,
+  intPy,
+  longueurPy,
+  pyJsonDumps,
+  strPy,
+  stripPy,
+} from "@elpis/common";
 
 import { estTokensText, toolPromptTokens } from "../context/tokens";
 import type { Slot } from "../llm/scheduler";
@@ -50,11 +59,7 @@ export const RUN_TOOL_HISTORY_MAX_BYTES = Math.max(
 );
 
 function poidsJson(v: unknown): number {
-  try {
-    return longueurPy(pyJsonDumps(v, { ensureAscii: false }));
-  } catch {
-    return 0;
-  }
+  return bestEffort("[loop] json weight", () => longueurPy(pyJsonDumps(v, { ensureAscii: false }))) ?? 0;
 }
 
 /** Poids des `tool_calls` d'un message (noms + arguments). */

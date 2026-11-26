@@ -15,6 +15,7 @@ import { runChatMultiMcp } from "../../src/loop/orchestrateur";
 import { brancherBoucle } from "../../src/loop/branchements";
 import {
   compteSuspenduLu,
+  EtatCompteIllisible,
   installerCompteSuspendu,
   installerDormir,
   installerTokenHex,
@@ -266,12 +267,28 @@ describe("boucle : compte suspendu relu à chaque étape, sans événement", () 
     expect(lances).toEqual([]);
   });
 
-  it("lecture de l'état en échec : le compte actif continue", async () => {
+  it("lecture de l'état en échec : fail closed, erreur générique (pas un Stop) et l'outil n'est pas lancé", async () => {
     lectureEnPanne = true;
     const client = new FauxClient([dit(BLOC), dit("Fait.")]);
-    await lancer(client);
-    expect(client.nStream).toBe(2);
-    expect(lances).toEqual(["ls"]);
+    const e = await lancer(client).then(
+      () => null,
+      (x: unknown) => x,
+    );
+    expect(e).toBeInstanceOf(EtatCompteIllisible);
+    expect(e).not.toBeInstanceOf(CancelledError);
+    expect((e as Error).message).toContain("demandez à votre administrateur");
+    expect(lances).toEqual([]);
+  });
+
+  it("compteSuspenduLu : lecture en échec = erreur journalisée avec nom et code, sans le message", async () => {
+    installerCompteSuspendu(() =>
+      Promise.reject(Object.assign(new TypeError("secret detail"), { code: "SQLITE_BUSY" })),
+    );
+    const messages: string[] = [];
+    await expect(compteSuspenduLu(5, (m) => messages.push(m))).rejects.toBeInstanceOf(EtatCompteIllisible);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("TypeError SQLITE_BUSY");
+    expect(messages[0]).not.toContain("secret detail");
   });
 
   it("compte inconnu de l'appelant (userId absent) : aucune lecture", async () => {

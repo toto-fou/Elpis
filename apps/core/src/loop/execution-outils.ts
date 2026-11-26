@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/execution-outils.ts — exécution d'un lot d'appels d'outils : série pour les mutants, parallèle borné sinon (appels consécutifs d'un outil à borne propre ensemble, à cette seule borne, hors LLAMA_TOOL_PARALLELISM), progression et journaux, télémétrie, aucun frère orphelin. */
 import {
+  bestEffort,
   CancelledError,
   estDict,
   estErreurAnnulation,
@@ -11,12 +12,14 @@ import {
   pyJsonLoads,
   strPy,
   utf8Remplace,
+  warnThrottled,
 } from "@elpis/common";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { LLAMA_TOOL_PARALLELISM } from "../llm/constantes";
 import { journal } from "../journal";
+import { isJsonReadError } from "./json-errors";
 import type { ContexteParent } from "../tools/catalogue";
 import { categorize } from "../tools/categories";
 import { flattenExceptionMessage } from "../tools/mcp/clients";
@@ -59,11 +62,17 @@ export type ExecuteSingle = (toolName: string, finalArgs: Dict, o: RappelsOutil)
 const octetsUtf8 = (s: string): number =>
   s.isWellFormed() ? Buffer.byteLength(s, "utf8") : utf8Remplace(s).length;
 
+/** A thrown value is an `Error`: anything else is wrapped, its original kept as `cause`. */
+function enErreur(e: unknown): Error {
+  return e instanceof Error ? e : new Error("non-error value thrown by a tool", { cause: e });
+}
+
 function chargerDict(texte: string): Dict | null {
   try {
     const v = pyJsonLoads(texte);
     return estDict(v) ? v : null;
-  } catch {
+  } catch (e) {
+    if (!isJsonReadError(e)) throw e;
     return null;
   }
 }
@@ -127,7 +136,8 @@ async function relayerJournal(
     let lu: unknown;
     try {
       lu = pyJsonLoads(data);
-    } catch {
+    } catch (e) {
+      if (!isJsonReadError(e)) throw e;
       lu = null;
     }
     const charge = estDict(lu) ? lu["__shell_output__"] : undefined;
@@ -138,11 +148,10 @@ async function relayerJournal(
   }
   let msg: string;
   if (estDict(data) || Array.isArray(data)) {
-    try {
-      msg = prefixePy(pyJsonDumps(data, { ensureAscii: false }), 1000);
-    } catch {
-      msg = prefixePy(strPy(data), 1000);
-    }
+    msg =
+      bestEffort("[loop] tool log serialization", () =>
+        prefixePy(pyJsonDumps(data, { ensureAscii: false }), 1000),
+      ) ?? prefixePy(strPy(data), 1000);
   } else msg = data !== null && data !== undefined ? prefixePy(strPy(data), 1000) : "";
   await emit(onEvent, {
     type: "tool_log",
@@ -273,12 +282,8 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
     /** Annulation réelle : le résultat que l'outil a promis de rendre part dans le lot partiel, que l'instantané matérialise ; sans lui, la sentinelle. */
     const deposerRendu = (): void => {
       if (rendu === null || resultats.has(idx)) return;
-      try {
-        const r = rendu();
-        if (typeof r === "string" && r) resultats.set(idx, r);
-      } catch {
-        // la sentinelle reste le repli
-      }
+      const r = bestEffort("[loop] promised tool result", () => rendu());
+      if (typeof r === "string" && r) resultats.set(idx, r);
     };
     const borne = semPropres.get(nom) ?? sem;
     await borne.prendre();
@@ -337,11 +342,9 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
       const r = resultats.get(idx) ?? "";
       const statut = o.isToolFailure(r) ? "error" : "ok";
       const etat = callStatus(p, r, statut);
-      try {
-        executionEnCours()?.ajouterAppelOutil(categorize(nom), etat);
-      } catch {
-        // comptage best-effort
-      }
+      bestEffort("[loop] tool call count", () =>
+        executionEnCours()?.ajouterAppelOutil(categorize(nom), etat),
+      );
       const ecrire = (): void => {
         logMetric("tool_call", 1, { tool: nom, user: o.username, status: statut });
         const fa = p["final_args"];
@@ -369,9 +372,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
           status: statut,
         });
       };
-      const tele = Promise.resolve()
-        .then(ecrire)
-        .catch(() => undefined);
+      const tele = Promise.resolve().then(() => bestEffort("[loop] tool call telemetry", ecrire));
       await Promise.race([tele, attendreMs(TELEMETRY_WAIT_S * 1000)]);
 
       if (nom === "todowrite" && statut === "ok") {
@@ -390,6 +391,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
           }
         } catch (e) {
           if (estErreurAnnulation(e)) throw e;
+          if (!isJsonReadError(e)) warnThrottled("[loop] todo update event", e);
         }
       }
     } catch (e) {
@@ -397,6 +399,7 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
         if (annulationReelle(signalLot) && !instantaneDuLot) await instantane();
         throw e;
       }
+      warnThrottled("[loop] tool post-processing", e);
     }
   };
 
@@ -417,9 +420,9 @@ export async function executeToolBatch(prepared: Dict[], o: OptionsLot): Promise
       if (premier === undefined) return;
       if (annulationReelle() || arretAvantOutil !== null) {
         await instantane();
-        throw arretAvantOutil ?? new CancelledError("User cancelled");
+        throw enErreur(arretAvantOutil ?? new CancelledError("User cancelled"));
       }
-      throw premier;
+      throw enErreur(premier);
     } finally {
       instantaneDuLot = false;
     }

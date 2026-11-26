@@ -2,10 +2,11 @@
 /** apps/core/src/loop/ports.ts — dépendances de la boucle pas encore portées (contexte d'usage et métriques B1-32, contrôle du raisonnement) et identifiants aléatoires : interfaces et pose. */
 import { randomBytes } from "node:crypto";
 
-import { dormirMs } from "@elpis/common";
+import { bestEffort, dormirMs } from "@elpis/common";
 
 import type { Priorite, Slot } from "../llm/scheduler";
 import { ErreurPortAbsent } from "../llm/ports";
+import { LLMFailure } from "../llm/reprises";
 
 /** `shared_infra.observability.usage_ctx` : compte de l'appelant courant (`current_usage_ctx().user_id`), `null` s'il est inconnu. */
 export interface PortContexteUsage {
@@ -54,19 +55,16 @@ export function installerMetriquesBoucle(f: JournaliserMetrique | null): void {
   metriques = f;
 }
 
-/** Métrique en arrière-plan (l'écriture en base ne retarde jamais la boucle) ; tout échec est tu. */
+/** Métrique en arrière-plan (l'écriture en base ne retarde jamais la boucle) ; un échec est tracé (limité). */
 export function logMetric(
   type: string,
   valeur: number,
   tags: Record<string, unknown>,
   userId: number | null = null,
 ): void {
-  if (metriques === null) return;
-  try {
-    void Promise.resolve(metriques(type, valeur, tags, userId)).catch(() => undefined);
-  } catch {
-    return;
-  }
+  const ecrire = metriques;
+  if (ecrire === null) return;
+  void bestEffort("[loop] metric write", () => ecrire(type, valeur, tags, userId));
 }
 
 /** `secrets.token_hex(n)` : 2n caractères hexadécimaux ; remplaçable par une suite déterministe (tests, goldens). */
@@ -203,12 +201,9 @@ export function installerRegistreUsage(f: ((u: UsageTour) => unknown) | null): v
 }
 
 export function recordTurnUsage(u: UsageTour): void {
-  if (registreUsage === null) return;
-  try {
-    void Promise.resolve(registreUsage(u)).catch(() => undefined);
-  } catch {
-    return;
-  }
+  const enregistrer = registreUsage;
+  if (enregistrer === null) return;
+  void bestEffort("[loop] turn usage record", () => enregistrer(u));
 }
 
 /** File LLM de l'ordonnanceur (`withLLM`) : boucle enfant des sous-agents, appels uniques hors tour ; absente, l'appel part sans file. */
@@ -295,7 +290,22 @@ export function installerCompteSuspendu(f: ((uid: number) => Promise<boolean>) |
   compteSuspenduPort = f;
 }
 
-/** Vrai si le compte est suspendu ; faux sans port ni compte, et faux avec avertissement si la lecture échoue (le contrôle suivant tranchera). */
+/** L'état du compte est illisible : le tour s'arrête sur une erreur générique (fail closed), jamais sur un Stop silencieux. */
+export class EtatCompteIllisible extends LLMFailure {
+  override name = "EtatCompteIllisible";
+
+  constructor(cause: unknown) {
+    super(cause);
+    Object.assign(this, {
+      message:
+        "Impossible de vérifier l'état de votre compte. Réessayez ; si le problème persiste, demandez à votre administrateur.",
+      kind: "account_state",
+      detail: "Le détail figure dans le journal du serveur.",
+    });
+  }
+}
+
+/** Vrai si le compte est suspendu ; faux sans port ni compte ; lève `EtatCompteIllisible` (erreur journalisée) si la lecture échoue. */
 export async function compteSuspenduLu(
   userId: number | null | undefined,
   avertir: (message: string) => void,
@@ -304,7 +314,10 @@ export async function compteSuspenduLu(
   try {
     return await compteSuspenduPort(userId);
   } catch (e) {
-    avertir(`[run_chat_multi_mcp] état du compte illisible (user=${userId}) : ${String(e)}`);
-    return false;
+    const code = e instanceof Error && "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
+    avertir(
+      `[run_chat_multi_mcp] état du compte illisible (user=${userId}, ${e instanceof Error ? e.name : "non-error"}${code}) : tour refusé`,
+    );
+    throw new EtatCompteIllisible(e);
   }
 }

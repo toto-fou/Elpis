@@ -2,6 +2,7 @@
 /** apps/core/src/loop/orchestrateur.ts — la boucle agentique (seule fonction de chat, E23) : prélude, itérations LLM ↔ outils, budgets, sorties. */
 import { config } from "@elpis/config";
 import {
+  bestEffort,
   CancelledError,
   estDict,
   estErreurAnnulation,
@@ -113,12 +114,7 @@ export async function todoStatusReminder(username: string, chatId: string | null
   if (!chatId || chatId === "default") return null;
   const port = portTodos();
   if (port === null) return null;
-  let todos: readonly unknown[] | null;
-  try {
-    todos = await port.todosDuChat(username, chatId);
-  } catch {
-    return null;
-  }
+  const todos = (await bestEffort("[loop] todo reminder", () => port.todosDuChat(username, chatId))) ?? null;
   const ouvertes = (todos ?? []).filter(
     (t) => estDict(t) && (t["status"] === "pending" || t["status"] === "in_progress"),
   ).length;
@@ -250,11 +246,9 @@ export async function runChatMultiMcp(o: OptionsRun): Promise<SortieRun> {
     throw e;
   } finally {
     finBoucle?.();
-    try {
-      portVisionBureau()?.clearLastScreenshotFor(`${o.username ?? "guest"}:${o.chatId || "default"}`);
-    } catch (e) {
-      log.debug(`capture non libérée : ${String(e)}`);
-    }
+    bestEffort("[loop] screenshot release", () =>
+      portVisionBureau()?.clearLastScreenshotFor(`${o.username ?? "guest"}:${o.chatId || "default"}`),
+    );
   }
 }
 
@@ -266,13 +260,11 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
   const signal = o.signal;
   await verifyLlmAvailability();
   const startTime = Date.now() / 1000;
-  let modelHasVision: boolean;
-  try {
-    modelHasVision =
-      (await portVisionBureau()?.modelSupportsVision(model || config.LLAMA_MODEL || "")) ?? false;
-  } catch {
-    modelHasVision = false;
-  }
+  const modelHasVision =
+    (await bestEffort(
+      "[loop] model vision support",
+      async () => (await portVisionBureau()?.modelSupportsVision(model || config.LLAMA_MODEL || "")) ?? false,
+    )) ?? false;
   const chatKeySuffix = chatId || "default";
   const catalogue = await collectMcpTools(o.mcpConfigs ?? [], o.builtinTools ?? null, onEvent, {
     allowedToolNames: o.allowedToolNames ?? null,
@@ -327,14 +319,11 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
     log.info(
       `[run_chat_multi_mcp] max_tool_iterations override : ${maxIter} (défaut ${LLAMA_MAX_TOOL_ITERATIONS})`,
     );
-  let toolsPayloadChars: number;
-  try {
-    toolsPayloadChars = toolsPayload.length
-      ? longueurPy(pyJsonDumps(toolsPayload, { ensureAscii: false }))
-      : 0;
-  } catch {
-    toolsPayloadChars = 0;
-  }
+  const toolsPayloadChars = toolsPayload.length
+    ? (bestEffort("[loop] tools payload size", () =>
+        longueurPy(pyJsonDumps(toolsPayload, { ensureAscii: false })),
+      ) ?? 0)
+    : 0;
   try {
     rec.ctxSize = await resolveContextWindow(model || config.LLAMA_MODEL || "");
   } catch (e) {
@@ -472,9 +461,9 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
     );
   };
 
-  /** Compte suspendu (état relu en base) : arrêt propre comme une annulation ; une lecture en échec est journalisée, le contrôle suivant tranchera. */
+  /** Compte suspendu (état relu en base) : arrêt propre comme une annulation ; une lecture en échec compte comme suspendu (fail closed) et est journalisée en erreur. */
   const arretSiSuspendu = async (): Promise<void> => {
-    if (!(await compteSuspenduLu(o.userId, (m) => log.warn(m)))) return;
+    if (!(await compteSuspenduLu(o.userId, (m) => log.error(m)))) return;
     log.info(`[run_chat_multi_mcp] compte suspendu (user=${o.userId}) → arrêt`);
     await rec.emitPartialSnapshot(onEvent);
     throw new CancelledError("compte suspendu");

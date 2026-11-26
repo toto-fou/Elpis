@@ -1,0 +1,1 @@
+- Fire-and-forget best-effort work no longer risks an unhandled rejection when it is cancelled: `bestEffortDetached` in `@elpis/common` never rejects and traces a cancellation at debug level.

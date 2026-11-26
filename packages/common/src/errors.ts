@@ -71,7 +71,7 @@ function isThenable(v: unknown): v is PromiseLike<unknown> {
   );
 }
 
-/** Runs `fn`; a failure is logged (`debug` when `expected(e)`, throttled `warn` otherwise) and yields undefined; cancellation is rethrown, so the async form must be awaited (`void bestEffort(...)` leaves an unhandled rejection). */
+/** Runs `fn`; a failure is logged (`debug` when `expected(e)`, throttled `warn` otherwise) and yields undefined; cancellation is rethrown, so the async form must be awaited (fire-and-forget: `bestEffortDetached`). */
 export function bestEffort<T>(
   label: string,
   fn: () => PromiseLike<T>,
@@ -106,4 +106,30 @@ export function bestEffort<T>(
   } catch (e) {
     return report(e);
   }
+}
+
+/** Fire-and-forget `bestEffort`: starts `fn` now and never rejects; a cancellation is traced at `debug`. */
+export function bestEffortDetached(
+  label: string,
+  fn: () => unknown,
+  expected?: (e: unknown) => boolean,
+): void {
+  const cancelled = (e: unknown): void => {
+    try {
+      journalDe("best-effort").debug(`${label}: cancelled (${describeError(e)})`);
+    } catch {
+      process.stderr.write(`best-effort: ${label} cancelled and the journal is unavailable\n`);
+    }
+  };
+  try {
+    const out = bestEffort(label, fn, expected);
+    if (isThenable(out)) Promise.resolve(out).then(undefined, cancelled);
+  } catch (e) {
+    cancelled(e);
+  }
+}
+
+/** Test hook: forgets the `warnThrottled` history so each test starts unthrottled. */
+export function resetWarnThrottle(): void {
+  throttle.clear();
 }

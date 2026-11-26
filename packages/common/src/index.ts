@@ -194,4 +194,4 @@ export {
 } from "./adresse-ip";
 export type { AdresseIp, Reseau } from "./adresse-ip";
 export { sansFormule } from "./csv";
-export { bestEffort, isErrno, warnThrottled } from "./errors";
+export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottled } from "./errors";

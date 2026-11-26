@@ -124,16 +124,19 @@ describe("délégation", () => {
   const cle = D["cle"] as string;
   const maintenant = D["maintenant"] as number;
 
-  it("jetons dlg_ identiques à l'octet, vérification bornée à ±60 s", async () => {
+  it("jetons dlg_ relus comme ceux de l'ancien cœur, vérification bornée à ±60 s", async () => {
     for (const cas of D["jetons"] as Dict[]) {
       const attendu = cas["jeton"] as Issue;
-      await rejouer(
-        () => delegationToken(cas["client"] as Dict, cle, { now: maintenant }),
-        attendu,
-        JSON.stringify(cas["client"]),
-      );
-      if (!("valeur" in attendu)) continue;
+      const signer = (): string => delegationToken(cas["client"] as Dict, cle, { now: maintenant });
+      // The signer no longer writes the old core's bytes (`ts` as `N.0`, ASCII escapes): a refusal is replayed as before, a token is compared by what the verifier reads back.
+      if (!("valeur" in attendu)) {
+        await rejouer(signer, attendu, JSON.stringify(cas["client"]));
+        continue;
+      }
       const jeton = attendu.valeur as string;
+      expect(verifyDelegation(signer(), cle, { now: maintenant }), JSON.stringify(cas["client"])).toEqual(
+        verifyDelegation(jeton, cle, { now: maintenant }),
+      );
       for (const v of cas["verifs"] as Dict[]) {
         let obtenu: unknown;
         if ("decalage" in v)

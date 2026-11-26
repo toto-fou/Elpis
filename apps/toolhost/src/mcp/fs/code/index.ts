@@ -13,7 +13,7 @@ import {
   stripPy,
 } from "@elpis/common";
 
-import { parseYamlDocuments, YamlValueError, yamlValue } from "../yaml-read";
+import { parseYamlDocuments, yamlValue } from "../yaml-read";
 import {
   localiserCle,
   localiserNom,
@@ -70,45 +70,30 @@ function moduleAnsible(t: Map<unknown, unknown>): unknown {
   return null;
 }
 
-/** `str(x)` de Python pour une clé ou un nom YAML. */
+/** Name of a YAML key as the outline shows it: `str()` of the key (`on:` is "True", `~:` is "None"), pinned by the vectors. */
 function strYaml(v: unknown): string {
   if (v instanceof Date) {
     const iso = v.toISOString();
-    return iso.endsWith("T00:00:00.000Z")
-      ? iso.slice(0, 10)
-      : `${iso.slice(0, 10)} ${iso.slice(11, 19)}+00:00`;
+    return iso.endsWith("T00:00:00.000Z") ? iso.slice(0, 10) : iso;
   }
   if (v === null) return "None";
   if (typeof v === "boolean") return v ? "True" : "False";
-  if (typeof v === "number") return Number.isInteger(v) ? `${v}.0` : String(v);
-  if (typeof v === "string" || typeof v === "bigint") return String(v);
-  throw new Error("TypeError: unsupported YAML key");
+  if (typeof v === "string" || typeof v === "number" || typeof v === "bigint") return String(v);
+  throw new TypeError("unsupported YAML key");
 }
 
-/** Identité d'une clé de `dict` Python (`True == 1 == 1.0`) ; une clé liste ou table est refusée comme PyYAML. */
-function cleDict(v: unknown): string {
-  if (typeof v === "boolean") return `n:${v ? 1 : 0}`;
-  if (typeof v === "bigint") return `n:${v}`;
-  if (typeof v === "number") return Number.isInteger(v) ? `n:${BigInt(v)}` : `f:${v}`;
-  if (v === null) return "z";
-  if (typeof v === "string") return `s:${v}`;
-  if (v instanceof Date) return `d:${v.getTime()}`;
-  if (v instanceof Uint8Array) return `b:${Buffer.from(v).toString("hex")}`;
-  throw new YamlRefuse("found unhashable key", 1);
-}
-
-/** Entrées d'une table de premier niveau : clés égales pour Python confondues (première clé, dernière valeur, première place). */
+/** Top-level entries with `true` and `1` as one key (first key, last value, first position): pinned by the x.yml vector. */
 function entreesDict(m: ReadonlyMap<unknown, unknown>): [unknown, unknown][] {
-  const vues = new Map<string, [unknown, unknown]>();
+  const vues = new Map<unknown, [unknown, unknown]>();
   for (const [k, v] of m) {
-    const id = cleDict(k);
+    const id = typeof k === "boolean" ? BigInt(k) : k;
     const deja = vues.get(id);
     vues.set(id, [deja ? deja[0] : k, v]);
   }
   return [...vues.values()];
 }
 
-/** Refus d'un document YAML : message et ligne (1…) du problème, rendu en élément `error` du plan. */
+/** A YAML document refused: message and line (1…) of the problem, shown as an `error` element of the outline. */
 class YamlRefuse extends Error {
   constructor(
     message: string,
@@ -118,46 +103,24 @@ class YamlRefuse extends Error {
   }
 }
 
-/** Valeurs YAML de chaque document ; la première erreur ou le premier avertissement (étiquette inconnue) est un refus. */
+/** Value of each YAML document; the first error or warning (unresolved tag) is a refusal. */
 function documentsYaml(texte: string): unknown[] {
   const docs = parseYamlDocuments(texte);
   for (const d of docs) {
     const e = d.errors[0] ?? d.warnings[0];
     if (e !== undefined) {
-      const premiere = (e.message.split("\n")[0] ?? "")
-        .replace(/ at line \d+, column \d+:?$/u, "")
-        .replace(/^Unresolved tag: (.*)$/u, "could not determine a constructor for the tag '$1'");
+      const premiere = (e.message.split("\n")[0] ?? "").replace(/ at line \d+, column \d+:?$/u, "");
       throw new YamlRefuse(premiere, e.linePos?.[0].line ?? 1);
     }
   }
   return docs.map((d) => {
-    let valeur: unknown;
     try {
-      valeur = yamlValue(d);
+      return yamlValue(d);
     } catch (e) {
-      if (e instanceof YamlValueError) throw new YamlRefuse(e.message, 1);
+      if (e instanceof Error) throw new YamlRefuse(e.message, 1);
       throw e;
     }
-    verifierCles(valeur);
-    return valeur;
   });
-}
-
-/** PyYAML refuse une table ou une liste en clé (`found unhashable key`) : parcours sans récursion, chaque nœud une fois. */
-function verifierCles(racine: unknown): void {
-  const vus = new Set<unknown>();
-  const pile: unknown[] = [racine];
-  while (pile.length > 0) {
-    const v = pile.pop();
-    if (typeof v !== "object" || v === null || vus.has(v)) continue;
-    vus.add(v);
-    if (v instanceof Map) {
-      for (const [k, x] of v) {
-        cleDict(k);
-        pile.push(x);
-      }
-    } else if (Array.isArray(v)) for (const x of v) pile.push(x);
-  }
 }
 
 /** `re.escape` n'accepte qu'une chaîne : une autre valeur lève comme Python. */

@@ -388,7 +388,7 @@ function memesOctets(evenements: EvenementAudit[]): { perdues: number; tronquees
   return { perdues, tronquees };
 }
 
-/** Le motif d'une ligne `audit.event.lost` est un texte d'erreur libre (sa formulation a changé avec `canonicalJson`) : la ligne est comparée sans lui ni sa signature. */
+/** The reason of an `audit.event.lost` line is free text (its wording changed with `canonicalJson`): such a line is compared without it and without its signature. */
 const sansMotif = (ligne: string): string =>
   ligne.includes('"action":"audit.event.lost"')
     ? ligne.replace(/"error":"[^"]*"/, '"error":""').replace(/,"hmac":"[0-9a-f]{64}"/, "")

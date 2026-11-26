@@ -19,7 +19,6 @@ const LEGACY = {
     "eyJhdWQiOiJlbHBpcy1tY3AiLCJuYW1lIjoiXHUwMGU5XHVkODNkXHVkZTAwIiwidHMiOjE3NjQwMDAwMDAuNX0.DO4rgSq4NDWAGdyNXw_wk5lSMg-yhDK5VC7Lx2RwfUU",
   loneSurrogate:
     "eyJhdWQiOiJlbHBpcy1tY3AiLCJuYW1lIjoiYVx1ZDgwMCIsInRzIjoxNzY0MDAwMDAwLjV9.h8Q2BGCZRwBvgcmTWcnXpgQrhAY6WnEBdIk8Xjf2GPc",
-  nan: "eyJhdWQiOiJlbHBpcy1tY3AiLCJuIjpOYU4sInRzIjoxNzY0MDAwMDAwLjV9.yhGnrUEnu40aTBd_CYFHmpyKK9rzKmkgXt85jL2F5QQ",
   bigint:
     "eyJhdWQiOiJlbHBpcy1tY3AiLCJuIjoxMTgwNTkxNjIwNzE3NDExMzAzNDI0LCJ0cyI6MTc2NDAwMDAwMC41fQ.yuD049Mxe_ftxC8n2yFQmOFfpAPzkQBrstpL24TNqVg",
 };
@@ -130,6 +129,30 @@ describe("verifier outcomes for signed bodies", () => {
     expect(verify(LEGACY.nonAscii, KEY, { now: NOW })?.username).toBe("Zoë 日本 😀");
     for (const e of [LEGACY.claims, LEGACY.claimsNonAscii, LEGACY.loneSurrogate, LEGACY.bigint])
       expect(verifyClaims(e, KEY, { now: NOW, aud: "elpis-mcp" })).not.toBeNull();
+  });
+  it("a claim with no JSON form, or a non-finite signing time, is not signed", () => {
+    for (const claim of [undefined, () => 1, Symbol("x"), { toJSON: () => undefined }])
+      expect(() => signClaims({ c: claim }, KEY, { aud: "elpis-mcp", now: NOW })).toThrow(TypeError);
+    expect(() => sign(hugo, KEY, { now: Number.NaN })).toThrow(RangeError);
+    expect(() => signClaims({ a: 1 }, KEY, { aud: "x", now: Number.POSITIVE_INFINITY })).toThrow(RangeError);
+  });
+  it("only own properties count: a prototype carrying aud or ts does not complete a body", () => {
+    const proto = Object.prototype as Record<string, unknown>;
+    proto["aud"] = "elpis-mcp";
+    proto["ts"] = NOW;
+    try {
+      const e = envelope('{"user_id":7,"username":"hugo"}');
+      expect(verifyClaims(e, KEY, { now: NOW, aud: "elpis-mcp" })).toBeNull();
+      expect(verify(e, KEY, { now: NOW })).toBeNull();
+    } finally {
+      delete proto["aud"];
+      delete proto["ts"];
+    }
+  });
+  it("a non-finite clock or skew refuses", () => {
+    const e = envelope('{"ts":1764000000.5,"username":"hugo","user_id":7}');
+    expect(verify(e, KEY, { now: Number.NaN })).toBeNull();
+    expect(verify(e, KEY, { now: NOW, maxSkewS: Number.NaN })).toBeNull();
   });
   it("a body that cannot be written as canonical JSON is not signed", () => {
     expect(() => signClaims({ n: Number.NaN }, KEY, { aud: "elpis-mcp", now: NOW })).toThrow(RangeError);

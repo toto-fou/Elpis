@@ -322,17 +322,6 @@ interface Enregistrement {
   ip: string | null;
 }
 
-/** Le champ `ts` d'une ligne v1 : un flottant, donc une seconde entière garde son `.0` (format v1 déjà écrit ; l'abandonner demande `v: 2`). */
-const formatTs = (ts: number): string => (Number.isInteger(ts) ? `${ts}.0` : canonicalJson(ts));
-
-/** `canonicalJson` d'un texte bien formé ou de `null` par JSON.stringify (mêmes octets) ; toute autre valeur repasse par `canonicalJson`. */
-const texteJson = (v: unknown): string =>
-  v === null ? "null" : typeof v === "string" && v.isWellFormed() ? JSON.stringify(v) : canonicalJson(v);
-
-/** `canonicalJson` d'un entier sûr ou de `null` par String (mêmes octets) ; un entier non sûr ou un flottant repasse par `canonicalJson`. */
-const entierJson = (v: number | null): string =>
-  v === null ? "null" : Number.isSafeInteger(v) ? String(v) : canonicalJson(v);
-
 /** Hôte, service et écrivain sérialisés une fois par configuration et par écrivain. */
 let entete: { etat: Etat; ecrivain: Ecrivain; texte: string } | null = null;
 function enteteJson(s: Etat): string {
@@ -401,13 +390,13 @@ export function jsonDetailsRapide(details: unknown): string | null {
   );
 }
 
-/** `canonicalJson(propre(details))` : chemin rapide, sinon l'ancien chemin, qui rend ses octets ou son exception. */
+/** Details as JSON text: the fast path, else `canonicalJson(propre(details))`, which returns its bytes or throws. */
 const jsonDetails = (details: unknown): string =>
   jsonDetailsRapide(details) ?? canonicalJson(propre(details));
 
 /** Ligne v1 : champs dans un ordre fixe, JSON compact, `details` déjà sérialisés ; `kid` présent quand la ligne est signée. */
 function corpsV1(r: Enregistrement, details: string, kid: string | null): string {
-  return `{"v":${VERSION_AUDIT},"time":${texteJson(r.time)},"ts":${formatTs(r.ts)},${r.entete},"seq":${r.seq},"action":${texteJson(r.action)},"outcome":${texteJson(r.outcome)},"user_id":${entierJson(r.userId)},"username":${texteJson(r.username)},"ip":${texteJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${texteJson(kid)}`}}`;
+  return `{"v":${VERSION_AUDIT},"time":${canonicalJson(r.time)},"ts":${reprFlottant(r.ts)},${r.entete},"seq":${r.seq},"action":${canonicalJson(r.action)},"outcome":${canonicalJson(r.outcome)},"user_id":${canonicalJson(r.userId)},"username":${canonicalJson(r.username)},"ip":${canonicalJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${canonicalJson(kid)}`}}`;
 }
 
 /** Signature HMAC-SHA256 du corps, ajoutée en dernier champ : la vérification retire `,"hmac":"…"` et recalcule, sans re-sérialiser. */

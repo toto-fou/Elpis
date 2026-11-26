@@ -1,4 +1,13 @@
-export const EDGE_CHARS = ["\u0009", "\u000a", " ", "\u001c", "\u001f", "\u0085", " ", "﻿"] as const;
+export const EDGE_CHARS = [
+  "\u0009",
+  "\u000a",
+  "\u0020",
+  "\u001c",
+  "\u001f",
+  "\u0085",
+  "\u00a0",
+  "\ufeff",
+] as const;
 
 /** A valid urlsafe base64 text of 32 bytes (a Fernet key as the Python era wrote them). */
 export const VALID_KEY = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";

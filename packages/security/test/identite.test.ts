@@ -66,6 +66,7 @@ describe("enveloppes x-elpis-identity signées par Python (relues telles quelles
         expect(versDict(verify(sign(identite, cas.cle, { now }), cas.cle, { now }))).toEqual(
           versDict(verify(cas.entete, cas.cle, { now })),
         );
+      else expect(() => sign(identite, cas.cle, { now })).toThrow(RangeError);
       for (const v of cas.verifications) {
         const options =
           v.skew === undefined ? { now: now + v.ecart } : { now: now + v.ecart, maxSkewS: v.skew };

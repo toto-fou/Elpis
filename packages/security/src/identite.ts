@@ -224,8 +224,23 @@ function maintenant(): number {
   return Date.now() / 1000;
 }
 
-/** Corps signé : JSON canonique de `corps` et de `ts`, clés triées. */
+/** Refuses a top-level claim that has no JSON form (undefined, function, symbol, `toJSON` returning one of those): it would otherwise be left out of the signed body without a trace. */
+function refuseUnsignableClaims(corps: Record<string, unknown>): void {
+  for (const [name, claim] of Object.entries(corps)) {
+    if (name === "ts") continue;
+    const form: unknown =
+      typeof claim === "object" && claim !== null && "toJSON" in claim && typeof claim.toJSON === "function"
+        ? (claim.toJSON() as unknown)
+        : claim;
+    if (form === undefined || typeof form === "function" || typeof form === "symbol")
+      throw new TypeError(`identity: claim "${name}" has no JSON form`);
+  }
+}
+
+/** Signed body: canonical JSON of the claims and `ts` (a finite number), keys sorted. */
 function corpsSigne(corps: Record<string, unknown>, ts: number): string {
+  refuseUnsignableClaims(corps);
+  if (!Number.isFinite(ts)) throw new RangeError("identity: the signing time must be a finite number");
   return canonicalJson({ ...corps, ts });
 }
 
@@ -271,10 +286,11 @@ function corpsVerifie(
     );
     return null;
   }
-  if (!estDict(corps) || (aud !== null && corps["aud"] !== aud)) return null;
-  const ts = corps["ts"];
+  if (!estDict(corps)) return null;
+  if (aud !== null && (Object.hasOwn(corps, "aud") ? corps["aud"] : undefined) !== aud) return null;
+  const ts = Object.hasOwn(corps, "ts") ? corps["ts"] : undefined;
   if (typeof ts !== "number" || !Number.isFinite(ts)) return null;
-  if (Math.abs((now ?? maintenant()) - ts) > maxSkewS) return null;
+  if (!(Math.abs((now ?? maintenant()) - ts) <= maxSkewS)) return null;
   return corps;
 }
 

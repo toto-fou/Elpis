@@ -10,8 +10,7 @@ import {
   fnmatchPy,
   isErrno,
   journalDe,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   reprPy,
   splitlinesPy,
   strPy,
@@ -125,9 +124,10 @@ export function errGit(m: unknown, hint = "", kw: Dict = {}): Dict {
 /** `_trunc` : coupe à `n` caractères avec un marqueur honnête. */
 export function tronquer(s: string | null | undefined, n: number): [string, boolean] {
   const t = s ?? "";
-  const l = longueurPy(t);
+  const l = t.length;
   if (l <= n) return [t, false];
-  return [prefixePy(t, n) + `\n...[truncated: ${l - n} of ${l} characters omitted]`, true];
+  const gardee = safeSlice(t, 0, n);
+  return [gardee + `\n...[truncated: ${l - gardee.length} of ${l} characters omitted]`, true];
 }
 
 /** `_reject` : caractères de shell refusés dans l'argv, sauf aux positions des valeurs libres. */
@@ -508,7 +508,7 @@ export function ligneEchec(r: Dict): string {
     .flatMap((s) => splitlinesPy(typeof s === "string" ? s : "").map((x) => x.trim()))
     .filter((l) => l && !l.startsWith("hint:"));
   const ligne = lignes.find((l) => /^(?:fatal:|error:|CONFLICT\b)/u.test(l)) ?? lignes[0];
-  return prefixePy(ligne ?? `exit code ${strPy(r["returncode"])}`, 300);
+  return safeSlice(ligne ?? `exit code ${strPy(r["returncode"])}`, 0, 300);
 }
 
 /** Commande git sortie avec un code non nul : erreur au code stable, commande et sorties gardées (écart voulu au Python, qui rendait `ok: true`) ; toute autre enveloppe rendue telle quelle. */
@@ -665,7 +665,7 @@ export async function baseParDefaut(c: CompteGit, rp: string): Promise<string> {
   });
   if (reussi(r)) {
     const ref = sortie(r).trim();
-    if (ref.startsWith("refs/remotes/origin/") && longueurPy(ref) > 20) return ref.slice(20);
+    if (ref.startsWith("refs/remotes/origin/") && ref.length > 20) return ref.slice(20);
   }
   for (const cand of ["main", "master", "develop", "trunk"]) {
     const v = await lectureGit(c, rp, ["rev-parse", "--verify", `refs/heads/${cand}`], {

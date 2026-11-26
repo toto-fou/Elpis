@@ -2716,7 +2716,7 @@
   },
   "apps/toolhost/src/mcp/git/commun.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 7
     }
   },
   "apps/toolhost/src/mcp/git/ecriture.ts": {
@@ -2771,7 +2771,7 @@
   },
   "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/toolhost/src/mcp/shell/jobs/routes.ts": {
@@ -2781,12 +2781,12 @@
   },
   "apps/toolhost/src/mcp/shell/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 7
     }
   },
   "apps/toolhost/src/mcp/shell/pont.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 2
     }
   },
   "apps/toolhost/src/mcp/skill-run/archive.ts": {
@@ -2836,7 +2836,7 @@
   },
   "apps/toolhost/src/porte.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/toolhost/src/rappel.ts": {

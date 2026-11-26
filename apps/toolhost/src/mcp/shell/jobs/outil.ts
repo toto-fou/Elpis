@@ -8,8 +8,7 @@ import {
   clesOrdonnees,
   estDict,
   estErreurAnnulation,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   strPy,
   veritePy,
   warnThrottled,
@@ -200,7 +199,7 @@ function verifierMotif(motif: string): void {
 /** Une entrée de `wake_on` vérifiée (grammaire de la SPEC §1) ; `file:` rendu relatif à /work. */
 function declencheur(s: string, racine: string): string {
   if (s === "exit") return s;
-  if (longueurPy(s) > MAX_ENTREE) throw invalide(`wake_on: entry longer than ${MAX_ENTREE} characters`);
+  if (s.length > MAX_ENTREE) throw invalide(`wake_on: entry longer than ${MAX_ENTREE} characters`);
   const i = s.indexOf(":");
   const genre = i < 0 ? s : s.slice(0, i);
   const val = i < 0 ? "" : s.slice(i + 1);
@@ -224,7 +223,7 @@ function declencheur(s: string, racine: string): string {
         if (e instanceof ErreurCheminBac)
           throw new Refus(
             "path_outside_sandbox",
-            `wake_on file: path outside the sandbox: ${prefixePy(val, 200)}`,
+            `wake_on file: path outside the sandbox: ${safeSlice(val, 0, 200)}`,
             "Use a path relative to /work.",
           );
         throw e;
@@ -232,7 +231,7 @@ function declencheur(s: string, racine: string): string {
       if (rel) return `file:${rel}`;
     }
   }
-  throw invalide(`wake_on: invalid entry '${prefixePy(s, 80)}'`, GRAMMAIRE);
+  throw invalide(`wake_on: invalid entry '${safeSlice(s, 0, 80)}'`, GRAMMAIRE);
 }
 
 /** `wake_on` vérifié : `exit` en tête, sans doublon, 6 déclencheurs au plus en plus d'`exit`. */
@@ -247,9 +246,9 @@ export function environnementJob(env: Readonly<Record<string, string>>): Record<
   const rendu: Record<string, string> = { ...ENV_BASE, GIT_TERMINAL_PROMPT: "0" };
   for (const k of clesOrdonnees(env)) {
     const v = strPy(env[k]);
-    if (longueurPy(k) > 64 || longueurPy(v) > 4000 || v.includes("\0"))
+    if (k.length > 64 || v.length > 4000 || v.includes("\0"))
       throw invalide("env: key 64 characters max, value 4000 characters max, no NUL");
-    if (!CLE_ENV.test(k)) throw invalide(`env: key '${prefixePy(k, 64)}' must match [A-Z_][A-Z0-9_]*`);
+    if (!CLE_ENV.test(k)) throw invalide(`env: key '${safeSlice(k, 0, 64)}' must match [A-Z_][A-Z0-9_]*`);
     rendu[k] = v;
   }
   if (Object.keys(rendu).length > MAX_ENV)
@@ -259,8 +258,8 @@ export function environnementJob(env: Readonly<Record<string, string>>): Record<
 
 /** Libellé : celui donné, sinon les 40 premiers caractères de la commande ; 60 au plus. */
 export function libelle(label: string, commande: string): string {
-  const l = label.trim() || Array.from(commande.trim()).slice(0, 40).join("");
-  return Array.from(l).slice(0, MAX_LABEL).join("");
+  const l = label.trim() || safeSlice(commande.trim(), 0, 40);
+  return safeSlice(l, 0, MAX_LABEL);
 }
 
 export function journalDuJob(jobId: string): string {
@@ -406,9 +405,9 @@ export async function lancer(
 ): Promise<Lance | { readonly refus: Dict }> {
   if (typeof args.command !== "string" || !args.command.trim())
     throw invalide("command required", "Provide the command to run.");
-  if (longueurPy(args.command) > MAX_COMMANDE || args.command.includes("\0"))
+  if (args.command.length > MAX_COMMANDE || args.command.includes("\0"))
     throw invalide(`command: ${MAX_COMMANDE} characters max, no NUL`);
-  if (longueurPy(args.resume_note) > MAX_NOTE) throw invalide(`resume_note: ${MAX_NOTE} characters max`);
+  if (args.resume_note.length > MAX_NOTE) throw invalide(`resume_note: ${MAX_NOTE} characters max`);
   const racine = await a.racine(compte.username);
   const env = environnementJob(args.env);
   const wakeOn = verifierDeclencheurs(args.wake_on, racine);
@@ -644,7 +643,7 @@ function entree(j: Dict, f: Dict | undefined): Dict {
     signal: f?.["signal"] ?? j["signal"] ?? null,
     wake_on: Array.isArray(j["wake_on"]) ? j["wake_on"] : (f?.["wake_on"] ?? []),
     fired: Array.isArray(f?.["fired"]) ? f["fired"] : [],
-    last_line: typeof f?.["last_line"] === "string" ? prefixePy(f["last_line"], LIGNE_VUE) : null,
+    last_line: typeof f?.["last_line"] === "string" ? safeSlice(f["last_line"], 0, LIGNE_VUE) : null,
     log: journalDuJob(id),
   };
 }
@@ -677,7 +676,7 @@ async function etat(args: ArgsJob, a: AppuisJobs, compte: CompteSigne, chatId: s
 /** Ligne affichée : dernier segment après un retour chariot, 200 caractères au plus. */
 function vue(ligne: string): [string, boolean] {
   const s = ligne.slice(ligne.lastIndexOf("\r") + 1);
-  return longueurPy(s) <= LIGNE_VUE ? [s, false] : [`${prefixePy(s, LIGNE_VUE - 1)}…`, true];
+  return s.length <= LIGNE_VUE ? [s, false] : [`${safeSlice(s, 0, LIGNE_VUE - 1)}…`, true];
 }
 
 /** `logs` : fin du journal (`tail`) ou lignes qui contiennent `grep`, 4 Ko au plus (B-04), chemin du journal complet. */

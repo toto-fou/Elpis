@@ -80,7 +80,7 @@ export async function magasinPerso(username: string): Promise<string> {
 }
 
 export async function skillSave(args: ArgsSkillSave, a: AppelSkill): Promise<Dict> {
-  const nom = cutName(asStr(args.name));
+  const nom = asStr(args.name);
   const description = safeSlice(asStr(args.description), 0, MAX_DESC_LEN);
   const corps = safeSlice(asStr(args.body), 0, MAX_BODY_LEN);
   const tags = asList(args.tags)

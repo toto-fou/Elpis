@@ -260,7 +260,7 @@ export class SkillExistsError extends SkillSaveError {
 }
 
 export const MAX_NAME_LEN = 80;
-/** The name is cut in code points, not UTF-16 units: the slug is a stored folder name and existing skills keep the folder they got. */
+/** Cuts a name at 80 code points, not UTF-16 units: stored skill folder names depend on it. */
 export const cutName = (name: string): string => [...name].slice(0, MAX_NAME_LEN).join("");
 export const MAX_DESC_LEN = 300;
 export const MAX_BODY_LEN = 20000;

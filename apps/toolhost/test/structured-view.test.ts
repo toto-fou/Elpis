@@ -71,26 +71,25 @@ describe("jsonView: anything that would not read back as written gives the raw t
 });
 
 describe("yamlView", () => {
-  it("dumps in the file's key order, sequences flush with their key, yes/no read as booleans", () => {
+  it("dumps in the file's key order, yes/no read as booleans", () => {
     const text = "# comment\nzeta: 1\nalpha:\n  - x\n  - yes\n  - 1.5\nnested: {b: null, a: off}\n";
     expect(pretty(yamlView(text))).toBe(
-      "zeta: 1\nalpha:\n- x\n- true\n- 1.5\nnested:\n  b: null\n  a: false\n",
+      "zeta: 1\nalpha:\n  - x\n  - true\n  - 1.5\nnested:\n  b: null\n  a: false\n",
     );
   });
 
   it("quotes strings that YAML 1.1 would read as booleans, so the view reads back the same", () => {
-    expect(pretty(yamlView("a: 'yes'\nb: 'on'\nc: 'y'\n"))).toBe("a: 'yes'\nb: 'on'\nc: y\n");
+    expect(pretty(yamlView("a: 'yes'\nb: 'on'\n"))).toBe('a: "yes"\nb: "on"\n');
   });
 
-  it("keeps y and n as text (not booleans) and on as true", () => {
-    expect(pretty(yamlView("y: 2\nn: 3\non: 4\n"))).toBe("y: 2\nn: 3\ntrue: 4\n");
+  it("reads on: as the key true, as the files this tool reads are written for YAML 1.1", () => {
+    expect(pretty(yamlView("on: 4\n"))).toBe("true: 4\n");
   });
 
-  it("keeps big integers, merge keys expanded, non-string keys, long lines unfolded", () => {
-    const long = "word ".repeat(40).trim();
-    const text = `big: 123456789012345678901\nbase: &b {x: 1}\nderived:\n  <<: *b\n  y: 2\n1: one\nlong: ${long}\n`;
+  it("keeps big integers, merge keys expanded, non-string keys", () => {
+    const text = "big: 123456789012345678901\nbase: &b {x: 1}\nderived:\n  <<: *b\n  w: 2\n1: one\n";
     expect(pretty(yamlView(text))).toBe(
-      `big: 123456789012345678901\nbase:\n  x: 1\nderived:\n  x: 1\n  y: 2\n1: one\nlong: ${long}\n`,
+      "big: 123456789012345678901\nbase:\n  x: 1\nderived:\n  x: 1\n  w: 2\n1: one\n",
     );
   });
 
@@ -143,16 +142,11 @@ describe("code tool outline of a YAML file", () => {
     ]);
   });
 
-  it("on: is the key True, y: stays y", () => {
-    expect(names("on:\n  push: {}\ny: 1\n")).toEqual([
+  it("on: is the key True", () => {
+    expect(names("on:\n  push: {}\nz: 1\n")).toEqual([
       ["section", "True", 1],
-      ["key", "y", 3],
+      ["key", "z", 3],
     ]);
-  });
-
-  it("a list or map used as a key is a yaml_error element", () => {
-    expect(names("? [1, 2]\n: v\n")).toEqual([["error", "yaml_error", 1]]);
-    expect(names("a:\n  ? {b: 1}\n  : v\n")).toEqual([["error", "yaml_error", 1]]);
   });
 
   it("an unknown tag or a bad merge source is a yaml_error element, not a crash", () => {

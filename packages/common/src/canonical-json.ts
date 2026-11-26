@@ -72,13 +72,24 @@ function writeNumber(x: number, style: Style): string {
   return writeFloat(x);
 }
 
-/** A `JSON.rawJSON` wrapper (what a stored `1.0` is read back as), or null. */
+/** A `JSON.rawJSON` wrapper (what `toJSON` of a float written as `1.0` returns), or null. */
 function rawJsonText(v: object): string | null {
   const isRaw: unknown = Reflect.get(JSON, "isRawJSON");
   return typeof isRaw === "function" && isRaw(v) === true ? JSON.stringify(v) : null;
 }
 
-function writeValue(input: unknown, style: Style, active: Set<object>): string | undefined {
+/** An open array or object whose members are being written. */
+interface Frame {
+  value: object;
+  /** Sorted keys of an object, null for an array. */
+  keys: readonly string[] | null;
+  size: number;
+  index: number;
+  parts: string[];
+}
+
+/** Text of a scalar or an empty container, `undefined` when the value has no JSON form, or the Frame of a non-empty container. */
+function open(input: unknown, style: Style, active: Set<object>): string | undefined | Frame {
   let v = input;
   if (v !== null && typeof v === "object" && "toJSON" in v && typeof v.toJSON === "function") {
     v = v.toJSON() as unknown;
@@ -101,26 +112,57 @@ function writeValue(input: unknown, style: Style, active: Set<object>): string |
   const raw = rawJsonText(v);
   if (raw !== null) return raw;
   if (active.has(v)) throw new TypeError("canonical JSON refuses a circular reference");
+  const keys = Array.isArray(v) ? null : Object.keys(v).sort(compareCodePoints);
+  const size = keys === null ? (v as unknown[]).length : keys.length;
+  if (size === 0) return keys === null ? "[]" : "{}";
   active.add(v);
-  const parts: string[] = [];
-  if (Array.isArray(v)) {
-    for (let i = 0; i < v.length; i++) parts.push(writeValue(v[i], style, active) ?? "null");
-    active.delete(v);
-    return `[${parts.join(style.itemSeparator)}]`;
-  }
-  const record = v as Record<string, unknown>;
-  for (const key of Object.keys(record).sort(compareCodePoints)) {
-    const text = writeValue(record[key], style, active);
-    if (text !== undefined) parts.push(writeString(key, style) + style.keySeparator + text);
-  }
-  active.delete(v);
-  return `{${parts.join(style.itemSeparator)}}`;
+  return { value: v, keys, size, index: 0, parts: [] };
 }
 
-function serialize(value: unknown, style: Style): string {
-  const text = writeValue(value, style, new Set());
-  if (text === undefined) throw new TypeError("canonical JSON: the root value has no JSON form");
-  return text;
+function member(frame: Frame): unknown {
+  return frame.keys === null
+    ? (frame.value as unknown[])[frame.index]
+    : (frame.value as Record<string, unknown>)[frame.keys[frame.index] ?? ""];
+}
+
+function close(frame: Frame, style: Style): string {
+  const body = frame.parts.join(style.itemSeparator);
+  return frame.keys === null ? `[${body}]` : `{${body}}`;
+}
+
+/** Iterative, so nesting depth is not limited by the JS stack. */
+function serialize(root: unknown, style: Style): string {
+  const stack: Frame[] = [];
+  const active = new Set<object>();
+  let current = root;
+  for (;;) {
+    const opened = open(current, style, active);
+    let text: string | undefined;
+    if (typeof opened === "object") {
+      stack.push(opened);
+      current = member(opened);
+      continue;
+    }
+    text = opened;
+    for (;;) {
+      const frame = stack.at(-1);
+      if (frame === undefined) {
+        if (text === undefined) throw new TypeError("canonical JSON: the root value has no JSON form");
+        return text;
+      }
+      if (frame.keys === null) frame.parts.push(text ?? "null");
+      else if (text !== undefined)
+        frame.parts.push(writeString(frame.keys[frame.index] ?? "", style) + style.keySeparator + text);
+      frame.index++;
+      if (frame.index < frame.size) {
+        current = member(frame);
+        break;
+      }
+      stack.pop();
+      active.delete(frame.value);
+      text = close(frame, style);
+    }
+  }
 }
 
 /** Compact JSON with keys in code point order and non-ASCII verbatim; throws on NaN, ±Infinity or a lone surrogate; an integral number is written as integer digits, a fraction as Python's `repr` (`1e-05`). */

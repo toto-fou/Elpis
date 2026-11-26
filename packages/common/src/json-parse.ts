@@ -2,24 +2,32 @@
 /** packages/common/src/json-parse.ts — JSON readers for exact integers and for rows written by the old Python core. */
 
 const INTEGER_LITERAL = /^-?\d+$/;
+/** Python refuses to convert an integer literal of more than 4300 digits. */
+const MAX_INTEGER_DIGITS = 4300;
 
-/** `JSON.parse` where an integer literal outside the safe range comes back as a `bigint`, everything else as a plain JS value. */
+/** `JSON.parse` where an integer literal outside the safe range comes back as a `bigint` (`-0` as `0`), else a plain JS value; an integer literal of more than 4300 digits throws a RangeError, and `1.0` or `1e3` is accepted as the plain number 1 or 1000. */
 export function parseJsonExactInts(text: string): unknown {
   return JSON.parse(text, (_key: string, value: unknown, context?: { source?: string }) => {
     if (typeof value !== "number" || context?.source === undefined) return value;
     const source = context.source;
-    return INTEGER_LITERAL.test(source) && !Number.isSafeInteger(value) ? BigInt(source) : value;
+    if (!INTEGER_LITERAL.test(source)) return value;
+    if (source.length - (source.startsWith("-") ? 1 : 0) > MAX_INTEGER_DIGITS) {
+      throw new RangeError("integer literal of more than 4300 digits");
+    }
+    return Number.isSafeInteger(value) ? value + 0 : BigInt(source);
   }) as unknown;
 }
 
-const STRING_OR_LITERAL = /"(?:[^"\\]|\\[\s\S])*"|-?Infinity\b|\bNaN\b/g;
+/** A string literal (to skip) up to its closing quote or the end of the text (it can never fail to match, so the scan stays linear), or a bare NaN/Infinity literal; linear on any input. */
+const STRING_OR_LITERAL = /"(?:[^"\\]|\\[\s\S]?)*"?|-?Infinity\b|\bNaN\b/g;
+const BARE_NON_FINITE = /NaN|Infinity/;
 
-/** `JSON.parse`; on a syntax error, one retry that reads the bare `NaN`, `Infinity` and `-Infinity` of the old Python core as `null` (never inside a string); any other failure is rethrown. */
+/** `JSON.parse` of a stored column in plain JS values (unsafe integers rounded, `1.0` read as 1: NOT a reader for the "values" mode that keeps floats and bigint); on a syntax error, one retry reads the bare `NaN`, `Infinity` and `-Infinity` of the old Python core as `null` (never inside a string); any other failure is rethrown. */
 export function parseStoredJson(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch (first) {
-    if (!(first instanceof SyntaxError)) throw first;
+    if (!(first instanceof SyntaxError) || !BARE_NON_FINITE.test(text)) throw first;
     let replaced = false;
     const patched = text.replace(STRING_OR_LITERAL, (match) => {
       if (match.startsWith('"')) return match;

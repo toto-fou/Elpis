@@ -814,7 +814,7 @@
   },
   "apps/core/src/loop/orchestrateur.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/loop/reprise-raisonnement.ts": {

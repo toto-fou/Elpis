@@ -129,13 +129,13 @@ export function corpsForce(a: Dict, cats: string[]): Dict {
 
 const NOTE_PAUSE = "Routine created PAUSED: tell the user to review and switch it on from the Routines page.";
 
-/** Le compte peut-il lancer le moteur intégré (routine sans connecteur) ? Un contrôle impossible ne bloque pas la note. */
+/** Le compte peut-il lancer le moteur intégré (routine sans connecteur) ? Un contrôle impossible compte pour un refus. */
 async function moteurIntegreAccessible(base: Base, uid: number): Promise<boolean> {
   try {
     return await canUseEngine(base, uid, BUILTIN_KEY);
   } catch (e) {
-    warnThrottled("[tools] routine engine access check failed, allowing", e);
-    return true;
+    warnThrottled("[tools] routine engine access check failed, denying", e);
+    return false;
   }
 }
 

@@ -97,7 +97,8 @@ export function expandBuiltinConfigs(configs: readonly unknown[] | null | undefi
     try {
       const filtre = lire(cfg, "filter_categories");
       developpees = builtinClientCfgs(filtre === null || filtre === undefined ? null : (filtre as unknown[]));
-    } catch {
+    } catch (e) {
+      warnThrottled("[tools] built-in category expansion failed, keeping the entry as is", e);
       developpees = [cfg];
     }
     const seule = developpees.filter((e) => e["command"] === BUILTIN_SENTINEL).length === 1;
@@ -312,9 +313,7 @@ export async function collectMcpTools(
       connectes.push(`${strPy(Object.hasOwn(cfg, "name") ? cfg["name"] : "")}${extra}`);
     } catch (e) {
       const nomSrv = strPy(Object.hasOwn(cfg, "name") ? cfg["name"] : "?");
-      log.warn(
-        `serveur MCP '${nomSrv}' injoignable : ${e instanceof Error ? `${e.name}(${e.message})` : strPy(e)}`,
-      );
+      warnThrottled(`[mcp] server '${nomSrv}' unreachable`, e);
       const cause = friendlyMcpError(e);
       await emettre(surEvenement, {
         type: "warning",

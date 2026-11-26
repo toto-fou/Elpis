@@ -133,7 +133,8 @@ export function urlAppStricte(requete: FastifyRequest): string {
 export function urlApp(requete: FastifyRequest): string {
   try {
     return urlAppStricte(requete);
-  } catch {
+  } catch (e) {
+    warnThrottled("[mcp] public app url refused the Host header, using the raw request base", e);
     const hote =
       entete(requete, "host") ?? `${requete.socket.localAddress ?? ""}:${requete.socket.localPort ?? ""}`;
     return rstripPy(`${requete.protocol}://${hote}/`, "/");
@@ -272,7 +273,8 @@ function identifiantsClient(requete: FastifyRequest, form: Map<string, string>):
     let brut: string;
     try {
       brut = decoderUtf8Py(urlsafeB64Decode(stripPy(auth.slice(6)).replace(/[-_]/gu, "")));
-    } catch {
+    } catch (e) {
+      warnThrottled("[mcp] oauth Basic header unreadable", e);
       throw new ErreurOAuth("invalid_client", "En-tête Basic illisible.", 401);
     }
     const i = brut.indexOf(":");

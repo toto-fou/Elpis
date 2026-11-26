@@ -470,7 +470,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("essai à blanc d'un fourniss
     const interdits =
       /provisionnement|ouverture|connexion"|comptes\/etat|createExternalUser|ouvrirSession|etablirConnexion|resoudreIdentite/u;
     for (const f of ["essai-blanc.ts", "echange.ts"]) {
-      const src = readFileSync(new URL(`../src/identite/oidc/${f}`, import.meta.url), "utf8");
+      const src = readFileSync(new URL(`../src/identity/oidc/${f}`, import.meta.url), "utf8");
       const imports = src.split("\n").filter((l) => /^import /u.test(l));
       for (const l of imports) {
         const type = /^import type /u.test(l);

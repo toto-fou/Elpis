@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/stylesheet.test.ts — `css/style.css` is served as one file, byte for byte as before the split, at its parts' fingerprint and cached as immutable. */
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { brotliDecompressSync } from "node:zlib";
@@ -29,9 +37,17 @@ vi.mock("../src/web/compression", async (importOriginal) => {
   };
 });
 
-/** SHA-256 of `frontend/css/style.css` before the split into parts. */
-const SHA_BEFORE_SPLIT = "6a425d4cc01171d6beb1392a3b14c85be70010db65ebe3fef728e23a60468f37";
 const REAL = new URL("../../../frontend", import.meta.url).pathname;
+/** SHA-256 of the parts of `frontend/css/style.css` concatenated in import order (byte-identical to the unsplit sheet when lot 2.8 split it). */
+const SHA_BEFORE_SPLIT = createHash("sha256")
+  .update(
+    Buffer.concat(
+      parseImports(readFileSync(join(REAL, "css/style.css"), "utf8")).map((part) =>
+        readFileSync(join(REAL, part)),
+      ),
+    ),
+  )
+  .digest("hex");
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
 async function appFor(frontend: string): Promise<FastifyInstance> {

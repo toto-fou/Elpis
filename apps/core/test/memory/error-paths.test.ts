@@ -8,7 +8,14 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { brancherJournal } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
-import { MarkdownStore, MemoryManager, MemoryProvider, memoryJournal } from "../../src/memory";
+import {
+  MarkdownStore,
+  MemoryManager,
+  MemoryProvider,
+  memoryJournal,
+  migrateLegacyMemory,
+} from "../../src/memory";
+import { appendOrReport } from "../../src/memory/write-trace";
 import { sessionMessageByRef, sessionSearchFts, sessionSearchSnippets } from "../../src/memory/sessions";
 
 const debug = vi.fn();
@@ -118,5 +125,27 @@ describe("session search on a failing database", () => {
     expect(warn.mock.calls.map((c) => String(c[0]))).toContainEqual(
       expect.stringContaining("[memory] session message read: Error: db down"),
     );
+  });
+});
+
+describe("appends after a successful write", () => {
+  it("a failing journal or audit append is logged at error level and does not reach the caller", async () => {
+    const error = vi.fn();
+    brancherJournal(() => ({ debug, info: vi.fn(), warn, error }));
+    await expect(
+      appendOrReport("[memory] journal append", () => Promise.reject(new Error("disk full"))),
+    ).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("[memory] journal append failed after a successful write (Error)"),
+    );
+    brancherJournal(() => ({ debug, info: vi.fn(), warn, error: vi.fn() }));
+  });
+});
+
+describe("legacy migration", () => {
+  it("never throws, even when the target cannot be inspected", async () => {
+    const cible = await migrateLegacyMemory("/tmp/elpis\0bad", "alice");
+    expect(typeof cible).toBe("string");
+    expect(cible.endsWith("memory")).toBe(true);
   });
 });

@@ -1,0 +1,1 @@
+- Browser: the AX renderer counts and cuts text in UTF-16 units (`.length`, `safeSlice`), so limits count units instead of code points.

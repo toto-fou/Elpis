@@ -7,13 +7,12 @@ import {
   intPy,
   maxPy,
   minPy,
-  prefixePy,
   splitPy,
   strPy,
-  stripPy,
   veritePy,
   warnThrottled,
   ErreurPython,
+  safeSlice,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 
@@ -138,7 +137,7 @@ export function errorBodyText(e: unknown, limit = 2000): string {
   if (reponse === null || reponse === undefined) return "";
   try {
     const t = reponse.text;
-    return prefixePy(typeof t === "string" ? t : "", limit);
+    return safeSlice(typeof t === "string" ? t : "", 0, limit);
   } catch (e2) {
     if (e2 instanceof ResponseNotRead) return "";
     throw e2;
@@ -147,7 +146,7 @@ export function errorBodyText(e: unknown, limit = 2000): string {
 
 /** Message LISIBLE du fournisseur (`{"error": {"message": …}}`, texte court d'une ligne), ou `""`. */
 export function providerMessage(e: unknown, limit = 220): string {
-  const brut = stripPy(errorBodyText(e, 4000));
+  const brut = errorBodyText(e, 4000).trim();
   if (!brut || brut.slice(0, 1) === "<") return "";
   let message: unknown = "";
   let donnees: unknown;
@@ -168,7 +167,7 @@ export function providerMessage(e: unknown, limit = 220): string {
     }
   } else if (donnees === null && [...brut].length <= limit && !brut.includes("\n")) message = brut;
   const propre = splitPy(strPy(message)).join(" ");
-  return propre ? prefixePy(propre, limit) : "";
+  return propre ? safeSlice(propre, 0, limit) : "";
 }
 
 /** Famille de panne, pour choisir le message montré à l'utilisateur. */
@@ -234,8 +233,8 @@ function texteErreur(e: unknown): string {
 /** Motif TECHNIQUE (journaux, repli « Détails »), jamais la seule chose montrée. */
 export function llmErrorDetail(e: unknown, attempts: number | null = null): string {
   if (e === null || e === undefined) return "";
-  const parties = [`${nomType(e)}: ${prefixePy(texteErreur(e), 300)}`];
-  const corps = stripPy(errorBodyText(e, 400));
+  const parties = [`${nomType(e)}: ${safeSlice(texteErreur(e), 0, 300)}`];
+  const corps = errorBodyText(e, 400).trim();
   if (corps) parties.push(`réponse serveur : ${corps}`);
   if (attempts) parties.push(`${attempts} tentative(s)`);
   return parties.join(" — ");
@@ -258,7 +257,7 @@ export function providerHttpError(
   const entetes = new Headers(options.headers ?? undefined);
   if (!entetes.has("content-type")) entetes.set("content-type", "text/plain; charset=utf-8");
   const reponse = new ReponseHttp({ statusCode: code, request: requete, text: texte, headers: entetes });
-  return new ProviderError(options.message || `${code}: ${prefixePy(texte, 300)}`, {
+  return new ProviderError(options.message || `${code}: ${safeSlice(texte, 0, 300)}`, {
     request: requete,
     response: reponse,
   });
@@ -322,9 +321,9 @@ export function retryAfterSeconds(
   if (!(e instanceof HTTPStatusError)) return null;
   let brut: string;
   try {
-    brut = stripPy(e.response.headers.get("retry-after-ms") || "");
+    brut = (e.response.headers.get("retry-after-ms") || "").trim();
     if (brut) return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, floatPy(brut) / 1000.0));
-    brut = stripPy(e.response.headers.get("retry-after") || "");
+    brut = (e.response.headers.get("retry-after") || "").trim();
   } catch (e2) {
     if (e2 instanceof ErreurPython) return null;
     throw e2;

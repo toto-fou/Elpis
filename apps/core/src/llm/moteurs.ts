@@ -2,7 +2,7 @@
 /** apps/core/src/llm/moteurs.ts — serveur d'inférence visé par un appel (`EngineRef`) : intégré, connecteur de la cible, ou surcharge explicite. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { ErreurPython, rstripPy, stripPy, urlsplit, veritePy, warnThrottled, intPy } from "@elpis/common";
+import { ErreurPython, urlsplit, veritePy, warnThrottled, intPy, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
@@ -88,7 +88,7 @@ export function connectorKey(connectorId: unknown): string {
 
 /** `"builtin"` ou vide → `["builtin", null]` ; `"conn:3"` → `["conn", 3]` ; sinon `null`. */
 export function parseEngineKey(key: string | null | undefined): ["builtin", null] | ["conn", number] | null {
-  const k = stripPy(key || "");
+  const k = (key || "").trim();
   if (!k || k === BUILTIN_KEY) return [BUILTIN_KEY, null];
   if (!k.startsWith(CONN_PREFIX)) return null;
   let cid: number;
@@ -103,14 +103,14 @@ export function parseEngineKey(key: string | null | undefined): ["builtin", null
 
 /** Racine d'un serveur OpenAI-compatible : sans `/chat/completions` ni `/v1` final, préfixe de proxy gardé. */
 export function baseRoot(url: string | null | undefined): string {
-  let u = rstripPy(stripPy(url || ""), "/");
+  let u = trimEndChars((url || "").trim(), "/");
   for (const suffixe of ["/v1/chat/completions", "/chat/completions", "/v1"]) {
     if (u.endsWith(suffixe)) {
       u = u.slice(0, u.length - suffixe.length);
       break;
     }
   }
-  return rstripPy(u, "/");
+  return trimEndChars(u, "/");
 }
 
 /** Racine du serveur intégré : `scheme://hôte:port` de `LLAMA_URL` (vide si illisible), relue à chaque appel. */
@@ -126,7 +126,7 @@ export function racineIntegre(): string {
 
 /** En-tête Bearer du serveur intégré (`llama.api_key` ou `LLAMA_API_KEY`) ; jamais journalisé. */
 export function entetesIntegre(): [string, string][] {
-  const cle = stripPy(config.LLAMA_API_KEY || "");
+  const cle = (config.LLAMA_API_KEY || "").trim();
   return cle ? [["Authorization", `Bearer ${cle}`]] : [];
 }
 

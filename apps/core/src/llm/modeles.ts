@@ -5,7 +5,6 @@ import {
   estErreurPython,
   intPy,
   quotePy,
-  stripPy,
   strPy,
   veritePy,
   estDict,
@@ -81,7 +80,7 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
     cachedContextSize.delete(cle);
     cachedContextSizeTs.delete(cle);
   }
-  const surcharge = eng.isBuiltin ? stripPy(process.env["LLAMA_N_CTX_PER_SLOT"] || "") : "";
+  const surcharge = eng.isBuiltin ? (process.env["LLAMA_N_CTX_PER_SLOT"] || "").trim() : "";
   if (surcharge) {
     try {
       const v = intPy(surcharge);

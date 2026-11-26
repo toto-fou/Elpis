@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/porte-compaction.ts — les deux seuils de la compaction (plafond technique, seuil du compte) et le cap par conversation. */
-import { bestEffort, estErreurPython, getOu, intPy, maxPy, minPy, veritePy } from "@elpis/common";
+import { bestEffort, estErreurPython, getOu, intPy, veritePy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { effectiveGenerationCap, LLAMA_GEN_CAP_FLOOR } from "../llm/constantes";
@@ -36,14 +36,14 @@ function lireReglage(s: Reglages, cle: string): unknown {
 export function clampThresholdPct(value: unknown): number {
   const pct = entierOuNul(value);
   if (pct === null || pct <= 0) return 0;
-  return maxPy(PCT_MIN, minPy(PCT_MAX, pct));
+  return Math.max(PCT_MIN, Math.min(PCT_MAX, pct));
 }
 
 /** Seuil en tokens : 0 (auto) ou [TOKENS_MIN, TOKENS_MAX]. */
 export function clampThresholdTokens(value: unknown): number {
   const tok = entierOuNul(value);
   if (tok === null || tok <= 0) return 0;
-  return maxPy(TOKENS_MIN, minPy(TOKENS_MAX, tok));
+  return Math.max(TOKENS_MIN, Math.min(TOKENS_MAX, tok));
 }
 
 /** Cap de compactions par conversation : 0 (auto), négatif → `MAX_ROUNDS_UNLIMITED`, sinon [1, MAX_ROUNDS_MAX]. */
@@ -52,7 +52,7 @@ export function clampMaxRounds(value: unknown): number {
   if (n === null) return 0;
   if (n < 0) return MAX_ROUNDS_UNLIMITED;
   if (n === 0) return 0;
-  return minPy(MAX_ROUNDS_MAX, n);
+  return Math.min(MAX_ROUNDS_MAX, n);
 }
 
 /** Cap du compte dans la convention du compresseur (0 = illimité) ; `null` = rien de réglé (défaut d'instance). */
@@ -64,10 +64,10 @@ export function resolveMaxRounds(userSettings: Reglages = null): number | null {
 
 /** Compactions autorisées dans UN run : le cap réglé par le compte compte dans le run, « illimité » vaut 1 000. */
 export function runCompactionBudget(autoBudget: unknown, maxRounds: number | null = null): number {
-  const base = maxPy(1, intPy(autoBudget || 1));
+  const base = Math.max(1, intPy(autoBudget || 1));
   if (maxRounds === null) return base;
-  if (intPy(maxRounds) <= 0) return maxPy(base, RUN_COMPACTION_UNBOUNDED);
-  return maxPy(base, intPy(maxRounds));
+  if (intPy(maxRounds) <= 0) return Math.max(base, RUN_COMPACTION_UNBOUNDED);
+  return Math.max(base, intPy(maxRounds));
 }
 
 export type ModeSeuil = "tokens" | "pct" | "auto";
@@ -152,7 +152,7 @@ export class CompactionGate {
 export function bufferTokens(ctxSize: number): number {
   let buf =
     bestEffort("[context] compaction buffer tokens", () => intPy(config.COMPACTION_BUFFER_TOKENS || 0)) ?? 0;
-  if (buf <= 0) buf = minPy(20_000, intPy(ctxSize * 0.1));
+  if (buf <= 0) buf = Math.min(20_000, intPy(ctxSize * 0.1));
   return buf;
 }
 
@@ -171,10 +171,10 @@ export function compactionGate(
   const thr = options.threshold ?? AUTO;
   const ctx = intPy(ctxSize || 0);
   const usable = usableWindow(ctx, options.thinkingMode ?? false);
-  if (ctx <= 0 || usable <= 0) return new CompactionGate(maxPy(0, ctx), 0, 0, thr);
+  if (ctx <= 0 || usable <= 0) return new CompactionGate(Math.max(0, ctx), 0, 0, thr);
   const want = thr.targetTokens(ctx);
-  let trigger = want <= 0 ? usable : minPy(usable, want);
-  trigger = maxPy(trigger, minPy(usable, LLAMA_GEN_CAP_FLOOR));
+  let trigger = want <= 0 ? usable : Math.min(usable, want);
+  trigger = Math.max(trigger, Math.min(usable, LLAMA_GEN_CAP_FLOOR));
   return new CompactionGate(ctx, usable, trigger, thr);
 }
 
@@ -202,7 +202,7 @@ export function resumeFenetre(
   threshold: CompactionThreshold,
   compactionOn: boolean,
 ): ResumeFenetre {
-  const ctx = maxPy(0, intPy(ctxSize || 0));
+  const ctx = Math.max(0, intPy(ctxSize || 0));
   const point = (thinkingMode: boolean): number =>
     compactionGate(ctx, { thinkingMode, threshold }).triggerTokens;
   return {

@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import {
-  intPy,
-  maxPy,
-  minPy,
-  stripPy,
-  strPy,
-  veritePy,
-  BLANC_PY,
-  estDict,
-  lire,
-  splitlinesPy,
-} from "@elpis/common";
+import { intPy, strPy, veritePy, BLANC_PY, estDict, lire, splitlinesPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
@@ -61,20 +50,20 @@ export function extractTargetPath(args: unknown): string {
 /** Budget en tokens par message : la moitié du n_ctx du résumeur répartie, bornée [600, 6000] ; plancher si inconnu. */
 export function computeSerializerBudgetTokens(nMessages: number, compressorCtxTokens: number | null): number {
   if (!compressorCtxTokens || compressorCtxTokens <= 0) return SER_BUDGET_FLOOR_TOKENS;
-  const perMsg = intPy((compressorCtxTokens * INPUT_CTX_SHARE) / maxPy(1, intPy(nMessages || 1)));
-  return maxPy(SER_BUDGET_FLOOR_TOKENS, minPy(SER_BUDGET_CEIL_TOKENS, perMsg));
+  const perMsg = intPy((compressorCtxTokens * INPUT_CTX_SHARE) / Math.max(1, intPy(nMessages || 1)));
+  return Math.max(SER_BUDGET_FLOOR_TOKENS, Math.min(SER_BUDGET_CEIL_TOKENS, perMsg));
 }
 
 /** Plafond total de l'entrée : moitié de la fenêtre du résumeur, 4096 tokens si elle est inconnue. */
 export function computeSerializerTotalBudgetTokens(compressorCtxTokens: number | null): number {
   if (!compressorCtxTokens || compressorCtxTokens <= 0) return SER_TOTAL_DEFAULT_TOKENS;
-  return maxPy(1, intPy(compressorCtxTokens * INPUT_CTX_SHARE));
+  return Math.max(1, intPy(compressorCtxTokens * INPUT_CTX_SHARE));
 }
 
 /** Plus grand plafond c tel que Σ min(Lᵢ, c) ≤ available, ou `null` si tout tient. */
 export function waterFillCap(lengths: readonly number[], available: number): number | null {
   if (lengths.reduce((a, b) => a + b, 0) <= available) return null;
-  let remaining = maxPy(0, available);
+  let remaining = Math.max(0, available);
   const ordered = [...lengths].sort((a, b) => a - b);
   const k = ordered.length;
   for (let i = 0; i < k; i++) {
@@ -144,7 +133,7 @@ export function extractArtifactLedger(messages: readonly unknown[]): ArtifactEnt
 
 /** Bloc déterministe `[ARTIFACTS v=1]` : les `cap` lignes les plus récentes (cap 0 = toutes, comme `lines[-0:]`). */
 export function renderArtifactLedger(lines: readonly string[], cap = LEDGER_MAX_ENTRIES): string {
-  const pleines = lines.filter((l) => stripPy(l));
+  const pleines = lines.filter((l) => l.trim());
   if (!pleines.length) return "";
   const kept = cap === 0 ? pleines : pleines.slice(-cap);
   const dropped = pleines.length - kept.length;
@@ -159,9 +148,7 @@ export function parseLedgerLines(text: string | null | undefined): string[] {
   const debut = text.indexOf(LEDGER_START);
   const fin = debut < 0 ? -1 : text.indexOf(LEDGER_END, debut + LEDGER_START.length);
   if (fin < 0) return [];
-  return splitlinesPy(text.slice(debut + LEDGER_START.length, fin)).filter((l) =>
-    stripPy(l).startsWith("- "),
-  );
+  return splitlinesPy(text.slice(debut + LEDGER_START.length, fin)).filter((l) => l.trim().startsWith("- "));
 }
 
 const NON_BLANC = BLANC_PY.replace(/^\[/, "[^");
@@ -182,7 +169,7 @@ function splitN(s: string, sep: string, n: number): string[] {
 }
 
 function cleLedger(line: string): string {
-  const l = stripPy(line);
+  const l = line.trim();
   const m = LEDGER_KEY_RE.exec(l);
   if (m) return `${m[1]} ${m[2]}`;
   const parts = splitN(l, " ", 3);
@@ -223,7 +210,7 @@ export function contentText(m: Dict): string {
     const nImg = content.filter(
       (p) => estDict(p) && (p["type"] === "image_url" || p["type"] === "image"),
     ).length;
-    content = stripPy(txt + (nImg ? ` [${nImg} image(s) omitted]` : ""));
+    content = (txt + (nImg ? ` [${nImg} image(s) omitted]` : "")).trim();
   }
   return typeof content === "string" ? content : strPy(content);
 }
@@ -301,7 +288,7 @@ export function serializeForCompression(
     maxTotal - overhead,
   );
   if (cap !== null) {
-    cap = maxPy(SER_MIN_CHARS_PER_MSG, minPy(maxPerMsg, cap));
+    cap = Math.max(SER_MIN_CHARS_PER_MSG, Math.min(maxPerMsg, cap));
     text = serializeCapped(messages, cap, argsMax);
   }
   if (longueurCp(text) > maxTotal) text = truncateHeadTail(text, maxTotal, "compression input over budget");

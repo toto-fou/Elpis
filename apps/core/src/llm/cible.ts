@@ -2,7 +2,7 @@
 /** apps/core/src/llm/cible.ts — cible d'inférence de la requête (`LlmTarget`) portée par AsyncLocalStorage, et sa résolution par connecteur. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { stripPy, strPy, veritePy, estChiffresPy, bestEffort, warnThrottled, intPy } from "@elpis/common";
+import { strPy, veritePy, estChiffresPy, bestEffort, warnThrottled, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { connecteurs } from "./ports";
@@ -160,14 +160,14 @@ export async function resolveLlmTarget(
     if (options.strict) throw new EngineUnavailable(raison, MESSAGES[raison]);
     return parDefaut();
   }
-  const choisi = stripPy(model || ligne.default_model || "");
+  const choisi = (model || ligne.default_model || "").trim();
   const connecteursActifs = port;
   const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(intPy(connectorId));
   if (options.touch ?? true) await bestEffort("[llm] connector last-used update failed", toucher);
   return new LlmTarget({
     wire: ligne.wire || "openai",
     providerType: ligne.provider_type || "generic",
-    baseUrl: stripPy(ligne.base_url || ""),
+    baseUrl: (ligne.base_url || "").trim(),
     apiKey: ligne.api_key || "",
     model: choisi,
     connectorId: intPy(connectorId),

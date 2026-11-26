@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/decouverte.ts — découverte des modèles et test de connexion d'un connecteur (OpenAI-compatible ou Anthropic), sans jamais rendre la clé. */
-import { stripPy, strPy, veritePy, estDict, splitlinesPy, getPy, iterExige } from "@elpis/common";
+import { strPy, veritePy, estDict, splitlinesPy, getPy, iterExige } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
@@ -50,7 +50,7 @@ export function rowToTarget(row: Dict): LlmTarget {
   return new LlmTarget({
     wire: texte(row, "wire", "openai"),
     providerType: texte(row, "provider_type", "generic"),
-    baseUrl: stripPy(texte(row, "base_url")),
+    baseUrl: texte(row, "base_url").trim(),
     apiKey: texte(row, "api_key"),
     model: texte(row, "default_model"),
     connectorId: (id ?? null) as number | null,
@@ -76,7 +76,7 @@ export async function fetchModels(row: Dict, options: { timeout?: number } = {})
   const erreurCle = texte(row, "key_error");
   if (erreurCle) return { ok: false, status: 0, models: [], error: motifCle(erreurCle) };
   const manuel = splitlinesPy(texte(row, "models_json").replaceAll(",", "\n"))
-    .map((m) => stripPy(m))
+    .map((m) => m.trim())
     .filter((m) => m);
   const [url, entetes] = modelsUrlAndHeaders(row);
   let base = texte(row, "base_url");

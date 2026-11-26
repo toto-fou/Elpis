@@ -10,8 +10,8 @@ import {
   estErreurAnnulation,
   pyJsonDumps,
   quotePy,
-  rstripPy,
   bestEffort,
+  trimEndChars,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 import { autoritesTls } from "@elpis/http";
@@ -731,7 +731,7 @@ export function getLlmClient(baseUrl?: string | null): ClientHttp {
     if (clientLlm === null || clientLlm.isClosed) clientLlm = nouveauClient();
     return clientLlm;
   }
-  const cle = rstripPy(baseUrl.trim(), "/");
+  const cle = trimEndChars(baseUrl.trim(), "/");
   let c = clientsParBase.get(cle);
   if (c === undefined || c.isClosed) {
     c = nouveauClient();

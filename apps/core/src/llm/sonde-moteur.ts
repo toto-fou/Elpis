@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/sonde-moteur.ts — sonde du moteur déclaré (démarrage, bouton « Tester ») : adresses du profil, version, modèle servi, contexte, métriques, options manquantes et drapeau exact à ajouter. */
-import { stripPy, strPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
+import { strPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { sonderTokenisation } from "../context/tokens";
@@ -96,7 +96,7 @@ function entierPositif(v: unknown): number | null {
 }
 
 function texteOuNul(v: unknown): string | null {
-  return typeof v === "string" && stripPy(v) ? stripPy(v) : null;
+  return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
 function booleen(v: unknown): boolean | null {
@@ -390,7 +390,7 @@ export async function sonderMoteur(
       return null;
     }
   };
-  const modeleDeclare = stripPy(options.modele ?? (engine.isBuiltin ? config.LLAMA_MODEL || "" : ""));
+  const modeleDeclare = (options.modele ?? (engine.isBuiltin ? config.LLAMA_MODEL || "" : "")).trim();
   const rapport: RapportMoteur = {
     cle: engine.key,
     type: profil.type,

@@ -3,7 +3,6 @@
 import { createHmac } from "node:crypto";
 
 import {
-  rstripPy,
   strPy,
   utf8Remplace,
   veritePy,
@@ -11,6 +10,7 @@ import {
   getPy,
   iterExige,
   warnThrottled,
+  trimEndChars,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
@@ -60,7 +60,7 @@ export async function lookupStreams(
   try {
     const payload: Dict = { conversation_ids: [...convIds] };
     if (model) payload["model"] = model;
-    const r = await client.post(`${rstripPy(baseUrl, "/")}/v1/streams/lookup`, {
+    const r = await client.post(`${trimEndChars(baseUrl, "/")}/v1/streams/lookup`, {
       json: payload,
       timeout: 10.0,
       headers: options.headers ?? null,
@@ -91,7 +91,7 @@ export function resumeRequest(
 ): Promise<ReponseFlux> {
   const params: Record<string, string | number> = { conv_id: convId, from: Math.trunc(fromBytes) };
   if (model) params["model"] = model;
-  return client.stream("GET", `${rstripPy(baseUrl, "/")}/v1/stream`, {
+  return client.stream("GET", `${trimEndChars(baseUrl, "/")}/v1/stream`, {
     params,
     ...(timeout !== undefined && timeout !== null ? { timeout } : {}),
     headers: options.headers ?? null,
@@ -111,7 +111,7 @@ export async function cancelStream(
   try {
     const params: Record<string, string> = { conv_id: convId };
     if (model) params["model"] = model;
-    const r = await client.delete(`${rstripPy(baseUrl, "/")}/v1/stream`, {
+    const r = await client.delete(`${trimEndChars(baseUrl, "/")}/v1/stream`, {
       params,
       timeout: 10.0,
       headers: options.headers ?? null,
@@ -157,7 +157,7 @@ export async function endReasoning(
   try {
     const corps: Dict = { id: completionId, action: "reasoning_end" };
     if (model) corps["model"] = model;
-    const r = await client.post(`${rstripPy(baseUrl, "/")}/v1/chat/completions/control`, {
+    const r = await client.post(`${trimEndChars(baseUrl, "/")}/v1/chat/completions/control`, {
       json: corps,
       timeout: 10.0,
       headers: options.headers ?? null,

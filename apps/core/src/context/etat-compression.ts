@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/etat-compression.ts — état persisté de la compression (porteur du résumé, ligne META, tours couverts). */
-import { bestEffort, intPy, maxPy, minPy, stripPy, strPy, veritePy, estDict, lire } from "@elpis/common";
+import { bestEffort, intPy, strPy, veritePy, estDict, lire } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -32,7 +32,7 @@ export function extractPreviousSummary(messages: readonly unknown[]): string | n
     const start = content.indexOf(SUMMARY_MARKER_START) + SUMMARY_MARKER_START.length;
     const end = content.indexOf(SUMMARY_MARKER_END, start);
     if (end < 0) continue;
-    return stripPy(content.slice(start, end));
+    return content.slice(start, end).trim();
   }
   return null;
 }
@@ -56,8 +56,8 @@ export function formatSummaryAsSystemMessage(
     "period. The messages that follow are the most recent, up-to-date ones.)";
   const ov = noteSurchargee();
   if (ov) note = ov.includes("{n}") ? ov.replaceAll("{n}", strPy(turnsCompressed)) : ov;
-  let body = `${SUMMARY_MARKER_START}\n${neutraliserMarqueursTour(stripPy(summaryXml))}\n${SUMMARY_MARKER_END}\n\n${note}`;
-  if (stripPy(ledgerBlock || "")) body += `\n\n${neutraliserMarqueursTour(stripPy(ledgerBlock))}`;
+  let body = `${SUMMARY_MARKER_START}\n${neutraliserMarqueursTour(summaryXml.trim())}\n${SUMMARY_MARKER_END}\n\n${note}`;
+  if ((ledgerBlock || "").trim()) body += `\n\n${neutraliserMarqueursTour(ledgerBlock.trim())}`;
   return { role: "system", content: body };
 }
 
@@ -73,7 +73,7 @@ export function extractCompressionState(
     const start = content.indexOf(SUMMARY_MARKER_START) + SUMMARY_MARKER_START.length;
     const end = content.indexOf(SUMMARY_MARKER_END, start);
     if (end < 0) continue;
-    const summary = stripPy(content.slice(start, end));
+    const summary = content.slice(start, end).trim();
     const lignes = parseLedgerLines(content);
     const ledger = lignes.length ? renderArtifactLedger(lignes) : "";
     const mt = COMPRESSION_META_RE.exec(content);
@@ -119,10 +119,10 @@ export function stripSummarySpan(content: string): string {
     const s = out.indexOf(SUMMARY_MARKER_START);
     let blockStart = s;
     const meta = derniereMeta(out.slice(0, s));
-    if (meta !== null && !stripPy(out.slice(meta.index + meta[0].length, s))) blockStart = meta.index;
+    if (meta !== null && !out.slice(meta.index + meta[0].length, s).trim()) blockStart = meta.index;
     const sepPrev =
       blockStart >= FOLD_SEP.length ? out.lastIndexOf(FOLD_SEP, blockStart - FOLD_SEP.length) : -1;
-    if (sepPrev !== -1 && !stripPy(out.slice(sepPrev + FOLD_SEP.length, blockStart))) blockStart = sepPrev;
+    if (sepPrev !== -1 && !out.slice(sepPrev + FOLD_SEP.length, blockStart).trim()) blockStart = sepPrev;
     const e = out.indexOf(SUMMARY_MARKER_END, s);
     let blockEnd: number;
     if (e === -1) blockEnd = out.length;
@@ -133,7 +133,7 @@ export function stripSummarySpan(content: string): string {
     if (blockStart === 0 && blockEnd < out.length) blockEnd += FOLD_SEP.length;
     out = out.slice(0, blockStart) + out.slice(blockEnd);
   }
-  return stripPy(out);
+  return out.trim();
 }
 
 /** Retire tout bloc résumé : porteur autonome retiré entier, contenu fusionné réduit à son socle (copie). */
@@ -234,13 +234,13 @@ export function applyPersistedState(
   state: Dict | null | undefined,
 ): [unknown[], Dict | null | undefined] {
   const summary = state ? lire(state, "summary_xml") : undefined;
-  if (!state || !stripPy(veritePy(summary) ? (summary as string) : "")) return [messages as unknown[], state];
+  if (!state || !(veritePy(summary) ? (summary as string) : "").trim()) return [messages as unknown[], state];
   let msgs = stripSummaryMessages([...(messages ?? [])]);
-  const covered = maxPy(0, intPy(veritePy(state["covered_turns"]) ? state["covered_turns"] : 0));
+  const covered = Math.max(0, intPy(veritePy(state["covered_turns"]) ? state["covered_turns"] : 0));
   let appliedDrop = false;
   let droppedTurns = 0;
   if (covered > 0) {
-    droppedTurns = minPy(covered, maxPy(0, countTurns(msgs) - toursConserves()));
+    droppedTurns = Math.min(covered, Math.max(0, countTurns(msgs) - toursConserves()));
     if (droppedTurns > 0) {
       msgs = dropLeadingTurns(msgs, droppedTurns);
       appliedDrop = true;

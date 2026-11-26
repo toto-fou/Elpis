@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/budget.ts — ratios et planchers de la fenêtre de contexte (`context_config.json › budgets`). */
-import { estErreurPython, floatPy, intPy, maxPy, minPy } from "@elpis/common";
+import { estErreurPython, floatPy, intPy } from "@elpis/common";
 
 import { effectiveGenerationCap } from "../llm/constantes";
 import { CTX } from "./config-contexte";
@@ -89,17 +89,17 @@ export class ContextBudget implements ValeursBudget {
 
   /** Réserve de sortie : max(plancher, ratio·n_ctx, cap de génération), plafonnée à `reserveCeilingRatio`·n_ctx. */
   reserveTokens(ctxSize: number, genCapTokens: number | null | undefined): number {
-    const reserve = maxPy(
+    const reserve = Math.max(
       this.outputReserveMin,
       intPy(ctxSize * this.outputReserveRatio),
       intPy(genCapTokens || 0),
     );
-    return minPy(reserve, intPy(ctxSize * this.reserveCeilingRatio));
+    return Math.min(reserve, intPy(ctxSize * this.reserveCeilingRatio));
   }
 
   /** Tokens disponibles pour les messages : n_ctx − réserve − surcoût fixe (peut être ≤ 0). */
   promptBudget(ctxSize: number, genCapTokens: number | null | undefined, fixedOverheadTokens = 0): number {
-    return ctxSize - this.reserveTokens(ctxSize, genCapTokens) - maxPy(0, intPy(fixedOverheadTokens || 0));
+    return ctxSize - this.reserveTokens(ctxSize, genCapTokens) - Math.max(0, intPy(fixedOverheadTokens || 0));
   }
 
   generationCap(thinkingMode: boolean, ctxSize: number | null | undefined): number {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`), sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
-import { ErreurPython, intPy, stripPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
+import { ErreurPython, intPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
@@ -75,7 +75,7 @@ const RE_TAILLE = /[-_](\p{Nd}+)([km])(?![\p{L}\p{N}_])/u;
 
 /** Fenêtre devinée au nom (nom complet puis dernier segment, puis suffixe `-128k` / `-1m` en base décimale). */
 export function fromKnownFamily(modelId: string | null | undefined): number {
-  const m = stripPy(modelId || "").toLowerCase();
+  const m = (modelId || "").trim().toLowerCase();
   if (!m) return 0;
   const candidats = [m];
   if (m.includes("/")) candidats.push(m.slice(m.lastIndexOf("/") + 1));
@@ -184,7 +184,7 @@ export async function resolveContextWindow(
       return 0;
     }
   }
-  const modele = stripPy(modelId || cible.model || "");
+  const modele = (modelId || cible.model || "").trim();
   const cid = cible.connectorId ?? null;
   const annoncee = sourceContexte(cible) !== "aucune";
   if (annoncee) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cycle-modeles.ts — charger, décharger, attendre l'inactivité des slots du llama-server (caches de modèle vidés au changement). */
-import { stripPy, veritePy, lire, getPy } from "@elpis/common";
+import { veritePy, lire, getPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -21,8 +21,8 @@ function statutDans(r: Dict, codes: readonly number[]): boolean {
 
 /** `POST /models/load` ; succès → caches de modèle vidés (n_ctx, slots, paramètres, tokenisation). */
 export async function loadLlmModel(modelPath: string): Promise<Dict> {
-  if (!stripPy(modelPath)) return { ok: false, error: "Chemin requis." };
-  const r = await llamaPost("/models/load", { model: stripPy(modelPath) }, 180.0);
+  if (!modelPath.trim()) return { ok: false, error: "Chemin requis." };
+  const r = await llamaPost("/models/load", { model: modelPath.trim() }, 180.0);
   if (statutDans(r, [200, 201]) && !veritePy(lire(r, "error"))) {
     invaliderAuChangementDeModele();
     return { ok: true, method: "models_load", detail: r };
@@ -87,8 +87,8 @@ export async function waitForSlotsIdle(
 
 /** `POST /models/unload` ; succès → mêmes caches vidés qu'au chargement. */
 export async function unloadLlmModel(modelId: string): Promise<Dict> {
-  if (!stripPy(modelId)) return { ok: false, error: "model_id requis." };
-  const r = await llamaPost("/models/unload", { model: stripPy(modelId) }, 30.0);
+  if (!modelId.trim()) return { ok: false, error: "model_id requis." };
+  const r = await llamaPost("/models/unload", { model: modelId.trim() }, 30.0);
   if (statutDans(r, [200, 204])) {
     invaliderAuChangementDeModele();
     return { ok: true, method: "models_unload" };

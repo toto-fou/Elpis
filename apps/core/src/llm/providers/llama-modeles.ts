@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llama-modeles.ts — modèles d'un llama-server en mode routeur : inventaire (cache 3 s), chargement, déchargement, suivi réel d'un chargement. */
-import { intPy, stripPy, strPy, veritePy, estDict, getPy, iterExige, warnThrottled } from "@elpis/common";
+import { intPy, strPy, veritePy, estDict, getPy, iterExige, warnThrottled } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 
 import { journal } from "../../journal";
@@ -237,7 +237,7 @@ export async function watchLoad(
           if (!ligne.startsWith("data:")) continue;
           let evt: unknown;
           try {
-            evt = parseJsonPy(stripPy(ligne.slice(5)));
+            evt = parseJsonPy(ligne.slice(5).trim());
           } catch {
             continue;
           }

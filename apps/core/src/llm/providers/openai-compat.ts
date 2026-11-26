@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/openai-compat.ts — transport OpenAI-compatible : endpoint, en-têtes, sampling distant validé, payload assaini hors llama.cpp (dialecte étendu de vLLM et SGLang gardé). */
-import { ErreurPython, intPy, rstripPy, stripPy, strPy, urlsplit, veritePy, estDict } from "@elpis/common";
+import { ErreurPython, intPy, strPy, urlsplit, veritePy, estDict, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -43,7 +43,7 @@ export function isLlamaNative(target: Pick<LlmTarget, "providerType">): boolean 
 }
 
 function joindre(base: string, suffixe: string): string {
-  const b = rstripPy(stripPy(base || ""), "/");
+  const b = trimEndChars((base || "").trim(), "/");
   return b.endsWith(suffixe) ? b : b + suffixe;
 }
 
@@ -58,15 +58,15 @@ export function modelsUrl(target: CibleTransport): string {
     const p = urlsplit(config.LLAMA_URL);
     return `${p.scheme}://${p.netloc}/v1/models`;
   }
-  let base = rstripPy(stripPy(target.baseUrl || ""), "/");
+  let base = trimEndChars((target.baseUrl || "").trim(), "/");
   if (base.endsWith("/chat/completions")) base = base.slice(0, -"/chat/completions".length);
-  return rstripPy(base, "/") + "/models";
+  return trimEndChars(base, "/") + "/models";
 }
 
 /** En-tête Bearer : clé du connecteur, ou `llama.api_key` du moteur intégré s'il en déclare une. */
 export function headers(target: Pick<CibleTransport, "isDefault" | "apiKey">): Record<string, string> {
   const h: Record<string, string> = {};
-  const cle = target.isDefault ? stripPy(config.LLAMA_API_KEY || "") : target.apiKey;
+  const cle = target.isDefault ? (config.LLAMA_API_KEY || "").trim() : target.apiKey;
   if (cle) h["Authorization"] = `Bearer ${cle}`;
   return h;
 }
@@ -150,7 +150,7 @@ const OPENAI_REASONING_RE = /^(?:[\p{L}\p{N}_.-]+\/)?(?:o\p{Nd}+(?:$|-)|gpt-5(?!
 
 /** o1/o3/o4-mini/gpt-5… (préfixe `openai/` des routeurs toléré) ; `gpt-5-chat-*` n'en est pas un. */
 export function isOpenaiReasoningModel(model: unknown): boolean {
-  return veritePy(model) && OPENAI_REASONING_RE.test(stripPy(strPy(model)));
+  return veritePy(model) && OPENAI_REASONING_RE.test(strPy(model).trim());
 }
 
 /** Retire en place les champs hors standard pour un fournisseur non llama.cpp (vLLM et SGLang gardent leur dialecte étendu) ; `max_completion_tokens` pour les modèles de raisonnement OpenAI. */

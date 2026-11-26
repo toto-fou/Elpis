@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/brief.ts — messages d'un enfant : règles communes, `<task_context>`, héritage `inherit`, consignes de clôture et de reprise. */
-import {
-  estDict,
-  jsonLoads,
-  longueurPy,
-  prefixePy,
-  strPy,
-  JSONDecodeError,
-  ErreurPython,
-} from "@elpis/common";
+import { estDict, jsonLoads, safeSlice, strPy, JSONDecodeError, ErreurPython } from "@elpis/common";
 import {
   neutraliserMarqueursTour,
   SHELL_SOUS_AGENT_DELAI_DEFAUT_S,
@@ -156,7 +148,7 @@ export function traceDuTour(outils: readonly Dict[]): {
 
 /** Bloc « Inherited from the parent » d'un enfant `inherit` (demande de l'utilisateur, chemins et dépôt du tour, todos ouverts), donné comme des données, balises du harnais et marqueurs de tour neutralisés, borné ; `null` s'il n'y a rien à hériter. */
 export function blocHerite(parent: ContexteParent | null, todos: readonly unknown[] | null): string | null {
-  const borne = (t: string, max: number): string => (longueurPy(t) > max ? prefixePy(t, max - 1) + "…" : t);
+  const borne = (t: string, max: number): string => (t.length > max ? safeSlice(t, 0, max - 1) + "…" : t);
   const lignes: string[] = [];
   const demande = (parent?.demande ?? "").trim();
   if (demande) lignes.push(`User request: ${borne(demande, HERITAGE_DEMANDE_MAX)}`);

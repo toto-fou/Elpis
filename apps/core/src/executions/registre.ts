@@ -422,7 +422,10 @@ export async function runScope<T>(
   try {
     return await courante.run(e, async () => {
       e.ecrire();
-      if ((o.sampleSandbox ?? true) && uid && parent === null) void echantillonner(e, arret.signal);
+      if ((o.sampleSandbox ?? true) && uid && parent === null)
+        void echantillonner(e, arret.signal).catch((err: unknown) =>
+          warnThrottled("[executions] sandbox sampler stopped", err),
+        );
       return fn(e);
     });
   } catch (err) {

@@ -235,7 +235,8 @@ export function deniedForRoutine(): Set<string> {
   try {
     return new Set([...dur, ...toolsDeniedFor("routine", dur)]);
   } catch (e) {
-    throw new Error("politique d'outils des routines illisible : le run est refusé", { cause: e });
+    log.error({ err: e }, "[routines] tool policy unreadable");
+    throw new Error("Outils indisponibles : demandez à votre administrateur.", { cause: e });
   }
 }
 

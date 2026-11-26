@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 
-import { bestEffort, isErrno } from "@elpis/common";
+import { bestEffort, estErreurAnnulation, isErrno, warnThrottled } from "@elpis/common";
 import { nomProcessus, VerrouFichier } from "@elpis/locks";
 
 import { journal } from "../journal";
@@ -93,7 +93,12 @@ export class Meneur {
     this.verrou = null;
     if (v === null) return this.liberation;
     const p = this.liberation.then(() => v.rendre());
-    this.liberation = bestEffort("[CRON] release leader lock", () => p).then(() => undefined);
+    this.liberation = p.then(
+      () => undefined,
+      (e: unknown) => {
+        if (!estErreurAnnulation(e)) warnThrottled("[CRON] release leader lock", e);
+      },
+    );
     return p;
   }
 

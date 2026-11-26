@@ -584,7 +584,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       [2, 5],
     ]);
     expect((await appel("POST", "/api/sandbox/grep", { query: "(", regex: true })).json().detail).toBe(
-      "Regex invalide : missing ), unterminated subpattern at position 0",
+      "Expression régulière invalide",
     );
     expect((await appel("POST", "/api/sandbox/grep", { query: " " })).json()).toEqual({
       detail: "Query vide",

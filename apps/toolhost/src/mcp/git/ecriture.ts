@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
-import type { Dict, MotifPy } from "@elpis/common";
-import { compilerPy, ErreurRe, intPy, lowerPy, stripPy, warnThrottled } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+import { intPy, lowerPy, stripPy, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "@elpis/fichiers";
 import type { ContenuHistorique } from "@elpis/fichiers";
 import { ok } from "@elpis/mcp-tools";
@@ -10,6 +10,8 @@ import { avecFilCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import { avecVerrou, dansDossierGit, entreeChangee, modeEcrit, noterEcriture } from "../fs/acces";
 import { verifierRegexSure } from "../fs/edition";
+import { compilePattern, PatternError } from "../fs/pattern";
+import type { ModelPattern } from "../fs/pattern";
 import { statsDiff } from "../fs/texte";
 import {
   depotSur,
@@ -167,15 +169,25 @@ async function ecrireDepot(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> {
         return ok({ path: a.path, replacements: 0, changed: false, hint: "find string not found in file." });
       nouveau = texte.replaceAll(a.find, () => a.replace);
     } else {
-      let m: MotifPy;
+      let m: ModelPattern;
       try {
         verifierRegexSure(a.find);
-        m = compilerPy(a.find, 0);
+        m = compilePattern(a.find);
       } catch (e) {
-        if (e instanceof ErreurRe) return errGit(`bad_regex: ${e.message}`, "Escape special chars with \\ .");
+        if (e instanceof PatternError)
+          return errGit(`bad_regex: ${e.message}`, "Escape special chars with \\ .");
         throw e;
       }
-      [nouveau, n] = await avecFilCalcul((fil) => fil.subn(m, a.replace, texte));
+      try {
+        [nouveau, n] = await avecFilCalcul((fil) => fil.subn(m, a.replace, texte));
+      } catch (e) {
+        if (e instanceof PatternError)
+          return errGit(
+            `bad_regex: bad replacement (${e.message})`,
+            "Use \\1, \\g<name> or \\g<0>; $ is literal.",
+          );
+        throw e;
+      }
       if (n === 0) return ok({ path: a.path, replacements: 0, changed: false });
     }
     if (a.dry_run)

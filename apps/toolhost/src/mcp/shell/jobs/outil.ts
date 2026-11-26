@@ -6,8 +6,6 @@ import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
 import {
   clesOrdonnees,
-  compilerPy,
-  ErreurRe,
   estDict,
   estErreurAnnulation,
   longueurPy,
@@ -25,6 +23,7 @@ import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 import type { CompteSigne } from "../../../rappel";
 import { strErreurAnglais } from "../../anglais";
 import { verifierRegexSure } from "../../fs/edition";
+import { PatternError } from "../../fs/pattern";
 import { ENV_BASE } from "../pont";
 import type { VeilleurJobs } from "./veilleur";
 import { bestEffortQuiet } from "../../../best-effort";
@@ -187,22 +186,16 @@ export function quantificateursLibres(motif: string): number {
   return n;
 }
 
-/** Motif d'un `regex:` vérifié comme l'agent : longueur, quantificateur imbriqué, quantificateurs libres, syntaxe de `re`. */
+/** Motif d'un `regex:` : longueur, quantificateur imbriqué, quantificateurs libres ; la syntaxe de `re` est jugée par l'agent, dont l'erreur est rapportée telle quelle. */
 function verifierMotif(motif: string): void {
   try {
     verifierRegexSure(motif);
   } catch (e) {
-    if (e instanceof ErreurRe) throw invalide(`wake_on regex: ${e.message}`);
+    if (e instanceof PatternError) throw invalide(`wake_on regex: ${e.message}`);
     throw e;
   }
   if (quantificateursLibres(motif) > QUANTIFICATEURS_LIBRES)
     throw invalide(`wake_on regex: at most ${QUANTIFICATEURS_LIBRES} unbounded quantifiers (*, +, {n,})`);
-  try {
-    compilerPy(motif);
-  } catch (e) {
-    if (e instanceof ErreurRe) throw invalide(`wake_on regex: invalid pattern (${e.message})`);
-    // syntaxe que le portage ne lit pas : l'agent (re de Python) tranche
-  }
 }
 
 /** Une entrée de `wake_on` vérifiée (grammaire de la SPEC §1) ; `file:` rendu relatif à /work. */

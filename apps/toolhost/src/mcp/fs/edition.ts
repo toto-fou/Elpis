@@ -2,20 +2,14 @@
 /** apps/toolhost/src/mcp/fs/edition.ts — moteur d'édition de edit_file (fs_tools.py) : str_replace (repli tolérant), contexte, regex, lignes, ancres, indentation, lots `multi` ordonnés. */
 import {
   BLANC_PY,
-  compilerPy,
   ErreurLecturePy,
-  ErreurPyRe,
   ErreurPython,
-  ErreurRe,
   estDict,
   getCloseMatches,
   intPy,
   longueurPy,
   lowerPy,
   prefixePy,
-  RE_DOTALL,
-  RE_IGNORECASE,
-  RE_MULTILINE,
   rstripPy,
   splitlinesPy,
   stripPy,
@@ -26,6 +20,7 @@ import { err } from "@elpis/mcp-tools";
 
 import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
+import { compilePattern, PatternError } from "./pattern";
 import { redactedCause } from "../../redacted-cause";
 
 /** `ValueError` levée par le moteur (message lu par `_edit_err`). */
@@ -72,7 +67,6 @@ export function estValueError(e: unknown): e is Error {
     (e instanceof ErreurPython && e.type === "ValueError") ||
     (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
     (e instanceof ErreurCodec && e.name !== "LookupError") ||
-    (e instanceof ErreurPyRe && e.name === "ValueError") ||
     (e instanceof Error && e.name === "SandboxPathError")
   );
 }
@@ -88,7 +82,7 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/content required/u, "content_required"],
   [/provide at least one of before_context/u, "context_required"],
   [/str_replace_ctx: no match/u, "context_no_match"],
-  [/bad regex|bad pattern/u, "bad_regex"],
+  [/bad regex|bad pattern|bad replacement/u, "bad_regex"],
   [/regex_timeout:/u, "regex_timeout"],
   [/provide anchor_str or anchor_re/u, "anchor_required"],
   [/anchor: position must be/u, "invalid_position"],
@@ -232,9 +226,10 @@ const REDOS_NESTED = /\([^()]*[+*][^()]*\)[+*]/u;
 /** `_check_regex_safe` : motif trop long ou à quantificateur imbriqué refusé avant compilation (`re.error`) ; un refus lisible, la protection de la boucle est le thread tué à l'échéance. */
 export function verifierRegexSure(motif: string): void {
   if (!motif) return;
-  if (longueurPy(motif) > 2000) throw new ErreurRe("pattern too long (>2000 chars) — denial-of-service risk");
+  if (longueurPy(motif) > 2000)
+    throw new PatternError("pattern too long (>2000 chars) — denial-of-service risk");
   if (REDOS_NESTED.test(motif))
-    throw new ErreurRe("pattern at risk of catastrophic backtracking (nested quantifier)");
+    throw new PatternError("pattern at risk of catastrophic backtracking (nested quantifier)");
 }
 
 /** `str.splitlines(keepends=True)` (fins de ligne de Python). */
@@ -443,9 +438,9 @@ export async function resoudreAncre(
     let m;
     try {
       verifierRegexSure(o.re);
-      m = compilerPy(o.re, RE_MULTILINE);
+      m = compilePattern(o.re, { multiline: true });
     } catch (e) {
-      if (e instanceof ErreurRe) throw new ErreurEdition(`anchor: bad regex (${e.message})`);
+      if (e instanceof PatternError) throw new ErreurEdition(`anchor: bad regex (${e.message})`);
       throw e;
     }
     corr = await fil.occurrences(m, texte);
@@ -674,19 +669,27 @@ export async function appliquerEdition(
     if (count < 0) count = 0;
     const drapeaux = lowerPy(texteOuVide(edit["flags"]));
     if (!motif) throw new ErreurEdition("regex: pattern required");
-    let fl = 0;
-    if (drapeaux.includes("i")) fl |= RE_IGNORECASE;
-    if (drapeaux.includes("m")) fl |= RE_MULTILINE;
-    if (drapeaux.includes("s")) fl |= RE_DOTALL;
+    const options = {
+      ignoreCase: drapeaux.includes("i"),
+      multiline: drapeaux.includes("m"),
+      dotAll: drapeaux.includes("s"),
+    };
     let m;
     try {
       verifierRegexSure(motif);
-      m = compilerPy(motif, fl);
+      m = compilePattern(motif, options);
     } catch (e) {
-      if (e instanceof ErreurRe) throw new ErreurEdition(`regex: bad pattern (${e.message})`);
+      if (e instanceof PatternError) throw new ErreurEdition(`regex: bad pattern (${e.message})`);
       throw e;
     }
-    const [sortie, n] = await fil.subn(m, repl, ancien, count);
+    let resultat: [string, number];
+    try {
+      resultat = await fil.subn(m, repl, ancien, count);
+    } catch (e) {
+      if (e instanceof PatternError) throw new ErreurEdition(`regex: bad replacement (${e.message})`);
+      throw e;
+    }
+    const [sortie, n] = resultat;
     if (n === 0) throw new ErreurEdition("regex: pattern matched 0 times — check pattern or flags");
     return [sortie, { action: "regex", replacements: n }];
   }

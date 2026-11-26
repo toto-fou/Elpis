@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/python.ts — plan d'un fichier Python sans `ast` : instructions et blocs lus sur les jetons, docstrings, signatures, décorateurs et bases réécrits comme `ast.unparse`, références par `tokenize`. */
 import type { Dict } from "@elpis/common";
-import { chercher, compilerPy, echapperPy, prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/common";
+import { prefixePy, rstripPy, splitlinesPy, stripPy } from "@elpis/common";
 
+import { compilePattern, escapeLiteral, matcher } from "../pattern";
 import { identPy, lireBases, lireExpression, litteral, unparse } from "./expr-py";
 import { decouperPy, ErreurSource } from "./jetons-py";
 import type { Jeton } from "./jetons-py";
@@ -469,10 +470,10 @@ export function referencesPython(texte: string, nom: string, max: number): Dict[
     jetons = decouperPy(texte);
   } catch (e) {
     if (!(e instanceof ErreurSource)) throw e;
-    const motif = compilerPy(`\\b${echapperPy(nom)}\\b`);
+    const trouve = matcher(compilePattern(`\\b${escapeLiteral(nom)}\\b`));
     const sortie: Dict[] = [];
     for (let i = 0; i < lignes.length; i++)
-      if (chercher(motif, lignes[i] as string) !== null) {
+      if (trouve(lignes[i] as string)) {
         sortie.push({ line: i + 1, text: rstripPy(prefixePy(lignes[i] as string, 200)) });
         if (sortie.length >= max) break;
       }

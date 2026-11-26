@@ -1,42 +1,27 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/autres.ts — plans sans tree-sitter de code_intel.py : JavaScript/TypeScript, Robot Framework, Bash (expressions régulières), JSON et Markdown. */
-import type { Correspondance, Dict, MotifPy } from "@elpis/common";
+import type { Dict } from "@elpis/common";
+
+import { escapeLiteral } from "../pattern";
 import {
-  chercher,
-  compilerPy,
-  echapperPy,
   FlottantPy,
   longueurPy,
   lowerPy,
   pyJsonLoads,
-  RE_IGNORECASE,
-  RE_MULTILINE,
   reprFlottant,
   rstripPy,
   splitlinesPy,
   splitPy,
   stripPy,
-  trouverTout,
   clesOrdonnees,
 } from "@elpis/common";
 
-const motifs = new Map<string, MotifPy>();
-
-/** Motif `re` compilé une fois (sémantique de Python : \w, \s, \b Unicode). */
-export function motif(source: string, flags = 0): MotifPy {
-  const cle = `${flags}\0${source}`;
-  let m = motifs.get(cle);
-  if (m === undefined) {
-    m = compilerPy(source, flags);
-    if (motifs.size >= 512) motifs.delete(motifs.keys().next().value as string);
-    motifs.set(cle, m);
-  }
-  return m;
+function groupe(c: RegExpExecArray, nom: string): string | undefined {
+  return c.groups?.[nom];
 }
 
-function groupe(m: MotifPy, c: Correspondance, nom: string): string | undefined {
-  const n = m.noms.get(nom);
-  return n === undefined ? undefined : c.groupe(n);
+function finDe(c: RegExpExecArray): number {
+  return c.index + c[0].length;
 }
 
 /** `_line_of` : numéro de ligne (1…) d'une position. */
@@ -72,12 +57,30 @@ class Lignes {
   }
 }
 
-const JS_FUNC = String.raw`^[ \t]*(?P<exp>export\s+(?:default\s+)?)?(?P<async>async\s+)?function(?P<gen>\s*\*)?\s+(?P<name>[A-Za-z_$][\w$]*)\s*\((?P<args>[^)]*)\)`;
-const JS_ARROW = String.raw`^[ \t]*(?P<exp>export\s+(?:default\s+)?)?(?:const|let|var)\s+(?P<name>[A-Za-z_$][\w$]*)\s*(?::\s*[^=]+?)?=\s*(?P<async>async\s+)?(?:\((?P<args>[^)]*)\)|(?P<arg1>[A-Za-z_$][\w$]*))\s*=>`;
-const JS_CLASS = String.raw`^[ \t]*(?P<exp>export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(?P<name>[A-Za-z_$][\w$]*)(?:\s+extends\s+(?P<base>[A-Za-z_$][\w$.]*))?`;
-const JS_IMPORT = String.raw`^[ \t]*(?:import\s+.+?from\s+['"](?P<mod>[^'"]+)['"]|import\s+['"](?P<mod2>[^'"]+)['"]|const\s+.+?=\s*require\(['"](?P<mod3>[^'"]+)['"]\))`;
-const JS_TEST = "^[ \\t]*(?P<kind>describe|it|test)\\s*\\(\\s*['\"`](?P<name>[^'\"`]+)['\"`]";
-const JS_METHOD = String.raw`^[ \t]*(?P<async>async\s+)?(?P<gs>get\s+|set\s+)?(?P<gen>\*\s*)?(?P<name>[A-Za-z_$#][\w$]*)\s*\((?P<args>[^)]*)\)\s*\{`;
+const JS_FUNC = new RegExp(
+  String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?<async>async\s+)?function(?<gen>\s*\*)?\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)\s*\((?<args>[^)]*)\)`,
+  "gmu",
+);
+const JS_ARROW = new RegExp(
+  String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?:const|let|var)\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)\s*(?::\s*[^=]+?)?=\s*(?<async>async\s+)?(?:\((?<args>[^)]*)\)|(?<arg1>[A-Za-z_$][\p{L}\p{N}_$]*))\s*=>`,
+  "gmu",
+);
+const JS_CLASS = new RegExp(
+  String.raw`^[ \t]*(?<exp>export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(?<name>[A-Za-z_$][\p{L}\p{N}_$]*)(?:\s+extends\s+(?<base>[A-Za-z_$][\p{L}\p{N}_$.]*))?`,
+  "gmu",
+);
+const JS_IMPORT = new RegExp(
+  String.raw`^[ \t]*(?:import\s+.+?from\s+['"](?<mod>[^'"]+)['"]|import\s+['"](?<mod2>[^'"]+)['"]|const\s+.+?=\s*require\(['"](?<mod3>[^'"]+)['"]\))`,
+  "gmu",
+);
+const JS_TEST = new RegExp(
+  "^[ \\t]*(?<kind>describe|it|test)\\s*\\(\\s*['\"`](?<name>[^'\"`]+)['\"`]",
+  "gmu",
+);
+const JS_METHOD = new RegExp(
+  String.raw`^[ \t]*(?<async>async\s+)?(?<gs>get\s+|set\s+)?(?<gen>\*\s*)?(?<name>[A-Za-z_$#][\p{L}\p{N}_$]*)\s*\((?<args>[^)]*)\)\s*\{`,
+  "gmu",
+);
 
 /** `_find_class_body_end_pos` (`ligne` faux) ou `_find_block_end` (`ligne` vrai) : accolade fermante, chaînes et commentaires sautés. */
 function finDeBloc(texte: string, accolade: number, lignes: Lignes, ligne: boolean): number {
@@ -143,7 +146,6 @@ function finDeBloc(texte: string, accolade: number, lignes: Lignes, ligne: boole
 
 /** `_extract_js_class_methods`. */
 function methodesJs(corps: string, decalage: number, texte: string, lignes: Lignes): Dict[] {
-  const m = motif(JS_METHOD, RE_MULTILINE);
   const SAUTER = new Set([
     "if",
     "for",
@@ -160,26 +162,26 @@ function methodesJs(corps: string, decalage: number, texte: string, lignes: Lign
   ]);
   const vues = new Set<number>();
   const sortie: Dict[] = [];
-  for (const c of trouverTout(m, corps)) {
-    const nom = groupe(m, c, "name") as string;
+  for (const c of corps.matchAll(JS_METHOD)) {
+    const nom = groupe(c, "name") as string;
     if (SAUTER.has(nom) && nom !== "constructor") continue;
-    const ligne = lignes.de(decalage + c.debut);
+    const ligne = lignes.de(decalage + c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
-    const accolade = decalage + corps.indexOf("{", c.fin);
+    const accolade = decalage + corps.indexOf("{", finDe(c));
     const fin = accolade > decalage ? finDeBloc(texte, accolade, lignes, true) : ligne;
-    const gs = stripPy(groupe(m, c, "gs") ?? "");
+    const gs = stripPy(groupe(c, "gs") ?? "");
     let kind = "method";
     if (gs === "get") kind = "getter";
     else if (gs === "set") kind = "setter";
     if (nom === "constructor") kind = "constructor";
     const sig =
-      (groupe(m, c, "async") ? "async " : "") +
+      (groupe(c, "async") ? "async " : "") +
       (gs ? gs + " " : "") +
-      (groupe(m, c, "gen") ? "*" : "") +
+      (groupe(c, "gen") ? "*" : "") +
       nom +
       "(" +
-      stripPy(groupe(m, c, "args") ?? "") +
+      stripPy(groupe(c, "args") ?? "") +
       ")";
     sortie.push({ kind, name: nom, line: ligne, end_line: fin, signature: sig });
   }
@@ -192,94 +194,86 @@ export function outlineJs(texte: string): Dict[] {
   const items: Dict[] = [];
   const vues = new Set<number>();
   const tete = splitlinesPy(texte).slice(0, 80).join("\n");
-  const imp = motif(JS_IMPORT, RE_MULTILINE);
-  for (const c of trouverTout(imp, tete)) {
-    const mod = groupe(imp, c, "mod") || groupe(imp, c, "mod2") || groupe(imp, c, "mod3");
-    if (mod) items.push({ kind: "import", name: mod, line: lignes.de(c.debut) });
+  for (const c of tete.matchAll(JS_IMPORT)) {
+    const mod = groupe(c, "mod") || groupe(c, "mod2") || groupe(c, "mod3");
+    if (mod) items.push({ kind: "import", name: mod, line: lignes.de(c.index) });
   }
-  const fn = motif(JS_FUNC, RE_MULTILINE);
-  for (const c of trouverTout(fn, texte)) {
-    const ligne = lignes.de(c.debut);
+  for (const c of texte.matchAll(JS_FUNC)) {
+    const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
-    const accolade = texte.indexOf("{", c.fin);
+    const accolade = texte.indexOf("{", finDe(c));
     items.push({
       kind: "function",
-      name: groupe(fn, c, "name"),
+      name: groupe(c, "name"),
       line: ligne,
       end_line: accolade > 0 ? finDeBloc(texte, accolade, lignes, true) : ligne,
       signature:
-        (groupe(fn, c, "exp") ? "export " : "") +
-        (groupe(fn, c, "async") ? "async " : "") +
+        (groupe(c, "exp") ? "export " : "") +
+        (groupe(c, "async") ? "async " : "") +
         "function" +
-        (groupe(fn, c, "gen") ?? "") +
+        (groupe(c, "gen") ?? "") +
         " " +
-        groupe(fn, c, "name") +
+        groupe(c, "name") +
         "(" +
-        stripPy(groupe(fn, c, "args") ?? "") +
+        stripPy(groupe(c, "args") ?? "") +
         ")",
     });
   }
-  const fl = motif(JS_ARROW, RE_MULTILINE);
-  for (const c of trouverTout(fl, texte)) {
-    const ligne = lignes.de(c.debut);
+  for (const c of texte.matchAll(JS_ARROW)) {
+    const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
     let fin = ligne;
-    const queue = Array.from(texte.slice(c.fin, c.fin + 8000))
+    const queue = Array.from(texte.slice(finDe(c), finDe(c) + 8000))
       .slice(0, 4000)
       .join("");
     const off = queue.indexOf("{");
     if (off >= 0 && Array.from(queue.slice(0, off)).length <= 4)
-      fin = finDeBloc(texte, c.fin + off, lignes, true);
-    const args = groupe(fl, c, "args") ?? groupe(fl, c, "arg1") ?? "";
+      fin = finDeBloc(texte, finDe(c) + off, lignes, true);
+    const args = groupe(c, "args") ?? groupe(c, "arg1") ?? "";
     items.push({
       kind: "function",
-      name: groupe(fl, c, "name"),
+      name: groupe(c, "name"),
       line: ligne,
       end_line: fin,
       signature:
-        (groupe(fl, c, "exp") ? "export " : "") +
+        (groupe(c, "exp") ? "export " : "") +
         "const " +
-        groupe(fl, c, "name") +
+        groupe(c, "name") +
         " = " +
-        (groupe(fl, c, "async") ? "async " : "") +
+        (groupe(c, "async") ? "async " : "") +
         "(" +
         stripPy(args) +
         ") => …",
     });
   }
-  const cl = motif(JS_CLASS, RE_MULTILINE);
-  for (const c of trouverTout(cl, texte)) {
-    const ligne = lignes.de(c.debut);
+  for (const c of texte.matchAll(JS_CLASS)) {
+    const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
-    const accolade = texte.indexOf("{", c.fin);
+    const accolade = texte.indexOf("{", finDe(c));
     const fin = accolade > 0 ? finDeBloc(texte, accolade, lignes, true) : ligne;
-    const debutCorps = accolade > 0 ? accolade + 1 : c.fin;
-    const finCorps = accolade > 0 ? finDeBloc(texte, accolade, lignes, false) : c.fin;
+    const debutCorps = accolade > 0 ? accolade + 1 : finDe(c);
+    const finCorps = accolade > 0 ? finDeBloc(texte, accolade, lignes, false) : finDe(c);
     const methodes = methodesJs(texte.slice(debutCorps, finCorps), debutCorps, texte, lignes);
-    const base = groupe(cl, c, "base");
+    const base = groupe(c, "base");
     const item: Dict = {
       kind: "class",
-      name: groupe(cl, c, "name"),
+      name: groupe(c, "name"),
       line: ligne,
       end_line: fin,
       signature:
-        (groupe(cl, c, "exp") ? "export " : "") +
-        "class " +
-        groupe(cl, c, "name") +
-        (base ? " extends " + base : ""),
+        (groupe(c, "exp") ? "export " : "") + "class " + groupe(c, "name") + (base ? " extends " + base : ""),
     };
     if (methodes.length) item["children"] = methodes;
     items.push(item);
   }
-  const ts = motif(JS_TEST, RE_MULTILINE);
   let tests = 0;
-  for (const c of trouverTout(ts, texte)) {
-    const ligne = lignes.de(c.debut);
+  for (const c of texte.matchAll(JS_TEST)) {
+    const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
-    items.push({ kind: groupe(ts, c, "kind"), name: groupe(ts, c, "name"), line: ligne });
+    items.push({ kind: groupe(c, "kind"), name: groupe(c, "name"), line: ligne });
     if (++tests >= 200) break;
   }
   return items
@@ -288,13 +282,15 @@ export function outlineJs(texte: string): Dict[] {
     .map(([x]) => x);
 }
 
-const RF_SECTION = String.raw`^\*+\s*(Settings|Variables|Test\s*Cases?|Keywords?|Tasks?|Comments?)\s*\*+`;
+const DEUX_BLANCS = /\s{2,}|\t+/u;
+const RF_SECTION = new RegExp(
+  String.raw`^\*+\s*(Settings|Variables|Test\s*Cases?|Keywords?|Tasks?|Comments?)\s*\*+`,
+  "iu",
+);
 
 /** `_outline_robot` : sections, tests, tâches, mots-clés, réglages et variables. */
 export function outlineRobot(texte: string): Dict[] {
   const items: Dict[] = [];
-  const section = motif(RF_SECTION, RE_IGNORECASE);
-  const deuxBlancs = motif(String.raw`\s{2,}|\t+`);
   let courante: string | null = null;
   let item: Dict | null = null;
   let noeud: Dict | null = null;
@@ -308,10 +304,10 @@ export function outlineRobot(texte: string): Dict[] {
     const i = k + 1;
     const net = rstripPy(ln);
     if (!net) return;
-    const c = chercher(section, net);
-    if (c !== null && c.debut === 0) {
+    const c = RF_SECTION.exec(net);
+    if (c !== null && c.index === 0) {
       vider();
-      let sec = lowerPy(c.groupe(1) as string).replaceAll(" ", "");
+      let sec = lowerPy(c[1] as string).replaceAll(" ", "");
       if (sec.includes("testcase")) sec = "test_cases";
       else if (sec.includes("keyword")) sec = "keywords";
       else if (sec.includes("variable")) sec = "variables";
@@ -333,8 +329,8 @@ export function outlineRobot(texte: string): Dict[] {
         end_line: i,
       };
     } else if (courante === "settings" && debut) {
-      const s = chercher(deuxBlancs, net);
-      const premier = s === null ? net : net.slice(0, s.debut);
+      const s = DEUX_BLANCS.exec(net);
+      const premier = s === null ? net : net.slice(0, s.index);
       const kind = ["library", "resource", "variables"].includes(lowerPy(premier)) ? "import" : "setting";
       (((noeud as Dict)["children"] ??= []) as Dict[]).push({ kind, name: net, line: i });
     } else if (courante === "variables" && debut) {
@@ -349,20 +345,22 @@ export function outlineRobot(texte: string): Dict[] {
   return items;
 }
 
-const BASH_FUNC = String.raw`^[ \t]*(?:function\s+)?(?P<name>[A-Za-z_][\w-]*)\s*\(\s*\)\s*\{`;
-const BASH_VAR = String.raw`^[ \t]*(?:export\s+|readonly\s+)?(?P<name>[A-Z_][A-Z0-9_]+)=`;
+const BASH_FUNC = new RegExp(
+  String.raw`^[ \t]*(?:function\s+)?(?<name>[A-Za-z_][\p{L}\p{N}_-]*)\s*\(\s*\)\s*\{`,
+  "gmu",
+);
+const BASH_VAR = new RegExp(String.raw`^[ \t]*(?:export\s+|readonly\s+)?(?<name>[A-Z_][A-Z0-9_]+)=`, "gmu");
 
 /** `_outline_bash` : fonctions (accolades comptées) et variables en majuscules hors des fonctions. */
 export function outlineBash(texte: string): Dict[] {
   const lignes = new Lignes(texte);
   const items: Dict[] = [];
   const vues = new Set<number>();
-  const fn = motif(BASH_FUNC, RE_MULTILINE);
-  for (const c of trouverTout(fn, texte)) {
-    const ligne = lignes.de(c.debut);
+  for (const c of texte.matchAll(BASH_FUNC)) {
+    const ligne = lignes.de(c.index);
     if (vues.has(ligne)) continue;
     vues.add(ligne);
-    let i = texte.indexOf("{", c.fin - 1);
+    let i = texte.indexOf("{", finDe(c) - 1);
     let profondeur = 0;
     let fin = ligne;
     if (i < 0) i = texte.length - 1;
@@ -378,16 +376,15 @@ export function outlineBash(texte: string): Dict[] {
       }
       i++;
     }
-    const nom = groupe(fn, c, "name") as string;
+    const nom = groupe(c, "name") as string;
     items.push({ kind: "function", name: nom, line: ligne, end_line: fin, signature: `${nom}()` });
   }
-  const va = motif(BASH_VAR, RE_MULTILINE);
   const fonctions = items.slice();
-  for (const c of trouverTout(va, texte)) {
-    const ligne = lignes.de(c.debut);
+  for (const c of texte.matchAll(BASH_VAR)) {
+    const ligne = lignes.de(c.index);
     if (fonctions.some((it) => (it["line"] as number) < ligne && ligne <= (it["end_line"] as number)))
       continue;
-    items.push({ kind: "variable", name: groupe(va, c, "name"), line: ligne });
+    items.push({ kind: "variable", name: groupe(c, "name"), line: ligne });
   }
   return items
     .map((x, i) => [x, i] as const)
@@ -404,22 +401,24 @@ function lignesDe(texte: string): Lignes {
 }
 
 /** Première correspondance à partir de la ligne `pres` (recherche depuis le début de cette ligne). */
-function depuisLigne(m: MotifPy, texte: string, pres: number): number | null {
+function depuisLigne(m: RegExp, texte: string, pres: number): number | null {
   const lignes = lignesDe(texte);
-  const c = chercher(m, texte, lignes.debut(pres));
-  return c === null ? null : lignes.de(c.debut);
+  m.lastIndex = lignes.debut(pres);
+  const c = m.exec(texte);
+  return c === null ? null : lignes.de(c.index);
 }
 
 /** `_yaml_locate_key` : première ligne `clé:` à partir de `pres`, sinon la dernière vue avant, sinon `pres`. */
 export function localiserCle(texte: string, cle: string, pres = 1): number {
   if (!cle) return pres;
-  const m = motif(String.raw`^[ \t]*(?:- )?(?P<k>` + echapperPy(cle) + String.raw`)\s*:`, RE_MULTILINE);
+  const m = new RegExp(String.raw`^[ \t]*(?:- )?(?<k>${escapeLiteral(cle)})\s*:`, "gmu");
   const trouvee = depuisLigne(m, texte, pres);
   if (trouvee !== null) return trouvee;
   const lignes = lignesDe(texte);
   let meilleure = 0;
-  for (const c of trouverTout(m, texte)) {
-    const l = lignes.de(c.debut);
+  m.lastIndex = 0;
+  for (const c of texte.matchAll(m)) {
+    const l = lignes.de(c.index);
     if (l >= pres) break;
     meilleure = l;
   }
@@ -429,10 +428,7 @@ export function localiserCle(texte: string, cle: string, pres = 1): number {
 /** `_yaml_locate_name_value` : ligne `name: <valeur>` (guillemets tolérés) à partir de `pres`. */
 export function localiserNom(texte: string, valeur: string, pres = 1): number {
   if (!valeur) return pres;
-  const m = motif(
-    String.raw`^[ \t]*(?:- )?name\s*:\s*['"]?` + echapperPy(valeur) + String.raw`['"]?\s*$`,
-    RE_MULTILINE,
-  );
+  const m = new RegExp(String.raw`^[ \t]*(?:- )?name\s*:\s*['"]?${escapeLiteral(valeur)}['"]?\s*$`, "gmu");
   return depuisLigne(m, texte, pres) ?? pres;
 }
 
@@ -477,11 +473,10 @@ export function outlineJson(texte: string): Dict[] {
   return [{ kind: "root", name: "<value>", line: 1, type: typeJson(donnees) }];
 }
 
-const MD_TITRE = String.raw`^(?P<hash>#{1,6})\s+(?P<text>.+?)\s*#*\s*$`;
+const MD_TITRE = new RegExp(String.raw`^(?<hash>#{1,6})\s+(?<text>.+?)\s*#*\s*$`, "mu");
 
 /** `_outline_markdown` : titres imbriqués, blocs de code ``` sautés. */
 export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dict[] {
-  const m = motif(MD_TITRE, RE_MULTILINE);
   const plats: { niveau: number; kind: string; name: string; line: number }[] = [];
   let code = false;
   splitlinesPy(texte).forEach((ln, k) => {
@@ -490,11 +485,11 @@ export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dic
       return;
     }
     if (code) return;
-    const c = chercher(m, ln);
-    if (c === null || c.debut !== 0) return;
-    const niveau = (groupe(m, c, "hash") as string).length;
+    const c = MD_TITRE.exec(ln);
+    if (c === null || c.index !== 0) return;
+    const niveau = (groupe(c, "hash") as string).length;
     if (niveau > maxDepth) return;
-    plats.push({ niveau, kind: `h${niveau}`, name: stripPy(groupe(m, c, "text") as string), line: k + 1 });
+    plats.push({ niveau, kind: `h${niveau}`, name: stripPy(groupe(c, "text") as string), line: k + 1 });
   });
   const racine: Dict[] = [];
   const pile: [number, Dict][] = [];

@@ -12,6 +12,7 @@ import {
   strPy,
   urlsplit,
   veritePy,
+  ErreurPython,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { CodeErreurSecret } from "@elpis/contracts";
@@ -93,8 +94,9 @@ function schemaHttp(url: string): string {
   try {
     const s = lowerPy(urlsplit(url).scheme || "");
     return s === "http" ? s : "https";
-  } catch {
-    return "https";
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof ErreurPython) return "https";
+    throw e;
   }
 }
 

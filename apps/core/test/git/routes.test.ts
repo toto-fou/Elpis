@@ -56,6 +56,7 @@ const sansPortee = (corps: string): string =>
   corps
     .replace(/"path":(?:"[^"]*"|null),/gu, "")
     .replace(/,"to_verify":(?:true|false)/gu, "")
+    .replace(/,"token_unreadable":(?:true|false)/gu, "")
     .replaceAll("Compte introuvable", "Connecteur introuvable");
 /** Écart voulu (portée par chemin) : la liste est triée par hôte puis portée, celle du Python par hôte puis libellé : remise dans son ordre avant comparaison. */
 function ordrePython(corps: string): string {

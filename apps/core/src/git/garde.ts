@@ -2,7 +2,7 @@
 /** apps/core/src/git/garde.ts — garde SSRF des appels git (`check_remote_url` de git/ssrf.py) : adresses validées réutilisées pour la connexion, boucle, lien local et réseaux des conteneurs de la machine (les bacs) refusés même pour un hôte enregistré, hôte non résolu refusé. */
 import { lookup } from "node:dns/promises";
 
-import { adresseIpOuNul, hostname, port, texteIp, urlsplit } from "@elpis/common";
+import { adresseIpOuNul, hostname, port, texteIp, urlsplit, warnThrottled } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
 import type { HoteMachine, Resolveur } from "@elpis/security";
@@ -57,7 +57,8 @@ export async function gardeGit(url: string, options: OptionsGardeGit): Promise<V
   if (vues.adresses === null) {
     try {
       vues.adresses = await resoudre((hostname(p) ?? "").toLowerCase(), port(p) || null);
-    } catch {
+    } catch (e) {
+      warnThrottled("[git] address resolution", e);
       return NON_RESOLU;
     }
   }

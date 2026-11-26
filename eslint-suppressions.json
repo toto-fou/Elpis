@@ -279,31 +279,6 @@
       "count": 3
     }
   },
-  "apps/core/src/git/connecteurs.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "apps/core/src/git/garde.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/git/http.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/git/resolveur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/git/routes.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/core/src/identity/essai.ts": {
     "elpis/no-silent-failure": {
       "count": 2

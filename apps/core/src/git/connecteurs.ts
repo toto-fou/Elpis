@@ -10,6 +10,9 @@ import {
   urlsplit,
   veritePy,
   versFlottantPy,
+  bestEffort,
+  ErreurPython,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nomDeriveCoffre } from "@elpis/db";
@@ -133,7 +136,7 @@ function ligneDe(r: Record<string, unknown>): LigneConnecteur {
   };
 }
 
-type PorteeCompte = Pick<LigneConnecteur, "host" | "path">;
+type PorteeCompte = Pick<LigneConnecteur, "id" | "host" | "path">;
 
 /** Portée du coffre d'un compte git : son hôte, et son chemin s'il en a un. */
 function porteeDuCompte(l: PorteeCompte): { host: string; path?: string } {
@@ -147,22 +150,33 @@ function cibleDuCompte(l: PorteeCompte, chemin?: string | null): string {
 }
 
 /** Secret utilisable par ce compte git : genre `git`, actif, portée sur son hôte et son chemin (un compte sans portée garde celle du secret), déchiffrable par la clé courante. */
-function jetonLisible(s: LigneSecret | undefined, l: PorteeCompte): boolean {
-  if (s === undefined || s.kind !== "git" || s.state !== "active") return false;
+function etatJeton(s: LigneSecret | undefined, l: PorteeCompte): "readable" | "absent" | "unreadable" {
+  if (s === undefined || s.kind !== "git" || s.state !== "active") return "absent";
   const p = porteeGit(porteeDe(s));
-  if (p.host !== hoteExact(l.host) || (l.path !== null && p.path !== l.path)) return false;
+  if (p.host !== hoteExact(l.host) || (l.path !== null && p.path !== l.path)) return "absent";
   try {
-    return dechiffrerLigne(s) !== "";
-  } catch {
-    return false;
+    return dechiffrerLigne(s) !== "" ? "readable" : "absent";
+  } catch (e) {
+    warnThrottled(`[git] connector ${l.id} (${l.host}) token unreadable`, e);
+    return "unreadable";
   }
 }
 
-/** `_public` : vue sans jeton (réponses HTTP) ; `has_token` vrai seulement si le jeton du coffre est utilisable ; `to_verify` : jeton importé du bac, que son propriétaire n'a pas encore vérifié. */
+function jetonLisible(s: LigneSecret | undefined, l: PorteeCompte): boolean {
+  return etatJeton(s, l) === "readable";
+}
+
+/** `_public` : vue sans jeton (réponses HTTP) ; `has_token` vrai seulement si le jeton du coffre est utilisable, `token_unreadable` si le coffre ne sait pas le déchiffrer ; `to_verify` : jeton importé du bac, que son propriétaire n'a pas encore vérifié. */
 function publique(r: Record<string, unknown>, secrets: ReadonlyMap<number, LigneSecret>): Dict {
   const l = ligneDe(r);
   const s = l.secret_id === null ? undefined : secrets.get(l.secret_id);
-  return { ...colonnes(r), has_token: jetonLisible(s, l), to_verify: s?.state === "unverified" };
+  const etat = etatJeton(s, l);
+  return {
+    ...colonnes(r),
+    has_token: etat === "readable",
+    to_verify: s?.state === "unverified",
+    token_unreadable: etat === "unreadable",
+  };
 }
 
 function maintenant(): number {
@@ -191,8 +205,9 @@ export async function getConnector(x: Executeur, uid: number, cid: number): Prom
 function identifiant(u: string): string | null {
   try {
     return validerIdentifiant(u);
-  } catch {
-    return null;
+  } catch (e) {
+    if (e instanceof ErreurSecret) return null;
+    throw e;
   }
 }
 
@@ -502,7 +517,9 @@ export async function listConnectorScopes(
 
 /** `bump_last_used` : au mieux, une écriture manquée ne gêne jamais la résolution. */
 export async function bumpLastUsed(x: Executeur, cid: number): Promise<void> {
-  await x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [maintenant(), cid]).catch(() => undefined);
+  await bestEffort("[git] connector last_used update", () =>
+    x.run("UPDATE git_connectors SET last_used=? WHERE id=?", [maintenant(), cid]),
+  );
 }
 
 export interface IdentifiantGit {
@@ -524,8 +541,9 @@ export function hoteJoint(remoteUrl: string, detecte: string): string {
     const n = port(p);
     const joint = `${h.includes(":") ? `[${h}]` : h}${n === null ? "" : `:${n}`}`;
     return joint === detecte && urlNonAmbigue(url) ? detecte : "";
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    throw e;
   }
 }
 
@@ -553,8 +571,9 @@ export function cheminDeLUrl(remoteUrl: string): string | null {
       const p = urlsplit(url);
       if (p.query || p.fragment || !p.path.startsWith("/")) return null;
       chemin = rstripPy(p.path, "/");
-    } catch {
-      return null;
+    } catch (e) {
+      if (e instanceof RangeError || e instanceof ErreurPython) return null;
+      throw e;
     }
     brut = (chemin.endsWith(".git") ? chemin.slice(0, -4) : chemin).slice(1);
   } else {

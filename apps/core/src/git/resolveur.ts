@@ -11,6 +11,9 @@ import {
   stripPy,
   strPy,
   urlsplit,
+  ErreurPython,
+  warnThrottled,
+  ErreurLecturePy,
 } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -119,8 +122,15 @@ export async function importLegacyGitCredentials(
   let entrees: unknown;
   try {
     entrees = pyJsonLoads(new TextDecoder("utf-8", { ignoreBOM: true }).decode(donnees), { mode: "natif" });
-  } catch {
-    return 0;
+  } catch (e) {
+    if (
+      e instanceof SyntaxError ||
+      e instanceof RangeError ||
+      e instanceof ErreurPython ||
+      e instanceof ErreurLecturePy
+    )
+      return 0;
+    throw e;
   }
   if (!estDict(entrees)) return 0;
   try {
@@ -162,7 +172,8 @@ export async function importLegacyGitCredentials(
       crees += 1;
     }
     return crees;
-  } catch {
+  } catch (e) {
+    warnThrottled("[git] sandbox file import", e);
     return -1;
   }
 }

@@ -20,6 +20,8 @@ import {
   urlparse,
   urlsplit,
   urlunparse,
+  bestEffort,
+  ErreurLecturePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
@@ -107,8 +109,14 @@ function corpsJson(octets: Buffer): unknown {
   if (!brut) return {};
   try {
     return pyJsonLoads(brut);
-  } catch {
-    return { _raw: prefixePy(brut, 500) };
+  } catch (e) {
+    const pasJson =
+      e instanceof SyntaxError ||
+      e instanceof RangeError ||
+      e instanceof ErreurPython ||
+      e instanceof ErreurLecturePy;
+    if (pasJson) return { _raw: prefixePy(brut, 500) };
+    throw e;
   }
 }
 
@@ -268,6 +276,6 @@ export async function httpJson(url: string, options: OptionsHttp = {}): Promise<
   } catch (e) {
     return erreurReseau(e);
   } finally {
-    await agent?.close().catch(() => undefined);
+    await bestEffort("[git] http agent close", async () => agent?.close());
   }
 }

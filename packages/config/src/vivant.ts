@@ -20,11 +20,8 @@ import {
   isErrno,
   warnThrottled,
   intPy,
-  maxPy,
-  minPy,
   pyJsonDumps,
   strPy,
-  stripPy,
   veritePy,
 } from "@elpis/common";
 
@@ -80,7 +77,7 @@ let cacheA = 0;
 const derniersRechargements = { desktop: 0, compression: 0, memoire: 0 };
 
 function borner(bas: number, haut: number, x: number): number {
-  return maxPy(bas, minPy(haut, x));
+  return Math.max(bas, Math.min(haut, x));
 }
 
 /** Vue partagée et gelée de config.json : relue si mtime, taille ou inode changent, et au plus tard après 1 s. */
@@ -166,8 +163,8 @@ export function sessionCookieAttrs(): AttributsCookie {
 
 /** Plafond de conversations actives relu à chaque appel ; `APP_MAX_RECENT_CHATS` prime ; plancher 1. */
 export function maxRecentChats(): number {
-  if (process.env["APP_MAX_RECENT_CHATS"] !== undefined) return maxPy(1, config.MAX_RECENT_CHATS);
-  return maxPy(
+  if (process.env["APP_MAX_RECENT_CHATS"] !== undefined) return Math.max(1, config.MAX_RECENT_CHATS);
+  return Math.max(
     1,
     asInt(liveConfigValue("app.max_recent_chats", config.MAX_RECENT_CHATS), config.MAX_RECENT_CHATS),
   );
@@ -219,7 +216,7 @@ export function sandboxImportMaxPct(): number {
     if (!(e instanceof ErreurPython) || e.type === "OverflowError") throw e;
     pct = config.SANDBOX_IMPORT_MAX_PCT_DEFAULT;
   }
-  return maxPy(1, minPy(100, pct));
+  return Math.max(1, Math.min(100, pct));
 }
 
 /** `APP_DB_PASSWORD`, sinon `.db_password` du dossier de la base (relu à chaque connexion), sinon `""`. */
@@ -227,7 +224,7 @@ export function dbPassword(): string {
   const explicite = process.env["APP_DB_PASSWORD"];
   if (explicite) return explicite;
   try {
-    return stripPy(lireTextePy(pyJoin(pyParent(config.DB_PATH), ".db_password")));
+    return lireTextePy(pyJoin(pyParent(config.DB_PATH), ".db_password")).trim();
   } catch (e) {
     if (estErreurSysteme(e)) return "";
     throw e;
@@ -345,13 +342,13 @@ export function reloadDesktopConfigFromDisk(force = false): boolean {
   const brut = readJsonFile(config.CONFIG_JSON_PATH);
   const { texte, entier } = lecteurs(brut);
   const c = config;
-  c.VISION_ENDPOINT_URL = stripPy(texte("vision.endpoint_url", c.VISION_ENDPOINT_URL));
-  c.VISION_FORMAT = stripPy(texte("vision.format", c.VISION_FORMAT)).toLowerCase() || "omniparser";
+  c.VISION_ENDPOINT_URL = texte("vision.endpoint_url", c.VISION_ENDPOINT_URL).trim();
+  c.VISION_FORMAT = texte("vision.format", c.VISION_FORMAT).trim().toLowerCase() || "omniparser";
   c.VISION_PROMPT = texte("vision.prompt", c.VISION_PROMPT);
-  c.VISION_MODEL = stripPy(texte("vision.model", c.VISION_MODEL));
+  c.VISION_MODEL = texte("vision.model", c.VISION_MODEL).trim();
   c.VISION_PASSES = borner(1, 3, entier("vision.passes", c.VISION_PASSES));
   c.VISION_TIMEOUT_SEC = borner(5, 300, entier("vision.timeout_sec", c.VISION_TIMEOUT_SEC));
-  c.VISION_A11Y_SKIP_MIN = maxPy(0, entier("vision.a11y_skip_min", c.VISION_A11Y_SKIP_MIN));
+  c.VISION_A11Y_SKIP_MIN = Math.max(0, entier("vision.a11y_skip_min", c.VISION_A11Y_SKIP_MIN));
   const carte = deepGet(brut, "vision.response_map", c.VISION_RESPONSE_MAP);
   c.VISION_RESPONSE_MAP = estDict(carte) ? carte : {};
   c.DESKTOP_AGENT_TIMEOUT_SEC = borner(
@@ -359,19 +356,19 @@ export function reloadDesktopConfigFromDisk(force = false): boolean {
     300,
     entier("desktop.agent_timeout_sec", c.DESKTOP_AGENT_TIMEOUT_SEC),
   );
-  c.DESKTOP_REPLAY_SELF_HEAL_MAX = maxPy(
+  c.DESKTOP_REPLAY_SELF_HEAL_MAX = Math.max(
     0,
     entier("desktop.replay_self_heal_max", c.DESKTOP_REPLAY_SELF_HEAL_MAX),
   );
   c.DESKTOP_STALE_FRAME_HAM = borner(0, 64, entier("desktop.stale_frame_ham", c.DESKTOP_STALE_FRAME_HAM));
   c.DESKTOP_SCREENSHOT_FORMAT =
-    stripPy(texte("desktop.screenshot_format", c.DESKTOP_SCREENSHOT_FORMAT)).toLowerCase() || "png";
+    texte("desktop.screenshot_format", c.DESKTOP_SCREENSHOT_FORMAT).trim().toLowerCase() || "png";
   c.DESKTOP_SCREENSHOT_QUALITY = borner(
     40,
     95,
     entier("desktop.screenshot_quality", c.DESKTOP_SCREENSHOT_QUALITY),
   );
-  c.DESKTOP_TOOL_RESULT_MAX_CHARS = maxPy(
+  c.DESKTOP_TOOL_RESULT_MAX_CHARS = Math.max(
     8000,
     entier("desktop.tool_result_max_chars", c.DESKTOP_TOOL_RESULT_MAX_CHARS),
   );
@@ -421,15 +418,11 @@ export function reloadCompressionConfigFromDisk(force = false): boolean {
     20,
     entier("llm.compression.keep_bridge_turns", c.COMPRESSION_KEEP_BRIDGE),
   );
-  c.COMPRESSION_EXTERNAL_MODEL = stripPy(
-    texte("llm.compression.external_model", c.COMPRESSION_EXTERNAL_MODEL),
-  );
+  c.COMPRESSION_EXTERNAL_MODEL = texte("llm.compression.external_model", c.COMPRESSION_EXTERNAL_MODEL).trim();
   c.COMPRESSION_ENDPOINT_URL = normaliserUrlCompression(
-    stripPy(texte("llm.compression.endpoint_url", c.COMPRESSION_ENDPOINT_URL)),
+    texte("llm.compression.endpoint_url", c.COMPRESSION_ENDPOINT_URL).trim(),
   );
-  c.COMPRESSION_ENDPOINT_MODEL = stripPy(
-    texte("llm.compression.endpoint_model", c.COMPRESSION_ENDPOINT_MODEL),
-  );
+  c.COMPRESSION_ENDPOINT_MODEL = texte("llm.compression.endpoint_model", c.COMPRESSION_ENDPOINT_MODEL).trim();
   c.COMPRESSION_ENDPOINT_TIMEOUT_SEC = borner(
     10,
     600,
@@ -440,7 +433,10 @@ export function reloadCompressionConfigFromDisk(force = false): boolean {
     64,
     entier("llm.compression.max_per_chat", c.COMPRESSION_MAX_PER_CHAT),
   );
-  c.COMPACTION_BUFFER_TOKENS = maxPy(0, entier("llm.compaction.buffer_tokens", c.COMPACTION_BUFFER_TOKENS));
+  c.COMPACTION_BUFFER_TOKENS = Math.max(
+    0,
+    entier("llm.compaction.buffer_tokens", c.COMPACTION_BUFFER_TOKENS),
+  );
   c.COMPACTION_PARTIAL_TARGET_RATIO = borner(
     0.2,
     0.9,
@@ -451,8 +447,8 @@ export function reloadCompressionConfigFromDisk(force = false): boolean {
   const seuilJetons = entier("llm.compaction.threshold_tokens", c.COMPACTION_THRESHOLD_TOKENS);
   c.COMPACTION_THRESHOLD_TOKENS = seuilJetons <= 0 ? 0 : borner(2_048, 4_000_000, seuilJetons);
   c.PRUNE_ENABLED = vrai("llm.prune.enabled", c.PRUNE_ENABLED);
-  c.PRUNE_PROTECT_TOKENS = maxPy(0, entier("llm.prune.protect_tokens", c.PRUNE_PROTECT_TOKENS));
-  c.PRUNE_MIN_TOKENS = maxPy(0, entier("llm.prune.min_tokens", c.PRUNE_MIN_TOKENS));
+  c.PRUNE_PROTECT_TOKENS = Math.max(0, entier("llm.prune.protect_tokens", c.PRUNE_PROTECT_TOKENS));
+  c.PRUNE_MIN_TOKENS = Math.max(0, entier("llm.prune.min_tokens", c.PRUNE_MIN_TOKENS));
   derniersRechargements.compression = mtime;
   return true;
 }

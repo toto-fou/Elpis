@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { rstripPy, stripPy } from "@elpis/common";
+import { trimEndChars } from "@elpis/common";
 
 import { estDict } from "./brut";
 import type { Dict } from "./brut";
@@ -65,7 +65,7 @@ function section(v: unknown, cle: string): Dict {
 }
 
 function texte(v: unknown, defaut: string): string {
-  return typeof v === "string" && stripPy(v) ? stripPy(v) : defaut;
+  return typeof v === "string" && v.trim() ? v.trim() : defaut;
 }
 
 /** Entier JSON dans `[bas, haut]`, sinon le défaut (ni texte, ni flottant, ni booléen). */
@@ -88,7 +88,7 @@ export function urlHttp(v: unknown, defaut: string): string {
     if (e instanceof TypeError) return defaut;
     throw e;
   }
-  return rstripPy(brut, "/");
+  return trimEndChars(brut, "/");
 }
 
 /** Identifiants de groupes positifs, dédoublonnés, 200 au plus ; le reste est ignoré. */
@@ -114,12 +114,12 @@ export function lireQuotasRag(v: unknown, defaut: Readonly<QuotasRag> = QUOTAS_R
 
 /** `QDRANT_API_KEY` (valeur), sinon le fichier `QDRANT_API_KEY_FILE` (lu seulement, blancs retirés) ; absent ou illisible : clé vide et avertissement nommant la variable. */
 export function cleApiQdrant(env: NodeJS.ProcessEnv = process.env): string {
-  const valeur = stripPy(env["QDRANT_API_KEY"] ?? "");
+  const valeur = (env["QDRANT_API_KEY"] ?? "").trim();
   if (valeur) return valeur;
-  const fichier = stripPy(env["QDRANT_API_KEY_FILE"] ?? "");
+  const fichier = (env["QDRANT_API_KEY_FILE"] ?? "").trim();
   if (!fichier) return "";
   try {
-    return stripPy(readFileSync(fichier, "utf8"));
+    return readFileSync(fichier, "utf8").trim();
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code ?? "erreur";
     if (!avertis.has(fichier)) {
@@ -134,7 +134,7 @@ export function cleApiQdrant(env: NodeJS.ProcessEnv = process.env): string {
 const avertis = new Set<string>();
 
 function dossierMagasin(v: unknown): string {
-  const env = stripPy(process.env["RAG_STORE_DIR"] ?? "");
+  const env = (process.env["RAG_STORE_DIR"] ?? "").trim();
   const choisi = env || texte(v, "");
   const defaut = path.join(path.dirname(config.DB_PATH), "rag");
   if (!choisi || choisi.includes("\0")) return defaut;

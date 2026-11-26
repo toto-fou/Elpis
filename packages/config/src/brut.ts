@@ -20,7 +20,6 @@ import {
   pyPath,
   realpathPy,
   rstripPy,
-  stripPy,
   strPy,
   veritePy,
 } from "@elpis/common";
@@ -106,7 +105,7 @@ export function asFloat(v: unknown, defaut: number): number {
 /** `None` et un texte blanc valent « absent » : une variable d'env vide n'écrase pas config.json. */
 export function asStr(v: unknown, defaut: string): string {
   if (v === null || v === undefined) return defaut;
-  if (typeof v === "string") return stripPy(v) ? v : defaut;
+  if (typeof v === "string") return v.trim() ? v : defaut;
   return strPy(v);
 }
 
@@ -115,12 +114,12 @@ const ENV_FAUX: ReadonlySet<string> = new Set(["0", "false", "no", "off"]);
 
 /** Interrupteur d'env qui ne fait qu'allumer : 1/true/yes/on. */
 export function envVrai(v: unknown): boolean {
-  return ENV_VRAI.has(stripPy(asStr(v, "")).toLowerCase());
+  return ENV_VRAI.has(asStr(v, "").trim().toLowerCase());
 }
 
 /** Env positionnée (1/true/yes/on ou 0/false/no/off) sinon vérité de Python du défaut (`"false"` est vrai). */
 export function asBool(envVal: unknown, cfgDefaut: unknown): boolean {
-  const s = stripPy(asStr(envVal, "")).toLowerCase();
+  const s = asStr(envVal, "").trim().toLowerCase();
   if (ENV_VRAI.has(s)) return true;
   if (ENV_FAUX.has(s)) return false;
   return veritePy(cfgDefaut);

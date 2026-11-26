@@ -6,6 +6,7 @@ import path from "node:path";
 import { config } from "@elpis/config";
 import {
   bestEffort,
+  bestEffortDetached,
   CancelledError,
   clesOrdonnees,
   decoderJsonPy,
@@ -288,7 +289,7 @@ export function recordToolCallMetricSafe(
 ): void {
   const f = metriqueOutil();
   if (f === null) return;
-  void bestEffort("[loop] tool call metrics", () =>
+  bestEffortDetached("[loop] tool call metrics", () =>
     f({
       username,
       run_id: executionEnCours()?.id ?? strPy(chatId || "chat"),

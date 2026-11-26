@@ -268,6 +268,10 @@ const ERREURS = [
   ...gestionnairesMuets('CallExpression[callee.property.name="catch"]', 0),
   ...gestionnairesMuets('CallExpression[callee.property.name="then"][arguments.length=2]', 1),
 ].map((selector) => ({ selector, message: MESSAGE_ERREURS }));
+ERREURS.push({
+  selector: `UnaryExpression[operator="void"] > CallExpression[callee.name="bestEffort"]`,
+  message: "An unawaited bestEffort() rejects on cancellation (unhandled rejection): await it, or use bestEffortDetached() from @elpis/common.",
+});
 const regleErreurs = builtinRules.get("no-restricted-syntax");
 const PLUGIN_ELPIS = { rules: { "reglages-vifs": regleReglagesVifs, "no-silent-failure": regleErreurs } };
 const REGLES_ERREURS = {

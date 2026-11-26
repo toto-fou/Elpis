@@ -5,15 +5,11 @@ import {
   estErreurPython,
   getPy,
   intPy,
-  lowerPy,
-  maxPy,
-  minPy,
   ouPy,
-  rstripPy,
-  stripPy,
   strPy,
   texteOu,
   veritePy,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
@@ -34,8 +30,9 @@ function messageDe(e: unknown): string {
 /** Jeton masqué revenu du formulaire : le jeton enregistré, pour la même adresse seulement ; pour une autre, aucun. */
 function sansMasque(enregistree: Dict, brut: Dict): Dict {
   if (getPy(brut, "token") !== MASQUE_SECRET) return brut;
-  const envoyee = rstripPy(texteOu(getPy(brut, "endpoint_url"), ""), "/");
-  const memeAdresse = !envoyee || envoyee === rstripPy(texteOu(getPy(enregistree, "endpoint_url"), ""), "/");
+  const envoyee = trimEndChars(texteOu(getPy(brut, "endpoint_url"), ""), "/");
+  const memeAdresse =
+    !envoyee || envoyee === trimEndChars(texteOu(getPy(enregistree, "endpoint_url"), ""), "/");
   return { ...brut, token: memeAdresse ? texteOu(getPy(enregistree, "token"), "") : "" };
 }
 
@@ -47,21 +44,21 @@ export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section
   if (estDict(brut)) {
     for (const cle of CHAMPS_VOIX) {
       const v = getPy(brut, cle);
-      if (v !== null) base[cle] = stripPy(strPy(v));
+      if (v !== null) base[cle] = strPy(v).trim();
     }
     const verify = getPy(brut, "verify");
     if (verify !== null)
-      base["verify"] = verify !== false && !["false", "0"].includes(lowerPy(stripPy(strPy(verify))));
-    base["endpoint_url"] = rstripPy(texteOu(getPy(base, "endpoint_url"), ""), "/");
-    base["format"] = lowerPy(texteOu(getPy(base, "format"), ""));
+      base["verify"] = verify !== false && !["false", "0"].includes(strPy(verify).trim().toLowerCase());
+    base["endpoint_url"] = trimEndChars(texteOu(getPy(base, "endpoint_url"), ""), "/");
+    base["format"] = texteOu(getPy(base, "format"), "").toLowerCase();
     try {
       const delai = getPy(brut, "timeout_sec");
-      if (delai !== null) base["timeout_sec"] = maxPy(2, minPy(60, intPy(delai)));
+      if (delai !== null) base["timeout_sec"] = Math.max(2, Math.min(60, intPy(delai)));
     } catch (e) {
       if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
     }
   }
-  base["timeout_sec"] = minPy(intPy(ouPy(getPy(base, "timeout_sec"), 30)), 30);
+  base["timeout_sec"] = Math.min(intPy(ouPy(getPy(base, "timeout_sec"), 30)), 30);
   return base;
 }
 
@@ -152,7 +149,9 @@ export async function testerVoix(data: Dict, https: boolean, journal: Journal): 
 /** `POST /api/admin/voice/models` : modèles ou voix chargés par le serveur, valeurs du formulaire (sinon enregistrées). */
 export async function modelesVoix(data: Dict, journal: Journal): Promise<Dict> {
   const echec = (error: string): Dict => ({ ok: false, models: [], current: null, source: "", error });
-  const section = lowerPy(stripPy(strPy(ouPy(getPy(data, "section"), ""))));
+  const section = strPy(ouPy(getPy(data, "section"), ""))
+    .trim()
+    .toLowerCase();
   if (section !== "stt" && section !== "tts") return echec("Section inconnue : « stt » ou « tts ».");
   const cfg = fusionVoix(configVoix(), { [section]: data }, section);
   if (!veritePy(cfg["endpoint_url"])) return echec("Aucune adresse renseignée.");

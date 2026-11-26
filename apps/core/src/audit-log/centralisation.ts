@@ -6,7 +6,7 @@ import { open, readdir } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 
-import { bestEffort, isErrno, rstripPy, warnThrottled } from "@elpis/common";
+import { bestEffort, isErrno, warnThrottled, trimEndChars } from "@elpis/common";
 
 export type AgentSyslog = "rsyslog" | "syslog-ng";
 
@@ -342,7 +342,7 @@ function contientRegle(
 
 async function detecter(o: OptionsCentralisation): Promise<EtatCentralisation> {
   const racine = o.racine ?? "";
-  const dossier = o.dossierAudit === undefined ? null : rstripPy(o.dossierAudit, "/");
+  const dossier = o.dossierAudit === undefined ? null : trimEndChars(o.dossierAudit, "/");
   for (const a of AGENTS) {
     const principal = await lireFichierBorne(join(racine, a.fichier));
     if (principal === null) continue;

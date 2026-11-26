@@ -5,7 +5,7 @@ import { X509Certificate } from "node:crypto";
 import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { bestEffort, isErrno, rstripPy, warnThrottled } from "@elpis/common";
+import { bestEffort, isErrno, warnThrottled, trimEndChars } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { EtatJournal as EtatJournalContrat } from "@elpis/contracts";
 import { etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
@@ -352,7 +352,7 @@ async function calculerEtat(o: OptionsEtat, partage: boolean): Promise<EtatJourn
   const limite = jourLimite(t, reglages.retention_days);
   const base: Omit<EtatJournal, "alerts"> = {
     directory: dossier,
-    fallback_directory: rstripPy(dossier, "/") === join(o.racine ?? racineDepot(), "logs", "audit"),
+    fallback_directory: trimEndChars(dossier, "/") === join(o.racine ?? racineDepot(), "logs", "audit"),
     mode: st ? (st.mode & 0o7777).toString(8).padStart(4, "0") : null,
     group_id: st ? st.gid : null,
     world_readable: st ? (st.mode & 0o004) !== 0 : false,

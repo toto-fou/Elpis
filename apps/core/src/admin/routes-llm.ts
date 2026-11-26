@@ -8,13 +8,11 @@ import {
   getPy,
   HttpError,
   inPy,
-  lowerPy,
   nomTypePy,
   ouPy,
   poserCle,
-  prefixePy,
-  stripPy,
   veritePy,
+  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, liveConfigValue, readConfigJson } from "@elpis/config";
@@ -83,7 +81,7 @@ export function auditer(req: FastifyRequest, action: string, details: Dict, reus
 export function refusStockage(prefixe: string, e: unknown): HttpError {
   const refus = refusEcritureCle(e);
   if (refus !== null) return new HttpError(refus.statut, `${prefixe} : ${refus.message}`);
-  return new HttpError(503, `${prefixe} : ${prefixePy(e instanceof Error ? e.message : String(e), 160)}`);
+  return new HttpError(503, `${prefixe} : ${safeSlice(e instanceof Error ? e.message : String(e), 0, 160)}`);
 }
 
 /** `(data.get("api_key") or "").strip()` : un texte, AttributeError (500) pour une autre valeur vraie. */
@@ -92,7 +90,7 @@ function cleApi(data: unknown): string {
   const s = veritePy(v) ? v : "";
   if (typeof s !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'strip'`);
-  return stripPy(s);
+  return s.trim();
 }
 
 /** `cfg.setdefault(cle, {})` suivi d'une affectation dedans : TypeError (500) si la section n'est pas un dict. */
@@ -279,7 +277,7 @@ function modeDemande(corps: unknown): string {
   const s = veritePy(v) ? v : "";
   if (typeof s !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'lower'`);
-  return stripPy(lowerPy(s));
+  return s.toLowerCase().trim();
 }
 
 async function changerMode(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {

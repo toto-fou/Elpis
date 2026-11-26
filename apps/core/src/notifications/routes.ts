@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/notifications/routes.ts — centre de notifications du compte : liste, compteur, lu/non lu, suppression (shared_infra/notifications/routes.py). */
-import { maxPy, minPy } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
@@ -41,7 +40,7 @@ export function creerFamilleNotifications(dep: DependancesNotifications): Famill
         const { query } = entrees(req, {
           query: { before: py.optional(py.int()).defaut(null), limit: py.int().defaut(50) },
         });
-        const limite = maxPy(1, minPy(query.limit, 100));
+        const limite = Math.max(1, Math.min(query.limit, 100));
         const items = await listNotifications(base, uid, limite, query.before);
         return { items, unread: await countUnread(base, uid) };
       }),

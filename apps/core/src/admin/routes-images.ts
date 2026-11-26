@@ -9,15 +9,13 @@ import {
   HttpError,
   intPy,
   longueurPy,
-  lowerPy,
   prefixePy,
   pyJsonLoads,
   pyJsonLoadsOctets,
-  rstripPy,
-  stripPy,
   strPy,
   texteJsonPy,
   veritePy,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -63,7 +61,7 @@ function corpsObjet(req: FastifyRequest): Dict {
 
 /** `str(url or "").strip().rstrip("/")`. */
 function normUrl(url: unknown): string {
-  return rstripPy(stripPy(strPy(veritePy(url) ? url : "")), "/");
+  return trimEndChars(strPy(veritePy(url) ? url : "").trim(), "/");
 }
 
 const fourni = (data: Dict, cle: string): boolean => getOu(data, cle, null) !== null;
@@ -72,16 +70,18 @@ const fourni = (data: Dict, cle: string): boolean => getOu(data, cle, null) !== 
 async function merged(data: Dict, base: Base): Promise<Dict> {
   const cfg: Dict = { ...getImageConfig() };
   const choix = getOu(data, "provider", null);
-  const provider = lowerPy(stripPy(strPy(veritePy(choix) ? choix : "")));
+  const provider = strPy(veritePy(choix) ? choix : "")
+    .trim()
+    .toLowerCase();
   if ((PROVIDERS as readonly string[]).includes(provider)) cfg["provider"] = provider;
   if (fourni(data, "url")) cfg["url"] = normUrl(data["url"]);
-  if (fourni(data, "model")) cfg["model"] = stripPy(strPy(data["model"]));
+  if (fourni(data, "model")) cfg["model"] = strPy(data["model"]).trim();
   if (fourni(data, "verify"))
     cfg["verify"] =
-      data["verify"] !== false && !["false", "0"].includes(lowerPy(stripPy(strPy(data["verify"]))));
-  if (fourni(data, "ca_pem")) cfg["ca_pem"] = prefixePy(stripPy(strPy(data["ca_pem"])), CA_MAX);
+      data["verify"] !== false && !["false", "0"].includes(strPy(data["verify"]).trim().toLowerCase());
+  if (fourni(data, "ca_pem")) cfg["ca_pem"] = prefixePy(strPy(data["ca_pem"]).trim(), CA_MAX);
   const typee = getOu(data, "api_key", null);
-  const saisie = stripPy(strPy(veritePy(typee) ? typee : ""));
+  const saisie = strPy(veritePy(typee) ? typee : "").trim();
   cfg["api_key"] = saisie || (await cleImages(cfg, base));
   cfg["timeout_sec"] = Math.min(intPy(veritePy(cfg["timeout_sec"]) ? cfg["timeout_sec"] : 30), 30);
   return cfg;
@@ -170,7 +170,7 @@ async function retirerAncienne(): Promise<void> {
 /** `{api_key, url?}` : clé rangée dans le coffre pour l'origine de `url` (sinon de l'adresse enregistrée), `""` l'efface. */
 async function enregistrerCle(data: Dict, base: Base, acteur: Acteur): Promise<Dict> {
   const brute = getOu(data, "api_key", null);
-  const key = stripPy(strPy(veritePy(brute) ? brute : ""));
+  const key = strPy(veritePy(brute) ? brute : "").trim();
   if (longueurPy(key) > KEY_MAX) throw new HttpError(400, "Clé trop longue.");
   const url = fourni(data, "url") ? normUrl(data["url"]) : getImageConfig().url;
   if (key && (!engineOrigin(url) || origineExacte(url) === null))

@@ -3,7 +3,7 @@
 import { rmSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { egalPy, ErreurZip, getPy, HttpError, intPy, longueurPy, ouPy, veritePy } from "@elpis/common";
+import { egalPy, ErreurZip, getPy, HttpError, intPy, ouPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { send } from "@fastify/send";
@@ -160,7 +160,7 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
 
   const motDePasse = (req: FastifyRequest, rep: FastifyReply): FastifyReply => {
     const mdp = champ(corpsJson(req), "password");
-    if (typeof mdp !== "string" || longueurPy(mdp) > 1024) throw new HttpError(400, "Mot de passe invalide");
+    if (typeof mdp !== "string" || mdp.length > 1024) throw new HttpError(400, "Mot de passe invalide");
     let present: boolean;
     try {
       present = storeRsyncPassword(mdp);

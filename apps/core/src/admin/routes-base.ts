@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { ErreurPython, HttpError, intPy, stripPy, strPy, veritePy } from "@elpis/common";
+import { ErreurPython, HttpError, intPy, strPy, veritePy } from "@elpis/common";
 import { config, DB_BACKENDS_RETIRED, dbPassword, readConfigJson } from "@elpis/config";
 import { infoBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -47,7 +47,13 @@ function ou<T>(v: unknown, defaut: T): unknown {
 export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
   const active = ou(get(readConfigJson(), "database"), {});
   let pending = ou(get(active, "pending"), {});
-  if (DB_BACKENDS_RETIRED.includes(stripPy(strPy(ou(get(pending, "backend"), ""))).toLowerCase()))
+  if (
+    DB_BACKENDS_RETIRED.includes(
+      strPy(ou(get(pending, "backend"), ""))
+        .trim()
+        .toLowerCase(),
+    )
+  )
     pending = {};
   const enAttente = veritePy(pending);
   const db = enAttente ? pending : active;
@@ -66,7 +72,7 @@ export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
 
 /** `_target` : formulaire → cible serveur (postgres seul) ; un corps qui n'est pas un objet lève (500) comme `body.get`. */
 export function cibleDuFormulaire(corps: unknown): Cible & Dict {
-  const texte = (cle: string, defaut = ""): string => stripPy(strPy(ou(get(corps, cle), defaut)));
+  const texte = (cle: string, defaut = ""): string => strPy(ou(get(corps, cle), defaut)).trim();
   let backend = texte("backend").toLowerCase();
   if (backend === "postgresql") backend = "postgres";
   if (backend !== "postgres") throw new HttpError(400, "Moteur : postgres");

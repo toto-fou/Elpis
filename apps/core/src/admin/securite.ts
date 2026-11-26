@@ -9,7 +9,6 @@ import {
   intPy,
   nomTypePy,
   poserCle,
-  stripPy,
   veritePy,
   warnThrottled,
 } from "@elpis/common";
@@ -93,7 +92,7 @@ export function hotePublicDe(requete: FastifyRequest): string {
     const v = requete.headers[nom];
     return (Array.isArray(v) ? v[0] : v) ?? "";
   };
-  const fwd = stripPy(premier("x-forwarded-host").split(",")[0] ?? "");
+  const fwd = (premier("x-forwarded-host").split(",")[0] ?? "").trim();
   return decouperHotePort(fwd || premier("host"))[0] || "127.0.0.1";
 }
 

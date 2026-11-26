@@ -10,20 +10,17 @@ import {
   intPy,
   iterExige,
   lire,
-  longueurPy,
-  lowerPy,
   nomTypePy,
   ouPy,
   poserCle,
-  prefixePy,
   reprPy,
   reseauPy,
-  rstripPy,
-  stripPy,
   strPy,
   texteNet,
   veritePy,
   warnThrottled,
+  safeSlice,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict, Reseau } from "@elpis/common";
 import {
@@ -102,7 +99,7 @@ export function vueExecuteurs(cfg: Dict): Dict {
       runtime: strPy(ouPy(getPy(bloc, "runtime"), "")),
       extra_run_args: iterExige(ouPy(getPy(bloc, "extra_run_args"), []))
         .map(strPy)
-        .filter((x) => stripPy(x) !== ""),
+        .filter((x) => x.trim() !== ""),
       allow_sudo: getPy(bloc, "allow_sudo", true) === true,
       jobs: reglagesJobsDepuis(getPy(bloc, "jobs")),
       disk: seuilsDisqueDepuis(getPy(bloc, "disk")),
@@ -133,13 +130,13 @@ function texteNettoye(v: unknown): string {
   const s = veritePy(v) ? v : "";
   if (typeof s !== "string")
     throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'strip'`);
-  return stripPy(s);
+  return s.trim();
 }
 
 /** `[str(x).strip() for x in (v or []) if str(x).strip()]`. */
 function textesNets(v: unknown): string[] {
   return iterExige(ouPy(v, []))
-    .map((x) => stripPy(strPy(x)))
+    .map((x) => strPy(x).trim())
     .filter((x) => x !== "");
 }
 
@@ -236,8 +233,8 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
   const vus = new Set<string>();
   for (const p of iterExige(ouPy(getPy(nouveau, "network_profiles"), []))) {
     if (!estDict(p)) continue;
-    const pid = prefixePy(texteNettoye(getPy(p, "id")), 32);
-    const nom = prefixePy(texteNettoye(getPy(p, "name")), 60);
+    const pid = safeSlice(texteNettoye(getPy(p, "id")), 0, 32);
+    const nom = safeSlice(texteNettoye(getPy(p, "name")), 0, 60);
     if (!pid || !nom) continue;
     if (!PROFILE_ID_RE.test(pid))
       throw new HttpError(
@@ -257,10 +254,10 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
     }
     let ips = textesNets(getPy(p, "ips"));
     let domaines = iterExige(ouPy(getPy(p, "domains"), []))
-      .filter((x) => stripPy(strPy(x)) !== "")
-      .map((x) => rstripPy(lowerPy(stripPy(strPy(x))), "."));
+      .filter((x) => strPy(x).trim() !== "")
+      .map((x) => trimEndChars(strPy(x).trim().toLowerCase(), "."));
     let dns = textesNets(getPy(p, "dns"));
-    const portsBruts = iterExige(ouPy(getPy(p, "ports"), [])).filter((x) => stripPy(strPy(x)) !== "");
+    const portsBruts = iterExige(ouPy(getPy(p, "ports"), [])).filter((x) => strPy(x).trim() !== "");
     let ports: number[] = [];
     if (mode === "allowlist_ip") {
       ports = validerListeBlanche(pid, ips, domaines, portsBruts, dns, avertissements);
@@ -284,7 +281,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
       domains: domaines,
       ports,
       dns,
-      description: prefixePy(texteNettoye(getPy(p, "description")), 200),
+      description: safeSlice(texteNettoye(getPy(p, "description")), 0, 200),
       ...protections,
       ...regleGitSaisie(pid, p),
     });
@@ -303,9 +300,9 @@ const BORNES: readonly [string, number, number][] = [
 
 /** Suite de la validation, sur la section `executors` en place (`cur`) : un champ avancé absent du POST est conservé, l'image tierce aussi. */
 export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Dict {
-  const execUser = stripPy(
-    strPy(ouPy(getPy(nouveau, "exec_user", getPy(cur, "exec_user", "10001:10001")), "10001:10001")),
-  );
+  const execUser = strPy(
+    ouPy(getPy(nouveau, "exec_user", getPy(cur, "exec_user", "10001:10001")), "10001:10001"),
+  ).trim();
   if (!EXEC_USER_RE.test(execUser))
     throw new HttpError(400, "exec_user doit être au format UID:GID (ex. 10001:10001)");
   const brutSudo = getPy(nouveau, "allow_sudo", getPy(cur, "allow_sudo", true));
@@ -313,8 +310,9 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   const sudo = brutSudo;
   if (!sudo && /^0+:/u.test(execUser))
     throw new HttpError(400, "exec_user root refusé : sudo n'est pas permis dans les sandboxes");
-  const runtime = prefixePy(
-    stripPy(strPy(ouPy(getPy(nouveau, "runtime", getPy(cur, "runtime", "")), ""))),
+  const runtime = safeSlice(
+    strPy(ouPy(getPy(nouveau, "runtime", getPy(cur, "runtime", "")), "")).trim(),
+    0,
     64,
   );
   if (runtime && !RUNTIME_RE.test(runtime))
@@ -323,9 +321,9 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   if (!Array.isArray(brutsExtra)) throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
   const extra: string[] = [];
   for (const x of brutsExtra) {
-    const s = stripPy(strPy(x));
+    const s = strPy(x).trim();
     if (!s) continue;
-    if (longueurPy(s) > 200 || s.includes("\n") || s.includes("\r"))
+    if (s.length > 200 || s.includes("\n") || s.includes("\r"))
       throw new HttpError(
         400,
         "extra_run_args : un argument dépasse 200 caractères ou tient sur plusieurs lignes",
@@ -397,7 +395,7 @@ export async function conteneursPerimes(
         durci = "",
         resolu = "",
       ] = parts;
-      const etiquette = stripPy(brut);
+      const etiquette = brut.trim();
       let uid: number;
       try {
         uid = intPy(uidTexte);
@@ -412,7 +410,7 @@ export async function conteneursPerimes(
       const adresses =
         profil.mode !== "allowlist_ip" ||
         actuels === undefined ||
-        domainesPerimes(domainesEpingles(stripPy(resolu)) ?? {}, actuels).length === 0;
+        domainesPerimes(domainesEpingles(resolu.trim()) ?? {}, actuels).length === 0;
       // Profil protégé : réglages du profil seulement ; les plages de la machine sont relues par la sandbox avant chaque usage.
       const reseau =
         protectionsDe(profil).length === 0

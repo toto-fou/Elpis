@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/aides.ts — aides des routes de comptes : politique de mot de passe, garde cross-site, images, cookie effacé, URL de base. */
 import { enteteEffacement, netlocUrl } from "@elpis/auth";
-import { getPy, HttpError, intPy, rstripPy, stripPy, veritePy } from "@elpis/common";
+import { getPy, HttpError, intPy, veritePy, trimEndChars } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 import { entete } from "@elpis/http";
@@ -38,12 +38,12 @@ export function validerMotDePasse(motDePasse: string, config: unknown): void {
 
 /** `_reject_cross_site` du changement de mot de passe : Sec-Fetch-Site, sinon hôte d'Origin = Host (Origin `null` toléré). */
 export function rejeterInterSite(entetes: (nom: string) => string | undefined, netlocServeur: string): void {
-  const site = stripPy(entetes("sec-fetch-site") ?? "").toLowerCase();
+  const site = (entetes("sec-fetch-site") ?? "").trim().toLowerCase();
   if (site) {
     if (site !== "same-origin" && site !== "none") throw new HttpError(403, REFUS_INTER_SITE);
     return;
   }
-  const origine = stripPy(entetes("origin") ?? "");
+  const origine = (entetes("origin") ?? "").trim();
   if (!origine || origine.toLowerCase() === "null") return;
   let hoteOrigine: string;
   try {
@@ -51,7 +51,7 @@ export function rejeterInterSite(entetes: (nom: string) => string | undefined, n
   } catch {
     hoteOrigine = "";
   }
-  const hote = stripPy(entetes("host") || netlocServeur || "").toLowerCase();
+  const hote = (entetes("host") || netlocServeur || "").trim().toLowerCase();
   if (!hoteOrigine || hoteOrigine !== hote) throw new HttpError(403, REFUS_INTER_SITE);
 }
 
@@ -80,7 +80,7 @@ export function enteteSuppressionCookie(a: AttributsCookie, maintenant: number):
 export function urlDeBase(requete: FastifyRequest): string {
   const hote =
     entete(requete, "host") ?? `${requete.socket.localAddress ?? ""}:${requete.socket.localPort ?? ""}`;
-  const brut = rstripPy(`${requete.protocol}://${hote}`, "/");
+  const brut = trimEndChars(`${requete.protocol}://${hote}`, "/");
   if (!BASE_SURE.test(brut)) throw new HttpError(400, "Hôte invalide.");
   return brut;
 }

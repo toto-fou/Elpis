@@ -135,8 +135,8 @@ export async function plafondParSlots(demande: number): Promise<number> {
     const total = await totalSlotsVises();
     return total > 0 ? Math.min(demande, Math.max(1, total - 1)) : demande;
   } catch (e) {
-    warnThrottled("[llm] slot clamp failed, using requested slot", e);
-    return demande;
+    warnThrottled("[llm] slot clamp failed, using a single slot", e);
+    return 1;
   }
 }
 

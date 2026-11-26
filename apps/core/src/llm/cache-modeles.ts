@@ -116,13 +116,13 @@ export function rafraichirModeles(): void {
   void refreshModelCache();
 }
 
-/** Crochet du bus : `model_status` ne part que vers les comptes qui voient le serveur intégré (ouvert en cas de doute). */
+/** Crochet du bus : `model_status` ne part que vers les comptes qui voient le serveur intégré (refusé en cas de doute). */
 export function peutVoirModeles(uid: number): boolean {
   try {
     return Boolean(accesMoteurs().peutUtiliserMoteur(uid, BUILTIN_KEY));
   } catch (e) {
-    warnThrottled("[llm] model_status audience check failed, broadcasting", e);
-    return true;
+    warnThrottled("[llm] model_status audience check failed, denying", e);
+    return false;
   }
 }
 

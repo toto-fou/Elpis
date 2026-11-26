@@ -98,8 +98,8 @@ export class EngineUnavailable extends Error {
   override name = "EngineUnavailable";
   readonly reason: RaisonIndisponible;
 
-  constructor(reason: RaisonIndisponible, message: string) {
-    super(message);
+  constructor(reason: RaisonIndisponible, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.reason = reason;
   }
 }
@@ -111,14 +111,14 @@ const MESSAGES: Readonly<Record<Exclude<RaisonIndisponible, "forbidden">, string
   provider: "Ce fournisseur n'est plus autorisé sur cette instance.",
 };
 
-/** `llm.allowed_provider_types` revérifié à chaque résolution pour le compte propriétaire ; illisible = rien d'interdit. */
+/** `llm.allowed_provider_types` revérifié à chaque résolution pour le compte propriétaire ; illisible = refusé (le contrôle échoue fermé). */
 async function providerAllowed(userId: number, providerType: unknown): Promise<boolean> {
   if (!veritePy(providerType)) return true;
   try {
     return (await connecteurs().allowedProviderTypes(userId)).includes(providerType as string);
   } catch (e) {
-    warnThrottled("[llm] allowed provider types lookup failed, allowing", e);
-    return true;
+    warnThrottled("[llm] allowed provider types lookup failed, denying", e);
+    return false;
   }
 }
 
@@ -148,7 +148,8 @@ export async function resolveLlmTarget(
     const texte = userId === null || userId === undefined ? null : strPy(userId);
     uid = texte !== null && estChiffresPy(texte) ? entierPy(userId) : null;
     ligne = uid !== null ? await port.getSecretForUser(uid, entierPy(connectorId)) : null;
-  } catch {
+  } catch (e) {
+    warnThrottled("[llm] connector lookup failed", e);
     ligne = null;
     raison = "key";
   }

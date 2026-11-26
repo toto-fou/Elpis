@@ -333,7 +333,8 @@ export function retryAfterSeconds(
   let secondes: number;
   try {
     secondes = floatPy(brut);
-  } catch {
+  } catch (e2) {
+    if (!(e2 instanceof ErreurPython)) throw e2;
     const now = maintenant();
     const quand = parseHttpDate(brut, now);
     if (quand === null) return null;

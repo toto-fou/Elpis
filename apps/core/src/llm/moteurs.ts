@@ -13,7 +13,7 @@ import {
 } from "@elpis/common";
 import { config } from "@elpis/config";
 
-import { cibleDuContexte, resolveLlmTarget } from "./cible";
+import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
 import { connecteurs } from "./ports";
 import { profilDuType } from "./profils";
 import type { ProfilMoteur } from "./profils";
@@ -197,8 +197,8 @@ export function currentEngine(): EngineRef {
   try {
     return engineForTarget(cibleDuContexte());
   } catch (e) {
-    warnThrottled("[llm] engine resolution failed, using built-in engine", e);
-    return builtinEngine();
+    warnThrottled("[llm] engine resolution failed, turn refused", e);
+    throw new EngineUnavailable("key", "Le serveur sélectionné est illisible (clé).", { cause: e });
   }
 }
 

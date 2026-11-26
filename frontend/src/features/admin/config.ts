@@ -392,7 +392,8 @@ export function creerConfig(b: BaseAdmin) {
       }
       // Copie de ce qui est sur disque, avant tout défaut rempli : c'est la valeur « from » du PATCH.
       e.configRaw = sur;
-      configForm.value = completerConfig(sur);
+      // Separate copy: editing the form must never change the « from » values.
+      configForm.value = completerConfig(structuredClone(sur));
       // Référence « propre » après remplissage des défauts : toute divergence ultérieure est une modification.
       lien.markAdminStoreClean("config");
     } catch {

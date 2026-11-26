@@ -42,7 +42,7 @@ import type { ServiceJobs } from "./jobs/service";
 import type { Journal } from "./journal";
 import { installerRefusGeneriques, signalerRefusAuth } from "./audit-log/auditer";
 import type { ModeApp } from "./mode";
-import { ecrivainDuProcess, journalAcces } from "./observabilite/journal-acces";
+import { ecrivainDuProcess, journalAcces } from "./observability/journal-acces";
 import { installerMaintenance } from "./ops/bascule";
 import { creerRelais } from "./relay";
 import type { Relais } from "./relay";

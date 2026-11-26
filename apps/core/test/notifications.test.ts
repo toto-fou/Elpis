@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { FileAttente } from "../src/events/file";
 import { SystemEvents } from "../src/events/systeme";
 import type { ElementSysteme } from "../src/events/systeme";
-import { creerFamilleNotifications } from "../src/familles/notifications";
+import { creerFamilleNotifications } from "../src/notifications/routes";
 import {
   installerPublicationNotifications,
   LIVE_BODY_MAX,

@@ -16,7 +16,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import type { OptionsRun } from "../../src/loop/orchestrateur";
 import { getChat } from "../../src/chat/stockage";
-import { creerFamilleChat } from "../../src/familles/chat";
+import { creerFamilleChat } from "../../src/chat/routes";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
 import { viderEtatPourTests } from "../../src/turn/etat";
 import { reglerExecutionPourTests } from "../../src/turn/execution";

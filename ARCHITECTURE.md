@@ -35,7 +35,7 @@ starts in each sandbox when its account first uses it);
 A chat turn, from the request to the last event:
 
 1. **Entry.** The interface sends `POST /api/chat-saved-stream3`
-   (`apps/core/src/familles/chat.ts`). Admission (`apps/core/src/turn/ouverture.ts`,
+   (`apps/core/src/chat/routes.ts`). Admission (`apps/core/src/turn/ouverture.ts`,
    `admission.ts`) authenticates, then refuses if a compaction or a
    generation is already running on this conversation (409) or if the account has too
    many runs in progress (429). Preparation (`turn/preparation.ts`) then decides
@@ -80,7 +80,7 @@ A chat turn, from the request to the last event:
    `final` events go out. Consumption goes into `usage_events`, tool calls
    into `tool_call_metrics`, counters into `metric_events`.
 9. **Stop and resume.** `POST /api/chat/cancel`
-   (`apps/core/src/familles/chat-controle.ts`) stops the turn through its
+   (`apps/core/src/chat/routes-controle.ts`) stops the turn through its
    AbortSignal. If the browser disconnects, the run continues detached
    (as soon as a tool has run, or if resume is enabled) or stops
    after recording the partial output; you rejoin it through `GET /api/chat/{id}/run/events`,
@@ -138,7 +138,7 @@ container (`/opt/elpis/agent`) and started on demand by the host
 - npm workspace `@elpis/web` (TypeScript, Vue 3.5, Vite): `npm run build:web`
   writes `frontend/dist/`; two entries `src/entries/main.ts` (application) and
   `admin.ts` (console), placed in `index.html` and `admin.html` by
-  `<!-- @entree … -->` (manifest read by `apps/core/src/interface/pages.ts`).
+  `<!-- @entree … -->` (manifest read by `apps/core/src/web/pages.ts`).
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
   `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
   admin, reglages, routines, studio, images, voix, mascotte, skills),
@@ -231,10 +231,10 @@ token and signed identity).
 The sandbox tool families are served by the **tool host**
 (`apps/toolhost`; Office by a Python worker), over MCP per family
 (`/mcp/<family>`). External clients reach it through the app's origin:
-the **relay** `apps/core/src/familles/pont-mcp.ts` (`/api/mcp-bridge[/<family>]`)
+the **relay** `apps/core/src/relay/routes.ts` (`/api/mcp-bridge[/<family>]`)
 verifies the client's token — personal token (`packages/auth/src/jetons.ts`,
 stored as a fingerprint) or OAuth token (`packages/auth/src/oauth.ts`,
-`apps/core/src/familles/oauth.ts`: Elpis is its own authorization
+`apps/core/src/tools/mcp/routes-oauth.ts`: Elpis is its own authorization
 server) — then presents the host with a signed delegation token
 (`packages/mcp/src/delegation.ts`) that carries the account and its families: the
 client's token never leaves the relay. The account-bound families

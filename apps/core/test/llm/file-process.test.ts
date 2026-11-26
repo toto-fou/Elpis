@@ -18,7 +18,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { CycleDeVie } from "../../src/cycle";
 import { brancherEvenements } from "../../src/events/branchement";
 import { SystemEvents } from "../../src/events/systeme";
-import { DiffuseurFile, instantaneFile, reglagesLlm } from "../../src/familles/llm";
+import { DiffuseurFile, instantaneFile, reglagesLlm } from "../../src/llm/routes";
 import { Journal } from "../../src/journal";
 import { brancherDiffusionLlm, brancherLlm } from "../../src/llm/branchement";
 import {

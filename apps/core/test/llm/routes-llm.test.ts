@@ -20,7 +20,7 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { composer } from "../../src/composition";
-import { creerFamilleLlm, reglagesLlm } from "../../src/familles/llm";
+import { creerFamilleLlm, reglagesLlm } from "../../src/llm/routes";
 import { Journal } from "../../src/journal";
 import { invalidateCache as oublierAcces, setPolicy } from "../../src/llm/acces-moteurs";
 import { arreterSondeModeles, modelCache, viderCacheModeles } from "../../src/llm/cache-modeles";

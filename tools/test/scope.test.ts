@@ -7,7 +7,7 @@ describe("componentOf", () => {
   it.each([
     ["packages/db/src/x.ts", "db"],
     ["packages/contracts/src/rest/chats.ts", "contracts:chats"],
-    ["apps/core/src/familles/chats.ts", "core:routes"],
+    ["apps/core/src/chat/routes-chats.ts", "core:routes"],
     ["apps/core/src/auth/a.ts", "core:auth"],
     ["apps/core/test/auth/a.test.ts", "core:auth"],
     ["apps/core/test/chats.test.ts", "core"],
@@ -77,7 +77,7 @@ describe("evaluate", () => {
   it("contracts explain core routes and the web features only", () => {
     const paths = [
       "packages/contracts/src/rest/chats.ts",
-      "apps/core/src/familles/chats.ts",
+      "apps/core/src/chat/routes-chats.ts",
       "frontend/src/features/chat/a.ts",
       "apps/core/src/auth/a.ts",
     ];

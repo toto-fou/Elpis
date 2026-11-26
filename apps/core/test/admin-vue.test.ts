@@ -28,7 +28,7 @@ import {
   svc,
 } from "../src/admin/vue";
 import type { Faits, Sondes } from "../src/admin/vue";
-import { creerFamilleAdminVue } from "../src/familles/admin-vue";
+import { creerFamilleAdminVue } from "../src/admin/routes-vue";
 import { appTest, journalMuet } from "./aides";
 
 type Valeurs = Dict | Dict[];

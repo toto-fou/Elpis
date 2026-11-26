@@ -12,7 +12,7 @@ import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleGit } from "../../src/familles/git";
+import { creerFamilleGit } from "../../src/git/routes";
 import { appTest } from "../aides";
 
 describe("connecteur git dont l'hôte ne se résout pas", () => {

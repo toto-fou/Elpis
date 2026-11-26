@@ -8,9 +8,9 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleAdminLlm } from "../../src/familles/admin-llm";
-import { creerFamilleAx } from "../../src/familles/ax";
-import { creerFamilleJetons } from "../../src/familles/jetons";
+import { creerFamilleAdminLlm } from "../../src/admin/routes-llm";
+import { creerFamilleAx } from "../../src/memory/http-routes";
+import { creerFamilleJetons } from "../../src/accounts/routes-jetons";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "./aides-journal";
 import type { JournalDeTest } from "./aides-journal";

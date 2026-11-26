@@ -1,6 +1,6 @@
 # Chat turn flow
 
-`POST /api/chat-saved-stream3` (`apps/core/src/familles/chat.ts`) generates a turn as an NDJSON stream. The route
+`POST /api/chat-saved-stream3` (`apps/core/src/chat/routes.ts`) generates a turn as an NDJSON stream. The route
 only chains steps:
 
 1. admission (`admettreTour` from `apps/core/src/turn/ouverture.ts`, helpers in `apps/core/src/turn/admission.ts`):
@@ -16,9 +16,9 @@ run consumed without a client, at most `wake_concurrency` (1) at a time per acco
 A body that carries `image_gen` is an "Images" turn (`apps/core/src/turn/image.ts`), after the same guards. The
 other chat routes:
 
-- `apps/core/src/familles/chat-controle.ts`: Stop, state, attaching to a run through
+- `apps/core/src/chat/routes-controle.ts`: Stop, state, attaching to a run through
   `apps/core/src/turn/suivi-run.ts`;
-- `apps/core/src/familles/chat-compression.ts`: manual compression.
+- `apps/core/src/chat/routes-compression.ts`: manual compression.
 
 ## Invariants to keep in any rework
 

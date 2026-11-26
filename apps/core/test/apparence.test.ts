@@ -49,7 +49,7 @@ import {
   validateManifest,
   viderCachesSkins,
 } from "../src/appearance/skins";
-import { creerFamilleApparence } from "../src/familles/apparence";
+import { creerFamilleApparence } from "../src/appearance/routes";
 import { appTest } from "./aides";
 import { sansEnteteSpdx } from "./ecart-spdx-css";
 import { sansContrasteAA } from "./ecart-contraste-skins";

@@ -24,8 +24,8 @@ import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleJetons } from "../src/familles/jetons";
-import { creerFamilleOpenapi } from "../src/familles/openapi";
+import { creerFamilleJetons } from "../src/accounts/routes-jetons";
+import { creerFamilleOpenapi } from "../src/tools/routes-openapi";
 import { toolTimeoutS } from "../src/tools/delais";
 import { buildSpec, clearCache, responseValue, validationErrors } from "../src/tools/openapi";
 import type { PoolOutils } from "../src/tools/openapi";

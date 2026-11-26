@@ -14,7 +14,7 @@ import { appliquerPublication } from "../../src/rag/acces";
 import { RefusIndexationRag } from "../../src/rag/erreurs-indexation";
 import { nomQdrantRag } from "../../src/rag/magasin";
 import { definirQuotaRagCompte } from "../../src/rag/quotas";
-import { fluxDuFichier } from "../../src/familles/rag-documents";
+import { fluxDuFichier } from "../../src/rag/routes-documents";
 import { creerCollection } from "./aides-indexation";
 import { demarrerEnvironnement, indexerDirect, json, MOTEURS, ouvrirBanc } from "./aides-routes";
 import type { Banc, Environnement } from "./aides-routes";

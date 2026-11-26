@@ -37,7 +37,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ClientBrut } from "../../../packages/mcp-tools/test/aides";
 import { creerApp } from "../../core/src/app";
 import { mergeMetaJson, upsertChat } from "../../core/src/chat/stockage";
-import { creerFamilleSecrets } from "../../core/src/familles/secrets";
+import { creerFamilleSecrets } from "../../core/src/secrets/routes";
 import { Journal } from "../../core/src/journal";
 import { creerSecret } from "../../core/src/secrets/stockage";
 import { familleBrowser } from "../src/mcp/browser";

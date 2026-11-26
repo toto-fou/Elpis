@@ -9,8 +9,8 @@ import {
   resoudreUrlPublique,
   schemaRequete,
   synthetiserUrlPublique,
-} from "../src/interface/urls-publiques";
-import type { Https, Process, RequetePublique } from "../src/interface/urls-publiques";
+} from "../src/web/urls-publiques";
+import type { Https, Process, RequetePublique } from "../src/web/urls-publiques";
 
 interface SpecRequete {
   entetes: Record<string, string>;

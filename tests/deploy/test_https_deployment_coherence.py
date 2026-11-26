@@ -76,7 +76,7 @@ def test_launcher_reads_the_same_config_file_as_gunicorn(tmp_path):
 
     def ecoute(**env: str) -> str:
         e = {k: v for k, v in os.environ.items() if k != "APP_CONFIG_PATH"} | env
-        return subprocess.run([str(tsx), str(REPO / "apps/core/src/exploitation.ts"), "lanceur", "ecoute"], env=e,
+        return subprocess.run([str(tsx), str(REPO / "apps/core/src/cli.ts"), "lanceur", "ecoute"], env=e,
                               cwd=str(tmp_path), capture_output=True, text=True, check=True).stdout.strip()
     assert ecoute() == "0.0.0.0"
     assert ecoute(APP_CONFIG_PATH=str(tmp_path / "instance.json")) == "127.0.0.1"

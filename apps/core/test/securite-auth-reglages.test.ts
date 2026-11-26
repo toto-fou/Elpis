@@ -13,9 +13,9 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleAdminConfig } from "../src/familles/admin-config";
-import { creerFamilleAdminIdentite } from "../src/familles/admin-identite";
-import { creerFamilleSecrets } from "../src/familles/secrets";
+import { creerFamilleAdminConfig } from "../src/admin/routes-config";
+import { creerFamilleAdminIdentite } from "../src/admin/routes-identite";
+import { creerFamilleSecrets } from "../src/secrets/routes";
 import { enregistrerTestReussi } from "../src/identity/fournisseurs";
 import { validerFournisseur } from "../src/identity/reglages";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";

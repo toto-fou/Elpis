@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { CycleDeVie } from "../../src/cycle";
 import { brancherEvenements } from "../../src/events/branchement";
-import { creerFamilleRag } from "../../src/familles/rag";
+import { creerFamilleRag } from "../../src/rag/routes";
 import { ServiceIndexationRag } from "../../src/rag/service";
 import { journalMuet } from "../aides";
 import {

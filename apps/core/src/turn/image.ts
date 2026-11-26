@@ -41,7 +41,7 @@ import { canUseEngine } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { BUILTIN_KEY, connectorKey } from "../llm/moteurs";
-import { usageScope } from "../observabilite/usage-contexte";
+import { usageScope } from "../observability/usage-contexte";
 import { acquireGenPresence, handoverRebaselineOk, reclamerVerrou, reserverVerrou } from "./admission";
 import {
   clearChatCancellation,

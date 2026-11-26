@@ -12,12 +12,12 @@ import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleAdminAgents } from "../../src/familles/admin-agents";
-import { creerFamilleAdminConfig } from "../../src/familles/admin-config";
-import { creerFamilleAdminExecuteurs } from "../../src/familles/admin-executeurs";
-import { creerFamilleAdminSecurite } from "../../src/familles/admin-securite";
-import { creerFamilleMetriques } from "../../src/familles/metriques";
-import type { ContexteMetriques } from "../../src/observabilite/fournisseurs/base";
+import { creerFamilleAdminAgents } from "../../src/admin/routes-agents";
+import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
+import { creerFamilleAdminExecuteurs } from "../../src/admin/routes-executeurs";
+import { creerFamilleAdminSecurite } from "../../src/admin/routes-securite";
+import { creerFamilleMetriques } from "../../src/observability/routes";
+import type { ContexteMetriques } from "../../src/observability/fournisseurs/base";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "./aides-journal";
 import type { JournalDeTest } from "./aides-journal";

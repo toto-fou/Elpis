@@ -23,9 +23,9 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { composer } from "../src/composition";
-import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
+import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { ConnexionRefusee, etablirConnexion } from "../src/accounts/ouverture";
-import { creerFamilleAdminRattachement } from "../src/familles/admin-rattachement";
+import { creerFamilleAdminRattachement } from "../src/admin/routes-rattachement";
 import { ancreIdentite } from "../src/identity/ancre";
 import { rattacher } from "../src/identity/rattachement";
 import { sessionAdmise } from "../src/identity/session";

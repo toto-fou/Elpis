@@ -15,7 +15,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { installerBaseExecutions } from "../../src/executions/registre";
-import { ouvrirTour } from "../../src/familles/chat";
+import { ouvrirTour } from "../../src/chat/routes";
 import { brancherLlm } from "../../src/llm/branchement";
 import { reglerExecutionPourTests } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";

@@ -45,9 +45,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { PortBac } from "../src/admin/bac";
 import { reactiver, suspendre } from "../src/accounts/etat";
-import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
-import { creerFamilleInterneToolhost } from "../src/familles/interne-toolhost";
-import { creerFamilleWebhooks } from "../src/familles/webhooks";
+import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
+import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
+import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
 import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
 import { Planificateur } from "../src/routines/planificateur";
 import {

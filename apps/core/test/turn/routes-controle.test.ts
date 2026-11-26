@@ -16,7 +16,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { upsertChat } from "../../src/chat/stockage";
-import { creerFamilleChatControle } from "../../src/familles/chat-controle";
+import { creerFamilleChatControle } from "../../src/chat/routes-controle";
 import { engineCaps, invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
 import {
   controleRaisonnementDuProcess,

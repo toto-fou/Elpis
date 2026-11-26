@@ -16,7 +16,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { exportZip, importZip, saveFromEditor, setState } from "../src/appearance/ecritures";
 import { listSkins, renderEditeur, skinDetail, viderCachesSkins } from "../src/appearance/skins";
-import { creerFamilleApparence } from "../src/familles/apparence";
+import { creerFamilleApparence } from "../src/appearance/routes";
 import { appTest } from "./aides";
 
 const JSON_SKIN = JSON.stringify({ id: "brume", label: "Brume", swatch: ["#111111", "#eeeeee", "#0088ff"] });

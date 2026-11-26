@@ -17,7 +17,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { deleteUserFull } from "../../src/accounts/suppression";
-import { creerFamilleAdminComptes } from "../../src/familles/admin-comptes";
+import { creerFamilleAdminComptes } from "../../src/admin/routes-comptes";
 import {
   accesCollection,
   appliquerPublication,

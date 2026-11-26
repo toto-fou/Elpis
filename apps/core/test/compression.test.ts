@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { surchargerConfig } from "@elpis/config";
 
-import { SEUIL_JSON, VariantesEnMemoire, encodageAccepte } from "../src/interface/compression";
+import { SEUIL_JSON, VariantesEnMemoire, encodageAccepte } from "../src/web/compression";
 import type { DefinitionRoute } from "../src/routes";
 import { appTest } from "./aides";
 

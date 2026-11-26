@@ -18,7 +18,7 @@ import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/secu
 import type { FastifyInstance } from "fastify";
 
 import { composer, configurerAuditDuCore, serviceDuProcess } from "../src/composition";
-import { brancherNettoyageNavigateursEnfants } from "../src/familles/outils";
+import { brancherNettoyageNavigateursEnfants } from "../src/tools/routes";
 import { remplacerBase } from "../src/base";
 import { getChat, upsertChat } from "../src/chat/stockage";
 import { registerChatTask, unregisterChatTask, viderEtatPourTests } from "../src/turn/etat";
@@ -26,7 +26,7 @@ import { CycleDeVie } from "../src/cycle";
 import { urlMainInterne } from "../src/events";
 import { cheminJournalCommun } from "../src/events/journal-commun";
 import { installerCrochetJournal } from "../src/journal";
-import { configurerJournalProcess, oublierJournalProcess } from "../src/observabilite/journal-acces";
+import { configurerJournalProcess, oublierJournalProcess } from "../src/observability/journal-acces";
 import { images, installerDiffusion, installerImages } from "../src/llm/ports";
 import { traitementImages } from "../src/images/ports";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";

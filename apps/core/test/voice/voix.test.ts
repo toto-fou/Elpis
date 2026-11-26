@@ -20,8 +20,8 @@ import {
   REGLAGES_VOIX,
   reinitialiserVoix,
   cleCache,
-} from "../../src/familles/voix";
-import type { MoteurVoix } from "../../src/familles/voix";
+} from "../../src/voice/routes";
+import type { MoteurVoix } from "../../src/voice/routes";
 import { ReponseHttp } from "../../src/llm/client-http";
 import { audioCtxPour, dureeMs, litEnteteWav, valideWavDictee } from "../../src/voice/audio";
 import type { EnTeteWav } from "../../src/voice/audio";

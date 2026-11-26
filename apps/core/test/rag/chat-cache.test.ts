@@ -16,8 +16,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { getChat, setChatPlanMode, upsertChat } from "../../src/chat/stockage";
 import { installerMemoireAx, installerPromptsCapacites } from "../../src/context/ports";
-import { creerFamilleChat } from "../../src/familles/chat";
-import { creerFamilleRag } from "../../src/familles/rag";
+import { creerFamilleChat } from "../../src/chat/routes";
+import { creerFamilleRag } from "../../src/rag/routes";
 import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../../src/prompts/systeme";
 import { appliquerPublication } from "../../src/rag/acces";
 import { viderAdmissionPourTests } from "../../src/turn/admission";

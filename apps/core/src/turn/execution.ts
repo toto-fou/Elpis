@@ -50,7 +50,7 @@ import { avecLLM, etatFile, ordonnanceur } from "../llm/scheduler/process";
 import type { Slot } from "../llm/scheduler";
 import { LLMQueueAborted } from "../llm/scheduler";
 import { LLMFailure, llmErrorKind } from "../llm/reprises";
-import { usageScope } from "../observabilite/usage-contexte";
+import { usageScope } from "../observability/usage-contexte";
 import type { OutilIntegre } from "../tools/catalogue";
 import { buildImageBuiltinTool } from "../tools/builtin/image";
 import { buildQuestionBuiltinTool } from "../tools/builtin/question";

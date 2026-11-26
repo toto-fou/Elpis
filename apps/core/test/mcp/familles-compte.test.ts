@@ -15,7 +15,7 @@ import { load, oublierManifeste } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getChatTodos, upsertChat } from "../../src/chat/stockage";
-import { brancherFamillesDuCompte } from "../../src/familles/mcp";
+import { brancherFamillesDuCompte } from "../../src/tools/mcp/routes";
 import { familyCfg } from "../../src/tools/openapi";
 import { installerComptesMemoire } from "../../src/memory";
 import { MAX_MOTS_REQUETE, sessionSearch } from "../../src/memory/outil";

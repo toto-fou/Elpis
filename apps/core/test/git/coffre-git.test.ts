@@ -26,9 +26,9 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { deleteUserFull } from "../../src/accounts/suppression";
-import { creerFamilleGit } from "../../src/familles/git";
-import { creerFamilleInterneToolhost } from "../../src/familles/interne-toolhost";
-import { creerFamilleSecrets } from "../../src/familles/secrets";
+import { creerFamilleGit } from "../../src/git/routes";
+import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
+import { creerFamilleSecrets } from "../../src/secrets/routes";
 import {
   contexteUtilisateur,
   createConnector,

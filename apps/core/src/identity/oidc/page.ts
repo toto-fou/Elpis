@@ -3,7 +3,7 @@
 import { httpsPorts } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 
-import { decouperHotePort } from "../../interface/urls-publiques";
+import { decouperHotePort } from "../../web/urls-publiques";
 import { COOKIE_LIAISON, DUREE_FLUX_S } from "./flux";
 import type { CibleFlux } from "./flux";
 

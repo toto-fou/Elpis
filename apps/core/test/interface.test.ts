@@ -15,7 +15,7 @@ import {
   POLITIQUE_APERCU_CODE,
   POLITIQUE_CSP,
   SCRIPT_HABILLAGE,
-} from "../src/interface/pages";
+} from "../src/web/pages";
 import { hotePourConfig, hoteParDefaut } from "../src/ecoute";
 import { configVoix, drapeauxVoix } from "../src/voice/config";
 import { journalMuet } from "./aides";

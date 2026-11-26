@@ -16,7 +16,7 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleAdminIdentite } from "../src/familles/admin-identite";
+import { creerFamilleAdminIdentite } from "../src/admin/routes-identite";
 import { appTest, journalMuet, lignesAuditRecentes } from "./aides";
 import { cleCoffreDeTest, configDeTest, oidcValide } from "./identity/aides";
 import type { ConfigDeTest } from "./identity/aides";

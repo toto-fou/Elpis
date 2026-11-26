@@ -18,8 +18,8 @@ import {
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleAdminAudit } from "../../src/familles/admin-audit";
-import { creerFamilleAdminConfig } from "../../src/familles/admin-config";
+import { creerFamilleAdminAudit } from "../../src/admin/routes-audit";
+import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { appTest, journalMuet } from "../aides";
 
 let app: FastifyInstance;

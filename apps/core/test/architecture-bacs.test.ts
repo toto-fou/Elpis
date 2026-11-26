@@ -16,7 +16,7 @@ const DYNAMIQUE = new RegExp(
 );
 /** Only dynamic import allowed: the config-free `./probe` leaf, used by the bubblewrap probe of `./elpis bwrap`. */
 const SONDE = {
-  fichier: "apps/core/src/exploitation.ts",
+  fichier: "apps/core/src/cli.ts",
   texte: 'const { probe } = await import("@elpis/sandbox/probe");',
 };
 

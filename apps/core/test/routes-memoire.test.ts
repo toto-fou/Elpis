@@ -19,8 +19,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { upsertChat } from "../src/chat/stockage";
 import { composer } from "../src/composition";
-import { creerFamilleAx } from "../src/familles/ax";
-import { creerFamilleMemoire } from "../src/familles/memoire";
+import { creerFamilleAx } from "../src/memory/http-routes";
+import { creerFamilleMemoire } from "../src/memory/routes";
 import {
   getSiteStats,
   getTreeJson,

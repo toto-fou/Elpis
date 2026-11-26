@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { oublierOccupations } from "../../src/admin/bac";
 import type { PortBac } from "../../src/admin/bac";
-import { creerFamilleAdminComptes } from "../../src/familles/admin-comptes";
+import { creerFamilleAdminComptes } from "../../src/admin/routes-comptes";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "./aides-journal";
 import type { JournalDeTest } from "./aides-journal";

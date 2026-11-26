@@ -12,7 +12,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest, LightMyRequestResponse } from "fastify";
 
-import { creerFamilleAdminIdentite } from "../../src/familles/admin-identite";
+import { creerFamilleAdminIdentite } from "../../src/admin/routes-identite";
 import { appTest, journalMuet } from "../aides";
 import { cleCoffreDeTest, configDeTest } from "./aides";
 import type { ConfigDeTest } from "./aides";

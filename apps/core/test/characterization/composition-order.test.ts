@@ -64,7 +64,7 @@ vi.mock("../../src/ops/purge-revocations", async (orig) =>
 vi.mock("../../src/identity/oidc/rechauffement", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["maintenirDecouvertesChaudes"]),
 );
-vi.mock("../../src/observabilite/demarrage", async (orig) =>
+vi.mock("../../src/observability/demarrage", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherMoteurMetriques"]),
 );
 vi.mock("../../src/notifications/envoi", async (orig) =>
@@ -76,7 +76,7 @@ vi.mock("../../src/rag/service", async (orig) =>
 vi.mock("../../src/jobs/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherJobs"]),
 );
-vi.mock("../../src/observabilite/journal-acces", async (orig) =>
+vi.mock("../../src/observability/journal-acces", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherHistoriqueJournal"]),
 );
 vi.mock("../../src/llm/branchement", async (orig) =>
@@ -94,7 +94,7 @@ vi.mock("../../src/executions/branchements", async (orig) =>
 vi.mock("../../src/turn/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherTour"]),
 );
-vi.mock("../../src/observabilite/branchements", async (orig) =>
+vi.mock("../../src/observability/branchements", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherObservabilite"]),
 );
 vi.mock("../../src/tools/mcp/clients", async (orig) =>

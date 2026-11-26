@@ -219,7 +219,7 @@ enforce it, with a suppression baseline that only shrinks.
   `frontend/src`). Entries `src/entries/main.ts` (chat, editor, routines…) and
   `admin.ts` (console), preceded by `diagnostic.ts` (error window if nothing
   is mounted), placed by `<!-- @entree … -->`, which
-  `apps/core/src/interface/pages.ts` replaces with the manifest's tags
+  `apps/core/src/web/pages.ts` replaces with the manifest's tags
   (hashed names, long cache).
 - Layout of `frontend/src/`: `platform/` (HTTP client and `ApiResult`,
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
@@ -288,7 +288,7 @@ short, a change must never:
   import (`config` key reloaded by `packages/config/src/vivant.ts`,
   `liveConfigValue()`, `maxRecentChats()`…): lint rule
   `elpis/reglages-vifs`;
-- reorganize the chat flow (`apps/core/src/familles/chat.ts` and
+- reorganize the chat flow (`apps/core/src/chat/routes.ts` and
   `apps/core/src/turn/`) without rereading `apps/core/src/turn/README.md`: its
   invariants (lock, cancellation, recording) and the order of NDJSON
   events;

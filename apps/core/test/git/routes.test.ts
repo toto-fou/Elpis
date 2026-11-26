@@ -15,7 +15,7 @@ import { configurerCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleGit } from "../../src/familles/git";
+import { creerFamilleGit } from "../../src/git/routes";
 import { brancherAdressesInterdites } from "../../src/git/garde";
 import { COLONNES_SECRET, dechiffrerLigne } from "../../src/secrets/stockage";
 import type { LigneSecret } from "../../src/secrets/stockage";

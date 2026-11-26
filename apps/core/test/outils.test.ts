@@ -7,7 +7,7 @@ import { HttpError } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { familleOutils } from "../src/familles/outils";
+import { familleOutils } from "../src/tools/routes";
 import { appTest } from "./aides";
 
 interface Partie {

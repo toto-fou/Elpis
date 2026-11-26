@@ -14,8 +14,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Composition } from "../../src/composition";
 import { composer } from "../../src/composition";
 import type { CoreContext, CoreModule } from "../../src/core-module";
-import { BRIDGE } from "../../src/familles/pont-mcp";
-import { metricsEngine } from "../../src/familles/metriques";
+import { BRIDGE } from "../../src/relay/routes";
+import { metricsEngine } from "../../src/observability/routes";
 import { oidcConfigurations } from "../../src/identity/oidc/configuration";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";

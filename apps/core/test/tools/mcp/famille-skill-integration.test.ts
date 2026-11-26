@@ -18,9 +18,9 @@ import { tokenDigest } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleOpenapi } from "../../../src/familles/openapi";
-import { creerPontMcp } from "../../../src/familles/pont-mcp";
-import type { PontMcp } from "../../../src/familles/pont-mcp";
+import { creerFamilleOpenapi } from "../../../src/tools/routes-openapi";
+import { creerPontMcp } from "../../../src/relay/routes";
+import type { PontMcp } from "../../../src/relay/routes";
 import { EXPOSABLE_FAMILIES, familyCfg } from "../../../src/tools/openapi";
 import { resoudreClientMcp } from "../../../src/tools/mcp/clients";
 import {

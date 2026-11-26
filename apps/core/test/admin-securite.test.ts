@@ -19,8 +19,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { masquerSecretsTexte } from "../src/admin/config";
 import { caddyEcoute, redemarrerApp } from "../src/admin/securite";
-import { creerFamilleAdminConfig } from "../src/familles/admin-config";
-import { creerFamilleAdminSecurite } from "../src/familles/admin-securite";
+import { creerFamilleAdminConfig } from "../src/admin/routes-config";
+import { creerFamilleAdminSecurite } from "../src/admin/routes-securite";
 import { appTest, champsAuditV0, journalMuet, sansActionsTs } from "./aides";
 
 interface Etape {

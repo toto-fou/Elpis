@@ -35,7 +35,7 @@ describe("effective-params : interrupteur offert par le serveur", () => {
     for (const [type, parseur, attendu] of cas) {
       const t = await monter(type, parseur);
       try {
-        const { avecReflexionRenvoyee } = await import("../../src/familles/llm");
+        const { avecReflexionRenvoyee } = await import("../../src/llm/routes");
         const r = await avecReflexionRenvoyee(t.m.moteurs.builtinEngine(), {
           supports_preserve_reasoning: null,
         });

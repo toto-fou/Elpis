@@ -21,7 +21,7 @@ import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
 import type { DefinitionRoute } from "../../src/routes";
 import { appTest, journalMuet } from "../aides";
-import { dependancesAuth } from "../exploitation/aides";
+import { dependancesAuth } from "../cli/aides";
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/http_cors.json", import.meta.url), "utf-8")) as {
   requetes: [string, string, string, [string, string][]][];

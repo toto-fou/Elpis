@@ -33,7 +33,7 @@ import { installerCrochetJournal } from "../../src/journal";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
 import { appTest, journalMuet, lignesJournal } from "../aides";
-import { dependancesAuth, gardesDeTest } from "../exploitation/aides";
+import { dependancesAuth, gardesDeTest } from "../cli/aides";
 import {
   Anonymiseur,
   attribuerChemins,

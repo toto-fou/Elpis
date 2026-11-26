@@ -6,7 +6,7 @@ import { ErreurPython, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/security";
 
-import { utilisateur } from "../familles/comptes";
+import { utilisateur } from "../accounts/routes";
 import type { Famille } from "../routes";
 import { CHEMIN_JETON_APERCU, estAscii, PREVIEW_PREFIXES } from "./chemins";
 import { routeIntrouvable } from "@elpis/http";

@@ -13,7 +13,7 @@ import type { CleCoffre } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleWebhooks } from "../../src/familles/webhooks";
+import { creerFamilleWebhooks } from "../../src/routines/routes-webhooks";
 import {
   createRoutine,
   getRoutine,

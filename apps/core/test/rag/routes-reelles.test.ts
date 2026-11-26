@@ -28,7 +28,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { deleteUserFull } from "../../src/accounts/suppression";
-import { creerFamilleRag } from "../../src/familles/rag";
+import { creerFamilleRag } from "../../src/rag/routes";
 import { oublierSondesRag } from "../../src/rag/etat";
 import { inscrireNettoyageRag } from "../../src/rag/nettoyage";
 import { ServiceIndexationRag } from "../../src/rag/service";

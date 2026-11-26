@@ -33,7 +33,7 @@ NODE = REPO / "node/bin/node"
 # Bundle du core remplacé par le source du dépôt (tsx) : `vault check-key` est le vrai validateur.
 TALON_CORE = f"""import {{ spawnSync }} from "node:child_process";
 const r = spawnSync(process.execPath, [{json.dumps(str(REPO / "node_modules/tsx/dist/cli.mjs"))},
-  {json.dumps(str(REPO / "apps/core/src/exploitation.ts"))}, ...process.argv.slice(2)], {{ stdio: "inherit" }});
+  {json.dumps(str(REPO / "apps/core/src/cli.ts"))}, ...process.argv.slice(2)], {{ stdio: "inherit" }});
 process.exit(r.status ?? 1);
 """
 

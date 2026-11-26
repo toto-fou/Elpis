@@ -9,7 +9,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as AdminConfig from "../src/admin/config";
-import { creerFamilleAdminConfig } from "../src/familles/admin-config";
+import { creerFamilleAdminConfig } from "../src/admin/routes-config";
 import { appTest, journalMuet } from "./aides";
 import { configDeTest, oidcValide } from "./identity/aides";
 import type { ConfigDeTest } from "./identity/aides";

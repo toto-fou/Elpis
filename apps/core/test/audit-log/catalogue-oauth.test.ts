@@ -14,7 +14,7 @@ import { signClaims } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleOAuth } from "../../src/familles/oauth";
+import { creerFamilleOAuth } from "../../src/tools/mcp/routes-oauth";
 import { appTest } from "../aides";
 import { journalDeTest } from "./aides-journal";
 import type { JournalDeTest } from "./aides-journal";

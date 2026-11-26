@@ -19,7 +19,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { getChat } from "../../src/chat/stockage";
 import { userSuffixSig } from "../../src/context/elagage";
-import { creerFamilleChat } from "../../src/familles/chat";
+import { creerFamilleChat } from "../../src/chat/routes";
 import { annonceSecretsDuTour, blocSecrets, derniereAnnonceSecrets } from "../../src/secrets/annonce";
 import { creerSecret } from "../../src/secrets/stockage";
 import { viderAdmissionPourTests } from "../../src/turn/admission";

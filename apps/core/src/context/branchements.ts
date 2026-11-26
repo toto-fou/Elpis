@@ -14,7 +14,7 @@ import type { LireUrlSession } from "@elpis/browser/shared";
 
 import { appelerHote } from "../admin/pilote-bac";
 import { sessionIndexMessages } from "../memory/sessions";
-import { recordTurnUsage, usageScope } from "../observabilite/usage-contexte";
+import { recordTurnUsage, usageScope } from "../observability/usage-contexte";
 import { sandboxHostFor } from "../relay/hotes";
 import { resolveNetworkProfileId } from "../relay/identite";
 import { installerMemoireAx, installerPortCompresseur, installerProfilReseau } from "./ports";

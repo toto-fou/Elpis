@@ -14,7 +14,7 @@ import { brancherGardeUrl } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleChat } from "../../src/familles/chat";
+import { creerFamilleChat } from "../../src/chat/routes";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
 import { viderEtatPourTests } from "../../src/turn/etat";
 import { reglerExecutionPourTests } from "../../src/turn/execution";

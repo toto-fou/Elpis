@@ -24,8 +24,8 @@ vi.mock("node:child_process", async (importOriginal) => {
 
 import { alertesDe, etatJournalSecurite, oublierEtatJournal } from "../../src/audit-log/etat";
 import type { EtatJournal } from "../../src/audit-log/etat";
-import { echantillonsDuProcess } from "../../src/observabilite/echantillonneur";
-import { arreterSuiviBoucle, latenceBoucle, suivreBoucle } from "../../src/observabilite/boucle";
+import { echantillonsDuProcess } from "../../src/observability/echantillonneur";
+import { arreterSuiviBoucle, latenceBoucle, suivreBoucle } from "../../src/observability/boucle";
 
 const CERT = `-----BEGIN CERTIFICATE-----
 MIIBfzCCASWgAwIBAgIUPO2SPitmpeheEgwT6gRa6bCJep4wCgYIKoZIzj0EAwIw

@@ -4,7 +4,7 @@ import { brancherBoucle } from "./loop/branchements";
 import { brancherContexte } from "./context/branchements";
 import type { CoreModule } from "./core-module";
 import { brancherExecutions } from "./executions/branchements";
-import { brancherObservabilite } from "./observabilite/branchements";
+import { brancherObservabilite } from "./observability/branchements";
 import { arreterToursDuCompte } from "./turn/etat";
 import { brancherTour } from "./turn/branchements";
 import { jobsTour } from "./turn/ports-jobs";

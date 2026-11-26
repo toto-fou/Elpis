@@ -9,7 +9,7 @@ import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { creerFamilleInterneJobs } from "../../src/familles/interne-jobs";
+import { creerFamilleInterneJobs } from "../../src/jobs/routes-interne";
 import { appTest } from "../aides";
 import { creerBanc, creerChat, ev, lancerJob, tourActif } from "./aides";
 import type { Banc } from "./aides";

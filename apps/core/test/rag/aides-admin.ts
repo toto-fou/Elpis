@@ -5,7 +5,7 @@ import type { Base } from "@elpis/db";
 import { ClientQdrant } from "@elpis/rag";
 import type { FastifyInstance } from "fastify";
 
-import { creerFamilleAdminRag } from "../../src/familles/admin-rag";
+import { creerFamilleAdminRag } from "../../src/admin/routes-rag";
 import type { ServiceIndexationRag } from "../../src/rag/service";
 import { appTest } from "../aides";
 import { creerCompte } from "./aides-indexation";

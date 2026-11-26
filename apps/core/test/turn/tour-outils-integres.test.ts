@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setChatPlanMode, upsertChat } from "../../src/chat/stockage";
 import type { OutilIntegre } from "../../src/tools/catalogue";
 import { installerBaseExecutions } from "../../src/executions/registre";
-import { ouvrirTour } from "../../src/familles/chat";
+import { ouvrirTour } from "../../src/chat/routes";
 import { brancherLlm } from "../../src/llm/branchement";
 import { reglerExecutionPourTests, runTurn } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";

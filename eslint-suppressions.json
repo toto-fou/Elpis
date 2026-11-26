@@ -187,72 +187,72 @@
       "count": 3
     }
   },
-  "apps/core/src/exploitation/base.ts": {
+  "apps/core/src/cli/base.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/exploitation/identite.ts": {
+  "apps/core/src/cli/identite.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/exploitation/journal-cli.ts": {
+  "apps/core/src/cli/journal-cli.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/exploitation/lanceur.ts": {
+  "apps/core/src/cli/lanceur.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/exploitation/rag.ts": {
+  "apps/core/src/cli/rag.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/admin-audit.ts": {
+  "apps/core/src/admin/routes-audit.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/admin-config.ts": {
+  "apps/core/src/admin/routes-config.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/familles/admin-cycle.ts": {
+  "apps/core/src/admin/routes-cycle.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/admin-executeurs.ts": {
+  "apps/core/src/admin/routes-executeurs.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/familles/admin-integrations.ts": {
+  "apps/core/src/admin/routes-integrations.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/familles/admin-llm.ts": {
+  "apps/core/src/admin/routes-llm.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/admin-securite.ts": {
+  "apps/core/src/admin/routes-securite.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/familles/admin-vue.ts": {
+  "apps/core/src/admin/routes-vue.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/apparence.ts": {
+  "apps/core/src/appearance/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -262,87 +262,87 @@
       "count": 3
     }
   },
-  "apps/core/src/familles/chat-controle.ts": {
+  "apps/core/src/chat/routes-controle.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/chat.ts": {
+  "apps/core/src/chat/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/familles/comptes.ts": {
+  "apps/core/src/accounts/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 8
     }
   },
-  "apps/core/src/familles/config.ts": {
+  "apps/core/src/accounts/http-routes.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/familles/git.ts": {
+  "apps/core/src/git/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/identite.ts": {
+  "apps/core/src/identity/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/familles/images.ts": {
+  "apps/core/src/images/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/interface.ts": {
+  "apps/core/src/web/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/familles/interne-jobs.ts": {
+  "apps/core/src/jobs/routes-interne.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/interne-toolhost.ts": {
+  "apps/core/src/relay/http-routes.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/jetons.ts": {
+  "apps/core/src/accounts/routes-jetons.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/familles/llm.ts": {
+  "apps/core/src/llm/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/familles/mcp.ts": {
+  "apps/core/src/tools/mcp/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/familles/memoire.ts": {
+  "apps/core/src/memory/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 9
     }
   },
-  "apps/core/src/familles/metriques.ts": {
+  "apps/core/src/observability/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 3
     }
   },
-  "apps/core/src/familles/oauth.ts": {
+  "apps/core/src/tools/mcp/routes-oauth.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/familles/routines.ts": {
+  "apps/core/src/routines/routes.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -457,22 +457,22 @@
       "count": 2
     }
   },
-  "apps/core/src/interface/compression.ts": {
+  "apps/core/src/web/compression.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/interface/pages.ts": {
+  "apps/core/src/web/pages.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/interface/statiques.ts": {
+  "apps/core/src/web/statiques.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/interface/urls-publiques.ts": {
+  "apps/core/src/web/urls-publiques.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
@@ -667,62 +667,62 @@
       "count": 4
     }
   },
-  "apps/core/src/observabilite/fournisseurs/base.ts": {
+  "apps/core/src/observability/fournisseurs/base.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/observabilite/fournisseurs/moteur.ts": {
+  "apps/core/src/observability/fournisseurs/moteur.ts": {
     "elpis/no-silent-failure": {
       "count": 4
     }
   },
-  "apps/core/src/observabilite/fournisseurs/usage.ts": {
+  "apps/core/src/observability/fournisseurs/usage.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/observabilite/fuseau.ts": {
+  "apps/core/src/observability/fuseau.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/observabilite/journal-acces.ts": {
+  "apps/core/src/observability/journal-acces.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/observabilite/metriques-evenements.ts": {
+  "apps/core/src/observability/metriques-evenements.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/observabilite/moniteur.ts": {
+  "apps/core/src/observability/moniteur.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/observabilite/prometheus.ts": {
+  "apps/core/src/observability/prometheus.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/observabilite/rapports.ts": {
+  "apps/core/src/observability/rapports.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/src/observabilite/sondes.ts": {
+  "apps/core/src/observability/sondes.ts": {
     "elpis/no-silent-failure": {
       "count": 7
     }
   },
-  "apps/core/src/observabilite/traces.ts": {
+  "apps/core/src/observability/traces.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/src/observabilite/usage-contexte.ts": {
+  "apps/core/src/observability/usage-contexte.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -1153,42 +1153,42 @@
       "count": 1
     }
   },
-  "apps/core/test/exploitation/admin-skins-runs.test.ts": {
+  "apps/core/test/cli/admin-skins-runs.test.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
   },
-  "apps/core/test/exploitation/cli-sauvegarde.test.ts": {
+  "apps/core/test/cli/cli-sauvegarde.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/test/exploitation/corps-publics.test.ts": {
+  "apps/core/test/cli/corps-publics.test.ts": {
     "no-restricted-imports": {
       "count": 3
     }
   },
-  "apps/core/test/exploitation/creation-comptes.test.ts": {
+  "apps/core/test/cli/creation-comptes.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/test/exploitation/frontal-caddy.test.ts": {
+  "apps/core/test/cli/frontal-caddy.test.ts": {
     "no-restricted-imports": {
       "count": 1
     }
   },
-  "apps/core/test/exploitation/inventaire-routes.test.ts": {
+  "apps/core/test/cli/inventaire-routes.test.ts": {
     "no-restricted-imports": {
       "count": 3
     }
   },
-  "apps/core/test/exploitation/rag-doctor.test.ts": {
+  "apps/core/test/cli/rag-doctor.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }
   },
-  "apps/core/test/exploitation/sauvegarde.test.ts": {
+  "apps/core/test/cli/sauvegarde.test.ts": {
     "elpis/no-silent-failure": {
       "count": 2
     }
@@ -1243,7 +1243,7 @@
       "count": 1
     }
   },
-  "apps/core/test/observabilite/admin.test.ts": {
+  "apps/core/test/observability/admin.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
     }

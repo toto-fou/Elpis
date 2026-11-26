@@ -8,7 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { getChat, setChatTools } from "../../src/chat/stockage";
-import { creerFamilleChatControle } from "../../src/familles/chat-controle";
+import { creerFamilleChatControle } from "../../src/chat/routes-controle";
 import { enAttente } from "../../src/jobs/magasin";
 import { isGenerationActive } from "../../src/turn/etat";
 import { runTurn } from "../../src/turn/execution";

@@ -15,11 +15,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { addChatPrunedKeys, getChat, upsertChat } from "../../src/chat/stockage";
 import { pruneKey } from "../../src/context/elagage";
-import { creerFamilleChatCompression, reglerCompressionPourTests } from "../../src/familles/chat-compression";
+import { creerFamilleChatCompression, reglerCompressionPourTests } from "../../src/chat/routes-compression";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
 import { brancherLlm } from "../../src/llm/branchement";
-import { currentUsageCtx } from "../../src/observabilite/usage-contexte";
-import type { UsageContext } from "../../src/observabilite/usage-contexte";
+import { currentUsageCtx } from "../../src/observability/usage-contexte";
+import type { UsageContext } from "../../src/observability/usage-contexte";
 import { verrousChat, viderEtatPourTests } from "../../src/turn/etat";
 import { appTest } from "../aides";
 

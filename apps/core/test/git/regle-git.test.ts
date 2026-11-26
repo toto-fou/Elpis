@@ -25,8 +25,8 @@ import {
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { creerFamilleGit } from "../../src/familles/git";
-import { creerFamilleInterneToolhost } from "../../src/familles/interne-toolhost";
+import { creerFamilleGit } from "../../src/git/routes";
+import { creerFamilleInterneToolhost } from "../../src/relay/http-routes";
 import { createConnector, listConnectorScopes } from "../../src/git/connecteurs";
 import { brancherAdressesInterdites } from "../../src/git/garde";
 import { regleGitDuCompte, serveurPermis, serveursDuProfil } from "../../src/git/regle";

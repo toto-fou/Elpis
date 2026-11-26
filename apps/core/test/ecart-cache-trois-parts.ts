@@ -4,7 +4,7 @@ import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { expect } from "vitest";
 
-import { couleur } from "../src/observabilite/series";
+import { couleur } from "../src/observability/series";
 
 /** Widgets dont les données changent : comparés par invariants au Python, pas à l'octet. */
 export const WIDGETS_CACHE: ReadonlySet<string> = new Set([

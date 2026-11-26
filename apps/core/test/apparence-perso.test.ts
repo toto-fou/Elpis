@@ -16,7 +16,7 @@ import {
   rayonAdmis,
   verifierSkinPerso,
 } from "../src/appearance/perso";
-import { expandedStylesheet } from "../src/interface/stylesheet";
+import { expandedStylesheet } from "../src/web/stylesheet";
 
 const CLAIR = {
   "--app-bg": "#f1f5f9",

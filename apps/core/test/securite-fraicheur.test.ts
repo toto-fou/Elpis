@@ -27,7 +27,7 @@ import { configureAudit, configurerCoffre, oublierConfigurationAudit } from "@el
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleWebhooks } from "../src/familles/webhooks";
+import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
 import { ancreIdentite } from "../src/identity/ancre";
 import { fraicheursDe, lecteurActifs } from "../src/identity/fraicheur";
 import { supprimerSecretFournisseur } from "../src/identity/fournisseurs";

@@ -23,7 +23,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { reactiver, suspendre } from "../src/accounts/etat";
-import { creerFamilleAdminComptes } from "../src/familles/admin-comptes";
+import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { appTest, journalMuet } from "./aides";
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);

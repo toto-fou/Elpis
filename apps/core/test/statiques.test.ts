@@ -7,7 +7,7 @@ import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from "
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 
-import { cacheStatique, empreinteFichier, servirStatique, typeStatique } from "../src/interface/statiques";
+import { cacheStatique, empreinteFichier, servirStatique, typeStatique } from "../src/web/statiques";
 import { appTest } from "./aides";
 
 const racine = mkdtempSync(join(tmpdir(), "elpis-statiques-"));

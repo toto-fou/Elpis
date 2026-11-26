@@ -17,7 +17,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getChat, upsertChat } from "../../src/chat/stockage";
-import { corpsDuTour, creerFamilleChat, ouvrirTour } from "../../src/familles/chat";
+import { corpsDuTour, creerFamilleChat, ouvrirTour } from "../../src/chat/routes";
 import {
   acquireGenPresence,
   manualCompressionBegin,
@@ -35,8 +35,8 @@ import {
   verrousChat,
   viderEtatPourTests,
 } from "../../src/turn/etat";
-import { currentUsageCtx } from "../../src/observabilite/usage-contexte";
-import type { UsageContext } from "../../src/observabilite/usage-contexte";
+import { currentUsageCtx } from "../../src/observability/usage-contexte";
+import type { UsageContext } from "../../src/observability/usage-contexte";
 import { FileEvenements } from "../../src/turn/evenements";
 import { reglerExecutionPourTests, runTurn } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";

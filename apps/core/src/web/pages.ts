@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { reprPy } from "@elpis/common";
+import { reprPy, bestEffort, isErrno, warnThrottled } from "@elpis/common";
 import { buildIdDepuis, configView } from "@elpis/config";
 
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
@@ -142,13 +142,16 @@ interface PageEnCache {
   html: string;
 }
 
+const MISSING_FILE = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
+
 function cleSources(chemins: readonly string[]): string {
   return chemins
     .map((p) => {
       try {
         const st = statSync(p, { bigint: true });
         return `${p}:${st.mtimeNs}:${st.ctimeNs}:${st.size}`;
-      } catch {
+      } catch (e) {
+        if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[web] source stat", e);
         return `${p}:0:-1`;
       }
     })
@@ -185,14 +188,14 @@ export function balisesEntree(manifeste: Readonly<Record<string, Morceau>>, nom:
 
 /** Manifeste lu tel quel ; `null` s'il est absent ou illisible (frontend non construit). */
 function lireManifeste(chemin: string): Record<string, Morceau> | null {
-  try {
-    const brut: unknown = JSON.parse(readFileSync(chemin, "utf-8"));
-    return brut !== null && typeof brut === "object" && !Array.isArray(brut)
-      ? (brut as Record<string, Morceau>)
-      : null;
-  } catch {
-    return null;
-  }
+  const brut = bestEffort(
+    "[web] manifest read",
+    () => JSON.parse(readFileSync(chemin, "utf-8")) as unknown,
+    MISSING_FILE,
+  );
+  return brut !== null && typeof brut === "object" && !Array.isArray(brut)
+    ? (brut as Record<string, Morceau>)
+    : null;
 }
 
 /** Lecture en mode texte de Python : `\r\n` et `\r` deviennent `\n`. */

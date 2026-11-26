@@ -1,0 +1,1 @@
+- Skills, web, charts and voice: swallowed failures are narrowed or logged (skill file cleanups and rollback, listen address and static source reads, front-end manifest, chart cache pruning and permissions, voice list, voice agent close); only missing files and invalid URL, number or JSON text still fall back silently.

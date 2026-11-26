@@ -133,8 +133,9 @@ function depuisNosPages(requete: FastifyRequest, mandataires: readonly Reseau[])
   let origine: URL;
   try {
     origine = new URL(String(requete.headers.referer ?? ""));
-  } catch {
-    return false;
+  } catch (e) {
+    if (e instanceof TypeError) return false;
+    throw e;
   }
   return origine.protocol === "http:" && origine.host === requete.headers.host && PAGES.has(origine.pathname);
 }

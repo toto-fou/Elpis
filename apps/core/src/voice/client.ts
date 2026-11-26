@@ -23,6 +23,8 @@ import {
   texteJsonPy,
   veritePy,
   versFlottantPy,
+  bestEffort,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { autoritesTls } from "@elpis/http";
@@ -120,6 +122,15 @@ export function texteHttpx(r: ReponseHttp): string {
 }
 
 /** `reponse.json()` de httpx : décodage de `json.loads(octets)`, flottants Python gardés. */
+function estErreurJson(e: unknown): boolean {
+  return (
+    e instanceof SyntaxError ||
+    e instanceof RangeError ||
+    e instanceof ErreurPython ||
+    (e instanceof Error && e.name === "ErreurLecturePy")
+  );
+}
+
 function jsonReponse(r: ReponseHttp): unknown {
   return pyJsonLoads(texteJsonPy(r.content));
 }
@@ -135,8 +146,9 @@ export function detailHttp(r: ReponseHttp): string {
       if (veritePy(err)) return prefixePy(strPy(err), 200);
       if (estDict(corps) && veritePy(getPy(corps, "detail"))) return prefixePy(strPy(corps["detail"]), 200);
       return null;
-    } catch {
-      return null;
+    } catch (e) {
+      if (estErreurJson(e)) return null;
+      throw e;
     }
   })();
   return lu ?? prefixePy(stripPy(texteHttpx(r)), 200);
@@ -223,7 +235,7 @@ async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): P
   } catch (e) {
     throw traduireErreur(e, recues);
   } finally {
-    void agent.destroy().catch(() => undefined);
+    void bestEffort("[voice] agent close", () => agent.destroy());
   }
 }
 
@@ -396,7 +408,8 @@ export async function transcribe(wav: Uint8Array, cfg: SectionVoix, dureeMs: num
   let charge: unknown;
   try {
     charge = jsonReponse(reponse);
-  } catch {
+  } catch (e) {
+    if (!estErreurJson(e)) throw e;
     return { text: stripPy(texteHttpx(reponse)), avg_logprob: null, no_speech_prob: null };
   }
   const [logprob, silence] = confiance(estDict(charge) ? charge : {});
@@ -575,7 +588,8 @@ export async function voixDisponibles(cfg: SectionVoix): Promise<string[]> {
   let liste: Dict;
   try {
     liste = await listeModeles("tts", cfg);
-  } catch {
+  } catch (e) {
+    warnThrottled("[voice] voice list unavailable", e);
     return [];
   }
   return (liste["models"] as Dict[]).filter((m) => veritePy(m["id"])).map((m) => m["id"] as string);

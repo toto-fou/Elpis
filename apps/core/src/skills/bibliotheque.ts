@@ -23,6 +23,9 @@ import {
   lowerPy,
   poserCle as poser,
   prefixePy,
+  bestEffort,
+  isErrno,
+  warnThrottled,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
 import { config, safeSandboxName } from "@elpis/config";
@@ -348,6 +351,8 @@ export function rendreSkillMd(
 }
 
 /** `_atomic_write` : temporaire `<nom>.md.tmp` puis remplacement, jamais de temporaire orphelin. */
+const isMissing = (e: unknown): boolean => isErrno(e, "ENOENT");
+
 async function ecrireAtomique(dest: string, contenu: string): Promise<void> {
   await mkdir(parentDe(dest), { recursive: true });
   const tmp = pyJoin(parentDe(dest), `${stemDe(dest)}.md.tmp`);
@@ -356,7 +361,7 @@ async function ecrireAtomique(dest: string, contenu: string): Promise<void> {
     await writeFile(tmp, contenu, "utf8");
     await rename(tmp, dest);
   } finally {
-    await unlink(tmp).catch(() => undefined);
+    await bestEffort("[skills] temp file cleanup", () => unlink(tmp), isMissing);
   }
 }
 
@@ -487,7 +492,8 @@ function dansApprises(p: string, apprises: string | null): boolean {
   if (apprises === null) return false;
   try {
     return partiesRelatives(resoudre(p), apprises) !== null;
-  } catch {
+  } catch (e) {
+    warnThrottled("[skills] learned-root check", e);
     return false;
   }
 }
@@ -505,7 +511,7 @@ async function purgerEntreesSlug(
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
     if (resoudre(p) === garderReel) continue;
-    await unlink(p).catch(() => undefined);
+    await bestEffort("[skills] duplicate cleanup", () => unlink(p), isMissing);
   }
   const racineReelle = resoudre(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
@@ -513,7 +519,7 @@ async function purgerEntreesSlug(
     if (nomDe(d) !== slug || dansApprises(d, apprises)) continue;
     if (resoudre(d) === racineReelle || !estSous(d, racine)) continue;
     if (resoudre(sm) === garderReel || estSous(garder, d)) continue;
-    await rmtree(d).catch(() => undefined);
+    await bestEffort("[skills] duplicate folder cleanup", () => rmtree(d), isMissing);
   }
 }
 
@@ -642,7 +648,8 @@ async function enregistrerEntree(
       if (ancien?.path) {
         const dest = pyJoin(domaineSlug ? pyJoin(racine, domaineSlug) : racine, `${slug}.md`);
         await ecrireAtomique(dest, rendreSkillMd(slug, desc, corps, etiquettes, domaineSlug));
-        await unlink(ancien.path).catch(() => undefined);
+        const ancienPath = ancien.path;
+        await bestEffort("[skills] old file cleanup", () => unlink(ancienPath), isMissing);
         return finir(dest);
       }
     }
@@ -912,15 +919,10 @@ export async function findUserSkillDir(userSkillsDir: string, ident: unknown): P
     feuille === "" ? [store, ...(await rglob(store, () => true))] : await rglob(store, (n) => n === feuille);
   const candidats: string[] = [];
   for (const d of trouves) {
-    if (
-      feuille === "" &&
-      d !== store &&
-      !(await lstat(d).then(
-        (x) => x.isDirectory(),
-        () => false,
-      ))
-    )
-      continue;
+    if (feuille === "" && d !== store) {
+      const info = await bestEffort("[skills] lstat", () => lstat(d), isMissing);
+      if (!(info?.isDirectory() ?? false)) continue;
+    }
     if ((await estDossier(d)) && (await estFichier(pyJoin(d, "SKILL.md")))) candidats.push(d);
   }
   candidats.sort(comparerChemins);
@@ -997,8 +999,9 @@ export function slugFromSkillMd(octets: Uint8Array): string {
   try {
     const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(octets));
     return slugifyName(prefixePy(strFrontmatter(ou(fm.get("name"), "")), MAX_NAME_LEN));
-  } catch {
-    return "";
+  } catch (e) {
+    if (e instanceof ErreurPython) return "";
+    throw e;
   }
 }
 
@@ -1159,8 +1162,10 @@ export async function installSkillZip(
     } catch (e) {
       const deCote = new Set(miseDeCote.map(([c]) => c));
       for (const [, c] of cibles)
-        if (!presentes.has(c) || deCote.has(c)) await rmtree(c, true).catch(() => undefined);
-      for (const [c, bak] of miseDeCote) await rename(bak, c).catch(() => undefined);
+        if (!presentes.has(c) || deCote.has(c))
+          await bestEffort("[skills] install rollback cleanup", () => rmtree(c, true));
+      for (const [c, bak] of miseDeCote)
+        await bestEffort("[skills] install rollback restore", () => rename(bak, c));
       throw e;
     }
     for (const [, bak] of miseDeCote) await rmtree(bak, true);

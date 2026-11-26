@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { HttpError, quotePy, veritePy } from "@elpis/common";
+import { HttpError, quotePy, veritePy, ErreurPython, warnThrottled } from "@elpis/common";
 import { config, configView, httpsEnabled, httpsPorts } from "@elpis/config";
 import { urlsafeB64Decode } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -67,7 +67,8 @@ function ecouteEnBouclage(): boolean {
     const defaut = hotePourConfig(configView() as Record<string, unknown>);
     const { hote } = adresseEcoute(process.env["BIND"], "main", defaut);
     return hote === "127.0.0.1" || hote === "::1" || hote === "localhost";
-  } catch {
+  } catch (e) {
+    warnThrottled("[web] listen address unreadable", e);
     return false;
   }
 }
@@ -100,8 +101,9 @@ function imageDataUri(brut: unknown): ImageStockee | undefined {
   let octets: Buffer;
   try {
     octets = urlsafeB64Decode(brut.slice(virgule + 1).replace(/[-_]/g, ""));
-  } catch {
-    return undefined;
+  } catch (e) {
+    if (e instanceof ErreurPython) return undefined;
+    throw e;
   }
   return { type, octets, empreinte: createHash("sha256").update(octets).digest("hex").slice(0, 16) };
 }

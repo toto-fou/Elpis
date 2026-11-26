@@ -132,6 +132,17 @@ describe("sérialiseur du résumeur", () => {
   });
 });
 
+describe("sérialiseur du résumeur : texte astral", () => {
+  it("ten messages of 1,000 emoji under a 6,000 total: all ten stay, counts in UTF-16 units", () => {
+    const messages: Dict[] = Array.from({ length: 10 }, () => ({ role: "user", content: "😀".repeat(1000) }));
+    const out = S.serializeForCompression(messages, { maxCharsPerMsg: 4000, maxTotalChars: 6000 });
+    expect(out.split("\n").filter((l) => l.startsWith("[USER] ")).length).toBe(10);
+    expect(out.length).toBeLessThanOrEqual(6000);
+    const one = S.serializeForCompression([messages[0]!], { maxCharsPerMsg: 100 });
+    expect(one).toBe("[USER] " + "😀".repeat(50) + " …[truncated 1900 chars]");
+  });
+});
+
 describe("état de compression", () => {
   it("extraction, porteur, retrait du bloc résumé", () => {
     for (const [contenu, etat, precedent, porteur, retire] of V.etat.extraits) {

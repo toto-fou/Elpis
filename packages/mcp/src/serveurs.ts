@@ -5,7 +5,6 @@ import {
   ErreurPython,
   intPy,
   strPy,
-  stripPy,
   veritePy,
   ErreurCle,
   estDict,
@@ -126,7 +125,7 @@ export function sanitizePairs(raw: unknown, kind: string, strict = false): Paire
       if (strict) throw new InvalidPair(name);
       continue;
     }
-    const value = stripPy(prefixe(texte(lire(item, "value")), MAX_PAIR_VALUE));
+    const value = prefixe(texte(lire(item, "value")), MAX_PAIR_VALUE).trim();
     const deja = vus.get(name);
     if (deja !== undefined) {
       const p = out[deja];
@@ -160,7 +159,7 @@ export function pairsPublic(pairs: unknown): Dict[] {
 
 /** Une paire reçue porte une valeur neuve (une valeur vide laisse l'ancienne). */
 function pairesSaisies(raw: unknown): boolean {
-  return Array.isArray(raw) && raw.some((p) => estDict(p) && stripPy(texte(lire(p, "value"))) !== "");
+  return Array.isArray(raw) && raw.some((p) => estDict(p) && texte(lire(p, "value")).trim() !== "");
 }
 
 const signales = new Set<string>();
@@ -213,8 +212,8 @@ export function sharedId(publicValue: unknown): number | null {
 
 /** Secret nettoyé avant stockage ; en mode `bearer`, le jeton nu (« Bearer eyJ… » collé tel quel est retaillé). */
 export function normalizeSecret(mode: unknown, secret: unknown): string {
-  let s = stripPy(texte(secret));
-  if (mode === "bearer" && s.slice(0, 7).toLowerCase() === "bearer ") s = stripPy(s.slice(7));
+  let s = texte(secret).trim();
+  if (mode === "bearer" && s.slice(0, 7).toLowerCase() === "bearer ") s = s.slice(7).trim();
   return s;
 }
 
@@ -246,7 +245,7 @@ export function secretsDeJson(t: string): SecretsServeur {
   } catch {
     o = null;
   }
-  if (!estDict(o)) return { auth: stripPy(t), headers: [], env: [] };
+  if (!estDict(o)) return { auth: t.trim(), headers: [], env: [] };
   return {
     auth: typeof o["auth"] === "string" ? o["auth"] : "",
     headers: pairesBrutes(o["headers"]),
@@ -457,13 +456,13 @@ export function secretsHerites(src: Dict, lire: LecteurFernet = lireFernet): Her
     const b = src["basic_auth"];
     const u = estDict(b) ? texteNet(b["username"]) : "";
     const p = estDict(b) ? texteNet(veritePy(b["password"]) ? b["password"] : b["token"]) : "";
-    const a = typeof src["authorization"] === "string" ? stripPy(src["authorization"]) : "";
+    const a = typeof src["authorization"] === "string" ? src["authorization"].trim() : "";
     if (u && p) {
       h.valeur.auth = p;
       h.mode = { auth_mode: "basic", auth_user: prefixe(u, 200) };
     } else if (a) {
       const bearer = src["auth_mode"] === "bearer" && a.slice(0, 7).toLowerCase() === "bearer ";
-      h.valeur.auth = bearer ? stripPy(a.slice(7)) : a;
+      h.valeur.auth = bearer ? a.slice(7).trim() : a;
       h.mode = { auth_mode: bearer ? "bearer" : "raw", auth_user: "" };
     }
   }
@@ -496,11 +495,13 @@ export function repriseHeritee(src: Dict, lire: LecteurFernet = lireFernet): Rep
   const cles = CLES_HERITEES.filter((k) => Object.hasOwn(src, k));
   if (cles.length === 0) return null;
   const h = secretsHerites(src, lire);
-  const brut = stripPy(texte(veritePy(src["type"]) ? src["type"] : "sse")).toLowerCase();
+  const brut = texte(veritePy(src["type"]) ? src["type"] : "sse")
+    .trim()
+    .toLowerCase();
   const type = (SERVER_TYPES as readonly string[]).includes(brut) ? brut : "sse";
   const http = estHttp(type);
   const mode = http ? h.mode : null;
-  const avecAuth = http && (mode?.auth_mode ?? stripPy(texte(src["auth_mode"]))) !== "";
+  const avecAuth = http && (mode?.auth_mode ?? texte(src["auth_mode"]).trim()) !== "";
   const utile = (p: PartieSecrete): boolean =>
     p === "auth" ? avecAuth : p === "headers" ? http : type === "stdio";
   const valeur: SecretsServeur = {
@@ -833,7 +834,7 @@ function appliquerModeAuth(cfg: Dict, mode: unknown, user: unknown, secret: stri
   else if (m === "bearer") cfg["authorization"] = `Bearer ${secret}`;
   else if (m === "raw") cfg["authorization"] = secret;
   else if (m === "header") {
-    const nom = stripPy(u) || DEFAULT_HEADER_NAME;
+    const nom = u.trim() || DEFAULT_HEADER_NAME;
     if (headerNameOk(nom)) {
       const h: Dict = estDict(cfg["headers"]) ? { ...cfg["headers"] } : {};
       poserCle(h, nom, secret);
@@ -969,7 +970,9 @@ export async function prechaufferGardeUrl(recus: unknown, anciens: unknown): Pro
     if (estDict(s) && veritePy(s["id"])) connues.set(strPy(s["id"]), texte(s["url"]));
   for (const srv of Array.isArray(recus) ? recus : []) {
     if (!estDict(srv)) continue;
-    const type = stripPy(texte(veritePy(srv["type"]) ? srv["type"] : "sse")).toLowerCase();
+    const type = texte(veritePy(srv["type"]) ? srv["type"] : "sse")
+      .trim()
+      .toLowerCase();
     const url = prefixe(texte(srv["url"]), 2000);
     if (estHttp(type) && connues.get(strPy(srv["id"] ?? null)) !== url) await personalUrlBlockReason(url);
   }
@@ -1026,7 +1029,7 @@ export async function mergePersonalMcp(
   for (const s of Array.isArray(oldList) ? oldList : []) {
     if (!estDict(s)) continue;
     if (veritePy(s["id"])) anciens.set(strPy(s["id"]), s);
-    else if (stripPy(texte(s["type"])).toLowerCase() === "stdio")
+    else if (texte(s["type"]).trim().toLowerCase() === "stdio")
       stdioSansId.set(`${texte(s["name"])}\u0000${texte(s["command"])}`, s);
   }
   const out: FusionPerso[] = [];
@@ -1034,7 +1037,9 @@ export async function mergePersonalMcp(
     if (!estDict(srv)) continue;
     const entry: Dict = {};
     for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) poserCle(entry, k, srv[k]);
-    const stype = stripPy(texte(veritePy(entry["type"]) ? entry["type"] : "sse")).toLowerCase();
+    const stype = texte(veritePy(entry["type"]) ? entry["type"] : "sse")
+      .trim()
+      .toLowerCase();
     poserCle(entry, "type", (SERVER_TYPES as readonly string[]).includes(stype) ? stype : "sse");
     const idClient = strPy(srv["id"] ?? null);
     if (entry["type"] === "stdio") {
@@ -1043,7 +1048,7 @@ export async function mergePersonalMcp(
         : stdioSansId.get(`${texte(srv["name"])}\u0000${texte(srv["command"])}`);
       if (
         prec === undefined ||
-        stripPy(texte(prec["type"])).toLowerCase() !== "stdio" ||
+        texte(prec["type"]).trim().toLowerCase() !== "stdio" ||
         texte(prec["command"]) !== texte(entry["command"])
       )
         throw new StdioRefused(STDIO_REFUSE);
@@ -1067,14 +1072,14 @@ export async function mergePersonalMcp(
           );
       }
     }
-    const mode = stripPy(texte(entry["auth_mode"])).toLowerCase();
+    const mode = texte(entry["auth_mode"]).trim().toLowerCase();
     poserCle(entry, "auth_mode", (AUTH_MODES as readonly string[]).includes(mode) ? mode : "");
     poserCle(entry, "name", prefixe(texte(entry["name"]), 120));
     for (const k of ["url", "command"])
       if (Object.hasOwn(entry, k)) poserCle(entry, k, prefixe(texte(entry[k]), 2000));
     poserCle(entry, "auth_user", prefixe(texte(entry["auth_user"]), 200));
     if (entry["auth_mode"] === "header") {
-      const nom = stripPy(entry["auth_user"] as string) || DEFAULT_HEADER_NAME;
+      const nom = (entry["auth_user"] as string).trim() || DEFAULT_HEADER_NAME;
       if (headerNameOk(nom)) poserCle(entry, "auth_user", nom);
       else poserCle(entry, "auth_mode", "");
     }
@@ -1097,7 +1102,7 @@ export async function mergePersonalMcp(
       if (sid !== null) poserCle(entry, "secret_id", sid);
       garderIllisibles(entry, ancien, fusion.illisibles);
     }
-    if (fusion.utilisateur !== null && entry["auth_mode"] === "basic" && !stripPy(texte(entry["auth_user"])))
+    if (fusion.utilisateur !== null && entry["auth_mode"] === "basic" && !texte(entry["auth_user"]).trim())
       poserCle(entry, "auth_user", fusion.utilisateur);
     out.push({ entree: entry, valeur: fusion.valeur, changee: fusion.changee });
   }

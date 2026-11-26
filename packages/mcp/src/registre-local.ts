@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/registre-local.ts — registre déprécié des serveurs MCP locaux (`mcp.local_servers`), façade vers le manifeste. */
-import { estDict, lire, poserCle, stripPy, texteNet, veritePy } from "@elpis/common";
+import { estDict, lire, poserCle, texteNet, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { builtinLocalMcp, config } from "@elpis/config";
 
@@ -42,9 +42,9 @@ export function localServers(): Record<string, Dict> {
   const raw: unknown = config.LOCAL_MCP_SERVERS_RAW;
   if (estDict(raw)) {
     for (const [name, spec] of Object.entries(raw)) {
-      if (!stripPy(name) || name === "local-tools") continue;
-      const norm = normaliser(stripPy(name), spec);
-      if (norm !== null) poserCle(out, stripPy(name), norm);
+      if (!name.trim() || name === "local-tools") continue;
+      const norm = normaliser(name.trim(), spec);
+      if (norm !== null) poserCle(out, name.trim(), norm);
     }
   }
   return out;

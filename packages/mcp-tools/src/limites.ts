@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/limites.ts — limite de débit par (compte, outil) et limite de concurrence des appels (llm_core/tools/_mcp_compliance_middleware.py). */
-import { floatPy, intPy, stripPy, warnThrottled } from "@elpis/common";
+import { floatPy, intPy, warnThrottled } from "@elpis/common";
 
 function lireEnv<T>(nom: string, defaut: T, lire: (s: string) => T): T {
   try {
-    const brut = stripPy(process.env[nom] ?? "");
+    const brut = (process.env[nom] ?? "").trim();
     return brut ? lire(brut) : defaut;
   } catch (e) {
     warnThrottled(`[mcp] ${nom} unreadable, default used`, e);

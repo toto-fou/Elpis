@@ -4211,12 +4211,12 @@
   },
   "packages/mcp-tools/src/boite.ts": {
     "elpis/no-python-shim": {
-      "count": 19
+      "count": 17
     }
   },
   "packages/mcp-tools/src/contenu-elide.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/mcp-tools/src/goldens.ts": {
@@ -4226,7 +4226,7 @@
   },
   "packages/mcp-tools/src/http.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 8
     }
   },
   "packages/mcp-tools/src/index.ts": {
@@ -4236,27 +4236,27 @@
   },
   "packages/mcp-tools/src/jetons.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/mcp-tools/src/limites.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/mcp-tools/src/portee.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/mcp-tools/src/serveur.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "packages/mcp-tools/src/texte.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/mcp-tools/test/aides.ts": {
@@ -4306,12 +4306,12 @@
   },
   "packages/mcp/src/delegation.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/mcp/src/familles.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/mcp/src/index.ts": {
@@ -4331,7 +4331,7 @@
   },
   "packages/mcp/src/origines.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/mcp/src/outils.ts": {
@@ -4341,12 +4341,12 @@
   },
   "packages/mcp/src/pool.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/mcp/src/registre-local.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/mcp/src/schema-json.ts": {
@@ -4356,7 +4356,7 @@
   },
   "packages/mcp/src/serveurs.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "packages/mcp/test/aides.ts": {

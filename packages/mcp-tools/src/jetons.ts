@@ -2,7 +2,7 @@
 /** packages/mcp-tools/src/jetons.ts — vérification Bearer du service d'outils : jeton de service (`trusted_meta`), jetons clients, jetons d'outils `ept_` (base puis introspection), délégation `dlg_`. */
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { intPy, journalDe, strPy, stripPy, veritePy } from "@elpis/common";
+import { intPy, journalDe, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { DELEGATION_TOKEN_PREFIX, verifyDelegation } from "@elpis/mcp";
@@ -75,7 +75,7 @@ export function chargerJetons(): {
   familles: Record<string, string[]>;
 } {
   return {
-    service: stripPy(strPy(config.LOCAL_MCP_TOKEN ?? "")),
+    service: (config.LOCAL_MCP_TOKEN ?? "").trim(),
     clients: { ...(config.LOCAL_MCP_CLIENT_TOKENS as Record<string, string>) },
     familles: { ...(config.LOCAL_MCP_CLIENT_TOKEN_FAMILIES as Record<string, string[]>) },
   };
@@ -186,7 +186,7 @@ export class VerificateurJetons {
       try {
         const d = await this.introspection.introspectToken(jeton);
         ident =
-          d && typeof d.username === "string" && stripPy(d.username) !== ""
+          d && typeof d.username === "string" && d.username.trim() !== ""
             ? {
                 username: d.username,
                 kind: strPy(veritePy(d.kind) ? d.kind : ""),
@@ -208,7 +208,7 @@ export class VerificateurJetons {
         username: compte,
         trusted_meta: false,
         client_kind: "tools",
-        families: ident.families.map((f) => strPy(f)),
+        families: ident.families.map((f) => f),
         scopes: [SCOPE_LOCAL_TOOLS],
       },
     };
@@ -237,5 +237,5 @@ export function creerVerificateur(
 
 /** `bind_allowed` : sans jeton, seul le bouclage local est une frontière acceptable. */
 export function liaisonPermise(hote: string, avecJetons: boolean): boolean {
-  return avecJetons || ["127.0.0.1", "localhost", "::1"].includes(stripPy(hote || "").toLowerCase());
+  return avecJetons || ["127.0.0.1", "localhost", "::1"].includes((hote || "").trim().toLowerCase());
 }

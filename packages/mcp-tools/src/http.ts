@@ -9,14 +9,13 @@ import {
   estDict,
   FlottantPy,
   journalDe,
-  lowerPy,
-  lstripPy,
   objetNu,
   pyJsonDumps,
   pyJsonLoads,
   pyJsonLoadsOctets,
-  rstripPy,
   texteJsonPy,
+  trimEndChars,
+  trimStartChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { analyserRequete, decouperCible, desechapper } from "@elpis/http";
@@ -415,7 +414,7 @@ function idSessionSse(requete: string): string | null {
   const brut = valeurs.length > 0 ? (valeurs[valeurs.length - 1] as [string, string])[1] : null;
   if (brut === null) return null;
   const uuid = brut.replace("urn:", "").replace("uuid:", "");
-  const hex = lstripPy(rstripPy(uuid, "{}"), "{}").replaceAll("-", "");
+  const hex = trimStartChars(trimEndChars(uuid, "{}"), "{}").replaceAll("-", "");
   return /^[0-9a-fA-F]{32}$/u.test(hex) ? hex.toLowerCase() : "";
 }
 
@@ -464,12 +463,14 @@ export class ServiceMcpHttp {
   }
 
   private bases(): string[] {
-    return [this.http, this.sse].filter((b): b is string => b !== null).map((b) => rstripPy(b, "/") || "/");
+    return [this.http, this.sse]
+      .filter((b): b is string => b !== null)
+      .map((b) => trimEndChars(b, "/") || "/");
   }
 
   private couvre(chemin: string): boolean {
     if (this.porteSurTout) return true;
-    const messages = rstripPy(this.messages, "/");
+    const messages = trimEndChars(this.messages, "/");
     return [...this.bases(), messages].some((p) => chemin === p || chemin.startsWith(p + "/"));
   }
 
@@ -477,7 +478,8 @@ export class ServiceMcpHttp {
   chemins(): string[] {
     const sortie: string[] = [];
     for (const b of this.bases()) sortie.push(b, `${b}/*`);
-    if (this.sse !== null) sortie.push(rstripPy(this.messages, "/"), `${rstripPy(this.messages, "/")}/*`);
+    if (this.sse !== null)
+      sortie.push(trimEndChars(this.messages, "/"), `${trimEndChars(this.messages, "/")}/*`);
     return sortie;
   }
 
@@ -495,7 +497,7 @@ export class ServiceMcpHttp {
     let famille: string | null = null;
     for (const base of this.bases()) {
       if (!chemin.startsWith(base + "/")) continue;
-      const fam = lowerPy(lstripPy(rstripPy(chemin.slice(base.length + 1), "/"), "/"));
+      const fam = trimStartChars(trimEndChars(chemin.slice(base.length + 1), "/"), "/").toLowerCase();
       if (!fam) break;
       if (!FAMILY_NAMES.includes(fam)) {
         json(res, 404, pyJsonDumps({ error: `famille d'outils inconnue : ${fam}` }, { ensureAscii: false }), {
@@ -507,7 +509,7 @@ export class ServiceMcpHttp {
       famille = fam;
       break;
     }
-    const messages = rstripPy(this.messages, "/");
+    const messages = trimEndChars(this.messages, "/");
     const route =
       chemin === this.http
         ? "http"

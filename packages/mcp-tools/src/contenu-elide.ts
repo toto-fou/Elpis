@@ -2,7 +2,7 @@
 /** packages/mcp-tools/src/contenu-elide.ts — marqueur d'un contenu d'écriture condensé dans la vue du modèle : émis par le core (élagage H-04), refusé à l'écriture par l'hôte d'outils. */
 import { createHash } from "node:crypto";
 
-import { longueurPy, utf8Remplace } from "@elpis/common";
+import { utf8Remplace } from "@elpis/common";
 
 const RE_CONTENU_ELIDE = /\[content elided: \d+ chars, sha256 [0-9a-f]{12}/u;
 const RE_CONTENU_ELIDE_ENTIER =
@@ -11,7 +11,7 @@ const RE_CONTENU_ELIDE_ENTIER =
 /** Remplaçant d'un long champ : taille en points de code et sha256 court (12 hex) de son texte. */
 export function contenuElide(v: string): string {
   const sha = createHash("sha256").update(utf8Remplace(v)).digest("hex").slice(0, 12);
-  return `[content elided: ${longueurPy(v)} chars, sha256 ${sha} — re-read the file if needed]`;
+  return `[content elided: ${v.length} chars, sha256 ${sha} — re-read the file if needed]`;
 }
 
 /** Vrai si `v` est, aux blancs près, le marqueur entier que l'élagage pose à la place d'un champ (refusé à l'écriture). */

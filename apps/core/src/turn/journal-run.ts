@@ -390,7 +390,7 @@ export class RunJournal {
         warnThrottled("[run-journal] event serialization", e);
         continue;
       }
-      this.octets += ligne.length;
+      this.octets += Buffer.byteLength(ligne, "utf8");
       lignes.push(ligne);
     }
     if (!lignes.length) return;

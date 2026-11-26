@@ -8,11 +8,8 @@ import {
   intPy,
   journalDe,
   longueurPy,
-  lowerPy,
   prefixePy,
-  rstripPy,
   strPy,
-  stripPy,
   urlsplit,
   veritePy,
   warnThrottled,
@@ -96,14 +93,14 @@ function normaliserSite(netloc: string): string {
   let port = "";
   const i = netloc.lastIndexOf(":");
   if (i >= 0) [hote, port] = [netloc.slice(0, i), netloc.slice(i + 1)];
-  hote = stripPy(lowerPy(hote));
-  port = stripPy(port);
+  hote = hote.toLowerCase().trim();
+  port = port.trim();
   if (port) {
     const alias = aliasesDeSites().get(port);
     if (alias !== undefined) return alias;
   }
   if (IP_PRIVEE.test(hote) || (IP_QUELCONQUE.test(hote) && dedupToutesIp())) return port ? `:${port}` : ":_";
-  return lowerPy(netloc);
+  return netloc.toLowerCase();
 }
 
 /** Chemin de `urlparse` : les `;params` du dernier segment retirés pour les schémas qui en ont. */
@@ -336,7 +333,9 @@ function borner(texte: string, max: number): string {
 
 /** Rôle ARIA connu, `generic` sinon : la colonne vient d'un attribut de page ou d'un argument d'outil. */
 export function roleInerte(role: unknown): string {
-  const r = lowerPy(stripPy(String(role ?? "")));
+  const r = String(role ?? "")
+    .trim()
+    .toLowerCase();
   return ROLES_ARIA.has(r) ? r : "generic";
 }
 
@@ -348,7 +347,7 @@ function valeurInerte(valeur: string): string {
 /** Nom ou libellé inerte et borné, `&` et `"` gardés : une seule ligne, aucune balise ni marqueur. */
 export function nomInerte(nom: unknown): string {
   const inerte = neutraliserMarqueursTour(neutraliserJetonsRole(valeurInerte(String(nom ?? ""))));
-  return borner(stripPy(inerte), NOM_MAX);
+  return borner(inerte.trim(), NOM_MAX);
 }
 
 /** Chemin ou site inerte et borné. */
@@ -387,7 +386,7 @@ export function renderSelector(sel: Selecteur): string {
   let base: string;
   if (sel.strategy === "role_name") {
     const i = val.indexOf("|");
-    const role = lowerPy(i < 0 ? val : val.slice(0, i));
+    const role = (i < 0 ? val : val.slice(0, i)).toLowerCase();
     if (role && !ROLES_ARIA.has(role)) return "";
     base = i < 0 ? `role=${role} name=""` : `role=${role} name="${prefixePy(val.slice(i + 1), NOM_MAX)}"`;
   } else if (sel.strategy === "text" || sel.strategy === "label" || sel.strategy === "placeholder") {
@@ -396,7 +395,7 @@ export function renderSelector(sel: Selecteur): string {
     if (longueurPy(val) > SELECTEUR_MAX) return "";
     base = `${sel.strategy}=${val}`;
   }
-  return stripPy(`${base} ${tag}`);
+  return `${base} ${tag}`.trim();
 }
 
 /** Meilleur sélecteur rendable d'un nœud, `""` sans aucun. */
@@ -453,7 +452,7 @@ export async function renderFullDomForPrompt(
     });
     lignes.push("");
   }
-  const sortie = rstripPy(lignes.join("\n"));
+  const sortie = lignes.join("\n").trimEnd();
   return longueurPy(sortie) > maxChars ? `${prefixePy(sortie, maxChars)}\n... (truncated)` : sortie;
 }
 
@@ -597,7 +596,7 @@ export async function renderFocusedDomForPrompt(
     }
     lignes.push("");
   }
-  const sortie = rstripPy(lignes.join("\n"));
+  const sortie = lignes.join("\n").trimEnd();
   return longueurPy(sortie) > maxChars ? `${prefixePy(sortie, maxChars)}\n... (truncated)` : sortie;
 }
 

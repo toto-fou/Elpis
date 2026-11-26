@@ -14,19 +14,17 @@ import {
   iterExige,
   journalDe,
   lire,
-  lowerPy,
   ouPy,
-  prefixePy,
   reprPy,
   reseauPy,
-  rstripPy,
-  stripPy,
   strPy,
   texteIp,
   texteNet,
   texteOu,
   veritePy,
   warnThrottled,
+  safeSlice,
+  trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configView } from "@elpis/config";
@@ -49,8 +47,8 @@ const HOTE_GIT =
 
 /** Serveur Git saisi par l'administrateur, en forme : `hôte[:port]` (tout le serveur) ou `hôte[:port]/organisation[/…]`, hôte sans la casse et chemin tel quel, `.git` et barres des bords retirés ; `null` s'il ne se lit pas. */
 export function serveurGitCanonique(texte: string): string | null {
-  let t = stripPy(texte).replace(/^https?:\/\//iu, "");
-  t = rstripPy(t, "/");
+  let t = texte.trim().replace(/^https?:\/\//iu, "");
+  t = trimEndChars(t, "/");
   if (t.toLowerCase().endsWith(".git")) t = t.slice(0, -4);
   const [brutHote = "", ...segments] = t.split("/");
   const hote = brutHote.toLowerCase();
@@ -132,7 +130,7 @@ function profilIsole(): ProfilReseau {
 
 /** Adresse ou réseau IPv4 en forme canonique (`a.b.c.d` ou `a.b.c.d/n`, bits d'hôte effacés) ; `null` pour toute autre saisie, IPv6 comprise : le filtre du conteneur est IPv4. */
 export function ipv4Canonique(texte: string): string | null {
-  const r = reseauPy(stripPy(texte));
+  const r = reseauPy(texte.trim());
   if (r === null || r.version !== 4) return null;
   let prefixe = 0;
   for (let m = r.masque; m > 0n; m >>= 1n) prefixe += Number(m & 1n);
@@ -142,14 +140,14 @@ export function ipv4Canonique(texte: string): string | null {
 
 /** Résolveur DNS d'un profil : une adresse IPv4 seule, rendue en forme canonique ; `null` sinon. */
 export function resolveurValide(texte: string): string | null {
-  const a = adresseIpOuNul(stripPy(texte));
+  const a = adresseIpOuNul(texte.trim());
   return a !== null && a.version === 4 && a.zone === null ? texteIp(a) : null;
 }
 
 /** `[str(x).strip() for x in (v or []) if str(x).strip()]`. */
 function textes(v: unknown): string[] {
   return iterExige(ouPy(v, []))
-    .map((x) => stripPy(strPy(x)))
+    .map((x) => strPy(x).trim())
     .filter((x) => x !== "");
 }
 
@@ -189,7 +187,7 @@ function valides(
 function domainesValides(d: Dict, avertir: Avertir): string[] {
   const sortie: string[] = [];
   for (const x of iterExige(ouPy(lire(d, "domains"), []))) {
-    const dom = rstripPy(lowerPy(stripPy(strPy(x))), ".");
+    const dom = trimEndChars(strPy(x).trim().toLowerCase(), ".");
     if (dom && DOMAIN_RE.test(dom)) sortie.push(dom);
     else if (dom) {
       avertir(
@@ -232,7 +230,7 @@ export function regleGitDepuis(
 
 /** `NetworkProfile.from_dict` : identifiant revérifié (ValueError sinon), domaines filtrés. */
 export function profilReseauDepuis(d: Dict, avertir: Avertir = signalerUneFois): ProfilReseau {
-  const pid = prefixePy(texteNet(lire(d, "id")), 32);
+  const pid = safeSlice(texteNet(lire(d, "id")), 0, 32);
   if (!PROFILE_ID_RE.test(pid)) {
     throw new ErreurPython("ValueError", `identifiant de profil invalide : ${reprPy(pid)}`);
   }
@@ -244,10 +242,10 @@ export function profilReseauDepuis(d: Dict, avertir: Avertir = signalerUneFois):
   if (ferme) avertir(`profil réseau ${reprPy(pid)} : aucun port valide, aucune destination gardée`);
   return {
     id: pid,
-    name: prefixePy(texteNet(lire(d, "name")), 60),
+    name: safeSlice(texteNet(lire(d, "name")), 0, 60),
     mode: MODES.includes(mode) ? mode : "none",
     ips: ferme ? [] : valides(d, "ips", ipv4Canonique, avertir),
-    description: prefixePy(texteOu(lire(d, "description"), ""), 200),
+    description: safeSlice(texteOu(lire(d, "description"), ""), 0, 200),
     domains: ferme ? [] : domainesValides(d, avertir),
     ports,
     dns: valides(d, "dns", resolveurValide, avertir),
@@ -262,7 +260,7 @@ export function profilReseauDepuis(d: Dict, avertir: Avertir = signalerUneFois):
 function optionsPermises(brut: unknown, avertir: Avertir): string[] {
   const args = iterExige(ouPy(brut, []))
     .map(strPy)
-    .filter((x) => stripPy(x) !== "");
+    .filter((x) => x.trim() !== "");
   const { gardes, refus } = argsRunPermis(args);
   for (const r of refus) avertir(`executors.extra_run_args : ${r} ignoré`);
   return gardes;
@@ -272,7 +270,7 @@ function optionsPermises(brut: unknown, avertir: Avertir): string[] {
 export const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const EXEC_USER_DEFAUT = "10001:10001";
 function execUserValide(brut: unknown, sudo: boolean, avertir: Avertir): string {
-  const texte = stripPy(texteOu(brut, EXEC_USER_DEFAUT));
+  const texte = texteOu(brut, EXEC_USER_DEFAUT).trim();
   if (!EXEC_USER_RE.test(texte)) {
     avertir(`executors.exec_user ${reprPy(texte)} ignoré (uid:gid numérique attendu)`);
     return EXEC_USER_DEFAUT;

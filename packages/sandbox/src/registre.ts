@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/registre.ts — bacs du process par compte (`get_user_sandbox`), bac du compte courant d'après l'enveloppe (exec_bridge, routes_lifecycle), statistiques et IP d'aperçu. */
-import { floatPy, HttpError, rstripPy, splitPy, stripPy, warnThrottled } from "@elpis/common";
+import { floatPy, HttpError, splitPy, warnThrottled, trimEndChars } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import {
   current,
@@ -209,12 +209,12 @@ export async function runningContainerStats(
     },
   );
   if (rc2 !== 0) return null;
-  const texte = stripPy(decoderRemplace(out2));
+  const texte = decoderRemplace(out2).trim();
   const i = texte.indexOf("|");
   const [cpu, mem] = i < 0 ? [texte, ""] : [texte.slice(0, i), texte.slice(i + 1)];
   let cpuPct: number;
   try {
-    cpuPct = floatPy(rstripPy(stripPy(cpu), "%"));
+    cpuPct = floatPy(trimEndChars(cpu.trim(), "%"));
   } catch (e) {
     if ((e as Error).name !== "ValueError") throw e;
     return null;

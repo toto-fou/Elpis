@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax-actions.ts — mémoire AX écrite par les outils pw_* (port de shared_infra/memory/ax/actions.py, selectors.py, tree.search_nodes, transitions.find_path) ; plus aucun identifiant de site (coffre « Secrets »). */
-import { BLANC_PY, estDict, intPy, lowerPy, prefixePy, stripPy, veritePy } from "@elpis/common";
+import { BLANC_PY, estDict, intPy, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
@@ -44,19 +44,19 @@ function chaine(v: unknown): string {
 
 /** `node_key` : `rôle:nom` en minuscules, blancs réduits, nom borné à 80 caractères. */
 export function nodeKey(role: unknown, name: unknown): string {
-  const r = lowerPy(stripPy(veritePy(role) ? chaine(role) : "generic"));
-  const n = prefixePy(lowerPy(stripPy(chaine(name)).replace(BLANCS, " ")), 80);
+  const r = (veritePy(role) ? chaine(role) : "generic").trim().toLowerCase();
+  const n = safeSlice(chaine(name).trim().replace(BLANCS, " ").toLowerCase(), 0, 80);
   return `${r}:${n}`;
 }
 
 /** `extract_selectors_from_kwargs` : `[stratégie, valeur]` des sélecteurs non vides (rôle et nom d'abord). */
 export function extractSelectorsFromKwargs(kw: Dict): [string, string][] {
   const out: [string, string][] = [];
-  const role = stripPy(chaine(kw["role"]));
-  const name = stripPy(chaine(kw["name"]));
+  const role = chaine(kw["role"]).trim();
+  const name = chaine(kw["name"]).trim();
   if (role) out.push(["role_name", `${role}|${name}`]);
   for (const [strategie, cle] of STRATEGIES) {
-    const v = stripPy(chaine(kw[cle]));
+    const v = chaine(kw[cle]).trim();
     if (v) out.push([strategie, v]);
   }
   return out;
@@ -67,9 +67,9 @@ export function inferRegion(result: unknown, fallbackRole = ""): string {
   if (!estDict(result)) return "body";
   for (const cle of ["region", "region_tag", "ancestor", "closest_landmark"]) {
     const v = result[cle];
-    if (typeof v === "string" && REGIONS.has(lowerPy(v))) return lowerPy(v);
+    if (typeof v === "string" && REGIONS.has(v.toLowerCase())) return v.toLowerCase();
   }
-  if (fallbackRole && REGIONS.has(lowerPy(fallbackRole))) return lowerPy(fallbackRole);
+  if (fallbackRole && REGIONS.has(fallbackRole.toLowerCase())) return fallbackRole.toLowerCase();
   return "body";
 }
 
@@ -101,10 +101,10 @@ async function chaineAncetres(
   const maintenant = Date.now() / 1000;
   for (const anc of [...ancetres].reverse()) {
     if (!estDict(anc)) continue;
-    const role = lowerPy(
-      stripPy(chaine(veritePy(anc["role"]) ? anc["role"] : veritePy(anc["tag"]) ? anc["tag"] : "region")),
-    );
-    const name = prefixePy(stripPy(chaine(anc["name"])), 80);
+    const role = chaine(veritePy(anc["role"]) ? anc["role"] : veritePy(anc["tag"]) ? anc["tag"] : "region")
+      .trim()
+      .toLowerCase();
+    const name = safeSlice(chaine(anc["name"]).trim(), 0, 80);
     const cle = name ? nodeKey(role, name) : `region:${role}`;
     const ligne: Dict | undefined =
       parent === null
@@ -162,7 +162,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
         chemin = cheminAvant;
       }
     }
-    const nom = prefixePy(a.name, 200);
+    const nom = safeSlice(a.name, 0, 200);
     return await verrouAx.avec(() =>
       b.transaction(async (x) => {
         if (!ok) {
@@ -179,7 +179,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
           for (const [strategie, valeur] of selecteurs)
             await x.run(
               "UPDATE ax_selectors SET failure_count = failure_count + 1, last_fail = ? WHERE node_id=? AND strategy=? AND value=?",
-              [maintenant, id, strategie, prefixePy(valeur, 300)],
+              [maintenant, id, strategie, safeSlice(valeur, 0, 300)],
             );
           return "stale" as const;
         }
@@ -207,7 +207,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
         for (const [strategie, valeur] of selecteurs)
           await x.run(
             "INSERT INTO ax_selectors (node_id, strategy, value, success_count, failure_count, last_ok) VALUES (?, ?, ?, 1, 0, ?) ON CONFLICT(node_id, strategy, value) DO UPDATE SET success_count = ax_selectors.success_count + 1, last_ok = excluded.last_ok",
-            [id, strategie, prefixePy(valeur, 300), maintenant],
+            [id, strategie, safeSlice(valeur, 0, 300), maintenant],
           );
         if (depuis !== null)
           await x.run(
@@ -284,7 +284,7 @@ export async function searchNodes(
   limit: unknown = 20,
 ): Promise<Dict[]> {
   if (!site || !query) return [];
-  const q = `%${stripPy(query)}%`;
+  const q = `%${query.trim()}%`;
   const lim = Math.max(1, Math.min(intPy(limit), 100));
   const out: Dict[] = [];
   try {

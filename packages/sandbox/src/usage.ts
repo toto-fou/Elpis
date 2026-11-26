@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/usage.ts — occupation du bac d'un compte (routes/_helpers.py : `_sandbox_size_bytes`, `sandbox_usage_bytes` en cache et à vol unique, `bump`, `invalidate`) et ménage des envois abandonnés (`_sweep_orphan_part_files`). */
-import { rstripPy, strPy, warnThrottled } from "@elpis/common";
+import { warnThrottled, trimEndChars } from "@elpis/common";
 import { config, pyPath, realpathPy } from "@elpis/config";
 
 import { appelDocker, decoderRemplace, labelFilter, labelTpl, which } from "./docker";
@@ -22,7 +22,7 @@ export const UPLOAD_TMP_SUFFIX = ".elpis-upload.part";
 /** Conteneurs dont le montage `/work` est sous `racine` (bacs de CETTE instance) ; inspection en échec : aucun. */
 async function conteneursDeLInstance(noms: readonly string[], racine: string): Promise<string[]> {
   if (noms.length === 0 || !racine) return [];
-  const bases = new Set([pyPath(racine), realpathPy(racine)].map((b) => rstripPy(b, "/")));
+  const bases = new Set([pyPath(racine), realpathPy(racine)].map((b) => trimEndChars(b, "/")));
   const sous = (source: string): boolean => [...bases].some((b) => b && source.startsWith(`${b}/`));
   try {
     const r = await appelDocker(
@@ -50,7 +50,7 @@ async function conteneursDeLInstance(noms: readonly string[], racine: string): P
 /** `_sweep_orphan_part_files` : dans chaque conteneur de bac en marche DE CETTE INSTANCE (`/work` sous `racineBacs`, écart : le Python les prenait tous), les tmp d'envoi par morceaux de plus de `maxAgeS` secondes sous /work. */
 export async function balayerPartsOrphelines(
   maxAgeS = JOUR_S,
-  racineBacs: string = strPy(config.SANDBOX_DIR || ""),
+  racineBacs: string = config.SANDBOX_DIR || "",
 ): Promise<number> {
   if (which("docker") === null) return 0;
   let noms: string[];
@@ -89,7 +89,7 @@ export async function balayerPartsOrphelines(
 
 /** Conteneurs en marche de CETTE instance lancés avec d'anciennes options (`elpis.spec`), ou non durcis quand sudo est refusé : arrêtés, recréés à leur prochain usage ; rend leurs noms. */
 export async function arreterBacsPerimes(
-  racineBacs: string = strPy(config.SANDBOX_DIR || ""),
+  racineBacs: string = config.SANDBOX_DIR || "",
   sudo: boolean = chargerConfigBac().allow_sudo,
 ): Promise<string[]> {
   if (which("docker") === null) return [];

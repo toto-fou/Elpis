@@ -1,0 +1,1 @@
+- Console: a failed load or save that left the screen stale or empty now shows an error notice (or a console warning for background refreshes) instead of being swallowed; the cause is traced in the browser console with an `[admin-...]` prefix.

@@ -61,7 +61,9 @@ export function creerAgentsAdmin(b: BaseAdmin) {
       if (!d) return false;
       e.agentsConfig.value = d.config;
       return true;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-agents] save failed", err);
+      ctx.showToast("Sauvegarde impossible : réponse inattendue du serveur.", "error");
       return false;
     } finally {
       agentsSaving.value = false;

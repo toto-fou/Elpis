@@ -109,7 +109,8 @@ export function creerInference(b: BaseAdmin) {
         return true;
       }
       return false;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-inference] scheduling save failed", err);
       return false;
     } finally {
       llmSchedulingSaving.value = false;
@@ -176,7 +177,8 @@ export function creerInference(b: BaseAdmin) {
         return true;
       }
       return false;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-inference] compression save failed", err);
       return false;
     } finally {
       compressionSaving.value = false;
@@ -212,8 +214,9 @@ export function creerInference(b: BaseAdmin) {
         admLlmCloudTypes.value = a.cloud_provider_types;
         lien.markAdminStoreClean("allowed");
       }
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[admin-inference] connectors load failed", err);
+      showToast("Connecteurs indisponibles : rechargez la page ou demandez à votre administrateur.", "error");
     }
   }
   const admLlmLabel = (pt: string): string => admLlmPresets.value[pt]?.label || pt;
@@ -373,7 +376,8 @@ export function creerInference(b: BaseAdmin) {
         return true;
       }
       return false;
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-inference] allowed providers save failed", err);
       return false;
     }
   }

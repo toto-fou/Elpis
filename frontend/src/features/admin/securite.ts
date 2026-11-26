@@ -10,6 +10,7 @@ import { corpsJson, detailErreur, lireSchema, objet } from "../../utils/lecture-
 import { estUrlHttp } from "../../utils/url-sure";
 import type { BaseAdmin } from "./etat";
 import { poserChemin } from "./etat";
+import { journal } from "../../platform/journal";
 
 type VueSessions = typeof schemaReponseSessionsConsole._output;
 const ENTETES_JSON = { "Content-Type": "application/json" };
@@ -33,8 +34,8 @@ export function creerSecurite(b: BaseAdmin) {
         schemaReponseSessionsConsole,
       );
       if (d) securityOverview.value = d;
-    } catch {
-      /* la barre montre « — » */
+    } catch (err) {
+      journal.avertir("[admin-securite] sessions overview failed", err);
     }
   }
 
@@ -73,8 +74,9 @@ export function creerSecurite(b: BaseAdmin) {
         schemaReponseEtatHttps,
       );
       if (d) httpsStatus.value = d;
-    } catch {
-      /* le panneau reste sur « Chargement… » */
+    } catch (err) {
+      journal.avertir("[admin-securite] https status failed", err);
+      showToast("État HTTPS indisponible : rechargez la page ou demandez à votre administrateur.", "error");
     }
   }
 

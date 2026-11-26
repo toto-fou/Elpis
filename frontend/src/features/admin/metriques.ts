@@ -10,6 +10,7 @@ import { corpsJson, estObjet, listeObjets, objet } from "../../utils/lecture-jso
 import type { BaseAdmin } from "./etat";
 import { ecrirePeriode, lirePeriode, periodeValide } from "./periode";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
+import { journal } from "../../platform/journal";
 
 declare global {
   interface Window {
@@ -88,15 +89,16 @@ const LIBELLES_PURGE: Readonly<Record<string, string>> = Object.freeze({
 function lireStockage(cle: string): string | null {
   try {
     return localStorage.getItem(cle);
-  } catch {
+  } catch (err) {
+    journal.debug("[admin-metriques] storage unreadable", err);
     return null;
   }
 }
 function ecrireStockage(cle: string, valeur: string): void {
   try {
     localStorage.setItem(cle, valeur);
-  } catch {
-    /* stockage indisponible */
+  } catch (err) {
+    journal.debug("[admin-metriques] storage not written", err);
   }
 }
 
@@ -116,8 +118,8 @@ function lirePrefsWidgets(): Record<string, boolean> {
       ecrireStockage(CLE_PREFS_WIDGETS, JSON.stringify(prefs));
       localStorage.removeItem(CLE_MASQUES);
     }
-  } catch {
-    /* migration au mieux */
+  } catch (err) {
+    journal.avertir("[admin-metriques] widget prefs migration failed", err);
   }
   return prefs;
 }
@@ -255,8 +257,8 @@ export function creerMetriques(b: BaseAdmin) {
     widgetPrefs.value = {};
     try {
       localStorage.removeItem(CLE_PREFS_WIDGETS);
-    } catch {
-      /* stockage indisponible */
+    } catch (err) {
+      journal.debug("[admin-metriques] prefs not cleared", err);
     }
     destroyAllCharts();
     const manquants = dashboardData.value.layout
@@ -287,8 +289,8 @@ export function creerMetriques(b: BaseAdmin) {
   );
   try {
     localStorage.removeItem("elpis_metrics_subtab");
-  } catch {
-    /* stockage indisponible */
+  } catch (err) {
+    journal.debug("[admin-metriques] subtab key not cleared", err);
   }
 
   /** État d'un indicateur : le serveur ne pose `state` que sur une valeur anormale. */
@@ -435,7 +437,13 @@ export function creerMetriques(b: BaseAdmin) {
   /** Mise en page demandée une fois, puis les seuls widgets visibles (Chart.js chargé en parallèle) ; les graphes live suivent ensuite leur propre cadence. */
   async function loadAdminStats(): Promise<void> {
     const maSequence = ++sequenceStats;
-    ensureVendor("chart").catch(() => undefined);
+    ensureVendor("chart").catch((err: unknown) => {
+      journal.avertir("[admin-metriques] chart library failed to load", err);
+      showToast(
+        "Graphiques indisponibles : bibliothèque non chargée. Demandez à votre administrateur.",
+        "error",
+      );
+    });
     const echec = (raison: string): void => {
       echecMaj.value = true;
       chargementEchoue("loadAdminStats", raison, loadAdminStats);
@@ -493,8 +501,8 @@ export function creerMetriques(b: BaseAdmin) {
         // Période changée pendant l'attente : cette réponse est périmée.
         if (portee === dashboardScope.value) fusionnerDonnees(json);
       }
-    } catch {
-      /* le prochain sondage réessaiera */
+    } catch (err) {
+      journal.avertir("[admin-metriques] widget poll failed, next poll retries", err);
     }
     void ctx.nextTick().then(renderDynamicDashboard);
   }
@@ -613,7 +621,9 @@ export function creerMetriques(b: BaseAdmin) {
   function renderDynamicDashboard(): void {
     const Constructeur = window.Chart;
     if (!Constructeur) {
-      ensureVendor("chart").then(renderDynamicDashboard, () => undefined);
+      ensureVendor("chart").then(renderDynamicDashboard, (err: unknown) => {
+        journal.avertir("[admin-metriques] chart library failed to load", err);
+      });
       return;
     }
     for (const id of Object.keys(instances)) {
@@ -667,8 +677,8 @@ export function creerMetriques(b: BaseAdmin) {
       if (!neufs.length) return;
       fusionnerDonnees({ data: Object.fromEntries(neufs.map((id) => [id, donnees[id]])) });
       void ctx.nextTick().then(renderDynamicDashboard);
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[admin-metriques] live widgets failed", err);
     }
   }
   function startLivePolling(): void {
@@ -712,8 +722,8 @@ export function creerMetriques(b: BaseAdmin) {
   function detruire(id: string): void {
     try {
       instances[id]?.destroy();
-    } catch {
-      /* déjà détruite */
+    } catch (err) {
+      journal.debug("[admin-metriques] chart already destroyed", err);
     }
     delete instances[id];
   }

@@ -13,6 +13,7 @@ import type { Ref } from "vue";
 import type { ClientHttp } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/resultat";
 import { avecFeuilles } from "../settings/habillage";
+import { journal } from "../../platform/journal";
 
 export interface JetonSkin {
   k: string;
@@ -178,8 +179,8 @@ export function skinHex(v: unknown): string {
       const m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/i.exec(f);
       if (m) return "#" + [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, "0")).join("");
     }
-  } catch {
-    /* repli noir */
+  } catch (err) {
+    journal.debug("[admin-skins] colour not parsed, black used", err);
   }
   return "#000000";
 }
@@ -205,8 +206,8 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
   function relireCompte(): void {
     try {
       void ctx?.reloadAppSkins?.();
-    } catch {
-      /* au mieux */
+    } catch (err) {
+      journal.avertir("[admin-skins] account skins reload failed", err);
     }
   }
 

@@ -8,6 +8,7 @@ import { corpsJson, estObjet, objet } from "../../utils/lecture-json";
 import type { BaseAdmin } from "./etat";
 import type { EntreeJournal } from "./types";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
+import { journal } from "../../platform/journal";
 
 const CLE_FILTRES = "elpis_admin_log_filters";
 const TAMPON = 800;
@@ -35,7 +36,8 @@ function filtresInitiaux(): FiltresJournaux {
       categories: texteListe(brut["categories"]),
       query: typeof brut["query"] === "string" ? brut["query"] : "",
     };
-  } catch {
+  } catch (err) {
+    journal.avertir("[admin-journaux] stored filters unreadable, defaults used", err);
     return vide;
   }
 }
@@ -85,8 +87,8 @@ export function creerJournaux(b: BaseAdmin) {
     (v) => {
       try {
         localStorage.setItem(CLE_FILTRES, JSON.stringify(v));
-      } catch {
-        /* stockage indisponible */
+      } catch (err) {
+        journal.debug("[admin-journaux] filters not stored", err);
       }
     },
     { deep: true },
@@ -130,7 +132,8 @@ export function creerJournaux(b: BaseAdmin) {
         hour12: false,
       });
       return formateur.format(new Date(ts * 1000)).replace(",", "");
-    } catch {
+    } catch (err) {
+      journal.debug("[admin-journaux] time format failed", err);
       return "";
     }
   }

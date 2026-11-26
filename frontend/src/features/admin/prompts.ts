@@ -9,6 +9,7 @@ import type { Ref } from "vue";
 
 import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
 import type { BaseAdmin, PromptSysteme } from "./etat";
+import { journal } from "../../platform/journal";
 
 type ApercuPrompt = typeof schemaReponseApercuPrompt._output;
 const ENTETES_JSON = { "Content-Type": "application/json" };
@@ -220,8 +221,9 @@ export function creerPrompts(b: BaseAdmin) {
         schemaReponseApercuPrompt,
       );
       if (d) promptsPreview.value = d;
-    } catch {
-      /* aperçu inchangé */
+    } catch (err) {
+      journal.avertir("[admin-prompts] preview failed", err);
+      showToast("Aperçu indisponible : rechargez la page ou demandez à votre administrateur.", "error");
     }
   }
 

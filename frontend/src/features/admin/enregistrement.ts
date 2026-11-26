@@ -6,6 +6,7 @@ import { brouillonsEnCours } from "./brouillons";
 import { IDS_BLOCS, diffFeuilles, poserChemin } from "./etat";
 import type { BaseAdmin, IdBloc } from "./etat";
 import type { FeuilleModifiee } from "./etat";
+import { journal } from "../../platform/journal";
 
 export type IdStore = IdBloc | "prompt";
 
@@ -114,7 +115,8 @@ export function creerEnregistrement(b: BaseAdmin) {
   function storeSnapshot(id: IdBloc): string | null {
     try {
       return BLOCS[id].snapshot();
-    } catch {
+    } catch (err) {
+      journal.avertir("[admin-enregistrement] snapshot failed for " + id, err);
       return null;
     }
   }
@@ -176,8 +178,8 @@ export function creerEnregistrement(b: BaseAdmin) {
         if (principal && aria && aria !== principal) return principal + " › " + aria;
         if (principal || aria) return principal || aria;
       }
-    } catch {
-      /* DOM indisponible */
+    } catch (err) {
+      journal.debug("[admin-enregistrement] label lookup failed", err);
     }
     const dernier = String(c.path).split(".").pop() || c.path;
     return dernier.charAt(0).toUpperCase() + dernier.slice(1).replace(/_/g, " ");
@@ -255,15 +257,17 @@ export function creerEnregistrement(b: BaseAdmin) {
       if (id === "prompt") {
         try {
           await lien.reloadPrompt();
-        } catch {
-          /* relecture au mieux */
+        } catch (err) {
+          journal.avertir("[admin-enregistrement] prompt reload failed", err);
+          ctx.showToast("Rechargement impossible : actualisez la page pour voir l'état enregistré.", "error");
         }
         continue;
       }
       try {
         await BLOCS[id].reload();
-      } catch {
-        /* relecture au mieux */
+      } catch (err) {
+        journal.avertir("[admin-enregistrement] reload failed for " + id, err);
+        ctx.showToast("Rechargement impossible : actualisez la page pour voir l'état enregistré.", "error");
       }
       markAdminStoreClean(id);
     }

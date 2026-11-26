@@ -6,6 +6,7 @@ import type { Ref } from "vue";
 
 import { lireSchema } from "../../utils/lecture-json";
 import type { BaseAdmin } from "./etat";
+import { journal } from "../../platform/journal";
 
 const schemaVue = schemaReponseVueEnsemble.partial().required({ alerts: true, services: true });
 
@@ -166,8 +167,8 @@ export function creerApercu(b: BaseAdmin) {
         e.restartPaths.value = new Set(d.paths);
         e.restartPending.value = d.pending;
       }
-    } catch {
-      /* état inchangé */
+    } catch (err) {
+      journal.avertir("[admin-apercu] restart status failed", err);
     }
   }
   const adminChangeNeedsRestart = (c: { store: string; path: string } | null | undefined): boolean =>

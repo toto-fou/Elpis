@@ -7,6 +7,7 @@ import { fuzzyMatch } from "../../utils/utils-purs";
 import { CHAMPS_ADMIN } from "virtual:admin-fields";
 import type { BaseAdmin } from "./etat";
 import type { SurfaceNavigation } from "./navigation";
+import { journal } from "../../platform/journal";
 
 type GenreElement = "page" | "field" | "action";
 
@@ -278,8 +279,8 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     if (garderFocus !== true && retour instanceof HTMLElement) {
       try {
         retour.focus({ preventScroll: true });
-      } catch {
-        /* focus impossible */
+      } catch (err) {
+        journal.debug("[admin-palette] focus failed", err);
       }
     }
     retour = null;
@@ -298,8 +299,8 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     el.scrollIntoView({ block: "center", behavior: mouvementReduit() ? "auto" : "smooth" });
     try {
       el.focus({ preventScroll: true });
-    } catch {
-      /* focus impossible */
+    } catch (err) {
+      journal.debug("[admin-palette] focus failed", err);
     }
     const ligne = el.closest(".adm-row") ?? el;
     ligne.classList.add("adm-flash");

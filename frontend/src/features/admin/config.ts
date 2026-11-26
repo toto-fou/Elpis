@@ -578,7 +578,8 @@ export function creerConfig(b: BaseAdmin) {
     const base = baseInstallation.value;
     try {
       return base.startsWith("https:") ? "http://" + new URL(base).hostname : base;
-    } catch {
+    } catch (err) {
+      if (!(err instanceof TypeError)) throw err;
       return base;
     }
   });
@@ -611,8 +612,8 @@ export function creerConfig(b: BaseAdmin) {
       const d = r?.ok ? objet(await r.json()) : null;
       const l = d ? listeObjets(d["mascottes"]).filter((m) => m["id"]) : [];
       if (l.length) MASCOTTES_ADMIN.value = l as unknown as MascotteAdmin[];
-    } catch {
-      /* repli sur la liste d'origine */
+    } catch (err) {
+      journal.avertir("[admin-config] mascot list failed, default list kept", err);
     }
   })();
 

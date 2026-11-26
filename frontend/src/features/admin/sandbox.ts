@@ -20,6 +20,7 @@ import { pluriel } from "./formats";
 import { domainesSansAdresse, IPV4, profilDurci, reglesPosees, texteRegles } from "./reseau-vue";
 import type { ContexteVue, EtatServeur } from "./reseau-vue";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
+import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
@@ -435,8 +436,8 @@ export function creerSandboxAdmin(b: BaseAdmin) {
         try {
           const r = await fetchAuth(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
           if (r?.ok) reussis++;
-        } catch {
-          /* bilan global ci-dessous */
+        } catch (err) {
+          journal.avertir("[admin-sandbox] stale network cleanup failed for " + c.user_id, err);
         }
       }
       showToast(

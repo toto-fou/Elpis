@@ -11,6 +11,7 @@ import { corpsJson, detailErreur, lireSchema, nombre, objet, texte } from "../..
 import { declarerBrouillon } from "./brouillons";
 import type { BaseAdmin } from "./etat";
 import { formateurDate } from "./horodatage";
+import { journal } from "../../platform/journal";
 
 const jourHeure = formateurDate({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const ENTETES_JSON = { "Content-Type": "application/json" };
@@ -124,8 +125,8 @@ export function creerTransferts(b: BaseAdmin) {
     if (annulation) {
       try {
         annulation();
-      } catch {
-        /* déjà annulé */
+      } catch (err) {
+        journal.debug("[admin-transferts] cancel failed, already cancelled", err);
       }
       annulation = null;
     }
@@ -181,7 +182,12 @@ export function creerTransferts(b: BaseAdmin) {
         return;
       }
       if (!res.ok) {
-        const detail = detailErreur(await res.json().catch(() => null));
+        const detail = detailErreur(
+          await res.json().catch((err: unknown) => {
+            journal.debug("[admin-transferts] error body unreadable", err);
+            return null;
+          }),
+        );
         throw new Error(options.erreurs?.[res.status] || detail || "HTTP " + res.status);
       }
       const m = /filename="?([^";]+)"?/i.exec(res.headers.get("content-disposition") || "");
@@ -368,7 +374,8 @@ export function creerTransferts(b: BaseAdmin) {
     if (!ts) return "";
     try {
       return jourHeure(Number(ts) * 1000);
-    } catch {
+    } catch (err) {
+      journal.debug("[admin-transferts] date label failed", err);
       return "";
     }
   }
@@ -393,8 +400,9 @@ export function creerTransferts(b: BaseAdmin) {
         remoteKeyFp.value = remoteBackup.value.key_present ? "Clé installée" : "";
         sauvegardeDistantePropre = JSON.stringify(remoteBackup.value);
       }
-    } catch {
-      /* configuration inchangée */
+    } catch (err) {
+      journal.avertir("[admin-transferts] remote backup config failed", err);
+      showToast("Sauvegarde distante : configuration illisible, rechargez la page.", "error");
     }
   }
   declarerBrouillon({
@@ -426,7 +434,14 @@ export function creerTransferts(b: BaseAdmin) {
       return true;
     }
     showToast(
-      (res ? detailErreur(await res.json().catch(() => null)) : "") || "Mot de passe refusé",
+      (res
+        ? detailErreur(
+            await res.json().catch((err: unknown) => {
+              journal.debug("[admin-transferts] error body unreadable", err);
+              return null;
+            }),
+          )
+        : "") || "Mot de passe refusé",
       "error",
     );
     return false;

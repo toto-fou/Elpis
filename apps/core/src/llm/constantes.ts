@@ -2,14 +2,25 @@
 /** apps/core/src/llm/constantes.ts — constantes du moteur LLM (config et env lues au chargement, comme l'import Python) et leurs bornes. */
 import { createHash } from "node:crypto";
 
-import { ErreurPython, estErreurPython, strPy, warnThrottled, intPy, floatPy } from "@elpis/common";
+import {
+  ErreurPython,
+  estErreurPython,
+  maxPy,
+  minPy,
+  stripPy,
+  strPy,
+  lowerPy,
+  warnThrottled,
+  intPy,
+  floatPy,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { getBusySlotsSnapshot, getCachedTotalSlots, getModelTotalSlots } from "./modeles";
 import { currentEngine } from "./moteurs";
 
 function interrupteurEnv(nom: string): boolean {
-  return !["0", "false", "no", ""].includes((process.env[nom] ?? "1").trim().toLowerCase());
+  return !["0", "false", "no", ""].includes(lowerPy(stripPy(process.env[nom] ?? "1")));
 }
 
 function nombreEnv(nom: string, defaut: number, conversion: (v: string) => number): number {
@@ -141,9 +152,9 @@ export function applyKvCacheParams(payload: Record<string, unknown>): void {
 export const LLAMA_MAX_TOKENS_CHAT = config.LLAMA_MAX_TOKENS_CHAT;
 export const LLAMA_MAX_TOKENS_THINKING = config.LLAMA_MAX_TOKENS_THINKING;
 export const LLAMA_THINKING_OUTPUT_UNCAPPED = config.LLAMA_THINKING_OUTPUT_UNCAPPED;
-export const LLAMA_THINK_RESUME_MAX = Math.max(0, config.LLAMA_THINK_RESUME_MAX);
-export const LLAMA_THINK_RESUME_TOTAL_TOKENS = Math.max(0, config.LLAMA_THINK_RESUME_TOTAL_TOKENS);
-export const LLAMA_CONTENT_RESUME_MAX = Math.max(0, config.LLAMA_CONTENT_RESUME_MAX);
+export const LLAMA_THINK_RESUME_MAX = maxPy(0, config.LLAMA_THINK_RESUME_MAX);
+export const LLAMA_THINK_RESUME_TOTAL_TOKENS = maxPy(0, config.LLAMA_THINK_RESUME_TOTAL_TOKENS);
+export const LLAMA_CONTENT_RESUME_MAX = maxPy(0, config.LLAMA_CONTENT_RESUME_MAX);
 
 export const LLAMA_GEN_CAP_CTX_RATIO = nombreEnv("LLAMA_GEN_CAP_CTX_RATIO", 0.4, floatPy);
 export const LLAMA_GEN_CAP_FLOOR = 2048;
@@ -152,7 +163,7 @@ export const LLAMA_GEN_CAP_FLOOR = 2048;
 export function effectiveGenerationCap(thinkingMode: boolean, ctxSize: number | null = null): number {
   const cap = thinkingMode ? LLAMA_MAX_TOKENS_THINKING : LLAMA_MAX_TOKENS_CHAT;
   if (!ctxSize || !(ctxSize > 0)) return cap;
-  return Math.min(cap, Math.max(LLAMA_GEN_CAP_FLOOR, intPy(ctxSize * LLAMA_GEN_CAP_CTX_RATIO)));
+  return minPy(cap, maxPy(LLAMA_GEN_CAP_FLOOR, intPy(ctxSize * LLAMA_GEN_CAP_CTX_RATIO)));
 }
 
 /** Longueur par défaut (aucune demandée) : le cap effectif injecté, ou omise en sortie non plafonnée ; une longueur explicite reste, `bornerLongueurALaFenetre` la ramène à la place libre. */
@@ -193,8 +204,8 @@ export const MARGE_LONGUEUR_RATIO = 0.02;
 /** Place laissée à la sortie : fenêtre − prompt estimé − marge d'estimation ; 0 si la fenêtre est inconnue. */
 export function placeDeSortie(ctxSize: number, promptTokens: number): number {
   if (!(ctxSize > 0)) return 0;
-  const marge = Math.max(MARGE_LONGUEUR_MIN, intPy(ctxSize * MARGE_LONGUEUR_RATIO));
-  return Math.max(0, ctxSize - Math.max(0, promptTokens) - marge);
+  const marge = maxPy(MARGE_LONGUEUR_MIN, intPy(ctxSize * MARGE_LONGUEUR_RATIO));
+  return maxPy(0, ctxSize - maxPy(0, promptTokens) - marge);
 }
 
 export interface LongueurBornee {
@@ -230,7 +241,7 @@ export const LLAMA_TOOL_SERIAL_PREFIXES: readonly string[] = (
     "manage_files,skill_save,skill_add_file,task,desktop_,pw_"
 )
   .split(",")
-  .map((x) => x.trim())
+  .map((x) => stripPy(x))
   .filter((p) => p !== "");
 
 export const TASK_CHILD_TIMEOUT_S = config.TASK_CHILD_TIMEOUT_S || 3600;
@@ -245,13 +256,13 @@ export const TASK_RESUME_MAX_BYTES = 32 * 1024 * 1024;
 export const TASK_CHECKPOINT_S = 10;
 /** Reprises d'un même `task_id` au plus par tour de l'agent principal : une reprise ne compte pas dans `max_tasks_per_turn`, mais un agent repris en boucle est refusé au-delà. */
 export const TASK_RESUMES_MAX_PAR_TOUR = 3;
-export const TASK_MAX_ITERS_EXPLORE = Math.max(1, config.TASK_MAX_ITERS_EXPLORE || 60);
-export const TASK_MAX_ITERS_IMPLEMENT = Math.max(1, config.TASK_MAX_ITERS_IMPLEMENT || 100);
-export const TASK_MAX_ITERS_VERIFY = Math.max(1, config.TASK_MAX_ITERS_VERIFY || 60);
-export const TASK_MAX_ITERS_WEB = Math.max(1, config.TASK_MAX_ITERS_WEB || 60);
-export const TASK_MAX_ITERS_PR = Math.max(1, config.TASK_MAX_ITERS_PR || 40);
-const itersGeneral = Math.max(1, config.TASK_MAX_ITERS_GENERAL || 80);
-export const TASK_MAX_ITERS_CUSTOM = Math.max(1, config.TASK_MAX_ITERS_CUSTOM || itersGeneral);
+export const TASK_MAX_ITERS_EXPLORE = maxPy(1, config.TASK_MAX_ITERS_EXPLORE || 60);
+export const TASK_MAX_ITERS_IMPLEMENT = maxPy(1, config.TASK_MAX_ITERS_IMPLEMENT || 100);
+export const TASK_MAX_ITERS_VERIFY = maxPy(1, config.TASK_MAX_ITERS_VERIFY || 60);
+export const TASK_MAX_ITERS_WEB = maxPy(1, config.TASK_MAX_ITERS_WEB || 60);
+export const TASK_MAX_ITERS_PR = maxPy(1, config.TASK_MAX_ITERS_PR || 40);
+const itersGeneral = maxPy(1, config.TASK_MAX_ITERS_GENERAL || 80);
+export const TASK_MAX_ITERS_CUSTOM = maxPy(1, config.TASK_MAX_ITERS_CUSTOM || itersGeneral);
 
 /** Garde-fou du résultat final d'un sous-agent persisté pour la modale « œil » (pas une troncature d'affichage). */
 export const TASK_RESULT_PERSIST_CAP = 256 * 1024;

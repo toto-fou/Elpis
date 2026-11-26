@@ -7,11 +7,12 @@ import {
   intPy,
   itemPy,
   nomTypePy,
+  prefixePy,
   reprPy,
+  stripPy,
   strPy,
   veritePy,
   warnThrottled,
-  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { readConfigJson } from "@elpis/config";
@@ -464,7 +465,7 @@ export const MAX_CHAMP = 300;
 
 /** `_clean` : `str(s).strip()[:n]`, `None` = vide. */
 export function nettoyer(s: unknown, n = MAX_CHAMP): string {
-  return safeSlice((s === null || s === undefined ? "" : strPy(s)).trim(), 0, n);
+  return prefixePy(stripPy(s === null || s === undefined ? "" : strPy(s)), n);
 }
 
 /** Presets montrés au navigateur (aucun secret). */

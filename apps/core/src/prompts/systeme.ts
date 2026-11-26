@@ -7,8 +7,11 @@ import {
   comparePointsDeCode,
   isErrno,
   longueurPy,
+  lowerPy,
   prefixePy,
+  rstripPy,
   strPy,
+  stripPy,
   warnThrottled,
 } from "@elpis/common";
 import { config, pyJoin, racineDepot } from "@elpis/config";
@@ -148,10 +151,10 @@ async function blocSkills(
     let utilise = 0;
     const blocs: string[] = [];
     for (const s of ordonnes) {
-      let bloc = `## ${s.name}\n${s.body.trim()}`;
+      let bloc = `## ${s.name}\n${stripPy(s.body)}`;
       if (budget && blocs.length > 0 && utilise + longueurPy(bloc) > budget) break;
       if (budget && longueurPy(bloc) > budget)
-        bloc = `${prefixePy(bloc, budget).trimEnd()}\n\n…[procedure truncated]`;
+        bloc = `${rstripPy(prefixePy(bloc, budget))}\n\n…[procedure truncated]`;
       blocs.push(bloc);
       utilise += longueurPy(bloc);
     }
@@ -187,16 +190,16 @@ export interface MessageSysteme {
 /** Un seul message système, blocs dans un ordre figé (le variable en dernier pour le cache de préfixe), mémoire et skills (écrits par des outils) aux marqueurs de tour neutralisés ; vide si rien. */
 export async function assembleSystemMessages(e: EntreesSysteme): Promise<MessageSysteme[]> {
   const parties: string[] = [];
-  const custom = (e.customSys || "").trim();
+  const custom = stripPy(e.customSys || "");
   if (custom) parties.push(custom);
   const execution: string[] = [];
-  const jour = (e.today || "").trim();
+  const jour = stripPy(e.today || "");
   if (jour) execution.push(`Today's date: ${jour}.`);
-  const modele = (e.modelLabel || "").trim();
+  const modele = stripPy(e.modelLabel || "");
   if (modele) execution.push(`Backing model: ${modele}.`);
   if (execution.length > 0) parties.push(execution.join("\n"));
   if (e.planMode) parties.push((await chargerFragment("PLAN_MODE")) || PLAN_MODE_BLOCK);
-  const memoire = neutraliserMarqueursTour((e.memoryBlock || "").trim());
+  const memoire = neutraliserMarqueursTour(stripPy(e.memoryBlock || ""));
   if (memoire) parties.push(memoire);
   const epingles = e.pinnedSkills ?? null;
   const aEpingles = epingles !== null && epingles.length > 0;
@@ -264,7 +267,7 @@ async function chargerFragment(stem: string): Promise<string> {
   if (cache !== undefined && cache[0] === mtime) return cache[1];
   let texte = "";
   try {
-    texte = (await lireTextePy(p)).trim();
+    texte = stripPy(await lireTextePy(p));
   } catch (e) {
     if (!estErreurOs(e)) throw e;
     warnThrottled("[prompts] fragment read", e);
@@ -284,9 +287,9 @@ function fragmentsDuManifeste(): Map<string, string> {
   try {
     for (const e of chargerManifeste().builtins())
       for (const [k, brut] of Object.entries(e.prompt_fragments)) {
-        const stem = (brut || "").trim();
+        const stem = stripPy(brut || "");
         if (!stem || stem.includes("/") || stem.includes("\\") || stem.includes("..")) continue;
-        const cle = k.trim().toLowerCase();
+        const cle = lowerPy(stripPy(k));
         out.set(Object.hasOwn(FAMILY_CATEGORY, cle) ? (FAMILY_CATEGORY[cle] ?? cle) : cle, stem);
       }
   } catch (e) {
@@ -299,8 +302,8 @@ function fragmentsDuManifeste(): Map<string, string> {
 function normaliserCategories(actives: Iterable<unknown> | null | undefined): Set<string> {
   const out = new Set<string>();
   for (const c of actives ?? []) {
-    const s = strPy(c).trim();
-    if (s) out.add(s.toLowerCase());
+    const s = stripPy(strPy(c));
+    if (s) out.add(lowerPy(s));
   }
   return out;
 }
@@ -355,7 +358,7 @@ export async function buildAttachedSkillsBlock(
   uid: number | null,
   skillIds: Iterable<unknown> | null | undefined,
 ): Promise<string | null> {
-  let ids = [...(skillIds ?? [])].map((s) => strPy(s).trim()).filter((s) => s);
+  let ids = [...(skillIds ?? [])].map((s) => stripPy(strPy(s))).filter((s) => s);
   if (ids.length === 0) return null;
   try {
     const specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });

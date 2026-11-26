@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tools/test/lint-boundaries.test.ts — the core's import boundary names packages that exist, so a rename can never switch it off silently. */
+/** tools/test/lint-boundaries.test.ts — lint guards that must never switch off silently: the core import boundary and the ban on new Python-emulation imports. */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
@@ -34,5 +34,22 @@ describe("core import boundary", () => {
     const existing = workspaceNames();
     expect(named.has("sandbox")).toBe(true);
     expect([...named].filter((n) => !existing.has(n))).toEqual([]);
+  });
+});
+
+describe("Python-emulation helpers", () => {
+  it("a new import of a Python-named helper is refused, a native helper is not", async () => {
+    const eslint = new ESLint({ cwd: ROOT });
+    const source = [
+      'import { isErrno, veritePy } from "@elpis/common";',
+      'import { lire } from "@elpis/common";',
+      "export const probe = [isErrno, veritePy, lire];",
+      "",
+    ].join("\n");
+    const [result] = await eslint.lintText(source, { filePath: path.join(ROOT, "apps/core/src/version.ts") });
+    const refused = (result?.messages ?? [])
+      .filter((m) => m.ruleId === "elpis/no-python-shim")
+      .map((m) => /'([^']+)' import/u.exec(m.message)?.[1]);
+    expect(refused).toEqual(["veritePy", "lire"]);
   });
 });

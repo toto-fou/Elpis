@@ -2254,21 +2254,6 @@
       "count": 21
     }
   },
-  "frontend/src/features/voice/lecture.ts": {
-    "elpis/no-silent-failure": {
-      "count": 7
-    }
-  },
-  "frontend/src/features/voice/micro.ts": {
-    "elpis/no-silent-failure": {
-      "count": 11
-    }
-  },
-  "frontend/src/features/voice/voix.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "frontend/src/models/scenario-model.ts": {
     "elpis/no-silent-failure": {
       "count": 2

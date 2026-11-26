@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/voice/voix.ts — dictée et lecture dans le chat : énoncés transcrits à la suite du brouillon, lecture phrase par phrase des réponses, garde anti-écho. */
+import { journal } from "../../platform/journal";
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -363,8 +364,8 @@ export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
         try {
           const j = (await r.json()) as { detail?: unknown } | null;
           if (j && j.detail) message = String(j.detail);
-        } catch {
-          /* corps non JSON */
+        } catch (err) {
+          journal.debug("[voice] error body is not JSON:", err);
         }
         // Un énoncé refusé pour lui-même (trop long, format) n'est pas une panne ; tout le reste arrête la dictée.
         if (r.status === 400 || r.status === 413 || r.status === 415) {
@@ -411,8 +412,8 @@ export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
           sampleRate: Number(j.sample_rate) || 16000,
         };
       }
-    } catch {
-      /* le défaut du module reste valable */
+    } catch (err) {
+      journal.avertir("[voice] voice limits unavailable, defaults kept:", err);
     }
     return { maxUtteranceSec: 30, sampleRate: 16000 };
   }
@@ -466,8 +467,8 @@ export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
     if (inputRef?.value?.focus) {
       try {
         inputRef.value.focus();
-      } catch {
-        /* champ retiré du DOM */
+      } catch (err) {
+        journal.debug("[voice] input focus skipped:", err);
       }
     }
   }

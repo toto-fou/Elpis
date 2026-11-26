@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/features/voice/lecture.ts — lecture des réponses en file : synthèses demandées au plus deux à la fois, jouées sans trou ni chevauchement, arrêt en fondu. */
+import { journal } from "../../platform/journal";
 
 export interface ReponseVocale {
   ok: boolean;
@@ -84,8 +85,12 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
     if (!nouvel) finAt = Date.now();
     try {
       void onState(actif);
-    } catch {
-      /* l'appelant ne doit pas nous casser */
+    } catch (err) {
+      journal.warnThrottled(
+        "voice:playback state callback threw",
+        "[voice] playback state callback threw:",
+        err,
+      );
     }
   }
 
@@ -94,8 +99,8 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
       if (e.abandon) {
         try {
           e.abandon.abort();
-        } catch {
-          /* déjà abandonnée */
+        } catch (err) {
+          journal.debug("[voice] playback abort skipped:", err);
         }
       }
     }
@@ -106,8 +111,8 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
     if (urlCourante) {
       try {
         URL.revokeObjectURL(urlCourante);
-      } catch {
-        /* URL déjà libérée */
+      } catch (err) {
+        journal.debug("[voice] object URL already released:", err);
       }
       urlCourante = null;
     }
@@ -157,8 +162,8 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
         try {
           const j = (await r.json()) as { detail?: unknown } | null;
           if (j && j.detail) message = String(j.detail);
-        } catch {
-          /* corps non JSON */
+        } catch (err) {
+          journal.debug("[voice] error body is not JSON:", err);
         }
         const err = new ErreurLecture(message);
         err.statut = r.status;
@@ -172,7 +177,7 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
       }
     })();
     // Sans ce puits, une requête abandonnée remonte en « unhandled rejection » à chaque Échap.
-    element.promesse.catch(() => undefined);
+    element.promesse.catch((err: unknown) => journal.debug("[voice] playback request rejected:", err));
   }
 
   function joue(blob: Blob): Promise<void> {
@@ -254,8 +259,8 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
         // `play()` peut être encore en attente : le clip n'a pas démarré mais `pompe()` l'attend déjà.
         try {
           if (audio) audio.pause();
-        } catch {
-          /* élément déjà libéré */
+        } catch (err) {
+          journal.debug("[voice] audio element already released:", err);
         }
         termineJeu();
         pose(false);
@@ -279,8 +284,8 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
             minuteurFondu = null;
             try {
               audio.pause();
-            } catch {
-              /* élément déjà libéré */
+            } catch (err) {
+              journal.debug("[voice] audio element already released:", err);
             }
             audio.volume = 1;
             termineJeu();

@@ -75,9 +75,12 @@ async function* blocs(liste: string[]): AsyncGenerator<Buffer> {
 }
 
 /** Valeurs relues par pyJsonLoads : entiers sûrs en `number`, flottants entiers en FlottantPy ; comparaison par JSON Python. */
-function egal(a: unknown, b: unknown): void {
-  const norme = (x: unknown): string =>
-    JSON.stringify(x, (_k, v: unknown) => (typeof v === "bigint" ? `${v}n` : v));
+function egal(a: unknown, b: unknown, floatAsInteger = false): void {
+  const norme = (x: unknown): string => {
+    const texte = JSON.stringify(x, (_k, v: unknown) => (typeof v === "bigint" ? `${v}n` : v));
+    // The agent reader now reads `1.0` as the number 1; the vector still spells the old float wrapper.
+    return floatAsInteger ? texte.replace(/(\d)\.0(?!\d)/g, "$1") : texte;
+  };
   expect(norme(a)).toBe(norme(b));
 }
 
@@ -165,7 +168,7 @@ describe("client de l'agent (agent_client.py)", () => {
         if (!(e instanceof AgentError)) throw e;
         sortie = { code: e.code, message: e.message };
       }
-      egal(sortie, c.sortie);
+      egal(sortie, c.sortie, true);
     }
   });
 

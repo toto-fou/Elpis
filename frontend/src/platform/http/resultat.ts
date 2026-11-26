@@ -3,6 +3,8 @@
 import { schemaErreur422, schemaErreurApi } from "@elpis/contracts";
 import type { ErreurPydantic } from "@elpis/contracts";
 
+import { journal } from "../journal";
+
 /** Détail lisible d'une erreur : texte du serveur, ou `null` (corps non JSON, `detail` non texte). */
 export interface ErreurDecodee {
   readonly detail: string | null;
@@ -49,7 +51,8 @@ export function decoderErreur(texte: string, typeContenu: string | null): Erreur
   let brut: unknown;
   try {
     brut = JSON.parse(texte);
-  } catch {
+  } catch (e) {
+    journal.debug("[http] error body announced as JSON is not JSON", e);
     return { detail: null, brut: texte, validation: null };
   }
   const v422 = schemaErreur422.safeParse(brut);

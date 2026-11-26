@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/platform/differe.ts — morceaux du build chargés à la demande : import partagé par le préchargement et l'ouverture, nouvel essai après une coupure, rechargement quand une mise à jour a retiré le morceau. */
 
+import { journal } from "./journal";
+
 const CLE_RECHARGEMENT = "elpis:rechargement-version";
 const ECART_RECHARGEMENTS_MS = 60_000;
 
@@ -28,7 +30,8 @@ export async function versionRemplacee(): Promise<boolean> {
     if (!r.ok) return false;
     const html = await r.text();
     return modules.some((m) => !!m && !html.includes(m));
-  } catch {
+  } catch (err) {
+    journal.debug("[deferred] version check failed", err);
     return false;
   }
 }
@@ -39,8 +42,8 @@ export function rechargerPage(): boolean {
     if (Date.now() - Number(sessionStorage.getItem(CLE_RECHARGEMENT) || 0) < ECART_RECHARGEMENTS_MS)
       return false;
     sessionStorage.setItem(CLE_RECHARGEMENT, String(Date.now()));
-  } catch {
-    /* stockage refusé : la page rechargée annonce de toute façon les modules du serveur */
+  } catch (err) {
+    journal.debug("[deferred] reload guard not stored", err);
   }
   location.reload();
   return true;
@@ -78,7 +81,8 @@ export function creerMorceaux<I extends Record<string, () => Promise<unknown>>>(
     try {
       await charger[k]();
       marquer(k);
-    } catch {
+    } catch (err) {
+      journal.avertir(`[deferred] chunk ${String(k)} failed to load`, err);
       const remplacee = await versionRemplacee();
       if (remplacee && !rappels.rechargeable()) rappels.miseAJour(() => location.reload());
       else if (!(remplacee && rechargerPage())) rappels.echec(k, () => void demander(k));

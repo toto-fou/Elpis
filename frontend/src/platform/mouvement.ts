@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/platform/mouvement.ts — animations de l'interface : choix du compte (suivre le poste, complètes, réduites) appliqué au code et aux feuilles de style, gardé dans le navigateur pour le prochain chargement. */
 
+import { journal } from "./journal";
+
 export type ChoixMouvement = "system" | "full" | "reduced";
 
 /** Clé du stockage local : dernier choix appliqué dans ce navigateur (absente : suivre le poste). */
@@ -31,7 +33,8 @@ function posteReduit(): boolean {
       poste.addEventListener?.("change", appliquer);
     }
     return !!poste?.matches;
-  } catch {
+  } catch (err) {
+    journal.debug("[motion] media query unavailable", err);
     return false;
   }
 }
@@ -50,7 +53,8 @@ export function mouvementReduit(): boolean {
 export function choixMouvementMemorise(): ChoixMouvement {
   try {
     return lireChoixMouvement(localStorage.getItem(CLE_MOUVEMENT));
-  } catch {
+  } catch (err) {
+    journal.debug("[motion] stored choice unreadable", err);
     return "system";
   }
 }
@@ -95,8 +99,8 @@ function appliquer(): void {
     vues.add(f);
     try {
       inverser(f.cssRules);
-    } catch {
-      /* feuille d'une autre origine : illisible */
+    } catch (err) {
+      journal.debug("[motion] stylesheet unreadable", err);
     }
   }
   if (veille) return;
@@ -111,8 +115,8 @@ export function definirMouvement(v: unknown): void {
   try {
     if (choix === "system") localStorage.removeItem(CLE_MOUVEMENT);
     else localStorage.setItem(CLE_MOUVEMENT, choix);
-  } catch {
-    /* stockage indisponible */
+  } catch (err) {
+    journal.debug("[motion] choice not stored", err);
   }
   appliquer();
 }

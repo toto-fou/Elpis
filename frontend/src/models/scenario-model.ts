@@ -2,6 +2,8 @@
 /** frontend/src/models/scenario-model.ts — modèle pur d'un scénario de test desktop : pas reproductible, ancres, attentes, arbre d'éléments. */
 import { sansFormule } from "@elpis/common/csv";
 
+import { journal } from "../platform/journal";
+
 export interface ElementUi {
   id?: string | number | null;
   label?: string;
@@ -795,7 +797,8 @@ export function resultOk(result: unknown): boolean {
   if (typeof result === "string") {
     try {
       obj = JSON.parse(result);
-    } catch {
+    } catch (err) {
+      journal.debug("[scenario] tool result is not JSON, read as text", err);
       return !/"(ok)"\s*:\s*false|"error"/.test(result);
     }
   }
@@ -832,7 +835,8 @@ export function hamming(a?: string | null, b?: string | null): number {
   let x: bigint;
   try {
     x = BigInt("0x" + a) ^ BigInt("0x" + b);
-  } catch {
+  } catch (err) {
+    journal.debug("[scenario] signature not hexadecimal", err);
     return 64;
   }
   let c = 0;

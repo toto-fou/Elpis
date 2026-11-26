@@ -3,6 +3,7 @@
 import { getCurrentScope, nextTick, onScopeDispose, ref, watch } from "vue";
 import type { Ref } from "vue";
 
+import { journal } from "../../platform/journal";
 import { mouvementReduit } from "../../platform/mouvement";
 import { SELECTEUR_FOCUSABLES } from "../../utils/focus";
 
@@ -199,7 +200,10 @@ export function useVolet(
     onLeave(el, fin) {
       // La sortie finit avec la largeur (un fondu repris en cours de route finirait avant elle) ; sans glissement, avec la transition de la racine.
       const a = glisserLargeur(el, false, auGeste);
-      if (a) void a.finished.then(fin, () => undefined);
+      if (a)
+        void a.finished.then(fin, (err: unknown) =>
+          journal.debug("[panel] leave animation interrupted", err),
+        );
       else setTimeout(fin, dureeTransition(el));
     },
     onAfterLeave(el) {

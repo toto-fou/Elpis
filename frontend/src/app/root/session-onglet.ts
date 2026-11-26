@@ -9,6 +9,7 @@ import { capturesRestituees } from "../../features/chat/history/historique";
 import { segmentsOutils } from "../../features/chat/tools/segments";
 import type { MessageChat } from "../../features/chat/core/types";
 import type { FetchAuth } from "../../features/editor/etat";
+import { journal } from "../../platform/journal";
 
 export const CLE_SESSION = "elpis_chat_session";
 const DUREE_MAX_MS = 3600000;
@@ -36,6 +37,7 @@ export interface DependancesSessionOnglet {
   readonly messages: Ref<MessageChat[]>;
   readonly currentChatId: Ref<string | null>;
   readonly fetchAuth: FetchAuth;
+  showToast(message: string, type?: string): void;
   chat(): ChatSession | null;
 }
 
@@ -109,8 +111,8 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
           savedAt: Date.now(),
         }),
       );
-    } catch {
-      /* stockage plein ou refusé */
+    } catch (err) {
+      journal.debug("[app] tab session snapshot not stored", err);
     }
   }
 
@@ -140,8 +142,8 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
       // Bascules d'outils avant tout : le panneau ne prend pas l'état vide du démarrage pour un choix à enregistrer.
       try {
         if (Array.isArray(data.tools) && chat?.applyChatTools) chat.applyChatTools(data.tools);
-      } catch {
-        /* instantané d'une version antérieure */
+      } catch (err) {
+        journal.debug("[app] saved tool selection not applied", err);
       }
       // Tâches : une liste entièrement soldée ne réapparaît pas.
       try {
@@ -151,8 +153,8 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
           return !!t && s !== "completed" && s !== "cancelled";
         });
         if (chat?.todoList) chat.todoList.value = ouvertes ? td : [];
-      } catch {
-        /* tâches illisibles */
+      } catch (err) {
+        journal.debug("[app] saved task list unreadable", err);
       }
       // Vue entrelacée texte/outils reconstruite depuis tool_history, comme au chargement d'un chat.
       let historiquePrecedent: unknown[] | null = null;
@@ -189,8 +191,8 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
             }
             historiquePrecedent = m.tool_history;
           }
-        } catch {
-          /* reprise sans segments */
+        } catch (err) {
+          journal.avertir("[app] tab session restored without tool segments", err);
         }
         return msg;
       });
@@ -212,10 +214,19 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
             if (enCours && String(dep.currentChatId.value) === String(id))
               void chat.loadChat?.(id, { force: true });
           })
-          .catch(() => undefined);
+          .catch((err: unknown) => journal.debug("[app] generation status unavailable after reload", err));
       }
-    } catch {
-      /* instantané illisible */
+    } catch (err) {
+      journal.avertir("[app] tab session snapshot unreadable", err);
+      try {
+        sessionStorage.removeItem(cle);
+      } catch (errPurge) {
+        journal.debug("[app] unreadable tab session snapshot not purged", errPurge);
+      }
+      dep.showToast(
+        "Votre conversation en cours n'a pas pu être restaurée. Rouvrez-la depuis l'historique, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      );
     }
   }
 
@@ -223,13 +234,13 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
   function purgerSession(compte: CompteSession | null | undefined): void {
     try {
       sessionStorage.removeItem(cleSession(compte));
-    } catch {
-      /* stockage refusé */
+    } catch (err) {
+      journal.debug("[app] tab session snapshot not purged", err);
     }
     try {
       sessionStorage.removeItem(CLE_SESSION);
-    } catch {
-      /* stockage refusé */
+    } catch (err) {
+      journal.debug("[app] legacy tab session snapshot not purged", err);
     }
   }
 

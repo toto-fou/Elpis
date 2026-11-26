@@ -2,6 +2,7 @@
 <!-- frontend/src/components/chat/modals/ModaleAide.vue — fenêtre d'aide : sommaire du guide à gauche (recherche, groupes), section choisie à droite avec ses clips, ouverte sur le bloc de l'écran en cours. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
+import { journal } from "../../../platform/journal";
 
 import { domaineModales } from "../../../features/chat/modals/domaine";
 import {
@@ -133,8 +134,8 @@ function clic(ev: MouseEvent): void {
   let visee = href.slice(1);
   try {
     visee = decodeURIComponent(visee);
-  } catch {
-    /* ancre mal encodée : gardée telle quelle */
+  } catch (err) {
+    journal.debug("[help] anchor not decodable, kept as is", err);
   }
   const cible = trouverSection(sections.value, visee);
   if (!cible) return;

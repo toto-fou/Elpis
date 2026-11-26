@@ -247,8 +247,8 @@ function creerCtx(l: LiensCtx) {
           try {
             el.focus();
             el.setSelectionRange(el.value.length, el.value.length);
-          } catch {
-            /* champ non focalisable */
+          } catch (err) {
+            journal.debug("[app] input not focusable", err);
           }
         }
         m.chat?.autoResize();
@@ -484,7 +484,13 @@ function creerCtx(l: LiensCtx) {
         m.reglages?.loadSettingsData(),
         m.chat?.loadMcpUserCategories(),
         m.reglages?.loadAgentTemplates(true),
-      ]).catch(() => undefined);
+      ]).catch((err: unknown) => {
+        journal.avertir("[app] agents page data load failed", err);
+        chrome.showToast(
+          "La page Agents n'a pas pu être chargée entièrement. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+          "error",
+        );
+      });
     },
     /** Referme la page Agents sur le chat, brouillon d'agent abandonné. */
     closeAgentsPage(): void {
@@ -657,7 +663,8 @@ export function creerRacine(options: OptionsRacine = {}) {
       const u = new URL(window.location.href);
       if (u.port === "8001") return `${u.protocol}//${u.hostname}:8002/admin`;
       return `${u.origin}/admin`;
-    } catch {
+    } catch (err) {
+      journal.debug("[app] page URL unreadable, no console address deduced", err);
       return "";
     }
   }
@@ -803,13 +810,13 @@ export function creerRacine(options: OptionsRacine = {}) {
     if (avant === "studio" && v !== "studio") {
       try {
         m.studioChat?.studioChatStop();
-      } catch {
-        /* déjà arrêté */
+      } catch (err) {
+        journal.debug("[app] studio chat already stopped", err);
       }
       try {
         m.studioChat?.cancelStudioDrag();
-      } catch {
-        /* rien d'armé */
+      } catch (err) {
+        journal.debug("[app] studio drag not armed", err);
       }
     }
   });
@@ -879,7 +886,14 @@ export function creerRacine(options: OptionsRacine = {}) {
   });
   const n = notifs;
 
-  sessionOnglet = creerSessionOnglet({ user, messages, currentChatId, fetchAuth, chat: () => m.chat });
+  sessionOnglet = creerSessionOnglet({
+    user,
+    messages,
+    currentChatId,
+    fetchAuth,
+    showToast: toasts.showToast,
+    chat: () => m.chat,
+  });
   const so = sessionOnglet;
 
   const onGlobalClick = creerClicExterieur({
@@ -958,8 +972,8 @@ export function creerRacine(options: OptionsRacine = {}) {
   const essayer = (f: () => unknown): void => {
     try {
       void f();
-    } catch {
-      /* module absent ou déjà nettoyé */
+    } catch (err) {
+      journal.avertir("[app] session lifecycle step failed", err);
     }
   };
 
@@ -994,8 +1008,8 @@ export function creerRacine(options: OptionsRacine = {}) {
       for (const modele of Object.values(ed.models)) {
         try {
           modele?.dispose();
-        } catch {
-          /* déjà libéré */
+        } catch (err) {
+          journal.debug("[app] editor model already disposed", err);
         }
       }
       for (const k of Object.keys(ed.models)) delete ed.models[k];
@@ -1023,12 +1037,13 @@ export function creerRacine(options: OptionsRacine = {}) {
           try {
             if (el._elpisClose) el._elpisClose();
             else el.remove();
-          } catch {
+          } catch (err) {
+            journal.debug("[app] zoom overlay close failed, removed instead", err);
             el.remove();
           }
         });
-    } catch {
-      /* DOM indisponible */
+    } catch (err) {
+      journal.debug("[app] zoom overlays not cleaned", err);
     }
     imgZoom.value = null;
     essayer(() => m.admin?.closeTransferModal());

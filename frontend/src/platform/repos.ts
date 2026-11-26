@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/platform/repos.ts — travaux reportés au repos du navigateur : tâche unique au premier repos, ou file de tranches lancées une à une après plusieurs secondes sans geste ni flux (jamais dans la foulée d'une réponse). */
 
+import { journal } from "./journal";
+
 /** Calme exigé avant chaque tranche de fond : ni touche, ni appui, ni molette. */
 export const CALME_MS = 5000;
 
@@ -75,8 +77,8 @@ async function executer(): Promise<void> {
   const tranche = file.shift();
   try {
     await tranche?.();
-  } catch {
-    /* préchargement facultatif */
+  } catch (err) {
+    journal.debug("[idle] optional preload failed", err);
   }
   programmer(0);
 }

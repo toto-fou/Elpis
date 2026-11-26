@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 
 import type { FetchAuth } from "../../features/editor/etat";
 import { maintenantServeurS } from "../../platform/horloge";
+import { journal } from "../../platform/journal";
 import type { OptionsToast } from "./chrome";
 
 export interface Notification {
@@ -115,8 +116,8 @@ export function creerNotifications(dep: DependancesNotifications) {
   try {
     notifyOSEnabled.value =
       typeof localStorage !== "undefined" && localStorage.getItem("elpis.notifyOS") === "1";
-  } catch {
-    /* stockage refusé */
+  } catch (err) {
+    journal.debug("[app] system notification preference unreadable", err);
   }
   const notifLoading = ref(false);
   const notifError = ref(false);
@@ -151,13 +152,23 @@ export function creerNotifications(dep: DependancesNotifications) {
         notifHasMore.value = notifications.value.length >= PAGE;
         if (typeof d["unread"] === "number") notifUnread.value = d["unread"];
       } else {
+        journal.avertir("[app] notification list unavailable");
         notifError.value = true;
       }
-    } catch {
+    } catch (err) {
+      journal.avertir("[app] notification list load failed", err);
       notifError.value = true;
     } finally {
       notifLoading.value = false;
     }
+  }
+
+  function signalerSuiteIndisponible(cause: unknown): void {
+    journal.avertir("[app] next notifications load failed", cause);
+    dep.showToast(
+      "Les notifications suivantes n'ont pas pu être chargées. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "error",
+    );
   }
 
   /** « Voir plus » : lot suivant par le curseur d'identifiant. */
@@ -177,9 +188,11 @@ export function creerNotifications(dep: DependancesNotifications) {
         const suite = Array.isArray(d["items"]) ? (d["items"] as Notification[]) : [];
         notifications.value = notifications.value.concat(suite);
         notifHasMore.value = suite.length >= PAGE;
+      } else {
+        signalerSuiteIndisponible("unavailable");
       }
-    } catch {
-      /* lot suivant indisponible : la liste reste telle quelle */
+    } catch (err) {
+      signalerSuiteIndisponible(err);
     } finally {
       notifLoading.value = false;
     }
@@ -321,8 +334,12 @@ export function creerNotifications(dep: DependancesNotifications) {
       } else if (rt === "chat" && rid != null) {
         dep.openChatById(rid);
       }
-    } catch {
-      /* lien impossible : la notification reste marquée lue */
+    } catch (err) {
+      journal.avertir("[app] notification link failed", err);
+      dep.showToast(
+        "Cette notification n'a pas pu être ouverte. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      );
     }
   }
 
@@ -339,19 +356,19 @@ export function creerNotifications(dep: DependancesNotifications) {
       osn.onclick = () => {
         try {
           window.focus();
-        } catch {
-          /* focus refusé */
+        } catch (err) {
+          journal.debug("[app] window focus refused", err);
         }
         if (typeof n._onClick === "function") n._onClick();
         else void openNotifItem(n);
         try {
           osn.close();
-        } catch {
-          /* déjà fermée */
+        } catch (err) {
+          journal.debug("[app] system notification already closed", err);
         }
       };
-    } catch {
-      /* API indisponible */
+    } catch (err) {
+      journal.debug("[app] system notification unavailable", err);
     }
   }
 
@@ -415,8 +432,8 @@ export function creerNotifications(dep: DependancesNotifications) {
       notifyOSEnabled.value = false;
       try {
         localStorage.setItem("elpis.notifyOS", "0");
-      } catch {
-        /* stockage refusé */
+      } catch (err) {
+        journal.debug("[app] system notification preference not stored", err);
       }
       return;
     }
@@ -442,7 +459,8 @@ export function creerNotifications(dep: DependancesNotifications) {
     if (perm === "default") {
       try {
         perm = await Notification.requestPermission();
-      } catch {
+      } catch (err) {
+        journal.avertir("[app] notification permission request failed", err);
         perm = "denied";
       }
     }
@@ -450,8 +468,8 @@ export function creerNotifications(dep: DependancesNotifications) {
       notifyOSEnabled.value = true;
       try {
         localStorage.setItem("elpis.notifyOS", "1");
-      } catch {
-        /* stockage refusé */
+      } catch (err) {
+        journal.debug("[app] system notification preference not stored", err);
       }
       dep.showToast("Notifications système activées", "success");
     } else {

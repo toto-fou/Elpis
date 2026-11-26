@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/utils/office-model.ts — logique pure des visionneuses de l'éditeur : mode de vue, binaire, fenêtres de grille, LRU. */
+import { journal } from "../platform/journal";
 
 export type ModeVue = "image" | "office" | "docx" | "hex" | "monaco";
 export type GenreOffice = "docx" | "pptx" | "xlsx" | "pdf";
@@ -282,8 +283,8 @@ export function createLru<V>(max: number, onEvict?: (cle: string, valeur: V) => 
         if (onEvict) {
           try {
             onEvict(oldest, ov);
-          } catch {
-            /* un échec de rappel ne bloque pas l'éviction */
+          } catch (err) {
+            journal.avertir("[office] eviction callback failed", err);
           }
         }
       }

@@ -52,7 +52,7 @@ export async function* lireNdjson(
       if (r.ok) yield r.valeur;
     }
   } finally {
-    if (!fini) lecteur.cancel().catch(() => undefined);
+    if (!fini) lecteur.cancel().catch((e: unknown) => journal.debug("[flux] reader cancel failed", e));
     lecteur.releaseLock();
   }
 }

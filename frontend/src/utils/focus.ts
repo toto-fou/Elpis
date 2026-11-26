@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** frontend/src/utils/focus.ts — focus des fenêtres : garde (mémorise puis restitue l'élément actif) et piège Tab. */
+import { journal } from "../platform/journal";
 
 export interface GardeFocus {
   remember(): void;
@@ -21,8 +22,8 @@ export function gardeFocus(): GardeFocus {
       if (memorise && document.contains(memorise)) {
         try {
           memorise.focus();
-        } catch {
-          /* élément devenu inerte : rien à restituer */
+        } catch (err) {
+          journal.debug("[focus] element no longer focusable", err);
         }
       }
       memorise = null;

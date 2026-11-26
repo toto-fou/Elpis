@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/notifications/stockage.ts — centre de notifications par compte, chaque accès filtré par propriétaire (shared_infra/notifications/store.py). */
-import { entierOuNulPy, estChiffresPy, intPy, versFlottantPy, safeSlice } from "@elpis/common";
+import { entierOuNulPy, estChiffresPy, intPy, prefixePy, versFlottantPy } from "@elpis/common";
 import type { Base, Executeur, Ligne, Valeur } from "@elpis/db";
 
 import { maintenant } from "../chat/stockage";
@@ -36,8 +36,8 @@ export async function createNotification(
       [
         ownerUserId,
         kind,
-        safeSlice(title || "", 0, 300),
-        safeSlice(body || "", 0, 4000),
+        prefixePy(title || "", 300),
+        prefixePy(body || "", 4000),
         refType || "",
         refId,
         maintenant(),

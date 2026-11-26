@@ -13,7 +13,11 @@ import {
   HttpError,
   intPy,
   JSONDecodeError,
+  longueurPy,
+  maxPy,
+  minPy,
   nomTypePy,
+  stripPy,
   strPy,
   veritePy,
   warnThrottled,
@@ -99,10 +103,10 @@ async function testerRag(dep: DependancesAdminIntegrations, req: FastifyRequest)
   } catch (e) {
     if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
   }
-  delai = Math.max(0.5, Math.min(delai, 30.0));
+  delai = maxPy(0.5, minPy(delai, 30.0));
   try {
     const sante = await ping(
-      url.trim() || null,
+      stripPy(url) || null,
       jeton === null ? null : veritePy(jeton) ? strPy(jeton) : "",
       delai,
     );
@@ -146,7 +150,7 @@ async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
   }).query;
   const actives = categories
     .split(",")
-    .map((c) => c.trim())
+    .map((c) => stripPy(c))
     .filter((c) => c);
   const serveurs = actives.length > 0 ? [{ type: "stdio", name: "Local", filter_categories: actives }] : [];
   const entreesSysteme = { customSys: user_prompt, activeMcpServers: serveurs, lastUserText: query };
@@ -159,7 +163,7 @@ async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
     available_categories: await listKnownCategories(),
     assembled: texte,
     messages,
-    size_chars: texte.length,
+    size_chars: longueurPy(texte),
     approx_tokens: jetons,
     tokens_exact: exact,
   };
@@ -179,13 +183,13 @@ async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
   if (!estFichier(p)) throw new HttpError(404, `${category}.md not found`);
   const brut = getPy(corpsJsonValeurs(req), "content");
   if (typeof brut !== "string") throw new HttpError(400, "body.content must be a string");
-  if (!brut.trim())
+  if (!stripPy(brut))
     throw new HttpError(400, "content is empty — use DELETE if you really want to remove this category");
   if (encoderUtf8Py(brut).length > MAX_FILE_BYTES)
-    throw new HttpError(400, `content too large (${brut.length} chars > ${MAX_FILE_BYTES} bytes max)`);
+    throw new HttpError(400, `content too large (${longueurPy(brut)} chars > ${MAX_FILE_BYTES} bytes max)`);
   const contenu = brut.endsWith("\n") ? brut : `${brut}\n`;
   await ecrirePrompt(p, contenu);
-  return { ok: true, category, size_chars: contenu.length, path: p };
+  return { ok: true, category, size_chars: longueurPy(contenu), path: p };
 }
 
 // ── Manifeste MCP (mcp/panel.py) ────────────────────────────────────────────
@@ -228,7 +232,7 @@ async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
   }).query;
   const m = load();
   const entreesExport = q.scope !== "all" ? m.toolhosts() : m.builtins();
-  const base = q.base_url.trim() || m.hostBaseUrl();
+  const base = stripPy(q.base_url) || m.hostBaseUrl();
   const jeton = veritePy(q.with_token) ? m.hostToken() : "";
   const doc = exportServers(entreesExport, {
     baseUrl: base,
@@ -239,7 +243,7 @@ async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
   const servis = doc["mcpServers"] as Dict;
   const hote = hostFromSpec("export", { url: m.hostBaseUrl(), token: m.hostToken() });
   const parFamille =
-    q.transport.trim().toLowerCase() === "sse" && hote !== null && hote.token
+    stripPy(q.transport).toLowerCase() === "sse" && hote !== null && hote.token
       ? await transportsParFamille(hote, req.utilisateur?.id ?? 0)
       : null;
   for (const e of entreesExport)

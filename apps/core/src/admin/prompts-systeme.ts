@@ -11,6 +11,7 @@ import {
   HttpError,
   isErrno,
   lireTextePy,
+  longueurPy,
   messageErreurOs,
   stMtimePy,
   warnThrottled,
@@ -84,7 +85,7 @@ export function lirePrompt(chemin: string, categorie: string): Dict {
     if (estErreurOs(e)) throw new HttpError(500, `read failed: ${messageErreurOs(e, chemin)}`);
     throw e;
   }
-  return { category: categorie, content: texte, size_chars: texte.length };
+  return { category: categorie, content: texte, size_chars: longueurPy(texte) };
 }
 
 /** `tempfile.mkstemp(dir, prefix=".<nom>.", suffix=".tmp")` : fichier temporaire unique créé en exclusivité (0600). */

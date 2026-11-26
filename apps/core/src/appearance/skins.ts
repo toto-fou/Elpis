@@ -21,14 +21,17 @@ import {
   getPy,
   iterExige,
   lireTextePy,
+  longueurPy,
+  lowerPy,
   ouPy,
   poserCle,
+  prefixePy,
   pyJsonLoads,
   reprPy,
+  stripPy,
   strPy,
   veritePy,
   warnThrottled,
-  safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, liveConfigValue, pyJoin, realpathPy } from "@elpis/config";
@@ -214,9 +217,9 @@ function estControle(c: string): boolean {
 function texteNettoye(v: unknown, ou: string, maxlen: number, requis = false): string {
   const brut = v ?? "";
   if (typeof brut !== "string") throw new SkinError(`${ou} : texte attendu.`);
-  const t = brut.trim();
+  const t = stripPy(brut);
   if (requis && !t) throw new SkinError(`${ou} : obligatoire.`);
-  if (t.length > maxlen) throw new SkinError(`${ou} : ${maxlen} caractères au plus.`);
+  if (longueurPy(t) > maxlen) throw new SkinError(`${ou} : ${maxlen} caractères au plus.`);
   if (Array.from(t).some(estControle)) throw new SkinError(`${ou} : caractère de contrôle interdit.`);
   return t;
 }
@@ -240,7 +243,7 @@ export function detectImage(tete: Uint8Array): string | null {
 
 /** `png` / `jpeg` / `webp` / `gif` d'après l'extension d'un nom déjà validé par `ASSET_RE`. */
 export function assetType(nom: string): string {
-  const extension = (nom.split(".").at(-1) ?? "").toLowerCase();
+  const extension = lowerPy(nom.split(".").at(-1) ?? "");
   const type = Object.hasOwn(IMAGE_EXT_TYPE, extension) ? IMAGE_EXT_TYPE[extension] : undefined;
   if (type === undefined) throw new Error(`extension d'image inconnue : ${nom}`);
   return type;
@@ -264,12 +267,12 @@ const MOTS_INTERDITS = [
 /** Valeur d'un jeton CSS : rien qui sorte de la déclaration ni ne charge de ressource. */
 export function checkTokenValue(value: unknown, ou: string): string {
   if (typeof value !== "string") throw new SkinError(`${ou} : valeur texte attendue.`);
-  const v = value.trim();
+  const v = stripPy(value);
   if (!v) throw new SkinError(`${ou} : valeur vide.`);
-  if (v.length > MAX_TOKEN_VALUE) throw new SkinError(`${ou} : ${MAX_TOKEN_VALUE} caractères au plus.`);
+  if (longueurPy(v) > MAX_TOKEN_VALUE) throw new SkinError(`${ou} : ${MAX_TOKEN_VALUE} caractères au plus.`);
   if (Array.from(v).some((c) => CARACTERES_INTERDITS.has(c) || estControle(c)))
     throw new SkinError(`${ou} : caractère interdit (; { } < > \\).`);
-  const bas = v.toLowerCase();
+  const bas = lowerPy(v);
   for (const mot of MOTS_INTERDITS)
     if (bas.includes(mot)) throw new SkinError(`${ou} : « ${mot} » interdit dans une valeur.`);
   return v;
@@ -285,7 +288,7 @@ function jetonsVerifies(brut: unknown, ou: string): Dict {
   for (const k of cles) {
     if (!TOKEN_RE.test(k))
       throw new SkinError(
-        `${ou} : nom de jeton invalide ${reprPy(safeSlice(k, 0, 60))} (--minuscules-chiffres-tirets).`,
+        `${ou} : nom de jeton invalide ${reprPy(prefixePy(k, 60))} (--minuscules-chiffres-tirets).`,
       );
     poserCle(out, k, checkTokenValue(brut[k], `${ou} ${k}`));
   }
@@ -338,7 +341,7 @@ export function validateCss(
   }
   const sansCommentaires = texte.replace(COMMENTAIRE, " ");
   if (sansCommentaires.includes("/*")) throw new SkinError(`${fichier} : commentaire non refermé.`);
-  for (const source of [texte.toLowerCase(), sansCommentaires.toLowerCase()]) {
+  for (const source of [lowerPy(texte), lowerPy(sansCommentaires)]) {
     for (const [mot, motif] of INTERDITS_CSS)
       if (source.includes(mot)) throw new SkinError(`${fichier} : ${motif}.`);
     if (BEHAVIOR.test(source)) throw new SkinError(`${fichier} : behavior interdit.`);
@@ -349,10 +352,10 @@ export function validateCss(
       throw new SkinError(`${fichier} : @${regle} interdit (admis : ${AT_RULES_ADMIS}).`);
   }
   const urls = [...texte.matchAll(URL_CSS)];
-  if (urls.length !== texte.toLowerCase().split("url(").length - 1)
+  if (urls.length !== lowerPy(texte).split("url(").length - 1)
     throw new SkinError(`${fichier} : url() mal formée.`);
   for (const m of urls) {
-    const arg = (m[2] ?? "").trim();
+    const arg = stripPy(m[2] ?? "");
     if (DATA_IMG.test(arg)) continue;
     const a = REF_ASSET.exec(arg);
     const nom = a?.[1];
@@ -362,7 +365,7 @@ export function validateCss(
       continue;
     }
     throw new SkinError(
-      `${fichier} : url() refusée (${reprPy(safeSlice(arg, 0, 60))}) — seules assets/<image> ` +
+      `${fichier} : url() refusée (${reprPy(prefixePy(arg, 60))}) — seules assets/<image> ` +
         "et data:image/(png|jpeg|webp|gif) sont admises.",
     );
   }
@@ -372,7 +375,7 @@ export function validateCss(
 /** `url(assets/…)` vers l'URL servie, `.elpis-skin-self` vers la classe du skin. */
 export function reecrireCss(texte: string, skinId: string): string {
   const sortie = texte.replace(URL_CSS, (tout: string, _q: string, arg: string) => {
-    const a = REF_ASSET.exec(arg.trim());
+    const a = REF_ASSET.exec(stripPy(arg));
     return a ? `url("/api/skins/${skinId}/assets/${a[1]}")` : tout;
   });
   return sortie.replaceAll(SELF_CLASS, () => `.elpis-skin-${skinId}`);
@@ -417,7 +420,7 @@ export function validateManifest(data: unknown, options: { hasCss?: boolean } = 
     throw new SkinError("Pastilles : trois couleurs attendues [rail, fond, accent].");
   const pastilles = sw.map((c: unknown, i) => checkTokenValue(c, `Pastille ${i + 1}`));
   out["swatch"] = pastilles;
-  if (pastilles.some((c) => c.length > 60)) throw new SkinError("Pastilles : 60 caractères au plus.");
+  if (pastilles.some((c) => longueurPy(c) > 60)) throw new SkinError("Pastilles : 60 caractères au plus.");
   const jetons = ouPy(getPy(data, "tokens"), {});
   if (!estDict(jetons)) throw new SkinError("tokens : objet {light, dark} attendu.");
   if (clesOrdonnees(jetons).some((k) => k !== "light" && k !== "dark"))
@@ -637,7 +640,7 @@ export function pluginSkins(): Dict[] {
     if (e) out.push(e);
   }
   return out.sort((a, b) =>
-    comparePointsDeCode((a["label"] as string).toLowerCase(), (b["label"] as string).toLowerCase()),
+    comparePointsDeCode(lowerPy(a["label"] as string), lowerPy(b["label"] as string)),
   );
 }
 

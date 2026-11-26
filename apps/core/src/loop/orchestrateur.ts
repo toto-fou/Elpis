@@ -7,7 +7,6 @@ import {
   estDict,
   estErreurAnnulation,
   intPy,
-  longueurPy,
   prefixePy,
   pyJsonDumps,
 } from "@elpis/common";
@@ -320,8 +319,9 @@ async function runImpl(o: OptionsRun, acc: Dict): Promise<SortieRun> {
       `[run_chat_multi_mcp] max_tool_iterations override : ${maxIter} (défaut ${LLAMA_MAX_TOOL_ITERATIONS})`,
     );
   const toolsPayloadChars = toolsPayload.length
-    ? (bestEffort("[loop] tools payload size", () =>
-        longueurPy(pyJsonDumps(toolsPayload, { ensureAscii: false })),
+    ? (bestEffort(
+        "[loop] tools payload size",
+        () => pyJsonDumps(toolsPayload, { ensureAscii: false }).length,
       ) ?? 0)
     : 0;
   try {

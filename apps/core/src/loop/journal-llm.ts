@@ -9,8 +9,7 @@ import {
   veritePy,
   getPy,
   estDict,
-  longueurPy,
-  prefixePy,
+  safeSlice,
   warnThrottled,
   floatPy,
   ouPy,
@@ -75,18 +74,18 @@ function saute(v: unknown): boolean {
   return v === undefined || typeof v === "function" || typeof v === "symbol";
 }
 
-/** `prefixePy(pyJsonDumps(valeur, { ensureAscii: false }), limite)` sans rien écrire au-delà de la limite (un texte n'est échappé que sur le préfixe utile). */
+/** Les `limite` premières unités UTF-16 de `pyJsonDumps(valeur, { ensureAscii: false })` sans rien écrire au-delà de la limite (un texte n'est échappé que sur le préfixe utile). */
 export function jsonBorne(valeur: unknown, limite: number): string {
   const parties: string[] = [];
   let compte = 0;
   const enCours = new Set<object>();
   const pousser = (morceau: string): boolean => {
     parties.push(morceau);
-    compte += longueurPy(morceau);
+    compte += morceau.length;
     return compte >= limite;
   };
   const texte = (t: string): boolean => {
-    const debut = prefixePy(t, Math.max(0, limite - compte));
+    const debut = safeSlice(t, 0, Math.max(0, limite - compte));
     const echappe = pyJsonDumps(debut, { ensureAscii: false });
     return pousser(debut.length === t.length ? echappe : echappe.slice(0, -1));
   };
@@ -121,7 +120,7 @@ export function jsonBorne(valeur: unknown, limite: number): string {
   const racine = serialisable(valeur);
   if (saute(racine)) throw new TypeError("valeur racine non sérialisable en JSON");
   ecrire(racine);
-  return prefixePy(parties.join(""), limite);
+  return safeSlice(parties.join(""), 0, limite);
 }
 
 /** Valeur liée comme Python la lie : un entier (ou booléen) en INTEGER, pas en REAL (« 12 » et non « 12.0 » dans une colonne texte). */
@@ -178,7 +177,7 @@ export async function recordLlmCall(a: AppelLlm): Promise<void> {
           a.nToolCalls ?? null,
           a.requestJson ?? null,
           a.responseJson ?? null,
-          a.error ? prefixePy(a.error, 1000) : null,
+          a.error ? safeSlice(a.error, 0, 1000) : null,
         ],
       );
       if (maxEntries && maxEntries > 0)

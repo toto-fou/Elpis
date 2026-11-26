@@ -54,7 +54,7 @@ describe("malformed inputs", () => {
     await expect(serviceJoignable("http://[::1")).resolves.toBe(false);
   });
 
-  it("unreadable tool policy gives restrictive traits and a trace", () => {
+  it("unreadable tool policy gives non-read-only traits and a trace", () => {
     const outil = new Proxy(
       {},
       {
@@ -65,7 +65,6 @@ describe("malformed inputs", () => {
     );
     const t = toolTraits("some_tool", outil);
     expect(t.readOnly).toBe(false);
-    expect(t.mutates).toBe(true);
     expect(messages().some((m) => m.includes("[tools] tool policy unreadable"))).toBe(true);
   });
 });

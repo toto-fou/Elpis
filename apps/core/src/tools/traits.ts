@@ -28,9 +28,9 @@ export function toolTraits(name: string | null | undefined, tool: unknown = null
     pol = toolPolicy(nom);
     ann = tool !== null && tool !== undefined ? extractAnnotations(tool) : toolInfo(nom);
   } catch (e) {
-    warnThrottled("[tools] tool policy unreadable, restrictive traits", e);
+    warnThrottled("[tools] tool policy unreadable, undeclared traits", e);
     pol = {};
-    ann = { read_only: false };
+    ann = {};
   }
   const ro = Object.hasOwn(ann, "read_only") ? ann["read_only"] : null;
   const prefixe = commencePar(nom, LLAMA_TOOL_SERIAL_PREFIXES);

@@ -11,6 +11,7 @@
     "./couleurs": "./src/couleurs.ts",
     "./csv": "./src/csv.ts",
     "./marqueurs-tour": "./src/marqueurs-tour.ts",
-    "./python": "./src/python.ts"
+    "./python": "./src/python.ts",
+    "./text-slicing": "./src/text-slicing.ts"
   }
 }

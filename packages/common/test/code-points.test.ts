@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/code-points.test.ts — `trimKeyText`, `truncateCodePoints` and `codePointLength`. */
+/** packages/common/test/code-points.test.ts — `trimKeyText`. */
 import { describe, expect, it } from "vitest";
-import { codePointLength, trimKeyText, truncateCodePoints } from "../src";
+import { trimKeyText } from "../src";
 
 const STRIPPED = [
   ...Array.from({ length: 5 }, (_, i) => 0x09 + i),
@@ -50,45 +50,5 @@ describe("trimKeyText", () => {
   it("keeps inner whitespace and handles the empty string", () => {
     expect(trimKeyText("  a b\u0085")).toBe("a b");
     expect(trimKeyText("")).toBe("");
-  });
-});
-
-describe("truncateCodePoints and codePointLength", () => {
-  it.each([
-    ["a\u{1F600}b", 1, "a", 3],
-    ["a\u{1F600}b", 2, "a\u{1F600}", 3],
-    ["a\u{1F600}b", 3, "a\u{1F600}b", 3],
-    ["\u{1F600}\u{1F600}", 1, "\u{1F600}", 2],
-    ["abc", 10, "abc", 3],
-    ["abc", 0, "", 3],
-    ["", 3, "", 0],
-    ["a\u{1F600}b", -1, "a\u{1F600}", 3],
-    ["a\u{1F600}b", -5, "", 3],
-    ["a\ud83db", 2, "a\ud83d", 3],
-    ["\udc00😀", 1, "\udc00", 2],
-  ])("%j cut at %i gives %j (length %i)", (text, n, cut, length) => {
-    expect(truncateCodePoints(text, n)).toBe(cut);
-    expect(codePointLength(text)).toBe(length);
-  });
-
-  it("never splits a surrogate pair at the cut point", () => {
-    const text = "\u{10000}".repeat(5);
-    for (let n = 0; n <= 5; n++) expect(truncateCodePoints(text, n)).toBe("\u{10000}".repeat(n));
-  });
-
-  it("handles a non-integer n like the old prefix helper: truncated toward zero without surrogates, whole string with one", () => {
-    expect(truncateCodePoints("abcdef", 2.5)).toBe("ab");
-    expect(truncateCodePoints("abcdef", -1.5)).toBe("abcde");
-    expect(truncateCodePoints("abcdef", Number.NaN)).toBe("");
-    expect(truncateCodePoints("a\u{1F600}bcd", 1.5)).toBe("a");
-    expect(truncateCodePoints("a\u{1F600}bcd", 2.5)).toBe("a\u{1F600}bcd");
-  });
-
-  it("works on a very large string without surrogates and with one", () => {
-    const big = "x".repeat(1_500_000);
-    expect(codePointLength(big)).toBe(1_500_000);
-    expect(truncateCodePoints(big, 10)).toBe("x".repeat(10));
-    expect(codePointLength(`${big}\u{1F600}`)).toBe(1_500_001);
-    expect(truncateCodePoints(`${big}\u{1F600}`, 1_500_001)).toBe(`${big}\u{1F600}`);
   });
 });

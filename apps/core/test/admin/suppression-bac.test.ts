@@ -357,7 +357,8 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
         {
           ok: true,
           sandbox_deleted: false,
-          sandbox_error: "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.",
+          sandbox_error:
+            "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
         },
       ]);
       expect(existsSync(join(tmp, "sb", "pbacfaux"))).toBe(false);

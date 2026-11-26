@@ -319,7 +319,8 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         try {
           disque = pyJsonLoads(lireTextePy(chemin));
         } catch (e) {
-          warnThrottled("[admin] config.json unreadable before save, treated as empty", e);
+          if (!(e instanceof ErreurJsonPy)) throw e;
+          warnThrottled("[admin] config.json is not valid JSON, replaced by the saved content", e);
           disque = null;
         }
       }
@@ -343,14 +344,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
         );
         throw new HttpError(500, "Enregistrement impossible : le fichier n'a pas été modifié.");
       }
-      let final: unknown;
-      try {
-        final = pyJsonLoads(texte);
-      } catch (e) {
-        warnThrottled("[admin] merged config not parseable, save refused", e);
-        throw new HttpError(500, "Enregistrement impossible : le fichier n'a pas été modifié.");
-      }
-      const geres = cheminsGeresChanges(estDict(final) ? final : {}, avantDisque);
+      const geres = cheminsGeresChanges(entrant, avantDisque);
       if (geres.length) throw new HttpError(400, refusGereInstallation(geres));
       try {
         copierConfigJson(chemin);
@@ -358,14 +352,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       } catch (e) {
         throw new HttpError(500, `Error writing file: ${messageDe(e, chemin)}`);
       }
-      try {
-        ecrit = pyJsonLoads(texte);
-      } catch (e) {
-        dep.journal.error(
-          `[admin] saved config not parseable, audit diff incomplete (${e instanceof Error ? e.name : "non-error"})`,
-        );
-        ecrit = {};
-      }
+      ecrit = entrant;
     });
     invalidateConfigCache();
     auditer(req, "admin.config.file_save", { ...diffConfig(avantDisque, estDict(ecrit) ? ecrit : {}) });

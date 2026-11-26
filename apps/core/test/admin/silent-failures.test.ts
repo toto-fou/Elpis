@@ -4,13 +4,18 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { brancherJournal } from "@elpis/common";
+import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
+import { brancherJournal, HttpError } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { initialiserBase } from "@elpis/db";
+import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { lireConfigJson } from "../../src/admin/config-sous-verrou";
 import { estFichier } from "../../src/admin/prompts-systeme";
+import { creerFamilleAdminComptes } from "../../src/admin/routes-comptes";
 import { portsHttps } from "../../src/admin/securite";
+import { appTest, journalMuet } from "../aides";
 
 describe("admin fallbacks are traced", () => {
   let dossier: string;
@@ -51,5 +56,42 @@ describe("admin fallbacks are traced", () => {
   it("a missing prompt file is an expected absence, not a warning", () => {
     expect(estFichier(join(dossier, "absent.md"))).toBe(false);
     expect(avertissements).toEqual([]);
+  });
+});
+
+describe("rights lists that cannot be read are an error, not an empty list", () => {
+  it("unreadable grants or group policies answer 503", async () => {
+    const t = ouvrirBaseDeTest("sqlite");
+    await initialiserBase(t.base);
+    const chef = await createUser(t.base, "chef", "mdp-chef-1", { isAdmin: 1 });
+    const cible = await createUser(t.base, "bob", "mdp-bob-12", {});
+    const app = await appTest({
+      mode: "admin",
+      familles: [
+        creerFamilleAdminComptes({
+          base: t.base,
+          auth: dependancesParDefaut(t.base),
+          journal: journalMuet,
+          revoquer: async () => null,
+        }),
+      ],
+      gardes: {
+        admin: async (req) => {
+          const ligne = await ligneUtilisateur(t.base, chef);
+          req.utilisateur = { id: chef, username: ligne ? String(ligne.username) : null };
+          if (!ligne) throw new HttpError(401, "not logged in");
+        },
+      },
+    });
+    try {
+      await t.base.run("DROP TABLE oauth_tokens", []);
+      await t.base.run("DROP TABLE llm_engine_policies", []);
+      const g = await app.inject({ method: "GET", url: `/api/admin/users/${cible}/access` });
+      const p = await app.inject({ method: "GET", url: "/api/admin/groups" });
+      expect([g.statusCode, p.statusCode]).toEqual([503, 503]);
+    } finally {
+      await app.close();
+      await t.fermer();
+    }
   });
 });

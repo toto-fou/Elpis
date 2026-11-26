@@ -6,6 +6,7 @@ import {
   ErreurPython,
   estDict,
   estErreurPython,
+  estErreurValeur,
   floatPy,
   FlottantPy,
   getPy,
@@ -73,7 +74,13 @@ function corpsTolere(req: FastifyRequest): unknown {
   try {
     return corpsJsonValeurs(req);
   } catch (e) {
-    if (!(e instanceof HttpError || e instanceof SyntaxError || e instanceof JSONDecodeError)) throw e;
+    if (!(
+      e instanceof HttpError ||
+      e instanceof SyntaxError ||
+      e instanceof JSONDecodeError ||
+      estErreurValeur(e)
+    ))
+      throw e;
     return {};
   }
 }

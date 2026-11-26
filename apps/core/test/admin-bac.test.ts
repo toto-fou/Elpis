@@ -91,7 +91,9 @@ describe("suppression du bac mis de côté", () => {
     chmodSync(join(travail, "verrou"), 0o500);
     const [supprime, erreur] = await supprimerBac();
     expect(supprime).toBe(false);
-    expect(erreur).toBe("Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.");
+    expect(erreur).toBe(
+      "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
+    );
     expect(gardes()).toHaveLength(1);
     expect(existsSync(join(dossier, "sb", "bob"))).toBe(false);
     chmodSync(join(dossier, "sb", gardes()[0] as string, "work", "verrou"), 0o700);
@@ -105,7 +107,9 @@ describe("suppression du bac mis de côté", () => {
     symlinkSync(ailleurs, join(dossier, "sb", "bob", "work"));
     const [supprime, erreur] = await supprimerBac();
     expect(supprime).toBe(false);
-    expect(erreur).toBe("Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.");
+    expect(erreur).toBe(
+      "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
+    );
     expect(existsSync(join(ailleurs, "garde"))).toBe(true);
   });
 
@@ -223,7 +227,7 @@ describe("un compte par service : bac de cette machine laissé à son hôte d'ou
     const mis = await mettreBacDeCoteDuCompte(2, "bob", port);
     expect(await mis.supprimer()).toEqual([
       false,
-      "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.",
+      "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.",
     ]);
     expect(existsSync(join(dossier, "sb", "bob", "work", "f"))).toBe(true);
   });

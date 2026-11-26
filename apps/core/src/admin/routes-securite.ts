@@ -10,6 +10,7 @@ import {
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { MODES_COMPTES_SERVICES } from "@elpis/contracts";
 import {
+  estErreurValeur,
   floatPy,
   getPy,
   HttpError,
@@ -82,7 +83,13 @@ function corpsOuVide(requete: FastifyRequest): unknown {
   try {
     return corpsJsonValeurs(requete);
   } catch (e) {
-    if (!(e instanceof HttpError || e instanceof SyntaxError || e instanceof JSONDecodeError)) throw e;
+    if (!(
+      e instanceof HttpError ||
+      e instanceof SyntaxError ||
+      e instanceof JSONDecodeError ||
+      estErreurValeur(e)
+    ))
+      throw e;
     return {};
   }
 }

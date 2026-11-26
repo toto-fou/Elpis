@@ -506,7 +506,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       autorisations = await listGrants(base, cible, maintenant());
     } catch (e) {
       warnThrottled("[admin] account grants unreadable", e);
-      autorisations = [];
+      throw new HttpError(503, "Autorisations momentanément illisibles : réessayez plus tard.");
     }
     const flottant = (v: number | null): unknown => (v === null ? null : versFlottantPy(v));
     return {
@@ -544,7 +544,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       politiques = await listPolicies(base, "group");
     } catch (e) {
       warnThrottled("[admin] group policies unreadable", e);
-      politiques = new Map();
+      throw new HttpError(503, "Politiques des groupes momentanément illisibles : réessayez plus tard.");
     }
     for (const g of liste) {
       const pol = politiques.get(`group:${String(g["id"])}`);

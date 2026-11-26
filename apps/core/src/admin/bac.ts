@@ -20,7 +20,8 @@ import type { SandboxHost } from "../relay/hotes";
 
 const log = journal("admin");
 
-const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.";
+const ERREUR_SUPPRESSION =
+  "Le dossier du bac n'a pas pu être supprimé : le détail est dans le journal du serveur.";
 
 /** Détail au journal du serveur, message générique pour la console. */
 function echecSuppression(e: unknown): string {
@@ -172,6 +173,7 @@ export async function mettreBacDeCoteDuCompte(
       } catch (e) {
         erreurMemoire = echecSuppression(e);
       }
+      if (erreurLocale !== null) erreurLocale = ERREUR_SUPPRESSION;
       const echec = erreur ?? erreurLocale ?? erreurMemoire;
       return [echec === null && (distant === true || local), echec];
     },

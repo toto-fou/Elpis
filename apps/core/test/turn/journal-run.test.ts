@@ -80,7 +80,7 @@ afterEach(() => {
 const lire = (p: string): string | null => (existsSync(p) ? readFileSync(p, "utf-8") : null);
 
 describe("écriture du journal (vecteurs Python)", () => {
-  // Retired: the cap of this vector counts code points of astral text; the journal cap counts UTF-16 units now.
+  // Retired: the cap of this vector counts code points of astral text; the journal cap counts bytes now.
   it.each(V.journaux.map((c, i) => [c.nom, i] as const).filter(([nom]) => nom !== "plafond_points_de_code"))(
     "%s",
     async (_nom, i) => {

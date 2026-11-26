@@ -28,6 +28,9 @@ import type { CoreModule } from "../core-module";
 export { admettreTour, ouvrirTour } from "../turn/ouverture";
 export type { TourOuvert } from "../turn/ouverture";
 
+/** Consecutive revalidation errors tolerated before the stream is closed as a lost session. */
+export const ECHECS_REVALIDATION_TOLERES = 3;
+
 export const REVALIDATION_CHAT_MS = 60_000;
 const PERDUE: unique symbol = Symbol("sessionPerdue");
 
@@ -103,15 +106,20 @@ export function surveillerSession(
   const meta = metaSession(req.session);
   let enCours = false;
   let fini = false;
+  let echecsDeSuite = 0;
   const minuterie = setInterval(() => {
     if (enCours || fini) return;
     enCours = true;
     void (async () => {
       try {
-        if (await revaliderFlux(auth, uid, loginTs, sid, meta)) return;
+        if (await revaliderFlux(auth, uid, loginTs, sid, meta)) {
+          echecsDeSuite = 0;
+          return;
+        }
       } catch (e) {
+        echecsDeSuite++;
         warnThrottled("[chat] stream session revalidation", e);
-        return;
+        if (echecsDeSuite <= ECHECS_REVALIDATION_TOLERES) return;
       } finally {
         enCours = false;
       }

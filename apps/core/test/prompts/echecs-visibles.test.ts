@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { loadAgentPersona, reglerSystemePourTests } from "../../src/prompts/systeme";
+import { CTX } from "../../src/context/config-contexte";
+import { assembleSystemMessages, loadAgentPersona, reglerSystemePourTests } from "../../src/prompts/systeme";
 
 const warn = vi.fn();
 let dossier = "";
@@ -41,5 +42,25 @@ describe("prompt fragments", () => {
     mkdirSync(join(dossier, "broken.md"));
     expect(await loadAgentPersona("broken")).toBe("");
     expect(warned("[prompts] fragment read")).toBe(true);
+  });
+});
+
+describe("context overrides", () => {
+  it("a legitimately empty override stays empty and a failing one falls back to the default, logged", async () => {
+    const entrees = { customSys: "SYS", today: "2026-01-01", modelLabel: "m" };
+    const spy = vi.spyOn(CTX, "override").mockImplementation(() => "");
+    try {
+      const [msg] = await assembleSystemMessages(entrees);
+      expect(msg?.content).toBe("SYSToday's date: 2026-01-01.\nBacking model: m.");
+      expect(warn).not.toHaveBeenCalled();
+      spy.mockImplementation(() => {
+        throw new Error("override store down");
+      });
+      const [repli] = await assembleSystemMessages(entrees);
+      expect(repli?.content).toBe("SYS\n\n---\n\nToday's date: 2026-01-01.\nBacking model: m.");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(warned("[prompts] context override")).toBe(true);
   });
 });

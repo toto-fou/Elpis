@@ -61,10 +61,8 @@ export function clean(output: string, original: string): string | null {
   if (t.toLowerCase().includes("<think")) return null;
   t = t.replace(PREAMBULE, "").trim();
   t = trimChars(t, "`").trim();
-  const points = Array.from(t);
-  const premier = points[0] ?? "";
-  if (points.length >= 2 && premier === points[points.length - 1] && GUILLEMETS.has(premier))
-    t = points.slice(1, -1).join("").trim();
+  const premier = t[0] ?? "";
+  if (t.length >= 2 && premier === t[t.length - 1] && GUILLEMETS.has(premier)) t = t.slice(1, -1).trim();
   t = splitPy(t).join(" ");
   if (t.length < Math.max(8, Math.trunc(Math.min(original.length, 20) / 2))) return null;
   return safeSlice(t, 0, MAX_CHARS);

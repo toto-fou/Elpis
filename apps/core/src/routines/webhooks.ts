@@ -37,7 +37,7 @@ function serialiser(payload: Dict, indent?: number): string {
   }
 }
 
-/** `_event_summary` : champs Git choisis, sinon le JSON du payload (lisible s'il tient), borné à 2000 unités UTF-16. */
+/** `_event_summary`: the chosen Git fields, else the payload JSON (indented when it fits), cut at 2000 UTF-16 units. */
 export function resumeEvenement(event: string, payload: Dict): string {
   const lignes = [`- type: ${event || "unknown"}`];
   if (!CLES_GIT.some((k) => Object.hasOwn(payload, k))) {

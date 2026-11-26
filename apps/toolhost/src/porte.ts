@@ -3,7 +3,7 @@
 import { AsyncResource } from "node:async_hooks";
 
 import { ipDuClient } from "@elpis/auth";
-import { pyJsonDumps, trimEndChars, trimStartChars } from "@elpis/common";
+import { lowerPy, lstripPy, pyJsonDumps, rstripPy, stripPy } from "@elpis/common";
 import { cheminDecode, premierEntete } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
 import {
@@ -40,9 +40,9 @@ export interface ReglagesPorte {
 /** `bearer_matches` : `Bearer <jeton>` (casse du schéma libre, blancs retirés) comparé à temps constant ; texte non ASCII d'un côté ou de l'autre : jamais égal (Python : 500). */
 export function bearerMatches(autorisation: string | undefined, jeton: string): boolean {
   if (!jeton || !estAscii(jeton)) return false;
-  const auth = (autorisation ?? "").trim();
+  const auth = stripPy(autorisation ?? "");
   if (!auth.toLowerCase().startsWith("bearer ")) return false;
-  const recuTexte = auth.slice(7).trim();
+  const recuTexte = stripPy(auth.slice(7));
   if (!estAscii(recuTexte)) return false;
   const recu = Buffer.from(recuTexte, "latin1");
   const attendu = Buffer.from(jeton, "latin1");
@@ -79,7 +79,7 @@ export function introuvable(reponse: FastifyReply): FastifyReply {
 function segmentFamille(chemin: string): string | undefined {
   for (const base of [HTTP_MOUNT_PATH, SSE_MOUNT_PATH]) {
     if (!chemin.startsWith(base + "/")) continue;
-    return trimStartChars(trimEndChars(chemin.slice(base.length + 1), "/"), "/").toLowerCase() || undefined;
+    return lowerPy(lstripPy(rstripPy(chemin.slice(base.length + 1), "/"), "/")) || undefined;
   }
   return undefined;
 }

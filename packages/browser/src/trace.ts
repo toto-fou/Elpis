@@ -23,6 +23,6 @@ export function traceStreamAbort(label: string, e: unknown): void {
 
 /** Warns that a decoded value did not match its schema: the label and the issue paths, never the value. */
 export function warnIssues(label: string, error: z.ZodError): void {
-  const chemins = [...new Set(error.issues.map((i) => i.path.join(".") || "(root)"))].slice(0, 5).join(", ");
-  warnThrottled(`${label}: unexpected shape at ${chemins}`, new Error("schema"));
+  const paths = [...new Set(error.issues.map((i) => i.path.join(".") || "(root)"))].slice(0, 5).join(", ");
+  warnThrottled(`${label}: unexpected shape at ${paths}`, new Error("schema"));
 }

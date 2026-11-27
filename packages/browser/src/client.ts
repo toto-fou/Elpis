@@ -227,10 +227,10 @@ export async function refusSessionDAutrui(sessionId: unknown, username: string):
   });
 }
 
-/** Corps JSON d'une réponse du service (valeurs lues comme Python : `1.0` reste `1.0`) ; `undefined` (avec un avertissement) si ce n'est pas du JSON. */
-function decoderCorps(texte: string): unknown {
+/** JSON body of a service reply, decoded as Python does (`1.0` stays `1.0`); `undefined` (with a warning) when it is not JSON. */
+function decodeBody(text: string): unknown {
   try {
-    return pyJsonLoads(texte);
+    return pyJsonLoads(text);
   } catch (e) {
     warnNameOnly("[browser] response body is not JSON", e);
     return undefined;
@@ -377,10 +377,10 @@ export class ClientNavigateur {
     }
     if (r.statut === 410) return errPw("Session expired", "reopen with pw_session(action='start')");
     if (r.statut !== 200) {
-      const corps = decoderCorps(r.texte);
-      const c = corps === undefined ? null : parseServiceError(corps);
+      const decoded = decodeBody(r.texte);
+      const c = decoded === undefined ? null : parseServiceError(decoded);
       const msg = c !== null && c.fields.error !== "" ? c.fields.error : null;
-      const onglet =
+      const tab =
         c !== null && msg
           ? rappelOnglet(
               {
@@ -391,18 +391,18 @@ export class ClientNavigateur {
               msg,
             )
           : {};
-      // Erreur codée du service (tout statut) : son code, son message, son contexte (suggestions, candidats…) et l'onglet actif.
+      // Coded error of the service (any status): its code, message, context (suggestions, candidates…) and active tab.
       if (c !== null && msg && c.fields.code)
         return errPw(c.fields.code, "", {
           message: msg,
           fix: c.fields.fix ?? "",
           ...contexteDuService(c.raw),
-          ...onglet,
+          ...tab,
         });
       if (r.statut === 404) return errPw("Session not found", "start one with pw_session(action='start')");
       return errPw(msg || `Playwright error (${r.statut})`, msg ? null : safeSlice(r.texte, 0, 500) || null, {
         code: codeDuService(c !== null ? c.fields.error : null),
-        ...onglet,
+        ...tab,
       });
     }
     try {
@@ -436,8 +436,8 @@ export class ClientNavigateur {
     observe: boolean,
     maxItems: unknown = 25,
   ): Promise<unknown> {
-    const avant = observe ? parsePageState(result) : null;
-    if (avant !== null && !avant.fields.error) {
+    const before = observe ? parsePageState(result) : null;
+    if (before !== null && !before.fields.error) {
       try {
         const snap = await this.req("GET", "/smart_inspect", {
           params: {
@@ -449,8 +449,8 @@ export class ClientNavigateur {
           },
           annexe: true,
         });
-        const apres = parsePageState(snap);
-        if (apres !== null && !apres.fields.error) result = { ...avant.raw, page_after: snap };
+        const after = parsePageState(snap);
+        if (after !== null && !after.fields.error) result = { ...before.raw, page_after: snap };
       } catch (e) {
         warnNameOnly("[browser] page observation after the action failed, result kept", e);
       }
@@ -557,24 +557,24 @@ export function clampItems(n: unknown, defaut = 25): number {
 
 /** `_screenshot_result` : forme stable de `pw_page(action='screenshot')` (fichier, URL de l'application, étape) ; une erreur passe telle quelle. */
 export function screenshotResult(r: unknown, o: { fullPage?: unknown; target?: string } = {}): unknown {
-  const lu = parseScreenshotReply(r);
-  if (lu === null)
+  const outcome = parsePageState(r);
+  if (outcome?.fields.error) return r;
+  const reply = outcome === null ? null : parseScreenshotReply(r);
+  if (reply === null)
     return errPw("invalid_response", "", {
-      code: "invalid_response",
       message: "The browser service sent a screenshot reply that could not be read.",
     });
-  if (lu.fields.error) return r;
-  const fichier = lu.fields.screenshot ?? null;
+  const file = reply.fields.screenshot ?? null;
   const out: Dict = {
     ok: true,
     action: "screenshot",
-    screenshot: fichier,
-    screenshot_url: fichier ? SCREENSHOT_URL_PREFIX + fichier : null,
+    screenshot: file,
+    screenshot_url: file ? SCREENSHOT_URL_PREFIX + file : null,
     full_page: veritePy(o.fullPage ?? false),
   };
   if (o.target) out["target"] = o.target;
-  if (lu.fields.screenshot_step !== undefined) out["screenshot_step"] = lu.fields.screenshot_step;
-  if (lu.fields.elements?.length) out["elements"] = lu.raw["elements"];
+  if (reply.fields.screenshot_step !== undefined) out["screenshot_step"] = reply.fields.screenshot_step;
+  if (reply.fields.elements?.length) out["elements"] = reply.raw["elements"];
   return out;
 }
 
@@ -693,13 +693,20 @@ export function dslToByKw(target: string): Dict {
   };
 }
 
-/** `_ax_extract_nodes_from_inspect` : nœuds `{role, name}` des éléments interactifs d'une inspection (le rôle ou, à défaut, le type ; le nom ou, à défaut, le texte) ; rien si la réponse n'a pas la forme attendue. */
-export function axExtractNodesFromInspect(inspectResult: unknown): { role: string; name: string }[] {
-  const inspection = parseInspection(inspectResult);
-  const noeuds: { role: string; name: string }[] = [];
-  for (const e of inspection?.fields.interactives ?? []) {
+/** The `{role, name}` nodes an inspection shows; `complete` is false when an item of the page could not be read, so that its absence proves nothing. */
+export interface InspectedNodes {
+  readonly nodes: { role: string; name: string }[];
+  readonly complete: boolean;
+}
+
+/** `_ax_extract_nodes_from_inspect`: the nodes of the interactive elements of an inspection (the role, else the type; the name, else the text); `null` when the reply cannot be read, which is not "the page has no node". */
+export function axExtractNodesFromInspect(inspection: unknown): InspectedNodes | null {
+  const parsed = parseInspection(inspection);
+  if (parsed === null) return null;
+  const nodes: { role: string; name: string }[] = [];
+  for (const e of parsed.items) {
     const role = e.role || e.type;
-    if (role) noeuds.push({ role, name: e.name || e.text });
+    if (role) nodes.push({ role, name: e.name || e.text });
   }
-  return noeuds;
+  return { nodes, complete: parsed.complete };
 }

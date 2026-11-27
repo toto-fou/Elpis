@@ -19,13 +19,8 @@ import type { Executeur } from "@elpis/db";
 import { Verrou } from "@elpis/mcp";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
 
-import {
-  axNodeRowSchema,
-  axNodeCountSchema,
-  axSelectorRowSchema,
-  axSumSchema,
-  parseRows,
-} from "./ax-rows-schema";
+import { axNodeRowSchema, axNodeCountSchema, axSelectorRowSchema, axSumSchema } from "./ax-rows-schema";
+import { readItems } from "./service-reply-schema";
 import { parseChatMessageText } from "./tool-call-schema";
 import { warnNameOnly } from "./trace";
 
@@ -214,11 +209,11 @@ export interface PageDom {
 /** `_top_selectors` : les meilleurs sélecteurs d'un nœud (taux de succès, succès, stratégie). */
 export async function topSelecteurs(x: Executeur, idNoeud: number, limite: number): Promise<Selecteur[]> {
   const d = x.dialecte;
-  const lignes = await x.all(
+  const rows = await x.all(
     `SELECT strategy, value, success_count, failure_count FROM ax_selectors WHERE node_id = ? ORDER BY (${castFloat("success_count", d)} / ${greatest(["success_count + failure_count", "1"], d)}) DESC, success_count DESC, strategy ASC LIMIT ?`,
     [idNoeud, limite],
   );
-  return parseRows(axSelectorRowSchema, lignes, "[browser] ax_selectors row");
+  return readItems(axSelectorRowSchema, rows, "[browser] ax_selectors row");
 }
 
 /** `load_dom_tree` : par chemin, racines et index des nœuds, enfants rattachés dans l'ordre des lignes. */
@@ -241,7 +236,7 @@ export async function loadDomTree(
             options.path,
           ])
         : await x.all(`${colonnes} WHERE site = ?${filtre} ORDER BY path, ${ordre}, role, name`, [site]);
-    for (const r of parseRows(axNodeRowSchema, lignes, "[browser] ax_nodes row")) {
+    for (const r of readItems(axNodeRowSchema, lignes, "[browser] ax_nodes row")) {
       let page = out.get(r.path);
       if (page === undefined) {
         page = { roots: [], byId: new Map() };

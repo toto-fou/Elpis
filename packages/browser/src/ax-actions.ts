@@ -5,12 +5,12 @@ import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
-import { axEdgeRowSchema, axSearchRowSchema, parseRows } from "./ax-rows-schema";
+import { axEdgeRowSchema, axSearchRowSchema } from "./ax-rows-schema";
 import { log, normalizeUrl, texte, topSelecteurs, verrouAx } from "./ax";
 import type { Selecteur } from "./ax";
 import { echapperDsl } from "./client";
-import { parseAncestors, parsePageState } from "./service-reply-schema";
-import type { Ancestors } from "./service-reply-schema";
+import type { InspectedNodes } from "./client";
+import { parseAncestors, parsePageState, readItems } from "./service-reply-schema";
 
 const BLANCS = new RegExp(`${BLANC_PY}+`, "gu");
 const REGIONS = new Set([
@@ -76,12 +76,6 @@ export function inferRegion(result: unknown, fallbackRole = ""): string {
   return "body";
 }
 
-/** `is_action_success` : un dictionnaire sans `error` vrai. */
-export function isActionSuccess(result: unknown): boolean {
-  const etat = parsePageState(result);
-  return etat !== null && !etat.fields.error;
-}
-
 async function regionPlate(x: Executeur, site: string, chemin: string, region: string): Promise<number> {
   const ligne = await x.get(
     "SELECT id FROM ax_nodes WHERE site=? AND path=? AND parent_id IS NULL AND node_type='region' AND region_tag=?",
@@ -99,7 +93,7 @@ async function chaineAncetres(
   x: Executeur,
   site: string,
   chemin: string,
-  ancetres: Ancestors,
+  ancetres: ReturnType<typeof parseAncestors>,
 ): Promise<number | null> {
   let parent: number | null = null;
   const maintenant = Date.now() / 1000;
@@ -146,13 +140,13 @@ export interface Action {
 /** `record_action` : succès → nœud (sous ses ancêtres DOM ou sa région ; parent nul jamais retrouvé, comme en Python), sélecteurs et transition ; échec → nœud connu marqué périmé ; `saved`, `stale` ou `null` (jamais d'exception). */
 export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale" | null> {
   try {
-    const etat = parsePageState(a.result);
-    const [site, path] = normalizeUrl(a.url || etat?.fields.url || "");
+    const outcome = parsePageState(a.result);
+    const [site, path] = normalizeUrl(a.url || outcome?.fields.url || "");
     if (!site || !a.role || !a.name) return null;
     const selecteurs = extractSelectorsFromKwargs({ ...(a.locatorKw ?? {}), role: a.role, name: a.name });
     if (!selecteurs.length) return null;
     const cle = nodeKey(a.role, a.name);
-    const ok = etat !== null && !etat.fields.error;
+    const ok = outcome !== null && !outcome.fields.error;
     const region = inferRegion(a.result);
     const maintenant = Date.now() / 1000;
     let depuis: string | null = null;
@@ -165,8 +159,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
       }
     }
     const nom = safeSlice(a.name, 0, 200);
-    const ancetres = a.ancestors === undefined || a.ancestors === null ? [] : parseAncestors(a.ancestors);
-    if (ancetres === null) return null;
+    const ancestors = a.ancestors === undefined || a.ancestors === null ? [] : parseAncestors(a.ancestors);
     return await verrouAx.avec(() =>
       b.transaction(async (x) => {
         if (!ok) {
@@ -187,8 +180,8 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
             );
           return "stale" as const;
         }
-        const regionId = ancetres.length
-          ? await chaineAncetres(x, site, chemin, ancetres)
+        const regionId = ancestors.length
+          ? await chaineAncetres(x, site, chemin, ancestors)
           : await regionPlate(x, site, chemin, region);
         const existant = await x.get(
           "SELECT id FROM ax_nodes WHERE site=? AND path=? AND parent_id=? AND node_key=?",
@@ -230,13 +223,14 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
 export async function recordInspection(
   b: Base,
   url: string,
-  presents: readonly { role: string; name: string }[],
+  presents: InspectedNodes | null,
 ): Promise<{ revived: number; deleted: number }> {
   const [site, path] = normalizeUrl(url);
   const rien = { revived: 0, deleted: 0 };
-  if (!site) return rien;
+  if (!site || presents === null) return rien;
   const cles = new Set<string>();
-  for (const n of presents) if (n.role) cles.add(nodeKey(n.role, n.name));
+  const complete = presents.complete;
+  for (const n of presents.nodes) if (n.role) cles.add(nodeKey(n.role, n.name));
   try {
     return await verrouAx.avec(() =>
       b.transaction(async (x) => {
@@ -247,7 +241,8 @@ export async function recordInspection(
         if (!perimes.length) return rien;
         const maintenant = Date.now() / 1000;
         const revus = perimes.filter((r) => cles.has(r.node_key)).map((r) => r.id);
-        const supprimes = perimes.filter((r) => !cles.has(r.node_key)).map((r) => r.id);
+        // An item of the page that could not be read may be one of these nodes: nothing is deleted then.
+        const supprimes = complete ? perimes.filter((r) => !cles.has(r.node_key)).map((r) => r.id) : [];
         for (const id of revus)
           await x.run("UPDATE ax_nodes SET stale=0, stale_at=NULL, last_ok=? WHERE id=?", [maintenant, id]);
         for (const id of supprimes) await x.run("DELETE FROM ax_nodes WHERE id=?", [id]);
@@ -284,7 +279,7 @@ export async function searchNodes(
       `SELECT n.id, n.path, n.role, n.name, n.region_tag, n.verified_count, n.stale FROM ax_nodes n WHERE n.site = ? AND n.node_type = 'element' AND ( ${ciLike("n.name", x.dialecte)} OR ${ciLike("n.role", x.dialecte)} ) ORDER BY n.stale ASC, n.verified_count DESC, n.name ASC LIMIT ?`,
       [site, q, q, lim],
     );
-    for (const r of parseRows(axSearchRowSchema, lignes, "[browser] ax_nodes row")) {
+    for (const r of readItems(axSearchRowSchema, lignes, "[browser] ax_nodes row")) {
       const sels = await topSelecteurs(x, r.id, 1);
       out.push({
         path: r.path,
@@ -347,7 +342,7 @@ export async function findPath(
       [site],
     );
     const suivants = new Map<string, Arete[]>();
-    for (const r of parseRows(axEdgeRowSchema, lignes, "[browser] ax_transitions row")) {
+    for (const r of readItems(axEdgeRowSchema, lignes, "[browser] ax_transitions row")) {
       if (r.action_stale || navigationDirecte(r.action_role, r.action_name)) continue;
       const a: Arete = {
         from: r.from_path,

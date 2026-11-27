@@ -125,7 +125,7 @@ function motifIp(ip: AdresseIp, nom: string, hote: HoteNavigateur, liste: ListeB
   return null;
 }
 
-/** Profil réseau d'un bac tel que le donne `@elpis/sandbox` (un profil migré garde son `mode` tel quel : seuls `none`, `bridge` et `allowlist_ip` ouvrent quelque chose) ; les protections d'un profil ouvert sont facultatives ici. */
+/** Network profile of a sandbox as `@elpis/sandbox` gives it (its `mode` is typed `unknown`, but the loader turns any value other than `none`, `bridge` and `allowlist_ip` into `none`); the protections of an open profile are optional here. If another value ever arrived, the profile would open nothing. */
 export type ProfilRelais = Pick<ProfilReseau, "id" | "mode" | "ips" | "domains" | "ports"> &
   Partial<Pick<ProfilReseau, "block_metadata" | "block_lan" | "block_host">>;
 

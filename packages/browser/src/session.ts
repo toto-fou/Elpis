@@ -14,7 +14,7 @@ import {
 import type { Dict } from "@elpis/common";
 import { pyJoin, safeSandboxName } from "@elpis/config";
 
-import { parsePwToolResult, parseSessionArgs, parseVerb, sessionOfCall } from "./tool-call-schema";
+import { parsePwToolResult, parseSessionId, parseVerb } from "./tool-call-schema";
 import type { PwToolResult } from "./tool-call-schema";
 import { warnNameOnly } from "./trace";
 
@@ -102,8 +102,8 @@ async function dossierOk(): Promise<boolean> {
 }
 
 /** Chemin du compagnon d'une session, `null` si l'identifiant permettrait une traversée. */
-export function pwOwnerPath(sid: unknown): string | null {
-  return typeof sid === "string" && SID_RE.test(sid) ? pyJoin(pwOwnersDir(), `${sid}.owner`) : null;
+export function pwOwnerPath(sid: string): string | null {
+  return SID_RE.test(sid) ? pyJoin(pwOwnersDir(), `${sid}.owner`) : null;
 }
 
 async function elaguer(): Promise<void> {
@@ -146,7 +146,7 @@ function codeDe(e: unknown): string {
   return e instanceof Error && "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
 }
 
-async function lireCompagnon(sid: unknown): Promise<string | null> {
+async function lireCompagnon(sid: string): Promise<string | null> {
   const chemin = pwOwnerPath(sid);
   if (chemin === null || !(await dossierOk())) return null;
   try {
@@ -193,8 +193,8 @@ export async function unregisterPwSessionOwner(sid: string): Promise<void> {
 }
 
 /** Propriétaire d'une session : mémoire, sinon compagnon disque (session ouverte par un autre processus). */
-export async function getPwSessionOwner(sid: unknown): Promise<string | null> {
-  if (typeof sid !== "string" || sid === "") return null;
+export async function getPwSessionOwner(sid: string): Promise<string | null> {
+  if (sid === "") return null;
   const connu = proprietaires.get(sid);
   if (connu !== undefined) return connu;
   const owner = await lireCompagnon(sid);
@@ -215,14 +215,14 @@ export async function trackPwSessionOwnership(
   // No result at all tracks as an empty one; a result that is not the expected JSON tracks nothing.
   let data: PwToolResult = {};
   if (resultat !== undefined && resultat !== null && resultat !== "") {
-    const lu = typeof resultat === "string" ? parsePwToolResult(resultat, "pw_session result") : null;
-    if (lu === null) return;
-    data = lu;
+    const parsed = typeof resultat === "string" ? parsePwToolResult(resultat, "pw_session result") : null;
+    if (parsed === null) return;
+    data = parsed;
   }
   if (action === "start") {
     if (data.session_id) await registerPwSessionOwner(data.session_id, username);
   } else if (action === "stop") {
-    const sid = parseSessionArgs(args)?.session_id;
+    const sid = parseSessionId(args);
     const echec = data.ok === false || Boolean(data.error);
     if (sid && !echec && (await getPwSessionOwner(sid)) === username) await unregisterPwSessionOwner(sid);
   } else if (action === "cleanup") {
@@ -240,8 +240,7 @@ export function extractPwScreenshotUrl(
   maintenant = Date.now() / 1000,
 ): Dict | null {
   if (typeof outil !== "string" || !outil.startsWith("pw_")) return null;
-  const appel = parseSessionArgs(args);
-  const sid = appel === null ? null : sessionOfCall(appel);
+  const sid = parseSessionId(args);
   if (sid === null || !SID_CAPTURE.test(sid)) return null;
   if (typeof resultat !== "string" || !resultat) return null;
   const data = parsePwToolResult(resultat, "session tool result");
@@ -268,8 +267,7 @@ export function extractPwScreenshotUrl(
 /** Capture de la vision (`vision_screenshot`) rendue par `pw_page inspect` pour sa propre session → nom du fichier, sinon `null`. */
 export function extractPwVisionCapture(outil: unknown, args: unknown, resultat: unknown): string | null {
   if (outil !== "pw_page" || pwVerbOf("pw_page", args) !== "inspect") return null;
-  const appel = parseSessionArgs(args);
-  const sid = appel === null ? null : sessionOfCall(appel);
+  const sid = parseSessionId(args);
   if (sid === null || !SID_CAPTURE.test(sid)) return null;
   if (typeof resultat !== "string" || !resultat.includes('"vision_screenshot"')) return null;
   const nom = parsePwToolResult(resultat, "vision tool result")?.vision_screenshot;

@@ -2,68 +2,51 @@
 /** packages/browser/src/ax-rows-schema.ts — columns of the AX tables as `@elpis/db` returns them on both engines (STORE): whole numbers are JS numbers (SQLite INTEGER; PostgreSQL BIGINT, which the driver turns into a number unless it is out of the safe range, where the row is refused), flags are 0 or 1 (a PostgreSQL boolean arrives as 1 or 0), REAL is a number or null. */
 import { z } from "zod";
 
-import { warnIssues } from "./trace";
-
-const entier = z.number().int();
-const indicateur = z.union([z.literal(0), z.literal(1)]).transform((v) => v === 1);
+const whole = z.number().int();
+const flag = z.union([z.literal(0), z.literal(1)]).transform((v) => v === 1);
 
 export const axNodeRowSchema = z.object({
-  id: entier,
+  id: whole,
   path: z.string(),
-  parent_id: entier.nullable(),
+  parent_id: whole.nullable(),
   node_type: z.string(),
   region_tag: z.string().nullable(),
   role: z.string(),
   name: z.string(),
   node_key: z.string(),
-  verified_count: entier,
+  verified_count: whole,
   last_ok: z.number().nullable(),
-  stale: indicateur,
+  stale: flag,
 });
 
-export const axSearchRowSchema = z.object({
-  id: entier,
-  path: z.string(),
-  role: z.string(),
-  name: z.string(),
-  region_tag: z.string().nullable(),
-  verified_count: entier,
-  stale: indicateur,
+export const axSearchRowSchema = axNodeRowSchema.pick({
+  id: true,
+  path: true,
+  role: true,
+  name: true,
+  region_tag: true,
+  verified_count: true,
+  stale: true,
 });
 
 export const axEdgeRowSchema = z.object({
   from_path: z.string(),
   to_path: z.string(),
-  action_node_id: entier,
-  verified_count: entier,
+  action_node_id: whole,
+  verified_count: whole,
   action_role: z.string(),
   action_name: z.string(),
-  action_stale: indicateur,
+  action_stale: flag,
 });
 
 export const axSelectorRowSchema = z.object({
   strategy: z.string(),
   value: z.string(),
-  success_count: entier,
-  failure_count: entier,
+  success_count: whole,
+  failure_count: whole,
 });
 
 /** `COALESCE(SUM(…), 0) AS v`. */
-export const axSumSchema = z.object({ v: entier });
+export const axSumSchema = z.object({ v: whole });
 /** `COUNT(*) AS n`. */
-export const axNodeCountSchema = z.object({ n: entier });
-
-/** The rows that match `schema`; a row that does not is skipped with a warning naming the columns (never the values). */
-export function parseRows<S extends z.ZodType>(
-  schema: S,
-  rows: readonly unknown[],
-  label: string,
-): z.output<S>[] {
-  const out: z.output<S>[] = [];
-  for (const row of rows) {
-    const r = schema.safeParse(row);
-    if (r.success) out.push(r.data);
-    else warnIssues(label, r.error);
-  }
-  return out;
-}
+export const axNodeCountSchema = z.object({ n: whole });

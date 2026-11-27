@@ -22,23 +22,80 @@ import type {
 import {
   estDict,
   fixePy,
-  getPy,
-  intPy,
   journalDe,
   pyJoin,
   pyJsonDumps,
   parseJsonExactInts,
   pyParent,
   pyPath,
-  strPy,
   texteJsonPy,
-  veritePy,
   trimEndChars,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { O_PATH } from "@elpis/security";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
+import type { z } from "zod";
+
+import {
+  appendResultSchema,
+  archiveDoneSchema,
+  archiveItemSchema,
+  archiveStartSchema,
+  changesBeginSchema,
+  changedFileSchema,
+  changesDoneSchema,
+  clearResultSchema,
+  errorFrameSchema,
+  extractResultSchema,
+  fsopResultSchema,
+  gitResultSchema,
+  grepDoneSchema,
+  grepFilesItemSchema,
+  grepItemSchema,
+  helloSchema,
+  jobCardSchema,
+  jobKilledSchema,
+  jobStartedSchema,
+  jobsReplySchema,
+  jobEventSchema,
+  listDoneSchema,
+  listEntrySchema,
+  readManyDoneSchema,
+  readManyItemSchema,
+  readStatSchema,
+  refusalSchema,
+  statReplySchema,
+  watchDoneSchema,
+  writeResultSchema,
+} from "./agent-frames-schema";
+import type {
+  ArchiveDone,
+  ArchiveEntry,
+  ArchiveNote,
+  ArchiveStart,
+  ChangedFile,
+  ChangesBegin,
+  ChangesSummary,
+  ClearResult,
+  ErrorFrame,
+  ExactInt,
+  ExtractResult,
+  FsopResult,
+  GrepFileHit,
+  GrepHit,
+  GrepSummary,
+  JobCard,
+  JobEvent,
+  JobKilled,
+  JobStarted,
+  ListEntry,
+  ReadStat,
+  RefusalExtras,
+  StatEntry,
+  WriteResult,
+} from "./agent-frames-schema";
 import { warnNameOnly } from "./trace";
 
 /** Délais (secondes) ; réglables par les tests. */
@@ -71,9 +128,9 @@ export class AgentError extends Error implements ErreurAgent {
   override readonly name = "AgentError" as const;
   readonly code: string;
   readonly status: number;
-  readonly data: Dict;
+  readonly data: RefusalExtras;
 
-  constructor(code: string, message = "", status = 0, data: Dict | null = null) {
+  constructor(code: string, message = "", status = 0, data: RefusalExtras | null = null) {
     super(message);
     this.code = code;
     this.status = status;
@@ -86,29 +143,55 @@ export class AgentError extends Error implements ErreurAgent {
   }
 }
 
+/** Decodes one frame of the agent: a frame that does not fit its schema is refused as `bad_response` with the text of its site; only the path of the first problem is traced, never a value. */
+export function parseFrame<T>(schema: z.ZodType<T>, raw: unknown, message: string): T {
+  const r = schema.safeParse(raw);
+  if (r.success) return r.data;
+  warnThrottled(
+    `[files] agent frame refused (${message})`,
+    new Error(r.error.issues[0]?.path.join(".") ?? ""),
+  );
+  throw new AgentError("bad_response", message);
+}
+
+/** A line of a stream, read with the schema its marker calls for: `error` first, then `done`, else the item schema. */
+function readLine<D, E>(
+  obj: Dict,
+  endSchema: z.ZodType<D>,
+  itemSchema: z.ZodType<E>,
+  message: string,
+): ErrorFrame | D | E {
+  if (Object.hasOwn(obj, "error")) return parseFrame(errorFrameSchema, obj, message);
+  if (Object.hasOwn(obj, "done")) return parseFrame(endSchema, obj, message);
+  return parseFrame(itemSchema, obj, message);
+}
+
 class Absent extends Error {}
 
 class DelaiDepasse extends Error {}
 
 export interface AgentRead {
   readonly data: Buffer;
-  readonly stat: Dict;
+  readonly stat: ReadStat;
 }
 
+/** A line of grep results: a hit, or a file name alone (`filesOnly`). */
+export type GrepFound = GrepHit | GrepFileHit;
+
 export interface AgentListing {
-  readonly entries: Dict[];
+  readonly entries: ListEntry[];
   readonly truncated: boolean;
   readonly errors: number;
 }
 
 /** Résultat de `git` par l'agent (`returncode`, `stdout`, `stderr`, `truncated`, `timed_out`, `duration_ms`). */
-export interface ResultatGitAgent {
-  returncode: number;
-  stdout: string;
-  stderr: string;
-  truncated: boolean;
-  timed_out: boolean;
-  duration_ms: number;
+export type ResultatGitAgent = z.infer<typeof gitResultSchema>;
+
+/** Bilan d'une veille : curseur (`last_seq`), jobs vivants, remise à zéro du compteur. */
+export interface WatchEnd {
+  readonly last_seq: number;
+  readonly running: number;
+  readonly reset: boolean;
 }
 
 /** `s[:n]` de Python (points de code). */
@@ -168,53 +251,35 @@ function chemin(p: string): string {
   return p;
 }
 
-function estEntierPy(v: unknown): v is number | bigint {
-  return (typeof v === "number" && Number.isInteger(v)) || typeof v === "bigint";
-}
-
-/** `_entier_borne` : entier (pas un booléen) dans `[mini, maxi]`. */
-function entierBorne(v: unknown, mini: bigint, maxi: bigint): number | bigint {
-  if (!estEntierPy(v)) throw new AgentError("bad_response", "valeur d'entrée invalide");
+/** `_entier_borne` : entier dans `[mini, maxi]`. */
+function entierBorne(v: ExactInt, mini: bigint, maxi: bigint): void {
   const b = BigInt(v);
   if (b < mini || b > maxi) throw new AgentError("bad_response", "valeur d'entrée invalide");
-  return v;
 }
 
-/** `_entree_valide` : entrée `raw` de l'agent, nom relatif sous PATH_MAX, genre, taille, date et droits bornés. */
-export function entreeValide(d: Dict, maxOctets: number): Dict {
-  const nom = getPy(d, "entry");
-  if (typeof nom !== "string" || !relSous(nom, "") || Buffer.byteLength(nom, "utf8") > 4096)
+/** `_entree_valide` : entrée `raw` de l'agent, nom relatif sous PATH_MAX, taille, date et droits bornés. */
+export function entreeValide(d: ArchiveEntry, maxOctets: number): ArchiveEntry {
+  if (!relSous(d.entry, "") || Buffer.byteLength(d.entry, "utf8") > 4096)
     throw new AgentError("bad_response", "nom d'entrée invalide");
-  const genre = getPy(d, "kind");
-  if (genre !== "file" && genre !== "dir") throw new AgentError("bad_response", "genre d'entrée invalide");
-  return {
-    entry: nom,
-    kind: genre,
-    size: entierBorne(getPy(d, "size", 0), 0n, BigInt(maxOctets || 2 ** 50)),
-    mtime_ns: entierBorne(getPy(d, "mtime_ns", 0), -(1n << 100n), 1n << 100n),
-    mode: entierBorne(getPy(d, "mode", 0), 0n, 0o7777n),
-  };
+  entierBorne(d.size, 0n, BigInt(maxOctets || 2 ** 50));
+  entierBorne(d.mtime_ns, -(1n << 100n), 1n << 100n);
+  entierBorne(d.mode, 0n, 0o7777n);
+  return d;
 }
 
-/** `_bilan` : bilan de fin d'archive, champs utiles seulement, formes vérifiées. */
-export function bilanArchive(d: Dict): Dict {
-  const omis = getPy(d, "skipped");
-  const propres: Dict[] = [];
-  if (Array.isArray(omis)) {
-    for (const o of omis.slice(0, 1000)) {
-      if (!estDict(o)) continue;
-      propres.push({
-        path: tronquerPy(strPy(veritePy(getPy(o, "path")) ? getPy(o, "path") : ""), 4096),
-        error: tronquerPy(strPy(veritePy(getPy(o, "error")) ? getPy(o, "error") : ""), 64),
-      });
-    }
-  }
-  const rendu: Dict = { done: true, skipped: propres, truncated: getPy(d, "truncated") === true };
-  for (const cle of ["files", "dirs", "bytes", "omitted"]) {
-    const v = getPy(d, cle);
-    rendu[cle] = estEntierPy(v) && v >= 0 ? v : 0;
-  }
-  return rendu;
+/** `_bilan` : bilan de fin d'archive, détail des omis borné (1000 au plus, chemins et codes tronqués). */
+export function bilanArchive(d: ArchiveDone): ArchiveDone {
+  return {
+    done: true,
+    skipped: d.skipped
+      .slice(0, 1000)
+      .map((o) => ({ path: tronquerPy(o.path, 4096), error: tronquerPy(o.error, 64) })),
+    truncated: d.truncated,
+    files: d.files,
+    dirs: d.dirs,
+    bytes: d.bytes,
+    omitted: d.omitted,
+  };
 }
 
 const decalagesParJour = new Map<number, [number | null, number][]>();
@@ -323,8 +388,8 @@ export async function* tramesArchive(
 
 /** `AgentArchive` : `debut` (plan), puis octets de l'archive ou objets (`progress`, `entry` en `raw`) ; `fin` (bilan) une fois tout lu. */
 class ArchiveEnFlux implements ArchiveAgent {
-  debut: Dict = {};
-  fin: Dict | null = null;
+  debut: ArchiveStart = { start: true, files: 0, dirs: 0, bytes: 0, truncated: false };
+  fin: ArchiveDone | null = null;
   private readonly iterateur: AsyncIterator<[string, Buffer]>;
   private readonly maxEntrees: number;
   private readonly maxOctets: number;
@@ -346,16 +411,14 @@ class ArchiveEnFlux implements ArchiveAgent {
     const r = await this.iterateur.next();
     const [genre, corps] = r.done ? ["", Buffer.alloc(0)] : r.value;
     const d = genre === "J" ? objetJson(corps) : null;
-    if (d === null || !veritePy(getPy(d, "start")))
-      throw new AgentError("bad_response", "début d'archive attendu");
-    this.debut = d;
+    this.debut = parseFrame(archiveStartSchema, d, "début d'archive attendu");
   }
 
   fermer(): Promise<void> {
     return this.fermeture();
   }
 
-  async *[Symbol.asyncIterator](): AsyncGenerator<Buffer | Dict> {
+  async *[Symbol.asyncIterator](): AsyncGenerator<Buffer | ArchiveEntry | ArchiveNote> {
     let entrees = 0;
     let jsonTotal = 0;
     let reste: number | null = null;
@@ -372,23 +435,20 @@ class ArchiveEnFlux implements ArchiveAgent {
       }
       jsonTotal += corps.length;
       if (jsonTotal > maxJson) throw new AgentError("bad_response", "trop de trames JSON");
-      let d = objetJson(corps);
-      if (d === null) throw new AgentError("bad_response", "trame JSON invalide");
-      if (Object.hasOwn(d, "error"))
-        throw new AgentError(
-          tronquerPy(strPy(d["error"]), 64),
-          tronquerPy(strPy(veritePy(d["message"]) ? d["message"] : ""), 500),
-        );
-      if (veritePy(getPy(d, "done"))) {
+      const raw = objetJson(corps);
+      if (raw === null) throw new AgentError("bad_response", "trame JSON invalide");
+      const d = readLine(raw, archiveDoneSchema, archiveItemSchema, "trame JSON invalide");
+      if ("error" in d) throw new AgentError(tronquerPy(d.error, 64), tronquerPy(d.message, 500));
+      if ("done" in d) {
         this.fin = bilanArchive(d);
         return;
       }
-      if (Object.hasOwn(d, "entry")) {
+      if ("entry" in d) {
         entrees++;
         if (this.maxEntrees && entrees > this.maxEntrees)
           throw new AgentError("bad_response", "plus d'entrées que demandé");
-        d = entreeValide(d, this.maxOctets);
-        reste = d["kind"] === "file" ? Number(d["size"]) : null;
+        entreeValide(d, this.maxOctets);
+        reste = d.kind === "file" ? Number(d.size) : null;
       }
       yield d;
     }
@@ -558,6 +618,15 @@ async function corpsEnvoi(d: DonneesEnvoi, rapport?: (n: number) => void): Promi
   return { ...pret, nettoyer: () => rm(dossier, { recursive: true, force: true }) };
 }
 
+/** The fields of a refusal body that fit their schema; one that does not is dropped and named in a warning, so the code of the refusal never gets lost. */
+function parseRefusal(d: Dict): z.infer<typeof refusalSchema> {
+  const r = refusalSchema.safeParse(d);
+  if (r.success) return r.data;
+  const bad = new Set(r.error.issues.map((i) => String(i.path[0])));
+  journalDe("files").warn(`[files] agent refusal: fields dropped (${[...bad].join(", ")})`);
+  return refusalSchema.parse(Object.fromEntries(Object.entries(d).filter(([k]) => !bad.has(k))));
+}
+
 /** `_refus` : réponse ≥ 400 traduite en `AgentError` (code, message et données bornés). */
 async function refus(statut: number, corps: AsyncIterable<Uint8Array>): Promise<never> {
   let brut: Buffer = Buffer.alloc(0);
@@ -566,12 +635,13 @@ async function refus(statut: number, corps: AsyncIterable<Uint8Array>): Promise<
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
   }
-  const d = objetJson(brut) ?? {};
+  const d = objetJson(brut);
+  const { error, message, ...extras } = d === null ? {} : parseRefusal(d);
   throw new AgentError(
-    tronquerPy(strPy(veritePy(d["error"]) ? d["error"] : `http_${statut}`), 64),
-    tronquerPy(strPy(veritePy(d["message"]) ? d["message"] : ""), 500),
+    tronquerPy(error || `http_${statut}`, 64),
+    tronquerPy(message ?? "", 500),
     statut,
-    d,
+    extras,
   );
 }
 
@@ -678,22 +748,21 @@ export class AgentClient implements AgentBac {
     return pyJoin(pyParent(pyParent(pyPath(this.bac.sandboxPath))), RELAY_DIR);
   }
 
-  hello(): Promise<Dict> {
-    return this.json("GET", "/v1/hello", PETIT);
+  hello(): Promise<Hello> {
+    return this.json("GET", "/v1/hello", PETIT, helloSchema, "réponse de hello invalide");
   }
 
   async stat(
     paths: Iterable<string>,
     o: { hash?: boolean; hashMax?: number; passive?: boolean } = {},
-  ): Promise<Dict[]> {
+  ): Promise<StatEntry[]> {
     const chemins = [...paths];
     const maxi = PETIT + chemins.reduce((n, c) => n + 6 * Array.from(c).length + 512, 0);
-    const d = await this.json("POST", "/v1/stat", maxi, {
+    const d = await this.json("POST", "/v1/stat", maxi, statReplySchema, "réponse de stat invalide", {
       passif: o.passive ?? false,
       json: { paths: chemins, hash: o.hash ?? false, hash_max: o.hashMax ?? 64 << 20 },
     });
-    const entrees = getPy(d, "entries");
-    return Array.isArray(entrees) ? [...(entrees as Dict[])] : [];
+    return d.entries;
   }
 
   /** `expect*` : la version lue (taille, mtime, inode) doit être celle-là, sinon `changed`. */
@@ -725,8 +794,12 @@ export class AgentClient implements AgentBac {
     try {
       const data = await lireBorne(flux.corps(), maxBytes);
       const brut = flux.entetes["x-elpis-stat"];
-      const texte = typeof brut === "string" ? Buffer.from(brut, "latin1") : Buffer.from("{}");
-      return { data, stat: objetJson(texte.length ? texte : Buffer.from("{}")) ?? {} };
+      const stat = parseFrame(
+        readStatSchema,
+        typeof brut === "string" ? objetJson(Buffer.from(brut, "latin1")) : null,
+        "état de lecture invalide",
+      );
+      return { data, stat };
     } finally {
       await flux.fermer();
     }
@@ -749,7 +822,7 @@ export class AgentClient implements AgentBac {
     } = {},
   ): Promise<AgentListing> {
     const maxEntries = o.maxEntries ?? 20000;
-    const entries: Dict[] = [];
+    const entries: ListEntry[] = [];
     const flux = await this.ouvrir("POST", "/v1/list", {
       passif: o.passive ?? false,
       json: {
@@ -767,17 +840,12 @@ export class AgentClient implements AgentBac {
     });
     try {
       for await (const obj of lignesNdjson(flux.corps(), (1 << 20) + maxEntries * 1024)) {
-        erreurDeFlux(obj);
-        if (veritePy(getPy(obj, "done")))
-          return {
-            entries,
-            truncated: veritePy(getPy(obj, "truncated")),
-            errors: intPy(veritePy(getPy(obj, "errors")) ? getPy(obj, "errors") : 0),
-          };
+        const f = readLine(obj, listDoneSchema, listEntrySchema, "ligne de liste invalide");
+        if ("error" in f) throw new AgentError(f.error, f.message);
+        if ("done" in f) return { entries, truncated: f.truncated, errors: f.errors };
         if (entries.length >= maxEntries) throw new AgentError("bad_response", "plus d'entrées que demandé");
-        if (!relSous(getPy(obj, "path"), p))
-          throw new AgentError("bad_response", "chemin hors de la liste demandée");
-        entries.push(obj);
+        if (!relSous(f.path, p)) throw new AgentError("bad_response", "chemin hors de la liste demandée");
+        entries.push(f);
       }
     } finally {
       await flux.fermer();
@@ -800,14 +868,14 @@ export class AgentClient implements AgentBac {
       context?: number;
       maxLine?: number;
     } = {},
-  ): Promise<[Dict[], Dict]> {
+  ): Promise<[GrepFound[], GrepSummary]> {
     const chemins = [...paths];
     const demandes = new Set(chemins);
     const maxHits = o.maxHits ?? 2000;
     const width = o.width ?? 260;
     const context = o.context ?? 0;
     const maxLine = o.maxLine ?? 20000;
-    const trouves: Dict[] = [];
+    const trouves: GrepFound[] = [];
     const flux = await this.ouvrir("POST", "/v1/grep", {
       json: {
         paths: chemins,
@@ -830,15 +898,18 @@ export class AgentClient implements AgentBac {
         (1 << 20) + maxHits * ligne,
         Math.max(LIGNE_MAX, ligne),
       )) {
-        erreurDeFlux(obj);
-        if (veritePy(getPy(obj, "done"))) return [trouves, obj];
-        if (Object.hasOwn(obj, "file")) {
-          if (trouves.length >= maxHits) throw new AgentError("bad_response", "plus de lignes que demandé");
-          const f = obj["file"];
-          if (typeof f !== "string" || !demandes.has(f))
-            throw new AgentError("bad_response", "fichier non demandé");
-          trouves.push(obj);
-        }
+        const f = readLine(
+          obj,
+          grepDoneSchema,
+          o.filesOnly ? grepFilesItemSchema : grepItemSchema,
+          "ligne de recherche invalide",
+        );
+        if ("error" in f) throw new AgentError(f.error, f.message);
+        if ("done" in f) return [trouves, f];
+        if ("started" in f) continue;
+        if (trouves.length >= maxHits) throw new AgentError("bad_response", "plus de lignes que demandé");
+        if (!demandes.has(f.file)) throw new AgentError("bad_response", "fichier non demandé");
+        trouves.push(f);
       }
     } finally {
       await flux.fermer();
@@ -863,21 +934,20 @@ export class AgentClient implements AgentBac {
     });
     try {
       for await (const obj of lignesNdjson(flux.corps(), maxi, LIGNE_MAX + Math.floor((maxFile * 4) / 3))) {
-        erreurDeFlux(obj);
-        if (veritePy(getPy(obj, "done"))) return rendu;
-        if (veritePy(getPy(obj, "started"))) continue;
-        const p = getPy(obj, "path");
-        if (typeof p !== "string" || !demandes.has(p) || rendu.has(p))
+        const f = readLine(obj, readManyDoneSchema, readManyItemSchema, "ligne de lecture invalide");
+        if ("error" in f) throw new AgentError(f.error, f.message);
+        if ("done" in f) return rendu;
+        if ("started" in f) continue;
+        if (!demandes.has(f.path) || rendu.has(f.path))
           throw new AgentError("bad_response", "fichier non demandé");
-        const b64 = getPy(obj, "b64");
-        if (typeof b64 !== "string") {
-          rendu.set(p, null);
+        if (!("b64" in f)) {
+          rendu.set(f.path, null);
           continue;
         }
-        const data = base64Strict(b64);
+        const data = base64Strict(f.b64);
         if (data === null) throw new AgentError("bad_response", "base64 invalide");
         if (data.length > maxFile) throw new AgentError("bad_response", "fichier plus gros que demandé");
-        rendu.set(p, data);
+        rendu.set(f.path, data);
       }
     } finally {
       await flux.fermer();
@@ -896,7 +966,7 @@ export class AgentClient implements AgentBac {
       ifSha256?: string;
       ifMtimeNs?: number | bigint;
     } = {},
-  ): Promise<Dict> {
+  ): Promise<WriteResult> {
     const corps = await corpsEnvoi(data);
     try {
       const params: Record<string, string | number | bigint> = { path: chemin(p), max: corps.taille };
@@ -905,7 +975,10 @@ export class AgentClient implements AgentBac {
       if (o.ifAbsent) params["if_absent"] = 1;
       if (o.ifSha256) params["if_sha256"] = o.ifSha256;
       if (o.ifMtimeNs !== undefined) params["if_mtime_ns"] = o.ifMtimeNs;
-      return await this.json("PUT", "/v1/write", PETIT, { params, corps });
+      return await this.json("PUT", "/v1/write", PETIT, writeResultSchema, "réponse d'écriture invalide", {
+        params,
+        corps,
+      });
     } finally {
       await corps.nettoyer();
     }
@@ -915,8 +988,8 @@ export class AgentClient implements AgentBac {
   changesBegin(
     skip: Iterable<string>,
     o: { maxEntries?: number; deadlineS?: number; allKinds?: boolean } = {},
-  ): Promise<Dict> {
-    return this.json("POST", "/v1/changes/begin", PETIT, {
+  ): Promise<ChangesBegin> {
+    return this.json("POST", "/v1/changes/begin", PETIT, changesBeginSchema, "réponse de relevé invalide", {
       json: {
         skip: [...skip],
         max_entries: o.maxEntries ?? 20000,
@@ -930,11 +1003,11 @@ export class AgentClient implements AgentBac {
   async changesEnd(
     ident: string,
     o: { maxFiles?: number; maxBytes?: number; maxFile?: number } = {},
-  ): Promise<[Dict[], Dict]> {
+  ): Promise<[ChangedFile[], ChangesSummary]> {
     const maxFiles = o.maxFiles ?? 200;
     const maxBytes = o.maxBytes ?? 32 << 20;
     const maxFile = o.maxFile ?? 5 << 20;
-    const vus: Dict[] = [];
+    const vus: ChangedFile[] = [];
     const maxi = (1 << 20) + maxFiles * 2048 + Math.floor((maxBytes * 4) / 3);
     const ligne = LIGNE_MAX + 2 * (Math.floor((maxFile * 4) / 3) + 4);
     const flux = await this.ouvrir("POST", "/v1/changes/end", {
@@ -942,12 +1015,12 @@ export class AgentClient implements AgentBac {
     });
     try {
       for await (const obj of lignesNdjson(flux.corps(), maxi, ligne)) {
-        erreurDeFlux(obj);
-        if (veritePy(getPy(obj, "done"))) return [vus, obj];
+        const f = readLine(obj, changesDoneSchema, changedFileSchema, "ligne de relevé invalide");
+        if ("error" in f) throw new AgentError(f.error, f.message);
+        if ("done" in f) return [vus, f];
         if (vus.length >= maxFiles) throw new AgentError("bad_response", "plus de fichiers que demandé");
-        if (!relSous(getPy(obj, "path"), ""))
-          throw new AgentError("bad_response", "chemin de relevé invalide");
-        vus.push(obj);
+        if (!relSous(f.path, "")) throw new AgentError("bad_response", "chemin de relevé invalide");
+        vus.push(f);
       }
     } finally {
       await flux.fermer();
@@ -960,30 +1033,42 @@ export class AgentClient implements AgentBac {
     p: string,
     data: DonneesEnvoi,
     o: { parents?: boolean; truncate?: boolean } = {},
-  ): Promise<Dict> {
+  ): Promise<{ size: ExactInt }> {
     const corps = await corpsEnvoi(data);
     try {
       const params: Record<string, string | number | bigint> = { path: chemin(p), max: corps.taille };
       if (o.parents) params["parents"] = 1;
       if (o.truncate) params["truncate"] = 1;
-      return await this.json("PUT", "/v1/append", PETIT, { params, corps });
+      return await this.json("PUT", "/v1/append", PETIT, appendResultSchema, "réponse d'ajout invalide", {
+        params,
+        corps,
+      });
     } finally {
       await corps.nettoyer();
     }
   }
 
-  /** `mkdir`, `remove`, `rename`, `copy`, `chmod`, `clear`, `du` ; suppression, copie et vidage attendus jusqu'à la borne d'une opération. */
-  fsop(op: string, args: Dict = {}): Promise<Dict> {
-    let attente: number | null = null;
-    if (op === "remove" || op === "copy" || op === "clear") attente = reglagesAgent.delaiTotalS;
-    else if (op === "du") {
-      const d = getPy(args, "deadline_s");
-      attente = (veritePy(d) ? Number(d) : 10) + 10;
-    }
-    return this.json("POST", "/v1/fsop", PETIT, {
+  /** `mkdir`, `remove`, `rename`, `copy`, `chmod`, `du` ; suppression et copie attendues jusqu'à la borne d'une opération. */
+  fsop(op: string, args: Dict = {}): Promise<FsopResult> {
+    return this.json("POST", "/v1/fsop", PETIT, fsopResultSchema, "réponse d'opération invalide", {
       json: { op, ...args },
-      ...(attente ? { attenteS: attente } : {}),
+      ...this.fsopWait(op, args),
     });
+  }
+
+  /** `fsop clear` : vide /work, rend les entrées retirées et celles qui ont résisté. */
+  clear(): Promise<ClearResult> {
+    return this.json("POST", "/v1/fsop", PETIT, clearResultSchema, "réponse de vidage invalide", {
+      json: { op: "clear" },
+      attenteS: reglagesAgent.delaiTotalS,
+    });
+  }
+
+  private fsopWait(op: string, args: Dict): { attenteS?: number } {
+    if (op === "remove" || op === "copy") return { attenteS: reglagesAgent.delaiTotalS };
+    if (op !== "du") return {};
+    const d = args["deadline_s"];
+    return { attenteS: (typeof d === "number" && d !== 0 ? d : 10) + 10 };
   }
 
   /** `git <args>` dans `cwd` (relatif à /work), sous l'UID du conteneur ; `relay` : réseau par le relais Git de l'hôte. */
@@ -1003,24 +1088,19 @@ export class AgentClient implements AgentBac {
     const corps: Dict = { cwd: chemin(cwd), args: [...args], timeout_s: timeoutS, max_out: maxOut };
     if (o.env && Object.keys(o.env).length) corps["env"] = o.env;
     if (o.relay && Object.keys(o.relay).length) corps["relay"] = o.relay;
-    const d = await this.json("POST", "/v1/git", 12 * maxOut + PETIT, {
-      json: corps,
-      passif: o.passive ?? false,
-      attenteS: timeoutS + 30,
-    });
-    const rc = getPy(d, "returncode");
-    const out = getPy(d, "stdout");
-    const err = getPy(d, "stderr");
-    if (!(estEntierPy(rc) || typeof rc === "boolean") || typeof out !== "string" || typeof err !== "string")
-      throw new AgentError("bad_response", "résultat git mal formé");
-    return {
-      returncode: Number(rc),
-      stdout: tronquerPy(out, maxOut),
-      stderr: tronquerPy(err, maxOut),
-      truncated: veritePy(getPy(d, "truncated")),
-      timed_out: veritePy(getPy(d, "timed_out")),
-      duration_ms: intPy(veritePy(getPy(d, "duration_ms")) ? getPy(d, "duration_ms") : 0),
-    };
+    const d = await this.json(
+      "POST",
+      "/v1/git",
+      12 * maxOut + PETIT,
+      gitResultSchema,
+      "résultat git mal formé",
+      {
+        json: corps,
+        passif: o.passive ?? false,
+        attenteS: timeoutS + 30,
+      },
+    );
+    return { ...d, stdout: tronquerPy(d.stdout, maxOut), stderr: tronquerPy(d.stderr, maxOut) };
   }
 
   /** Archive `zip`, `tgz` ou `raw` de `paths`, produite par l'agent ; `fermer()` à appeler en `finally`. Un zip porte l'heure locale de l'hôte. */
@@ -1061,7 +1141,7 @@ export class AgentClient implements AgentBac {
   }
 
   /** Remplace le contenu du dossier `path` par l'archive tar (gzip ou non) : bornes vérifiées par l'agent avant de toucher au contenu. */
-  async extract(p: string, data: DonneesEnvoi, o: OptionsExtraction): Promise<Dict> {
+  async extract(p: string, data: DonneesEnvoi, o: OptionsExtraction): Promise<ExtractResult> {
     const corps = await corpsEnvoi(data, o.onSent);
     try {
       const params: Record<string, string | number | bigint> = {
@@ -1073,12 +1153,19 @@ export class AgentClient implements AgentBac {
       };
       if (o.keep) params["keep"] = o.keep;
       if (o.leave) params["leave"] = o.leave;
-      return await this.json("PUT", "/v1/extract", PETIT, {
-        params,
-        corps,
-        delaiS: reglagesAgent.delaiArchiveS,
-        attenteS: reglagesAgent.delaiArchiveS,
-      });
+      return await this.json(
+        "PUT",
+        "/v1/extract",
+        PETIT,
+        extractResultSchema,
+        "réponse d'extraction invalide",
+        {
+          params,
+          corps,
+          delaiS: reglagesAgent.delaiArchiveS,
+          attenteS: reglagesAgent.delaiArchiveS,
+        },
+      );
     } finally {
       await corps.nettoyer();
     }
@@ -1095,8 +1182,8 @@ export class AgentClient implements AgentBac {
     label?: string;
     wakeOn?: readonly string[];
     chainDepth?: number;
-  }): Promise<Dict> {
-    return this.json("POST", "/v1/jobs/start", PETIT, {
+  }): Promise<JobStarted> {
+    return this.json("POST", "/v1/jobs/start", PETIT, jobStartedSchema, "réponse de lancement invalide", {
       json: {
         id: o.id,
         command: o.command,
@@ -1117,9 +1204,9 @@ export class AgentClient implements AgentBac {
     by?: "agent" | "user" | "core";
     purge?: boolean;
     passive?: boolean;
-  }): Promise<Dict> {
+  }): Promise<JobKilled> {
     const grace = o.graceS ?? 5;
-    return this.json("POST", "/v1/jobs/kill", PETIT, {
+    return this.json("POST", "/v1/jobs/kill", PETIT, jobKilledSchema, "réponse d'arrêt invalide", {
       passif: o.passive ?? false,
       attenteS: grace + 30,
       json: {
@@ -1133,24 +1220,27 @@ export class AgentClient implements AgentBac {
   }
 
   /** `GET /v1/jobs/status` : un job (`id`), ou tous ceux que l'agent suit. */
-  async jobsStatus(id = "", o: { passive?: boolean } = {}): Promise<Dict[]> {
-    const d = await this.json("GET", "/v1/jobs/status", 1 << 20, {
+  async jobsStatus(id = "", o: { passive?: boolean } = {}): Promise<JobCard[]> {
+    const d = await this.json("GET", "/v1/jobs/status", 1 << 20, jobsReplySchema, "liste de jobs attendue", {
       passif: o.passive ?? false,
       ...(id ? { params: { id } } : {}),
     });
-    return fichesJobs(d);
+    return readCards(d.jobs);
   }
 
   /** `GET /v1/jobs/list` : jobs suivis et fiches de `.bg/` inconnues de l'agent. */
-  async jobsList(o: { passive?: boolean } = {}): Promise<Dict[]> {
-    return fichesJobs(await this.json("GET", "/v1/jobs/list", 4 << 20, { passif: o.passive ?? false }));
+  async jobsList(o: { passive?: boolean } = {}): Promise<JobCard[]> {
+    const d = await this.json("GET", "/v1/jobs/list", 4 << 20, jobsReplySchema, "liste de jobs attendue", {
+      passif: o.passive ?? false,
+    });
+    return readCards(d.jobs);
   }
 
   /** `POST /v1/jobs/watch` (toujours passif) : événements de seq > `sinceSeq` et bilan `{last_seq, running, reset}` ; signes de vie ignorés ; `arret` coupe l'attente. */
   async jobsWatch(
     sinceSeq: number,
     o: { waitS?: number; arret?: AbortSignal } = {},
-  ): Promise<{ events: Dict[]; done: Dict }> {
+  ): Promise<{ events: JobEvent[]; done: WatchEnd }> {
     const attente = Math.max(0, Math.min(o.waitS ?? 25, 25));
     if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
     const flux = await this.ouvrir("POST", "/v1/jobs/watch", {
@@ -1161,31 +1251,24 @@ export class AgentClient implements AgentBac {
     });
     const couper = (): void => void flux.fermer();
     o.arret?.addEventListener("abort", couper, { once: true });
-    const events: Dict[] = [];
+    const events: JobEvent[] = [];
+    let seen = 0;
     try {
       if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
       for await (const obj of lignesNdjson(flux.corps(), (1 << 20) + JOBS_LOT * 8192)) {
-        erreurDeFlux(obj);
-        if (veritePy(getPy(obj, "done"))) {
-          const dernier = getPy(obj, "last_seq");
-          const vivants = getPy(obj, "running");
-          if (!estEntierPy(dernier) || Number(dernier) < 0 || !estEntierPy(vivants))
-            throw new AgentError("bad_response", "bilan de veille mal formé");
-          return {
-            events,
-            done: {
-              last_seq: Number(dernier),
-              running: Number(vivants),
-              reset: getPy(obj, "reset") === true,
-            },
-          };
+        if (Object.hasOwn(obj, "error")) {
+          const f = parseFrame(errorFrameSchema, obj, "ligne de veille invalide");
+          throw new AgentError(f.error, f.message);
         }
-        if (events.length >= JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
-        const seq = getPy(obj, "seq");
-        const job = getPy(obj, "job_id");
-        if (!estEntierPy(seq) || Number(seq) <= 0 || typeof job !== "string" || !ID_JOB.test(job))
-          throw new AgentError("bad_response", "événement de job mal formé");
-        events.push({ ...obj, seq: Number(seq) });
+        if (Object.hasOwn(obj, "done")) {
+          const f = parseFrame(watchDoneSchema, obj, "ligne de veille invalide");
+          return { events, done: { last_seq: Number(f.last_seq), running: f.running, reset: f.reset } };
+        }
+        if (++seen > JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
+        // The events are read back from a file of the sandbox: one that does not parse is skipped, the cursor moves on with the end frame.
+        const e = jobEventSchema.safeParse(obj);
+        if (e.success) events.push(e.data);
+        else warnSkipped("job event", e.error);
       }
     } catch (e) {
       if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
@@ -1199,7 +1282,14 @@ export class AgentClient implements AgentBac {
 
   // ── transport ──────────────────────────────────────────────────────────
 
-  private async json(methode: string, route: string, maxi: number, o: OptionsFlux = {}): Promise<Dict> {
+  private async json<T>(
+    methode: string,
+    route: string,
+    maxi: number,
+    schema: z.ZodType<T>,
+    message: string,
+    o: OptionsFlux = {},
+  ): Promise<T> {
     const flux = await this.ouvrir(methode, route, o);
     let brut: Buffer;
     try {
@@ -1209,7 +1299,7 @@ export class AgentClient implements AgentBac {
     }
     const d = objetJson(brut);
     if (d === null) throw new AgentError("bad_response", "objet JSON attendu");
-    return d;
+    return parseFrame(schema, d, message);
   }
 
   /** `_flux` : réponse (≥ 400 : `AgentError`) d'un agent démarré au besoin et de la bonne version ; un échec de CONNEXION est réessayé après démarrage, rien d'autre. */
@@ -1312,7 +1402,7 @@ export class AgentClient implements AgentBac {
   }
 
   /** `_sonder` : (`hello`, figé) sans démarrage ; `[null, false]` si personne n'écoute, `[null, true]` si un processus écoute sans répondre. */
-  private async sonder(): Promise<[Dict | null, boolean]> {
+  private async sonder(): Promise<[Hello | null, boolean]> {
     let cx: Connexion;
     try {
       cx = connexion(this.socketPath, reglagesAgent.sondeS);
@@ -1332,7 +1422,7 @@ export class AgentClient implements AgentBac {
         jeterCorps(r.body);
         return [null, false];
       }
-      return [objetJson(await lireBorne(r.body, PETIT)), false];
+      return [readHello(objetJson(await lireBorne(r.body, PETIT))), false];
     } catch (e) {
       if (estErreurConnexion(e) && !signal.aborted) return [null, false];
       return [null, true];
@@ -1342,7 +1432,7 @@ export class AgentClient implements AgentBac {
   }
 
   /** `_demarrer` : agent lancé, conteneur démarré au besoin (sauf `passif`) ; un démarrage raté est mémorisé. */
-  private demarrer(passif = false): Promise<Dict> {
+  private demarrer(passif = false): Promise<Hello> {
     return this.verrou.avec(async () => {
       const [d, fige] = await this.sonder();
       if (d !== null) return d;
@@ -1354,8 +1444,7 @@ export class AgentClient implements AgentBac {
       } catch (e) {
         throw new AgentError("container_down", tronquerPy(message(e), 300));
       }
-      if (!veritePy(st?.running))
-        throw new AgentError("container_down", "le conteneur de la sandbox ne tourne pas");
+      if (!st.running) throw new AgentError("container_down", "le conteneur de la sandbox ne tourne pas");
       try {
         await this.bac.startAgent(fige);
       } catch (e) {
@@ -1384,11 +1473,11 @@ export class AgentClient implements AgentBac {
     const attendue = versionAttendue();
     await this.verrou.avec(async () => {
       if (this.versionOk) return;
-      const version = getPy(d, "version");
+      const version = d.version;
       if (version !== attendue && !this.relance) {
         this.relance = true;
         journalDe("sandbox").info(
-          `[agent] ${this.socketPath} : version ${tronquerPy(strPy(version), 32)}, attendue ${attendue} → relance`,
+          `[agent] ${this.socketPath} : version ${tronquerPy(version ?? "inconnue", 32)}, attendue ${attendue} → relance`,
         );
         await this.arreterAgent(version);
         for (let i = 0; i < 100; i++) {
@@ -1399,17 +1488,17 @@ export class AgentClient implements AgentBac {
     });
     if (!this.versionOk) {
       d = (await this.sonder())[0] ?? (await this.demarrer(passif));
-      const version = getPy(d, "version");
+      const version = d.version;
       if (version !== attendue)
         journalDe("sandbox").warn(
-          `[agent] ${this.socketPath} : version ${tronquerPy(strPy(version), 32)}, attendue ${attendue} (code mis à jour sans redémarrage de l'app ?)`,
+          `[agent] ${this.socketPath} : version ${tronquerPy(version ?? "inconnue", 32)}, attendue ${attendue} (code mis à jour sans redémarrage de l'app ?)`,
         );
       this.versionOk = true;
     }
   }
 
   /** `POST /v1/shutdown` (refusé si un autre processus l'a déjà remplacé) ; toute panne ignorée. */
-  private async arreterAgent(version: unknown): Promise<void> {
+  private async arreterAgent(version: string | null): Promise<void> {
     let cx: Connexion;
     try {
       cx = connexion(this.socketPath, reglagesAgent.sondeS);
@@ -1438,19 +1527,34 @@ export class AgentClient implements AgentBac {
 
 /** Événements au plus dans une réponse de `/v1/jobs/watch` (`_JOBS_VEILLE_LOT` de l'agent). */
 export const JOBS_LOT = 256;
-const ID_JOB = /^j-[0-9a-f]{8}$/u;
 
-/** `jobs` d'une réponse de `/v1/jobs/status` ou `/list` : fiches objets à l'identifiant valide seulement. */
-function fichesJobs(d: Dict): Dict[] {
-  const jobs = getPy(d, "jobs");
-  if (!Array.isArray(jobs)) throw new AgentError("bad_response", "liste de jobs attendue");
-  return jobs.filter((j): j is Dict => estDict(j) && typeof j["id"] === "string" && ID_JOB.test(j["id"]));
+/** Hello of an agent of any version: a version handshake must read the hello of an older agent, whose shape may differ; `version: null` is an unknown version, hence a relaunch. */
+type Hello = { readonly version: string | null };
+
+/** One warning naming where an item of a relayed list failed to parse (never its value); the item is skipped. */
+function warnSkipped(what: string, error: z.ZodError): void {
+  journalDe("files").warn(
+    `[files] agent ${what} skipped: unreadable at ${error.issues[0]?.path.join(".") ?? "?"}`,
+  );
 }
 
-/** Ligne `{"error"}` d'un flux NDJSON : refus de l'agent. */
-function erreurDeFlux(obj: Dict): void {
-  if (Object.hasOwn(obj, "error"))
-    throw new AgentError(strPy(obj["error"]), strPy(veritePy(obj["message"]) ? obj["message"] : ""));
+/** The job cards that parse: they come back from files the sandbox can rewrite, so one bad card must not fail the list. */
+function readCards(items: readonly unknown[]): JobCard[] {
+  const cards: JobCard[] = [];
+  for (const item of items) {
+    const c = jobCardSchema.safeParse(item);
+    if (c.success) cards.push(c.data);
+    else warnSkipped("job card", c.error);
+  }
+  return cards;
+}
+
+function readHello(d: Dict | null): Hello | null {
+  if (d === null) return null;
+  const r = helloSchema.safeParse(d);
+  if (r.success) return r.data;
+  journalDe("files").debug("[files] agent hello without a readable version: relaunch");
+  return { version: null };
 }
 
 const B64_STRICT = /^[A-Za-z0-9+/]*={0,2}$/u;

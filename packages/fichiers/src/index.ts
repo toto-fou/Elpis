@@ -23,7 +23,8 @@ export {
   tronquerPy,
   versionAttendue,
 } from "./agent";
-export type { AgentListing, AgentRead, ResultatGitAgent } from "./agent";
+export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
+export type { StatEntry } from "./agent-frames-schema";
 export * from "./ecritures";
 export {
   connectorHosts,

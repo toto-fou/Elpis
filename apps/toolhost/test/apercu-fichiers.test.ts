@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/apercu-fichiers.test.ts — aperçu des fichiers du bac (pv) sur un agent en mémoire : ETag, 304, plages, réécriture, résolveur, origine opaque, fichier changé, agent indisponible. */
-import type { Dict } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
+import type { AgentRead, StatEntry } from "@elpis/fichiers";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -23,18 +23,30 @@ class AgentMemoire implements AgentLecture {
     this.fichiers.set(rel, { octets: Buffer.from(contenu), ns, ino });
   }
 
-  async stat(paths: Iterable<string>): Promise<Dict[]> {
-    return [...paths].map((p) => {
+  async stat(paths: Iterable<string>): Promise<StatEntry[]> {
+    return [...paths].map((p): StatEntry => {
       const f = this.fichiers.get(p);
-      if (f) return { entry: p, kind: "file", size: f.octets.length, mtime_ns: f.ns, ino: f.ino };
-      return this.dossiers.has(p) ? { entry: p, kind: "dir" } : { entry: p, kind: null };
+      if (f)
+        return {
+          path: p,
+          kind: "file",
+          link: false,
+          size: f.octets.length,
+          mtime_ns: f.ns,
+          mode: 0o644,
+          ino: f.ino,
+          dev: 1,
+        };
+      return this.dossiers.has(p)
+        ? { path: p, kind: "dir", link: false, size: 0, mtime_ns: 0, mode: 0o755, ino: 0, dev: 1 }
+        : { path: p, kind: "missing" };
     });
   }
 
   async read(
     p: string,
     o: { offset?: number; length?: number; maxBytes?: number; expectSize?: number | bigint } = {},
-  ): Promise<{ data: Buffer; stat: Dict }> {
+  ): Promise<AgentRead> {
     this.lectures++;
     if (this.changements > 0) {
       this.changements--;
@@ -44,7 +56,10 @@ class AgentMemoire implements AgentLecture {
     if (!f) throw new AgentError("not_found", p);
     const debut = o.offset ?? 0;
     const fin = o.length === undefined ? f.octets.length : debut + o.length;
-    return { data: f.octets.subarray(debut, Math.min(fin, debut + (o.maxBytes ?? 64 << 20))), stat: {} };
+    return {
+      data: f.octets.subarray(debut, Math.min(fin, debut + (o.maxBytes ?? 64 << 20))),
+      stat: { size: f.octets.length, mtime_ns: f.ns, ino: f.ino, dev: 1, mode: 0o644 },
+    };
   }
 }
 

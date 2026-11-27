@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/trace.ts — throttled warning that keeps the error text out of the log (urls, cookies and page content may travel in it). */
 import { isErrno, journalDe, warnThrottled } from "@elpis/common";
+import type { z } from "zod";
 
 /** Warns with the error class only: the message of a browser, relay or vault failure may carry a secret. */
 export function warnNameOnly(label: string, e: unknown): void {
@@ -18,4 +19,10 @@ export function traceStreamAbort(label: string, e: unknown): void {
     return;
   }
   warnNameOnly(label, e);
+}
+
+/** Warns that a decoded value did not match its schema: the label and the issue paths, never the value. */
+export function warnIssues(label: string, error: z.ZodError): void {
+  const chemins = [...new Set(error.issues.map((i) => i.path.join(".") || "(root)"))].slice(0, 5).join(", ");
+  warnThrottled(`${label}: unexpected shape at ${chemins}`, new Error("schema"));
 }

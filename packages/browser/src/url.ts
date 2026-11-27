@@ -21,6 +21,7 @@ import {
 } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
+import type { ProfilReseau } from "@elpis/sandbox/shared";
 import { liveConfigValue } from "@elpis/config";
 import { hostAddresses } from "@elpis/security";
 import type { HoteMachine, Resolveur } from "@elpis/security";
@@ -124,17 +125,9 @@ function motifIp(ip: AdresseIp, nom: string, hote: HoteNavigateur, liste: ListeB
   return null;
 }
 
-/** Profil réseau d'un bac, vu du relais : identifiant, mode (`none`, `bridge`, `allowlist_ip`), adresses ou réseaux, domaines, ports, protections d'un profil ouvert (la machine et ses réseaux de conteneurs sont toujours refusés ici). */
-export interface ProfilRelais {
-  readonly id: string;
-  readonly mode: unknown;
-  readonly ips: readonly unknown[];
-  readonly domains: readonly string[];
-  readonly ports: readonly number[];
-  readonly block_metadata?: boolean;
-  readonly block_lan?: boolean;
-  readonly block_host?: boolean;
-}
+/** Profil réseau d'un bac tel que le donne `@elpis/sandbox` (un profil migré garde son `mode` tel quel : seuls `none`, `bridge` et `allowlist_ip` ouvrent quelque chose) ; les protections d'un profil ouvert sont facultatives ici. */
+export type ProfilRelais = Pick<ProfilReseau, "id" | "mode" | "ips" | "domains" | "ports"> &
+  Partial<Pick<ProfilReseau, "block_metadata" | "block_lan" | "block_host">>;
 
 /** Protections cochées d'un profil ouvert, vues du relais. */
 function protectionsRelais(p: ProfilRelais): { metadonnees: boolean; local: boolean; aucune: boolean } {
@@ -219,7 +212,9 @@ export function jugeRelaisBac(
     }
     const liste = illisible ? { ...listeBlanche(allowlist), fermee: true } : listeBlanche(allowlist);
     const h = options.hote ?? (await hoteRecent());
-    const reseauxProfil = p.ips.map((x) => reseauPy(strPy(x))).filter((r): r is Reseau => r !== null);
+    const reseauxProfil = p.ips
+      .map((x) => (typeof x === "string" ? reseauPy(x) : null))
+      .filter((r): r is Reseau => r !== null);
     for (const a of adresses) {
       const ip = ipNav(a);
       if (ip === null) return { ok: false, motif: `invalid address (${a})` };
@@ -251,7 +246,7 @@ export function jugeRelaisBac(
   };
   return async (hote, portVoulu) => {
     const p = profil();
-    if (p.mode === "none")
+    if (p.mode !== "bridge" && p.mode !== "allowlist_ip")
       return refusDuProfil(
         "the sandbox network is none: only sites served inside the sandbox (localhost) are reachable",
         `the sandbox network profile '${p.id}' has no network access: only sites served inside the sandbox (localhost) are reachable`,
@@ -263,7 +258,7 @@ export function jugeRelaisBac(
       );
     const nom = hote.toLowerCase();
     const marques = [p.block_metadata, p.block_lan, p.block_host].map((b) => (b === true ? 1 : 0)).join("");
-    const cle = `${p.id}\u0000${strPy(p.mode)}\u0000${marques}\u0000${nom}`;
+    const cle = `${p.id}\u0000${p.mode}\u0000${marques}\u0000${nom}`;
     const t = Date.now();
     const connu = cache.get(cle);
     if (connu !== undefined && t < connu.expire) return connu.v;

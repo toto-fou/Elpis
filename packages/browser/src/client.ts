@@ -18,6 +18,12 @@ import type { Dict } from "@elpis/common";
 import { clipText, err } from "@elpis/mcp-tools";
 
 import { requeteService } from "./mode";
+import {
+  parseInspection,
+  parsePageState,
+  parseScreenshotReply,
+  parseServiceError,
+} from "./service-reply-schema";
 import type { ServiceNavigateur } from "./mode";
 import { getPwSessionOwner, pwVerbOf } from "./session";
 import { warnNameOnly } from "./trace";
@@ -128,7 +134,7 @@ export function codeDuService(msg: string | null): string {
 }
 
 /** Champs d'une erreur du service hors enveloppe (suggestions, candidats, options…), sans les clés de l'enveloppe. */
-function contexteDuService(c: Dict): Dict {
+function contexteDuService(c: Record<string, unknown>): Dict {
   const out: Dict = {};
   for (const [k, v] of Object.entries(c))
     if (!["error", "code", "fix", "message", "ok", "status", "owner", "tab_hint"].includes(k)) out[k] = v;
@@ -203,14 +209,14 @@ export function rappelOnglet(c: Dict, message: string): Dict {
 
 /** `_refus_session_d_autrui` : une session inconnue ou d'un autre compte est refusée (le service revérifie le propriétaire). */
 export async function refusSessionDAutrui(sessionId: unknown, username: string): Promise<Dict | null> {
-  if (!veritePy(sessionId)) return null;
-  let proprio: string | null;
-  try {
-    proprio = await getPwSessionOwner(strPy(sessionId));
-  } catch (e) {
-    warnNameOnly("[browser] session owner lookup failed, session refused", e);
-    proprio = null;
-  }
+  if (sessionId === undefined || sessionId === null || sessionId === "") return null;
+  let proprio: string | null = null;
+  if (typeof sessionId === "string")
+    try {
+      proprio = await getPwSessionOwner(sessionId);
+    } catch (e) {
+      warnNameOnly("[browser] session owner lookup failed, session refused", e);
+    }
   if (proprio !== null && proprio === username) return null;
   return errPw("not_your_session", "", {
     message:
@@ -221,14 +227,13 @@ export async function refusSessionDAutrui(sessionId: unknown, username: string):
   });
 }
 
-/** `_corps_json` : corps JSON s'il est un objet, sinon `{}`. */
-export function corpsJson(texte: string): Dict {
+/** Corps JSON d'une réponse du service (valeurs lues comme Python : `1.0` reste `1.0`) ; `null` si ce n'est pas du JSON. */
+function decoderCorps(texte: string): unknown {
   try {
-    const corps = pyJsonLoads(texte);
-    return estDict(corps) ? corps : {};
+    return pyJsonLoads(texte);
   } catch (e) {
     warnNameOnly("[browser] response body is not JSON", e);
-    return {};
+    return null;
   }
 }
 
@@ -372,20 +377,30 @@ export class ClientNavigateur {
     }
     if (r.statut === 410) return errPw("Session expired", "reopen with pw_session(action='start')");
     if (r.statut !== 200) {
-      const c = corpsJson(r.texte);
-      const msg = typeof c["error"] === "string" ? c["error"] : null;
-      const onglet = msg ? rappelOnglet(c, msg) : {};
+      const c = parseServiceError(decoderCorps(r.texte));
+      const msg = c !== null && c.fields.error !== "" ? c.fields.error : null;
+      const onglet =
+        c !== null && msg
+          ? rappelOnglet(
+              {
+                tab_hint: c.fields.tab_hint,
+                active_tab: c.raw["active_tab"],
+                total_tabs: c.raw["total_tabs"],
+              },
+              msg,
+            )
+          : {};
       // Erreur codée du service (tout statut) : son code, son message, son contexte (suggestions, candidats…) et l'onglet actif.
-      if (msg && typeof c["code"] === "string" && c["code"])
-        return errPw(c["code"], "", {
+      if (c !== null && msg && c.fields.code)
+        return errPw(c.fields.code, "", {
           message: msg,
-          fix: strPy(veritePy(c["fix"]) ? c["fix"] : ""),
-          ...contexteDuService(c),
+          fix: c.fields.fix ?? "",
+          ...contexteDuService(c.raw),
           ...onglet,
         });
       if (r.statut === 404) return errPw("Session not found", "start one with pw_session(action='start')");
       return errPw(msg || `Playwright error (${r.statut})`, msg ? null : safeSlice(r.texte, 0, 500) || null, {
-        code: codeDuService(msg),
+        code: codeDuService(c !== null ? c.fields.error : null),
         ...onglet,
       });
     }
@@ -420,7 +435,8 @@ export class ClientNavigateur {
     observe: boolean,
     maxItems: unknown = 25,
   ): Promise<unknown> {
-    if (observe && estDict(result) && !veritePy(result["error"])) {
+    const avant = observe ? parsePageState(result) : null;
+    if (avant !== null && !avant.fields.error) {
       try {
         const snap = await this.req("GET", "/smart_inspect", {
           params: {
@@ -432,7 +448,8 @@ export class ClientNavigateur {
           },
           annexe: true,
         });
-        if (estDict(snap) && !veritePy(snap["error"])) result = { ...result, page_after: snap };
+        const apres = parsePageState(snap);
+        if (apres !== null && !apres.fields.error) result = { ...avant.raw, page_after: snap };
       } catch (e) {
         warnNameOnly("[browser] page observation after the action failed, result kept", e);
       }
@@ -447,7 +464,7 @@ export class ClientNavigateur {
         params: { session_id: sessionId, skip_screenshot: "true", level: "lite" },
         annexe: true,
       });
-      if (estDict(r)) return veritePy(r["url"]) ? (r["url"] as string) : "";
+      return parsePageState(r)?.fields.url ?? "";
     } catch (e) {
       warnNameOnly("[browser] current url unavailable", e);
       return "";
@@ -539,24 +556,24 @@ export function clampItems(n: unknown, defaut = 25): number {
 
 /** `_screenshot_result` : forme stable de `pw_page(action='screenshot')` (fichier, URL de l'application, étape) ; une erreur passe telle quelle. */
 export function screenshotResult(r: unknown, o: { fullPage?: unknown; target?: string } = {}): unknown {
-  if (!estDict(r) || veritePy(r["error"])) return r;
-  const fichier = r["screenshot"];
+  const lu = parseScreenshotReply(r);
+  if (lu === null)
+    return errPw("invalid_response", "", {
+      code: "invalid_response",
+      message: "The browser service sent a screenshot reply that could not be read.",
+    });
+  if (lu.fields.error) return r;
+  const fichier = lu.fields.screenshot ?? null;
   const out: Dict = {
     ok: true,
     action: "screenshot",
-    screenshot: fichier ?? null,
-    screenshot_url: typeof fichier === "string" && fichier ? SCREENSHOT_URL_PREFIX + fichier : null,
+    screenshot: fichier,
+    screenshot_url: fichier ? SCREENSHOT_URL_PREFIX + fichier : null,
     full_page: veritePy(o.fullPage ?? false),
   };
   if (o.target) out["target"] = o.target;
-  const pas = r["screenshot_step"];
-  if (
-    typeof pas === "boolean" ||
-    typeof pas === "bigint" ||
-    (typeof pas === "number" && Number.isInteger(pas))
-  )
-    out["screenshot_step"] = pas;
-  if (veritePy(r["elements"])) out["elements"] = r["elements"];
+  if (lu.fields.screenshot_step !== undefined) out["screenshot_step"] = lu.fields.screenshot_step;
+  if (lu.fields.elements?.length) out["elements"] = lu.raw["elements"];
   return out;
 }
 
@@ -675,36 +692,13 @@ export function dslToByKw(target: string): Dict {
   };
 }
 
-const ou = (...vs: unknown[]): unknown => vs.find((v) => veritePy(v)) ?? vs.at(-1);
-
-/** `_ax_extract_nodes_from_inspect` : nœuds `{role, name}` des listes connues puis de l'arbre (`tree` ou `ax_tree`). */
-export function axExtractNodesFromInspect(inspectResult: unknown): Dict[] {
-  const noeuds: Dict[] = [];
-  if (!estDict(inspectResult)) return noeuds;
-  const candidats: unknown[] = [];
-  for (const k of ["elements", "interactive", "interactives", "buttons", "inputs", "links", "nodes"]) {
-    const v = inspectResult[k];
-    if (Array.isArray(v)) candidats.push(...v);
-  }
-  const arbre = ou(inspectResult["tree"], inspectResult["ax_tree"]);
-  const parcourir = (n: unknown): void => {
-    if (estDict(n)) {
-      const role = ou(n["role"], n["type"], "");
-      const nom = ou(n["name"], n["text"], n["label"], "");
-      if (veritePy(role)) noeuds.push({ role, name: nom });
-      for (const cle of ["children", "nodes"]) {
-        const enfants = ou(n[cle], []);
-        for (const c of Array.isArray(enfants) ? enfants : estDict(enfants) ? Object.keys(enfants) : [])
-          parcourir(c);
-      }
-    } else if (Array.isArray(n)) for (const c of n) parcourir(c);
-  };
-  if (Array.isArray(arbre) || estDict(arbre)) parcourir(arbre);
-  for (const c of candidats) {
-    if (!estDict(c)) continue;
-    const role = ou(c["role"], c["tag"], c["type"], "");
-    const nom = ou(c["name"], c["text"], c["label"], c["accessible_name"], "");
-    if (veritePy(role)) noeuds.push({ role, name: nom });
+/** `_ax_extract_nodes_from_inspect` : nœuds `{role, name}` des éléments interactifs d'une inspection (le rôle ou, à défaut, le type ; le nom ou, à défaut, le texte) ; rien si la réponse n'a pas la forme attendue. */
+export function axExtractNodesFromInspect(inspectResult: unknown): { role: string; name: string }[] {
+  const inspection = parseInspection(inspectResult);
+  const noeuds: { role: string; name: string }[] = [];
+  for (const e of inspection?.fields.interactives ?? []) {
+    const role = e.role || e.type;
+    if (role) noeuds.push({ role, name: e.name || e.text });
   }
   return noeuds;
 }

@@ -19,6 +19,14 @@ import type { Executeur } from "@elpis/db";
 import { Verrou } from "@elpis/mcp";
 import { neutraliserJetonsRole, neutraliserMarqueursTour } from "@elpis/security";
 
+import {
+  axNodeRowSchema,
+  axNodeCountSchema,
+  axSelectorRowSchema,
+  axSumSchema,
+  parseRows,
+} from "./ax-rows-schema";
+import { parseChatMessageText } from "./tool-call-schema";
 import { warnNameOnly } from "./trace";
 
 export const log = (): ReturnType<typeof journalDe> => journalDe("ax");
@@ -206,10 +214,11 @@ export interface PageDom {
 /** `_top_selectors` : les meilleurs sélecteurs d'un nœud (taux de succès, succès, stratégie). */
 export async function topSelecteurs(x: Executeur, idNoeud: number, limite: number): Promise<Selecteur[]> {
   const d = x.dialecte;
-  return x.all<Selecteur & Record<string, unknown>>(
+  const lignes = await x.all(
     `SELECT strategy, value, success_count, failure_count FROM ax_selectors WHERE node_id = ? ORDER BY (${castFloat("success_count", d)} / ${greatest(["success_count + failure_count", "1"], d)}) DESC, success_count DESC, strategy ASC LIMIT ?`,
     [idNoeud, limite],
   );
+  return parseRows(axSelectorRowSchema, lignes, "[browser] ax_selectors row");
 }
 
 /** `load_dom_tree` : par chemin, racines et index des nœuds, enfants rattachés dans l'ordre des lignes. */
@@ -232,26 +241,24 @@ export async function loadDomTree(
             options.path,
           ])
         : await x.all(`${colonnes} WHERE site = ?${filtre} ORDER BY path, ${ordre}, role, name`, [site]);
-    for (const r of lignes) {
-      const chemin = r["path"] as string;
-      let page = out.get(chemin);
+    for (const r of parseRows(axNodeRowSchema, lignes, "[browser] ax_nodes row")) {
+      let page = out.get(r.path);
       if (page === undefined) {
         page = { roots: [], byId: new Map() };
-        out.set(chemin, page);
+        out.set(r.path, page);
       }
-      const id = r["id"] as number;
-      page.byId.set(id, {
-        id,
-        parent_id: (r["parent_id"] as number | null) ?? null,
-        role: r["role"] as string,
-        name: r["name"] as string,
-        node_type: r["node_type"] as string,
-        region_tag: (r["region_tag"] as string | null) ?? null,
-        node_key: r["node_key"] as string,
-        verified_count: r["verified_count"] as number,
-        last_ok: (r["last_ok"] as number | null) ?? null,
-        stale: veritePy(r["stale"]),
-        selectors: r["node_type"] === "element" ? await topSelecteurs(x, id, 3) : [],
+      page.byId.set(r.id, {
+        id: r.id,
+        parent_id: r.parent_id,
+        role: r.role,
+        name: r.name,
+        node_type: r.node_type,
+        region_tag: r.region_tag,
+        node_key: r.node_key,
+        verified_count: r.verified_count,
+        last_ok: r.last_ok,
+        stale: r.stale,
+        selectors: r.node_type === "element" ? await topSelecteurs(x, r.id, 3) : [],
         children: [],
       });
     }
@@ -484,9 +491,9 @@ export async function detectSessionUrl(
   if (!messages || messages.length === 0) return null;
   let sessionId: string | null = null;
   for (const m of messages.slice(-40).reverse()) {
-    if (!estDict(m)) return null;
-    const c = veritePy(m["content"]) ? m["content"] : "";
-    if (typeof c !== "string") continue;
+    const c = parseChatMessageText(m);
+    if (c === undefined) return null;
+    if (c === null) continue;
     const trouve = SESSION_DANS_RESULTAT.exec(c);
     if (trouve) {
       sessionId = trouve[1] ?? null;
@@ -515,7 +522,7 @@ export async function siteSignal(x: Executeur, site: string): Promise<number> {
       "SELECT COUNT(*) AS n FROM ax_nodes WHERE site = ? AND node_type = 'element' AND stale = 0",
       [site],
     );
-    return intPy(Number(t?.["v"] || 0)) + intPy(Number(n?.["n"] || 0));
+    return axSumSchema.parse(t).v + axNodeCountSchema.parse(n).n;
   } catch (e) {
     warnThrottled("[browser] site signal unreadable, threshold used", e);
     return AX_INJECT_MIN_SIGNAL;

@@ -73,7 +73,6 @@ export {
   ClientNavigateur,
   clipResult,
   codeNavigateur,
-  corpsJson,
   DSL_KEYS,
   dslToByKw,
   dslToSelector,

@@ -5,9 +5,12 @@ import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
+import { axEdgeRowSchema, axSearchRowSchema, parseRows } from "./ax-rows-schema";
 import { log, normalizeUrl, texte, topSelecteurs, verrouAx } from "./ax";
 import type { Selecteur } from "./ax";
 import { echapperDsl } from "./client";
+import { parseAncestors, parsePageState } from "./service-reply-schema";
+import type { Ancestors } from "./service-reply-schema";
 
 const BLANCS = new RegExp(`${BLANC_PY}+`, "gu");
 const REGIONS = new Set([
@@ -43,9 +46,9 @@ function chaine(v: unknown): string {
 }
 
 /** `node_key` : `rôle:nom` en minuscules, blancs réduits, nom borné à 80 caractères. */
-export function nodeKey(role: unknown, name: unknown): string {
-  const r = (veritePy(role) ? chaine(role) : "generic").trim().toLowerCase();
-  const n = safeSlice(chaine(name).trim().replace(BLANCS, " ").toLowerCase(), 0, 80);
+export function nodeKey(role: string, name: string): string {
+  const r = (role || "generic").trim().toLowerCase();
+  const n = safeSlice(name.trim().replace(BLANCS, " ").toLowerCase(), 0, 80);
   return `${r}:${n}`;
 }
 
@@ -75,7 +78,8 @@ export function inferRegion(result: unknown, fallbackRole = ""): string {
 
 /** `is_action_success` : un dictionnaire sans `error` vrai. */
 export function isActionSuccess(result: unknown): boolean {
-  return estDict(result) && !("error" in result && veritePy(result["error"]));
+  const etat = parsePageState(result);
+  return etat !== null && !etat.fields.error;
 }
 
 async function regionPlate(x: Executeur, site: string, chemin: string, region: string): Promise<number> {
@@ -95,16 +99,13 @@ async function chaineAncetres(
   x: Executeur,
   site: string,
   chemin: string,
-  ancetres: unknown[],
+  ancetres: Ancestors,
 ): Promise<number | null> {
   let parent: number | null = null;
   const maintenant = Date.now() / 1000;
   for (const anc of [...ancetres].reverse()) {
-    if (!estDict(anc)) continue;
-    const role = chaine(veritePy(anc["role"]) ? anc["role"] : veritePy(anc["tag"]) ? anc["tag"] : "region")
-      .trim()
-      .toLowerCase();
-    const name = safeSlice(chaine(anc["name"]).trim(), 0, 80);
+    const role = (anc.role || anc.tag || "region").trim().toLowerCase();
+    const name = safeSlice(anc.name.trim(), 0, 80);
     const cle = name ? nodeKey(role, name) : `region:${role}`;
     const ligne: Dict | undefined =
       parent === null
@@ -145,12 +146,13 @@ export interface Action {
 /** `record_action` : succès → nœud (sous ses ancêtres DOM ou sa région ; parent nul jamais retrouvé, comme en Python), sélecteurs et transition ; échec → nœud connu marqué périmé ; `saved`, `stale` ou `null` (jamais d'exception). */
 export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale" | null> {
   try {
-    const [site, path] = normalizeUrl(a.url || (estDict(a.result) ? String(a.result["url"] ?? "") : ""));
+    const etat = parsePageState(a.result);
+    const [site, path] = normalizeUrl(a.url || etat?.fields.url || "");
     if (!site || !a.role || !a.name) return null;
     const selecteurs = extractSelectorsFromKwargs({ ...(a.locatorKw ?? {}), role: a.role, name: a.name });
     if (!selecteurs.length) return null;
     const cle = nodeKey(a.role, a.name);
-    const ok = isActionSuccess(a.result);
+    const ok = etat !== null && !etat.fields.error;
     const region = inferRegion(a.result);
     const maintenant = Date.now() / 1000;
     let depuis: string | null = null;
@@ -163,6 +165,8 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
       }
     }
     const nom = safeSlice(a.name, 0, 200);
+    const ancetres = a.ancestors === undefined ? [] : parseAncestors(a.ancestors);
+    if (ancetres === null) return null;
     return await verrouAx.avec(() =>
       b.transaction(async (x) => {
         if (!ok) {
@@ -183,10 +187,9 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
             );
           return "stale" as const;
         }
-        const regionId =
-          Array.isArray(a.ancestors) && a.ancestors.length
-            ? await chaineAncetres(x, site, chemin, a.ancestors)
-            : await regionPlate(x, site, chemin, region);
+        const regionId = ancetres.length
+          ? await chaineAncetres(x, site, chemin, ancetres)
+          : await regionPlate(x, site, chemin, region);
         const existant = await x.get(
           "SELECT id FROM ax_nodes WHERE site=? AND path=? AND parent_id=? AND node_key=?",
           [site, chemin, regionId, cle],
@@ -227,24 +230,13 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
 export async function recordInspection(
   b: Base,
   url: string,
-  presents: unknown,
+  presents: readonly { role: string; name: string }[],
 ): Promise<{ revived: number; deleted: number }> {
   const [site, path] = normalizeUrl(url);
   const rien = { revived: 0, deleted: 0 };
   if (!site) return rien;
   const cles = new Set<string>();
-  for (const n of Array.isArray(presents) ? presents : []) {
-    if (!estDict(n)) continue;
-    const r = veritePy(n["role"]) ? n["role"] : "";
-    const nm = veritePy(n["name"])
-      ? n["name"]
-      : veritePy(n["accessible_name"])
-        ? n["accessible_name"]
-        : veritePy(n["text"])
-          ? n["text"]
-          : "";
-    if (veritePy(r)) cles.add(nodeKey(r, nm));
-  }
+  for (const n of presents) if (n.role) cles.add(nodeKey(n.role, n.name));
   try {
     return await verrouAx.avec(() =>
       b.transaction(async (x) => {
@@ -292,15 +284,15 @@ export async function searchNodes(
       `SELECT n.id, n.path, n.role, n.name, n.region_tag, n.verified_count, n.stale FROM ax_nodes n WHERE n.site = ? AND n.node_type = 'element' AND ( ${ciLike("n.name", x.dialecte)} OR ${ciLike("n.role", x.dialecte)} ) ORDER BY n.stale ASC, n.verified_count DESC, n.name ASC LIMIT ?`,
       [site, q, q, lim],
     );
-    for (const r of lignes) {
-      const sels = await topSelecteurs(x, Number(r["id"]), 1);
+    for (const r of parseRows(axSearchRowSchema, lignes, "[browser] ax_nodes row")) {
+      const sels = await topSelecteurs(x, r.id, 1);
       out.push({
-        path: r["path"],
-        role: r["role"],
-        name: r["name"],
-        region_tag: r["region_tag"],
-        verified_count: r["verified_count"],
-        stale: veritePy(r["stale"]),
+        path: r.path,
+        role: r.role,
+        name: r.name,
+        region_tag: r.region_tag,
+        verified_count: r.verified_count,
+        stale: r.stale,
         selector: sels[0] ?? null,
       });
     }
@@ -314,14 +306,14 @@ interface Arete {
   from: string;
   to: string;
   action_node_id: number;
-  action_role: unknown;
-  action_name: unknown;
+  action_role: string;
+  action_name: string;
   verified_count: number;
 }
 
 /** Navigation directe (goto, back, forward) qu'enregistrait le Python comme un élément : pas un geste rejouable. */
-function navigationDirecte(role: unknown, nom: unknown): boolean {
-  return role === "navigation" && typeof nom === "string" && /^(goto|back|forward)(\s|$)/u.test(nom);
+function navigationDirecte(role: string, nom: string): boolean {
+  return role === "navigation" && /^(goto|back|forward)(\s|$)/u.test(nom);
 }
 
 /** Cible DSL de pw_act tirée du meilleur sélecteur d'une étape (`role=…|name=…`, `label=…`, `css=…`…), `null` sinon. */
@@ -355,15 +347,15 @@ export async function findPath(
       [site],
     );
     const suivants = new Map<string, Arete[]>();
-    for (const r of lignes) {
-      if (veritePy(r["action_stale"]) || navigationDirecte(r["action_role"], r["action_name"])) continue;
+    for (const r of parseRows(axEdgeRowSchema, lignes, "[browser] ax_transitions row")) {
+      if (r.action_stale || navigationDirecte(r.action_role, r.action_name)) continue;
       const a: Arete = {
-        from: String(r["from_path"]),
-        to: String(r["to_path"]),
-        action_node_id: Number(r["action_node_id"]),
-        action_role: r["action_role"],
-        action_name: r["action_name"],
-        verified_count: Number(r["verified_count"]),
+        from: r.from_path,
+        to: r.to_path,
+        action_node_id: r.action_node_id,
+        action_role: r.action_role,
+        action_name: r.action_name,
+        verified_count: r.verified_count,
       };
       suivants.set(a.from, [...(suivants.get(a.from) ?? []), a]);
     }

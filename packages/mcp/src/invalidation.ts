@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/invalidation.ts — registre de rappels d'invalidation des caches MCP du process (réglages d'un compte, rechargement du manifeste). */
-import { estDict, pyJsonDumps, strPy, veritePy } from "@elpis/common";
+import { estDict, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { oublierManifeste } from "./manifeste";
@@ -32,14 +32,19 @@ export async function invaliderMcp(e: EvenementMcp): Promise<void> {
     try {
       await rappel(e);
     } catch (err) {
-      log().warn(`Erreur invalidation pool: ${err instanceof Error ? err.message : strPy(err)}`);
+      log().warn(`Erreur invalidation pool: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 }
 
+/** Configs keyed by their `id` (a non-empty text or a non-zero whole number); a config without one is left out. */
 function parId(liste: unknown[]): Map<string, Dict> {
   const out = new Map<string, Dict>();
-  for (const s of liste) if (estDict(s) && veritePy(s["id"])) out.set(strPy(s["id"]), s);
+  for (const s of liste) {
+    if (!estDict(s)) continue;
+    const id = s["id"];
+    if ((typeof id === "string" && id !== "") || (typeof id === "number" && id !== 0)) out.set(String(id), s);
+  }
   return out;
 }
 

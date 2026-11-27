@@ -15,6 +15,7 @@ import {
   lire,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 
 import {
   course,
@@ -52,6 +53,11 @@ export type SurProgression = (p: Progression) => void | Promise<void>;
 /** Notification de log MCP (`{level, logger, data}`) rendue à l'appel qui l'a produite. */
 export type SurJournal = (params: Dict) => void | Promise<void>;
 
+/** A tool call result as the SDK validated it (`structuredContent: null` is accepted). */
+export type ToolCallResult = Omit<CallToolResult, "structuredContent"> & {
+  structuredContent?: Record<string, unknown> | null;
+};
+
 export interface OptionsAppelClient {
   meta?: Dict | null;
   onProgress?: SurProgression | null;
@@ -64,7 +70,7 @@ export interface ClientMcp {
   readonly correle: boolean;
   connecter(signal: AbortSignal): Promise<void>;
   listerOutils(signal: AbortSignal): Promise<OutilMcp[]>;
-  appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<unknown>;
+  appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<ToolCallResult>;
   fermer(): Promise<void>;
   /** Liste partielle (une famille d'un hôte d'outils manque) : relistée après `relisteIncompletS`, sans attendre le TTL. */
   incomplet?(): boolean;
@@ -441,7 +447,12 @@ export class PoolMcp {
   }
 
   /** Appel d'outil : garde bornée (file), exécution bornée, reconnexion sur rupture de tuyau seulement, rejeu si sûr. */
-  async callTool(cfg: ConfigMcp, toolName: string, args: Dict, options: OptionsAppel = {}): Promise<unknown> {
+  async callTool(
+    cfg: ConfigMcp,
+    toolName: string,
+    args: Dict,
+    options: OptionsAppel = {},
+  ): Promise<ToolCallResult> {
     const key = makeKey(cfg);
     const { signal, queueTimeoutS } = options;
     const nom = nomCfg(cfg, "?");
@@ -539,7 +550,7 @@ export class PoolMcp {
     toolName: string,
     args: Dict,
     options: OptionsAppel,
-  ): Promise<unknown> {
+  ): Promise<ToolCallResult> {
     const delai = options.execTimeoutS;
     const borne = signalBorne(options.signal, delai === null || delai === undefined ? null : delai * 1000);
     try {

@@ -99,6 +99,7 @@ export type {
   ResoudreClient,
   SurJournal,
   SurProgression,
+  ToolCallResult,
 } from "./pool";
 export {
   course,

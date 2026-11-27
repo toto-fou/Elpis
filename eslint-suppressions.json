@@ -4266,7 +4266,7 @@
   },
   "packages/mcp/src/invalidation.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/mcp/src/manifeste.ts": {

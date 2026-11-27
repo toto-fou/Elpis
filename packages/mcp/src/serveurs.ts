@@ -24,6 +24,8 @@ import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } fro
 import { BUILTIN_SENTINEL } from "./manifeste";
 import { texte } from "./outils";
 import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
+import { readStoredServer, readStoredServers } from "./stored-server-schema";
+import type { StoredServer } from "./stored-server-schema";
 
 export const SERVER_TYPES = ["sse", "stdio", "http"] as const;
 export const AUTH_MODES = ["", "basic", "raw", "bearer", "header"] as const;
@@ -293,19 +295,29 @@ async function lireEtat(
   }
 }
 
-/** Secrets d'un serveur perso de `proprietaire`, lus au coffre ; sans compte connu, un secret enregistré est réputé absent. */
+/** Secrets of a stored personal server of `proprietaire`, read from the vault; without a known account a recorded secret counts as missing. */
+async function secretsDuServeur(
+  base: Base,
+  proprietaire: number | null,
+  e: StoredServer,
+  contexte?: ContexteSecretMcp,
+): Promise<EtatSecrets> {
+  if (proprietaire === null)
+    return idSecretServeur(e.secret_id) === null
+      ? etatSansSecret()
+      : { valeur: secretsVides(), erreur: "missing" };
+  return lireEtat(base, proprietaire, e.secret_id, serveurDePortee(e.id), contexte);
+}
+
+/** Secrets d'un serveur perso de `proprietaire`, lus au coffre ; une entrée illisible n'a pas de secret. */
 export async function secretsPerso(
   base: Base,
   proprietaire: number | null,
   srv: unknown,
   contexte?: ContexteSecretMcp,
 ): Promise<EtatSecrets> {
-  if (!estDict(srv)) return etatSansSecret();
-  if (proprietaire === null)
-    return idSecretServeur(srv["secret_id"]) === null
-      ? etatSansSecret()
-      : { valeur: secretsVides(), erreur: "missing" };
-  return lireEtat(base, proprietaire, srv["secret_id"], serveurDePortee(srv["id"]), contexte);
+  const e = readStoredServer(srv);
+  return e === null ? etatSansSecret() : secretsDuServeur(base, proprietaire, e, contexte);
 }
 
 /** Lecture tolérante d'une colonne (base pas encore migrée). */
@@ -923,8 +935,6 @@ const CLES_CLIENT_PERSO = [
 ] as const;
 /** Jamais dans la vue navigateur : champs hérités, référence au coffre, paires (rendues à part, sans valeur). */
 const CLES_PRIVEES_PERSO = new Set([...CLES_HERITEES, "has_auth", "secret_id", "secret_error"]);
-/** Jamais dans une config : champs hérités et propres à l'enregistrement. */
-const CLES_HORS_CONFIG = new Set([...CLES_HERITEES, "has_auth", "visible", "secret_id", "secret_error"]);
 
 /** Vue navigateur d'un serveur perso : sans secret ni champ hérité ; `has_auth`, `has_value` lisibles avec la clé actuelle (coffre, et anciens champs encore en place, mode implicite compris) ; `secret_error` quand un secret ne peut pas être lu. */
 export function personalPublic(srv: unknown, etat: EtatSecrets = etatSansSecret()): Dict {
@@ -978,33 +988,44 @@ export async function prechaufferGardeUrl(recus: unknown, anciens: unknown): Pro
   }
 }
 
-/** Entrée perso → config MCP, secrets lus au coffre par l'appelant ; `confiance` (entrée d'un administrateur) : marquée de confiance, adresse interne permise ; sans elle, `stdio` et URL interne donnent `{}`. */
+/** Stored entry → MCP config, secrets read from the vault by the caller; `confiance` (an administrator's entry): marked trusted, internal addresses allowed; without it, `stdio` and an internal URL give `{}`. */
+async function configOf(
+  e: StoredServer,
+  options: { confiance?: boolean; secrets?: SecretsServeur | null },
+): Promise<Dict> {
+  const confiance = options.confiance ?? false;
+  if ((e.type ?? "").toLowerCase() === "stdio" && !confiance) return {};
+  if (estHttp(e.type) && !confiance && (await personalUrlBlockReason(e.url)) !== null) return {};
+  const cfg: Dict = confiance ? marquerConfiance({}) : {};
+  const fields = {
+    id: e.id,
+    name: e.name,
+    type: e.type,
+    url: e.url,
+    command: e.command,
+    auth_mode: e.auth_mode,
+    auth_user: e.auth_user,
+  };
+  for (const [k, v] of Object.entries(fields)) if (v !== undefined) cfg[k] = v;
+  const secrets = options.secrets ?? secretsVides();
+  if (e.type === "stdio") {
+    const envMap = pairesEnDict(secrets.env, "env");
+    if (Object.keys(envMap).length > 0) cfg["env"] = envMap;
+  } else if (estHttp(e.type)) {
+    const enTetes = pairesEnDict(secrets.headers, "headers");
+    if (Object.keys(enTetes).length > 0) cfg["headers"] = enTetes;
+    appliquerModeAuth(cfg, e.auth_mode, e.auth_user, normalizeSecret(e.auth_mode, secrets.auth));
+  }
+  return cfg;
+}
+
+/** Entrée perso → config MCP, secrets lus au coffre par l'appelant ; une entrée illisible donne `{}`. */
 export async function personalToConfig(
   srv: unknown,
   options: { confiance?: boolean; secrets?: SecretsServeur | null } = {},
 ): Promise<Dict> {
-  const confiance = options.confiance ?? false;
-  if (!estDict(srv)) return {};
-  if (texte(srv["type"]).toLowerCase() === "stdio" && !confiance) return {};
-  if (estHttp(srv["type"]) && !confiance && veritePy(await personalUrlBlockReason(srv["url"]))) return {};
-  const cfg: Dict = confiance ? marquerConfiance({}) : {};
-  for (const [k, v] of Object.entries(srv)) if (!CLES_HORS_CONFIG.has(k)) poserCle(cfg, k, v);
-  const secrets = options.secrets ?? secretsVides();
-  const stype = srv["type"];
-  if (stype === "stdio") {
-    const envMap = pairesEnDict(secrets.env, "env");
-    if (Object.keys(envMap).length > 0) poserCle(cfg, "env", envMap);
-  } else if (estHttp(stype)) {
-    const enTetes = pairesEnDict(secrets.headers, "headers");
-    if (Object.keys(enTetes).length > 0) poserCle(cfg, "headers", enTetes);
-    appliquerModeAuth(
-      cfg,
-      srv["auth_mode"],
-      srv["auth_user"],
-      normalizeSecret(srv["auth_mode"], secrets.auth),
-    );
-  }
-  return cfg;
+  const e = readStoredServer(srv);
+  return e === null ? {} : configOf(e, options);
 }
 
 /** Une entrée fusionnée : à enregistrer sans valeur secrète, et sa nouvelle valeur pour le coffre. */
@@ -1166,24 +1187,20 @@ interface PersonalServerSettings {
   readonly shared_mcp_visible?: unknown;
 }
 
-function serveursPerso(userSettings: PersonalServerSettings): unknown[] {
-  return Array.isArray(userSettings.mcp_servers) ? userSettings.mcp_servers : [];
-}
-
 /** Entrée perso → config, secret lu au coffre ; illisible, retiré ou refusé : `null` (serveur ignoré, signalé). */
 async function persoResolue(
   base: Base,
   proprietaire: number | null,
-  srv: Dict,
+  e: StoredServer,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp },
 ): Promise<Dict | null> {
-  const etat = await secretsPerso(base, proprietaire, srv, options.contexte);
-  const motif = etat.erreur ?? drapeauSecret(srv);
+  const etat = await secretsDuServeur(base, proprietaire, e, options.contexte);
+  const motif = etat.erreur ?? drapeauSecret(e);
   if (motif !== null) {
-    signalerServeurIgnore(srv["name"] ?? srv["id"], motif);
+    signalerServeurIgnore(e.name ?? e.id, motif);
     return null;
   }
-  const cfg = await personalToConfig(srv, { confiance: options.confiance ?? false, secrets: etat.valeur });
+  const cfg = await configOf(e, { confiance: options.confiance ?? false, secrets: etat.valeur });
   return Object.keys(cfg).length > 0 ? cfg : null;
 }
 
@@ -1195,10 +1212,10 @@ export async function resolvePersonal(
   serverId: unknown,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp } = {},
 ): Promise<Dict | null> {
-  for (const srv of serveursPerso(userSettings)) {
-    if (estDict(srv) && strPy(srv["id"] ?? null) === strPy(serverId ?? null))
-      return persoResolue(base, proprietaire, srv, options);
-  }
+  if (typeof serverId !== "string" && typeof serverId !== "number") return null;
+  const wanted = String(serverId);
+  for (const e of readStoredServers(userSettings.mcp_servers))
+    if (e.id !== undefined && String(e.id) === wanted) return persoResolue(base, proprietaire, e, options);
   return null;
 }
 
@@ -1209,14 +1226,9 @@ export async function resolveForAgents(
   options: { confiance?: boolean; proprietaire?: number | null; contexte?: ContexteSecretMcp } = {},
 ): Promise<Dict[]> {
   const propres: Dict[] = [];
-  for (const s of serveursPerso(userSettings)) {
-    if (!estDict(s)) continue;
-    const cfg = await persoResolue(base, options.proprietaire ?? null, s, options);
+  for (const e of readStoredServers(userSettings.mcp_servers)) {
+    const cfg = await persoResolue(base, options.proprietaire ?? null, e, options);
     if (cfg !== null) propres.push(cfg);
   }
-  const visibles = userSettings.shared_mcp_visible;
-  return [
-    ...propres,
-    ...(await resolveMany(base, Array.isArray(visibles) ? visibles : [], options.contexte)),
-  ];
+  return [...propres, ...(await resolveMany(base, userSettings.shared_mcp_visible, options.contexte))];
 }

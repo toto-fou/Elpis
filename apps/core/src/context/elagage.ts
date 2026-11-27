@@ -415,8 +415,7 @@ export async function selectPruneKeys(
   const ctxSize = options.ctxSize;
   if (!ctxSize || ctxSize <= 0 || !workingMessages.length) return [];
   const marked = versEnsemble(options.alreadyMarked);
-  if (bestEffort("[context] prune enabled", () => veritePy(config.PRUNE_ENABLED ?? true)) === false)
-    return [];
+  if (bestEffort("[context] prune enabled", () => config.PRUNE_ENABLED ?? true) === false) return [];
   let protect =
     bestEffort("[context] prune protect tokens", () => reglageEntier(config.PRUNE_PROTECT_TOKENS)) ?? 0;
   let minGain =
@@ -728,7 +727,7 @@ export function prepareToolResultForModel(
   if (prune === "desktop" || (!prune && (toolName || "").startsWith("desktop_"))) {
     texte = compactDesktopElements(texte) as string;
     const dkTokens = intPy(
-      veritePy(config.DESKTOP_TOOL_RESULT_MAX_TOKENS) ? config.DESKTOP_TOOL_RESULT_MAX_TOKENS : 0,
+      config.DESKTOP_TOOL_RESULT_MAX_TOKENS !== 0 ? config.DESKTOP_TOOL_RESULT_MAX_TOKENS : 0,
     );
     const dkFloor = dkTokens > 0 ? tokensToCharsStable(dkTokens) : config.DESKTOP_TOOL_RESULT_MAX_CHARS;
     cap = Math.max(cap, dkFloor);

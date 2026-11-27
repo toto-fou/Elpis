@@ -309,7 +309,7 @@ export async function assembleOperationalContext(
     )) ?? null;
   const manifest: string =
     bestEffort("[context] active tools manifest", () => buildActiveToolsManifest(allowed)) ?? "";
-  const opParts = [manifest, runtimeCtx, capBlock].filter((p): p is string => veritePy(p));
+  const opParts = [manifest, runtimeCtx, capBlock].filter((p): p is string => Boolean(p));
   if (opParts.length) foldOperationalBlock(working, opParts.join(SEP));
   return [working, ax];
 }

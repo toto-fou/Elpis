@@ -780,6 +780,82 @@ const BLOCK_STOP: Case[] = [
   },
 ];
 
+/** Deltas whose index has no open block, and a delta without index. */
+const BLOCK_LIFECYCLE: Case[] = [
+  {
+    name: "text delta for an index never started",
+    base: "text",
+    alter: insert(
+      6,
+      `${TEXT_DELTA.replace('"index": 0', '"index": 5')}, "delta": {"type": "text_delta", "text": "X"}}`,
+    ),
+    expect: {
+      result: { content: "BonXjour" },
+      events: [
+        ["content", "Bon"],
+        ["content", "X"],
+        ["content", "jour  "],
+      ],
+    },
+  },
+  { name: "text delta without index", base: "text", alter: edit(3, '"index": 0, ', ""), expect: {} },
+  {
+    name: "thinking delta for an index never started",
+    base: "tools",
+    alter: insert(
+      4,
+      'data: {"type": "content_block_delta", "index": 7, "delta": {"type": "thinking_delta", "thinking": " encore"}}',
+    ),
+    expect: {
+      result: { thinking: "je pense encore" },
+      events: [
+        ["thinking", "je pense"],
+        ["thinking", " encore"],
+        ...TOOL_EVENTS_WITHOUT_VIDE.slice(1),
+        ["tool", 1, "vide", ""],
+      ],
+    },
+  },
+  {
+    name: "thinking delta after its block stopped",
+    base: "tools",
+    alter: insert(
+      5,
+      'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": " encore"}}',
+    ),
+    expect: {
+      result: {
+        thinking: "je pense encore",
+        thinking_blocks: [{ ...THINKING_BLOCK, thinking: "je pense encore" }, REDACTED_BLOCK],
+      },
+      events: [
+        ["thinking", "je pense"],
+        ["thinking", " encore"],
+        ...TOOL_EVENTS_WITHOUT_VIDE.slice(1),
+        ["tool", 1, "vide", ""],
+      ],
+    },
+  },
+  {
+    name: "json delta after its block stopped",
+    base: "tools",
+    alter: insert(
+      11,
+      'data: {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "x"}}',
+    ),
+    expect: { events: [...TOOL_EVENTS_WITHOUT_VIDE, ["tool", 0, "", "x"], ["tool", 1, "vide", ""]] },
+  },
+  {
+    name: "signature delta for an index never started",
+    base: "tools",
+    alter: insert(
+      4,
+      'data: {"type": "content_block_delta", "index": 7, "delta": {"type": "signature_delta", "signature": "Z"}}',
+    ),
+    expect: {},
+  },
+];
+
 /** `error` event inserted after the first text delta. */
 function streamError(error: string, extra = ""): Case["alter"] {
   return insert(4, "event: error", `data: {"type": "error", "error": ${error}${extra}}`);
@@ -1024,6 +1100,7 @@ for (const [group, cases] of [
   ["content_block_start", BLOCK_START],
   ["content_block_delta", BLOCK_DELTA],
   ["content_block_stop", BLOCK_STOP],
+  ["block lifecycle", BLOCK_LIFECYCLE],
   ["error events", ERRORS],
 ] as const)
   describe(`Anthropic stream events today: ${group}`, () => {

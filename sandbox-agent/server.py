@@ -107,6 +107,7 @@ import io
 import itertools
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -469,7 +470,12 @@ class _Sortie:
 
     def json(self, obj: Dict[str, Any]) -> None:
         self._vider()
-        self._trame(b"J", json.dumps(obj, separators=(",", ":")).encode())
+        try:
+            brut = json.dumps(obj, separators=(",", ":"), allow_nan=False).encode()
+        except ValueError as e:                          # never a non-JSON literal: an error frame instead
+            _log.error("[agent] frame not serialisable: %s", e)
+            brut = b'{"error":"internal","message":"reply not serialisable"}'
+        self._trame(b"J", brut)
 
     def fermer(self) -> None:
         self._vider()
@@ -2254,7 +2260,26 @@ def _entier_sur(v: Any) -> Optional[int]:
 
 
 def _reel_sur(v: Any) -> Optional[float]:
-    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return None
+    try:
+        r = float(v)
+    except OverflowError:                                # integer beyond the float range
+        return None
+    return r if math.isfinite(r) else None
+
+
+def _refuser_non_fini(texte: str) -> float:
+    """parse_constant/parse_float hook: a non-finite number makes the whole JSON text invalid (ValueError)."""
+    r = float(texte)
+    if not math.isfinite(r):
+        raise ValueError("non-finite number")
+    return r
+
+
+def _json_fini(brut: Any) -> Any:
+    """json.loads that refuses NaN, Infinity and out-of-range floats such as 1e999."""
+    return json.loads(brut, parse_constant=_refuser_non_fini, parse_float=_refuser_non_fini)
 
 
 def _env_job(extra: Any, racine: str, ident: str) -> Dict[str, str]:
@@ -2525,9 +2550,8 @@ class _Job:
                 "log_lines": self.nb_lignes(), "log_bytes": self.taille, "disarmed": self.desarmes}
 
     def duree(self) -> float:
-        if self.ended_at is not None:
-            return max(0.0, self.ended_at - self.started_at)
-        return max(0.0, time.monotonic() - self.t0)
+        d = max(0.0, (self.ended_at - self.started_at) if self.ended_at is not None else time.monotonic() - self.t0)
+        return d if math.isfinite(d) else 0.0           # stored values may overflow the subtraction
 
     def nb_lignes(self) -> int:
         return self.lignes + (1 if self.partiel else 0)
@@ -2657,7 +2681,7 @@ class _Jobs:
         """Fiche relue et vérifiée ; ``None`` si elle manque ou ne tient pas."""
         b = _lire_petit(self._fichier(ident, "json"), 1 << 20)
         try:
-            d = json.loads(b) if b else None
+            d = _json_fini(b) if b else None
         except (ValueError, RecursionError):
             return None
         if not isinstance(d, dict) or d.get("id") != ident:
@@ -2942,7 +2966,7 @@ class _Jobs:
         evenements = []
         for ligne in (_lire_petit(os.path.join(bg, _JOBS_EVENEMENTS), 8 << 20, fin=True) or b"").split(b"\n"):
             try:
-                e = json.loads(ligne)
+                e = _json_fini(ligne)
             except (ValueError, RecursionError):
                 continue
             if (isinstance(e, dict) and (_entier_sur(e.get("seq")) or 0) > 0
@@ -3547,7 +3571,11 @@ class _Gestionnaire(BaseHTTPRequestHandler):
 
     # ── réponses ───────────────────────────────────────────────────────────
     def _json(self, statut: int, obj: Dict[str, Any]) -> None:
-        brut = json.dumps(obj, separators=(",", ":")).encode()
+        try:
+            brut = json.dumps(obj, separators=(",", ":"), allow_nan=False).encode()
+        except ValueError as e:                          # never a non-JSON literal: a 500 instead
+            _log.error("[agent] reply not serialisable: %s", e)
+            statut, brut = 500, b'{"error":"internal","message":"reply not serialisable"}'
         self.send_response(statut)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(brut)))
@@ -3589,7 +3617,13 @@ class _Gestionnaire(BaseHTTPRequestHandler):
                 yield {"error": "internal", "message": f"{type(e).__name__}: {e}"}
         vide = time.monotonic()
         for obj in lignes():
-            b = json.dumps(obj, separators=(",", ":")).encode() + b"\n"
+            try:
+                b = json.dumps(obj, separators=(",", ":"), allow_nan=False).encode() + b"\n"
+            except ValueError as e:                      # never a non-JSON literal: last line is an error
+                _log.error("[agent] stream line not serialisable: %s", e)
+                b = b'{"error":"internal","message":"reply not serialisable"}\n'
+                tampon.append(b)
+                break
             tampon.append(b)
             taille += len(b)
             if taille >= 65536 or time.monotonic() - vide >= 1.0:
@@ -3645,7 +3679,7 @@ class _Gestionnaire(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Content-Length", str(n))
-            self.send_header("X-Elpis-Stat", json.dumps(infos))
+            self.send_header("X-Elpis-Stat", json.dumps(infos, allow_nan=False))
             self.end_headers()
             os.lseek(fd, debut, os.SEEK_SET)
             while n:

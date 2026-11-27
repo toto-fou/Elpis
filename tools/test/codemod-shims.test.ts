@@ -55,6 +55,7 @@ function fixture(files: Record<string, string>): string {
         module: "preserve",
         moduleResolution: "bundler",
         strict: true,
+        noUncheckedIndexedAccess: true,
         allowImportingTsExtensions: true,
         noEmit: true,
         types: [],
@@ -363,7 +364,7 @@ describe("shims.mts", () => {
     const root = fixture({
       "apps/core/src/memory/magasin.ts": body("computeEntryId"),
       "apps/core/src/context/elagage.ts": body("userSuffixSig"),
-      "packages/sandbox/src/profils.ts": body("netcfgHash"),
+      "packages/sandbox/src/profils.ts": `${body("netcfgHash")}export function etiquetteDomaines(s: string): string { return s; }\n`,
       "apps/core/src/memory/other.ts": body("remember"),
     });
     const r = await run(root, ["apps", "packages/sandbox"]);
@@ -387,6 +388,20 @@ describe("shims.mts", () => {
       "excluded:canonical-K9": 1,
       "excluded:canonical-K10-K11": 1,
     });
+  });
+
+  it("an excluded function bound to a variable (arrow) is skipped by name too, and a name the file no longer defines fails the run", async () => {
+    const root = fixture({
+      "apps/core/src/turn/execution.ts": `${imp("prefixePy")}export const corpsWorker = (s: string): string => prefixePy(s, 3);\nexport const other = (s: string): string => prefixePy(s, 3);\n`,
+    });
+    await run(root, ["apps"]);
+    const out = read(root, "apps/core/src/turn/execution.ts");
+    expect(out).toContain(`const corpsWorker = (s: string): string => prefixePy(s, 3);`);
+    expect(out).toContain(`const other = (s: string): string => safeSlice(s, 0, 3);`);
+    const renamed = fixture({
+      "apps/core/src/turn/execution.ts": `${imp("prefixePy")}export const corpsRenamed = (s: string): string => prefixePy(s, 3);\n`,
+    });
+    await expect(run(renamed, ["apps"])).rejects.toThrow(/corpsWorker.*does not define/);
   });
 
   it("computes and prints the mixed-unit files and leaves their length and cut calls", async () => {

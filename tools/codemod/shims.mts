@@ -1,22 +1,55 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation string helpers of @elpis/common by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--batch <n>] <file|folder>…`. */
+/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation helpers of @elpis/common (strings, coercions, dict access) by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…`. */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import type * as TS from "typescript";
 
-/** What a rule demands of one argument: its static type, and for `nonEmptyStringLiteral` a non-empty literal type. */
-export type ArgKind = "string" | "number" | "nonEmptyStringLiteral";
+/**
+ * What a rule demands of one argument: its static type (`...OrNullish`: the same plus `undefined` and `null`; `array`:
+ * `T[]` or `readonly T[]` with `T` not `any`) or a non-empty string literal type (`nonEmptyStringLiteral`).
+ */
+export type ArgKind =
+  | "string"
+  | "number"
+  | "nonEmptyStringLiteral"
+  | "boolean"
+  | "booleanOrNullish"
+  | "stringOrNullish"
+  | "numberOrNullish"
+  | "array";
+
+const ARG_KINDS: readonly ArgKind[] = [
+  "string",
+  "number",
+  "nonEmptyStringLiteral",
+  "boolean",
+  "booleanOrNullish",
+  "stringOrNullish",
+  "numberOrNullish",
+  "array",
+];
 
 export interface ShimRule {
   readonly helper: string;
   /** Positional argument kinds; the call must have exactly this many arguments, plus any number of `rest` ones. Several rules may share a helper when their arities differ. */
   readonly args: readonly ArgKind[];
   readonly rest?: ArgKind;
-  /** Replacement text: `{0}`, `{1}` are arguments, `{*}` all of them joined by ", ". */
+  /**
+   * Replacement text: `{0}`, `{1}` are arguments, `{*}` all of them joined by ", ". `{0:p}` is an argument used as an
+   * operand or receiver (parenthesised unless primary, optional chains included).
+   */
   readonly to: string;
+  /** Replacement used instead of `to` when the call is the test of an `if`/`while`/`?:`/`!`/`&&`/`||` that is itself a test. */
+  readonly toTest?: string;
+  /** `value`: the call result is used, a call that is a whole statement is left (a bare expression there fails the lint); absent: anywhere. */
+  readonly where?: "value";
+  /** Arguments (by index) the replacement evaluates later or less often: they must be a name or a literal. */
+  readonly pureArgs?: readonly number[];
+  /** Type parameters and `{}` are refused, nullish members are told apart (the 4.4 rules). */
+  readonly strictTypes?: boolean;
   /** Names of @elpis/common the replacement text uses (imported by the tool when missing). */
   readonly imports?: readonly string[];
   readonly note?: string;
@@ -28,6 +61,10 @@ export interface Tally {
 }
 export interface ShimReport {
   readonly helpers: Record<string, Tally>;
+  /** With `listCalls`: one line `file:line helper outcome` per counted call. */
+  calls?: string[];
+  /** Rewritten calls per rule (`helper(arg kinds)`), then per component. */
+  readonly rules: Record<string, Record<string, number>>;
   /** The same counts per component (package, app, core feature folder), with the files touched. */
   readonly components: Record<string, Tally & { files: number }>;
   readonly files: Record<string, number>;
@@ -43,6 +80,8 @@ export interface ShimOptions {
   readonly paths: readonly string[];
   readonly rules: readonly ShimRule[];
   readonly dryRun?: boolean;
+  /** Fill `calls` of the report. */
+  readonly listCalls?: boolean;
   /** Files per TypeScript program (memory bound); default 40. */
   readonly batch?: number;
   /** Keep the touched files prettier-clean (only when they were clean before); default true. */
@@ -83,6 +122,12 @@ export interface CallExclusion {
 
 const STRIPS = ["stripPy", "lstripPy", "rstripPy"];
 const CUTS = ["longueurPy", "prefixePy", "suffixePy"];
+/** The coercion and dict-access helpers of step 4.4 (counted as "no-rule" when a table gives a rule for one of them). */
+export const COERCIONS: readonly string[] = (
+  "veritePy ouPy texteOu texteNet nonVidePy intPy floatPy entierOuNulPy estEntierPy " +
+  "getPy getOu lire poserCle exigerDict dictPy copieDict mettreAJourPy inPy contientPy itemPy " +
+  "iterPy iterExige copieProfondePy cleHashPy nomTypePy"
+).split(" ");
 
 export const EXCLUDED_CALLS: readonly CallExclusion[] = [
   { file: /^apps\/core\/src\/memory\/magasin\.ts$/, functions: ["computeEntryId"], reason: "canonical-K8" },
@@ -107,7 +152,7 @@ export const EXCLUDED_CALLS: readonly CallExclusion[] = [
   },
   {
     file: /^apps\/core\/src\/loop\/texte-direct\.ts$/,
-    functions: ["liveStreamRest", "partEmettable", "apres", "onToken", "flush", "prefixerDejaEmis"],
+    functions: ["liveStreamRest", "partEmettable", "onToken", "flush", "prefixerDejaEmis"],
     reason: "streamed-text-units",
   },
   {
@@ -173,6 +218,25 @@ export const EXCLUDED_CALLS: readonly CallExclusion[] = [
     helpers: CUTS,
     reason: "skill-slug",
   },
+  // K13: exact-integer values of the sandbox agent (size, mtime_ns, ino) and the ETag computed from them.
+  {
+    file: /^packages\/fichiers\/src\/agent\.ts$/,
+    functions: ["objetJson", "entierBorne", "entreeValide"],
+    helpers: COERCIONS,
+    reason: "canonical-K13",
+  },
+  {
+    file: /^apps\/toolhost\/src\/reponse-agent\.ts$/,
+    functions: ["etagAgent", "mtimeS", "entier", "entierPy", "reponseAgent"],
+    helpers: COERCIONS,
+    reason: "canonical-K13",
+  },
+  {
+    file: /^packages\/fichiers\/src\/ecritures\.ts$/,
+    functions: ["sandboxStatMtime"],
+    helpers: COERCIONS,
+    reason: "canonical-K13",
+  },
 ];
 
 /** Every helper of the families S1, S2 and B: a call with no rule is still counted, as "no-rule". */
@@ -194,7 +258,7 @@ function loadTypeScript(): typeof TS {
 
 export function validateRules(table: unknown): ShimRule[] {
   if (!Array.isArray(table)) throw new Error("the rules must be a JSON array");
-  const kinds = new Set<string>(["string", "number", "nonEmptyStringLiteral"]);
+  const kinds = new Set<string>(ARG_KINDS);
   return table.map((raw: unknown, i) => {
     const r = raw as Partial<ShimRule> | null;
     if (
@@ -205,7 +269,11 @@ export function validateRules(table: unknown): ShimRule[] {
       !r.args.every((a) => kinds.has(a as string)) ||
       (r.rest !== undefined && !kinds.has(r.rest)) ||
       (r.imports !== undefined &&
-        !(Array.isArray(r.imports) && r.imports.every((n) => typeof n === "string")))
+        !(Array.isArray(r.imports) && r.imports.every((n) => typeof n === "string"))) ||
+      (r.toTest !== undefined && typeof r.toTest !== "string") ||
+      (r.where !== undefined && r.where !== "value") ||
+      (r.pureArgs !== undefined &&
+        !(Array.isArray(r.pureArgs) && r.pureArgs.every((n) => Number.isInteger(n))))
     )
       throw new Error(`rule ${i}: {helper, args, to} expected`);
     return r as ShimRule;
@@ -263,8 +331,11 @@ function render(text: string, edits: readonly Edit[], start: number, end: number
   return out + text.slice(pos, end);
 }
 
-/** One counted call: the helper and `rewritten` or the reason it was left. */
-type Count = readonly [helper: string, key: string];
+/** One counted call: the helper, `rewritten` or the reason it was left, and the id of the rule that rewrote it. */
+type Count = readonly [helper: string, key: string, rule?: string, line?: number];
+
+const ruleId = (r: ShimRule): string =>
+  `${r.helper}(${[...r.args, ...(r.rest ? [`...${r.rest}`] : [])].join(", ")})`;
 
 interface Ctx {
   readonly ts: typeof TS;
@@ -290,41 +361,77 @@ function realpathSafe(ts: typeof TS, f: string): string {
   return ts.sys.realpath?.(f) ?? f;
 }
 
-/** Why a type is not exactly what a kind needs, or null when it is. */
-function typeProblem(ctx: Ctx, type: TS.Type, kind: "string" | "number"): string | null {
+/**
+ * Why a type is not exactly what a kind needs, or null when it is. `strict` (the 4.4 rules): a type parameter is
+ * refused (otherwise its constraint is read) and the object kinds `array` and `dict` are known.
+ */
+function typeProblem(ctx: Ctx, type: TS.Type, kind: ArgKind, strict: boolean): string | null {
   const { ts, checker } = ctx;
   const F = ts.TypeFlags;
-  const flat: TS.Type[] = type.isUnion() ? type.types : [type];
-  const wanted = kind === "string" ? F.StringLike : F.NumberLike;
+  const flat: readonly TS.Type[] = type.isUnion() ? type.types : [type];
+  const nullable = kind.endsWith("OrNullish");
+  const base = kind.replace("OrNullish", "");
+  const wanted =
+    base === "string"
+      ? F.StringLike
+      : base === "number"
+        ? F.NumberLike
+        : base === "boolean"
+          ? F.BooleanLike
+          : 0;
+  const rest: TS.Type[] = [];
   for (const raw of flat) {
     let t = raw;
     if (t.flags & F.Any) return "any";
     if (t.flags & F.Unknown) return "unknown";
     if (t.flags & F.Never) return "never";
-    if (t.flags & F.TypeParameter) {
+    if (t.flags & (strict ? F.InstantiableNonPrimitive : F.TypeParameter)) {
+      if (strict) return "type-parameter";
       const c = checker.getBaseConstraintOfType(t);
       if (!c || c.flags & (F.Any | F.Unknown)) return "unconstrained-generic";
       t = c;
     }
-    if (t.flags & (F.Undefined | F.Null | F.Void))
+    if (t.flags & (F.Undefined | F.Null | F.Void)) {
+      if (nullable && t.flags & (F.Undefined | F.Null)) continue;
       return flat.length > 1 ? "union-with-undefined" : "type-undefined";
-    if (t.flags & wanted) continue;
-    if (t.flags & F.Intersection && (t as TS.IntersectionType).types.some((m) => m.flags & wanted)) continue;
-    return flat.length > 1 ? "union-type" : `type-${checker.typeToString(raw)}`;
+    }
+    if (wanted) {
+      if (t.flags & wanted) continue;
+      if (t.flags & F.Intersection && (t as TS.IntersectionType).types.some((m) => m.flags & wanted))
+        continue;
+      return flat.length > 1 ? "union-type" : `type-${checker.typeToString(raw)}`;
+    }
+    rest.push(t);
   }
-  return null;
+  if (wanted) return flat.every((t) => t.flags & (F.Undefined | F.Null)) ? "type-undefined" : null;
+  if (rest.length !== 1) return "union-type";
+  const t = rest[0]!;
+  if (base === "array") {
+    if (!checker.isArrayType(t)) return `type-${checker.typeToString(t)}`;
+    const element = checker.getTypeArguments(t as TS.TypeReference)[0];
+    return !element || element.flags & F.Any ? "any-array" : null;
+  }
+  return `kind-${kind}`;
+}
+
+/** True when the expression contains a type assertion, `as` cast or non-null assertion: its static type is then a claim, not a proof. */
+function hasAssertion(ts: typeof TS, e: TS.Node): boolean {
+  if (ts.isAsExpression(e) || ts.isTypeAssertionExpression(e) || ts.isNonNullExpression(e)) return true;
+  return ts.forEachChild(e, (c) => (hasAssertion(ts, c) ? true : undefined)) ?? false;
 }
 
 /** Why an argument does not satisfy a kind, or null when it does. */
-function argProblem(ctx: Ctx, arg: TS.Expression, kind: ArgKind): string | null {
+function argProblem(ctx: Ctx, arg: TS.Expression, kind: ArgKind, strict: boolean): string | null {
+  if (strict && hasAssertion(ctx.ts, arg)) return "asserted-type";
   const type = ctx.checker.getTypeAtLocation(arg);
-  if (kind !== "nonEmptyStringLiteral") return typeProblem(ctx, type, kind);
-  const p = typeProblem(ctx, type, "string");
+  if (kind !== "nonEmptyStringLiteral") return typeProblem(ctx, type, kind, strict);
+  const p = typeProblem(ctx, type, "string", strict);
   if (p) return p;
-  const flat: TS.Type[] = type.isUnion() ? type.types : [type];
+  const flat: readonly TS.Type[] = type.isUnion() ? type.types : [type];
   return flat.every((t) => t.isStringLiteral() && t.value !== "") ? null : "non-literal-arg";
 }
 
+/** Loose positions: the text of a call can be put there without parentheses, unless it is a comma, assignment, arrow or conditional (the rules never emit one in a value position). */
 function isSafeContext(ts: typeof TS, call: TS.CallExpression): boolean {
   const p = call.parent;
   return (
@@ -337,15 +444,72 @@ function isSafeContext(ts: typeof TS, call: TS.CallExpression): boolean {
     ts.isTemplateSpan(p) ||
     ts.isParenthesizedExpression(p) ||
     ts.isExpressionStatement(p) ||
+    ((ts.isIfStatement(p) || ts.isWhileStatement(p) || ts.isDoStatement(p)) && p.expression === call) ||
+    (ts.isForStatement(p) && p.condition === call) ||
     (ts.isArrowFunction(p) && p.body === call)
   );
 }
 
-/** True when `text`, as an expression, can take `.member` or a unary minus in front without parentheses (decided on the rendered text, after nested rewrites). */
-function isPrimaryText(ts: typeof TS, text: string): boolean {
+/** True when only the truthiness of the call result is used: the test of an `if`/`while`/`do`/`for`/`?:`, a `!` operand, or an operand of `&&`/`||` that is itself such a test. */
+function isTestPosition(ts: typeof TS, call: TS.Expression): boolean {
+  let n: TS.Node = call;
+  for (;;) {
+    const p: TS.Node = n.parent;
+    if (ts.isParenthesizedExpression(p)) n = p;
+    else if (
+      ts.isBinaryExpression(p) &&
+      [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken].includes(p.operatorToken.kind)
+    )
+      n = p;
+    else if (ts.isPrefixUnaryExpression(p)) return p.operator === ts.SyntaxKind.ExclamationToken;
+    else if (ts.isIfStatement(p) || ts.isWhileStatement(p) || ts.isDoStatement(p)) return p.expression === n;
+    else if (ts.isForStatement(p)) return p.condition === n;
+    else if (ts.isConditionalExpression(p)) return p.condition === n;
+    else return false;
+  }
+}
+
+/** A comparison needs no parentheses as an operand of `&&`, `||`, `??` or as the condition of `?:`. */
+function isComparisonIn(ts: typeof TS, call: TS.CallExpression, text: string): boolean {
+  const K = ts.SyntaxKind;
+  const e = parseExpression(ts, text);
+  const comparison =
+    e !== undefined &&
+    ts.isBinaryExpression(e) &&
+    [K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.GreaterThanToken, K.LessThanToken].includes(
+      e.operatorToken.kind,
+    );
+  const p = call.parent;
+  return (
+    comparison &&
+    ((ts.isBinaryExpression(p) &&
+      [K.AmpersandAmpersandToken, K.BarBarToken, K.QuestionQuestionToken].includes(p.operatorToken.kind)) ||
+      (ts.isConditionalExpression(p) && p.condition === call))
+  );
+}
+
+/** True for a name or a literal: evaluating it later or not at all cannot be seen (a member read could run a getter). */
+function isPure(ts: typeof TS, e: TS.Node): boolean {
+  const K = ts.SyntaxKind;
+  if (ts.isParenthesizedExpression(e)) return isPure(ts, e.expression);
+  return (
+    ts.isIdentifier(e) ||
+    ts.isStringLiteralLike(e) ||
+    ts.isNumericLiteral(e) ||
+    [K.ThisKeyword, K.TrueKeyword, K.FalseKeyword, K.NullKeyword].includes(e.kind)
+  );
+}
+
+/** The text parsed as an expression, or undefined. */
+function parseExpression(ts: typeof TS, text: string): TS.Expression | undefined {
   const sf = ts.createSourceFile("expr.ts", `const _ = ${text};`, ts.ScriptTarget.Latest, false);
   const st = sf.statements[0];
-  const e = st && ts.isVariableStatement(st) ? st.declarationList.declarations[0]?.initializer : undefined;
+  return st && ts.isVariableStatement(st) ? st.declarationList.declarations[0]?.initializer : undefined;
+}
+
+/** True when `text`, as an expression, can take `.member` or a unary minus in front without parentheses (decided on the rendered text, after nested rewrites). */
+function isPrimaryText(ts: typeof TS, text: string): boolean {
+  const e = parseExpression(ts, text);
   return (
     e !== undefined &&
     (ts.isIdentifier(e) ||
@@ -363,17 +527,42 @@ function isPrimaryText(ts: typeof TS, text: string): boolean {
   );
 }
 
+/** Primary, and not an optional chain (`(a?.b).c` and `a?.b.c` differ when `a` is nullish). */
+function isOperandText(ts: typeof TS, text: string): boolean {
+  const e = parseExpression(ts, text);
+  return isPrimaryText(ts, text) && !(e && e.flags & ts.NodeFlags.OptionalChain);
+}
+
+/** The name a function is known by (declaration, method, or arrow or function expression bound to a variable or property), or undefined. */
+function functionName(ts: typeof TS, n: TS.Node): string | undefined {
+  if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name) return n.name.getText();
+  if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) {
+    const p = n.parent;
+    if ((ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p)) && ts.isIdentifier(p.name))
+      return p.name.text;
+  }
+  return undefined;
+}
+
 /** Names of the functions around a node, innermost first. */
 function enclosingFunctions(ts: typeof TS, node: TS.Node): string[] {
   const out: string[] = [];
   for (let n: TS.Node | undefined = node.parent; n; n = n.parent) {
-    if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name) out.push(n.name.getText());
-    else if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) {
-      const p = n.parent;
-      if ((ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p)) && ts.isIdentifier(p.name))
-        out.push(p.name.text);
-    }
+    const name = functionName(ts, n);
+    if (name !== undefined) out.push(name);
   }
+  return out;
+}
+
+/** Every function name of a file, as the exclusions know them. */
+function definedFunctions(ts: typeof TS, sf: TS.SourceFile): Set<string> {
+  const out = new Set<string>();
+  const walk = (n: TS.Node): void => {
+    const name = functionName(ts, n);
+    if (name !== undefined) out.add(name);
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
   return out;
 }
 
@@ -423,6 +612,15 @@ function planFile(
   exclusions: readonly CallExclusion[],
 ): FilePlan {
   const { ts } = ctx;
+  for (const x of exclusions) {
+    if (!x.functions || !x.file.test(rel)) continue;
+    const defined = definedFunctions(ts, sf);
+    for (const name of x.functions)
+      if (!defined.has(name))
+        throw new Error(
+          `exclusion "${x.reason}" names the function ${name}, which ${rel} does not define: it was renamed or moved, and its guard would silently stop working`,
+        );
+  }
   const plan: { -readonly [K in keyof FilePlan]: FilePlan[K] } = {
     edits: [],
     rewrittenLocals: new Set(),
@@ -470,7 +668,13 @@ function planFile(
         member && ts.isCallExpression(parent.parent) && parent.parent.expression === parent;
       if (!callee && !memberCallee && !(ts.isPropertyAssignment(parent) && parent.name === node)) {
         const n = shimName(ctx, node, names);
-        if (n) plan.counts.push([n, "value-not-called"]);
+        if (n)
+          plan.counts.push([
+            n,
+            "value-not-called",
+            undefined,
+            sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+          ]);
       }
     }
     ts.forEachChild(node, visit);
@@ -488,46 +692,91 @@ function planFile(
   plan.mixedUnit = has("longueurPy") && (has("findPy") || variableCut);
 
   const handle = (call: TS.CallExpression, name: string): void => {
-    const left = (why: string): void => void plan.counts.push([name, why]);
+    const left = (why: string): void =>
+      void plan.counts.push([
+        name,
+        why,
+        undefined,
+        sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
+      ]);
     const candidates = ctx.rules.get(name);
     if (!candidates) return left("no-rule");
     const args = call.arguments;
-    const rule = candidates.find((r) =>
+    const sameArity = candidates.filter((r) =>
       r.rest ? args.length >= r.args.length : args.length === r.args.length,
     );
-    if (!rule) return left("arity");
+    if (!sameArity.length) return left("arity");
     const why = exclusionReason(ts, rel, name, call, exclusions);
     if (why) return left(why);
     if (plan.mixedUnit && ["longueurPy", "prefixePy", "suffixePy"].includes(name))
       return left("mixed-unit-file");
     if (args.some((a) => ts.isSpreadElement(a))) return left("spread");
     if (call.typeArguments?.length) return left("type-arguments");
-    const clash = (rule.imports ?? []).some((n) => identifiers.has(n) && !importedFromCommon.has(n));
-    if (clash) return left("name-clash");
-    let problem: string | null = null;
-    for (const [i, a] of args.entries()) problem ??= argProblem(ctx, a, rule.args[i] ?? rule.rest!);
-    if (problem) return left(problem);
+    // The first rule of the table whose imports are free and whose argument kinds all hold; else the last one's problem.
+    let rule: ShimRule | undefined;
+    let lastProblem: string | null = null;
+    for (const r of sameArity) {
+      let problem: string | null = (r.imports ?? []).some(
+        (n) => identifiers.has(n) && !importedFromCommon.has(n),
+      )
+        ? "name-clash"
+        : null;
+      if (!problem)
+        for (const [i, a] of args.entries())
+          problem ??= argProblem(ctx, a, r.args[i] ?? r.rest!, r.strictTypes === true);
+      if (!problem) {
+        rule = r;
+        break;
+      }
+      lastProblem = problem;
+    }
+    if (!rule) return left(lastProblem ?? "no-rule");
+    if (rule.where === "value" && ts.isExpressionStatement(call.parent)) return left("discarded-result");
+    if ((rule.pureArgs ?? []).some((i) => !isPure(ts, args[i]!))) return left("effectful-argument");
+    const testPosition = rule.toTest !== undefined && isTestPosition(ts, call);
+    if (
+      testPosition &&
+      args.some(
+        (a) =>
+          ts.isLiteralExpression(a) ||
+          a.kind === ts.SyntaxKind.TrueKeyword ||
+          a.kind === ts.SyntaxKind.FalseKeyword,
+      )
+    )
+      return left("literal-test");
     const start = call.getStart(sf);
     let outside = text.slice(start, call.getEnd());
     for (const [s, e] of args.map((a) => [a.getStart(sf), a.getEnd()] as const).reverse())
       outside = outside.slice(0, s - start) + outside.slice(e - start);
     if (/\/[/*]/.test(outside)) return left("comment-in-call");
+    const chosen = rule;
     plan.edits.push({
       start,
       end: call.getEnd(),
       build: (inner) => {
         const argText = args.map((a) => inner(a.getStart(sf), a.getEnd()));
-        if (rule.to === "{0}")
+        const template = testPosition ? chosen.toTest! : chosen.to;
+        if (template === "{0}")
           return isSafeContext(ts, call) || isPrimaryText(ts, argText[0]!) ? argText[0]! : `(${argText[0]!})`;
-        return rule.to
+        const out = template
           .replaceAll("{*}", argText.join(", "))
-          .replace(/(-?)\{(\d)\}(\.?)/g, (_m, neg: string, d: string, dot: string) => {
-            const t = argText[Number(d)]!;
+          .replace(/(-?)\{(\d)(?::(p))?\}(\.?)/g, (_m, neg: string, d: string, form: string, dot: string) => {
+            const i = Number(d);
+            const t = argText[i]!;
+            if (form === "p") return `${isOperandText(ts, t) ? t : `(${t})`}${dot}`;
             return (neg || dot) && !isPrimaryText(ts, t) ? `${neg}(${t})${dot}` : `${neg}${t}${dot}`;
           });
+        return isSafeContext(ts, call) || isPrimaryText(ts, out) || isComparisonIn(ts, call, out)
+          ? out
+          : `(${out})`;
       },
     });
-    plan.counts.push([name, "rewritten"]);
+    plan.counts.push([
+      name,
+      "rewritten",
+      ruleId(rule),
+      sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
+    ]);
     for (const n of rule.imports ?? []) plan.needs.add(n);
     if (ts.isIdentifier(call.expression)) plan.rewrittenLocals.add(call.expression.text);
   };
@@ -631,6 +880,10 @@ function optionsFor(
           throw new Error(
             `${cfg}: strictNullChecks is off, the checker cannot tell string from string | undefined`,
           );
+        if (!options.noUncheckedIndexedAccess)
+          throw new Error(
+            `${cfg}: noUncheckedIndexedAccess is off, an index read is typed without undefined`,
+          );
         cache.set(cfg, options);
       }
       return { key: cfg, options };
@@ -714,10 +967,15 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
   const root = realpathSync(opts.root);
   const rules = new Map<string, ShimRule[]>();
   for (const r of opts.rules) (rules.get(r.helper) ?? rules.set(r.helper, []).get(r.helper)!).push(r);
-  const names = new Set([...HELPERS, ...rules.keys()]);
+  const names = new Set([
+    ...HELPERS,
+    ...rules.keys(),
+    ...([...rules.keys()].some((h) => COERCIONS.includes(h)) ? COERCIONS : []),
+  ]);
   const mention = new RegExp(`\\b(${[...names].join("|")})\\b`);
   const result: ShimReport = {
     helpers: {},
+    rules: {},
     components: {},
     files: {},
     excluded: [],
@@ -726,9 +984,14 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
     diagnostics: [],
     dryRun: opts.dryRun === true,
   };
-  const count = (file: string, helper: string, key: string): void => {
+  const count = (file: string, helper: string, key: string, rule?: string, line?: number): void => {
+    if (opts.listCalls && line !== undefined) (result.calls ??= []).push(`${file}:${line} ${helper} ${key}`);
     tally((result.helpers[helper] ??= { rewritten: 0, left: {} }), key);
     tally((result.components[componentOf(file)] ??= { rewritten: 0, left: {}, files: 0 }), key);
+    if (rule && key === "rewritten") {
+      const per = (result.rules[rule] ??= {});
+      per[componentOf(file)] = (per[componentOf(file)] ?? 0) + 1;
+    }
   };
   const wantFormat = opts.format !== false && !opts.dryRun;
   const prettier = wantFormat ? await loadPrettier(root) : null;
@@ -766,7 +1029,7 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
         const plan = planFile(ctx, sf, names, f, EXCLUDED_CALLS);
         if (plan.mixedUnit) result.mixedUnit.push(f);
         if (!plan.edits.length) {
-          for (const [h, k] of plan.counts) count(f, h, k);
+          for (const [h, k, r, l] of plan.counts) count(f, h, k, r, l);
           continue;
         }
         plan.edits.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -783,8 +1046,8 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
       const fresh = newDiagnostics(ts, root, options, pending);
       for (const p of pending) {
         const bad = fresh.get(p.file) ?? [];
-        for (const [h, k] of p.plan.counts)
-          count(p.file, h, bad.length && k === "rewritten" ? "blocked-by-diagnostic" : k);
+        for (const [h, k, r, l] of p.plan.counts)
+          count(p.file, h, bad.length && k === "rewritten" ? "blocked-by-diagnostic" : k, r, l);
         if (bad.length) {
           result.diagnostics.push(...bad);
           continue;
@@ -842,6 +1105,15 @@ export function formatReport(r: ShimReport): string {
     );
   }
   lines.push(`TOTAL: ${verb} ${rewritten}, left ${left}, files ${Object.keys(r.files).length}`);
+  const ruleLines = Object.entries(r.rules).sort(([a], [b]) => a.localeCompare(b));
+  if (ruleLines.length) lines.push("", "PER RULE (calls, then per component)");
+  for (const [id, per] of ruleLines)
+    lines.push(
+      `${id}: ${verb} ${sum(per)} (${Object.entries(per)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([c, n]) => `${c}=${n}`)
+        .join(" ")})`,
+    );
   lines.push("", "PER COMPONENT (calls, left with reasons, files touched)");
   for (const [c, t] of Object.entries(r.components).sort(([a], [b]) => a.localeCompare(b)))
     lines.push(
@@ -850,6 +1122,7 @@ export function formatReport(r: ShimReport): string {
   lines.push("", `MIXED-UNIT FILES (${r.mixedUnit.length})`);
   for (const f of r.mixedUnit) lines.push(`MIXED ${f}`);
   for (const f of r.excluded) lines.push(`EXCLUDED ${f}`);
+  for (const c of r.calls ?? []) lines.push(`CALL ${c}`);
   for (const n of r.notes) lines.push(`NOTE ${n}`);
   for (const d of r.diagnostics) lines.push(`DIAGNOSTIC ${d}`);
   return lines.join("\n");
@@ -863,7 +1136,7 @@ async function main(args: string[]): Promise<number> {
     const paths = args.filter((a, i) => !a.startsWith("--") && !flagsWithValue.includes(args[i - 1] ?? ""));
     if (!paths.length)
       throw new Error(
-        "usage: shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--batch <n>] <file|folder>…",
+        "usage: shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…",
       );
     const root = value("--root") ?? process.cwd();
     const rulesFile =
@@ -874,6 +1147,7 @@ async function main(args: string[]): Promise<number> {
       paths,
       rules: validateRules(JSON.parse(readFileSync(rulesFile, "utf8")) as unknown),
       dryRun: args.includes("--dry-run"),
+      listCalls: args.includes("--calls"),
       ...(batch ? { batch: Number(batch) } : {}),
     });
     console.log(args.includes("--json") ? JSON.stringify(r, null, 2) : formatReport(r));

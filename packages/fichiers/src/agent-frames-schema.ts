@@ -18,7 +18,6 @@ export type ErrorFrame = z.infer<typeof errorFrameSchema>;
 
 /** `GET /v1/hello`: only the version is read. A handshake must read the hello of any agent version (an older one is relaunched), so nothing else is required. */
 export const helloSchema = z.object({ version: z.string() });
-export type HelloFrame = z.infer<typeof helloSchema>;
 
 // ── stat ───────────────────────────────────────────────────────────────
 
@@ -149,6 +148,7 @@ export const extractResultSchema = z.object({
   bytes: exactCount,
   omitted: count,
   conflicts: count,
+  conflict_paths: z.array(z.string()),
 });
 export type ExtractResult = z.infer<typeof extractResultSchema>;
 
@@ -271,9 +271,10 @@ export const jobCardSchema = z.object({
   disarmed: z.array(z.object({ spec: z.string(), reason: z.string() })),
 });
 export type JobCard = z.infer<typeof jobCardSchema>;
-export const jobsReplySchema = z.object({ jobs: z.array(jobCardSchema) });
+/** The cards come from `.bg/job-*.json`, which code in the sandbox can rewrite: the list is read first, each card on its own. */
+export const jobsReplySchema = z.object({ jobs: z.array(z.unknown()) });
 
-/** A job event of `/v1/jobs/watch`: `seq`, `job_id`, `trigger`, `state` and `still_running` are read here; the rest is forwarded as it comes. */
+/** A job event of `/v1/jobs/watch`, read back from `.bg/jobs-events.ndjson` (rewritable from the sandbox, possibly written by an older agent), so each event is read on its own. `seq`, `job_id`, `trigger`, `state` and `still_running` are read here; the other listed keys are only passed on; keys not listed are dropped. */
 export const jobEventSchema = z.object({
   seq: z.number().int().positive(),
   job_id: jobId,
@@ -296,11 +297,10 @@ export const jobEventSchema = z.object({
 export type JobEvent = z.infer<typeof jobEventSchema>;
 export const watchDoneSchema = z.object({
   done: z.literal(true),
-  last_seq: count,
+  last_seq: exactCount,
   running: count,
   reset: z.boolean(),
 });
-export type WatchEnd = Omit<z.infer<typeof watchDoneSchema>, "done">;
 
 // ── refusals ───────────────────────────────────────────────────────────
 
@@ -317,7 +317,7 @@ export const refusalExtrasSchema = z.object({
   stat: readStatSchema.optional(),
 });
 export type RefusalExtras = z.infer<typeof refusalExtrasSchema>;
-/** Body of a status ≥ 400 answer. */
+/** Body of a status ≥ 400 answer; a field that does not fit is dropped on its own (see `parseRefusal`), the code survives. */
 export const refusalSchema = refusalExtrasSchema.extend({
   error: z.string().optional(),
   message: z.string().optional(),

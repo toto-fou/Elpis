@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/fichiers/test/agent-frames-proof.test.ts — proof for the frame schemas: on 10,000 seeded arbitrary values per schema, `parseFrame` returns a value the schema accepts again or throws exactly `AgentError("bad_response", message)`, and never touches its input. */
+/** packages/fichiers/test/agent-frames-proof.test.ts — robustness of `parseFrame` on 10,000 seeded arbitrary values per schema: it returns a value the schema accepts again, or throws exactly `AgentError("bad_response", message)`, and never touches its input (it does not check the schemas against the agent). */
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
@@ -81,7 +81,11 @@ const SEEDS: [string, z.ZodType, string][] = [
   ["appendResultSchema", appendResultSchema, '{"size":7}'],
   ["fsopResultSchema", fsopResultSchema, '{"ok":true,"removed":1}'],
   ["clearResultSchema", clearResultSchema, '{"ok":true,"removed":3,"failed":0}'],
-  ["extractResultSchema", extractResultSchema, '{"files":1,"dirs":0,"bytes":3,"omitted":0,"conflicts":0}'],
+  [
+    "extractResultSchema",
+    extractResultSchema,
+    '{"files":1,"dirs":0,"bytes":3,"omitted":0,"conflicts":0,"conflict_paths":[]}',
+  ],
   ["changesBeginSchema", changesBeginSchema, '{"id":"ab12","complete":true,"files":3}'],
   ["changesDoneSchema", changesDoneSchema, '{"done":true,"total":1,"complete":true}'],
   [
@@ -247,15 +251,15 @@ function fingerprint(v: unknown): string {
 describe("frame schemas on arbitrary input", () => {
   it.each(SEEDS)(
     "%s: parses or refuses as bad_response, never throws else, never mutates",
-    (nom, schema, seed) => {
-      const r = seeded([...nom].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
-      let acceptes = 0;
+    (name, schema, seed) => {
+      const r = seeded([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7));
+      let accepted = 0;
       for (let i = 0; i < 10_000; i++) {
-        const brut = i % 2 === 0 ? mutate(r, seed) : junk(r, 0);
-        const avant = fingerprint(brut);
+        const raw = i % 2 === 0 ? mutate(r, seed) : junk(r, 0);
+        const before = fingerprint(raw);
         let res: unknown;
         try {
-          res = parseFrame(schema, brut, "refused");
+          res = parseFrame(schema, raw, "refused");
         } catch (e) {
           expect(e).toBeInstanceOf(AgentError);
           expect([(e as AgentError).code, (e as AgentError).message, (e as AgentError).status]).toEqual([
@@ -263,16 +267,16 @@ describe("frame schemas on arbitrary input", () => {
             "refused",
             0,
           ]);
-          expect(fingerprint(brut)).toBe(avant);
+          expect(fingerprint(raw)).toBe(before);
           continue;
         }
-        acceptes++;
+        accepted++;
         expect(schema.safeParse(res).success).toBe(true);
-        expect(fingerprint(brut)).toBe(avant);
+        expect(fingerprint(raw)).toBe(before);
       }
       // The seed itself is accepted, and unedited seeds make the success path run for every schema.
       expect(schema.safeParse(objetJson(Buffer.from(seed))).success).toBe(true);
-      expect(acceptes).toBeGreaterThan(0);
+      expect(accepted).toBeGreaterThan(0);
     },
   );
 });

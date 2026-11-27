@@ -55,6 +55,7 @@ import {
   grepFilesItemSchema,
   grepItemSchema,
   helloSchema,
+  jobCardSchema,
   jobKilledSchema,
   jobStartedSchema,
   jobsReplySchema,
@@ -85,7 +86,6 @@ import type {
   GrepFileHit,
   GrepHit,
   GrepSummary,
-  HelloFrame,
   JobCard,
   JobEvent,
   JobKilled,
@@ -94,7 +94,6 @@ import type {
   ReadStat,
   RefusalExtras,
   StatEntry,
-  WatchEnd,
   WriteResult,
 } from "./agent-frames-schema";
 import { warnNameOnly } from "./trace";
@@ -155,16 +154,16 @@ export function parseFrame<T>(schema: z.ZodType<T>, raw: unknown, message: strin
   throw new AgentError("bad_response", message);
 }
 
-/** A line of a stream, read with the schema its marker calls for, in the order the readers always checked: `error`, then `done`, then the rest. */
-function lireLigne<D, E>(
+/** A line of a stream, read with the schema its marker calls for: `error` first, then `done`, else the item schema. */
+function readLine<D, E>(
   obj: Dict,
-  fin: z.ZodType<D>,
-  reste: z.ZodType<E>,
+  endSchema: z.ZodType<D>,
+  itemSchema: z.ZodType<E>,
   message: string,
 ): ErrorFrame | D | E {
   if (Object.hasOwn(obj, "error")) return parseFrame(errorFrameSchema, obj, message);
-  if (Object.hasOwn(obj, "done")) return parseFrame(fin, obj, message);
-  return parseFrame(reste, obj, message);
+  if (Object.hasOwn(obj, "done")) return parseFrame(endSchema, obj, message);
+  return parseFrame(itemSchema, obj, message);
 }
 
 class Absent extends Error {}
@@ -186,13 +185,13 @@ export interface AgentListing {
 }
 
 /** Résultat de `git` par l'agent (`returncode`, `stdout`, `stderr`, `truncated`, `timed_out`, `duration_ms`). */
-export interface ResultatGitAgent {
-  returncode: number;
-  stdout: string;
-  stderr: string;
-  truncated: boolean;
-  timed_out: boolean;
-  duration_ms: number;
+export type ResultatGitAgent = z.infer<typeof gitResultSchema>;
+
+/** Bilan d'une veille : curseur (`last_seq`), jobs vivants, remise à zéro du compteur. */
+export interface WatchEnd {
+  readonly last_seq: number;
+  readonly running: number;
+  readonly reset: boolean;
 }
 
 /** `s[:n]` de Python (points de code). */
@@ -436,9 +435,9 @@ class ArchiveEnFlux implements ArchiveAgent {
       }
       jsonTotal += corps.length;
       if (jsonTotal > maxJson) throw new AgentError("bad_response", "trop de trames JSON");
-      const brut = objetJson(corps);
-      if (brut === null) throw new AgentError("bad_response", "trame JSON invalide");
-      const d = lireLigne(brut, archiveDoneSchema, archiveItemSchema, "trame JSON invalide");
+      const raw = objetJson(corps);
+      if (raw === null) throw new AgentError("bad_response", "trame JSON invalide");
+      const d = readLine(raw, archiveDoneSchema, archiveItemSchema, "trame JSON invalide");
       if ("error" in d) throw new AgentError(tronquerPy(d.error, 64), tronquerPy(d.message, 500));
       if ("done" in d) {
         this.fin = bilanArchive(d);
@@ -619,6 +618,15 @@ async function corpsEnvoi(d: DonneesEnvoi, rapport?: (n: number) => void): Promi
   return { ...pret, nettoyer: () => rm(dossier, { recursive: true, force: true }) };
 }
 
+/** The fields of a refusal body that fit their schema; one that does not is dropped and named in a warning, so the code of the refusal never gets lost. */
+function parseRefusal(d: Dict): z.infer<typeof refusalSchema> {
+  const r = refusalSchema.safeParse(d);
+  if (r.success) return r.data;
+  const bad = new Set(r.error.issues.map((i) => String(i.path[0])));
+  journalDe("files").warn(`[files] agent refusal: fields dropped (${[...bad].join(", ")})`);
+  return refusalSchema.parse(Object.fromEntries(Object.entries(d).filter(([k]) => !bad.has(k))));
+}
+
 /** `_refus` : réponse ≥ 400 traduite en `AgentError` (code, message et données bornés). */
 async function refus(statut: number, corps: AsyncIterable<Uint8Array>): Promise<never> {
   let brut: Buffer = Buffer.alloc(0);
@@ -628,10 +636,7 @@ async function refus(statut: number, corps: AsyncIterable<Uint8Array>): Promise<
     if (!(e instanceof AgentError)) throw e;
   }
   const d = objetJson(brut);
-  const lu = d === null ? null : refusalSchema.safeParse(d);
-  if (lu !== null && !lu.success)
-    journalDe("files").debug("[files] agent refusal body does not fit its schema");
-  const { error, message, ...extras } = lu?.success ? lu.data : { error: undefined, message: undefined };
+  const { error, message, ...extras } = d === null ? {} : parseRefusal(d);
   throw new AgentError(
     tronquerPy(error || `http_${statut}`, 64),
     tronquerPy(message ?? "", 500),
@@ -743,7 +748,7 @@ export class AgentClient implements AgentBac {
     return pyJoin(pyParent(pyParent(pyPath(this.bac.sandboxPath))), RELAY_DIR);
   }
 
-  hello(): Promise<HelloFrame> {
+  hello(): Promise<Hello> {
     return this.json("GET", "/v1/hello", PETIT, helloSchema, "réponse de hello invalide");
   }
 
@@ -835,7 +840,7 @@ export class AgentClient implements AgentBac {
     });
     try {
       for await (const obj of lignesNdjson(flux.corps(), (1 << 20) + maxEntries * 1024)) {
-        const f = lireLigne(obj, listDoneSchema, listEntrySchema, "ligne de liste invalide");
+        const f = readLine(obj, listDoneSchema, listEntrySchema, "ligne de liste invalide");
         if ("error" in f) throw new AgentError(f.error, f.message);
         if ("done" in f) return { entries, truncated: f.truncated, errors: f.errors };
         if (entries.length >= maxEntries) throw new AgentError("bad_response", "plus d'entrées que demandé");
@@ -893,7 +898,7 @@ export class AgentClient implements AgentBac {
         (1 << 20) + maxHits * ligne,
         Math.max(LIGNE_MAX, ligne),
       )) {
-        const f = lireLigne(
+        const f = readLine(
           obj,
           grepDoneSchema,
           o.filesOnly ? grepFilesItemSchema : grepItemSchema,
@@ -929,7 +934,7 @@ export class AgentClient implements AgentBac {
     });
     try {
       for await (const obj of lignesNdjson(flux.corps(), maxi, LIGNE_MAX + Math.floor((maxFile * 4) / 3))) {
-        const f = lireLigne(obj, readManyDoneSchema, readManyItemSchema, "ligne de lecture invalide");
+        const f = readLine(obj, readManyDoneSchema, readManyItemSchema, "ligne de lecture invalide");
         if ("error" in f) throw new AgentError(f.error, f.message);
         if ("done" in f) return rendu;
         if ("started" in f) continue;
@@ -1010,7 +1015,7 @@ export class AgentClient implements AgentBac {
     });
     try {
       for await (const obj of lignesNdjson(flux.corps(), maxi, ligne)) {
-        const f = lireLigne(obj, changesDoneSchema, changedFileSchema, "ligne de relevé invalide");
+        const f = readLine(obj, changesDoneSchema, changedFileSchema, "ligne de relevé invalide");
         if ("error" in f) throw new AgentError(f.error, f.message);
         if ("done" in f) return [vus, f];
         if (vus.length >= maxFiles) throw new AgentError("bad_response", "plus de fichiers que demandé");
@@ -1043,11 +1048,11 @@ export class AgentClient implements AgentBac {
     }
   }
 
-  /** `mkdir`, `remove`, `rename`, `copy`, `chmod`, `clear`, `du` ; suppression, copie et vidage attendus jusqu'à la borne d'une opération. */
+  /** `mkdir`, `remove`, `rename`, `copy`, `chmod`, `du` ; suppression et copie attendues jusqu'à la borne d'une opération. */
   fsop(op: string, args: Dict = {}): Promise<FsopResult> {
     return this.json("POST", "/v1/fsop", PETIT, fsopResultSchema, "réponse d'opération invalide", {
       json: { op, ...args },
-      ...this.attenteFsop(op, args),
+      ...this.fsopWait(op, args),
     });
   }
 
@@ -1055,12 +1060,12 @@ export class AgentClient implements AgentBac {
   clear(): Promise<ClearResult> {
     return this.json("POST", "/v1/fsop", PETIT, clearResultSchema, "réponse de vidage invalide", {
       json: { op: "clear" },
-      ...this.attenteFsop("clear", {}),
+      attenteS: reglagesAgent.delaiTotalS,
     });
   }
 
-  private attenteFsop(op: string, args: Dict): { attenteS?: number } {
-    if (op === "remove" || op === "copy" || op === "clear") return { attenteS: reglagesAgent.delaiTotalS };
+  private fsopWait(op: string, args: Dict): { attenteS?: number } {
+    if (op === "remove" || op === "copy") return { attenteS: reglagesAgent.delaiTotalS };
     if (op !== "du") return {};
     const d = args["deadline_s"];
     return { attenteS: (typeof d === "number" && d !== 0 ? d : 10) + 10 };
@@ -1220,7 +1225,7 @@ export class AgentClient implements AgentBac {
       passif: o.passive ?? false,
       ...(id ? { params: { id } } : {}),
     });
-    return d.jobs;
+    return readCards(d.jobs);
   }
 
   /** `GET /v1/jobs/list` : jobs suivis et fiches de `.bg/` inconnues de l'agent. */
@@ -1228,7 +1233,7 @@ export class AgentClient implements AgentBac {
     const d = await this.json("GET", "/v1/jobs/list", 4 << 20, jobsReplySchema, "liste de jobs attendue", {
       passif: o.passive ?? false,
     });
-    return d.jobs;
+    return readCards(d.jobs);
   }
 
   /** `POST /v1/jobs/watch` (toujours passif) : événements de seq > `sinceSeq` et bilan `{last_seq, running, reset}` ; signes de vie ignorés ; `arret` coupe l'attente. */
@@ -1247,15 +1252,23 @@ export class AgentClient implements AgentBac {
     const couper = (): void => void flux.fermer();
     o.arret?.addEventListener("abort", couper, { once: true });
     const events: JobEvent[] = [];
+    let seen = 0;
     try {
       if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
       for await (const obj of lignesNdjson(flux.corps(), (1 << 20) + JOBS_LOT * 8192)) {
-        const f = lireLigne(obj, watchDoneSchema, jobEventSchema, "ligne de veille invalide");
-        if ("error" in f) throw new AgentError(f.error, f.message);
-        if ("done" in f)
-          return { events, done: { last_seq: f.last_seq, running: f.running, reset: f.reset } };
-        if (events.length >= JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
-        events.push(f);
+        if (Object.hasOwn(obj, "error")) {
+          const f = parseFrame(errorFrameSchema, obj, "ligne de veille invalide");
+          throw new AgentError(f.error, f.message);
+        }
+        if (Object.hasOwn(obj, "done")) {
+          const f = parseFrame(watchDoneSchema, obj, "ligne de veille invalide");
+          return { events, done: { last_seq: Number(f.last_seq), running: f.running, reset: f.reset } };
+        }
+        if (++seen > JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
+        // The events are read back from a file of the sandbox: one that does not parse is skipped, the cursor moves on with the end frame.
+        const e = jobEventSchema.safeParse(obj);
+        if (e.success) events.push(e.data);
+        else warnSkipped("job event", e.error);
       }
     } catch (e) {
       if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
@@ -1409,7 +1422,7 @@ export class AgentClient implements AgentBac {
         jeterCorps(r.body);
         return [null, false];
       }
-      return [lireHello(objetJson(await lireBorne(r.body, PETIT))), false];
+      return [readHello(objetJson(await lireBorne(r.body, PETIT))), false];
     } catch (e) {
       if (estErreurConnexion(e) && !signal.aborted) return [null, false];
       return [null, true];
@@ -1515,12 +1528,28 @@ export class AgentClient implements AgentBac {
 /** Événements au plus dans une réponse de `/v1/jobs/watch` (`_JOBS_VEILLE_LOT` de l'agent). */
 export const JOBS_LOT = 256;
 
-/** Hello d'un agent de n'importe quelle version : un handshake de version doit lire le hello d'un agent plus ancien, dont la forme peut différer ; `version: null` = version inconnue, donc relance. */
-interface Hello {
-  readonly version: string | null;
+/** Hello of an agent of any version: a version handshake must read the hello of an older agent, whose shape may differ; `version: null` is an unknown version, hence a relaunch. */
+type Hello = { readonly version: string | null };
+
+/** One warning naming where an item of a relayed list failed to parse (never its value); the item is skipped. */
+function warnSkipped(what: string, error: z.ZodError): void {
+  journalDe("files").warn(
+    `[files] agent ${what} skipped: unreadable at ${error.issues[0]?.path.join(".") ?? "?"}`,
+  );
 }
 
-function lireHello(d: Dict | null): Hello | null {
+/** The job cards that parse: they come back from files the sandbox can rewrite, so one bad card must not fail the list. */
+function readCards(items: readonly unknown[]): JobCard[] {
+  const cards: JobCard[] = [];
+  for (const item of items) {
+    const c = jobCardSchema.safeParse(item);
+    if (c.success) cards.push(c.data);
+    else warnSkipped("job card", c.error);
+  }
+  return cards;
+}
+
+function readHello(d: Dict | null): Hello | null {
   if (d === null) return null;
   const r = helloSchema.safeParse(d);
   if (r.success) return r.data;

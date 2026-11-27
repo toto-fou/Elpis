@@ -80,7 +80,7 @@ async function* blocs(liste: string[]): AsyncGenerator<Buffer> {
 function egal(a: unknown, b: unknown, floatAsInteger = false): void {
   const norme = (x: unknown): string => {
     const texte = JSON.stringify(x, (_k, v: unknown) => (typeof v === "bigint" ? `${v}n` : v));
-    // The agent reader now reads `1.0` as the number 1; the vector still spells the old float wrapper.
+    // The agent reader reads `1.0` as the number 1; the vector still spells the old float wrapper.
     return floatAsInteger ? texte.replace(/(\d)\.0(?!\d)/g, "$1") : texte;
   };
   expect(norme(a)).toBe(norme(b));
@@ -149,12 +149,12 @@ describe("client de l'agent (agent_client.py)", () => {
     }
   }
 
-  // The Python client defaulted absent fields; the TS schemas require them (the agent always sends them), so the vectors are completed first.
+  // The Python client defaulted absent fields; the TS schemas require them (the agent always sends them), so each vector is completed with those defaults before it is parsed.
   it("_rel_sous, _entree_valide, _bilan", () => {
     for (const [p, b, s] of V.agent.rel_sous) expect(relSous(p, b), String(p)).toBe(s);
     for (const c of V.agent.entree_valide) {
-      const attendu = c.sortie;
-      const reel = essayer(() => {
+      const expected = c.sortie;
+      const actual = essayer(() => {
         const f = parseFrame(
           archiveItemSchema,
           { size: 0, mtime_ns: 0, mode: 0, ...c.entree },
@@ -163,18 +163,26 @@ describe("client de l'agent (agent_client.py)", () => {
         if (!("entry" in f)) throw new Error("not an entry");
         return entreeValide(f, c.max);
       });
-      // A refusal keeps its code; its text is now the one of the frame schema or of the bounds check.
-      if ("code" in attendu) expect(reel["code"]).toBe(attendu["code"]);
-      else egal(reel, attendu);
+      // A refusal is compared by code: its text is the one of the frame schema or of the bounds check.
+      if ("code" in expected) expect(actual["code"]).toBe(expected["code"]);
+      else egal(actual, expected);
     }
-    // Vectors 1 to 3 pin tolerance of values the agent cannot send (negative count, boolean, text instead of a list, malformed skipped items) that the schema refuses; the bounds on skipped items are pinned in characterization-frames.test.ts.
+    // Vectors 1 to 3 pin the Python client's tolerance of values the agent cannot send (negative count, boolean, text instead of a list, malformed skipped items): the schema refuses them. The bounds on skipped items are pinned in characterization-frames.test.ts (`archive/long-skipped-list-is-truncated`, `end/skipped-text-bounds`).
     V.agent.bilan.forEach((c, i) => {
-      const complet = { files: 0, dirs: 0, bytes: 0, omitted: 0, truncated: false, skipped: [], ...c.entree };
+      const completed = {
+        files: 0,
+        dirs: 0,
+        bytes: 0,
+        omitted: 0,
+        truncated: false,
+        skipped: [],
+        ...c.entree,
+      };
       if (i >= 1) {
-        expect(() => parseFrame(archiveDoneSchema, complet, "x")).toThrow(AgentError);
+        expect(() => parseFrame(archiveDoneSchema, completed, "x")).toThrow(AgentError);
         return;
       }
-      egal(bilanArchive(parseFrame(archiveDoneSchema, complet, "x")), c.sortie);
+      egal(bilanArchive(parseFrame(archiveDoneSchema, completed, "x")), c.sortie);
     });
   });
 

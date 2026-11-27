@@ -24,34 +24,7 @@ export {
   versionAttendue,
 } from "./agent";
 export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
-export type {
-  ArchiveDone,
-  ArchiveEntry,
-  ArchiveNote,
-  ArchiveStart,
-  ChangedFile,
-  ChangesBegin,
-  ChangesSummary,
-  ClearResult,
-  ExactInt,
-  ExtractResult,
-  FsopResult,
-  GrepFileHit,
-  GrepHit,
-  GrepSummary,
-  HelloFrame,
-  JobCard,
-  JobEvent,
-  JobKilled,
-  JobStarted,
-  ListDone,
-  ListEntry,
-  ReadStat,
-  RefusalExtras,
-  StatEntry,
-  WatchEnd,
-  WriteResult,
-} from "./agent-frames-schema";
+export type { StatEntry } from "./agent-frames-schema";
 export * from "./ecritures";
 export {
   connectorHosts,

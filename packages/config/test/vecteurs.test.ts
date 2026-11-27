@@ -264,6 +264,8 @@ const RULES = {
   "env decides": "a key the environment decides is not a boot read",
   reload: "a hot reload recomputes the hot settings as at boot: env, then config.json, then the default",
   "fail closed": "an unreadable value on a key that guards a protection takes the restrictive value",
+  "prototype key":
+    "a table key named __proto__ is not read (Zod's prototype guard); it is listed as a fallback",
   "local-tools":
     "the local-tools override is read by its schema (unset keys null, the port an integer); packages/mcp skips that entry",
 } as const;
@@ -304,7 +306,7 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
     "TASK_MAX_ITERS_EXPLORE": [60, "D-4"],
   },
   flottants_et_booleens: {
-    "boot reads": [["app.db_path", "desktop.disable_shell", "desktop.frame_strict_owner", "llama.resumable_stream", "llama.return_progress", "llm.debug.enabled", "llm.detach_run_on_disconnect", "mcp.servers_dir"], "env decides"],
+    "boot reads": [["app.db_path", "desktop.frame_strict_owner", "llama.resumable_stream", "llama.return_progress", "llm.debug.enabled", "llm.detach_run_on_disconnect", "mcp.servers_dir"], "env decides"],
     "COMPACTION_PARTIAL_TARGET_RATIO": [0.6, "D-4"],
     "COMPRESSION_ENABLED": [false, "D-2a"],
     "DB_POOL_MAX": [8, "D-4"],
@@ -464,17 +466,14 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
   "détache on": {
     "DETACH_RUN_ON_DISCONNECT": [true, "D-2d"],
   },
-  "debug 'x'": {
-    "LLM_DEBUG_ENABLED": [true, "D-2d"],
-  },
   "debug ' '": {
     "LLM_DEBUG_ENABLED": [true, "unset"],
   },
 };
 
 /** `expected` from the Python recording, or the value the deviation table gives for this scenario and key. */
-function ecart(nom: string, cle: string, expected: unknown): unknown {
-  const deviation = SCHEMA_DEVIATIONS[nom]?.[cle];
+function withDeviation(name: string, key: string, expected: unknown): unknown {
+  const deviation = SCHEMA_DEVIATIONS[name]?.[key];
   return deviation === undefined ? expected : deviation[0];
 }
 
@@ -589,25 +588,27 @@ function avecEnvDAppel<T>(env: Record<string, string>, f: () => T): T {
 }
 
 function verifierFonctions(attendu: Fonctions, j: [string, string][], libelle: string): void {
-  const voulu = (appelNom: string, valeur: unknown): unknown =>
-    ecart(libelle, `functions.${appelNom}`, valeur);
+  const expectedFor = (call: string, value: unknown): unknown =>
+    withDeviation(libelle, `functions.${call}`, value);
   for (const [nom, resultat] of Object.entries(attendu.feature_enabled)) {
     expect(
       appel(() => featureEnabled(nom), j),
       `${libelle} feature_enabled(${nom})`,
-    ).toEqual(voulu(`feature_enabled(${nom})`, resultat));
+    ).toEqual(expectedFor(`feature_enabled(${nom})`, resultat));
   }
   expect(appel(() => featureEnabled("absente", false), j)).toEqual(attendu.feature_enabled_defaut_faux);
   expect(appel(httpsEnabled, j), `${libelle} https_enabled`).toEqual(
-    voulu("https_enabled", attendu.https_enabled),
+    expectedFor("https_enabled", attendu.https_enabled),
   );
-  expect(appel(httpsPorts, j), `${libelle} https_ports`).toEqual(voulu("https_ports", attendu.https_ports));
+  expect(appel(httpsPorts, j), `${libelle} https_ports`).toEqual(
+    expectedFor("https_ports", attendu.https_ports),
+  );
   expect(appel(sessionCookieAttrs, j), `${libelle} session_cookie_attrs`).toEqual(
-    voulu("session_cookie_attrs", attendu.session_cookie_attrs),
+    expectedFor("session_cookie_attrs", attendu.session_cookie_attrs),
   );
   expect(appel(maxRecentChats, j), `${libelle} max_recent_chats`).toEqual(attendu.max_recent_chats);
   expect(appel(sandboxImportMaxPct, j), `${libelle} sandbox_import_max_pct`).toEqual(
-    voulu("sandbox_import_max_pct", attendu.sandbox_import_max_pct),
+    expectedFor("sandbox_import_max_pct", attendu.sandbox_import_max_pct),
   );
   expect(appel(dbPassword, j), `${libelle} db_password`).toEqual(attendu.db_password);
   for (const [chemin, defaut, resultat] of attendu.live_config_value) {
@@ -618,20 +619,20 @@ function verifierFonctions(attendu: Fonctions, j: [string, string][], libelle: s
   }
   const integre = attendu.builtin_local_mcp;
   expect(appel(builtinLocalMcp, j), `${libelle} builtin_local_mcp`).toEqual(
-    voulu(
+    expectedFor(
       "builtin_local_mcp",
       "valeur" in integre ? { valeur: sansExposeOpencode(integre.valeur) } : integre,
     ),
   );
   expect(appel(builtinLocalMcpUrl, j), `${libelle} builtin_local_mcp_url`).toEqual(
-    voulu("builtin_local_mcp_url", attendu.builtin_local_mcp_url),
+    expectedFor("builtin_local_mcp_url", attendu.builtin_local_mcp_url),
   );
   for (const [nom, resultat] of attendu.get_desktop_target) {
     expect(
       appel(() => getDesktopTarget(nom, false), j),
       `${libelle} get_desktop_target(${nom})`,
     ).toEqual(
-      voulu(
+      expectedFor(
         `get_desktop_target(${nom})`,
         "valeur" in resultat ? { valeur: avecJetonAgent(resultat.valeur) } : resultat,
       ),
@@ -654,14 +655,14 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
   const attendus = avecEcartsRetraits(
     avecEcartDonnees({ ...vecteurs.reference.reglages, ...attendu.reglages }, obtenus),
   );
-  const deviation = ecart(scenario.nom, "boot reads", []);
-  const nonLus = new Set(Array.isArray(deviation) ? deviation.map(String) : []);
-  const lusAttendus = attendus["BOOT_READ_PATHS"];
-  if (Array.isArray(lusAttendus))
-    attendus["BOOT_READ_PATHS"] = lusAttendus.filter((l) => !nonLus.has(String(l)));
+  const deviation = withDeviation(scenario.nom, "boot reads", []);
+  const notRead = new Set(Array.isArray(deviation) ? deviation.map(String) : []);
+  const expectedReads = attendus["BOOT_READ_PATHS"];
+  if (Array.isArray(expectedReads))
+    attendus["BOOT_READ_PATHS"] = expectedReads.filter((l) => !notRead.has(String(l)));
   for (const cle of CLES)
-    expect(obtenus[cle], `${scenario.nom} › ${cle}`).toEqual(ecart(scenario.nom, cle, attendus[cle]));
-  const enMoins = new Set([...(attendu.lectures?.en_moins ?? []), ...nonLus]);
+    expect(obtenus[cle], `${scenario.nom} › ${cle}`).toEqual(withDeviation(scenario.nom, cle, attendus[cle]));
+  const enMoins = new Set([...(attendu.lectures?.en_moins ?? []), ...notRead]);
   const lecturesAttendues = [
     ...vecteurs.reference.lectures.filter((l) => !enMoins.has(l) && !LECTURES_RETIREES.includes(l)),
     ...(attendu.lectures?.en_plus ?? []),
@@ -670,7 +671,7 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
     lecturesAttendues,
   );
   expect(avertissements(capture), `${scenario.nom} › avertissements`).toEqual(
-    ecart(scenario.nom, "warnings", attendu.avertissements),
+    withDeviation(scenario.nom, "warnings", attendu.avertissements),
   );
   for (const [chemin, mode] of Object.entries(attendu.modes ?? {})) {
     const reel = chemin.replaceAll("<TMP>", tmp);
@@ -706,7 +707,11 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
       const apres = normaliser(config, j) as Record<string, unknown>;
       for (const [cle, valeur] of Object.entries(attendu.rechargement.reglages)) {
         expect(apres[cle], `${scenario.nom} › rechargé › ${cle}`).toEqual(
-          ecart(scenario.nom, `reload.${cle}`, cle === "DESKTOP_TARGETS" ? avecJetonAgent(valeur) : valeur),
+          withDeviation(
+            scenario.nom,
+            `reload.${cle}`,
+            cle === "DESKTOP_TARGETS" ? avecJetonAgent(valeur) : valeur,
+          ),
         );
       }
     }
@@ -750,12 +755,17 @@ describe("scénarios Python de shared_infra.config", () => {
 
 describe("differences with the Python recording", () => {
   it("each names a recorded case and documented rules", () => {
-    const noms = new Set([...vecteurs.scenarios, ...vecteurs.variantes].map((s) => s.nom));
-    for (const [nom, cles] of Object.entries(SCHEMA_DEVIATIONS)) {
-      expect(noms.has(nom), nom).toBe(true);
-      for (const [cle, [, ...regles]] of Object.entries(cles))
-        for (const regle of regles) expect(RULES[regle], `${nom} › ${cle}`).toMatch(/\w/u);
+    const names = new Set([...vecteurs.scenarios, ...vecteurs.variantes].map((s) => s.nom));
+    for (const [name, keys] of Object.entries(SCHEMA_DEVIATIONS)) {
+      expect(names.has(name), name).toBe(true);
+      for (const [key, [, ...rules]] of Object.entries(keys))
+        for (const rule of rules) expect(RULES[rule], `${name} › ${key}`).toMatch(/\w/u);
     }
+    for (const [helper, cases] of Object.entries(PURE_CASES_NOW))
+      for (const [index, [, ...rules]] of Object.entries(cases)) {
+        expect(vecteurs.fonctions_pures[helper]?.[Number(index)], `${helper} #${index}`).toBeDefined();
+        for (const rule of rules) expect(RULES[rule], `${helper} #${index}`).toMatch(/\w/u);
+      }
   });
 });
 
@@ -769,7 +779,7 @@ describe("variantes Python (clés ciblées)", () => {
         const capture = calculer(p.env);
         if (
           variante.attendu.erreur !== undefined &&
-          ecart(variante.nom, "error", variante.attendu.erreur) !== null
+          withDeviation(variante.nom, "error", variante.attendu.erreur) !== null
         )
           return verifierErreur(capture, variante.attendu.erreur, variante.nom);
         expect(capture.erreur, `${variante.nom} : ${String(capture.erreur)}`).toBeUndefined();
@@ -795,7 +805,7 @@ function viaSchema(brut: Record<string, unknown>): ConfigFile {
   return parseConfigFile(brut).file;
 }
 
-const texteEnv = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+const envTextOf = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
 // The as_int, as_float, as_str and as_bool blocks left with their helpers: config.json values are read by the schema (config-file-schema.test.ts).
 const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
@@ -803,10 +813,10 @@ const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
   coerce_desktop_targets: (v) =>
     normalizeDesktopTargets(viaSchema({ desktop: { targets: v } }).desktop.targets),
   parse_client_tokens: (e, c) =>
-    parseClientTokens(texteEnv(e), viaSchema({ mcp: { local_client_tokens: c } }).mcp.local_client_tokens),
+    parseClientTokens(envTextOf(e), viaSchema({ mcp: { local_client_tokens: c } }).mcp.local_client_tokens),
   parse_client_token_families: (e, c) =>
     parseClientTokenFamilies(
-      texteEnv(e),
+      envTextOf(e),
       viaSchema({ mcp: { local_client_tokens: c } }).mcp.local_client_tokens,
     ),
   safe_sandbox_name: (nom) => safeSandboxName(nom as string | null),
@@ -819,17 +829,20 @@ const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
   retired_backend_message: (moteur) => retiredBackendMessage(moteur as string),
 };
 
-/** Pure cases read differently since config.json goes through its schema, by index: the rule that explains each. */
-const PURES_RETIREES: Readonly<Record<string, Readonly<Record<number, string>>>> = {
+/** Pure cases that read differently since config.json goes through its schema, by index: the value now and its rules. */
+// prettier-ignore
+const PURE_CASES_NOW: Readonly<Record<string, Readonly<Record<number, readonly [unknown, Rule, ...Rule[]]>>>> = {
   coerce_desktop_targets: {
-    0: "D-5: a machine with a numeric name or URL and non-text allowed_users entries are left out (were Python spellings)",
-    6: "D-5: numeric allowed_users entries are left out (were their decimal text)",
+    0: [{ valeur: [{ name: "a", os: "linux", agent_url: "http://a", agent_token: "", default: false, access: "list", allowed_users: ["Z", "x", "é"] }, { name: "b", os: "linux", agent_url: "http://b", agent_token: "", default: true, access: "list", allowed_users: [] }, { name: "c", os: "macos", agent_url: "http://c", agent_token: "", default: true, access: "all", allowed_users: [] }] }, "D-5", "fail closed"],
+    6: [{ valeur: [{ name: "n", os: "linux", agent_url: "http://u", agent_token: "", default: false, access: "all", allowed_users: ["10"] }] }, "D-5"],
   },
-  parse_client_tokens: { 10: "a table key named __proto__ is dropped by the schema (Zod's prototype guard)" },
+  parse_client_tokens: {
+    10: [{ valeur: {} }, "prototype key"],
+  },
   mcp_integre: {
-    3: "D-4: a port that is not an integer falls back to the base port (the URL raised ValueError)",
-    4: "unset: a blank host or mount keeps the base value (a blank host was kept)",
-    7: "D-5: a list transport, a boolean port and a numeric mount fall back to the base values",
+    3: [{ valeur: [{ builtin: true, transport: "streamable-http", host: "h", port: 2, mount: "/mcp" }, { valeur: "http://h:2/mcp" }] }, "D-4"],
+    4: [{ valeur: [{ builtin: true, transport: "streamable-http", host: "h", port: 3, mount: "/mcp" }, { valeur: "http://h:3/mcp" }] }, "unset"],
+    7: [{ valeur: [{ builtin: true, transport: "streamable-http", host: "h", port: 6, mount: "/mcp" }, { valeur: "http://h:6/mcp" }] }, "D-5", "D-4"],
   },
 };
 
@@ -838,8 +851,8 @@ describe("fonctions pures de config.py", () => {
     it(`${nom} : ${vecteurs.fonctions_pures[nom]?.length ?? 0} cas`, () => {
       const cas = vecteurs.fonctions_pures[nom] ?? [];
       expect(cas.length).toBeGreaterThan(3);
-      for (const [indice, { entree, ...resultat }] of cas.entries()) {
-        if (PURES_RETIREES[nom]?.[indice] !== undefined) continue;
+      for (const [index, { entree, ...resultat }] of cas.entries()) {
+        const now = PURE_CASES_NOW[nom]?.[index];
         const voulu =
           nom === "coerce_desktop_targets" && "valeur" in resultat
             ? { valeur: avecJetonAgent(resultat.valeur) }
@@ -849,7 +862,7 @@ describe("fonctions pures de config.py", () => {
         expect(
           appel(() => fonction(...(decoder(entree) as unknown[])), []),
           `${nom}(${JSON.stringify(entree)})`,
-        ).toEqual(voulu);
+        ).toEqual(now === undefined ? voulu : now[0]);
       }
     });
   }

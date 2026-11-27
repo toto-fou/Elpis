@@ -117,30 +117,30 @@ const BOOT: readonly BootTable[] = [
     ['[]', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['{}', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
   ] },
-  // boolean: an env boolean word decides, else the file value
+  // debug capture: unset env reads the file, a boolean word decides, other env text turns it off; an unreadable file value turns it off
   { key: "LLM_DEBUG_ENABLED", path: "llm.debug.enabled", env: "APP_LLM_DEBUG_ENABLED", rows: [
-    ['true', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
+    ['true', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
     ['false', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"true"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
+    ['"true"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
     ['"false"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
+    ['"1"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
     ['"0"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"on"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
+    ['"on"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
     ['"off"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"oui"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['""', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['null', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['12', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"12"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['" 12 "', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"12.5"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['12.5', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"nan"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"inf"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['NINES', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"1_000"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['[]', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['{}', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
+    ['"oui"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
+    ['""', [true, true, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['null', [true, true, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['12', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['"12"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['" 12 "', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['"12.5"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['12.5', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['"nan"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['"inf"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['NINES', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['"1_000"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['[]', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['{}', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
   ] },
   // boolean: an env boolean word decides, else the file value
   { key: "DETACH_RUN_ON_DISCONNECT", path: "llm.detach_run_on_disconnect", env: "APP_DETACH_RUN_ON_DISCONNECT", rows: [
@@ -723,7 +723,7 @@ describe("BOOT_READ_PATHS", () => {
     ]);
   });
 
-  it("an env boolean word on a desktop switch skips its file read, on or off", () => {
+  it("an env on-word skips both desktop switches' file reads; an off-word skips only expose_raw_tools (the shell switch is never relaxed by env)", () => {
     const read = (env: string): string[] => [
       ...calculerReglages(
         { ...baseEnv, APP_DESKTOP_EXPOSE_RAW_TOOLS: env, APP_DESKTOP_DISABLE_SHELL: env },
@@ -738,8 +738,8 @@ describe("BOOT_READ_PATHS", () => {
         .sort();
     expect(skipped("1")).toEqual(["desktop.disable_shell", "desktop.expose_raw_tools"]);
     expect(skipped("on")).toEqual(["desktop.disable_shell", "desktop.expose_raw_tools"]);
-    expect(skipped("0")).toEqual(["desktop.disable_shell", "desktop.expose_raw_tools"]);
-    expect(skipped("false")).toEqual(["desktop.disable_shell", "desktop.expose_raw_tools"]);
+    expect(skipped("0")).toEqual(["desktop.expose_raw_tools"]);
+    expect(skipped("false")).toEqual(["desktop.expose_raw_tools"]);
   });
 });
 

@@ -165,7 +165,8 @@ describe("keys that guard a protection fail closed", () => {
     ["security.session.same_site", "lax", "strict", "laxiste"],
     ["security.https.enabled", false, true, 2],
     ["desktop.disable_shell", false, true, "peut-être"],
-    ["database.tls", "off", "require", true],
+    ["database.tls", "off", "require", 5],
+    ["llm.debug.enabled", true, false, "maybe"],
   ];
 
   const at = (dotted: string, value: unknown): Record<string, unknown> =>
@@ -185,6 +186,15 @@ describe("keys that guard a protection fail closed", () => {
       expect(fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[dotted, true]]);
     });
   }
+
+  it("database.tls: a JSON boolean is a mode, false no TLS and true encrypted", () => {
+    expect(read({ database: { tls: false } })).toMatchObject({ fallbacks: [] });
+    expect([false, true, " Verify "].map((tls) => read({ database: { tls } }).file.database.tls)).toEqual([
+      "off",
+      "require",
+      " Verify ",
+    ]);
+  });
 
   it("desktop.targets[].access: an unknown word gives list (admins and allowed_users only)", () => {
     const { file, fallbacks } = read({
@@ -220,6 +230,27 @@ describe("fallbacks are named by their declared path", () => {
     ]);
   });
 
+  it("vision.response_map is handed on as written: no entry dropped, null and blank values kept", () => {
+    const { file, fallbacks } = read({ vision: { response_map: { a: null, b: "", c: { d: 1 }, e: [1] } } });
+    expect([file.vision.response_map, fallbacks]).toEqual([{ a: null, b: "", c: { d: 1 }, e: [1] }, []]);
+    expect(read({ vision: { response_map: null } }).file.vision.response_map).toEqual({});
+  });
+
+  it("a table key named __proto__ is not read and is listed, by the table's path", () => {
+    const raw: unknown = JSON.parse(
+      '{"mcp": {"local_client_tokens": {"__proto__": "tok", "ok": "alice"}, "local_servers": {"__proto__": {}}}, "features": {"__proto__": true}}',
+    );
+    const { file, fallbacks } = read(raw);
+    expect(file.mcp.local_client_tokens).toEqual({ ok: "alice" });
+    expect(fallbacks).toEqual(
+      ["mcp.local_servers", "mcp.local_client_tokens", "features"].map((p) => ({
+        path: p,
+        reason: "a key named __proto__ is not read",
+        restrictive: false,
+      })),
+    );
+  });
+
   it("the input is copied, never changed; the view is frozen", () => {
     const raw = { llama: { timeout_sec: "x" }, vision: { response_map: { a: { b: 1 } } } };
     const { file } = read(raw);
@@ -230,22 +261,22 @@ describe("fallbacks are named by their declared path", () => {
 });
 
 describe("a fallback is warned once while it keeps failing, by path, never with its value", () => {
-  let dossier = "";
-  let fichier = "";
-  let restaurer: () => void = () => undefined;
+  let dir = "";
+  let file = "";
+  let restore: () => void = () => undefined;
 
   beforeEach(() => {
-    dossier = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "report-")));
-    fichier = path.join(dossier, "config.json");
-    restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier });
+    dir = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "report-")));
+    file = path.join(dir, "config.json");
+    restore = surchargerConfig({ CONFIG_JSON_PATH: file });
   });
 
-  afterEach(() => restaurer());
+  afterEach(() => restore());
 
   /** Writes like another process (new inode), so the live cache re-reads at once. */
   function write(content: unknown): void {
-    writeFileSync(`${fichier}.tmp`, JSON.stringify(content));
-    renameSync(`${fichier}.tmp`, fichier);
+    writeFileSync(`${file}.tmp`, JSON.stringify(content));
+    renameSync(`${file}.tmp`, file);
   }
 
   const SECRET = "sk-live-4f9a0c2e7b1d";
@@ -258,7 +289,7 @@ describe("a fallback is warned once while it keeps failing, by path, never with 
       write({ llama: { timeout_sec: SECRET } });
       configFile();
     }
-    calculerReglages({ APP_SERVICE: "toolhost" }, { llama: { timeout_sec: SECRET } }, RACINE, fichier);
+    calculerReglages({ APP_SERVICE: "toolhost" }, { llama: { timeout_sec: SECRET } }, RACINE, file);
     expect(warnings).toHaveLength(1);
     write({ llama: { timeout_sec: 30 } });
     configFile();

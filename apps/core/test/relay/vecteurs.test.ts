@@ -380,7 +380,7 @@ const SECTION_RULES = {
     "runtime or extra_run_args that does not read keeps no option and is listed in unreadableKeys: no container is created",
   entries: "an entry without an id or a name, and an unknown mode, are warned",
   "built-in isolated":
-    "an entry with the id of the built-in profile isolated is ignored with a warning: its built-in definition is used",
+    "the network of the built-in profile isolated is fixed (no network): the network settings of its entry are not read, with a warning",
 } as const;
 
 interface SectionDifference {
@@ -441,7 +441,7 @@ const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
   // {"network_profiles": [{"id": "Lan", "name": "L"}, {"id": " lan ", "name": " Le LAN ", "mode": "BRIDG
   27: { rules: ["D-5","entries"], warningsRemoved: ["[sandbox] profil réseau ignoré : identifiant de profil invalide : 'True'"], warningsAdded: ["[sandbox] network profile 'lan': unknown mode 'BRIDGE', no network","[sandbox] network profile ignored: no id or no name"], ids: ["isolated","lan","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","lan","a","web"], lookups: [["5","isolated"]] },
   // {"network_profiles": [{"id": "isolated", "name": "Isol\u00e9 maison", "mode": "bridge"}, {"id": "z", "name": "Z"}]}
-  28: { rules: ["built-in isolated"], warningsAdded: ["[sandbox] config.json › executors.network_profiles: an entry for the built-in profile isolated is ignored, its built-in definition is used"], profiles: {"isolated":{"name":"Isolé total","mode":"none","description":"Aucun accès réseau. Sécurité maximale."}} },
+  28: { rules: ["built-in isolated"], warningsAdded: ["[sandbox] config.json › executors.network_profiles: the network of the built-in profile isolated is fixed (no network), these keys of its entry are not read: mode"], profiles: {"isolated":{"mode":"none"}} },
   // {"network_profiles": 4}
   31: { rules: ["lists"] },
   // {"network_mode": "bridge", "network_allowlist": ["1.2.3.4", 5, null]}
@@ -454,8 +454,6 @@ const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
   36: { rules: ["lists"] },
   // {"network_allowlist": {"a": 1}, "network_mode": ""}
   37: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'legacy' : ips 'a' ignoré (IPv4 attendue)"], ids: ["isolated"], lookups: [["legacy","isolated"]] },
-  // {"network_profiles": [{"id": "web", "name": "W", "mode": "bridge"}, {"id": "isolated", "name": "Isol\u00e9 apr\u00e8s"}, {"id": "lan", "name": "L"}]}
-  40: { rules: ["built-in isolated"], warningsAdded: ["[sandbox] config.json › executors.network_profiles: an entry for the built-in profile isolated is ignored, its built-in definition is used"], profiles: {"isolated":{"name":"Isolé total","description":"Aucun accès réseau. Sécurité maximale."}} },
 };
 
 /** A profile with nothing set, the base of a profile the recording does not hold. */

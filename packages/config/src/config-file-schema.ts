@@ -190,26 +190,42 @@ const desktopTargets = z.preprocess(
   z.array(z.preprocess(emptyWhenUnset, desktopTarget), { error: "expected a list" }).default([]),
 );
 
-/** `mcp.local_servers["local-tools"]`: overrides of the built-in tool service; other keys pass to its descriptor (packages/mcp reads them). */
+/** `mcp.local_servers["local-tools"]`: overrides of the built-in tool service. */
 const localToolsOverride = z.preprocess(
   absentWhenUnset,
   tableRole(
-    z
-      .object(
-        { transport: textOrUnset(), host: textOrUnset(), port: intOrUnset(), mount: textOrUnset() },
-        { error: "expected an object" },
-      )
-      .loose(),
+    z.object(
+      { transport: textOrUnset(), host: textOrUnset(), port: intOrUnset(), mount: textOrUnset() },
+      { error: "expected an object" },
+    ),
   ).optional(),
 );
 
-/** `mcp.local_servers`: the deprecated server registry, handed as is to packages/mcp (its own lot parses the entries); only "local-tools" is read here. */
+/** `mcp.local_servers`: the deprecated server registry; only "local-tools" is read here, every other entry is handed as written to @elpis/mcp, which parses it (config cannot import that package). */
 const localServers = z.preprocess(
   absentWhenUnset,
-  tableRole(z.object({ "local-tools": localToolsOverride }, { error: "expected an object" }).loose())
+  tableRole(
+    z.object({ "local-tools": localToolsOverride }, { error: "expected an object" }).catchall(z.unknown()),
+  )
     .nullable()
     .default(null),
 );
+
+/** Origins allowed to call the MCP endpoints: a comma-separated text or a list of texts; an unreadable value allows no origin. */
+function originList() {
+  const forms = z
+    .union([
+      TEXT_FORM.transform((s) =>
+        s
+          .split(",")
+          .map((x) => x.trim())
+          .filter((x) => x !== ""),
+      ),
+      list(TEXT_FORM, "expected text"),
+    ])
+    .default([]);
+  return failClosed(z.preprocess(absentWhenUnset, forms), []);
+}
 
 const llama = section({
   url: text(""),
@@ -331,6 +347,7 @@ const mcp = section({
   local_host: text("127.0.0.1"),
   local_port: int(8765),
   local_servers: localServers,
+  allowed_origins: originList(),
   local_token: text(""),
   local_url: text(""),
   local_tool_families: text("all"),
@@ -370,6 +387,7 @@ const app = section({
   max_upload_mb: int(50),
   memory_dir: text(""),
   sandbox_dir: text("user_sandboxes"),
+  cors_origins: originList(),
   session_secret: text(""),
   sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
   context_config_path: text("packages/config/context_config.json"),

@@ -40,7 +40,7 @@ import {
   resolvePath,
   resolveRel,
 } from "./brut";
-import type { Dict, Env } from "./brut";
+import type { Env } from "./brut";
 import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./config-file-schema";
 import type { ConfigFile, DesktopTargetEntry, LocalToolsOverride } from "./config-file-schema";
 import { envFlag, envFloat, envInt, envText } from "./env";
@@ -223,15 +223,14 @@ export function parseClientTokenFamilies(
   return parJeton;
 }
 
-/** Descriptor of the built-in tool service handed to packages/mcp: the four keys read here are typed, the others pass through. */
-export interface BuiltinLocalMcp extends Dict {
+/** Descriptor of the built-in tool service. */
+export interface BuiltinLocalMcp {
+  builtin: true;
   transport: "streamable-http" | "sse" | "stdio";
   host: string;
   port: number;
   mount: string;
 }
-
-const OVERRIDES_READ_HERE: ReadonlySet<string> = new Set(["transport", "host", "port", "mount"]);
 
 /** `_builtin_local_mcp`: descriptor of the built-in tool service, overridden by `mcp.local_servers["local-tools"]` (an unset key keeps the base value). */
 export function builtinLocalMcpDepuis(
@@ -239,9 +238,6 @@ export function builtinLocalMcpDepuis(
   port: number,
   override: LocalToolsOverride | undefined,
 ): BuiltinLocalMcp {
-  const passedOn = Object.entries(override ?? {}).filter(
-    ([cle, valeur]) => !OVERRIDES_READ_HERE.has(cle) && valeur !== null && valeur !== undefined,
-  );
   const t = (override?.transport ?? "streamable-http").trim().toLowerCase();
   const transport = ["http", "streamable-http", "streamable_http"].includes(t)
     ? "streamable-http"
@@ -251,7 +247,6 @@ export function builtinLocalMcpDepuis(
   const mount = override?.mount ?? "";
   return {
     builtin: true,
-    ...Object.fromEntries(passedOn),
     transport,
     host: override?.host ?? (hote || "127.0.0.1"),
     port: override?.port ?? (port || 8765),

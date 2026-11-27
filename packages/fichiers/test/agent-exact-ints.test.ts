@@ -2,7 +2,8 @@
 /** packages/fichiers/test/agent-exact-ints.test.ts — pins how the sandbox agent's JSON answers are read: exact big integers, oversized or too deep answers refused. */
 import { describe, expect, it } from "vitest";
 
-import { entreeValide, objetJson } from "../src/agent";
+import { entreeValide, objetJson, parseFrame } from "../src/agent";
+import { archiveItemSchema } from "../src/agent-frames-schema";
 
 const bytes = (t: string): Uint8Array => Buffer.from(t, "utf8");
 const FRAME =
@@ -14,7 +15,9 @@ describe("agent JSON answers", () => {
     expect(d?.["mtime_ns"]).toBe(1764000000123456789n);
     expect(d?.["ino"]).toBe(9007199254740993n);
     expect(String(d?.["mtime_ns"])).toBe("1764000000123456789");
-    const e = entreeValide(d ?? {}, 0);
+    const frame = parseFrame(archiveItemSchema, d, "frame");
+    if (!("entry" in frame)) throw new Error("not an entry");
+    const e = entreeValide(frame, 0);
     expect(e["mtime_ns"]).toBe(1764000000123456789n);
     expect(e["size"]).toBe(12);
     expect(e["mode"]).toBe(420);

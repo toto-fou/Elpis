@@ -14,6 +14,7 @@ import {
   avecProprietaire,
   axExtractNodesFromInspect,
   classerErreur,
+  budgetResultat,
   buildLocatorPayload,
   clampItems,
   ClientNavigateur,
@@ -189,6 +190,21 @@ describe("vecteurs Python de firefox_tools", () => {
 
   it(`résultats rognés au budget (${v.budget} caractères JSON), enveloppe partielle au-delà du double`, () => {
     for (const c of v.clips) expect(clipResult(c.obj)).toEqual(c.valeur);
+  });
+
+  it("clipResult measures a long field in UTF-16 units and cuts it outside a surrogate pair", () => {
+    const champ = "😀".repeat(1500); // 3000 units: over the 2000 cap although only 1500 code points
+    const r = clipResult({ texte: champ, bourrage: "x".repeat(budgetResultat()) }, 2000) as { texte: string };
+    expect(r.texte).toBe(
+      "😀".repeat(1000) +
+        "\n…[field truncated: 1000 characters omitted out of 3000 — narrow the query (range, filter) to see the rest]",
+    );
+    const impair = clipResult({ texte: "a" + champ, bourrage: "x".repeat(budgetResultat()) }, 2000) as {
+      texte: string;
+    };
+    expect(impair.texte).toContain(
+      "a" + "😀".repeat(999) + "\n…[field truncated: 1002 characters omitted out of 3001",
+    );
   });
 
   it("paramètres de requête encodés comme requests (urlencode doseq, quote_plus, None omis)", () => {

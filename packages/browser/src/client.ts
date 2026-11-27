@@ -157,8 +157,7 @@ export function clipResult(obj: unknown, strCap = 2000): unknown {
   if (n === null || n <= budget) return obj;
   const parcourir = (o: unknown, profondeur: number): unknown => {
     if (profondeur > 12) return o;
-    if (typeof o === "string")
-      return Array.from(o).length > strCap ? clipText(o, strCap, { label: "field" }) : o;
+    if (typeof o === "string") return o.length > strCap ? clipText(o, strCap, { label: "field" }) : o;
     if (estDict(o)) {
       const d: Dict = {};
       for (const k of clesOrdonnees(o)) poserCle(d, k, parcourir(o[k], profondeur + 1));

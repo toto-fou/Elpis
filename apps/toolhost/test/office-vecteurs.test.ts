@@ -17,6 +17,7 @@ import {
   xlsxSkeleton,
 } from "../src/office/apercu";
 import { ArchiveOffice } from "../src/office/archive";
+import { parseManifest } from "../src/office/manifest-schema";
 import { countPdfPages } from "../src/office/conversion";
 import { texteDocx } from "../src/office/docx";
 import {
@@ -168,7 +169,7 @@ describe("classeurs lus en flux (office_xlsx, xlsx_skeleton, build_xlsx_sheet)",
         const sources = (sq.valeur as [unknown, { member: string; date1904: boolean }[]])[1];
         const g = path.join(tmp, `${c.nom}-grid-${b.sheet}-${b.max_rows}-${b.budget}`);
         const r = await essai(() =>
-          buildXlsxSheet(chemin, g, sources[b.sheet] as { member: string }, b.sheet, {
+          buildXlsxSheet(chemin, g, sources[b.sheet] as { member: string; date1904: boolean }, b.sheet, {
             maxRows: b.max_rows,
             budget: b.budget,
           }),
@@ -222,8 +223,11 @@ describe("contrôles OOXML et PDF, pages, clés, formats pris en charge, manifes
   });
 
   it("_payload", () => {
-    for (const m of V.manifestes)
-      expect(JSON.parse(JSON.stringify(payload(m.manifeste, m.vue)))).toEqual(m.payload);
+    for (const m of V.manifestes) {
+      const lu = parseManifest(m.manifeste);
+      if (lu === null) throw new Error("manifest without its document");
+      expect(JSON.parse(JSON.stringify(payload(lu, m.vue)))).toEqual(m.payload);
+    }
   });
 });
 

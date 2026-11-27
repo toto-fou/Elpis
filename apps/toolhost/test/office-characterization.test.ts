@@ -8,16 +8,9 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import type { AgentClient } from "@elpis/fichiers";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  limit,
-  maxBytes,
-  openSource,
-  payload,
-  readManifest,
-  sheetChunk,
-  sheetIsBuilt,
-} from "../src/office/apercu";
-import { intCfg, isolationMode } from "../src/office/conversion";
+import { maxBytes, openSource, payload, readManifest, sheetChunk, sheetIsBuilt } from "../src/office/apercu";
+import { intCfg, isolationMode, officePreview } from "../src/office/conversion";
+import { parseManifest } from "../src/office/manifest-schema";
 import { splitRef, formatValue, Format } from "../src/office/xlsx";
 
 const KEY = "a".repeat(40);
@@ -92,7 +85,7 @@ describe("office_preview settings", () => {
         label,
         () => {
           config(withKey("max_pages", v));
-          return limit("max_pages");
+          return officePreview().max_pages;
         },
       ]),
     );
@@ -264,6 +257,12 @@ const sheet = (over: Record<string, unknown> = {}): Record<string, unknown> => (
   widths: [6],
   ...over,
 });
+/** The manifest as the readers hold it; a manifest that does not say which document it is, is refused. */
+function manifestOf(raw: Record<string, unknown>): NonNullable<ReturnType<typeof parseManifest>> {
+  const m = parseManifest(raw);
+  if (m === null) throw new Error("manifest refused");
+  return m;
+}
 const grid = (sheets: unknown): Record<string, unknown> => ({ chunk: 200, sheets, truncated: false });
 
 describe("the preview manifest", () => {
@@ -321,7 +320,7 @@ describe("the preview manifest", () => {
         label,
         async () => {
           const m = base(p === undefined ? {} : { pages: p });
-          const r = payload(m, "pages") as Record<string, unknown>;
+          const r = payload(manifestOf(m), "pages") as Record<string, unknown>;
           return [r["pages"], r["has"], r["key"], r["rel"], r["size"], r["kind"]];
         },
       ]),
@@ -343,7 +342,7 @@ describe("the preview manifest", () => {
           const m = base({ pages: { count: 1, rev: 0 } });
           if (rel === undefined) delete m["rel"];
           else m["rel"] = rel;
-          return (payload(m, "pages") as { pages: { url: string } }).pages.url;
+          return (payload(manifestOf(m), "pages") as { pages: { url: string } }).pages.url;
         },
       ]),
     );
@@ -371,7 +370,7 @@ describe("the preview manifest", () => {
     ];
     await table(
       "sheetIsBuilt",
-      sheets.map(([label, s, i]) => [label, () => sheetIsBuilt(base({ grid: grid(s) }), i)]),
+      sheets.map(([label, s, i]) => [label, () => sheetIsBuilt(manifestOf(base({ grid: grid(s) })), i)]),
     );
     await table(
       "sheetIsBuilt grid forms",
@@ -385,7 +384,7 @@ describe("the preview manifest", () => {
         ["grid with no sheets key", { chunk: 200 }],
       ].map(([label, g]) => [
         label as string,
-        () => sheetIsBuilt(base(g === undefined ? {} : { grid: g }), 0),
+        () => sheetIsBuilt(manifestOf(base(g === undefined ? {} : { grid: g })), 0),
       ]),
     );
   });
@@ -483,33 +482,29 @@ describe("what a cell of the document says", () => {
 
 const EXPECTED: Record<string, Record<string, string[]>> = {
   "limit max_pages": {
-    "0": ["zero", "false"],
-    "1": ["true"],
-    "7": ["integer", "float"],
+    "0": ["zero"],
+    "7": ["integer"],
     "8": ["whole float"],
     "9": ["numeric text"],
     "10": ["padded text"],
-    "300": ["absent", "null", "blank text", "word", "array", "object"],
+    "300": ["absent", "null", "float", "blank text", "word", "true", "false", "array", "object", "huge"],
     "-4": ["negative"],
-    "1e+30": ["huge"],
   },
   "intCfg slots 1..16": {
-    "1": ["zero", "negative", "true", "false"],
-    "2": ["absent", "null", "blank text", "word", "array", "object"],
-    "7": ["integer", "float"],
+    "1": ["zero", "negative"],
+    "2": ["absent", "null", "float", "blank text", "word", "true", "false", "array", "object", "huge"],
+    "7": ["integer"],
     "8": ["whole float"],
     "9": ["numeric text"],
     "10": ["padded text"],
-    "16": ["huge"],
   },
   "intCfg max_pdf_mb 1..4096": {
-    "1": ["zero", "negative", "true", "false"],
-    "7": ["integer", "float"],
+    "1": ["zero", "negative"],
+    "7": ["integer"],
     "8": ["whole float"],
     "9": ["numeric text"],
     "10": ["padded text"],
-    "300": ["absent", "null", "blank text", "word", "array", "object"],
-    "4096": ["huge"],
+    "300": ["absent", "null", "float", "blank text", "word", "true", "false", "array", "object", "huge"],
   },
   "maxBytes docx": {
     "[104857600,104857600]": [
@@ -518,15 +513,17 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
       "empty",
       "entry word",
       "entry null",
+      "entry true",
       "entry array",
+      "entry nan text",
+      "entry inf text",
       "not a table: text",
       "not a table: array",
       "not a table: number",
     ],
     "[5242880,104857600]": ["entry integer"],
-    "[1048576,104857600]": ["entry float", "entry true", "entry nan text"],
+    "[1048576,104857600]": ["entry float"],
     "[6291456,104857600]": ["entry text"],
-    "throws OverflowError: cannot convert float infinity to integer": ["entry inf text"],
     "[104857600,3145728]": ["other kind only"],
   },
   isolation: {
@@ -558,8 +555,10 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     '"OfficeError unsupported 415"': ["a format that is not supported"],
   },
   "manifest version": {
-    true: ["1", "1.0", "true"],
     false: [
+      "1",
+      "1.0",
+      "true",
       "text 1",
       "2",
       "null",
@@ -573,29 +572,30 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   "payload pages": {
     '[null,{"pages":false,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
-      ["absent", "null", "empty"],
+      [
+        "absent",
+        "null",
+        "empty",
+        "revision text",
+        "revision float",
+        "revision true",
+        "revision array",
+        "truncated text",
+        "truncated numbers",
+        "not an object: array",
+        "not an object: text",
+        "not an object: number",
+      ],
     '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf","count":3,"truncated":false,"partial":false},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
       ["complete", "revision null"],
     '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf?r=2","count":3,"truncated":false,"partial":false},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
-      ["revision 2", "revision text"],
-    '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf?r=1","count":3,"truncated":false,"partial":false},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
-      ["revision float", "revision true"],
-    "throws TypeError: int() argument must be a string, a bytes-like object or a real number, not 'list'": [
-      "revision array",
-    ],
+      ["revision 2"],
     '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf","count":null,"truncated":true,"partial":false},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
       ["no count"],
     '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf","count":null,"truncated":false,"partial":false},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
       ["count null"],
     '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf","count":"3","truncated":false,"partial":false},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
       ["count text"],
-    '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf","count":3,"truncated":true,"partial":true},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
-      ["truncated text"],
-    '[{"url":"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf","count":3,"truncated":true,"partial":false},{"pages":true,"grid":false},"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","docs/Rapport final.docx",1200,"docx"]':
-      ["truncated numbers"],
-    "throws AttributeError: 'list' object has no attribute 'get'": ["not an object: array"],
-    "throws AttributeError: 'str' object has no attribute 'get'": ["not an object: text"],
-    "throws AttributeError: 'int' object has no attribute 'get'": ["not an object: number"],
   },
   "payload name": {
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf"': ["plain"],
@@ -603,16 +603,18 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.docx.pdf"': ["only an extension"],
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/docs.pdf"': ["folder only"],
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/document.pdf"': ["empty"],
-    '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/5.pdf"': ["not text"],
-    '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/None.pdf"': ["null", "absent"],
+    "throws Error: manifest refused": ["not text", "null", "absent"],
   },
   sheetIsBuilt: {
-    true: ["complete", "complete 1", "complete text", "second sheet", "negative index"],
+    true: ["complete", "second sheet"],
     false: [
       "not complete",
+      "complete 1",
+      "complete text",
       "complete null",
       "complete absent",
       "index out of range",
+      "negative index",
       "item null",
       "item number",
       "item array",
@@ -635,13 +637,18 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     ],
   },
   "sheetChunk size": {
-    '[true,{"rows":10,"cols":3,"complete":true}]': ["integers", "rows float", "complete text"],
-    '[true,{"rows":"7","cols":3,"complete":true}]': ["rows text"],
-    '[true,{"rows":null,"cols":3,"complete":true}]': ["rows null"],
-    '[true,{"rows":0,"cols":3,"complete":true}]': ["rows absent", "rows zero"],
-    '[true,{"rows":10,"cols":"x","complete":true}]': ["cols text"],
-    '[true,{"rows":10,"cols":0,"complete":true}]': ["cols absent"],
-    '[true,{"rows":10,"cols":3,"complete":false}]': ["complete absent", "complete 0"],
+    '[true,{"rows":10,"cols":3,"complete":true}]': ["integers", "rows float"],
+    "[true,null]": [
+      "rows text",
+      "rows null",
+      "rows absent",
+      "cols text",
+      "cols absent",
+      "complete text",
+      "complete absent",
+      "complete 0",
+    ],
+    '[true,{"rows":0,"cols":3,"complete":true}]': ["rows zero"],
   },
   "formatValue General": {
     '"12"': ['"12"', '" 12 "', '"١٢"'],

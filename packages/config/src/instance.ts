@@ -29,16 +29,16 @@ const initial = calculerDepuisProcessus();
 export const config: Reglages = initial.reglages;
 
 let brutDemarrage: Readonly<Dict> = gelerProfond(copieProfondePy(initial.brut));
-let vueDemarrage: ConfigFile = initial.file;
+let bootView: ConfigFile = initial.file;
 
 /** config.json tel que lu au démarrage (le `_RAW` de Python), gelé. */
 export function bootRaw(): Readonly<Dict> {
   return brutDemarrage;
 }
 
-/** config.json tel que lu au démarrage, typé par son schéma (gelé). */
+/** config.json as read at boot, typed by its schema (frozen). */
 export function bootConfigFile(): ConfigFile {
-  return vueDemarrage;
+  return bootView;
 }
 
 /** Recalcule tous les réglages depuis l'env et le disque, dans le même objet `config`. */
@@ -46,5 +46,5 @@ export function remplacerConfig(): void {
   const nouveau = calculerDepuisProcessus();
   Object.assign(config, nouveau.reglages);
   brutDemarrage = gelerProfond(copieProfondePy(nouveau.brut));
-  vueDemarrage = nouveau.file;
+  bootView = nouveau.file;
 }

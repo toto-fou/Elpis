@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/brut.ts — config.json brut (emplacement, lecture tolérante) et chemins de config.py. */
+/** packages/config/src/brut.ts — raw config.json (location, tolerant read) and the paths of config.py. */
 import { readFileSync, writeSync } from "node:fs";
 
 import {
@@ -78,7 +78,7 @@ export function withFallback<T>(
   return done ? (value as T) : fallback;
 }
 
-/** `None` et un texte blanc valent « absent » ; kept for the reader of context_config.json outside this package (apps/core/src/context/config-contexte.ts) until its schema. */
+/** `None` and blank text mean absent; kept for the reader of context_config.json outside this package (apps/core/src/context/config-contexte.ts) until its schema. */
 export function asStr(v: unknown, defaut: string): string {
   if (v === null || v === undefined) return defaut;
   if (typeof v === "string") return v.trim() ? v : defaut;

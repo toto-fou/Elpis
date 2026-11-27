@@ -4,10 +4,9 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
+export { bootRaw, config, racineDepot } from "./instance";
 export type { ConfigFile } from "./config-file-schema";
 export { envFlag, envFloat, envInt, envText } from "./env";
-export { reportEnvFallback } from "./report";
 export * from "./contexte";
 export {
   buildIdDepuis,
@@ -15,7 +14,6 @@ export {
   builtinLocalMcpDepuis,
   builtinLocalMcpUrlDepuis,
   calculerReglages,
-  normalizeDesktopTargets,
   DB_BACKENDS_RETIRED,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
@@ -27,7 +25,7 @@ export {
   urlChatLlama,
   WEAK_SESSION_SECRETS,
 } from "./reglages";
-export type { BuiltinLocalMcp, CibleDesktop, Reglages } from "./reglages";
+export type { CibleDesktop, Reglages } from "./reglages";
 export {
   asStr,
   deepGet,

@@ -82,21 +82,21 @@ export function err(code: string, message: string, options: OptionsErr = {}): Di
   return e;
 }
 
-/** Coupe un texte en unités UTF-16 (jamais au milieu d'une paire de substitution) et dit combien a été omis. */
+/** Cuts a text in UTF-16 units, never inside a surrogate pair, and says how much was left out. */
 export function clipText(
   texte: unknown,
   maxChars: number | null = null,
   options: { label?: string } = {},
 ): string {
   if (texte === null || texte === undefined) return "";
-  const complet = strPy(texte);
+  const full = strPy(texte);
   const limite = maxChars ?? TEXT_BUDGET;
-  if (complet.length <= limite) return complet;
-  const garde = safeSlice(complet, 0, limite);
+  if (full.length <= limite) return full;
+  const kept = safeSlice(full, 0, limite);
   return (
-    garde +
-    `\n…[${options.label ?? "content"} truncated: ${complet.length - garde.length} characters omitted out of ` +
-    `${complet.length} — narrow the query (range, filter) to see the rest]`
+    kept +
+    `\n…[${options.label ?? "content"} truncated: ${full.length - kept.length} characters omitted out of ` +
+    `${full.length} — narrow the query (range, filter) to see the rest]`
   );
 }
 

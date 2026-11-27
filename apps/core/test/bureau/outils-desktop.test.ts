@@ -184,8 +184,13 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
         : PRIMITIVES[e.primitive ?? ""]?.(e.u ?? "", e.cible ?? "", e.kw ?? {});
     let n = 0;
     let ecarts = 0;
+    // Deviation: a reload takes an absent key back to its default, the recording kept the value of the previous file; the replay writes the last `desktop.max_elements_chat` again when a later file omits it.
+    let maxElementsChat: unknown;
     for (const [i, e] of V.etapes.entries()) {
       if (e.config !== undefined) {
+        const desktop = e.config["desktop"] as Dict;
+        if ("max_elements_chat" in desktop) maxElementsChat = desktop["max_elements_chat"];
+        else if (maxElementsChat !== undefined) desktop["max_elements_chat"] = maxElementsChat;
         const texte = pyJsonDumps(e.config, { ensureAscii: false })
           .replaceAll("<SERVICE>", lan.url)
           .replaceAll("<FERME>", ferme);

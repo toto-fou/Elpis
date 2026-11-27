@@ -171,6 +171,99 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+const isText = (v: unknown): v is string => typeof v === "string";
+
+/** A value JSON cannot hold: what an isolation setting takes when the file's value cannot be read, so that its reader refuses instead of guessing. */
+export const UNREADABLE = Symbol("unreadable config value");
+const UNREADABLE_FORM = z.custom<typeof UNREADABLE>((v) => v === UNREADABLE);
+
+/** `schema`, or `UNREADABLE` (traced) when what the file holds is not one of its forms: no default stands in for it. */
+function unreadableMarked<T extends z.ZodType>(schema: T, error: string) {
+  return failClosed(z.union([schema, UNREADABLE_FORM], { error }), UNREADABLE);
+}
+
+/** Text kept as written, blank included; absent or null: `fallback`. */
+function textAsWritten(fallback: string) {
+  return z.preprocess((v) => (v === null ? undefined : v), TEXT_FORM.default(fallback));
+}
+
+/** A port as written: a safe integer or integer text; an element in any other form stays in place as null, so that its reader still sees a port was asked. */
+const PORT_ELEMENT = failClosed(
+  z.union(
+    [
+      z.number().refine(Number.isSafeInteger),
+      z
+        .string()
+        .refine((s) => integerFromText(s) !== undefined)
+        .transform(Number),
+      z.null(),
+    ],
+    { error: "expected a port number" },
+  ),
+  null,
+);
+
+/** Ports of a profile: absent or null, none asked; any form but a list, one port asked and not read. */
+const PORTS = failClosed(
+  z.preprocess(
+    (v) => (v === null ? undefined : v),
+    z.array(PORT_ELEMENT, { error: "expected a list" }).default([]),
+  ),
+  [null],
+);
+
+/** `docker run` options in their order (an option takes the next element as its value), so the list is read whole or not at all. */
+const RUN_ARGS = z.preprocess(
+  absentWhenUnset,
+  z
+    .array(z.unknown(), { error: "expected a list of text" })
+    .refine((items) => items.every(isText), { error: "expected a list of text" })
+    .transform((items) => items.filter(isText))
+    .default([]),
+);
+
+/** An entry of `executors.network_profiles`: the forms each field may hold; packages/sandbox decides what a profile means. */
+const networkProfile = z.object(
+  {
+    id: text(""),
+    name: text(""),
+    description: text(""),
+    mode: text("none"),
+    ips: list(TEXT_FORM, "expected text"),
+    domains: list(TEXT_FORM, "expected text"),
+    dns: list(TEXT_FORM, "expected text"),
+    ports: PORTS,
+    // Protections of an open profile: an unreadable value keeps each one on.
+    block_metadata: failClosed(flag(false), true),
+    block_lan: failClosed(flag(false), true),
+    block_host: failClosed(flag(false), true),
+    // An unreadable Git rule reaches the listed servers only; blank text is a rule the sandbox does not know.
+    git_access: failClosed(textAsWritten("all"), "servers"),
+    git_servers: list(TEXT_FORM, "expected text"),
+  },
+  { error: "expected an object" },
+);
+
+const executors = section({
+  image: text(""),
+  // Isolation settings: an unreadable value starts no sandbox.
+  runtime: unreadableMarked(text(""), "expected text"),
+  extra_run_args: unreadableMarked(RUN_ARGS, "expected a list of text"),
+  exec_user: text("10001:10001"),
+  limits: section({ memory_mb: int(2048), cpu_quota_pct: int(100), pids_max: int(512), timeout_s: int(600) }),
+  idle_kill_hours: int(24),
+  force_user_docker: flag(false),
+  // Sudo in the sandboxes whose network is not filtered: an unreadable value refuses it.
+  allow_sudo: failClosed(flag(true), false),
+  network_profiles: z.preprocess(
+    absentWhenUnset,
+    z.array(z.preprocess(emptyWhenUnset, networkProfile), { error: "expected a list" }).default([]),
+  ),
+  network_mode: text(""),
+  network_allowlist: list(TEXT_FORM, "expected text"),
+  disk: section({ warn_pct: int(85), refuse_pct: int(97) }),
+});
+
 const desktopTarget = z.object(
   {
     name: text(""),
@@ -432,9 +525,12 @@ export const configFileSchema = z.object({
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
   security,
   features: table(BOOLEAN_FORMS),
+  executors,
 });
 
 export type ConfigFile = z.output<typeof configFileSchema>;
+export type ExecutorsSection = ConfigFile["executors"];
+export type NetworkProfileEntry = ExecutorsSection["network_profiles"][number];
 export type DesktopTargetEntry = ConfigFile["desktop"]["targets"][number];
 export type LocalToolsOverride = NonNullable<NonNullable<ConfigFile["mcp"]["local_servers"]>["local-tools"]>;
 

@@ -4334,11 +4334,6 @@
       "count": 2
     }
   },
-  "packages/sandbox/src/capture.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/sandbox/src/chargeur-image.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -4346,7 +4341,7 @@
   },
   "packages/sandbox/src/conteneur.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "packages/sandbox/src/cycle.ts": {
@@ -4356,7 +4351,7 @@
   },
   "packages/sandbox/src/image.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/sandbox/src/index.ts": {
@@ -4381,7 +4376,7 @@
   },
   "packages/sandbox/src/profils.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 2
     }
   },
   "packages/sandbox/src/registre.ts": {
@@ -4396,7 +4391,7 @@
   },
   "packages/sandbox/src/seuils-disque.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/sandbox/src/suppression.ts": {

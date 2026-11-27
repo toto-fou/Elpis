@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/seuils-disque.ts — seuils de remplissage du bac (section `executors.disk`, harnais N-08) : alerte et refus en pourcentage, défauts, bornes, lecture vivante. */
-import { estDict, getPy, HttpError, intPy, ouPy, warnThrottled } from "@elpis/common";
-import { configView } from "@elpis/config";
+import { estDict, getPy, HttpError, intPy } from "@elpis/common";
+import { configFile } from "@elpis/config";
+import type { ExecutorsSection } from "@elpis/config";
 
 export interface SeuilsDisque {
   readonly warn_pct: number;
@@ -38,32 +39,17 @@ export function assainirSeuilsDisque(brut: unknown): SeuilsDisque {
   return out as unknown as SeuilsDisque;
 }
 
-/** Valeurs effectives d'une section lue : clé illisible ou hors bornes → son défaut ; alerte au niveau du refus ou au-dessus → les deux défauts. */
-export function seuilsDisqueDepuis(brut: unknown): SeuilsDisque {
-  const src = estDict(brut) ? brut : {};
-  const out: Record<string, number> = {};
-  for (const cle of CLES) {
-    let v: number;
-    try {
-      v = intPy(getPy(src, cle, DEFAUTS_DISQUE[cle]));
-    } catch (e) {
-      warnThrottled(`[sandbox] disk threshold ${cle} unreadable, default used`, e);
-      v = DEFAUTS_DISQUE[cle];
-    }
-    const [bas, haut] = BORNES_DISQUE[cle];
-    out[cle] = v < bas || v > haut ? DEFAUTS_DISQUE[cle] : v;
-  }
-  return (out["warn_pct"] ?? 0) < (out["refuse_pct"] ?? 0)
-    ? (out as unknown as SeuilsDisque)
-    : DEFAUTS_DISQUE;
+/** Thresholds in force from the section read: a key out of its bounds takes its default; a warning level not below the refusal level, both defaults. */
+export function diskThresholdsFrom(disk: ExecutorsSection["disk"]): SeuilsDisque {
+  const bounded = (key: keyof SeuilsDisque): number => {
+    const [low, high] = BORNES_DISQUE[key];
+    return disk[key] < low || disk[key] > high ? DEFAUTS_DISQUE[key] : disk[key];
+  };
+  const read = { warn_pct: bounded("warn_pct"), refuse_pct: bounded("refuse_pct") };
+  return read.warn_pct < read.refuse_pct ? read : DEFAUTS_DISQUE;
 }
 
-/** Seuils en vigueur, relus dans la vue vivante de config.json ; config illisible → défauts. */
+/** Seuils en vigueur, relus dans la vue vivante de config.json. */
 export function seuilsDisque(): SeuilsDisque {
-  try {
-    return seuilsDisqueDepuis(getPy(ouPy(getPy(configView(), "executors"), {}), "disk"));
-  } catch (e) {
-    warnThrottled("[sandbox] disk thresholds unreadable, defaults used", e);
-    return DEFAUTS_DISQUE;
-  }
+  return diskThresholdsFrom(configFile().executors.disk);
 }

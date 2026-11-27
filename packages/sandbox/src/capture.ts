@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/capture.ts — sortie d'un `docker exec` gardée bornée : tête et queue, milieu compté et signalé (`_BoundedCapture`). */
-import { estErreurPython, intPy } from "@elpis/common";
+import { envInt } from "@elpis/config";
 
 /** `SANDBOX_EXEC_CAPTURE_MAX_BYTES` (64 Kio au moins), 32 Mio par défaut ou si illisible. */
 export function execCaptureMaxBytes(env: NodeJS.ProcessEnv = process.env): number {
-  try {
-    return Math.max(64 * 1024, intPy(env["SANDBOX_EXEC_CAPTURE_MAX_BYTES"] ?? String(32 * 1024 * 1024)));
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return 32 * 1024 * 1024;
-    throw e;
-  }
+  return Math.max(64 * 1024, envInt(env, "SANDBOX_EXEC_CAPTURE_MAX_BYTES") ?? 32 * 1024 * 1024);
 }
 
 /** Tête copiée dans un tampon qui double (le `bytearray` du Python) ; queue en file à indice de début, compactée par moitié. */

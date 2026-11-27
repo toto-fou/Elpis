@@ -6,7 +6,7 @@ import {
   ligneUtilisateur,
   mergeUserSettings,
   parseStoredSettings,
-  readUserSettings,
+  readUserSettingsDocument,
 } from "@elpis/auth";
 import {
   cleHashPy,
@@ -212,7 +212,7 @@ function selecteurDeModele(): boolean {
 
 /** `GET /api/settings` : réglages enregistrés complétés des défauts et des valeurs calculées côté serveur. */
 export async function lireReglages(base: Base, uid: number, journal: Journal, mode: ModeApp): Promise<Dict> {
-  const saved = await getUserSettings(base, uid, (m) => journal.error(m));
+  const { document: saved, settings } = await readUserSettingsDocument(base, uid, (m) => journal.error(m));
   // Écart voulu au Python : l'avatar de l'assistant est le logo de l'application ; les anciens choix sont ignorés.
   for (const k of AVATAR_ASSISTANT) delete saved[k];
   const liste = defauts("boite_or");
@@ -236,7 +236,7 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   const cfg = getImageConfig();
   const pret = await readyFor(base, uid, cfg);
   poserCle(saved, "image_ready", pret);
-  poserCle(saved, "image_available", pret && enabledIn(await readUserSettings(base, uid)));
+  poserCle(saved, "image_available", pret && enabledIn(settings));
   poserCle(saved, "image_prefs", cleanPrefs(getOu(saved, "image_prefs", null), cfg));
   const serveurs = saved["mcp_servers"];
   if (Array.isArray(serveurs)) {

@@ -223,14 +223,14 @@ describe("other keys read through public functions", () => {
         ""x": own="x" forced="x"",
         "" y ": own="y" forced="y"",
         """: own="isolated" forced="own"",
-        "null: own="isolated" forced="own"",
+        "null: own="isolated" forced="isolated"",
         "0: own="isolated" forced="isolated"",
         "1: own="isolated" forced="isolated"",
         "true: own="isolated" forced="isolated"",
         "[]: own="isolated" forced="isolated"",
         "{}: own="isolated" forced="isolated"",
         "1.5: own="isolated" forced="isolated"",
-        "NaN: own="isolated" forced="own"",
+        "NaN: own="isolated" forced="isolated"",
       ]
     `);
   });

@@ -270,7 +270,7 @@ describe("hôtes d'outils", () => {
       );
     }
     // Rows the stored settings schema reads differently from the Python reading: a profile id that is not text.
-    const ILLISIBLES: Record<number, string> = {
+    const UNREADABLE: Record<number, string> = {
       5: "isolated",
       6: "isolated",
       7: "isolated",
@@ -278,7 +278,7 @@ describe("hôtes d'outils", () => {
     };
     for (const [i, p] of V.profils.entries())
       expect(resolveNetworkProfileId(parseStoredSettings(p.reglages).settings), `profil ${i}`).toBe(
-        ILLISIBLES[i] ?? p.profil,
+        UNREADABLE[i] ?? p.profil,
       );
   });
 
@@ -424,17 +424,18 @@ describe("identité du relais (_identity_for) : profil effectif et imposition tr
           [uid, `hugo${i}`, JSON.stringify(cas.reglages)],
         );
         const obtenu = identityToDict(await identiteRelais(uid));
-        // Rows whose profile id is not text: the stored settings schema gives the isolated profile, and an imposition that is not text imposes it.
-        const ECART: Record<number, Record<string, string>> = {
+        // Rows whose profile id is not text (a `null` imposition included): the stored settings schema gives the isolated profile, and an imposition that is not text imposes it.
+        const DIFFERENCES: Record<number, Record<string, string>> = {
           5: { network_profile_id: "isolated" },
           6: { network_profile_id: "isolated", forced_network_profile_id: "isolated" },
           7: { network_profile_id: "isolated" },
+          9: { forced_network_profile_id: "isolated" },
           11: { forced_network_profile_id: "isolated" },
           12: { network_profile_id: "isolated", forced_network_profile_id: "isolated" },
         };
         expect({ ...obtenu, user_id: 7, username: "hugo" }, JSON.stringify(cas.reglages)).toEqual({
           ...cas.identite,
-          ...ECART[i],
+          ...DIFFERENCES[i],
         });
       }
     } finally {

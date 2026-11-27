@@ -5,9 +5,9 @@ import {
   getUser,
   ligneUtilisateur,
   nomCanonique,
+  parseStoredSettings,
   readUserSettings,
   resoudreJeton,
-  storedSettingsFromText,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import { estDict, getPy, HttpError, intPy, ouPy, strPy, ErreurPython } from "@elpis/common";
@@ -58,7 +58,7 @@ async function identite(dep: DependancesInterne, uid: number): Promise<Dict | nu
   try {
     reglages = await readUserSettings(dep.auth.base, uid);
   } catch {
-    reglages = storedSettingsFromText(undefined, uid);
+    reglages = parseStoredSettings({}).settings;
   }
   const admin = ligne.is_admin as unknown;
   return {

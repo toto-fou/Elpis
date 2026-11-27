@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
 
-import { reglagesDepuis } from "./comptes";
+import { storedSettingsFromText } from "./stored-settings-schema";
 
 /** `ValueError` de `set_user_groups` : message rendu tel quel en 400. */
 export class ErreurGroupe extends Error {
@@ -102,7 +102,7 @@ export async function setUserGroups(base: Base, userId: number, groupIds: readon
   });
 }
 
-/** `get_all_users_with_groups` : vue de la console, réglages lus en clé privée `_settings` (le JSON brut n'est jamais exposé). */
+/** `get_all_users_with_groups` : vue de la console, réglages lus par leur schéma sous la clé privée `settings` (le JSON brut n'est jamais exposé). */
 export async function getAllUsersWithGroups(x: Executeur): Promise<Dict[]> {
   const lignes = await x.all(
     `SELECT u.id, u.username, u.is_admin, u.created_at, u.avatar, u.settings_json, u.suspended_at, u.suspended_by, ` +
@@ -125,7 +125,7 @@ export async function getAllUsersWithGroups(x: Executeur): Promise<Dict[]> {
         .split(",")
         .filter((g) => g)
         .map((g) => Number(g)),
-      _settings: reglagesDepuis(r["settings_json"]),
+      settings: storedSettingsFromText(r["settings_json"], Number(r["id"])),
     };
   });
 }

@@ -242,13 +242,14 @@ export function deniedForRoutine(): Set<string> {
 export async function rehydrateMcpSecrets(
   base: Base,
   snapshot: unknown,
-  reglages: unknown,
+  reglages: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible"> | null,
   confiance = false,
   proprietaire: number | null = null,
 ): Promise<Dict[]> {
-  const r = ouPy(reglages, {});
-  const serveurs = iterExige(ouPy(lire(r, "mcp_servers"), []));
-  const visibles = new Set(iterExige(ouPy(lire(r, "shared_mcp_visible"), [])).map((v) => strPy(v)));
+  const serveurs: unknown[] = Array.isArray(reglages?.mcp_servers) ? reglages.mcp_servers : [];
+  const visibles = new Set(
+    (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).map((v) => strPy(v)),
+  );
   const parId = new Map<string, Dict>();
   const parUrl = new Map<unknown, Dict>();
   const parNom = new Map<unknown, Dict>();

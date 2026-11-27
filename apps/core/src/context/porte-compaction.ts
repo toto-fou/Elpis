@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/porte-compaction.ts — les deux seuils de la compaction (plafond technique, seuil du compte) et le cap par conversation. */
-import { bestEffort, estErreurPython, getOu, intPy, veritePy } from "@elpis/common";
+import type { StoredSettings } from "@elpis/auth";
+import { bestEffort, estErreurPython, intPy } from "@elpis/common";
 import { config } from "@elpis/config";
 
 import { effectiveGenerationCap, LLAMA_GEN_CAP_FLOOR } from "../llm/constantes";
@@ -12,11 +13,15 @@ export const TOKENS_MAX = 4_000_000;
 export const MAX_ROUNDS_UNLIMITED = -1;
 export const MAX_ROUNDS_MAX = 200;
 export const RUN_COMPACTION_UNBOUNDED = 1_000;
-export const USER_KEY_PCT = "compression_threshold_pct";
-export const USER_KEY_TOKENS = "compression_threshold_tokens";
-export const USER_KEY_MAX_ROUNDS = "compression_max_rounds";
 
-type Reglages = Readonly<Record<string, unknown>> | null | undefined;
+/** The account settings the compaction reads. */
+type CompactionSettings = Pick<
+  StoredSettings,
+  | "compression_enabled"
+  | "compression_threshold_pct"
+  | "compression_threshold_tokens"
+  | "compression_max_rounds"
+>;
 
 /** `int(value)` Python, ou `null` sur TypeError/ValueError (les autres erreurs remontent). */
 function entierOuNul(v: unknown): number | null {
@@ -26,10 +31,6 @@ function entierOuNul(v: unknown): number | null {
     if (estErreurPython(e, "TypeError", "ValueError")) return null;
     throw e;
   }
-}
-
-function lireReglage(s: Reglages, cle: string): unknown {
-  return s && Object.hasOwn(s, cle) ? s[cle] : null;
 }
 
 /** Pourcentage de seuil : 0 (auto) ou [PCT_MIN, PCT_MAX] ; illisible ou ≤ 0 → 0. */
@@ -56,8 +57,10 @@ export function clampMaxRounds(value: unknown): number {
 }
 
 /** Cap du compte dans la convention du compresseur (0 = illimité) ; `null` = rien de réglé (défaut d'instance). */
-export function resolveMaxRounds(userSettings: Reglages = null): number | null {
-  const raw = clampMaxRounds(lireReglage(userSettings, USER_KEY_MAX_ROUNDS));
+export function resolveMaxRounds(
+  userSettings: Pick<CompactionSettings, "compression_max_rounds"> | null = null,
+): number | null {
+  const raw = clampMaxRounds(userSettings?.compression_max_rounds);
   if (raw === 0) return null;
   return raw < 0 ? 0 : raw;
 }
@@ -107,10 +110,15 @@ export function thresholdFrom(pct: unknown = 0, tokens: unknown = 0): Compaction
 }
 
 /** Choix du compte (pris en bloc), sinon défaut d'instance lu à chaud, sinon auto. */
-export function resolveThreshold(userSettings: Reglages = null): CompactionThreshold {
+export function resolveThreshold(
+  userSettings: Pick<
+    CompactionSettings,
+    "compression_threshold_pct" | "compression_threshold_tokens"
+  > | null = null,
+): CompactionThreshold {
   const own = thresholdFrom(
-    lireReglage(userSettings, USER_KEY_PCT),
-    lireReglage(userSettings, USER_KEY_TOKENS),
+    userSettings?.compression_threshold_pct,
+    userSettings?.compression_threshold_tokens,
   );
   if (own.isSet) return own;
   return (
@@ -179,8 +187,10 @@ export function compactionGate(
 }
 
 /** Compaction active pour ce compte : interrupteur d'instance ET réglage du compte (éteint par défaut). */
-export function compactionActive(userSettings: Reglages = null): boolean {
-  return Boolean(config.COMPRESSION_ENABLED) && veritePy(getOu(userSettings, "compression_enabled", false));
+export function compactionActive(
+  userSettings: Pick<CompactionSettings, "compression_enabled"> | null = null,
+): boolean {
+  return Boolean(config.COMPRESSION_ENABLED) && (userSettings?.compression_enabled ?? false);
 }
 
 /** Seuil à opposer à l'occupation, à n'importe quelle itération (passage obligé de la boucle). */

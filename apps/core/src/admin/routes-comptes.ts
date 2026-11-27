@@ -29,7 +29,7 @@ import {
   ErreurNomUtilisateur,
 } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
-import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
+import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import {
   arrondiPy,
   comparePointsDeCode,
@@ -354,8 +354,8 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       ).map(([id]) => Number(id)),
     );
     for (const u of comptes) {
-      delete u["_settings"];
-      const s = await readUserSettings(base, u["id"] as number);
+      const s = u["settings"] as StoredSettings;
+      delete u["settings"];
       u["sandbox_quota_mb"] = s.sandbox_quota_mb ?? quotaGlobal;
       u["network_profile_id"] = profilReseauDesReglages(s);
       u["forced_network_profile_id"] = s.forced_network_profile_id;

@@ -396,7 +396,7 @@
   },
   "apps/core/src/context/porte-compaction.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/context/tokens.ts": {
@@ -1207,7 +1207,7 @@
   },
   "apps/core/src/relay/identite.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/core/src/relay/index.ts": {

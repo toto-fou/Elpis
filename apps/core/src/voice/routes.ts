@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { readUserSettings, storedSettingsFromText } from "@elpis/auth";
+import { parseStoredSettings, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import {
   arrondiEntierPy,
@@ -230,13 +230,13 @@ function cacheEcrit(cle: string, audio: Uint8Array, mime: string): void {
     cacheTts.delete(cacheTts.keys().next().value as string);
 }
 
-/** Réglages du compte ; illisibles = `{}` (journalisé). */
+/** Account settings; unreadable ones give the defaults (logged). */
 async function reglages(base: Executeur, uid: number): Promise<StoredSettings> {
   try {
     return await readUserSettings(base, uid);
   } catch {
     log.warn(`[voice] réglages illisibles pour uid=${uid}`);
-    return storedSettingsFromText(undefined, uid);
+    return parseStoredSettings({}).settings;
   }
 }
 

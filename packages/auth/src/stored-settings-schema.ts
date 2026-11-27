@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/stored-settings-schema.ts — `users.settings_json` read through one schema: the forms each key the server reads accepts, its default, and the value an unreadable protection key falls back to. */
-import { journalDe, parseStoredJson } from "@elpis/common";
+import { estDict, journalDe, parseStoredJson } from "@elpis/common";
 import { z } from "zod";
 
 /** `null` reads as unset: the key takes its default, without a trace. */
@@ -13,6 +13,11 @@ const BOOLEAN_FORMS = z.union([z.boolean(), z.literal([0, 1]).transform((n) => n
 
 function flag(fallback: boolean) {
   return z.preprocess(unsetWhenNull, BOOLEAN_FORMS.default(fallback));
+}
+
+/** A protection read as off when it holds `null`, as the old readers did (`veritePy(null)`): `null` is not "unset" here, so it falls back to the restrictive value. */
+function protectionFlag(fallback: boolean) {
+  return BOOLEAN_FORMS.default(fallback);
 }
 
 /** Finite number: the stored forms `NaN` and `Infinity` of the old Python core never reach the schema as numbers. */
@@ -43,12 +48,12 @@ const RESTRICTIVE = {
   forced_network_profile_id: "isolated",
 } as const;
 
-export const storedSettingsSchema = z.object({
+const storedSettingsSchema = z.object({
   memory_enabled: flag(false),
   agents_enabled: flag(false),
-  live_shell_enabled: flag(true),
+  live_shell_enabled: protectionFlag(true),
   web_step_screenshots: flag(false),
-  enable_mcp: flag(true),
+  enable_mcp: protectionFlag(true),
   routine_tool_enabled: flag(true),
   image_enabled: flag(true),
   image_tool_enabled: flag(true),
@@ -62,7 +67,7 @@ export const storedSettingsSchema = z.object({
   system_prompt: text(""),
   network_profile_id: text(""),
   /** Profile the administrator imposes; `""` imposes none. */
-  forced_network_profile_id: text(""),
+  forced_network_profile_id: z.string({ error: "expected text" }).default(""),
   /** Sandbox quota of the account in MiB; `null` takes the instance default, which the reader knows. */
   sandbox_quota_mb: z.preprocess(
     unsetWhenNull,
@@ -76,15 +81,11 @@ export const storedSettingsSchema = z.object({
 
 export type StoredSettings = z.infer<typeof storedSettingsSchema>;
 
-function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 const isRestrictive = (key: string): key is keyof typeof RESTRICTIVE => Object.hasOwn(RESTRICTIVE, key);
 
 /** Settings of a decoded `settings_json`, key by key: an unreadable key takes its default (its restrictive value on a protection) and is listed in `fallbacks` with its reason; anything but an object reads as no settings. */
 export function parseStoredSettings(raw: unknown): { settings: StoredSettings; fallbacks: string[] } {
-  const input: Record<string, unknown> = isObject(raw) ? { ...raw } : {};
+  const input: Record<string, unknown> = estDict(raw) ? { ...raw } : {};
   const first = storedSettingsSchema.safeParse(input);
   if (first.success) return { settings: first.data, fallbacks: [] };
   const fallbacks: string[] = [];
@@ -105,12 +106,13 @@ export function parseStoredSettings(raw: unknown): { settings: StoredSettings; f
 /** Lines already reported for an account: a key that keeps failing is reported once, again if it fails anew after a good read. */
 const failing = new Map<number, ReadonlySet<string>>();
 
-/** Settings of a stored column text; an unreadable key is reported once while it keeps failing (the key and why, never the value). Text that is not JSON gives the defaults and calls `onCorrupt`. */
+/** Settings of a stored column text; an unreadable key is reported once while it keeps failing (the key and why, never the value). Text that is not JSON, or JSON that is not an object, gives the defaults and calls `onCorrupt`. */
 export function storedSettingsFromText(text: unknown, uid: number, onCorrupt?: () => void): StoredSettings {
   let decoded: unknown = {};
   if (typeof text === "string" && text !== "") {
     try {
       decoded = parseStoredJson(text);
+      if (!estDict(decoded)) onCorrupt?.();
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       onCorrupt?.();

@@ -3,12 +3,35 @@
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  parseStoredSettings,
-  storedSettingsFromText,
-  storedSettingsSchema,
-} from "../src/stored-settings-schema";
+import { parseStoredSettings, storedSettingsFromText } from "../src/stored-settings-schema";
 import type { StoredSettings } from "../src/stored-settings-schema";
+
+/** The keys the schema declares. */
+const KEYS = [
+  "memory_enabled",
+  "agents_enabled",
+  "live_shell_enabled",
+  "web_step_screenshots",
+  "enable_mcp",
+  "routine_tool_enabled",
+  "image_enabled",
+  "image_tool_enabled",
+  "jobs_wake",
+  "voice_input_enabled",
+  "voice_reply_enabled",
+  "compression_enabled",
+  "compression_threshold_pct",
+  "compression_threshold_tokens",
+  "compression_max_rounds",
+  "system_prompt",
+  "network_profile_id",
+  "forced_network_profile_id",
+  "sandbox_quota_mb",
+  "mcp_servers",
+  "shared_mcp_visible",
+  "custom_agents",
+  "image_prefs",
+];
 
 const warnings: string[] = [];
 beforeEach(() => {
@@ -40,13 +63,20 @@ const FLAGS: [keyof StoredSettings, boolean, boolean][] = [
   ["voice_reply_enabled", false, false],
   ["compression_enabled", false, false],
 ];
+/** Keys the previous readers read as off when they held `null`: `null` is not "unset" there. */
+const NULL_IS_RESTRICTIVE: (keyof StoredSettings)[] = ["live_shell_enabled", "enable_mcp"];
 const UNREADABLE_FLAGS: unknown[] = ["false", "true", "", "1", [], {}, 2, -1, 0.5, Number.NaN];
 
 describe("boolean keys", () => {
   it.each(FLAGS)("%s: JSON booleans and 0/1 read, null and absent take the default", (key, dflt) => {
     expect(read({})[key]).toBe(dflt);
-    expect(read({ [key]: null })[key]).toBe(dflt);
-    expect(fellBack({ [key]: null })).toEqual([]);
+    if (NULL_IS_RESTRICTIVE.includes(key)) {
+      expect(read({ [key]: null })[key]).toBe(false);
+      expect(fellBack({ [key]: null })).toEqual([`${key}: expected a boolean; restrictive value used`]);
+    } else {
+      expect(read({ [key]: null })[key]).toBe(dflt);
+      expect(fellBack({ [key]: null })).toEqual([]);
+    }
     for (const [form, want] of [
       [true, true],
       [false, false],
@@ -92,7 +122,7 @@ describe("numbers, texts and opaque keys", () => {
     for (const key of ["system_prompt", "network_profile_id", "forced_network_profile_id"] as const) {
       expect(read({})[key]).toBe("");
       expect(read({ [key]: " x " })[key]).toBe(" x ");
-      expect(read({ [key]: null })[key]).toBe("");
+      expect(read({ [key]: null })[key]).toBe(key === "forced_network_profile_id" ? "isolated" : "");
     }
     expect(read({ system_prompt: 5 }).system_prompt).toBe("");
     expect(read({ network_profile_id: true }).network_profile_id).toBe("");
@@ -126,8 +156,7 @@ describe("numbers, texts and opaque keys", () => {
 
   it("keys no reader uses are not part of the parsed settings", () => {
     const { settings } = parseStoredSettings({ dark_mode: true, old_key: 1, skin: "x" });
-    const declared = Object.keys(storedSettingsSchema.shape);
-    expect(Object.keys(settings).every((k) => declared.includes(k))).toBe(true);
+    expect(Object.keys(settings).every((k) => KEYS.includes(k))).toBe(true);
     for (const key of ["dark_mode", "old_key", "skin"]) expect(settings).not.toHaveProperty(key);
   });
 
@@ -170,14 +199,18 @@ describe("storedSettingsFromText", () => {
     expect(warnings).toEqual([]);
   });
 
-  it("empty, missing, non-object and corrupt texts give the defaults; only corrupt text calls back", () => {
+  it("empty and missing texts give the defaults silently; corrupt text and JSON that is not an object give them and call back", () => {
     let corrupt = 0;
     const defaults = parseStoredSettings({}).settings;
-    for (const text of [undefined, null, "", "[]", "null", '"x"', "5"])
+    for (const text of [undefined, null, ""])
       expect(storedSettingsFromText(text, 3, () => corrupt++)).toEqual(defaults);
     expect(corrupt).toBe(0);
-    expect(storedSettingsFromText("pas du json", 3, () => corrupt++)).toEqual(defaults);
-    expect(corrupt).toBe(1);
+    for (const text of ["pas du json", "[]", "null", '"x"', "5"])
+      expect(
+        storedSettingsFromText(text, 3, () => corrupt++),
+        text,
+      ).toEqual(defaults);
+    expect(corrupt).toBe(5);
   });
 
   it("a key that keeps failing is reported once, by key and never its value; again after a good read", () => {
@@ -228,7 +261,7 @@ function snapshot(v: unknown): unknown {
 describe("proof: 10,000 arbitrary objects", () => {
   it("never throws, never mutates its input, and the result satisfies the schema", () => {
     const next = generator(20260527);
-    const keys = [...Object.keys(storedSettingsSchema.shape), "__proto__", "constructor", "old_key"];
+    const keys = [...KEYS, "__proto__", "constructor", "old_key"];
     for (let i = 0; i < 10_000; i++) {
       const raw: Record<string, unknown> = {};
       for (const key of keys)
@@ -236,7 +269,7 @@ describe("proof: 10,000 arbitrary objects", () => {
       const before = snapshot(raw);
       const { settings, fallbacks } = parseStoredSettings(raw);
       expect(snapshot(raw)).toEqual(before);
-      expect(storedSettingsSchema.safeParse(settings).success).toBe(true);
+      expect(parseStoredSettings(settings)).toEqual({ settings, fallbacks: [] });
       for (const line of fallbacks)
         expect(line).toMatch(/^[a-z_]+: expected [a-z ]+; (default|restrictive value) used$/u);
     }

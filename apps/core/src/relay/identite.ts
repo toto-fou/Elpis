@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/identite.ts — enveloppe d'identité du compte et en-têtes vers l'hôte d'outils (`_identity_for`, `relay_headers`), choix du bac à sable enregistré par main. */
-import { compteSuspendu, reglagesEnJson, storedSettingsFromText } from "@elpis/auth";
+import { compteSuspendu, corruptSettingsMessage, reglagesEnJson, storedSettingsFromText } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import {
@@ -9,12 +9,10 @@ import {
   estDict,
   getPy,
   HttpError,
-  lire,
   poserCle,
   pyJsonLoads,
   pyJsonLoadsOctets,
   reprPy,
-  texteNet,
   veritePy,
 } from "@elpis/common";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
@@ -51,9 +49,7 @@ export async function identiteRelais(uid: number, options: OptionsIdentite = {})
     throw new HttpError(401, "session revoked or expired");
   const nom = typeof ligne?.username === "string" && ligne.username ? ligne.username : `user_${uid}`;
   const reglages = storedSettingsFromText(ligne?.settings_json, uid, () =>
-    journal("users").error(
-      `settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`,
-    ),
+    journal("users").error(corruptSettingsMessage(uid)),
   );
   return creerIdentite({
     user_id: uid,
@@ -94,9 +90,7 @@ function reglagesAEcrire(uid: number, brut: unknown): Record<string, unknown> {
     valeur = pyJsonLoads(brut);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
-    journal("users").error(
-      `settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`,
-    );
+    journal("users").error(corruptSettingsMessage(uid));
     return {};
   }
   return estDict(valeur) ? valeur : {};
@@ -122,7 +116,7 @@ export async function enregistrerChoixBac(
       ]);
       if (!ligne) return;
       const reglages = reglagesAEcrire(uid, ligne.settings_json);
-      const impose = texteNet(lire(reglages, "forced_network_profile_id"));
+      const impose = storedSettingsFromText(ligne.settings_json, uid).forced_network_profile_id.trim();
       if (profils.has(impose) && impose !== profil) return refus();
       poserCle(reglages, "sandbox_mode", mode);
       poserCle(reglages, "network_profile_id", profil);

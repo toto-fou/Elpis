@@ -82,7 +82,7 @@ export interface TurnPlan {
   readonly userId: number;
   readonly chatId: string;
   readonly username: string;
-  readonly userSettings: Dict;
+  readonly userSettings: StoredSettings;
   readonly ephemeral: boolean;
   readonly isContinue: boolean;
   readonly resumable: boolean;
@@ -182,7 +182,7 @@ async function confianceDe(base: Base, uid: number): Promise<boolean> {
 /** Serveurs MCP qu'un agent personnalisé peut référencer par id (même règle que les routines), secrets lus au coffre si leur politique les permet aux sous-agents (`cache` : celui du tour). */
 export async function agentMcpConfigs(
   base: Base,
-  settings: Dict,
+  settings: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible">,
   uid: number | null,
   cache?: CacheSecretsMcp,
 ): Promise<Dict[]> {
@@ -230,7 +230,7 @@ async function resoudreServeurs(
 ): Promise<Dict[]> {
   const enConfiance = await confianceDe(base, uid);
   const visibles = new Set(
-    (Array.isArray(settings.shared_mcp_visible) ? (settings.shared_mcp_visible as unknown[]) : []).map(strPy),
+    (Array.isArray(settings.shared_mcp_visible) ? settings.shared_mcp_visible : []).map(strPy),
   );
   const resolus: Dict[] = [];
   for (const srv of actifs) {

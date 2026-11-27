@@ -1160,9 +1160,14 @@ export function clientBuiltinRef(raw: unknown): Dict | null {
   return cfg;
 }
 
-function serveursPerso(userSettings: unknown): unknown[] {
-  const brut = lire(userSettings, "mcp_servers");
-  return Array.isArray(brut) ? brut : [];
+/** The account settings that carry servers (the stored settings of `@elpis/auth` satisfy it). */
+interface PersonalServerSettings {
+  readonly mcp_servers?: unknown;
+  readonly shared_mcp_visible?: unknown;
+}
+
+function serveursPerso(userSettings: PersonalServerSettings): unknown[] {
+  return Array.isArray(userSettings.mcp_servers) ? userSettings.mcp_servers : [];
 }
 
 /** Entrée perso → config, secret lu au coffre ; illisible, retiré ou refusé : `null` (serveur ignoré, signalé). */
@@ -1186,7 +1191,7 @@ async function persoResolue(
 export async function resolvePersonal(
   base: Base,
   proprietaire: number | null,
-  userSettings: unknown,
+  userSettings: PersonalServerSettings,
   serverId: unknown,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp } = {},
 ): Promise<Dict | null> {
@@ -1200,7 +1205,7 @@ export async function resolvePersonal(
 /** Serveurs qu'un agent custom peut référencer : perso (même masqués) + partagés que le compte affiche, résolus avec leur auth (secret illisible : serveur ignoré). */
 export async function resolveForAgents(
   base: Base,
-  userSettings: unknown,
+  userSettings: PersonalServerSettings,
   options: { confiance?: boolean; proprietaire?: number | null; contexte?: ContexteSecretMcp } = {},
 ): Promise<Dict[]> {
   const propres: Dict[] = [];
@@ -1209,6 +1214,9 @@ export async function resolveForAgents(
     const cfg = await persoResolue(base, options.proprietaire ?? null, s, options);
     if (cfg !== null) propres.push(cfg);
   }
-  const visibles = lire(userSettings, "shared_mcp_visible");
-  return [...propres, ...(await resolveMany(base, veritePy(visibles) ? visibles : [], options.contexte))];
+  const visibles = userSettings.shared_mcp_visible;
+  return [
+    ...propres,
+    ...(await resolveMany(base, Array.isArray(visibles) ? visibles : [], options.contexte)),
+  ];
 }

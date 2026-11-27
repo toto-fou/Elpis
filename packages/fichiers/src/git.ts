@@ -6,18 +6,16 @@ import {
   adresseIpOuNul,
   comparePointsDeCode,
   dansReseau,
-  getPy,
   hostname,
   ipv4Mappee,
   journalDe,
   port,
   reseauPy,
-  strPy,
   texteIp,
   urlsplit,
   trimEndChars,
 } from "@elpis/common";
-import type { AdresseIp, Dict, Reseau } from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 import { PLAGES_LOCALES, PLAGES_METADONNEES } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
 import { adresseCritique, blockRemoteUrlReason, hostAddresses, surLaMachine } from "@elpis/security";
@@ -25,6 +23,7 @@ import type { HoteMachine, Resolveur, SousAgentHote } from "@elpis/security";
 
 import { AgentError } from "./agent";
 import type { AgentClient, ResultatGitAgent } from "./agent";
+import { parseGitCredential } from "./git-credential-schema";
 import { avecTicket, basicAuth, montrer, RECEIVE, UPLOAD } from "./relais-git";
 import type { VerdictDepot } from "./relais-git";
 import { cleServeurGit, regleCouvre, regleDuProfil } from "./regle-git";
@@ -85,7 +84,7 @@ export interface CompteRappel {
 
 /** Ce que l'hôte demande au core (`ClientRappel` : /api/internal/git/*) : il n'ouvre jamais la base ; identifiant git, hôtes et portées des comptes git, pour le compte de l'enveloppe signée seulement. */
 export interface SourceGit {
-  gitCredential(compte: CompteRappel, remoteUrl: string): Promise<Dict | null>;
+  gitCredential(compte: CompteRappel, remoteUrl: string): Promise<unknown>;
   connectorHosts(compte: CompteRappel): Promise<string[]>;
   connectorScopes(compte: CompteRappel): Promise<PorteeGit[]>;
 }
@@ -255,7 +254,7 @@ export async function credential(
   compte: CompteRappel,
   url: string,
 ): Promise<[string, string]> {
-  let cred: Dict | null;
+  let cred: unknown;
   try {
     cred =
       compte.user_id && compte.username
@@ -268,15 +267,14 @@ export async function credential(
     cred = null;
   }
   if (!cred) return ["", ""];
-  const jeton = getPy(cred, "token");
-  if (typeof jeton !== "string" || !jeton) return ["", ""];
+  const parsed = parseGitCredential(cred);
+  if (parsed === null) return ["", ""];
   const attendu = hoteJoint(url);
-  if (strPy(getPy(cred, "host") ?? "").toLowerCase() !== attendu) {
+  if (parsed.host.toLowerCase() !== attendu) {
     journalDe("git").warn(`[git] identifiant écarté : connecteur d'un autre hôte que ${attendu}`);
     return ["", ""];
   }
-  const user = getPy(cred, "username");
-  return [typeof user === "string" ? user : strPy(user ?? ""), jeton];
+  return [parsed.username ?? "", parsed.token];
 }
 
 const ANCIEN_FICHIER = ".git-credentials.json";

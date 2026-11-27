@@ -10,24 +10,24 @@ import { deflateSync, inflateSync } from "node:zlib";
 import {
   clesOrdonnees,
   comparePointsDeCode,
-  ErreurPython,
   estDict,
   estErreurValeur,
   FlottantPy,
-  getPy,
   HttpError,
-  itemPy,
+  isErrno,
   journalDe,
   lireTextePy,
-  nomTypePy,
+  parseStoredJson,
   poserCle,
   pyJsonDumps,
   pyJsonLoads,
-  veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
+import { parseHistoryIndex, parseSessionMeta } from "./history-schema";
+import type { HistoryEntry, HistoryIndexView } from "./history-schema";
 import { warnUnlessMissing } from "./trace";
 
 /** Au-delà : version notée, contenu non gardé. */
@@ -66,18 +66,91 @@ export function dossierCompte(uid: number): string {
   return path.join(racineHistorique(), String(Math.trunc(uid)));
 }
 
-function estErreurOs(e: unknown): boolean {
-  return typeof (e as { code?: unknown } | null)?.code === "string";
-}
-
-/** `_read_json` : défaut si le fichier manque, ne se lit pas ou n'est pas du JSON. */
-function lireJson(p: string, defaut: unknown): unknown {
+/** A file read as text, or `null` when it is absent; any other failure is thrown for the caller to decide. */
+function lireTexteOuNul(p: string): string | null {
   try {
-    return pyJsonLoads(lireTextePy(p));
+    return lireTextePy(p);
   } catch (e) {
-    if (estErreurOs(e) || estErreurValeur(e)) return defaut;
+    if (isErrno(e, "ENOENT")) return null;
     throw e;
   }
+}
+
+/** The text is not JSON, not valid UTF-8, or has an integer too long: unreadable, as opposed to a failure of the disk. */
+const estIllisible = (e: unknown): boolean => estErreurValeur(e) || e instanceof SyntaxError;
+
+/** An index decoded twice: `raw` (lossless, the only thing rewritten or forwarded) and the parsed view (what decides). */
+interface IndexLu {
+  readonly raw: Dict;
+  readonly vue: HistoryIndexView;
+}
+type EtatIndex =
+  | { readonly etat: "ok"; readonly index: IndexLu }
+  | { readonly etat: "absent" }
+  | { readonly etat: "illisible" }
+  | { readonly etat: "erreur"; readonly erreur: unknown };
+
+function lireIndex(p: string): EtatIndex {
+  let texte: string | null;
+  try {
+    texte = lireTexteOuNul(p);
+  } catch (e) {
+    return estIllisible(e) ? { etat: "illisible" } : { etat: "erreur", erreur: e };
+  }
+  if (texte === null) return { etat: "absent" };
+  let raw: unknown;
+  let vue: HistoryIndexView | null;
+  try {
+    raw = pyJsonLoads(texte);
+    vue = parseHistoryIndex(parseStoredJson(texte));
+  } catch (e) {
+    return estIllisible(e) ? { etat: "illisible" } : { etat: "erreur", erreur: e };
+  }
+  return estDict(raw) && vue !== null ? { etat: "ok", index: { raw, vue } } : { etat: "illisible" };
+}
+
+const indexVide = (): IndexLu => ({ raw: {}, vue: { entries: new Map(), unreadable: [] } });
+
+function signalerEntrees(index: IndexLu): void {
+  for (const u of index.vue.unreadable)
+    warnThrottled(`[files] history entry skipped (${u.path})`, new Error(u.at));
+}
+
+/** The index for a reader: an index that cannot be read serves an empty list, with a warning; unreadable entries are skipped with one warning each. */
+function indexPourLecture(p: string): IndexLu {
+  const s = lireIndex(p);
+  if (s.etat === "ok") {
+    signalerEntrees(s.index);
+    return s.index;
+  }
+  if (s.etat === "illisible")
+    warnThrottled(`[files] history index unreadable (${p})`, new Error("unreadable"));
+  else if (s.etat === "erreur") warnThrottled(`[files] history index not read (${p})`, s.erreur);
+  return indexVide();
+}
+
+/** The raw entry of a path the view holds, or `null`. */
+function entreeBrute(index: IndexLu, cle: string): Dict | null {
+  const v = Object.hasOwn(index.raw, cle) ? index.raw[cle] : undefined;
+  return estDict(v) ? v : null;
+}
+
+/** An index that cannot be read is set aside (never overwritten) so history starts again; a failure to do so is thrown. */
+function ecarterIndex(p: string): void {
+  renameSync(p, `${p}.unreadable`);
+  journalDe("file_history").error(`[file_history] ${p} unreadable, set aside as ${p}.unreadable`);
+}
+
+/** The index a write starts from: the file, an empty one when absent, an empty one after the unreadable file was set aside; any disk failure throws. */
+function indexPourEcriture(p: string): IndexLu {
+  const s = lireIndex(p);
+  if (s.etat === "ok") {
+    signalerEntrees(s.index);
+    return s.index;
+  }
+  if (s.etat === "erreur") throw s.erreur;
+  if (s.etat === "illisible") ecarterIndex(p);
+  return indexVide();
 }
 
 /** `_write_json` : temporaire `<nom>.<pid>.tmp` puis remplacement ; une demi-paire lève comme l'encodage UTF-8 de Python. */
@@ -199,11 +272,31 @@ async function demarrerSansVerrou(uid: number): Promise<string> {
   return sid;
 }
 
-/** Id de `session.json` s'il est un texte non vide. */
+/** `session.json` read both ways: the id that parsed, and `started` as written (forwarded as is when it parses). */
+function lireSession(uid: number): { id: string | null; started: unknown } {
+  const p = path.join(dossierCompte(uid), "session.json");
+  let texte: string | null;
+  let brut: unknown;
+  let vue;
+  try {
+    texte = lireTexteOuNul(p);
+    if (texte === null) return { id: null, started: null };
+    brut = pyJsonLoads(texte);
+    vue = parseSessionMeta(parseStoredJson(texte));
+  } catch (e) {
+    warnThrottled(`[files] history session file not read (${p})`, e);
+    return { id: null, started: null };
+  }
+  if (vue.badKeys.length)
+    warnThrottled(`[files] history session file keys refused (${p})`, new Error(vue.badKeys.join(",")));
+  const started =
+    vue.startedValid && estDict(brut) && Object.hasOwn(brut, "started") ? brut["started"] : null;
+  return { id: vue.id, started };
+}
+
+/** Id of `session.json` when it has the shape of a session. */
 function idEnregistre(uid: number): string | null {
-  const cur = lireJson(path.join(dossierCompte(uid), "session.json"), {});
-  const sid = estDict(cur) ? getPy(cur, "id") : null;
-  return typeof sid === "string" && sid ? sid : null;
+  return lireSession(uid).id;
 }
 
 /** `start_session` (au login) : nouvelle session, anciennes élaguées ; un échec est journalisé et rend un id jamais écrit. */
@@ -311,27 +404,16 @@ export async function getBlob(uid: number, sha: unknown): Promise<Buffer | null>
   return null;
 }
 
-/** `l[-1]` d'une liste Python ; IndexError si vide, TypeError hors liste. */
-function dernier(l: unknown): unknown {
-  if (!Array.isArray(l)) throw new ErreurPython("TypeError", `'${nomTypePy(l)}' object is not subscriptable`);
-  if (!l.length) throw new ErreurPython("IndexError", "list index out of range");
-  return l[l.length - 1];
-}
-
-/** `ent["versions"]` exigé liste (append, len). */
-function versionsDe(ent: unknown): unknown[] {
-  const vs = itemPy(ent, "versions");
-  if (!Array.isArray(vs))
-    throw new ErreurPython("AttributeError", `'${nomTypePy(vs)}' object has no attribute 'append'`);
-  return vs;
-}
-
 function majCliche(c: Dict, source: string): void {
   poserCle(c, "ts", maintenant());
   poserCle(c, "source", source);
 }
 
-/** `record_write` sous le verrou du compte (session courante tenue). */
+/** Last version of a path as a snapshot: the version, else the original when there is none. */
+const dernierCliche = (e: HistoryEntry): { sha: string | null; exists: boolean } =>
+  e.versions.at(-1) ?? e.original;
+
+/** `record_write` sous le verrou du compte (session courante tenue) : l'entrée est lue par son schéma, mais c'est l'entrée brute qui est complétée et réécrite avec le reste de l'index. */
 function noterEcriture(
   uid: number,
   cle: string,
@@ -342,38 +424,41 @@ function noterEcriture(
 ): void {
   const sdir = dossierSession(uid, sid);
   const idxP = path.join(sdir, "index.json");
-  const idx = lireJson(idxP, {});
-  let ent = getPy(idx, cle);
-  if (ent === null) {
-    ent = { original: cliche(sdir, avant), versions: [], created: maintenant() };
+  const index = indexPourEcriture(idxP);
+  const lue = index.vue.entries.get(cle);
+  let brute: Dict;
+  let versions: unknown[];
+  let derniereSha: string | null | undefined;
+  if (lue === undefined) {
+    if (Object.hasOwn(index.raw, cle)) throw new Error("history entry unreadable, left as it is");
+    versions = [];
+    brute = { original: cliche(sdir, avant), versions, created: maintenant() };
+    derniereSha = undefined;
   } else {
-    const vs = versionsDe(ent);
-    const orig = vs.length ? null : getPy(ent, "original");
-    const prec = vs.length ? dernier(vs) : veritePy(orig) ? orig : {};
+    const b = entreeBrute(index, cle);
+    const vs = b === null ? null : b["versions"];
+    if (b === null || !Array.isArray(vs)) throw new Error("history entry unreadable, left as it is");
+    brute = b;
+    versions = vs;
+    const prec = dernierCliche(lue);
     const bsnap = cliche(sdir, avant);
-    const shaAvant = getPy(bsnap, "sha");
-    if (
-      (shaAvant !== null && shaAvant !== getPy(prec, "sha")) ||
-      (avant === null && veritePy(getPy(prec, "exists")))
-    ) {
+    const shaAvant = bsnap["sha"];
+    if ((shaAvant !== null && shaAvant !== prec.sha) || (avant === null && prec.exists)) {
       majCliche(bsnap, "other");
-      vs.push(bsnap);
-    }
+      versions.push(bsnap);
+      derniereSha = typeof shaAvant === "string" ? shaAvant : null;
+    } else derniereSha = lue.versions.length ? (lue.versions.at(-1)?.sha ?? null) : undefined;
   }
   const ver = cliche(sdir, apres);
-  const vs = versionsDe(ent);
-  const der = vs.length ? dernier(vs) : null;
-  const memeQueDernier = der !== null && getPy(der, "sha") === ver["sha"] && ver["sha"] !== null;
+  const memeQueDernier = derniereSha !== undefined && derniereSha === ver["sha"] && ver["sha"] !== null;
   if (!memeQueDernier) {
     majCliche(ver, src);
-    vs.push(ver);
-    if (vs.length > MAX_VERSIONS) {
-      const garde = [vs[0], ...vs.slice(-(MAX_VERSIONS - 1))];
-      poserCle(ent as Dict, "versions", garde);
-    }
+    versions.push(ver);
+    if (versions.length > MAX_VERSIONS)
+      poserCle(brute, "versions", [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))]);
   }
-  poserCle(idx as Dict, cle, ent);
-  ecrireJson(idxP, idx);
+  poserCle(index.raw, cle, brute);
+  ecrireJson(idxP, index.raw);
 }
 
 /** `record_write` : `avant` sert d'original à la première écriture de la session, `apres` est le contenu écrit (`null` = suppression) ; ne lève jamais. */
@@ -397,7 +482,7 @@ export async function recordWrite(
   }
 }
 
-/** `record_move` : un fichier (ou un dossier et son contenu) renommé garde son historique sous son nouveau nom. */
+/** `record_move` : un fichier (ou un dossier et son contenu) renommé garde son historique sous son nouveau nom ; une entrée illisible reste où elle est. */
 export async function recordMove(uid: number, ancien: string, nouveau: string): Promise<void> {
   try {
     const a = normRel(ancien);
@@ -406,83 +491,61 @@ export async function recordMove(uid: number, ancien: string, nouveau: string): 
     await sousVerrou(uid, async () => {
       const sdir = dossierSession(uid, await courantSansVerrou(uid));
       const idxP = path.join(sdir, "index.json");
-      const idx = lireJson(idxP, {});
-      if (!estDict(idx)) throw new ErreurPython("TypeError", `'${nomTypePy(idx)}' object is not iterable`);
+      const index = indexPourLecture(idxP);
       let deplace = false;
-      for (const k of [...clesOrdonnees(idx)]) {
+      for (const k of [...clesOrdonnees(index.raw)]) {
         if (k !== a && !k.startsWith(a + "/")) continue;
         const nk = b + k.slice(a.length);
-        if (Object.hasOwn(idx, nk)) continue;
-        const v = idx[k];
-        delete idx[k];
-        poserCle(idx, nk, v);
-        if (!estDict(v))
-          throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object does not support item assignment`);
+        const v = index.vue.entries.has(k) ? entreeBrute(index, k) : null;
+        if (v === null || Object.hasOwn(index.raw, nk)) continue;
+        delete index.raw[k];
+        poserCle(index.raw, nk, v);
         poserCle(v, "moved_from", k);
         deplace = true;
       }
-      if (deplace) ecrireJson(idxP, idx);
+      if (deplace) ecrireJson(idxP, index.raw);
     });
   } catch (e) {
     journalDe("file_history").error({ err: e }, `[file_history] record_move uid=${uid}`);
   }
 }
 
-/** `-(x or 0)` d'un horodatage. */
-function cleTri(ts: unknown): number {
-  if (!veritePy(ts)) return 0;
-  if (ts instanceof FlottantPy) return -ts.valeur;
-  if (typeof ts === "number") return -ts;
-  if (typeof ts === "bigint") return -Number(ts);
-  if (typeof ts === "boolean") return -Number(ts);
-  throw new ErreurPython("TypeError", `bad operand type for unary -: '${nomTypePy(ts)}'`);
-}
-
 /** `session_info` : session courante, début, fichiers notés (dernier écrit d'abord). */
 export async function sessionInfo(uid: number): Promise<Dict> {
   const sid = await currentSession(uid);
-  const meta = lireJson(path.join(dossierCompte(uid), "session.json"), {});
-  const idx = lireJson(path.join(dossierSession(uid, sid), "index.json"), {});
-  if (!estDict(idx))
-    throw new ErreurPython("AttributeError", `'${nomTypePy(idx)}' object has no attribute 'items'`);
-  const fichiers: Dict[] = [];
-  for (const k of clesOrdonnees(idx)) {
-    const e = idx[k];
-    const vsBrut = getPy(e, "versions");
-    const vs = veritePy(vsBrut) ? vsBrut : [];
-    const der = veritePy(vs) ? dernier(vs) : {};
-    const orig = getPy(e, "original");
+  const meta = lireSession(uid);
+  const index = indexPourLecture(path.join(dossierSession(uid, sid), "index.json"));
+  const fichiers: { info: Dict; cle: number }[] = [];
+  for (const k of clesOrdonnees(index.raw)) {
+    const e = index.vue.entries.get(k);
+    const brute = entreeBrute(index, k);
+    if (e === undefined || brute === null) continue;
+    const der = e.versions.at(-1);
+    const bruts = brute["versions"];
+    const derBrut = Array.isArray(bruts) ? bruts.at(-1) : undefined;
     fichiers.push({
-      path: k,
-      versions: longueur(vs),
-      original_exists: veritePy(getPy(veritePy(orig) ? orig : {}, "exists")),
-      deleted: veritePy(der) && !veritePy(getPy(der, "exists", true)),
-      last_ts: getPy(der, "ts"),
-      last_source: getPy(der, "source"),
+      info: {
+        path: k,
+        versions: e.versions.length,
+        original_exists: e.original.exists,
+        deleted: der !== undefined && !der.exists,
+        last_ts: estDict(derBrut) && der?.ts != null ? (derBrut["ts"] ?? null) : null,
+        last_source: der?.source ?? null,
+      },
+      cle: -(der?.ts ?? 0),
     });
   }
-  const cles = fichiers.map((f) => cleTri(f["last_ts"]));
-  const ordre = fichiers.map((_, i) => i).sort((x, y) => (cles[x] as number) - (cles[y] as number));
-  return { session: sid, started: getPy(meta, "started"), files: ordre.map((i) => fichiers[i]) };
+  fichiers.sort((x, y) => x.cle - y.cle);
+  return { session: sid, started: meta.started, files: fichiers.map((f) => f.info) };
 }
 
-/** `len(x)` d'une liste, d'un texte ou d'un dict. */
-function longueur(v: unknown): number {
-  if (Array.isArray(v)) return v.length;
-  if (typeof v === "string") return Array.from(v).length;
-  if (estDict(v)) return Object.keys(v).length;
-  throw new ErreurPython("TypeError", `object of type '${nomTypePy(v)}' has no len()`);
-}
-
-/** `file_entry` : entrée du fichier dans la session courante, augmentée de `path` ; `null` si absente. */
+/** `file_entry` : entrée du fichier dans la session courante, augmentée de `path` ; `null` si absente ou illisible. */
 export async function fileEntry(uid: number, rel: string): Promise<Dict | null> {
   const cle = normRel(rel);
   if (!cle) return null;
-  const idx = lireJson(path.join(dossierSession(uid, await currentSession(uid)), "index.json"), {});
-  const e = getPy(idx, cle);
-  if (!veritePy(e)) return null;
-  if (!estDict(e))
-    throw new ErreurPython("ValueError", "dictionary update sequence element #0 has wrong length");
+  const index = indexPourLecture(path.join(dossierSession(uid, await currentSession(uid)), "index.json"));
+  const e = index.vue.entries.has(cle) ? entreeBrute(index, cle) : null;
+  if (e === null) return null;
   const copie: Dict = {};
   for (const k of clesOrdonnees(e)) poserCle(copie, k, e[k]);
   poserCle(copie, "path", cle);

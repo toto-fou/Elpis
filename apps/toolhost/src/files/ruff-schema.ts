@@ -13,7 +13,7 @@ const ruffDiagnosticSchema = z.object({
   location: position,
   end_location: position.optional(),
 });
-export type RuffDiagnostic = z.infer<typeof ruffDiagnosticSchema>;
+type RuffDiagnostic = z.infer<typeof ruffDiagnosticSchema>;
 
 /** The entries of ruff's list that fit; each one that does not is skipped with one throttled warning naming the first bad key path (never a value). */
 export function parseRuffDiagnostics(items: readonly unknown[]): RuffDiagnostic[] {

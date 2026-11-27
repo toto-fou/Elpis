@@ -13,7 +13,6 @@ import type { Journal } from "../journal";
 
 export { uidDe } from "../sandbox/routes-me";
 export { mtimeS, relEditeur, statUn } from "../reponse-agent";
-export type { StatPresent } from "../reponse-agent";
 export { reponseJson } from "../socle";
 
 /** Bac du compte vu des routes d'écriture : celui de l'aperçu, avec le client complet de l'agent (écritures, git, archives). */
@@ -92,11 +91,11 @@ export function une(entrees: readonly StatEntry[]): StatEntry {
   return e;
 }
 
-/** `TREE_MAX_ENTRIES` (`SANDBOX_TREE_MAX_ENTRIES`, 20 000 par défaut), lu au chargement. */
+/** Most entries the tree lists (`SANDBOX_TREE_MAX_ENTRIES`, 20,000 unless set), read when the module loads. */
 export const TREE_MAX_ENTRIES = envInt(process.env, "SANDBOX_TREE_MAX_ENTRIES") ?? 20_000;
 
 /** A grep hit that carries the match positions the request's `context` asks the agent for. */
-export type ContextHit = GrepHit & { match_start: number; match_end: number };
+type ContextHit = GrepHit & { match_start: number; match_end: number };
 
 /** The hit with its match positions, or a failure when the agent sent a file name or a hit without them. */
 export function contextHit(h: GrepHit | GrepFileHit): ContextHit {

@@ -111,10 +111,10 @@ function dropAt(root: unknown, path: readonly PropertyKey[]): void {
   let at = root;
   for (const key of path.slice(0, -1)) {
     if (typeof at !== "object" || at === null) return;
-    at = (at as Record<PropertyKey, unknown>)[key];
+    at = Reflect.get(at, key);
   }
   const last = path.at(-1);
-  if (typeof at === "object" && at !== null && last !== undefined) Reflect.deleteProperty(at, last as string);
+  if (typeof at === "object" && at !== null && last !== undefined) Reflect.deleteProperty(at, last);
 }
 
 function trace(label: string, path: string): void {

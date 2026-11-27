@@ -36,7 +36,7 @@ export async function autoloadSuffix(): Promise<string> {
   }
 }
 
-/** `n_ctx` d'une réponse `/props` : `default_generation_settings.n_ctx`, puis `.params.n_ctx`, puis la racine ; 0 = inconnue. */
+/** Context size of a `/props` reply: `default_generation_settings.n_ctx`, then `.params.n_ctx`, then the root; 0 = unknown. */
 export function extractNCtx(props: LlamaProps | null): number {
   if (props === null || props.generationMalformed) return 0;
   const generation = props.default_generation_settings;
@@ -152,7 +152,7 @@ export function setCachedTotalSlots(n: number): void {
   cachedTotalSlots = n;
 }
 
-/** `total_slots` (ou `max_instances` d'un routeur) d'une réponse `/props` ; 0 = inconnu. */
+/** `total_slots` (or the `max_instances` of a router) of a `/props` reply; 0 = unknown. */
 export function extractSlots(props: LlamaProps | null): number {
   return props === null ? 0 : firstPositive(props.total_slots, props.max_instances);
 }

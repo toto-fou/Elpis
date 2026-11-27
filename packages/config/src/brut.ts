@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/brut.ts — config.json brut (emplacement, lecture tolérante), chemins et coercitions de config.py. */
+/** packages/config/src/brut.ts — config.json brut (emplacement, lecture tolérante) et chemins de config.py. */
 import { readFileSync, writeSync } from "node:fs";
 
 import {
@@ -9,25 +9,18 @@ import {
   estDict,
   isErrno,
   existePy,
-  floatPy,
-  getPy,
-  intPy,
-  ouPy,
-  poserCle,
   pyJoin,
   pyJsonLoads,
   pyParent,
   pyPath,
   realpathPy,
-  rstripPy,
   strPy,
-  veritePy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export { pyJoin, pyParent, pyPath, realpathPy };
 
-export { estDict, existePy, getPy, ouPy, poserCle, rstripPy };
+export { estDict, existePy };
 export type { Dict };
 
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -44,6 +37,7 @@ export function ecrireTout(fd: number, donnees: Buffer): void {
   while (ecrit < donnees.length) ecrit += writeSync(fd, donnees, ecrit, donnees.length - ecrit);
 }
 
+/** Value at a dotted path of a raw JSON object; kept for the readers of other files and of the raw boot copy outside this package (context_config.json, `app.encryption_key`) until their own schema. */
 export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
   let courant = d;
   for (const partie of chemin.split(".")) {
@@ -53,7 +47,7 @@ export function deepGet(d: unknown, chemin: string, defaut: unknown): unknown {
   return courant;
 }
 
-/** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files, Python-style conversion errors. */
+/** Failures a config read may legitimately hit: filesystem errors, undecodable or invalid files. */
 export function isExpectedReadError(e: unknown): boolean {
   if (e instanceof ErreurPython || e instanceof ErreurLecturePy || e instanceof SyntaxError) return true;
   return estErreurSysteme(e);
@@ -84,45 +78,11 @@ export function withFallback<T>(
   return done ? (value as T) : fallback;
 }
 
-export function asInt(v: unknown, defaut: number): number {
-  return withFallback(
-    "[config] integer coercion",
-    () => intPy(v),
-    defaut,
-    (e) => e instanceof ErreurPython,
-  );
-}
-
-export function asFloat(v: unknown, defaut: number): number {
-  return withFallback(
-    "[config] float coercion",
-    () => floatPy(v),
-    defaut,
-    (e) => e instanceof ErreurPython,
-  );
-}
-
-/** `None` et un texte blanc valent « absent » : une variable d'env vide n'écrase pas config.json. */
+/** `None` et un texte blanc valent « absent » ; kept for the reader of context_config.json outside this package (apps/core/src/context/config-contexte.ts) until its schema. */
 export function asStr(v: unknown, defaut: string): string {
   if (v === null || v === undefined) return defaut;
   if (typeof v === "string") return v.trim() ? v : defaut;
   return strPy(v);
-}
-
-const ENV_VRAI: ReadonlySet<string> = new Set(["1", "true", "yes", "on"]);
-const ENV_FAUX: ReadonlySet<string> = new Set(["0", "false", "no", "off"]);
-
-/** Interrupteur d'env qui ne fait qu'allumer : 1/true/yes/on. */
-export function envVrai(v: unknown): boolean {
-  return ENV_VRAI.has(asStr(v, "").trim().toLowerCase());
-}
-
-/** Env positionnée (1/true/yes/on ou 0/false/no/off) sinon vérité de Python du défaut (`"false"` est vrai). */
-export function asBool(envVal: unknown, cfgDefaut: unknown): boolean {
-  const s = asStr(envVal, "").trim().toLowerCase();
-  if (ENV_VRAI.has(s)) return true;
-  if (ENV_FAUX.has(s)) return false;
-  return veritePy(cfgDefaut);
 }
 
 /** `_resolve_rel` : absolu gardé tel quel (normalisé, `..` compris), relatif résolu sous la racine. */

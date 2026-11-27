@@ -4,7 +4,8 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootRaw, config, racineDepot } from "./instance";
+export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
+export type { ConfigFile } from "./config-file-schema";
 export * from "./contexte";
 export {
   buildIdDepuis,
@@ -12,7 +13,7 @@ export {
   builtinLocalMcpDepuis,
   builtinLocalMcpUrlDepuis,
   calculerReglages,
-  coerceDesktopTargets,
+  normalizeDesktopTargets,
   DB_BACKENDS_RETIRED,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
@@ -24,11 +25,8 @@ export {
   urlChatLlama,
   WEAK_SESSION_SECRETS,
 } from "./reglages";
-export type { CibleDesktop, Reglages } from "./reglages";
+export type { BuiltinLocalMcp, CibleDesktop, Reglages } from "./reglages";
 export {
-  asBool,
-  asFloat,
-  asInt,
   asStr,
   deepGet,
   gelerProfond,
@@ -49,8 +47,8 @@ export type { ConfigRag, QuotasRag } from "./rag";
 
 /** Recalcule `config` depuis l'env et le disque, caches remis à neuf, comme `importlib.reload` (l'env déjà propagée prime). */
 export function rechargerConfig(): void {
-  remplacerConfig();
   reinitialiserCaches();
+  remplacerConfig();
 }
 
 /** Aide de test : remplace des réglages et rend la fonction qui remet les précédents. */

@@ -1,0 +1,555 @@
+// SPDX-License-Identifier: MIT
+/** packages/config/src/config-file-schema.ts — config.json read through one schema: the forms each key accepts and its default; the parse falls back key by key and says which keys did. */
+import { z } from "zod";
+
+import { gelerProfond } from "./brut";
+
+/** Configuration text read as a boolean, trimmed and in any case: the words `deploy/configure.py` `as_bool` accepts, and their opposites. */
+export const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
+  ["1", true],
+  ["true", true],
+  ["yes", true],
+  ["oui", true],
+  ["o", true],
+  ["on", true],
+  ["0", false],
+  ["false", false],
+  ["no", false],
+  ["non", false],
+  ["n", false],
+  ["off", false],
+]);
+
+const INTEGER_TEXT = /^\s*[+-]?\d+\s*$/;
+const DECIMAL_TEXT = /^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s*$/;
+
+/** `null` or blank text: the key is unset and takes its default, without a trace. */
+export function isUnset(v: unknown): boolean {
+  return v === null || (typeof v === "string" && v.trim() === "");
+}
+
+/** Safe integer written with ASCII digits and an optional sign ("8080", " 12 "); no "_", no other digits, no "1e3". */
+export function integerFromText(text: string): number | undefined {
+  const n = Number(text);
+  return INTEGER_TEXT.test(text) && Number.isSafeInteger(n) ? n : undefined;
+}
+
+/** Finite decimal ("0.6", ".5", "1e3"); no "nan", no "inf", no "_", no 400-digit overflow. */
+export function decimalFromText(text: string): number | undefined {
+  const n = Number(text);
+  return DECIMAL_TEXT.test(text) && Number.isFinite(n) ? n : undefined;
+}
+
+export function booleanFromText(text: string): boolean | undefined {
+  return BOOLEAN_WORDS.get(text.trim().toLowerCase());
+}
+
+/** What a key tells the parse: its restrictive value (a key that guards a protection), or that it is a section. */
+const KEY_ROLES = z.registry<{ restrictive?: unknown; section?: true }>();
+
+const absentWhenUnset = (v: unknown): unknown => (isUnset(v) ? undefined : v);
+const emptyWhenUnset = (v: unknown): unknown => (v === undefined || isUnset(v) ? {} : v);
+
+/** Accepted forms of each kind; every branch carries the message a trace gives (never the value). */
+const BOOLEAN_ERROR = { error: "expected a boolean" };
+const BOOLEAN_FORMS = z.union(
+  [
+    z.boolean(BOOLEAN_ERROR),
+    z.literal([0, 1], BOOLEAN_ERROR).transform((n) => n === 1),
+    z
+      .string(BOOLEAN_ERROR)
+      .refine((s) => booleanFromText(s) !== undefined, BOOLEAN_ERROR)
+      .transform((s) => booleanFromText(s) === true),
+  ],
+  BOOLEAN_ERROR,
+);
+const INTEGER_ERROR = { error: "expected an integer" };
+const INTEGER_FORMS = z.union(
+  [
+    z.number(INTEGER_ERROR).refine(Number.isSafeInteger, INTEGER_ERROR),
+    z
+      .string(INTEGER_ERROR)
+      .refine((s) => integerFromText(s) !== undefined, INTEGER_ERROR)
+      .transform(Number),
+  ],
+  INTEGER_ERROR,
+);
+const DECIMAL_ERROR = { error: "expected a number" };
+const DECIMAL_FORMS = z.union(
+  [
+    z.number(DECIMAL_ERROR),
+    z
+      .string(DECIMAL_ERROR)
+      .refine((s) => decimalFromText(s) !== undefined, DECIMAL_ERROR)
+      .transform(Number),
+  ],
+  DECIMAL_ERROR,
+);
+const TEXT_FORM = z.string({ error: "expected text" });
+
+/** `schema` gives `restrictive` for an unreadable value (still traced) instead of its default: keys that relax a protection fail closed. */
+function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T {
+  KEY_ROLES.add(schema, { restrictive });
+  return schema;
+}
+
+function flag(fallback: boolean) {
+  return z.preprocess(absentWhenUnset, BOOLEAN_FORMS.default(fallback));
+}
+
+function int(fallback: number) {
+  return z.preprocess(absentWhenUnset, INTEGER_FORMS.default(fallback));
+}
+
+/** Integer whose default follows other settings: `null` when unset, resolved by `calculerReglages`. */
+function intOrUnset() {
+  return z.preprocess(absentWhenUnset, INTEGER_FORMS.nullable().default(null));
+}
+
+function decimal(fallback: number) {
+  return z.preprocess(absentWhenUnset, DECIMAL_FORMS.default(fallback));
+}
+
+/** Text kept as written (the setting trims it where it should). */
+function text(fallback: string) {
+  return z.preprocess(absentWhenUnset, TEXT_FORM.default(fallback));
+}
+
+/** Text whose default follows other settings or the filesystem: `null` when unset, resolved by `calculerReglages`. */
+function textOrUnset() {
+  return z.preprocess(absentWhenUnset, TEXT_FORM.nullable().default(null));
+}
+
+/** One of `values`, trimmed and in any case. */
+function choice<const V extends readonly [string, ...string[]]>(values: V, fallback: V[number]) {
+  const error = `expected one of ${values.join(", ")}`;
+  const forms = z
+    .string({ error })
+    .transform((s) => s.trim().toLowerCase())
+    .pipe(z.enum(values, { error }));
+  return z.preprocess(absentWhenUnset, forms.default(fallback));
+}
+
+/** Object of keys; unset or absent, every key takes its default. */
+function section<S extends z.ZodRawShape>(shape: S) {
+  const schema = z.preprocess(emptyWhenUnset, z.object(shape, { error: "expected an object" }));
+  KEY_ROLES.add(schema, { section: true });
+  return schema;
+}
+
+/** Object whose keys the file chooses (feature names, tokens): an unset entry is skipped, an unreadable one is left out. */
+function table<T extends z.ZodType>(value: T) {
+  const withoutUnset = (v: unknown): unknown =>
+    isUnset(v)
+      ? undefined
+      : isPlainObject(v)
+        ? Object.fromEntries(Object.entries(v).filter(([, x]) => !isUnset(x)))
+        : v;
+  return z.preprocess(withoutUnset, z.record(z.string(), value, { error: "expected an object" }).default({}));
+}
+
+const UNSET_ELEMENT = z.custom<null>((v) => isUnset(v)).transform(() => null);
+
+/** List of scalars; an unset element is skipped, an unreadable one is left out. */
+function list<T extends z.ZodType>(element: T, error: string) {
+  const elements = z
+    .array(z.union([UNSET_ELEMENT, element], { error }), { error: "expected a list" })
+    .transform((items) => items.filter((item) => item !== null));
+  return z.preprocess(absentWhenUnset, elements.default([]));
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+const desktopTarget = z.object(
+  {
+    name: text(""),
+    agent_url: text(""),
+    os: text("linux"),
+    agent_token: text(""),
+    default: flag(false),
+    access: failClosed(choice(["all", "list"], "all"), "list"),
+    allowed_users: list(TEXT_FORM, "expected text"),
+  },
+  { error: "expected an object" },
+);
+
+/** `desktop.targets`: a list of machines, or one machine written alone; an unset entry reads as an entry of defaults (no name: ignored), an unreadable one is left out. */
+const desktopTargets = z.preprocess(
+  (v: unknown) => (isUnset(v) ? undefined : isPlainObject(v) ? [v] : v),
+  z.array(z.preprocess(emptyWhenUnset, desktopTarget), { error: "expected a list" }).default([]),
+);
+
+/** `mcp.local_servers["local-tools"]`: overrides of the built-in tool service; other keys pass to its descriptor (packages/mcp reads them). */
+const localToolsOverride = z.preprocess(
+  absentWhenUnset,
+  z
+    .object(
+      { transport: textOrUnset(), host: textOrUnset(), port: intOrUnset(), mount: textOrUnset() },
+      { error: "expected an object" },
+    )
+    .loose()
+    .optional(),
+);
+
+/** `mcp.local_servers`: the deprecated server registry, handed as is to packages/mcp (its own lot parses the entries); only "local-tools" is read here. */
+const localServers = z.preprocess(
+  absentWhenUnset,
+  z
+    .object({ "local-tools": localToolsOverride }, { error: "expected an object" })
+    .loose()
+    .nullable()
+    .default(null),
+);
+
+const llama = section({
+  url: text(""),
+  ip: text("127.0.0.1"),
+  port: int(8080),
+  api_key: text(""),
+  model: text("local-model"),
+  engine: text("llamacpp"),
+  timeout_sec: int(600),
+  retries: int(3),
+  retry_backoff_sec: decimal(0.6),
+  retry_backoff_cap_s: decimal(15),
+  loading_wait_s: decimal(90),
+  sse_ping_interval_s: int(15),
+  return_progress: flag(true),
+  resumable_stream: flag(true),
+  reasoning_control: flag(true),
+  reasoning_soft_budget_tokens: int(0),
+  max_concurrency: int(4),
+  max_models: int(1),
+  max_tool_iterations: int(200),
+  tool_timeout_s: int(300),
+  tool_loop_max_s: int(0),
+  thinking_budget_tokens: int(8192),
+  max_tokens_chat: int(16384),
+  max_tokens_thinking: int(24576),
+  thinking_output_uncapped: flag(true),
+  content_resume_max: int(4),
+  think_resume_max: int(6),
+  think_resume_total_tokens: int(131072),
+});
+
+const llm = section({
+  detach_run_on_disconnect: flag(false),
+  ctx_image_token_cost: int(1500),
+  scheduling_mode: text("auto"),
+  compression: section({
+    enabled: flag(true),
+    keep_recent_turns: int(6),
+    keep_bridge_turns: int(3),
+    external_model: text(""),
+    endpoint_url: text(""),
+    endpoint_model: text(""),
+    endpoint_timeout_sec: int(120),
+    max_per_chat: int(12),
+  }),
+  compaction: section({
+    buffer_tokens: int(0),
+    partial_target_ratio: decimal(0.6),
+    threshold_pct: int(0),
+    threshold_tokens: int(0),
+    per_run_max: int(8),
+  }),
+  prune: section({ enabled: flag(true), protect_tokens: int(0), min_tokens: int(0), every_iters: int(10) }),
+  thinking: section({ history_max_chars: int(400_000) }),
+  task: section({
+    enabled: flag(true),
+    child_timeout_s: int(3600),
+    subagent_depth: int(1),
+    resume_ttl_s: int(21600),
+    resume_max: int(200),
+    max_iters: section({
+      explore: int(60),
+      general: int(80),
+      custom: intOrUnset(),
+      implement: int(100),
+      verify: int(60),
+      web: int(60),
+      pr: int(40),
+    }),
+  }),
+  debug: section({ enabled: flag(true), max_entries: int(500), max_body_chars: int(100000) }),
+});
+
+const vision = section({
+  endpoint_url: text(""),
+  format: text("omniparser"),
+  prompt: text(""),
+  model: text(""),
+  passes: int(2),
+  timeout_sec: int(30),
+  a11y_skip_min: int(12),
+  /** Handed as is to the desktop tools, which read the mapping themselves. */
+  response_map: table(z.unknown()),
+});
+
+const desktop = section({
+  agent_timeout_sec: int(30),
+  transport_retries: int(1),
+  replay_self_heal_max: int(10),
+  stale_frame_ham: int(10),
+  frame_strict_owner: flag(true),
+  act_settle_quiet_ms: int(350),
+  act_settle_poll_ms: int(200),
+  screenshot_format: text("png"),
+  screenshot_quality: int(85),
+  max_elements: int(0),
+  max_elements_chat: int(0),
+  studio_max_nodes: int(2000),
+  studio_act_settle_ms: int(1500),
+  observe_scope: text("focus"),
+  tool_result_max_chars: int(60000),
+  tool_result_max_tokens: int(0),
+  expose_raw_tools: flag(false),
+  disable_shell: failClosed(flag(false), true),
+  targets: desktopTargets,
+});
+
+const mcp = section({
+  tools_cache_ttl_sec: decimal(360),
+  local_host: text("127.0.0.1"),
+  local_port: int(8765),
+  local_servers: localServers,
+  local_transport: text("sse"),
+  local_token: text(""),
+  local_url: text(""),
+  local_tool_families: text("all"),
+  local_client_tokens: table(TEXT_FORM),
+  servers_dir: textOrUnset(),
+});
+
+const database = section({
+  backend: text("sqlite"),
+  host: text("127.0.0.1"),
+  port: int(0),
+  name: text("elpis"),
+  user: text("elpis"),
+  tls: failClosed(text("off"), "require"),
+  pool_max: int(8),
+  timeout: decimal(60),
+  generation: int(0),
+});
+
+/** Default share of a sandbox quota one import may take, in percent. */
+export const SANDBOX_IMPORT_MAX_PCT_DEFAULT = 60;
+
+const app = section({
+  db_path: text("user_db/app.db"),
+  max_recent_chats: int(100),
+  max_upload_mb: int(50),
+  memory_dir: text(""),
+  sandbox_dir: text("user_sandboxes"),
+  session_secret: text(""),
+  sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
+  context_config_path: text("packages/config/context_config.json"),
+  system_prompts: section({
+    default: text("system_prompts/CHATBOT_SYSTEM.md"),
+    ax_memory_header: text("system_prompts/AX_MEMORY_HEADER.md"),
+    compressor: text("system_prompts/COMPRESSOR_SYSTEM.md"),
+  }),
+});
+
+const maintenance = section({
+  metrics_retention_days: int(90),
+  usage_events_retention_days: int(180),
+  session_messages_retention_days: int(180),
+  tool_metrics_retention_days: int(90),
+  routine_runs_retention_days: int(180),
+  daily_report_retention_days: int(400),
+  hour: int(6),
+});
+
+const metrics = section({
+  timezone: text(""),
+  business_hours: section({ start: int(8), end: int(19), days: text("1,2,3,4,5") }),
+});
+
+const security = section({
+  session: section({
+    cookie_name: text("mcpwebui_session"),
+    same_site: failClosed(choice(["lax", "strict", "none"], "lax"), "strict"),
+    https_only: failClosed(flag(false), true),
+    max_age_sec: int(86400),
+  }),
+  https: section({
+    enabled: failClosed(flag(false), true),
+    main_port: int(443),
+    admin_port: int(8443),
+  }),
+});
+
+/** Keys of config.json read by this package; unknown keys are dropped from the view (writers keep the raw file). */
+export const configFileSchema = z.object({
+  llama,
+  llm,
+  vision,
+  desktop,
+  mcp,
+  database,
+  app,
+  maintenance,
+  metrics,
+  tools: section({ git: section({ timeout_s: int(60) }) }),
+  skills: section({
+    dir: text("skills"),
+    user_dir: textOrUnset(),
+    min_score: decimal(1),
+    char_budget: int(12000),
+    index_max: int(100),
+  }),
+  skins: section({ dir: textOrUnset() }),
+  memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
+  security,
+  features: table(BOOLEAN_FORMS),
+});
+
+export type ConfigFile = z.output<typeof configFileSchema>;
+export type DesktopTargetEntry = ConfigFile["desktop"]["targets"][number];
+export type LocalToolsOverride = NonNullable<NonNullable<ConfigFile["mcp"]["local_servers"]>["local-tools"]>;
+
+/** A key that fell back: its path down to the last declared key (never a table key, never the value) and why. */
+export interface ConfigFallback {
+  readonly path: string;
+  readonly reason: string;
+  readonly restrictive: boolean;
+}
+
+export interface ParsedConfigFile {
+  readonly file: ConfigFile;
+  readonly fallbacks: readonly ConfigFallback[];
+}
+
+type Segment = PropertyKey;
+type AnySchema = z.core.$ZodType;
+
+/** The schema itself under the wrappers this file uses (unset handling, defaults, transforms). */
+function core(schema: AnySchema): AnySchema {
+  if (schema instanceof z.ZodPipe) return core(schema.in instanceof z.ZodTransform ? schema.out : schema.in);
+  if (
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodPrefault ||
+    schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodNullable
+  )
+    return core(schema.unwrap());
+  return schema;
+}
+
+/** Schema one step down `segment`, or undefined below a table key or a free-form value. */
+function child(schema: AnySchema, segment: Segment): AnySchema | undefined {
+  const s = core(schema);
+  if (s instanceof z.ZodUnion) {
+    for (const option of s.options) {
+      const found = child(option, segment);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (s instanceof z.ZodObject && typeof segment === "string" && Object.hasOwn(s.shape, segment))
+    return s.shape[segment];
+  if (s instanceof z.ZodArray && typeof segment === "number") return s.element;
+  return undefined;
+}
+
+/** Path of an issue down to its last declared key: a table key or a list index is data, not a name. */
+function declaredPath(path: readonly Segment[]): string {
+  const names: string[] = [];
+  let schema: AnySchema | undefined = configFileSchema;
+  for (const segment of path) {
+    if (typeof segment !== "string" || schema === undefined || !(core(schema) instanceof z.ZodObject)) break;
+    schema = child(schema, segment);
+    if (schema === undefined) break;
+    names.push(segment);
+  }
+  return names.join(".");
+}
+
+function restrictiveValue(path: readonly Segment[]): { value: unknown } | undefined {
+  let schema: AnySchema | undefined = configFileSchema;
+  for (const segment of path) schema = schema === undefined ? undefined : child(schema, segment);
+  const role = schema === undefined ? undefined : KEY_ROLES.get(schema);
+  return role !== undefined && "restrictive" in role ? { value: role.restrictive } : undefined;
+}
+
+/** Copy of a JSON value (an own "__proto__" key stays an own key). */
+function copyJson(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(copyJson);
+  if (isPlainObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copyJson(x)]));
+  return v;
+}
+
+/** Writes `value` at `path` of `root` (a copy); one machine written alone under `desktop.targets` is its element 0. */
+function replaceAt(root: Record<string, unknown>, path: readonly Segment[], value: unknown): void {
+  let node: unknown = root;
+  for (const [i, segment] of path.entries()) {
+    const last = i === path.length - 1;
+    if (Array.isArray(node) && typeof segment === "number") {
+      if (last) node[segment] = value;
+      else node = node[segment];
+    } else if (isPlainObject(node) && typeof segment === "string") {
+      if (last) node[segment] = value;
+      else node = node[segment];
+    } else if (!(isPlainObject(node) && segment === 0)) return;
+  }
+}
+
+/** Every path read as a section (an object of declared keys), for `recordReads`. */
+function sectionPaths(shape: Readonly<Record<string, AnySchema>>, prefix: string): string[] {
+  return Object.entries(shape).flatMap(([key, schema]) => {
+    const inner = core(schema);
+    if (KEY_ROLES.get(schema)?.section !== true || !(inner instanceof z.ZodObject)) return [];
+    return [`${prefix}${key}`, ...sectionPaths(inner.shape, `${prefix}${key}.`)];
+  });
+}
+
+const SECTION_PATHS: ReadonlySet<string> = new Set(sectionPaths(configFileSchema.shape, ""));
+
+/** The only config.json parser: a typed, deep-frozen view; an unreadable key takes its default (its restrictive value on a protection), an unreadable list or table entry is left out, and each is listed in `fallbacks`. */
+export function parseConfigFile(raw: unknown): ParsedConfigFile {
+  const fallbacks: ConfigFallback[] = [];
+  let input: unknown = copyJson(raw);
+  if (!isPlainObject(input)) {
+    fallbacks.push({ path: "", reason: "expected an object", restrictive: false });
+    input = {};
+  }
+  const first = configFileSchema.safeParse(input);
+  if (first.success) return { file: gelerProfond(first.data), fallbacks };
+  const copy = isPlainObject(input) ? input : {};
+  for (const issue of first.error.issues) {
+    const restrictive = restrictiveValue(issue.path);
+    fallbacks.push({
+      path: declaredPath(issue.path),
+      reason: issue.message,
+      restrictive: restrictive !== undefined,
+    });
+    replaceAt(copy, issue.path, restrictive === undefined ? null : restrictive.value);
+  }
+  const second = configFileSchema.safeParse(copy);
+  if (second.success) return { file: gelerProfond(second.data), fallbacks };
+  throw new Error(
+    `[config] config.json schema: ${declaredPath(second.error.issues[0]?.path ?? [])} still fails after its fallback`,
+  );
+}
+
+/** View of `file` that adds the dotted path of each key read to `reads` (sections are walked, not recorded): `BOOT_READ_PATHS`. */
+export function recordReads<T extends object>(file: T, reads: Set<string>, prefix = ""): T {
+  return new Proxy(
+    { ...file },
+    {
+      get(target, key): unknown {
+        const value: unknown = Reflect.get(target, key);
+        if (typeof key !== "string") return value;
+        const path = `${prefix}${key}`;
+        if (SECTION_PATHS.has(path) && typeof value === "object" && value !== null)
+          return recordReads(value, reads, `${path}.`);
+        reads.add(path);
+        return value;
+      },
+    },
+  );
+}

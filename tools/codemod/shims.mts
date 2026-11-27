@@ -1,22 +1,71 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation string helpers of @elpis/common by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--batch <n>] <file|folder>…`. */
+/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation helpers of @elpis/common (strings, coercions, dict access) by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--batch <n>] <file|folder>…`. */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import type * as TS from "typescript";
 
-/** What a rule demands of one argument: its static type, and for `nonEmptyStringLiteral` a non-empty literal type. */
-export type ArgKind = "string" | "number" | "nonEmptyStringLiteral";
+/**
+ * What a rule demands of one argument: its static type (`...OrNullish`: the same plus `undefined` and `null`; `array`:
+ * `T[]` or `readonly T[]` with `T` not `any`; `stringArray`: such an array whose elements accept a string; `dict`: a
+ * plain-object type with a string index signature), a non-empty string literal type (`nonEmptyStringLiteral`), a string
+ * literal in the source that is a safe object key (`safeKeyLiteral`), or nothing at all (`anything`).
+ */
+export type ArgKind =
+  | "string"
+  | "number"
+  | "nonEmptyStringLiteral"
+  | "boolean"
+  | "booleanOrNullish"
+  | "stringOrNullish"
+  | "numberOrNullish"
+  | "array"
+  | "stringArray"
+  | "dict"
+  | "safeKeyLiteral"
+  | "anything";
+
+const ARG_KINDS: readonly ArgKind[] = [
+  "string",
+  "number",
+  "nonEmptyStringLiteral",
+  "boolean",
+  "booleanOrNullish",
+  "stringOrNullish",
+  "numberOrNullish",
+  "array",
+  "stringArray",
+  "dict",
+  "safeKeyLiteral",
+  "anything",
+];
 
 export interface ShimRule {
   readonly helper: string;
   /** Positional argument kinds; the call must have exactly this many arguments, plus any number of `rest` ones. Several rules may share a helper when their arities differ. */
   readonly args: readonly ArgKind[];
   readonly rest?: ArgKind;
-  /** Replacement text: `{0}`, `{1}` are arguments, `{*}` all of them joined by ", ". */
+  /**
+   * Replacement text: `{0}`, `{1}` are arguments, `{*}` all of them joined by ", ". `{0:p}` is an argument used as an
+   * operand or receiver (parenthesised unless primary, optional chains included); `{1:member}` is the string-literal
+   * argument as a member access (`.name`, or `["name"]` when it is not an identifier or the project forbids dot access
+   * on index signatures).
+   */
   readonly to: string;
+  /** Replacement used instead of `to` when the call is the test of an `if`/`while`/`?:`/`!`/`&&`/`||` that is itself a test. */
+  readonly toTest?: string;
+  /** `value`: the call result is used, a call that is a whole statement is left (a bare expression there fails the lint); `statement`: only a whole statement; absent: anywhere. */
+  readonly where?: "value" | "statement";
+  /** Arguments (by index) the replacement evaluates later, less often or in another order: they must be free of side effects. */
+  readonly pureArgs?: readonly number[];
+  /** Type parameters and `{}` are refused, nullish members are told apart (the 4.4 rules). */
+  readonly strictTypes?: boolean;
+  /** The rule is applied only when this flag is given with `--enable`. */
+  readonly flag?: string;
+  /** Left when the call is inside a `try` block that has a `catch` (the helper's throw may be the designed fallback). */
+  readonly refuseInTryCatch?: boolean;
   /** Names of @elpis/common the replacement text uses (imported by the tool when missing). */
   readonly imports?: readonly string[];
   readonly note?: string;
@@ -28,6 +77,8 @@ export interface Tally {
 }
 export interface ShimReport {
   readonly helpers: Record<string, Tally>;
+  /** Rewritten calls per rule (`helper(arg kinds)`), then per component. */
+  readonly rules: Record<string, Record<string, number>>;
   /** The same counts per component (package, app, core feature folder), with the files touched. */
   readonly components: Record<string, Tally & { files: number }>;
   readonly files: Record<string, number>;
@@ -43,6 +94,8 @@ export interface ShimOptions {
   readonly paths: readonly string[];
   readonly rules: readonly ShimRule[];
   readonly dryRun?: boolean;
+  /** Flags of the rules that are off by default (`flag` in the table). */
+  readonly enable?: readonly string[];
   /** Files per TypeScript program (memory bound); default 40. */
   readonly batch?: number;
   /** Keep the touched files prettier-clean (only when they were clean before); default true. */
@@ -83,6 +136,12 @@ export interface CallExclusion {
 
 const STRIPS = ["stripPy", "lstripPy", "rstripPy"];
 const CUTS = ["longueurPy", "prefixePy", "suffixePy"];
+/** The coercion and dict-access helpers of step 4.4 (counted as "no-rule" when a table gives a rule for one of them). */
+export const COERCIONS: readonly string[] = (
+  "veritePy ouPy texteOu texteNet nonVidePy intPy floatPy entierOuNulPy estEntierPy " +
+  "getPy getOu lire poserCle exigerDict dictPy copieDict mettreAJourPy inPy contientPy itemPy " +
+  "iterPy iterExige copieProfondePy cleHashPy nomTypePy"
+).split(" ");
 
 export const EXCLUDED_CALLS: readonly CallExclusion[] = [
   { file: /^apps\/core\/src\/memory\/magasin\.ts$/, functions: ["computeEntryId"], reason: "canonical-K8" },
@@ -173,6 +232,25 @@ export const EXCLUDED_CALLS: readonly CallExclusion[] = [
     helpers: CUTS,
     reason: "skill-slug",
   },
+  // K13: exact-integer values of the sandbox agent (size, mtime_ns, ino) and the ETag computed from them.
+  {
+    file: /^packages\/fichiers\/src\/agent\.ts$/,
+    functions: ["objetJson", "entierBorne", "entreeValide"],
+    helpers: COERCIONS,
+    reason: "canonical-K13",
+  },
+  {
+    file: /^apps\/toolhost\/src\/reponse-agent\.ts$/,
+    functions: ["etagAgent", "mtimeS", "entier", "entierPy", "reponseAgent"],
+    helpers: COERCIONS,
+    reason: "canonical-K13",
+  },
+  {
+    file: /^packages\/fichiers\/src\/ecritures\.ts$/,
+    functions: ["sandboxStatMtime"],
+    helpers: COERCIONS,
+    reason: "canonical-K13",
+  },
 ];
 
 /** Every helper of the families S1, S2 and B: a call with no rule is still counted, as "no-rule". */
@@ -194,7 +272,7 @@ function loadTypeScript(): typeof TS {
 
 export function validateRules(table: unknown): ShimRule[] {
   if (!Array.isArray(table)) throw new Error("the rules must be a JSON array");
-  const kinds = new Set<string>(["string", "number", "nonEmptyStringLiteral"]);
+  const kinds = new Set<string>(ARG_KINDS);
   return table.map((raw: unknown, i) => {
     const r = raw as Partial<ShimRule> | null;
     if (
@@ -205,7 +283,12 @@ export function validateRules(table: unknown): ShimRule[] {
       !r.args.every((a) => kinds.has(a as string)) ||
       (r.rest !== undefined && !kinds.has(r.rest)) ||
       (r.imports !== undefined &&
-        !(Array.isArray(r.imports) && r.imports.every((n) => typeof n === "string")))
+        !(Array.isArray(r.imports) && r.imports.every((n) => typeof n === "string"))) ||
+      (r.toTest !== undefined && typeof r.toTest !== "string") ||
+      (r.where !== undefined && r.where !== "value" && r.where !== "statement") ||
+      (r.pureArgs !== undefined &&
+        !(Array.isArray(r.pureArgs) && r.pureArgs.every((n) => Number.isInteger(n)))) ||
+      (r.flag !== undefined && typeof r.flag !== "string")
     )
       throw new Error(`rule ${i}: {helper, args, to} expected`);
     return r as ShimRule;
@@ -263,14 +346,19 @@ function render(text: string, edits: readonly Edit[], start: number, end: number
   return out + text.slice(pos, end);
 }
 
-/** One counted call: the helper and `rewritten` or the reason it was left. */
-type Count = readonly [helper: string, key: string];
+/** One counted call: the helper, `rewritten` or the reason it was left, and the id of the rule that rewrote it. */
+type Count = readonly [helper: string, key: string, rule?: string];
+
+const ruleId = (r: ShimRule): string =>
+  `${r.helper}(${[...r.args, ...(r.rest ? [`...${r.rest}`] : [])].join(", ")})`;
 
 interface Ctx {
   readonly ts: typeof TS;
   readonly checker: TS.TypeChecker;
   readonly rules: ReadonlyMap<string, readonly ShimRule[]>;
   readonly root: string;
+  readonly options: TS.CompilerOptions;
+  readonly enabled: ReadonlySet<string>;
 }
 
 /** The name of the shim a call or reference stands for (the declaration under any alias), or null. */
@@ -284,6 +372,14 @@ function shimName(ctx: Ctx, node: TS.Node, names: ReadonlySet<string>): string |
   const file = decl.getSourceFile().fileName.replaceAll("\\", "/");
   const rel = relative(ctx.root, realpathSafe(ctx.ts, file)).replaceAll("\\", "/");
   return rel.startsWith(SHIM_HOME) ? sym.name : null;
+}
+
+/** `.name`, or `["name"]` when the key is not an identifier or the project forbids dot access on index signatures. */
+function memberText(ctx: Ctx, key: TS.Expression): string {
+  const name = (key as TS.StringLiteralLike).text;
+  return /^[A-Za-z_$][\w$]*$/.test(name) && !ctx.options.noPropertyAccessFromIndexSignature
+    ? `.${name}`
+    : `[${JSON.stringify(name)}]`;
 }
 
 function realpathSafe(ts: typeof TS, f: string): string {
@@ -315,16 +411,76 @@ function typeProblem(ctx: Ctx, type: TS.Type, kind: "string" | "number"): string
   return null;
 }
 
+/** The members of a type, a union taken apart. */
+const members = (type: TS.Type): readonly TS.Type[] => (type.isUnion() ? type.types : [type]);
+
+/** Why a type is not what a 4.4 kind needs (no generics, `any`, `unknown`, `{}`; nullish members only where the kind allows them), or null. */
+function strictProblem(ctx: Ctx, type: TS.Type, kind: ArgKind): string | null {
+  const { ts, checker } = ctx;
+  const F = ts.TypeFlags;
+  const flat = members(type);
+  for (const t of flat) {
+    if (t.flags & F.Any) return "any";
+    if (t.flags & F.Unknown) return "unknown";
+    if (t.flags & F.Never) return "never";
+    if (t.flags & F.InstantiableNonPrimitive) return "type-parameter";
+  }
+  const rest = flat.filter((t) => !(t.flags & (F.Undefined | F.Null)));
+  const nullable = kind.endsWith("OrNullish");
+  if (rest.length === 0) return "type-nullish";
+  if (rest.length !== flat.length && !nullable) return "union-with-nullish";
+  const base = kind.replace("OrNullish", "");
+  const flag = base === "boolean" ? F.BooleanLike : base === "string" ? F.StringLike : F.NumberLike;
+  if (base === "boolean" || base === "string" || base === "number") {
+    for (const t of rest) {
+      if (t.flags & flag) continue;
+      if (t.flags & F.Intersection && (t as TS.IntersectionType).types.some((m) => m.flags & flag)) continue;
+      return flat.length > 1 ? "union-type" : `type-${checker.typeToString(t)}`;
+    }
+    return null;
+  }
+  if (rest.length !== 1) return "union-type";
+  const t = rest[0]!;
+  if (base === "array" || base === "stringArray") {
+    if (!checker.isArrayType(t)) return `type-${checker.typeToString(t)}`;
+    const element = checker.getTypeArguments(t as TS.TypeReference)[0];
+    if (!element || element.flags & F.Any) return "any-array";
+    if (base === "stringArray" && !checker.isTypeAssignableTo(checker.getStringType(), element))
+      return "element-type";
+    return null;
+  }
+  if (base === "dict") {
+    if ((t.symbol?.flags ?? 0) & ts.SymbolFlags.Class) return "class-instance";
+    if (!(t.flags & F.Object) || checker.isArrayType(t)) return `type-${checker.typeToString(t)}`;
+    const indexed = checker
+      .getIndexInfosOfType(t)
+      .some((i) => i.keyType.flags & F.String && i.type.flags & F.Unknown);
+    return indexed && t.getCallSignatures().length === 0 ? null : `type-${checker.typeToString(t)}`;
+  }
+  return `kind-${kind}`;
+}
+
 /** Why an argument does not satisfy a kind, or null when it does. */
-function argProblem(ctx: Ctx, arg: TS.Expression, kind: ArgKind): string | null {
+function argProblem(ctx: Ctx, arg: TS.Expression, kind: ArgKind, strict: boolean): string | null {
+  if (kind === "anything") return null;
+  if (kind === "safeKeyLiteral") {
+    if (!ctx.ts.isStringLiteralLike(arg)) return "dynamic-key";
+    if (arg.text === "__proto__") return "proto-key";
+    // A member of Object.prototype gives the property its inherited type (`d.constructor` is a Function): the assignment would not compile.
+    if (arg.text in Object.prototype) return "prototype-member-key";
+    return /^[0-9]+$/.test(arg.text) ? "integer-like-key" : null;
+  }
   const type = ctx.checker.getTypeAtLocation(arg);
-  if (kind !== "nonEmptyStringLiteral") return typeProblem(ctx, type, kind);
+  if (strict || !["string", "number", "nonEmptyStringLiteral"].includes(kind))
+    return strictProblem(ctx, type, kind);
+  if (kind !== "nonEmptyStringLiteral") return typeProblem(ctx, type, kind as "string" | "number");
   const p = typeProblem(ctx, type, "string");
   if (p) return p;
   const flat: TS.Type[] = type.isUnion() ? type.types : [type];
   return flat.every((t) => t.isStringLiteral() && t.value !== "") ? null : "non-literal-arg";
 }
 
+/** Loose positions: the text of a call can be put there without parentheses, unless it is a comma, assignment, arrow or conditional (the rules never emit one in a value position). */
 function isSafeContext(ts: typeof TS, call: TS.CallExpression): boolean {
   const p = call.parent;
   return (
@@ -337,15 +493,103 @@ function isSafeContext(ts: typeof TS, call: TS.CallExpression): boolean {
     ts.isTemplateSpan(p) ||
     ts.isParenthesizedExpression(p) ||
     ts.isExpressionStatement(p) ||
+    ((ts.isIfStatement(p) || ts.isWhileStatement(p) || ts.isDoStatement(p)) && p.expression === call) ||
+    (ts.isForStatement(p) && p.condition === call) ||
     (ts.isArrowFunction(p) && p.body === call)
   );
 }
 
-/** True when `text`, as an expression, can take `.member` or a unary minus in front without parentheses (decided on the rendered text, after nested rewrites). */
-function isPrimaryText(ts: typeof TS, text: string): boolean {
+/** True when only the truthiness of the call result is used: the test of an `if`/`while`/`do`/`for`/`?:`, a `!` operand, or an operand of `&&`/`||` that is itself such a test. */
+function isTestPosition(ts: typeof TS, call: TS.Expression): boolean {
+  let n: TS.Node = call;
+  for (;;) {
+    const p: TS.Node = n.parent;
+    if (ts.isParenthesizedExpression(p)) n = p;
+    else if (
+      ts.isBinaryExpression(p) &&
+      [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken].includes(p.operatorToken.kind)
+    )
+      n = p;
+    else if (ts.isPrefixUnaryExpression(p)) return p.operator === ts.SyntaxKind.ExclamationToken;
+    else if (ts.isIfStatement(p) || ts.isWhileStatement(p) || ts.isDoStatement(p)) return p.expression === n;
+    else if (ts.isForStatement(p)) return p.condition === n;
+    else if (ts.isConditionalExpression(p)) return p.condition === n;
+    else return false;
+  }
+}
+
+/** A comparison needs no parentheses as an operand of `&&`, `||`, `??` or as the condition of `?:`. */
+function isComparisonIn(ts: typeof TS, call: TS.CallExpression, text: string): boolean {
+  const K = ts.SyntaxKind;
+  const e = parseExpression(ts, text);
+  const comparison =
+    e !== undefined &&
+    ts.isBinaryExpression(e) &&
+    [K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.GreaterThanToken, K.LessThanToken].includes(
+      e.operatorToken.kind,
+    );
+  const p = call.parent;
+  return (
+    comparison &&
+    ((ts.isBinaryExpression(p) &&
+      [K.AmpersandAmpersandToken, K.BarBarToken, K.QuestionQuestionToken].includes(p.operatorToken.kind)) ||
+      (ts.isConditionalExpression(p) && p.condition === call))
+  );
+}
+
+/** True when evaluating the expression twice, later, never or in another order cannot be seen: names, literals, member reads, operators; no call, `new`, `await`, assignment, increment. */
+function isPure(ts: typeof TS, e: TS.Node): boolean {
+  if (
+    ts.isIdentifier(e) ||
+    ts.isStringLiteralLike(e) ||
+    ts.isNumericLiteral(e) ||
+    ts.isRegularExpressionLiteral(e)
+  )
+    return true;
+  const K = ts.SyntaxKind;
+  if ([K.ThisKeyword, K.TrueKeyword, K.FalseKeyword, K.NullKeyword].includes(e.kind)) return true;
+  if (ts.isPropertyAccessExpression(e)) return isPure(ts, e.expression);
+  if (ts.isElementAccessExpression(e)) return isPure(ts, e.expression) && isPure(ts, e.argumentExpression);
+  if (
+    ts.isParenthesizedExpression(e) ||
+    ts.isNonNullExpression(e) ||
+    ts.isAsExpression(e) ||
+    ts.isSatisfiesExpression(e)
+  )
+    return isPure(ts, e.expression);
+  if (ts.isTemplateExpression(e)) return e.templateSpans.every((sp) => isPure(ts, sp.expression));
+  if (ts.isPrefixUnaryExpression(e))
+    return e.operator !== K.PlusPlusToken && e.operator !== K.MinusMinusToken && isPure(ts, e.operand);
+  if (ts.isTypeOfExpression(e)) return isPure(ts, e.expression);
+  if (ts.isBinaryExpression(e))
+    return (
+      e.operatorToken.kind !== K.CommaToken &&
+      !(e.operatorToken.kind >= K.FirstAssignment && e.operatorToken.kind <= K.LastAssignment) &&
+      isPure(ts, e.left) &&
+      isPure(ts, e.right)
+    );
+  if (ts.isConditionalExpression(e))
+    return isPure(ts, e.condition) && isPure(ts, e.whenTrue) && isPure(ts, e.whenFalse);
+  return false;
+}
+
+/** True when the call is inside the block of a `try` that has a `catch`. */
+function insideTryCatch(ts: typeof TS, node: TS.Node): boolean {
+  for (let n: TS.Node = node; n.parent; n = n.parent)
+    if (ts.isTryStatement(n.parent) && n.parent.tryBlock === n && n.parent.catchClause) return true;
+  return false;
+}
+
+/** The text parsed as an expression, or undefined. */
+function parseExpression(ts: typeof TS, text: string): TS.Expression | undefined {
   const sf = ts.createSourceFile("expr.ts", `const _ = ${text};`, ts.ScriptTarget.Latest, false);
   const st = sf.statements[0];
-  const e = st && ts.isVariableStatement(st) ? st.declarationList.declarations[0]?.initializer : undefined;
+  return st && ts.isVariableStatement(st) ? st.declarationList.declarations[0]?.initializer : undefined;
+}
+
+/** True when `text`, as an expression, can take `.member` or a unary minus in front without parentheses (decided on the rendered text, after nested rewrites). */
+function isPrimaryText(ts: typeof TS, text: string): boolean {
+  const e = parseExpression(ts, text);
   return (
     e !== undefined &&
     (ts.isIdentifier(e) ||
@@ -361,6 +605,12 @@ function isPrimaryText(ts: typeof TS, text: string): boolean {
       ts.isArrayLiteralExpression(e) ||
       e.kind === ts.SyntaxKind.ThisKeyword)
   );
+}
+
+/** Primary, and not an optional chain (`(a?.b).c` and `a?.b.c` differ when `a` is nullish). */
+function isOperandText(ts: typeof TS, text: string): boolean {
+  const e = parseExpression(ts, text);
+  return isPrimaryText(ts, text) && !(e && e.flags & ts.NodeFlags.OptionalChain);
 }
 
 /** Names of the functions around a node, innermost first. */
@@ -492,42 +742,84 @@ function planFile(
     const candidates = ctx.rules.get(name);
     if (!candidates) return left("no-rule");
     const args = call.arguments;
-    const rule = candidates.find((r) =>
+    const sameArity = candidates.filter((r) =>
       r.rest ? args.length >= r.args.length : args.length === r.args.length,
     );
-    if (!rule) return left("arity");
+    if (!sameArity.length) return left("arity");
     const why = exclusionReason(ts, rel, name, call, exclusions);
     if (why) return left(why);
     if (plan.mixedUnit && ["longueurPy", "prefixePy", "suffixePy"].includes(name))
       return left("mixed-unit-file");
     if (args.some((a) => ts.isSpreadElement(a))) return left("spread");
     if (call.typeArguments?.length) return left("type-arguments");
-    const clash = (rule.imports ?? []).some((n) => identifiers.has(n) && !importedFromCommon.has(n));
-    if (clash) return left("name-clash");
-    let problem: string | null = null;
-    for (const [i, a] of args.entries()) problem ??= argProblem(ctx, a, rule.args[i] ?? rule.rest!);
-    if (problem) return left(problem);
+    // The first rule of the table whose imports are free and whose argument kinds all hold; else the last one's problem.
+    let rule: ShimRule | undefined;
+    let lastProblem: string | null = null;
+    for (const r of sameArity) {
+      let problem: string | null = (r.imports ?? []).some(
+        (n) => identifiers.has(n) && !importedFromCommon.has(n),
+      )
+        ? "name-clash"
+        : null;
+      if (!problem)
+        for (const [i, a] of args.entries())
+          problem ??= argProblem(ctx, a, r.args[i] ?? r.rest!, r.strictTypes === true);
+      if (!problem) {
+        rule = r;
+        break;
+      }
+      lastProblem = problem;
+    }
+    if (!rule) return left(lastProblem ?? "no-rule");
+    const discarded = ts.isExpressionStatement(call.parent);
+    if (rule.where === "statement" && !discarded) return left("not-a-statement");
+    if (rule.where === "value" && discarded) return left("discarded-result");
+    if (rule.flag && !ctx.enabled.has(rule.flag)) return left(`flag-off:${rule.flag}`);
+    if (rule.refuseInTryCatch && insideTryCatch(ts, call)) return left("inside-try-catch");
+    if ((rule.pureArgs ?? []).some((i) => !isPure(ts, args[i]!))) return left("effectful-argument");
+    const testPosition = rule.toTest !== undefined && isTestPosition(ts, call);
+    if (
+      testPosition &&
+      args.some(
+        (a) =>
+          ts.isLiteralExpression(a) ||
+          a.kind === ts.SyntaxKind.TrueKeyword ||
+          a.kind === ts.SyntaxKind.FalseKeyword,
+      )
+    )
+      return left("literal-test");
     const start = call.getStart(sf);
     let outside = text.slice(start, call.getEnd());
     for (const [s, e] of args.map((a) => [a.getStart(sf), a.getEnd()] as const).reverse())
       outside = outside.slice(0, s - start) + outside.slice(e - start);
     if (/\/[/*]/.test(outside)) return left("comment-in-call");
+    const chosen = rule;
     plan.edits.push({
       start,
       end: call.getEnd(),
       build: (inner) => {
         const argText = args.map((a) => inner(a.getStart(sf), a.getEnd()));
-        if (rule.to === "{0}")
+        const template = testPosition ? chosen.toTest! : chosen.to;
+        if (template === "{0}")
           return isSafeContext(ts, call) || isPrimaryText(ts, argText[0]!) ? argText[0]! : `(${argText[0]!})`;
-        return rule.to
+        const out = template
           .replaceAll("{*}", argText.join(", "))
-          .replace(/(-?)\{(\d)\}(\.?)/g, (_m, neg: string, d: string, dot: string) => {
-            const t = argText[Number(d)]!;
-            return (neg || dot) && !isPrimaryText(ts, t) ? `${neg}(${t})${dot}` : `${neg}${t}${dot}`;
-          });
+          .replace(
+            /(-?)\{(\d)(?::(p|member))?\}(\.?)/g,
+            (_m, neg: string, d: string, form: string, dot: string) => {
+              const i = Number(d);
+              const t = argText[i]!;
+              if (form === "member") return `${memberText(ctx, args[i]!)}${dot}`;
+              if (form === "p") return `${isOperandText(ts, t) ? t : `(${t})`}${dot}`;
+              return (neg || dot) && !isPrimaryText(ts, t) ? `${neg}(${t})${dot}` : `${neg}${t}${dot}`;
+            },
+          );
+        return isSafeContext(ts, call) || isPrimaryText(ts, out) || isComparisonIn(ts, call, out)
+          ? out
+          : `(${out})`;
       },
     });
-    plan.counts.push([name, "rewritten"]);
+    plan.counts.push([name, "rewritten", ruleId(rule)]);
     for (const n of rule.imports ?? []) plan.needs.add(n);
     if (ts.isIdentifier(call.expression)) plan.rewrittenLocals.add(call.expression.text);
   };
@@ -714,10 +1006,16 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
   const root = realpathSync(opts.root);
   const rules = new Map<string, ShimRule[]>();
   for (const r of opts.rules) (rules.get(r.helper) ?? rules.set(r.helper, []).get(r.helper)!).push(r);
-  const names = new Set([...HELPERS, ...rules.keys()]);
+  const names = new Set([
+    ...HELPERS,
+    ...rules.keys(),
+    ...([...rules.keys()].some((h) => COERCIONS.includes(h)) ? COERCIONS : []),
+  ]);
+  const enabled = new Set(opts.enable ?? []);
   const mention = new RegExp(`\\b(${[...names].join("|")})\\b`);
   const result: ShimReport = {
     helpers: {},
+    rules: {},
     components: {},
     files: {},
     excluded: [],
@@ -726,9 +1024,13 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
     diagnostics: [],
     dryRun: opts.dryRun === true,
   };
-  const count = (file: string, helper: string, key: string): void => {
+  const count = (file: string, helper: string, key: string, rule?: string): void => {
     tally((result.helpers[helper] ??= { rewritten: 0, left: {} }), key);
     tally((result.components[componentOf(file)] ??= { rewritten: 0, left: {}, files: 0 }), key);
+    if (rule && key === "rewritten") {
+      const per = (result.rules[rule] ??= {});
+      per[componentOf(file)] = (per[componentOf(file)] ?? 0) + 1;
+    }
   };
   const wantFormat = opts.format !== false && !opts.dryRun;
   const prettier = wantFormat ? await loadPrettier(root) : null;
@@ -755,7 +1057,7 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
         batch.map((f) => join(root, f)),
         options,
       );
-      const ctx: Ctx = { ts, rules, root, checker: program.getTypeChecker() };
+      const ctx: Ctx = { ts, rules, root, options, enabled, checker: program.getTypeChecker() };
       const pending: (Candidate & { plan: FilePlan })[] = [];
       for (const f of batch) {
         const sf = program.getSourceFile(join(root, f));
@@ -766,7 +1068,7 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
         const plan = planFile(ctx, sf, names, f, EXCLUDED_CALLS);
         if (plan.mixedUnit) result.mixedUnit.push(f);
         if (!plan.edits.length) {
-          for (const [h, k] of plan.counts) count(f, h, k);
+          for (const [h, k, r] of plan.counts) count(f, h, k, r);
           continue;
         }
         plan.edits.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -783,8 +1085,8 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
       const fresh = newDiagnostics(ts, root, options, pending);
       for (const p of pending) {
         const bad = fresh.get(p.file) ?? [];
-        for (const [h, k] of p.plan.counts)
-          count(p.file, h, bad.length && k === "rewritten" ? "blocked-by-diagnostic" : k);
+        for (const [h, k, r] of p.plan.counts)
+          count(p.file, h, bad.length && k === "rewritten" ? "blocked-by-diagnostic" : k, r);
         if (bad.length) {
           result.diagnostics.push(...bad);
           continue;
@@ -842,6 +1144,15 @@ export function formatReport(r: ShimReport): string {
     );
   }
   lines.push(`TOTAL: ${verb} ${rewritten}, left ${left}, files ${Object.keys(r.files).length}`);
+  const ruleLines = Object.entries(r.rules).sort(([a], [b]) => a.localeCompare(b));
+  if (ruleLines.length) lines.push("", "PER RULE (calls, then per component)");
+  for (const [id, per] of ruleLines)
+    lines.push(
+      `${id}: ${verb} ${sum(per)} (${Object.entries(per)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([c, n]) => `${c}=${n}`)
+        .join(" ")})`,
+    );
   lines.push("", "PER COMPONENT (calls, left with reasons, files touched)");
   for (const [c, t] of Object.entries(r.components).sort(([a], [b]) => a.localeCompare(b)))
     lines.push(
@@ -857,13 +1168,14 @@ export function formatReport(r: ShimReport): string {
 
 async function main(args: string[]): Promise<number> {
   try {
-    const flagsWithValue = ["--root", "--rules", "--batch"];
+    const flagsWithValue = ["--root", "--rules", "--batch", "--enable"];
     const value = (flag: string): string | undefined =>
       args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
+    const enable = args.flatMap((a, i) => (a === "--enable" && args[i + 1] ? [args[i + 1]!] : []));
     const paths = args.filter((a, i) => !a.startsWith("--") && !flagsWithValue.includes(args[i - 1] ?? ""));
     if (!paths.length)
       throw new Error(
-        "usage: shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--batch <n>] <file|folder>…",
+        "usage: shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--batch <n>] <file|folder>…",
       );
     const root = value("--root") ?? process.cwd();
     const rulesFile =
@@ -874,6 +1186,7 @@ async function main(args: string[]): Promise<number> {
       paths,
       rules: validateRules(JSON.parse(readFileSync(rulesFile, "utf8")) as unknown),
       dryRun: args.includes("--dry-run"),
+      enable,
       ...(batch ? { batch: Number(batch) } : {}),
     });
     console.log(args.includes("--json") ? JSON.stringify(r, null, 2) : formatReport(r));

@@ -1,0 +1,150 @@
+[
+  {
+    "helper": "veritePy",
+    "args": ["boolean"],
+    "to": "{0}",
+    "where": "value",
+    "strictTypes": true,
+    "note": "a boolean is its own truth value"
+  },
+  {
+    "helper": "veritePy",
+    "args": ["booleanOrNullish"],
+    "to": "{0:p} === true",
+    "where": "value",
+    "strictTypes": true,
+    "note": "null and undefined are false"
+  },
+  {
+    "helper": "veritePy",
+    "args": ["string"],
+    "to": "{0:p} !== \"\"",
+    "toTest": "{0}",
+    "where": "value",
+    "strictTypes": true,
+    "note": "\"0\", \"false\" and \" \" are true in both; a bare string is the test where only truthiness is read"
+  },
+  {
+    "helper": "veritePy",
+    "args": ["stringOrNullish"],
+    "to": "Boolean({0})",
+    "toTest": "{0}",
+    "where": "value",
+    "strictTypes": true
+  },
+  {
+    "helper": "veritePy",
+    "args": ["number"],
+    "to": "{0:p} !== 0",
+    "where": "value",
+    "strictTypes": true,
+    "note": "NaN is true, -0 is false in both; Boolean(v) would differ on NaN"
+  },
+  {
+    "helper": "veritePy",
+    "args": ["numberOrNullish"],
+    "to": "({0:p} ?? 0) !== 0",
+    "where": "value",
+    "strictTypes": true
+  },
+  {
+    "helper": "veritePy",
+    "args": ["array"],
+    "to": "{0:p}.length > 0",
+    "where": "value",
+    "strictTypes": true,
+    "note": "never any[] (Array.isArray on unknown); [] is false in both"
+  },
+  {
+    "helper": "ouPy",
+    "args": ["string", "string"],
+    "to": "{0:p} || {1:p}",
+    "where": "value",
+    "pureArgs": [1],
+    "strictTypes": true,
+    "note": "not for numbers (NaN), arrays or dicts ([] and {} are kept by ||); the default is evaluated lazily by ||, so it must be pure"
+  },
+  {
+    "helper": "ouPy",
+    "args": ["boolean", "boolean"],
+    "to": "{0:p} || {1:p}",
+    "where": "value",
+    "pureArgs": [1],
+    "strictTypes": true
+  },
+  {
+    "helper": "texteOu",
+    "args": ["stringOrNullish", "string"],
+    "to": "{0:p} || {1:p}",
+    "where": "value",
+    "pureArgs": [1],
+    "strictTypes": true,
+    "note": "str() of a string is the string; a nullish or empty value gives the default"
+  },
+  {
+    "helper": "floatPy",
+    "args": ["number"],
+    "to": "{0}",
+    "where": "value",
+    "strictTypes": true,
+    "note": "identity, NaN kept; never for strings"
+  },
+  {
+    "helper": "estEntierPy",
+    "args": ["number"],
+    "to": "Number.isInteger({0})",
+    "where": "value",
+    "strictTypes": true
+  },
+  {
+    "helper": "exigerDict",
+    "args": ["dict"],
+    "to": "{0}",
+    "where": "value",
+    "strictTypes": true,
+    "note": "the type already proves what the helper checks at run time"
+  },
+  {
+    "helper": "iterExige",
+    "args": ["array"],
+    "to": "{0}",
+    "where": "value",
+    "strictTypes": true
+  },
+  {
+    "helper": "inPy",
+    "args": ["string", "string"],
+    "to": "{1:p}.includes({0})",
+    "where": "value",
+    "pureArgs": [0],
+    "strictTypes": true,
+    "note": "operands are evaluated in the other order: the key must be pure"
+  },
+  {
+    "helper": "inPy",
+    "args": ["string", "stringArray"],
+    "to": "{1:p}.includes({0})",
+    "where": "value",
+    "pureArgs": [0],
+    "strictTypes": true,
+    "note": "includes is === for a string key; the element type must accept a string"
+  },
+  {
+    "helper": "poserCle",
+    "args": ["dict", "safeKeyLiteral", "anything"],
+    "to": "{0:p}{1:member} = {2}",
+    "where": "statement",
+    "strictTypes": true,
+    "note": "literal key that is neither digits nor __proto__; the Python key order is lost for a dict that also gets integer-like keys through poserCle"
+  },
+  {
+    "helper": "intPy",
+    "args": ["number"],
+    "to": "Math.trunc({0})",
+    "where": "value",
+    "strictTypes": true,
+    "flag": "int-trunc",
+    "refuseInTryCatch": true,
+    "note": "off by default: NaN and +-Infinity give NaN and +-Infinity instead of throwing, -0.5 gives -0 instead of 0; only once the producer is schema-checked"
+  }
+]

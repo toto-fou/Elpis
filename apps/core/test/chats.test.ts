@@ -108,7 +108,8 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
         writeFileSync(join(graphiques, nom, `${cid}.json`), texte);
     }
     vi.stubEnv("CHART_CACHE_DIR", graphiques);
-    restaurer = surchargerConfig({ MAX_RECENT_CHATS: 4, DB_PATH: join(graphiques, "user_db", "app.db") });
+    vi.stubEnv("APP_MAX_RECENT_CHATS", "4");
+    restaurer = surchargerConfig({ DB_PATH: join(graphiques, "user_db", "app.db") });
     app = await appTest({
       familles: [creerFamilleChats({ base: t.base }), creerFamillePrompts({ base: t.base })],
       gardes: {

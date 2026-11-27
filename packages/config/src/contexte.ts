@@ -3,10 +3,9 @@
 import { estDict, exigerDict, lire, ouPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { asStr, deepGet, resolveRel } from "./brut";
-import { bootRaw, config } from "./instance";
-
-const DEFAUT_CHEMIN = "packages/config/context_config.json";
+import { deepGet, resolveRel } from "./brut";
+import { envText } from "./env";
+import { bootConfigFile, config } from "./instance";
 
 /** Ratio chars/token du repli, défini ici seulement : le compteur (`apps/core/src/context/tokens.ts`) et le débord du shell de l'hôte le partagent. */
 export const CHARS_PER_TOKEN = 3.3;
@@ -14,10 +13,7 @@ export const CHARS_PER_TOKEN = 3.3;
 /** env `APP_CONTEXT_CONFIG` > `app.context_config_path` de config.json > défaut, sous la racine du dépôt. */
 export function cheminContextConfig(env: NodeJS.ProcessEnv = process.env): string {
   return resolveRel(
-    asStr(
-      env["APP_CONTEXT_CONFIG"],
-      asStr(deepGet(bootRaw(), "app.context_config_path", DEFAUT_CHEMIN), DEFAUT_CHEMIN),
-    ),
+    envText(env, "APP_CONTEXT_CONFIG") ?? bootConfigFile().app.context_config_path,
     config.PROJECT_ROOT,
   );
 }

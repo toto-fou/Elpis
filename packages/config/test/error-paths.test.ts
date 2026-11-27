@@ -8,7 +8,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
 
-import { asInt, isExpectedReadError, readJsonFile, withFallback } from "../src/brut";
+import { isExpectedReadError, readJsonFile, withFallback } from "../src/brut";
 import { lireJetonLocal } from "../src/reglages";
 
 const levels: string[] = [];
@@ -28,12 +28,6 @@ function capture(): void {
 }
 
 describe("config fallbacks", () => {
-  it("an invalid integer falls back and is traced at debug", () => {
-    capture();
-    expect(asInt("abc", 7)).toBe(7);
-    expect(levels[0]).toMatch(/^debug \[config\] integer coercion/u);
-  });
-
   it("a malformed json file reads as empty and is warned", () => {
     capture();
     mkdirSync(DOSSIER_TEST, { recursive: true });

@@ -10,7 +10,6 @@ import { ErreurPython } from "@elpis/common";
 
 import {
   existePy,
-  getPy,
   lireTextePy,
   parseJsonPy,
   readJsonFile,
@@ -216,7 +215,7 @@ describe("existePy : Path.exists() de Python 3.13", () => {
   );
 });
 
-describe("lecture de texte et dict.get", () => {
+describe("lecture de texte", () => {
   it("lireTextePy : fins de ligne universelles, BOM gardé, UTF-8 strict", () => {
     const fichier = path.join(dossier(), "t.md");
     writeFileSync(fichier, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from("a\r\nb\rc\n")]));
@@ -226,14 +225,5 @@ describe("lecture de texte et dict.get", () => {
     expect(() => lireTextePy(path.join(path.dirname(fichier), "absent"))).toThrow(
       expect.objectContaining({ code: "ENOENT" }),
     );
-  });
-
-  it("getPy lève AttributeError hors d'un dict", () => {
-    expect(getPy({ a: 1 }, "a")).toBe(1);
-    expect(getPy({ a: 1 }, "b", 2)).toBe(2);
-    expect(getPy({}, "constructor")).toBeNull();
-    for (const valeur of [null, [1], "texte", 3]) {
-      expect(() => getPy(valeur, "a")).toThrow(ErreurPython);
-    }
   });
 });

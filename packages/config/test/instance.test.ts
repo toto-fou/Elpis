@@ -78,7 +78,6 @@ describe("objet config du process", () => {
     deepGet(bootRaw(), "zz.lecture_tardive", null);
     expect(config.BOOT_READ_PATHS.has("zz.lecture_tardive")).toBe(false);
     expect(config.BOOT_READ_PATHS.has("llama.ip")).toBe(true);
-    expect(config.BOOT_READ_PATHS.has("mcp.local_transport")).toBe(false);
   });
 
   it("surchargerConfig rend une fonction qui remet les valeurs précédentes", () => {

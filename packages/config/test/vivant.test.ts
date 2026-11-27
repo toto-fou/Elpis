@@ -201,14 +201,21 @@ describe("rechargements à chaud", () => {
     expect(reloadDesktopConfigFromDisk(true)).toBe(true);
   });
 
-  it("l'env du démarrage n'est pas réappliqué ; une clé absente garde la valeur courante", () => {
-    const remettre = surchargerConfig({ VISION_MODEL: "modele-env", VISION_PROMPT: "prompt-env" });
+  it("a reload recomputes the hot settings as at boot: env first, then config.json, then the default", () => {
+    const remettre = surchargerConfig({ VISION_MODEL: "courant", VISION_PROMPT: "courant" });
+    const avant = process.env["APP_VISION_PROMPT"];
+    process.env["APP_VISION_PROMPT"] = "prompt-env";
     try {
-      ecrireAilleurs({ vision: { model: " modele-fichier " } });
+      ecrireAilleurs({ vision: { model: " modele-fichier ", prompt: "prompt-fichier" } });
       reloadDesktopConfigFromDisk(true);
-      expect(config.VISION_MODEL).toBe("modele-fichier");
-      expect(config.VISION_PROMPT).toBe("prompt-env");
+      expect([config.VISION_MODEL, config.VISION_PROMPT]).toEqual(["modele-fichier", "prompt-env"]);
+      delete process.env["APP_VISION_PROMPT"];
+      ecrireAilleurs({ vision: {} });
+      reloadDesktopConfigFromDisk(true);
+      expect([config.VISION_MODEL, config.VISION_PROMPT]).toEqual(["", ""]);
     } finally {
+      if (avant === undefined) delete process.env["APP_VISION_PROMPT"];
+      else process.env["APP_VISION_PROMPT"] = avant;
       remettre();
     }
   });
@@ -286,14 +293,15 @@ describe("fonctions relues à l'appel", () => {
     }
   };
 
-  it("maxRecentChats : APP_MAX_RECENT_CHATS prime (même vide), sinon config.json, plancher 1", () => {
+  it("maxRecentChats: an integer APP_MAX_RECENT_CHATS wins, else config.json (default 100), floor 1", () => {
     const remettre = surchargerConfig({ MAX_RECENT_CHATS: 40 });
     try {
       ecrireAilleurs({ app: { max_recent_chats: 0 } });
       expect(avecEnv("APP_MAX_RECENT_CHATS", undefined, maxRecentChats)).toBe(1);
-      expect(avecEnv("APP_MAX_RECENT_CHATS", "", maxRecentChats)).toBe(40);
+      expect(avecEnv("APP_MAX_RECENT_CHATS", "", maxRecentChats)).toBe(1);
+      expect(avecEnv("APP_MAX_RECENT_CHATS", "25", maxRecentChats)).toBe(25);
       ecrireAilleurs({ app: { max_recent_chats: "x" } });
-      expect(avecEnv("APP_MAX_RECENT_CHATS", undefined, maxRecentChats)).toBe(40);
+      expect(avecEnv("APP_MAX_RECENT_CHATS", undefined, maxRecentChats)).toBe(100);
     } finally {
       remettre();
     }

@@ -5,7 +5,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:
 import path from "node:path";
 import { Readable } from "node:stream";
 
-import { surchargerConfig } from "@elpis/config";
+import { parseConfigFile, surchargerConfig } from "@elpis/config";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as bac from "../src/index";
@@ -41,6 +41,7 @@ import { empreinteDemarrage, SCRIPT_DEMARRAGE } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
 import type { EtatBac, ImageLoadState } from "../src/index";
+import { executorsSection } from "../src/test";
 
 const PROFILS = [
   { id: "isolated", name: "Isolé", mode: "none", ips: [] },
@@ -94,7 +95,10 @@ afterEach(() => {
 
 function bacDe(profil: string | null, executors: Record<string, unknown> = {}, regles: Regle[] = []) {
   const cli = new FauxCli(regles);
-  const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS, ...executors }, () => undefined);
+  const cfg = sandboxAdminConfigDepuis(
+    executorsSection({ network_profiles: PROFILS, ...executors }),
+    () => undefined,
+  );
   const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli, resoudreDomaines: async () => ({}) });
   return { sb, cli };
 }
@@ -200,7 +204,7 @@ describe("docker run : mémoire, vidage mémoire et journal bornés", () => {
   );
 
   it("la limite du réglage suit : --memory-swap reprend memory_mb", () => {
-    const cfg = sandboxAdminConfigDepuis({ limits: { memory_mb: 512 } }, () => undefined);
+    const cfg = sandboxAdminConfigDepuis(executorsSection({ limits: { memory_mb: 512 } }), () => undefined);
     const sb = new UserSandbox(1, "alice", travail, cfg, null, { cli: new FauxCli() });
     const argv = sb.buildRunArgs(sb.networkProfile, {});
     expect(argv.slice(argv.indexOf("--memory"), argv.indexOf("--memory") + 4)).toEqual([
@@ -580,7 +584,7 @@ describe("garde de l'entrée du conteneur", () => {
       ["isolated", false],
     ] as const) {
       const cli = new FauxCli(regles);
-      const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS }, () => undefined);
+      const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
       const sb = new UserSandbox(1, "alice", travail, cfg, profil, {
         cli,
         resoudreDomaines: async () => ({}),
@@ -608,7 +612,7 @@ describe("garde de l'entrée du conteneur", () => {
     ];
     function bacPerime(profil: string) {
       const cli = new FauxCli([{ motif: ["~.Mounts"], out: `${travail}\n` }, ...stale]);
-      const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS }, () => undefined);
+      const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
       const sb = new UserSandbox(1, "alice", travail, cfg, profil, {
         cli,
         resoudreDomaines: async () => ({}),
@@ -648,7 +652,7 @@ describe("garde de l'entrée du conteneur", () => {
         ...stale,
       ];
       const r = new FauxCli(regles);
-      const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS }, () => undefined);
+      const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
       const sb2 = new UserSandbox(1, "alice", travail, cfg, "lan", {
         cli: r,
         resoudreDomaines: async () => ({}),
@@ -767,7 +771,7 @@ describe("lot 2 : script de démarrage, étiquette elpis.entry, filtre réseau",
     { id: "dnsseul", name: "D", mode: "allowlist_ip", dns: ["9.9.9.9"] },
   ];
   function argvDe(profil: string, resolus: Record<string, string[]> = {}): string[] {
-    const cfg = sandboxAdminConfigDepuis({ network_profiles: profilsDns }, () => undefined);
+    const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: profilsDns }), () => undefined);
     const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli: new FauxCli() });
     return sb.buildRunArgs(sb.networkProfile, resolus);
   }
@@ -938,7 +942,7 @@ describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils",
   it("profil migré (legacy) : mode inconnu → none, entrées IPv6 ou douteuses retirées, forme canonique", () => {
     const legacy = (cfg: Record<string, unknown>) => {
       const avertis: string[] = [];
-      const c = configBacDepuis({ network_mode: "bridge", ...cfg }, (m) => avertis.push(m));
+      const c = configBacDepuis(executorsSection({ network_mode: "bridge", ...cfg }), (m) => avertis.push(m));
       return { p: c.network_profiles.find((x) => x.id === "legacy"), avertis };
     };
     expect(legacy({ network_mode: "n'importe quoi" }).p?.mode).toBe("none");
@@ -954,7 +958,10 @@ describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils",
 
 describe("conteneur durci (profil filtré)", () => {
   const argvDe = (profil: string, executors: Record<string, unknown> = {}): string[] => {
-    const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS, ...executors }, () => undefined);
+    const cfg = sandboxAdminConfigDepuis(
+      executorsSection({ network_profiles: PROFILS, ...executors }),
+      () => undefined,
+    );
     const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli: new FauxCli() });
     return sb.buildRunArgs(sb.networkProfile, {});
   };
@@ -1015,7 +1022,7 @@ describe("conteneur durci (profil filtré)", () => {
 describe("sudo refusé : réglage allow_sudo", () => {
   const lire = (executors: unknown): { sudo: boolean; avis: string[]; execUser: string } => {
     const avis: string[] = [];
-    const cfg = configBacDepuis(executors, (m) => avis.push(m));
+    const cfg = configBacDepuis(executorsSection(executors), (m) => avis.push(m));
     return { sudo: cfg.allow_sudo, avis, execUser: cfg.exec_user };
   };
 
@@ -1027,15 +1034,24 @@ describe("sudo refusé : réglage allow_sudo", () => {
     expect(lire({ allow_sudo: false })).toMatchObject({ sudo: false, avis: [] });
   });
 
-  it.each([["true"], ["false"], [1], [0], [null], [[]], [{}]])(
-    "valeur %j non booléenne : sudo refusé avec avertissement",
-    (valeur) => {
-      const r = lire({ allow_sudo: valeur });
-      expect(r.sudo).toBe(false);
-      expect(r.avis).toHaveLength(1);
-      expect(r.avis[0]).toContain("allow_sudo");
-    },
-  );
+  it.each([
+    ["true", true],
+    [1, true],
+    ["false", false],
+    [0, false],
+    [null, true],
+    [" ", true],
+  ])("value %j read as a config.json boolean (null or blank: unset): sudo %s", (valeur, sudo) => {
+    expect(lire({ allow_sudo: valeur })).toMatchObject({ sudo, avis: [] });
+  });
+
+  it.each([[[]], [{}], ["abc"], [5]])("value %j not a boolean: sudo refused, the key named", (valeur) => {
+    const { file, fallbacks } = parseConfigFile({ executors: { allow_sudo: valeur } });
+    expect(configBacDepuis(file.executors, () => undefined).allow_sudo).toBe(false);
+    expect(fallbacks).toEqual([
+      { path: "executors.allow_sudo", reason: "expected a boolean", restrictive: true },
+    ]);
+  });
 
   it("exec_user : numérique seulement ; root refusé quand sudo l'est, avec avertissement", () => {
     expect(lire({ exec_user: "2000:3000" })).toMatchObject({ execUser: "2000:3000", avis: [] });

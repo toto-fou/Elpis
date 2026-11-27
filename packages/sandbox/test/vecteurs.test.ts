@@ -31,6 +31,7 @@ import { ENVELOPPE_EXEC } from "../src/conteneur";
 import { racineDepot } from "@elpis/config";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
+import { executorsSection } from "../src/test";
 
 const { AGENT_VECTEURS, DEMARRAGE_FIGE } = vi.hoisted(() => ({
   AGENT_VECTEURS: "/opt/app/shared_infra/sandbox/agent",
@@ -110,6 +111,29 @@ const V = JSON.parse(
 
 const muet = (): void => undefined;
 
+/** Rules of step 4.4 that explain a difference with the Python recording (decisions-4.4.md). */
+const RULES = {
+  "D-5": "a text key holds text: a number, a boolean or a list takes the default",
+  "integer port": "a port is a safe integer or integer text; a fractional number is not read and is left out",
+  "unreadable isolation":
+    "extra_run_args that is not a list of text cannot be read: no option is kept and no container is created",
+} as const;
+
+/** Recorded cases that read differently since the executors section goes through its schema: what they give now and why. */
+const DIFFERENCES: {
+  readonly runArgs: Readonly<Record<string, readonly [dropped: readonly string[], rule: keyof typeof RULES]>>;
+  readonly netcfg: Readonly<Record<string, readonly [hash: string, rule: keyof typeof RULES]>>;
+  readonly images: Readonly<Record<string, readonly [image: string, rule: keyof typeof RULES]>>;
+} = {
+  runArgs: { "frank -": [["--shm-size=1g"], "unreadable isolation"] },
+  netcfg: { q: ["337cf96b8710", "integer port"] },
+  images: {
+    "5": ["elpis/sandbox:1.8.0", "D-5"],
+    true: ["elpis/sandbox:1.8.0", "D-5"],
+    '["a"]': ["elpis/sandbox:1.8.0", "D-5"],
+  },
+};
+
 beforeAll(() => {
   reglagesMontages.agentDir = V.agent;
   // Vecteurs du Python, sans navigateur : aucun montage du navigateur de la machine qui lance les essais.
@@ -139,25 +163,32 @@ describe("constantes", () => {
 });
 
 describe("_build_run_args", () => {
-  it.each(V.run_args.map((c) => [`${c.nom || "(vide)"} ${c.profil ?? "-"}`, c] as const))("%s", (_n, c) => {
-    const cfg = sandboxAdminConfigDepuis(c.executors, muet);
+  it.each(V.run_args.map((c) => [`${c.nom || "(vide)"} ${c.profil ?? "-"}`, c] as const))("%s", (name, c) => {
+    const cfg = sandboxAdminConfigDepuis(executorsSection(c.executors), muet);
     const sb = new UserSandbox(c.uid, c.nom, c.chemin, cfg, c.profil, { cli: new FauxCli() });
     expect([sb.containerName, sb.networkProfile.id, cfg.image]).toEqual([
       c.conteneur,
       c.profil_effectif,
       c.image,
     ]);
-    expect(sb.buildRunArgs(sb.networkProfile, c.resolus)).toEqual(c.argv);
+    const [dropped = []] = DIFFERENCES.runArgs[name] ?? [];
+    expect(sb.buildRunArgs(sb.networkProfile, c.resolus)).toEqual(c.argv.filter((a) => !dropped.includes(a)));
+    expect(cfg.unreadableKeys).toEqual(dropped.length > 0 ? ["executors.extra_run_args"] : []);
   });
 });
 
 describe("empreintes, images, archives, profil des réglages", () => {
   it("netcfg_hash", () => {
-    for (const c of V.netcfg)
-      expect(netcfgHash(profilReseauDepuis(c.profil, muet)), String(c.profil["id"])).toBe(c.hash);
+    for (const c of V.netcfg) {
+      const id = String(c.profil["id"]);
+      expect(netcfgHash(profilReseauDepuis(c.profil, muet)), id).toBe(DIFFERENCES.netcfg[id]?.[0] ?? c.hash);
+    }
   });
   it("configured_image", () => {
-    for (const c of V.images) expect(configuredImage(c.valeur), JSON.stringify(c.valeur)).toBe(c.image);
+    for (const c of V.images) {
+      const key = JSON.stringify(c.valeur);
+      expect(configuredImage(c.valeur), key).toBe(DIFFERENCES.images[key]?.[0] ?? c.image);
+    }
   });
   it("_candidate_tar_paths", () => {
     for (const c of V.archives)
@@ -165,6 +196,36 @@ describe("empreintes, images, archives, profil des réglages", () => {
   });
   it("resolve_network_profile_id", () => {
     for (const c of V.profil_reglages) expect(resolveNetworkProfileIdReglages(c.reglages)).toBe(c.profil);
+  });
+});
+
+describe("differences with the Python recording", () => {
+  it("each names a recorded case and a documented rule", () => {
+    const named = <T>(
+      section: string,
+      cases: Readonly<Record<string, readonly [T, keyof typeof RULES]>>,
+      recorded: readonly string[],
+    ): void => {
+      for (const [key, [, rule]] of Object.entries(cases)) {
+        expect(recorded, `${section} › ${key}`).toContain(key);
+        expect(RULES[rule]).toMatch(/\w/u);
+      }
+    };
+    named(
+      "runArgs",
+      DIFFERENCES.runArgs,
+      V.run_args.map((c) => `${c.nom || "(vide)"} ${c.profil ?? "-"}`),
+    );
+    named(
+      "netcfg",
+      DIFFERENCES.netcfg,
+      V.netcfg.map((c) => String(c.profil["id"])),
+    );
+    named(
+      "images",
+      DIFFERENCES.images,
+      V.images.map((c) => JSON.stringify(c.valeur)),
+    );
   });
 });
 
@@ -262,7 +323,7 @@ describe("scénarios de cycle de vie (faux docker)", () => {
         1,
         "alice",
         travail,
-        sandboxAdminConfigDepuis(sc.executors, muet),
+        sandboxAdminConfigDepuis(executorsSection(sc.executors), muet),
         sc.profil,
         {
           cli,

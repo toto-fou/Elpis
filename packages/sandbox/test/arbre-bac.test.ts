@@ -37,6 +37,7 @@ import { empreinteDemarrage } from "../src/montages";
 import { ecrireMarqueur, lireMarqueur } from "../src/travail";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
+import { executorsSection } from "../src/test";
 
 const espions = vi.hoisted(() => ({ chmod: vi.fn(), refus: { actif: false }, etrangers: new Set<string>() }));
 
@@ -311,7 +312,7 @@ describe("conteneur d'un compte, un compte par service", () => {
     autres: Regle[] = [],
     exec?: string,
   ) {
-    const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS }, () => undefined);
+    const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
     const temoin = new UserSandbox(uid, nom, chemin, cfg, "isolated", { cli: new FauxCli() });
     const netcfg = `${netcfgHash(temoin.networkProfile)}|${RUN_SPEC}|${cfg.image}|${agentEmpreinte()}|${empreinteDemarrage()}|0|${exec ?? temoin.utilisateurExec()}\n`;
     const cli = new FauxCli([
@@ -376,7 +377,7 @@ describe("conteneur d'un compte, un compte par service", () => {
   });
 
   it("options périmées (étiquette d'utilisateur absente), recréation reportée faute d'image : aucune étape root dans le conteneur", async () => {
-    const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS }, () => undefined);
+    const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
     const temoin = new UserSandbox(1, "alice", travail, cfg, "isolated", { cli: new FauxCli() });
     const cli = new FauxCli([
       { motif: ["container", "inspect"], out: "abc|/elpis-sb-alice|true|elpis/sandbox:1.8.0|x\n" },

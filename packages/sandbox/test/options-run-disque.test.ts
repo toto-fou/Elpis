@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sandboxAdminConfigDepuis, UserSandbox } from "../src/index";
 import { reglagesSources, verifierMontages } from "../src/options-run";
 import { dossierTemporaire, FauxCli } from "./aides";
+import { executorsSection } from "../src/test";
 
 interface Noeud {
   dossier: boolean;
@@ -152,7 +153,7 @@ describe("création du conteneur", () => {
     const [tmp, nettoyer] = dossierTemporaire("elpis-montages-");
     try {
       const cfg = sandboxAdminConfigDepuis(
-        {
+        executorsSection({
           extra_run_args: [
             "--shm-size=2g",
             "--volume",
@@ -160,7 +161,7 @@ describe("création du conteneur", () => {
             "--volume",
             "/data/partage:/mnt/y:ro",
           ],
-        },
+        }),
         () => undefined,
       );
       const cli = new FauxCli([{ motif: ["container", "inspect"], rc: 1, fois: 1 }]);

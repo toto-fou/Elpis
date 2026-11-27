@@ -44,6 +44,7 @@ import {
 } from "../src/index";
 import type { CliDocker, ProcessusDocker } from "../src/index";
 import { dossierTemporaire, FauxCli } from "./aides";
+import { executorsSection } from "../src/test";
 
 let tmp = "";
 let nettoyer: () => void = () => undefined;
@@ -375,9 +376,16 @@ class CliLocale extends FauxCli implements CliDocker {
 function bacLocal(
   cli: CliDocker = new CliLocale([{ motif: ["container", "inspect"], out: "cid|/elpis-sb-t|true|i|d" }]),
 ) {
-  const sb = new UserSandbox(1, "t", path.join(tmp, "t", "work"), sandboxAdminConfigDepuis({}), null, {
-    cli,
-  });
+  const sb = new UserSandbox(
+    1,
+    "t",
+    path.join(tmp, "t", "work"),
+    sandboxAdminConfigDepuis(executorsSection({})),
+    null,
+    {
+      cli,
+    },
+  );
   sb.mountVerified = sb.configVerified = sb.modesVerified = true;
   return sb;
 }

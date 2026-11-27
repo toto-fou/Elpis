@@ -192,7 +192,7 @@ describe("executors section and its scalar keys", () => {
     ]);
   });
 
-  it("runtime, then image", () => {
+  it("runtime (a value that cannot be read refuses the start), then image", () => {
     // prettier-ignore
     const inputs: Inputs = [
       ...SCALARS, ['"runsc"', "runsc"], ['" runsc "', " runsc "], ['"\\ufeffrunsc"', "\ufeffrunsc"],
@@ -202,7 +202,7 @@ describe("executors section and its scalar keys", () => {
       outcome(() => {
         writeExecutors({ runtime: v, image: v });
         const c = loadAdminConfig();
-        return [c.runtime, c.image];
+        return [c.unreadableKeys.includes("executors.runtime") ? "start refused" : c.runtime, c.image];
       }),
     );
   });
@@ -235,7 +235,7 @@ describe("executors section and its scalar keys", () => {
     );
   });
 
-  it("extra_run_args", () => {
+  it("extra_run_args (a value that cannot be read refuses the start)", () => {
     // prettier-ignore
     const inputs: Inputs = [
       ["absent", ABSENT], ["null", null], ['""', ""], ['"--shm-size=1g"', "--shm-size=1g"], ["5", 5], ["true", true],
@@ -247,7 +247,10 @@ describe("executors section and its scalar keys", () => {
       ['[" --shm-size=1g "]', [" --shm-size=1g "]],
     ];
     check("extra_run_args", inputs, (v) =>
-      outcome(() => sandboxConfig({ extra_run_args: v }).extra_run_args),
+      outcome(() => {
+        const c = sandboxConfig({ extra_run_args: v });
+        return c.unreadableKeys.includes("executors.extra_run_args") ? "start refused" : c.extra_run_args;
+      }),
     );
   });
 });
@@ -595,19 +598,19 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   section: {
     "no executors key": [["isolated"], true, 2048], "null": [["isolated"], true, 2048],
     "{}": [["isolated"], true, 2048], "[]": [["isolated"], true, 2048], '""': [["isolated"], true, 2048],
-    '"x"': "throws AttributeError", "5": "throws AttributeError", "0": [["isolated"], true, 2048],
-    "true": "throws AttributeError", "false": [["isolated"], true, 2048], "[1]": "throws AttributeError",
-    "limits []": [["isolated"], true, 2048], "limits [1]": "throws AttributeError",
-    'limits "x"': "throws AttributeError", "limits null": [["isolated"], true, 2048],
+    '"x"': [["isolated"], true, 2048], "5": [["isolated"], true, 2048], "0": [["isolated"], true, 2048],
+    "true": [["isolated"], true, 2048], "false": [["isolated"], true, 2048], "[1]": [["isolated"], true, 2048],
+    "limits []": [["isolated"], true, 2048], "limits [1]": [["isolated"], true, 2048],
+    'limits "x"': [["isolated"], true, 2048], "limits null": [["isolated"], true, 2048],
     "limits {}": [["isolated"], true, 2048], "own __proto__": [["isolated"], true, 2048],
   },
   integers: {
-    "absent": "D", "true": 1, "false": 0, '"true"': "throws ValueError", '"false"': "throws ValueError", '"1"': 1,
-    '"0"': 0, '"on"': "throws ValueError", '"non"': "throws ValueError", '""': "throws ValueError",
-    '" "': "throws ValueError", "null": "throws TypeError", "0": 0, "1": 1, "12": 12, '"12"': 12, '" 12 "': 12,
-    '"+12"': 12, '"12.5"': "throws ValueError", "12.5": 12, "12.0": 12, '"1_000"': 1000, '"١٢"': 12,
-    '"nan"': "throws ValueError", "NaN": "throws ValueError", "Infinity": "throws OverflowError", "NINES": Infinity,
-    "[]": "throws TypeError", "{}": "throws TypeError", '["x"]': "throws TypeError", '{"a":1}': "throws TypeError",
+    "absent": "D", "true": "D", "false": "D", '"true"': "D", '"false"': "D", '"1"': 1,
+    '"0"': 0, '"on"': "D", '"non"': "D", '""': "D",
+    '" "': "D", "null": "D", "0": 0, "1": 1, "12": 12, '"12"': 12, '" 12 "': 12,
+    '"+12"': 12, '"12.5"': "D", "12.5": "D", "12.0": 12, '"1_000"': "D", '"١٢"': "D",
+    '"nan"': "D", "NaN": "D", "Infinity": "D", "NINES": "D",
+    "[]": "D", "{}": "D", '["x"]': "D", '{"a":1}': "D",
   },
   exec_user: {
     "absent": ["10001:10001", "10001:10001"], "true": ["10001:10001", "10001:10001"],
@@ -632,37 +635,37 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "10002": ["10001:10001", "10001:10001"],
   },
   switches: {
-    "absent": [true, false], "true": [true, true], "false": [false, false], '"true"': [false, true],
-    '"false"': [false, true], '"1"': [false, true], '"0"': [false, true], '"on"': [false, true],
-    '"non"': [false, true], '""': [false, false], '" "': [false, true], "null": [false, false], "0": [false, false],
-    "1": [false, true], "12": [false, true], '"12"': [false, true], '" 12 "': [false, true], '"+12"': [false, true],
-    '"12.5"': [false, true], "12.5": [false, true], "12.0": [false, true], '"1_000"': [false, true],
-    '"١٢"': [false, true], '"nan"': [false, true], "NaN": [false, true], "Infinity": [false, true],
-    "NINES": [false, true], "[]": [false, false], "{}": [false, false], '["x"]': [false, true],
-    '{"a":1}': [false, true],
+    "absent": [true, false], "true": [true, true], "false": [false, false], '"true"': [true, true],
+    '"false"': [false, false], '"1"': [true, true], '"0"': [false, false], '"on"': [true, true],
+    '"non"': [false, false], '""': [true, false], '" "': [true, false], "null": [true, false], "0": [false, false],
+    "1": [true, true], "12": [false, false], '"12"': [false, false], '" 12 "': [false, false], '"+12"': [false, false],
+    '"12.5"': [false, false], "12.5": [false, false], "12.0": [false, false], '"1_000"': [false, false],
+    '"١٢"': [false, false], '"nan"': [false, false], "NaN": [false, false], "Infinity": [false, false],
+    "NINES": [false, false], "[]": [false, false], "{}": [false, false], '["x"]': [false, false],
+    '{"a":1}': [false, false],
   },
   runtime_image: {
-    "absent": ["", "elpis/sandbox:1.8.0"], "true": ["True", "True"], "false": ["", "elpis/sandbox:1.8.0"],
+    "absent": ["", "elpis/sandbox:1.8.0"], "true": ["start refused", "elpis/sandbox:1.8.0"], "false": ["start refused", "elpis/sandbox:1.8.0"],
     '"true"': ["true", "true"], '"false"': ["false", "false"], '"1"': ["1", "1"], '"0"': ["0", "0"],
     '"on"': ["on", "on"], '"non"': ["non", "non"], '""': ["", "elpis/sandbox:1.8.0"],
-    '" "': ["", "elpis/sandbox:1.8.0"], "null": ["", "elpis/sandbox:1.8.0"], "0": ["", "elpis/sandbox:1.8.0"],
-    "1": ["1", "1"], "12": ["12", "12"], '"12"': ["12", "12"], '" 12 "': ["12", "12"], '"+12"': ["+12", "+12"],
-    '"12.5"': ["12.5", "12.5"], "12.5": ["12.5", "12.5"], "12.0": ["12", "12"], '"1_000"': ["1_000", "1_000"],
-    '"١٢"': ["١٢", "١٢"], '"nan"': ["nan", "nan"], "NaN": ["nan", "nan"], "Infinity": ["inf", "inf"],
-    "NINES": ["9".repeat(400), "9".repeat(400)], "[]": ["", "elpis/sandbox:1.8.0"],
-    "{}": ["", "elpis/sandbox:1.8.0"], '["x"]': ["['x']", "['x']"], '{"a":1}': ["{'a': 1}", "{'a': 1}"],
-    '"runsc"': ["runsc", "runsc"], '" runsc "': ["runsc", "runsc"], '"\\ufeffrunsc"': ["\ufeffrunsc", "runsc"],
-    '"\\u001crunsc"': ["runsc", "\u001crunsc"], '"autre/image:1"': ["autre/image:1", "autre/image:1"],
+    '" "': ["", "elpis/sandbox:1.8.0"], "null": ["", "elpis/sandbox:1.8.0"], "0": ["start refused", "elpis/sandbox:1.8.0"],
+    "1": ["start refused", "elpis/sandbox:1.8.0"], "12": ["start refused", "elpis/sandbox:1.8.0"], '"12"': ["12", "12"], '" 12 "': ["12", "12"], '"+12"': ["+12", "+12"],
+    '"12.5"': ["12.5", "12.5"], "12.5": ["start refused", "elpis/sandbox:1.8.0"], "12.0": ["start refused", "elpis/sandbox:1.8.0"], '"1_000"': ["1_000", "1_000"],
+    '"١٢"': ["١٢", "١٢"], '"nan"': ["nan", "nan"], "NaN": ["start refused", "elpis/sandbox:1.8.0"], "Infinity": ["start refused", "elpis/sandbox:1.8.0"],
+    "NINES": ["9".repeat(400), "9".repeat(400)], "[]": ["start refused", "elpis/sandbox:1.8.0"],
+    "{}": ["start refused", "elpis/sandbox:1.8.0"], '["x"]': ["start refused", "elpis/sandbox:1.8.0"], '{"a":1}': ["start refused", "elpis/sandbox:1.8.0"],
+    '"runsc"': ["runsc", "runsc"], '" runsc "': ["runsc", "runsc"], '"\\ufeffrunsc"': ["runsc", "runsc"],
+    '"\\u001crunsc"': ["\u001crunsc", "\u001crunsc"], '"autre/image:1"': ["autre/image:1", "autre/image:1"],
     '"elpis/sandbox:1.0.0"': ["elpis/sandbox:1.0.0", "elpis/sandbox:1.8.0"],
   },
   disk: {
     "absent": [85, 97], "true": [85, 97], "false": [85, 97], '"true"': [85, 97], '"false"': [85, 97],
     '"1"': [85, 97], '"0"': [85, 97], '"on"': [85, 97], '"non"': [85, 97], '""': [85, 97], '" "': [85, 97],
     "null": [85, 97], "0": [85, 97], "1": [85, 97], "12": [12, 97], '"12"': [12, 97], '" 12 "': [12, 97],
-    '"+12"': [12, 97], '"12.5"': [85, 97], "12.5": [12, 97], "12.0": [12, 97], '"1_000"': [85, 97],
-    '"١٢"': [12, 97], '"nan"': [85, 97], "NaN": [85, 97], "Infinity": [85, 97], "NINES": [85, 97], "[]": [85, 97],
+    '"+12"': [12, 97], '"12.5"': [85, 97], "12.5": [85, 97], "12.0": [12, 97], '"1_000"': [85, 97],
+    '"١٢"': [85, 97], '"nan"': [85, 97], "NaN": [85, 97], "Infinity": [85, 97], "NINES": [85, 97], "[]": [85, 97],
     "{}": [85, 97], '["x"]': [85, 97], '{"a":1}': [85, 97], "50": [50, 97], "96": [96, 96], "97": [85, 97],
-    "98": [85, 98], "99": [85, 99], "100": [85, 100], "9": [85, 97], "101": [85, 97], "90.9": [90, 90],
+    "98": [85, 98], "99": [85, 99], "100": [85, 100], "9": [85, 97], "101": [85, 97], "90.9": [85, 97],
   },
   disk_section: {
     "absent": { warn_pct: 85, refuse_pct: 97 }, "null": { warn_pct: 85, refuse_pct: 97 },
@@ -671,17 +674,17 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "50/60": { warn_pct: 50, refuse_pct: 60 }, 'executors "x"': { warn_pct: 85, refuse_pct: 97 },
   },
   extra_run_args: {
-    "absent": [], "null": [], '""': [], '"--shm-size=1g"': [], "5": "throws TypeError", "true": "throws TypeError",
-    "{}": [], '{"--shm-size=1g":1}': ["--shm-size=1g"], "[]": [], '["--shm-size=1g"]': ["--shm-size=1g"],
-    '["--shm-size","1g"]': ["--shm-size=1g"], '["--shm-size",5]': ["--shm-size=5"],
-    '["--shm-size=1g"," ",""]': ["--shm-size=1g"], '["--dns",null,"192.0.2.1"]': ["--dns=None"],
-    '["--dns",5]': ["--dns=5"], '["--hostname",["x"]]': ["--hostname=['x']"], "[null]": [],
-    '["--shm-size","1g"," ",5]': ["--shm-size=1g"], '["--read-only"]': [], '[["--shm-size=1g"]]': [],
+    "absent": [], "null": [], '""': [], '"--shm-size=1g"': "start refused", "5": "start refused", "true": "start refused",
+    "{}": "start refused", '{"--shm-size=1g":1}': "start refused", "[]": [], '["--shm-size=1g"]': ["--shm-size=1g"],
+    '["--shm-size","1g"]': ["--shm-size=1g"], '["--shm-size",5]': "start refused",
+    '["--shm-size=1g"," ",""]': ["--shm-size=1g"], '["--dns",null,"192.0.2.1"]': "start refused",
+    '["--dns",5]': "start refused", '["--hostname",["x"]]': "start refused", "[null]": "start refused",
+    '["--shm-size","1g"," ",5]': "start refused", '["--read-only"]': [], '[["--shm-size=1g"]]': "start refused",
     '[" --shm-size=1g "]': ["--shm-size=1g"],
   },
   network_profiles: {
     "absent": ["isolated:none"], "null": ["isolated:none"], '""': ["isolated:none"], '"abc"': ["isolated:none"],
-    "4": "throws TypeError", "true": "throws TypeError", "{}": ["isolated:none"], '{"web":open}': ["isolated:none"],
+    "4": ["isolated:none"], "true": ["isolated:none"], "{}": ["isolated:none"], '{"web":open}': ["isolated:none"],
     "[]": ["isolated:none"], "[open]": ["isolated:none", "web:bridge"], "[null]": ["isolated:none"],
     '["web"]': ["isolated:none"], "[5]": ["isolated:none"], "[[open]]": ["isolated:none"],
     "[open, open]": ["isolated:none", "web:bridge", "web:bridge"], "[isolated bridge]": ["isolated:bridge"],
@@ -689,19 +692,19 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   },
   id: {
     '"web"': ["isolated", "web"], '" web "': ["isolated", "web"], '"WEB"': ["isolated"],
-    '"web\\u00a0"': ["isolated", "web"], '"\\ufeffweb"': ["isolated"], '"\\u001cweb"': ["isolated", "web"],
-    '"web\\u0085"': ["isolated", "web"], '"web\\n"': ["isolated", "web"], '"web\\u2028"': ["isolated", "web"],
-    "5": ["isolated", "5"], "true": ["isolated"], "null": ["isolated"], '""': ["isolated"], '" "': ["isolated"],
+    '"web\\u00a0"': ["isolated", "web"], '"\\ufeffweb"': ["isolated", "web"], '"\\u001cweb"': ["isolated"],
+    '"web\\u0085"': ["isolated"], '"web\\n"': ["isolated", "web"], '"web\\u2028"': ["isolated", "web"],
+    "5": ["isolated"], "true": ["isolated"], "null": ["isolated"], '""': ["isolated"], '" "': ["isolated"],
     "40 letters": ["isolated", "a".repeat(32)], '"constructor"': ["isolated", "constructor"],
     '"__proto__"': ["isolated", "__proto__"], '["web"]': ["isolated"], "{}": ["isolated"], "absent": ["isolated"],
   },
   name: {
-    '"Web"': "Web", '" Web "': "Web", '""': "dropped", '" "': "", "null": "dropped", "absent": "dropped", "5": "5",
-    "true": "True", "[]": "dropped", '["W"]': "['W']", "70 letters": "x".repeat(60), '"\\u001cWeb"': "Web",
+    '"Web"': "Web", '" Web "': "Web", '""': "dropped", '" "': "dropped", "null": "dropped", "absent": "dropped", "5": "dropped",
+    "true": "dropped", "[]": "dropped", '["W"]': "dropped", "70 letters": "x".repeat(60), '"\\u001cWeb"': "\u001cWeb",
   },
   description: {
-    "absent": "", '"d"': "d", '" d "': " d ", '""': "", '" "': " ", "null": "", "5": "5", "true": "True",
-    '["d"]': "['d']", "250 letters": "x".repeat(200),
+    "absent": "", '"d"': "d", '" d "': " d ", '""': "", '" "': "", "null": "", "5": "", "true": "",
+    '["d"]': "", "250 letters": "x".repeat(200),
   },
   mode: {
     '"allowlist_ip"': "allowlist_ip", '"bridge"': "bridge", '"none"': "none", '"Bridge"': "none",
@@ -709,25 +712,25 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "1": "none", "true": "none", '["bridge"]': "none", "{}": "none",
   },
   ports: {
-    "absent": [[], "open"], "null": [[], "open"], '""': [[], "open"], '" "': [[], "closed"],
-    '"443"': [[4, 4, 3], "open"], "443": "throws TypeError", "true": "throws TypeError", "false": [[], "open"],
-    "0": [[], "open"], "{}": [[], "open"], '{"443":1}': [[443], "open"], "[]": [[], "open"],
+    "absent": [[], "open"], "null": [[], "open"], '""': [[], "closed"], '" "': [[], "closed"],
+    '"443"': [[], "closed"], "443": [[], "closed"], "true": [[], "closed"], "false": [[], "closed"],
+    "0": [[], "closed"], "{}": [[], "closed"], '{"443":1}': [[], "closed"], "[]": [[], "open"],
     "[443]": [[443], "open"], "[80,443]": [[80, 443], "open"], "[443,80]": [[443, 80], "open"],
     "[443,443]": [[443, 443], "open"], '["443"]': [[443], "open"], '[" 443 "]': [[443], "open"],
-    '["+443"]': [[443], "open"], '["-443"]': [[], "closed"], '["4_43"]': [[443], "open"],
-    '["٤٤٣"]': [[443], "open"], '["\\u00a0443"]': [[443], "open"], '["\\ufeff443"]': [[], "closed"],
+    '["+443"]': [[443], "open"], '["-443"]': [[], "closed"], '["4_43"]': [[], "closed"],
+    '["٤٤٣"]': [[], "closed"], '["\\u00a0443"]': [[443], "open"], '["\\ufeff443"]': [[443], "open"],
     '["\\u001c443"]': [[], "closed"], '["443.0"]': [[], "closed"], '["1e3"]': [[], "closed"],
-    '[""]': [[], "closed"], '[" "]': [[], "closed"], '["x"]': [[], "closed"], "[443.9]": [[443], "open"],
-    "[443.0]": [[443], "open"], "[-0.5]": [[], "closed"], "[true]": [[1], "open"], "[false]": [[], "closed"],
-    "[null]": [[], "closed"], "[NaN]": [[], "closed"], "[Infinity]": "throws OverflowError",
-    "[443,Infinity]": "throws OverflowError", "[1e999]": "throws OverflowError", "[-1]": [[], "closed"],
+    '[""]': [[], "closed"], '[" "]': [[], "closed"], '["x"]': [[], "closed"], "[443.9]": [[], "closed"],
+    "[443.0]": [[443], "open"], "[-0.5]": [[], "closed"], "[true]": [[], "closed"], "[false]": [[], "closed"],
+    "[null]": [[], "closed"], "[NaN]": [[], "closed"], "[Infinity]": [[], "closed"],
+    "[443,Infinity]": [[443], "open"], "[1e999]": [[], "closed"], "[-1]": [[], "closed"],
     "[0]": [[], "closed"], "[65535]": [[65535], "open"], "[65536]": [[], "closed"], "[NINES]": [[], "closed"],
     "[[443]]": [[], "closed"], '[{"a":1}]': [[], "closed"], '[443,"x"]': [[443], "open"],
     "[443,null]": [[443], "open"],
   },
   ips: {
-    "absent": [], "null": [], '""': [], '"10.0.0.1"': [], "167772161": "throws TypeError",
-    "true": "throws TypeError", "{}": [], '{"10.0.0.1":1}': ["10.0.0.1"], "[]": [], '["10.0.0.1"]': ["10.0.0.1"],
+    "absent": [], "null": [], '""': [], '"10.0.0.1"': [], "167772161": [],
+    "true": [], "{}": [], '{"10.0.0.1":1}': [], "[]": [], '["10.0.0.1"]': ["10.0.0.1"],
     '[" 10.0.0.1 "]': ["10.0.0.1"], '["10.0.0.9/24"]': ["10.0.0.0/24"], '["10.0.0.1/32"]': ["10.0.0.1"],
     '["0.0.0.0/0"]': ["0.0.0.0/0"], '["::1"]': [], '["10.0.0.1","10.0.0.1"]': ["10.0.0.1", "10.0.0.1"],
     '["10.0.0.256"]': [], '["010.0.0.1"]': [], "[7]": [], "[167772161]": [], "[1.5]": [], "[null]": [],
@@ -736,25 +739,25 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     '["10.0.0.1%eth0"]': [],
   },
   domains: {
-    "absent": [], "null": [], '""': [], '"example.com"': [], "7": "throws TypeError", "true": "throws TypeError",
-    "{}": [], '{"example.com":1}': ["example.com"], "[]": [], '["GitHub.COM."]': ["github.com"],
+    "absent": [], "null": [], '""': [], '"example.com"': [], "7": [], "true": [],
+    "{}": [], '{"example.com":1}': [], "[]": [], '["GitHub.COM."]': ["github.com"],
     '[" example.com "]': ["example.com"], '["example.com..."]': ["example.com"], '["a_b.com"]': [],
-    '["localhost"]': [], '["1.2.3.4"]': ["1.2.3.4"], "[1.5]": ["1.5"], "[10]": [], "[null]": [], "[true]": [],
+    '["localhost"]': [], '["1.2.3.4"]': ["1.2.3.4"], "[1.5]": [], "[10]": [], "[null]": [], "[true]": [],
     '[""]': [], '[["example.com"]]': [], '["\\u212aelvin.lan"]': ["kelvin.lan"],
     '["\\ufeffexample.com"]': ["example.com"], '["\\u001cexample.com"]': [], '["exa mple.com"]': [],
     '["constructor.com"]': ["constructor.com"],
   },
   dns: {
-    "absent": [], "null": [], '"9.9.9.9"': [], "{}": [], '{"9.9.9.9":1}': ["9.9.9.9"], "[]": [],
+    "absent": [], "null": [], '"9.9.9.9"': [], "{}": [], '{"9.9.9.9":1}': [], "[]": [],
     '["9.9.9.9"]': ["9.9.9.9"], '[" 9.9.9.9 "]': ["9.9.9.9"], '["9.9.9.0/24"]': [], '["::1"]': [], "[null]": [],
     "[9]": [], '[""]': [],
   },
   protections: {
     "absent": [false, false, false], "true": [true, true, true], "false": [false, false, false],
     "0": [false, false, false], "1": [true, true, true], "2": [true, true, true], '""': [false, false, false],
-    '" "': [true, true, true], '"false"': [true, true, true], '"0"': [true, true, true],
-    '"true"': [true, true, true], '"no"': [true, true, true], "null": [false, false, false],
-    "[]": [false, false, false], "{}": [false, false, false], "[0]": [true, true, true],
+    '" "': [false, false, false], '"false"': [false, false, false], '"0"': [false, false, false],
+    '"true"': [true, true, true], '"no"': [false, false, false], "null": [false, false, false],
+    "[]": [true, true, true], "{}": [true, true, true], "[0]": [true, true, true],
     '{"a":1}': [true, true, true], "NaN": [true, true, true],
   },
   git_access: {
@@ -765,35 +768,35 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   git_servers: {
     "absent": [], "null": [], '""': [], '"git.example.com"': [], "5": [], "{}": [], '{"git.example.com":1}': [],
     "[]": [], '["git.example.com"]': ["git.example.com"],
-    '["https://Git.Example.com/org.git"]': ["git.example.com/org"], "[null]": ["none"], "[5]": ["5"],
-    "[true]": ["true"], '["bad host!"]': [], '[""]': [], '[["git.example.com"]]': [],
+    '["https://Git.Example.com/org.git"]': ["git.example.com/org"], "[null]": [], "[5]": [],
+    "[true]": [], '["bad host!"]': [], '[""]': [], '[["git.example.com"]]': [],
   },
   network_mode: {
     "absent": ["isolated:none"], "null": ["isolated:none"], '""': ["isolated:none"],
-    '" "': ["isolated:none", "legacy:none"], '"bridge"': ["isolated:none", "legacy:bridge"],
+    '" "': ["isolated:none"], '"bridge"': ["isolated:none", "legacy:bridge"],
     '"allowlist_ip"': ["isolated:none", "legacy:allowlist_ip"], '"none"': ["isolated:none", "legacy:none"],
-    '"x"': ["isolated:none", "legacy:none"], "7": ["isolated:none", "legacy:none"],
-    "true": ["isolated:none", "legacy:none"], "[]": ["isolated:none"],
-    '["bridge"]': ["isolated:none", "legacy:none"], '{"a":1}': ["isolated:none", "legacy:none"],
+    '"x"': ["isolated:none", "legacy:none"], "7": ["isolated:none"],
+    "true": ["isolated:none"], "[]": ["isolated:none"],
+    '["bridge"]': ["isolated:none"], '{"a":1}': ["isolated:none"],
   },
   network_allowlist: {
-    "absent": [], "null": [], '""': [], '"10.0.0.1"': [], "5": "throws TypeError", "{}": [],
-    '{"10.0.0.1":1}': ["10.0.0.1"], "[]": [], '["10.0.0.1"]': ["10.0.0.1"],
+    "absent": [], "null": [], '""': [], '"10.0.0.1"': [], "5": [], "{}": [],
+    '{"10.0.0.1":1}': [], "[]": [], '["10.0.0.1"]': ["10.0.0.1"],
     '["10.0.0.9/24",5,null]': ["10.0.0.0/24"], "[true]": [],
   },
   netcfg: {
     "canonical": "aab3313cd8a5", "ports as numeric text": "aab3313cd8a5",
-    "ports as text with spaces and a sign": "aab3313cd8a5", "ports as floats": "aab3313cd8a5",
+    "ports as text with spaces and a sign": "aab3313cd8a5", "ports as floats": "08e22f623b7c",
     "ports written 443.0": "aab3313cd8a5", "ports unsorted": "aab3313cd8a5", "ports duplicated": "e811ea63e87e",
-    "ports with a boolean": "395df1709ced", "ports with 4_43": "aab3313cd8a5",
-    "ports with an unreadable element": "aab3313cd8a5", "ports as one text": "ef4898f3e210",
+    "ports with a boolean": "aab3313cd8a5", "ports with 4_43": "10c32b59dd0b",
+    "ports with an unreadable element": "aab3313cd8a5", "ports as one text": "08e22f623b7c",
     "ports none valid (closed)": "08e22f623b7c", "no ports (all ports)": "16097d15ae04",
     "domains mixed case, trailing dots": "aab3313cd8a5", "domains unsorted, duplicated": "84f7403af8dd",
     "ips not canonical": "aab3313cd8a5", "ips duplicated": "422f573c2f90", "dns unsorted": "aab3313cd8a5",
     "dns with spaces": "aab3313cd8a5", "open": "c6e3b2679567", "open with ports": "9d23459232e8",
     "open, protections true": "bba2864309ab", "open, protections 1": "bba2864309ab",
-    'open, block_lan "false"': "3b3acc0e8c25", "open, protections false": "c6e3b2679567",
-    "open, protections []": "c6e3b2679567", "none": "6907f24f152c", "none with protections": "6907f24f152c",
+    'open, block_lan "false"': "c6e3b2679567", "open, protections false": "c6e3b2679567",
+    "open, protections []": "bba2864309ab", "none": "6907f24f152c", "none with protections": "6907f24f152c",
     "unknown mode": "6907f24f152c",
   },
   netcfg_defaults: {
@@ -802,23 +805,23 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   },
   capture: {
     "unset": 33554432, '""': 33554432, '" "': 33554432, '"65536"': 65536, '"1000"': 65536, '"33554432"': 33554432,
-    '" 100000 "': 100000, '"+100000"': 100000, '"1_000_000"': 1000000, '"١٢٣٤٥٦٧"': 1234567, '"1e6"': 33554432,
-    '"100000.0"': 33554432, '"abc"': 33554432, '"nan"': 33554432, "NINES": Infinity, '"-5"': 65536,
-    '"\\ufeff100000"': 33554432, '"\\u001c100000"': 33554432,
+    '" 100000 "': 100000, '"+100000"': 100000, '"1_000_000"': 33554432, '"١٢٣٤٥٦٧"': 33554432, '"1e6"': 33554432,
+    '"100000.0"': 33554432, '"abc"': 33554432, '"nan"': 33554432, "NINES": 33554432, '"-5"': 65536,
+    '"\\ufeff100000"': 100000, '"\\u001c100000"': 33554432,
   },
   entry: {
     "plain": [true, false, true], "no-new-privileges": [true, true, true],
     "NET_ADMIN, no-new-privileges": [true, true, true], "NET_ADMIN alone": [false, false, false],
     "privileged": [true, true, true], "privileged as text": [false, false, false],
-    "capabilities as text": [true, true, true], "capability not text": [true, true, true],
-    "capability nested": [false, false, false], "options as text": [true, false, true],
-    "option not text": [true, false, true], "two lines": [false, false, false], "not JSON": [false, false, false],
+    "capabilities as text": [false, false, false], "capability not text": [false, false, false],
+    "capability nested": [false, false, false], "options as text": [false, false, false],
+    "option not text": [false, false, false], "two lines": [false, false, false], "not JSON": [false, false, false],
     "ALL, no-new-privileges=true": [true, true, true], "no-new-privileges then :false": [true, false, true],
   },
   exit_code: {
     "0|false": "restarted", "137|false": "restarted", "143|false": "restarted", "137|true": "recreated",
     "1|false": "recreated", "-1|false": "recreated", "x|false": "recreated", "|false": "recreated",
-    "0_0|false": "restarted", "+0|false": "restarted", "0 |false": "restarted", "٠|false": "restarted",
+    "0_0|false": "recreated", "+0|false": "recreated", "0 |false": "restarted", "٠|false": "recreated",
     "-0|false": "restarted", "NINES|false": "recreated", "0": "restarted", "0|FALSE": "restarted",
     "rc 1": "recreated",
   },

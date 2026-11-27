@@ -4,6 +4,7 @@ import "./environnement-fournisseurs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { parseLlamaProps } from "../../src/llm/engine-replies-schema";
 import { FauxServeur } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
 import type { Moteur } from "./moteur-frais";
@@ -21,26 +22,26 @@ const NCTX_COUNT_FORMS: Cols[] = [
   [8192.9, [8192, 8192, 8192, 8192]],
   ["1024", [1024, 1024, 1024, 1024]],
   [" 2048 ", [2048, 2048, 2048, 2048]],
-  ["1_024", [1024, 1024, 1024, 1024]],
-  ["١٢٣", [123, 123, 123, 123]],
-  ["12.5", [0, 0, 0, 0]],
-  ["1e3", [0, 0, 0, 0]],
-  ["abc", [0, 0, 0, 0]],
+  ["1_024", [0, 0, 99, 333]],
+  ["١٢٣", [0, 0, 99, 333]],
+  ["12.5", [0, 0, 99, 333]],
+  ["1e3", [0, 0, 99, 333]],
+  ["abc", [0, 0, 99, 333]],
   ["", [0, 0, 99, 333]],
   [true, [1, 1, 1, 1]],
   [false, [0, 0, 99, 333]],
   [null, [0, 0, 99, 333]],
   [0, [0, 0, 99, 333]],
-  [-5, [-5, -5, -5, -5]],
-  [NaN, [0, 0, 0, 0]],
-  [Infinity, [{ throws: "OverflowError" }, { throws: "OverflowError" }, { throws: "OverflowError" }, { throws: "OverflowError" }]],
-  [1e+300, [1e+300, 1e+300, 1e+300, 1e+300]],
-  [2147483648, [2147483648, 2147483648, 2147483648, 2147483648]],
-  [1099511627776, [1099511627776, 1099511627776, 1099511627776, 1099511627776]],
-  [[1], [0, 0, 0, 0]],
+  [-5, [0, 0, 99, 333]],
+  [NaN, [0, 0, 99, 333]],
+  [Infinity, [0, 0, 99, 333]],
+  [1e+300, [0, 0, 99, 333]],
+  [2147483648, [0, 0, 99, 333]],
+  [1099511627776, [0, 0, 99, 333]],
+  [[1], [0, 0, 99, 333]],
   [{}, [0, 0, 99, 333]],
   [[], [0, 0, 99, 333]],
-  [{ a: 1 }, [0, 0, 0, 0]],
+  [{ a: 1 }, [0, 0, 99, 333]],
 ];
 
 // prettier-ignore
@@ -56,10 +57,10 @@ const NCTX_ROOT_SHAPES: Row[] = [
 // prettier-ignore
 const NCTX_GENERATION_SHAPES: Row[] = [
   [{ default_generation_settings: null, n_ctx: 512 }, 512],
-  [{ default_generation_settings: false, n_ctx: 512 }, 512],
-  [{ default_generation_settings: 0, n_ctx: 512 }, 512],
-  [{ default_generation_settings: "", n_ctx: 512 }, 512],
-  [{ default_generation_settings: [], n_ctx: 512 }, 512],
+  [{ default_generation_settings: false, n_ctx: 512 }, 0],
+  [{ default_generation_settings: 0, n_ctx: 512 }, 0],
+  [{ default_generation_settings: "", n_ctx: 512 }, 0],
+  [{ default_generation_settings: [], n_ctx: 512 }, 0],
   [{ default_generation_settings: {}, n_ctx: 512 }, 512],
   [{ default_generation_settings: "x", n_ctx: 512 }, 0],
   [{ default_generation_settings: [1], n_ctx: 512 }, 0],
@@ -86,8 +87,8 @@ const SLOTS_COUNT_FORMS: Cols[] = [
   [8192.9, [8192, 8192, 8192]],
   ["1024", [1024, 1024, 1024]],
   [" 2048 ", [2048, 2048, 2048]],
-  ["1_024", [1024, 1024, 1024]],
-  ["١٢٣", [123, 123, 123]],
+  ["1_024", [0, 6, 0]],
+  ["١٢٣", [0, 6, 0]],
   ["12.5", [0, 6, 0]],
   ["1e3", [0, 6, 0]],
   ["abc", [0, 6, 0]],
@@ -98,10 +99,10 @@ const SLOTS_COUNT_FORMS: Cols[] = [
   [0, [0, 6, 0]],
   [-5, [0, 6, 0]],
   [NaN, [0, 6, 0]],
-  [Infinity, [{ throws: "OverflowError" }, { throws: "OverflowError" }, { throws: "OverflowError" }]],
-  [1e+300, [1e+300, 1e+300, 1e+300]],
-  [2147483648, [2147483648, 2147483648, 2147483648]],
-  [1099511627776, [1099511627776, 1099511627776, 1099511627776]],
+  [Infinity, [0, 6, 0]],
+  [1e+300, [0, 6, 0]],
+  [2147483648, [0, 6, 0]],
+  [1099511627776, [0, 6, 0]],
   [[1], [0, 6, 0]],
   [{}, [0, 6, 0]],
   [[], [0, 6, 0]],
@@ -132,11 +133,11 @@ const BUSY_FLAG_FORMS: Cols[] = [
   ["0", [[1], [1]]],
   ["false", [[1], [1]]],
   [null, [[], [1]]],
-  [[], [[], []]],
-  [[1], [[1], [1]]],
-  [{}, [[], []]],
-  [{ a: 1 }, [[1], [1]]],
-  [NaN, [[1], [1]]],
+  [[], [[], [1]]],
+  [[1], [[], [1]]],
+  [{}, [[], [1]]],
+  [{ a: 1 }, [[], [1]]],
+  [NaN, [[], [1]]],
 ];
 
 // prettier-ignore
@@ -160,21 +161,21 @@ const BUSY_IDS: Row[] = [
   [1, [1]],
   ["6", [6]],
   [" 7 ", [7]],
-  ["1_0", [10]],
+  ["1_0", []],
   ["x", []],
   ["", []],
   [7.9, [7]],
   [-1, [-1]],
-  [true, [1]],
-  [false, [0]],
+  [true, []],
+  [false, []],
   [null, []],
   [NaN, []],
-  [Infinity, { throws: "OverflowError" }],
-  [1e+300, [1e+300]],
+  [Infinity, []],
+  [1e+300, []],
   [[1], []],
   [{}, []],
   ["12.5", []],
-  [9007199254740992, [9007199254740992]],
+  [9007199254740992, []],
 ];
 
 // prettier-ignore
@@ -252,9 +253,9 @@ const INFOS_SGLANG_COUNT_FORMS: Cols[] = [
   [-5, [null, null, null]],
   [NaN, [null, null, null]],
   [Infinity, [null, null, null]],
-  [1e+300, [1e+300, 1e+300, 1e+300]],
-  [2147483648, [2147483648, 2147483648, 2147483648]],
-  [1099511627776, [1099511627776, 1099511627776, 1099511627776]],
+  [1e+300, [null, null, null]],
+  [2147483648, [null, null, null]],
+  [1099511627776, [null, null, null]],
   [[1], [null, null, null]],
   [{}, [null, null, null]],
   [[], [null, null, null]],
@@ -315,17 +316,17 @@ const INVENTORY_STATUS: Row[] = [
   [{ id: "a", status: { value: "unloaded", failed: 0 } }, [["a", "unloaded"]]],
   [{ id: "a", status: { value: "unloaded", failed: 1 } }, [["a", "failed"]]],
   [{ id: "a", status: { value: "unloaded", failed: "yes" } }, [["a", "failed"]]],
-  [{ id: "a", status: { value: "unloaded", failed: [1] } }, [["a", "failed"]]],
+  [{ id: "a", status: { value: "unloaded", failed: [1] } }, [["a", "unloaded"]]],
   [{ id: "a", status: { value: "loading", failed: true } }, [["a", "loading"]]],
-  [{ id: "a", status: { value: 5 } }, [["a", "5"]]],
-  [{ id: "a", status: { value: true } }, [["a", "True"]]],
-  [{ id: "a", status: { value: ["x"] } }, [["a", "['x']"]]],
+  [{ id: "a", status: { value: 5 } }, [["a", "unknown"]]],
+  [{ id: "a", status: { value: true } }, [["a", "unknown"]]],
+  [{ id: "a", status: { value: ["x"] } }, [["a", "unknown"]]],
   [{ id: "a", status: { value: null } }, [["a", "unknown"]]],
   [{ id: "a", status: { value: "" } }, [["a", "unknown"]]],
-  [{ id: "a", status: 5 }, [["a", "5"]]],
-  [{ id: "a", status: true }, [["a", "True"]]],
+  [{ id: "a", status: 5 }, [["a", "unknown"]]],
+  [{ id: "a", status: true }, [["a", "unknown"]]],
   [{ id: "a", status: [] }, [["a", "unknown"]]],
-  [{ id: "a", status: ["loaded"] }, [["a", "['loaded']"]]],
+  [{ id: "a", status: ["loaded"] }, [["a", "unknown"]]],
   [{ id: "a", status: {} }, [["a", "unknown"]]],
   [{ id: "a", status: null }, [["a", "unknown"]]],
   [{ id: "a" }, [["a", "unknown"]]],
@@ -341,15 +342,15 @@ const INVENTORY_IDS: Row[] = [
   [7, [["7", "loaded"]]],
   [7.5, [["7.5", "loaded"]]],
   [-1, [["-1", "loaded"]]],
-  [NaN, [["nan", "loaded"]]],
-  [Infinity, [["inf", "loaded"]]],
-  [true, [["True", "loaded"]]],
+  [NaN, []],
+  [Infinity, []],
+  [true, []],
   [false, []],
   [null, []],
   [[], []],
-  [["a"], [["['a']", "loaded"]]],
+  [["a"], []],
   [{}, []],
-  [{ a: 1 }, [["{'a': 1}", "loaded"]]],
+  [{ a: 1 }, []],
   [undefined, []],
 ];
 
@@ -358,14 +359,14 @@ const INVENTORY_BODY: Row[] = [
   [null, []],
   [undefined, []],
   [[], []],
-  [[1], { throws: "AttributeError" }],
-  ["x", { throws: "AttributeError" }],
-  [5, { throws: "AttributeError" }],
-  [true, { throws: "AttributeError" }],
+  [[1], []],
+  ["x", []],
+  [5, []],
+  [true, []],
   [{}, []],
   [{ data: null }, []],
   [{ data: "chaine" }, []],
-  [{ data: 5 }, { throws: "TypeError" }],
+  [{ data: 5 }, []],
   [{ data: {} }, []],
   [{ data: { a: 1 } }, []],
   [{ data: [] }, []],
@@ -382,8 +383,8 @@ const ANNOUNCED_LEN: Row[] = [
   [{ data: [{ id: "m", max_model_len: -1 }] }, 0],
   [{ data: [{ id: "m", max_model_len: NaN }] }, 0],
   [{ data: [{ id: "m", max_model_len: Infinity }] }, 0],
-  [{ data: [{ id: "m", max_model_len: 1e+300 }] }, 1e+300],
-  [{ data: [{ id: "m", max_model_len: 2147483648 }] }, 2147483648],
+  [{ data: [{ id: "m", max_model_len: 1e+300 }] }, 0],
+  [{ data: [{ id: "m", max_model_len: 2147483648 }] }, 0],
   [{ data: [{ id: "m", max_model_len: true }] }, 0],
   [{ data: [{ id: "m", max_model_len: null }] }, 0],
   [{ data: [{ id: "m", max_model_len: [1] }] }, 0],
@@ -424,11 +425,11 @@ const DOWNLOAD_PARTS: Row[] = [
   [{ u: { done: null, total: 8 } }, 0],
   [{ u: { done: 1 } }, null],
   [{ u: { total: 4 } }, 0],
-  [{ u: { done: true, total: 2 } }, 0.5],
-  [{ u: { done: NaN, total: 4 } }, { throws: "ValueError" }],
-  [{ u: { done: 1, total: Infinity } }, { throws: "OverflowError" }],
-  [{ u: { done: "x", total: 4 } }, { throws: "ValueError" }],
-  [{ u: { done: [1], total: 4 } }, { throws: "TypeError" }],
+  [{ u: { done: true, total: 2 } }, null],
+  [{ u: { done: NaN, total: 4 } }, null],
+  [{ u: { done: 1, total: Infinity } }, null],
+  [{ u: { done: "x", total: 4 } }, null],
+  [{ u: { done: [1], total: 4 } }, null],
   [{ u: { done: -5, total: 10 } }, 0],
   [{ u: { done: 5, total: -10 } }, null],
   [{ u: "x" }, null],
@@ -453,46 +454,46 @@ const DOWNLOAD_BODY: Row[] = [
 // prettier-ignore
 const DETECT_PROPS_BODY: Row[] = [
   [{}, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [[], { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  ["x", { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: 'str' object has no attribute 'get'", recommended_mode: "classic" }],
-  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [5, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: 'int' object has no attribute 'get'", recommended_mode: "classic" }],
-  [true, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: 'bool' object has no attribute 'get'", recommended_mode: "classic" }],
-  [[1], { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: 'list' object has no attribute 'get'", recommended_mode: "classic" }],
+  [[], { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
+  ["x", { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
+  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
+  [5, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
+  [true, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
+  [[1], { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
   [{ role: "router" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
   [{ role: "single-model", total_slots: 2 }, { probed: true, slots_endpoint: false, total_slots: 2, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
 ];
 
 // prettier-ignore
 const DETECT_FIELD_FORMS: Cols[] = [
-  [4, [4, 4, 4, 4]],
-  ["4", ["4", "4", "4", "4"]],
-  [4.5, [4.5, 4.5, 4.5, 4.5]],
-  ["x", ["x", "x", "x", "x"]],
-  [true, [true, true, true, true]],
-  [false, [false, false, "single-model", null]],
+  [4, [4, 4, "single-model", null]],
+  ["4", [4, 4, "4", "4"]],
+  [4.5, [4, 4, "single-model", null]],
+  ["x", [null, null, "x", "x"]],
+  [true, [1, 1, "single-model", null]],
+  [false, [0, 0, "single-model", null]],
   [null, [null, null, "single-model", null]],
   [0, [0, 0, "single-model", null]],
-  [-1, [-1, -1, -1, -1]],
-  ["", ["", "", "single-model", null]],
-  [[1], [[1], [1], [1], [1]]],
-  [{}, [{}, {}, "single-model", null]],
+  [-1, [-1, -1, "single-model", null]],
+  ["", [null, null, "single-model", null]],
+  [[1], [null, null, "single-model", null]],
+  [{}, [null, null, "single-model", null]],
   [NaN, [null, null, "single-model", null]],
   [Infinity, [null, null, "single-model", null]],
-  [1e+300, [1e+300, 1e+300, 1e+300, 1e+300]],
+  [1e+300, [null, null, "single-model", null]],
 ];
 
 // prettier-ignore
 const DETECT_MODEL_FORMS: Cols[] = [
   ["a", ["a", "a", "a"]],
-  ["", [null, "", null]],
+  ["", [null, null, null]],
   [" ", [" ", " ", " "]],
-  [5, [5, 5, "5"]],
-  [true, [true, true, "True"]],
-  [false, [null, false, null]],
+  [5, [null, null, null]],
+  [true, [null, null, null]],
+  [false, [null, null, null]],
   [null, [null, null, null]],
-  [["x"], [["x"], ["x"], "['x']"]],
-  [{}, [null, {}, null]],
+  [["x"], [null, null, null]],
+  [{}, [null, null, null]],
   ["/m/n.gguf", ["/m/n.gguf", "/m/n.gguf", "n"]],
 ];
 
@@ -502,10 +503,10 @@ const DETECT_MODEL_ORDER: Row[] = [
   [{ model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
   [{ default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "c", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
   [{ model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "d", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ default_generation_settings: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: "/props: 'NoneType' object has no attribute 'get'", recommended_mode: "optimized" }],
+  [{ default_generation_settings: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
   [{ default_generation_settings: "x", model: "b" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
   [{ default_generation_settings: [], model: "b" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ default_generation_settings: 0 }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: "/props: 'int' object has no attribute 'get'", recommended_mode: "optimized" }],
+  [{ default_generation_settings: 0 }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
   [{ default_generation_settings: {} }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
 ];
 
@@ -559,8 +560,8 @@ const PROBE_MODEL_BODY: Row[] = [
   [{ data: {} }, { modeles: [], modele_servi: null }],
   [{ data: [] }, { modeles: [], modele_servi: null }],
   [{ data: [null, "x", 5, [1], {}, { id: "a" }, { id: "b", max_model_len: 4096 }] }, { modeles: [{ id: "a", max_model_len: null }, { id: "b", max_model_len: 4096 }], modele_servi: "a" }],
-  [{ data: [{ id: "", max_model_len: 5 }, { id: 0 }, { id: 7, max_model_len: 5 }, { id: true }, { id: ["a"] }, { id: " " }] }, { modeles: [{ id: "7", max_model_len: 5 }, { id: "True", max_model_len: null }, { id: "['a']", max_model_len: null }, { id: " ", max_model_len: null }], modele_servi: "7" }],
-  [{ data: [{ id: "a", max_model_len: "4096" }, { id: "b", max_model_len: 4096.7 }, { id: "c", max_model_len: NaN }, { id: "d", max_model_len: 1e+300 }, { id: "e", max_model_len: -1 }, { id: "f", max_model_len: true }] }, { modeles: [{ id: "a", max_model_len: null }, { id: "b", max_model_len: 4096 }, { id: "c", max_model_len: null }, { id: "d", max_model_len: 1e+300 }, { id: "e", max_model_len: null }, { id: "f", max_model_len: null }], modele_servi: "a" }],
+  [{ data: [{ id: "", max_model_len: 5 }, { id: 0 }, { id: 7, max_model_len: 5 }, { id: true }, { id: ["a"] }, { id: " " }] }, { modeles: [{ id: "7", max_model_len: 5 }, { id: " ", max_model_len: null }], modele_servi: "7" }],
+  [{ data: [{ id: "a", max_model_len: "4096" }, { id: "b", max_model_len: 4096.7 }, { id: "c", max_model_len: NaN }, { id: "d", max_model_len: 1e+300 }, { id: "e", max_model_len: -1 }, { id: "f", max_model_len: true }] }, { modeles: [{ id: "a", max_model_len: null }, { id: "b", max_model_len: 4096 }, { id: "c", max_model_len: null }, { id: "d", max_model_len: null }, { id: "e", max_model_len: null }, { id: "f", max_model_len: null }], modele_servi: "a" }],
 ];
 
 // prettier-ignore
@@ -575,7 +576,7 @@ const FETCH_MODELS_BODY: Row[] = [
   [{ data: {} }, { ok: true, status: 200, models: [], free: [] }],
   [{ data: [] }, { ok: true, status: 200, models: [], free: [] }],
   [{ data: [null, "x", 5, [1], {}, { id: "a" }, { id: "" }, { name: "n" }] }, { ok: true, status: 200, models: ["a"], free: [] }],
-  [{ data: [{ id: 7 }, { id: 0 }, { id: true }, { id: ["a"] }, { id: { k: 1 } }, { id: 7.5 }] }, { ok: true, status: 200, models: [7, true, ["a"], { k: 1 }, 7.5], free: [] }],
+  [{ data: [{ id: 7 }, { id: 0 }, { id: true }, { id: ["a"] }, { id: { k: 1 } }, { id: 7.5 }] }, { ok: true, status: 200, models: ["7", "7.5"], free: [] }],
   [{ data: { a: 1, b: 2 } }, { ok: true, status: 200, models: [], free: [] }],
 ];
 
@@ -584,8 +585,8 @@ const WATCH_PROGRESS_VALUE: Row[] = [
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5 } } }, { result: true, progress: [["", 50, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 1 } } }, { result: true, progress: [["", 100, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0 } } }, { result: true, progress: [["", 0, []]] }],
-  [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: true } } }, { result: true, progress: [["", 100, []]] }],
-  [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: false } } }, { result: true, progress: [["", 0, []]] }],
+  [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: true } } }, { result: true, progress: [["", null, []]] }],
+  [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: false } } }, { result: true, progress: [["", null, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: "0.5" } } }, { result: true, progress: [["", null, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: "50" } } }, { result: true, progress: [["", null, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: null } } }, { result: true, progress: [["", null, []]] }],
@@ -601,7 +602,7 @@ const WATCH_PROGRESS_VALUE: Row[] = [
 const WATCH_STAGES: Row[] = [
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5, stages: ["a", "b"], current: "a" } } }, { result: true, progress: [["a", 50, ["a", "b"]]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5, stages: "ab", current: "a" } } }, { result: true, progress: [["a", 50, []]] }],
-  [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5, stages: ["a", 1, null, true, ["z"]], current: "a" } } }, { result: true, progress: [["a", 50, ["a", "1", "None", "True", "['z']"]]] }],
+  [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5, stages: ["a", 1, null, true, ["z"]], current: "a" } } }, { result: true, progress: [["a", 50, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5, stages: null, current: "a" } } }, { result: true, progress: [["a", 50, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5, stages: {}, current: "a" } } }, { result: true, progress: [["a", 50, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: { value: 0.5, stages: [], current: "a" } } }, { result: true, progress: [["a", 50, []]] }],
@@ -613,20 +614,20 @@ const WATCH_STEP: Cols[] = [
   ["b", [{ result: true, progress: [["b", 10, []]] }, { result: true, progress: [["b", 10, []]] }]],
   ["", [{ result: true, progress: [["", 10, []]] }, { result: true, progress: [["", 10, []]] }]],
   [null, [{ result: true, progress: [["", 10, []]] }, { result: true, progress: [["", 10, []]] }]],
-  [5, [{ result: true, progress: [["5", 10, []]] }, { result: true, progress: [["5", 10, []]] }]],
-  [true, [{ result: true, progress: [["True", 10, []]] }, { result: true, progress: [["True", 10, []]] }]],
-  [["x"], [{ result: true, progress: [["['x']", 10, []]] }, { result: true, progress: [["['x']", 10, []]] }]],
+  [5, [{ result: true, progress: [["", 10, []]] }, { result: true, progress: [["", 10, []]] }]],
+  [true, [{ result: true, progress: [["", 10, []]] }, { result: true, progress: [["", 10, []]] }]],
+  [["x"], [{ result: true, progress: [["", 10, []]] }, { result: true, progress: [["", 10, []]] }]],
   [undefined, [{ result: true, progress: [["", 10, []]] }, { result: true, progress: [["", 10, []]] }]],
 ];
 
 // prettier-ignore
 const WATCH_PROGRESS_SHAPES: Row[] = [
   [{ model: "q", event: "status_change", data: { status: "loading", progress: null } }, { result: true, progress: [["", null, []]] }],
-  [{ model: "q", event: "status_change", data: { status: "loading", progress: "x" } }, { result: null, progress: [] }],
+  [{ model: "q", event: "status_change", data: { status: "loading", progress: "x" } }, { result: true, progress: [["", null, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: [] } }, { result: true, progress: [["", null, []]] }],
-  [{ model: "q", event: "status_change", data: { status: "loading", progress: [1] } }, { result: null, progress: [] }],
-  [{ model: "q", event: "status_change", data: { status: "loading", progress: 5 } }, { result: null, progress: [] }],
-  [{ model: "q", event: "status_change", data: { status: "loading", progress: true } }, { result: null, progress: [] }],
+  [{ model: "q", event: "status_change", data: { status: "loading", progress: [1] } }, { result: true, progress: [["", null, []]] }],
+  [{ model: "q", event: "status_change", data: { status: "loading", progress: 5 } }, { result: true, progress: [["", null, []]] }],
+  [{ model: "q", event: "status_change", data: { status: "loading", progress: true } }, { result: true, progress: [["", null, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading", progress: {} } }, { result: true, progress: [["", null, []]] }],
   [{ model: "q", event: "status_change", data: { status: "loading" } }, { result: true, progress: [["", null, []]] }],
 ];
@@ -649,7 +650,7 @@ const WATCH_STATUS: Row[] = [
 const WATCH_EVENT_SHAPES: Row[] = [
   [{ model: "q", event: "status_change", data: null }, { result: true, progress: [] }],
   [{ model: "q", event: "status_change", data: "x" }, { result: null, progress: [] }],
-  [{ model: "q", event: "status_change", data: [] }, { result: true, progress: [] }],
+  [{ model: "q", event: "status_change", data: [] }, { result: null, progress: [] }],
   [{ model: "q", event: "status_change", data: [1] }, { result: null, progress: [] }],
   [{ model: "q", event: "status_change" }, { result: true, progress: [] }],
   [{ model: "q", data: { status: "failed" } }, { result: true, progress: [] }],
@@ -664,7 +665,7 @@ const WATCH_EVENT_SHAPES: Row[] = [
   [null, { result: true, progress: [] }],
   [{ model: "q", event: "download_progress", data: { progress: { u: { done: 1, total: 4 } } } }, { result: true, progress: [["download", 25, ["download"]]] }],
   [{ model: "q", event: "download_progress", data: { progress: "x" } }, { result: true, progress: [["download", null, ["download"]]] }],
-  [{ model: "q", event: "download_progress", data: { progress: { u: { done: "x", total: 4 } } } }, { result: null, progress: [] }],
+  [{ model: "q", event: "download_progress", data: { progress: { u: { done: "x", total: 4 } } } }, { result: true, progress: [["download", null, ["download"]]] }],
   [{ model: "q", event: "download_progress", data: null }, { result: true, progress: [["download", null, ["download"]]] }],
   [{ model: "q", event: "download_progress", data: [1] }, { result: null, progress: [] }],
 ];
@@ -724,13 +725,16 @@ afterAll(async () => {
 });
 
 describe("context size, slots and busy slots (llama.cpp /props and /slots)", () => {
+  const nctx = (props: unknown): number => m.modeles.extractNCtx(parseLlamaProps(props));
+  const slotCount = (props: unknown): number => m.modeles.extractSlots(parseLlamaProps(props));
+
   it("n_ctx: one column per place the value can sit", async () => {
     await checkCols(NCTX_COUNT_FORMS, [
-      (v) => m.modeles.extractNCtx({ n_ctx: v }),
-      (v) => m.modeles.extractNCtx({ default_generation_settings: { n_ctx: v } }),
-      (v) => m.modeles.extractNCtx({ default_generation_settings: { params: { n_ctx: v } }, n_ctx: 99 }),
+      (v) => nctx({ n_ctx: v }),
+      (v) => nctx({ default_generation_settings: { n_ctx: v } }),
+      (v) => nctx({ default_generation_settings: { params: { n_ctx: v } }, n_ctx: 99 }),
       (v) =>
-        m.modeles.extractNCtx({
+        nctx({
           default_generation_settings: { n_ctx: v, params: { n_ctx: 333 } },
           n_ctx: 99,
         }),
@@ -738,7 +742,7 @@ describe("context size, slots and busy slots (llama.cpp /props and /slots)", () 
   });
 
   it("n_ctx: shape of the reply and of default_generation_settings", async () => {
-    const read = (p: unknown): number => m.modeles.extractNCtx(p);
+    const read = nctx;
     await checkRows(NCTX_ROOT_SHAPES, read);
     await checkRows(NCTX_GENERATION_SHAPES, read);
     await checkRows(NCTX_PROTO, read);
@@ -746,11 +750,11 @@ describe("context size, slots and busy slots (llama.cpp /props and /slots)", () 
 
   it("total_slots and max_instances", async () => {
     await checkCols(SLOTS_COUNT_FORMS, [
-      (v) => m.modeles.extractSlots({ total_slots: v }),
-      (v) => m.modeles.extractSlots({ total_slots: v, max_instances: 6 }),
-      (v) => m.modeles.extractSlots({ max_instances: v }),
+      (v) => slotCount({ total_slots: v }),
+      (v) => slotCount({ total_slots: v, max_instances: 6 }),
+      (v) => slotCount({ max_instances: v }),
     ]);
-    await checkRows(SLOTS_ROOT_SHAPES, (p) => m.modeles.extractSlots(p));
+    await checkRows(SLOTS_ROOT_SHAPES, slotCount);
   });
 
   it("busy slots: is_processing, state, id and the entries of the list", async () => {

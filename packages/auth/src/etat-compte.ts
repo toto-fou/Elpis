@@ -12,6 +12,18 @@ export function compteSuspendu(ligne: { suspended_at?: unknown } | null | undefi
   return Number(brut) !== 0;
 }
 
+/** Role of an `is_admin` column: 0 for null, 1 full administrator, 2 moderator; `NaN` when the value is neither a number nor a bigint, so that it grants nothing. */
+export function adminLevel(value: unknown): number {
+  if (value === null || value === undefined) return 0;
+  if (typeof value === "number") return value;
+  return typeof value === "bigint" ? Number(value) : Number.NaN;
+}
+
+/** True unless `must_change_pwd` is null or zero (number or bigint): any other value forces the change. */
+export function mustChangePassword(value: unknown): boolean {
+  return !(value === null || value === undefined || value === 0 || value === 0n);
+}
+
 const JOUR_S = 86_400;
 const FRAICHEUR_MIN_JOURS = 1;
 const FRAICHEUR_MAX_JOURS = 90;
@@ -61,10 +73,11 @@ export function accesPerime(
 ): boolean {
   if (ligne === null || ligne === undefined) return false;
   const id = ligne.ident_provider_id;
-  if (id === null || id === undefined) return localReserve && Number(ligne.ident_is_admin) !== 1;
+  if (id === null || id === undefined) return localReserve && adminLevel(ligne.ident_is_admin) !== 1;
   const jours = typeof id === "string" ? fraicheurs.get(id) : undefined;
   if (jours === undefined || !(jours >= FRAICHEUR_MIN_JOURS && jours <= FRAICHEUR_MAX_JOURS)) return true;
-  const vu = Number(ligne?.ident_checked_at);
+  const brut = ligne.ident_checked_at;
+  const vu = typeof brut === "number" ? brut : typeof brut === "bigint" ? Number(brut) : Number.NaN;
   return !Number.isFinite(vu) || vu <= 0 || maintenant - vu > jours * JOUR_S;
 }
 

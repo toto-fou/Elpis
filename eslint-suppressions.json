@@ -3364,16 +3364,6 @@
       "count": 3
     }
   },
-  "packages/auth/src/dict.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/auth/src/garde.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/auth/src/groupes.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -3391,27 +3381,12 @@
   },
   "packages/auth/src/jetons.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/auth/src/oauth.ts": {
     "elpis/no-python-shim": {
       "count": 19
-    }
-  },
-  "packages/auth/src/ouverture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/auth/src/revocations.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "packages/auth/src/session.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
     }
   },
   "packages/auth/test/comptes.test.ts": {

@@ -1,0 +1,1 @@
+- Auth: the session payload, the session and token-policy settings, and the account, token and group rows are read through schemas; a value of a form nobody writes now refuses the session, the token or the role instead of being coerced, and an unreadable session or token-policy setting takes its restrictive value.

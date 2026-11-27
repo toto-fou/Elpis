@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/garde.ts — require_user_id, rôles, et gardes d'accès du socle (session, staff, admin, loopback, service, interne). */
 
-import { HttpError, bestEffort, intPy, veritePy } from "@elpis/common";
+import { HttpError, bestEffort } from "@elpis/common";
 import type { AttributsCookie } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { egauxEnTempsConstant, jetonInterne } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { COLONNES_IDENTITE, JOINTURE_IDENTITE } from "./etat-compte";
+import { COLONNES_IDENTITE, JOINTURE_IDENTITE, mustChangePassword, adminLevel } from "./etat-compte";
 import { estLocalDirect } from "./local";
 import { estRevoquee } from "./revocations";
+import { sessionUserIdSchema } from "./session-schema";
 import { fluxEncoreValide, validerSession } from "./session";
 import type { DependancesSession, LigneUtilisateur, MetaSession, Session } from "./session";
 
@@ -120,19 +121,18 @@ function chemin(requete: FastifyRequest): string {
 /** `require_user_id` : session valide ; 403 si le mot de passe doit changer. */
 export async function exigerUtilisateur(requete: FastifyRequest, dep: DependancesAuth): Promise<number> {
   const brut = requete.session.get("user_id");
-  if (!veritePy(brut)) throw new HttpError(401, "not logged in");
-  let uid: number;
-  try {
-    uid = intPy(brut);
-  } catch {
+  if (brut === undefined || brut === null) throw new HttpError(401, "not logged in");
+  const parsed = sessionUserIdSchema.safeParse(brut);
+  if (!parsed.success) {
     requete.session.vider();
     throw new HttpError(401, "not logged in");
   }
+  const uid = parsed.data;
   const v = await validerSession(requete.session, uid, dependancesSession(dep));
   if (!v.valide) throw new HttpError(401, "session revoked or expired");
   const ligne = v.ligne;
   requete.utilisateur = { id: uid, username: ligne?.username ?? null };
-  if (veritePy(ligne?.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin(requete))) {
+  if (mustChangePassword(ligne?.must_change_pwd) && !CHEMINS_SI_MOT_DE_PASSE_A_CHANGER.has(chemin(requete))) {
     throw new HttpError(403, "must_change_password");
   }
   return uid;
@@ -184,10 +184,11 @@ export async function exigerRole(
 ): Promise<number> {
   const uid = await exigerUtilisateur(requete, dep);
   const moi = await ligneUtilisateur(dep.base, uid);
-  if (!moi || !roles.includes(Number(moi.is_admin))) {
+  const level = moi ? adminLevel(moi.is_admin) : null;
+  if (level === null || !roles.includes(level)) {
     signalerRefus(dep, requete, "role", {
       required: roles.includes(2) ? "staff" : "admin",
-      role: moi ? Number(moi.is_admin) : null,
+      role: level,
     });
     throw new HttpError(403, message);
   }

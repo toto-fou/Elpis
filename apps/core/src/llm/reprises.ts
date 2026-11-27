@@ -245,6 +245,11 @@ export class ProviderError extends HTTPStatusError {
   override name = "ProviderError";
 }
 
+/** A provider stream event without its documented shape: the turn fails as for an unexpected error (`KIND_UNKNOWN`). */
+export class ProviderEventError extends Error {
+  override name = "ProviderEventError";
+}
+
 /** Erreur reçue hors du code HTTP (événement SSE, adaptateur Anthropic) remise dans la forme que la taxonomie lit. */
 export function providerHttpError(
   status: unknown,

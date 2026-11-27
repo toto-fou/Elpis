@@ -689,7 +689,7 @@
   },
   "apps/core/src/llm/providers/anthropic.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/llm/providers/decouverte.ts": {

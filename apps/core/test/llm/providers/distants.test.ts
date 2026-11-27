@@ -5,7 +5,7 @@ import "../environnement-fournisseurs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { lireVecteurs } from "../../vecteurs-moteur";
-import { corpsAnthropicTs } from "./ecart-anthropic";
+import { corpsAnthropicTs, fluxAnthropicTs } from "./ecart-anthropic";
 import { sortieAssainieTs } from "./ecart-dialecte-etendu";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
 import { moteurFrais, urlLlama } from "../moteur-frais";
@@ -43,7 +43,7 @@ interface VecteursDistants {
     }[];
     versions: { id: string | null; version: [number, number] | null; reflexion: (Dict | null)[] }[];
     usages: { entree: Dict; sortie: Dict }[];
-    fins: { stop: unknown; outils: boolean; fin: string }[];
+    fins: { stop: string | null; outils: boolean; fin: string }[];
   };
   anthropic_flux: {
     nom: string;
@@ -342,9 +342,10 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
         brute = e;
         erreur = erreurDe(e);
       }
-      expect(resultat, c.nom).toEqual(c.resultat);
-      expect(erreur, c.nom).toEqual(c.erreur);
-      expect(evenements, c.nom).toEqual(c.evenements);
+      const attendu = fluxAnthropicTs(c);
+      expect(resultat, c.nom).toEqual(attendu.resultat);
+      expect(erreur, c.nom).toEqual(attendu.erreur);
+      expect(evenements, c.nom).toEqual(attendu.evenements);
       const requete = s.sur("/v1/messages")[0];
       expect(requete?.json(), c.nom).toEqual(c.appel[2]);
       for (const [k, v] of Object.entries(c.appel[3]))
@@ -352,78 +353,6 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
       expect(new URL(c.appel[1]).pathname).toBe("/v1/messages");
       if (c.statut === 429) expect(m.reprises.retryAfterSeconds(brute)).toBe(3);
     }
-  });
-
-  it("chemin classique : reprise d'une panne transitoire tant que rien n'a été streamé, puis méta du tour", async () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    let tour = 0;
-    s.route("POST /v1/messages", (_q, rep) => {
-      if (tour++ === 0) {
-        rep.writeHead(529, { "content-type": "application/json" });
-        rep.end('{"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}');
-        return;
-      }
-      rep.writeHead(200, { "content-type": "text/event-stream" });
-      rep.end(
-        [
-          'data: {"type": "message_start", "message": {"model": "claude-x", "usage": {"input_tokens": 3}}}',
-          'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "hmm"}}',
-          'data: {"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": "ok"}}',
-          'data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 2}}',
-        ].join("\n") + "\n",
-      );
-    });
-    const jetons: string[] = [];
-    const cible = { baseUrl: s.url, apiKey: "k", model: "claude-sonnet-4-6" };
-    const connecteur = new m.cible.LlmTarget({
-      isDefault: false,
-      wire: "anthropic",
-      providerType: "anthropic",
-    });
-    const [pense, contenu, meta] = await m.cible.useLlmTarget(connecteur, () =>
-      m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-        target: cible,
-        onContentToken: (t) => void jetons.push(t),
-      }),
-    );
-    expect([pense, contenu, jetons, tour]).toEqual(["hmm", "ok", ["ok"], 2]);
-    expect(meta).toEqual({
-      usage: {
-        prompt_tokens: 3,
-        completion_tokens: 2,
-        total_tokens: 5,
-        cache_read_input_tokens: 0,
-        cache_creation_input_tokens: 0,
-      },
-      timings: {},
-      model: "claude-x",
-      thinking: "hmm",
-      finish_reason: "stop",
-      truncated: false,
-      truncated_in_think: false,
-      thinking_tokens: 1,
-      thinking_tokens_estimated: true,
-    });
-    expect(s.sur("/v1/messages")[1]?.json()).toMatchObject({
-      model: "claude-sonnet-4-6",
-      max_tokens: 8192,
-      stream: true,
-    });
-  });
-
-  it("chemin classique : refus définitif (4xx) = message actionnable sans nouvelle tentative", async () => {
-    s.json(
-      "POST /v1/messages",
-      { type: "error", error: { type: "invalid_request_error", message: "prompt is too long" } },
-      400,
-    );
-    const [pense, contenu, meta] = await m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-      target: { baseUrl: s.url, apiKey: "k", model: "" },
-    });
-    expect(pense).toBe("");
-    expect(contenu).toMatch(/^⚠ Erreur LLM : La conversation dépasse la fenêtre de contexte/);
-    expect(meta).toEqual({ usage: {}, timings: {}, error: true });
-    expect(s.sur("/v1/messages")).toHaveLength(1);
   });
 
   it("chemin outils : appels OpenAI, blocs de réflexion signés gardés, finish_reason ; annulation propagée", async () => {
@@ -475,21 +404,24 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     let stop = false;
     const avant = s.deconnexions;
     await expect(
-      m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-        target: cible,
-        isCancelled: () => stop,
-        onContentToken: () => {
-          stop = true;
+      m.anthropic.consumeStream(
+        cible,
+        { model: "c" },
+        {
+          isCancelled: () => stop,
+          onContentToken: () => {
+            stop = true;
+          },
         },
-      }),
+      ),
     ).rejects.toBeInstanceOf(m.client.CancelledError);
     const ctl = new AbortController();
     await expect(
-      m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-        target: cible,
-        signal: ctl.signal,
-        onContentToken: () => ctl.abort(),
-      }),
+      m.anthropic.consumeStream(
+        cible,
+        { model: "c" },
+        { signal: ctl.signal, onContentToken: () => ctl.abort() },
+      ),
     ).rejects.toBeInstanceOf(m.client.CancelledError);
     await attendre(50);
     expect(s.deconnexions).toBe(avant + 2);
@@ -564,6 +496,145 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
       cache_read_input_tokens: 0,
       cache_creation_input_tokens: 0,
     });
+  });
+});
+
+describe("Anthropic stream: block lifecycle", () => {
+  const target = (): { baseUrl: string; apiKey: string; model: string } => ({
+    baseUrl: s.url,
+    apiKey: "k",
+    model: "",
+  });
+  const serve = (events: readonly unknown[]): void => {
+    s.sse(
+      "POST /v1/messages",
+      events.map((e) => `data: ${JSON.stringify(e)}`),
+    );
+  };
+  const start = (index: number, block: Dict): Dict => ({
+    type: "content_block_start",
+    index,
+    content_block: block,
+  });
+  const delta = (index: number, d: Dict): Dict => ({ type: "content_block_delta", index, delta: d });
+  const stop = (index: number): Dict => ({ type: "content_block_stop", index });
+
+  it("a stream without block indexes is block 0", async () => {
+    serve([
+      { type: "content_block_start", content_block: { type: "tool_use", id: "t1", name: "f" } },
+      { type: "content_block_delta", delta: { type: "input_json_delta", partial_json: '{"a": 1}' } },
+      { type: "content_block_stop" },
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect(r.tool_calls).toEqual([
+      { id: "t1", type: "function", function: { name: "f", arguments: '{"a": 1}' } },
+    ]);
+  });
+
+  it("text and thinking deltas are kept whatever block they name: known, unknown kind, no block, or none", async () => {
+    serve([
+      start(0, { type: "thinking", thinking: "", signature: "" }),
+      delta(0, { type: "thinking_delta", thinking: "a" }),
+      stop(0),
+      delta(0, { type: "thinking_delta", thinking: "b" }),
+      delta(0, { type: "signature_delta", signature: "S" }),
+      delta(5, { type: "text_delta", text: "x" }),
+      delta(6, { type: "thinking_delta", thinking: "c" }),
+      delta(7, { type: "signature_delta", signature: "Z" }),
+      start(8, { type: "future_block" }),
+      delta(8, { type: "text_delta", text: "y" }),
+      delta(8, { type: "thinking_delta", thinking: "d" }),
+      { type: "content_block_start", index: 9 },
+      delta(9, { type: "text_delta", text: "z" }),
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect([r.content, r.thinking, r.thinking_blocks]).toEqual([
+      "xyz",
+      "abcd",
+      [{ type: "thinking", thinking: "ab", signature: "S" }],
+    ]);
+  });
+
+  it("a block is emitted once: a stop for a block that is not open changes nothing", async () => {
+    serve([
+      start(0, { type: "thinking", thinking: "p", signature: "S" }),
+      stop(0),
+      stop(0),
+      start(1, { type: "tool_use", id: "t1", name: "f" }),
+      delta(1, { type: "input_json_delta", partial_json: "{}" }),
+      stop(1),
+      stop(1),
+      stop(9),
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect([r.thinking_blocks, r.tool_calls]).toEqual([
+      [{ type: "thinking", thinking: "p", signature: "S" }],
+      [{ id: "t1", type: "function", function: { name: "f", arguments: "{}" } }],
+    ]);
+  });
+
+  it("tool arguments of a block of unknown kind are skipped (documented web search)", async () => {
+    serve([
+      start(0, { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: {} }),
+      delta(0, { type: "input_json_delta", partial_json: '{"query": "m"}' }),
+      stop(0),
+      start(1, { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [] }),
+      stop(1),
+      start(2, { type: "text", text: "" }),
+      delta(2, { type: "text_delta", text: "found" }),
+      stop(2),
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect([r.content, r.tool_calls]).toEqual(["found", []]);
+  });
+
+  it("a tool block still open at the end of the stream emits no call, with one warning naming its index", async () => {
+    const { installerCrochetJournal } = await import("../../../src/journal");
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      serve([
+        start(3, { type: "tool_use", id: "t1", name: "f" }),
+        delta(3, { type: "input_json_delta", partial_json: '{"secret": 1}' }),
+      ]);
+      const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+      expect(r.tool_calls).toEqual([]);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    const warned = lines.filter((l) => l.includes("tool block open at the end of the stream"));
+    expect(warned).toEqual([expect.stringContaining("tool block 3 never stopped")]);
+    expect(warned.join("")).not.toContain("secret");
+  });
+
+  it("two usage reports that do not parse in one stream give one warning", async () => {
+    const { installerCrochetJournal } = await import("../../../src/journal");
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      serve([
+        { type: "message_start", message: { usage: { input_tokens: "12" } } },
+        { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: -1 } },
+      ]);
+      const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+      expect(r.usage.prompt_tokens).toBe(0);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    expect(lines.filter((l) => l.includes("usage report ignored"))).toEqual([
+      expect.stringContaining("message_start usage at input_tokens is not a token report"),
+    ]);
+  });
+
+  it("tool arguments need an open tool block: never opened, another type, or already stopped", async () => {
+    const tool = start(0, { type: "tool_use", id: "t1", name: "f" });
+    for (const before of [[], [start(0, { type: "thinking" })], [tool, stop(0)]]) {
+      serve([...before, delta(0, { type: "input_json_delta", partial_json: "{}" })]);
+      await expect(m.anthropic.consumeStream(target(), { model: "c" }, {})).rejects.toMatchObject({
+        name: "ProviderEventError",
+        message: "Anthropic stream event content_block_delta names no open tool block",
+      });
+    }
   });
 });
 

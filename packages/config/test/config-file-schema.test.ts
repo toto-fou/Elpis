@@ -1,0 +1,386 @@
+// SPDX-License-Identifier: MIT
+/** packages/config/test/config-file-schema.test.ts — config.json read by its schema: accepted forms, fail-closed keys, fallbacks named by path, traces once while a key keeps failing, and 10,000 arbitrary files that never break the parse. */
+import { DOSSIER_TEST } from "./environnement";
+
+import { mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { brancherJournal } from "@elpis/common";
+
+import { configFileSchema, parseConfigFile } from "../src/config-file-schema";
+import { envFlag, envInt } from "../src/env";
+import { calculerReglages, configFile, reinitialiserCaches, surchargerConfig } from "../src/index";
+
+const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
+const warnings: string[] = [];
+
+beforeEach(() => {
+  reinitialiserCaches();
+  warnings.length = 0;
+  const keep =
+    (level: string) =>
+    (...a: unknown[]): void => {
+      if (level === "warn") warnings.push(a.join(" "));
+    };
+  brancherJournal(() => ({
+    debug: keep("debug"),
+    info: keep("info"),
+    warn: keep("warn"),
+    error: keep("error"),
+  }));
+});
+
+afterEach(() => {
+  brancherJournal(null);
+  reinitialiserCaches();
+});
+
+afterAll(() => {
+  rmSync(DOSSIER_TEST, { recursive: true, force: true });
+});
+
+const read = (raw: unknown) => parseConfigFile(raw);
+
+describe("accepted forms", () => {
+  it("booleans: JSON booleans, 0/1 and the boolean words, trimmed and in any case", () => {
+    const words: [unknown, boolean][] = [
+      [true, true],
+      [0, false],
+      [1, true],
+      [" Oui ", true],
+      ["O", true],
+      ["ON", true],
+      ["yes", true],
+      ["NON", false],
+      ["n", false],
+      [" off", false],
+      ["False", false],
+    ];
+    for (const [value, expected] of words) {
+      const { file, fallbacks } = read({ llama: { return_progress: value } });
+      expect([value, file.llama.return_progress, fallbacks]).toEqual([value, expected, []]);
+    }
+    for (const value of [2, "2", "vrai", [], {}, 0.5]) {
+      const { file, fallbacks } = read({ llm: { prune: { enabled: value } } });
+      expect([value, file.llm.prune.enabled, fallbacks.map((f) => f.path)]).toEqual([
+        value,
+        true,
+        ["llm.prune.enabled"],
+      ]);
+    }
+  });
+
+  it("null and blank text mean unset: the default, without a fallback", () => {
+    const { file, fallbacks } = read({
+      llama: { return_progress: null, timeout_sec: " ", model: "", retry_backoff_sec: null },
+      vision: null,
+      security: { session: { same_site: "  " } },
+      llm: { task: { max_iters: { custom: null } } },
+    });
+    expect(fallbacks).toEqual([]);
+    expect([file.llama.return_progress, file.llama.timeout_sec, file.llama.model]).toEqual([
+      true,
+      600,
+      "local-model",
+    ]);
+    expect([file.llama.retry_backoff_sec, file.vision.passes, file.security.session.same_site]).toEqual([
+      0.6,
+      2,
+      "lax",
+    ]);
+    expect(file.llm.task.max_iters.custom).toBeNull();
+  });
+
+  it("integers: safe integers as JSON numbers or ASCII decimal text; anything else falls back", () => {
+    for (const [value, expected] of [
+      [42, 42],
+      [" 42 ", 42],
+      ["+7", 7],
+      ["-3", -3],
+      [30.0, 30],
+      [2 ** 53 - 1, 2 ** 53 - 1],
+    ] as const) {
+      expect(read({ llama: { timeout_sec: value } }).file.llama.timeout_sec).toBe(expected);
+    }
+    for (const value of [
+      30.9,
+      2 ** 53,
+      1e20,
+      "1_000",
+      "١٢",
+      "１２",
+      "12.5",
+      "1e3",
+      "0x10",
+      true,
+      "9".repeat(400),
+      [5],
+    ]) {
+      const { file, fallbacks } = read({ llama: { timeout_sec: value } });
+      expect([file.llama.timeout_sec, fallbacks]).toEqual([
+        600,
+        [{ path: "llama.timeout_sec", reason: "expected an integer", restrictive: false }],
+      ]);
+    }
+  });
+
+  it("numbers: finite JSON numbers or decimal text; nan, inf and their spellings fall back", () => {
+    for (const [value, expected] of [
+      [1.5, 1.5],
+      [" 2.5 ", 2.5],
+      ["1e3", 1000],
+      [".5", 0.5],
+    ] as const) {
+      expect(read({ database: { timeout: value } }).file.database.timeout).toBe(expected);
+    }
+    for (const value of [Number.NaN, Infinity, "nan", "inf", "-inf", "1_0.5", false, "9".repeat(400)]) {
+      expect(read({ database: { timeout: value } }).file.database.timeout).toBe(60);
+    }
+  });
+
+  it("text keys hold text; the port is an integer", () => {
+    for (const value of [5, true, ["x"], { a: 1 }]) {
+      const { file, fallbacks } = read({ llama: { model: value } });
+      expect([file.llama.model, fallbacks.map((f) => f.reason)]).toEqual(["local-model", ["expected text"]]);
+    }
+    expect(read({ llama: { port: "9090" } }).file.llama.port).toBe(9090);
+    expect(read({ llama: { port: "http" } }).file.llama.port).toBe(8080);
+  });
+
+  it("a section that is not an object takes its defaults; unknown keys are dropped from the view", () => {
+    const { file, fallbacks } = read({ vision: "pas un objet", llama: { inconnu: 1, model: "m" } });
+    expect(fallbacks).toEqual([{ path: "vision", reason: "expected an object", restrictive: false }]);
+    expect(file.vision.passes).toBe(2);
+    expect(Object.keys(file.llama)).not.toContain("inconnu");
+  });
+});
+
+describe("keys that guard a protection fail closed", () => {
+  /** [path, default, restrictive value, an unreadable value]. */
+  const GUARDED: readonly (readonly [string, unknown, unknown, unknown])[] = [
+    ["security.session.https_only", false, true, "maybe"],
+    ["security.session.same_site", "lax", "strict", "laxiste"],
+    ["security.https.enabled", false, true, 2],
+    ["desktop.disable_shell", false, true, "peut-être"],
+    ["database.tls", "off", "require", true],
+  ];
+
+  const at = (dotted: string, value: unknown): Record<string, unknown> =>
+    dotted
+      .split(".")
+      .reverse()
+      .reduce<unknown>((inner, key) => ({ [key]: inner }), value) as Record<string, unknown>;
+  const valueAt = (file: unknown, dotted: string): unknown =>
+    dotted.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], file);
+
+  for (const [dotted, fallback, restrictive, unreadable] of GUARDED) {
+    it(`${dotted}: unset gives ${String(fallback)}, unreadable gives ${String(restrictive)} (traced)`, () => {
+      expect(valueAt(read({}).file, dotted)).toEqual(fallback);
+      expect(valueAt(read(at(dotted, null)).file, dotted)).toEqual(fallback);
+      const { file, fallbacks } = read(at(dotted, unreadable));
+      expect(valueAt(file, dotted)).toEqual(restrictive);
+      expect(fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[dotted, true]]);
+    });
+  }
+
+  it("desktop.targets[].access: an unknown word gives list (admins and allowed_users only)", () => {
+    const { file, fallbacks } = read({
+      desktop: {
+        targets: [
+          { name: "a", agent_url: "u", access: "personne" },
+          { name: "b", agent_url: "u" },
+        ],
+      },
+    });
+    expect(file.desktop.targets.map((t) => t.access)).toEqual(["list", "all"]);
+    expect(fallbacks).toEqual([
+      { path: "desktop.targets", reason: "expected one of all, list", restrictive: true },
+    ]);
+  });
+});
+
+describe("fallbacks are named by their declared path", () => {
+  it("a table key or a list index is data: the path stops before it", () => {
+    const { file, fallbacks } = read({
+      mcp: { local_client_tokens: { "tok-0123456789abcdef": 5, ok: "alice" } },
+      desktop: { targets: [{ name: "a", agent_url: "u", allowed_users: ["bob", 7] }, 3] },
+    });
+    expect(fallbacks.map((f) => f.path)).toEqual([
+      "desktop.targets",
+      "desktop.targets",
+      "mcp.local_client_tokens",
+    ]);
+    expect(file.mcp.local_client_tokens).toEqual({ ok: "alice" });
+    expect(file.desktop.targets.map((t) => [t.name, t.allowed_users])).toEqual([
+      ["a", ["bob"]],
+      ["", []],
+    ]);
+  });
+
+  it("the input is copied, never changed; the view is frozen", () => {
+    const raw = { llama: { timeout_sec: "x" }, vision: { response_map: { a: { b: 1 } } } };
+    const { file } = read(raw);
+    expect(raw).toEqual({ llama: { timeout_sec: "x" }, vision: { response_map: { a: { b: 1 } } } });
+    expect(Object.isFrozen(raw.vision.response_map.a)).toBe(false);
+    expect(Object.isFrozen(file.vision.response_map)).toBe(true);
+  });
+});
+
+describe("a fallback is warned once while it keeps failing, by path, never with its value", () => {
+  let dossier = "";
+  let fichier = "";
+  let restaurer: () => void = () => undefined;
+
+  beforeEach(() => {
+    dossier = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "report-")));
+    fichier = path.join(dossier, "config.json");
+    restaurer = surchargerConfig({ CONFIG_JSON_PATH: fichier });
+  });
+
+  afterEach(() => restaurer());
+
+  /** Writes like another process (new inode), so the live cache re-reads at once. */
+  function write(content: unknown): void {
+    writeFileSync(`${fichier}.tmp`, JSON.stringify(content));
+    renameSync(`${fichier}.tmp`, fichier);
+  }
+
+  const SECRET = "sk-live-4f9a0c2e7b1d";
+
+  it("traced once, silent at each re-read of the unchanged file, traced again after fixed-then-broken", () => {
+    write({ llama: { timeout_sec: SECRET } });
+    configFile();
+    expect(warnings).toEqual(["config.json › llama.timeout_sec: expected an integer; default used"]);
+    for (let i = 0; i < 3; i++) {
+      write({ llama: { timeout_sec: SECRET } });
+      configFile();
+    }
+    calculerReglages({ APP_SERVICE: "toolhost" }, { llama: { timeout_sec: SECRET } }, RACINE, fichier);
+    expect(warnings).toHaveLength(1);
+    write({ llama: { timeout_sec: 30 } });
+    configFile();
+    write({ llama: { timeout_sec: SECRET } });
+    configFile();
+    expect(warnings).toHaveLength(2);
+  });
+
+  it("the value never reaches the text: not on a key, not as a table key, not in an env variable", () => {
+    write({
+      security: { session: { https_only: SECRET } },
+      mcp: { local_client_tokens: { [SECRET]: 5 } },
+      app: { session_secret: 1234567 },
+    });
+    configFile();
+    expect(envInt({ APP_DB_POOL_MAX: SECRET }, "APP_DB_POOL_MAX")).toBeUndefined();
+    expect(envFlag({ APP_DESKTOP_DISABLE_SHELL: SECRET }, "APP_DESKTOP_DISABLE_SHELL")).toBeUndefined();
+    expect(warnings).toEqual([
+      "config.json › mcp.local_client_tokens: expected text; default used",
+      "config.json › app.session_secret: expected text; default used",
+      "config.json › security.session.https_only: expected a boolean; restrictive value used",
+      "env APP_DB_POOL_MAX: expected an integer; not applied",
+      "env APP_DESKTOP_DISABLE_SHELL: expected a boolean; not applied",
+    ]);
+    for (const line of warnings) expect(line).not.toMatch(/sk-live|1234567/u);
+  });
+
+  it("an env variable is warned once until the caches are reset", () => {
+    envInt({ APP_DB_POOL_MAX: "x" }, "APP_DB_POOL_MAX");
+    envInt({ APP_DB_POOL_MAX: "x" }, "APP_DB_POOL_MAX");
+    expect(warnings).toHaveLength(1);
+    reinitialiserCaches();
+    envInt({ APP_DB_POOL_MAX: "x" }, "APP_DB_POOL_MAX");
+    expect(warnings).toHaveLength(2);
+  });
+});
+
+/** Seeded generator (mulberry32): same files on every run. */
+function generator(seed: number): () => number {
+  let s = seed;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const SCALARS: readonly unknown[] = [
+  true, false, 0, 1, -1, 12, 12.5, -0, 2 ** 53, 2 ** 53 + 2, 1e308, -1e308, Number.NaN, Infinity, -Infinity, 1e-7,
+  "", " ", "0", "1", "true", "FALSE", " Oui ", "n", "8080", " 12 ", "12.5", "1e3", "nan", "inf", "-inf", "1_000",
+  "١٢", "9".repeat(400), "lax", "STRICT", "list", "abc", "__proto__", "constructor", null,
+]; // prettier-ignore
+const ODD_KEYS = ["__proto__", "constructor", "toString", "hasOwnProperty", "x", "local-tools"];
+
+type Shape = Readonly<Record<string, z.core.$ZodType>>;
+
+/** Declared keys under a section, from the schema itself (sections are preprocessed objects). */
+function shapeOf(schema: z.core.$ZodType): Shape | null {
+  let s: z.core.$ZodType = schema;
+  if (s instanceof z.ZodPipe && s.in instanceof z.ZodTransform) s = s.out;
+  return s instanceof z.ZodObject ? s.shape : null;
+}
+
+function setOwn(o: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(o, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
+function arbitrary(next: () => number, shape: Shape | null, depth: number): unknown {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
+  const roll = next();
+  if (shape !== null && roll < 0.75) {
+    const o: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(shape))
+      if (next() < 0.6) setOwn(o, key, arbitrary(next, shapeOf(child), depth + 1));
+    if (next() < 0.3) setOwn(o, pick(ODD_KEYS), arbitrary(next, null, depth + 1));
+    return o;
+  }
+  if (depth > 5 || roll < 0.85) return pick(SCALARS);
+  if (roll < 0.93) {
+    const o: Record<string, unknown> = {};
+    for (let i = Math.floor(next() * 5); i > 0; i--)
+      setOwn(o, next() < 0.5 ? pick(ODD_KEYS) : `k${i}`, arbitrary(next, null, depth + 1));
+    return o;
+  }
+  return Array.from({ length: Math.floor(next() * 5) }, () =>
+    arbitrary(
+      next,
+      next() < 0.3 ? shapeOf(pick(Object.values(shape ?? configFileSchema.shape))) : null,
+      depth + 1,
+    ),
+  );
+}
+
+/** Copy that keeps own `__proto__` keys, -0 and NaN, to tell whether the parse changed its input. */
+function snapshot(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(snapshot);
+  if (typeof v === "object" && v !== null) {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v)) setOwn(o, k, snapshot(x));
+    return o;
+  }
+  return v;
+}
+
+function anyFrozen(v: unknown): boolean {
+  if (typeof v !== "object" || v === null) return false;
+  return Object.isFrozen(v) || Object.values(v).some(anyFrozen);
+}
+
+describe("10,000 arbitrary files", () => {
+  it("never throw, give a view the schema reads back as is, and leave their input unchanged", () => {
+    const next = generator(0x4c0f1e);
+    for (let i = 0; i < 10_000; i++) {
+      const raw = next() < 0.05 ? arbitrary(next, null, 4) : arbitrary(next, configFileSchema.shape, 0);
+      const before = snapshot(raw);
+      const { file } = parseConfigFile(raw);
+      expect(isDeepStrictEqual(raw, before), `case ${i}: input changed`).toBe(true);
+      expect(anyFrozen(raw), `case ${i}: input frozen`).toBe(false);
+      const again = parseConfigFile(file);
+      expect(again.fallbacks, `case ${i}`).toEqual([]);
+      expect(isDeepStrictEqual(again.file, file), `case ${i}: view not read back as is`).toBe(true);
+    }
+  });
+});

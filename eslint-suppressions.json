@@ -3686,7 +3686,7 @@
   },
   "packages/config/test/brut.test.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/config/test/vecteurs.test.ts": {

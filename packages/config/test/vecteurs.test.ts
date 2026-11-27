@@ -22,23 +22,15 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { comparePointsDeCode, ErreurPython } from "@elpis/common";
 
-import {
-  asBool,
-  asFloat,
-  asInt,
-  asStr,
-  deepGet,
-  pyParent,
-  pyPath,
-  readJsonFile,
-  resolveConfigJsonPath,
-} from "../src/brut";
+import { deepGet, pyParent, pyPath, readJsonFile, resolveConfigJsonPath } from "../src/brut";
+import { parseConfigFile } from "../src/config-file-schema";
+import type { ConfigFile } from "../src/config-file-schema";
 import { reinitialiserCaches, surchargerConfig } from "../src/index";
 import {
   builtinLocalMcpDepuis,
   builtinLocalMcpUrlDepuis,
   calculerReglages,
-  coerceDesktopTargets,
+  normalizeDesktopTargets,
   parseClientTokenFamilies,
   parseClientTokens,
   retiredBackendMessage,
@@ -259,6 +251,233 @@ function avecEcartsRetraits(attendus: Record<string, unknown>): Record<string, u
   return corrige;
 }
 
+/** Rules of step 4.4 that explain a difference with the Python recording (decisions-4.4.md). */
+const RULES = {
+  "D-2a":
+    "a config.json boolean is a JSON boolean, 0/1 or a boolean word (as_bool and its opposites); anything else takes the default",
+  "D-2d": "an env boolean word decides on its own, on or off; other text does not override config.json",
+  "D-4":
+    "a number is a finite JSON number (an integer: a safe integer) or plain decimal text; nan, inf, 1_000, other digits, fractions on an integer key and booleans take the default",
+  "D-5": "a text key holds text: a number, a boolean, a list or an object takes the default",
+  unset: "null or blank text means unset: the default, without a trace",
+  shape: "a section that is not an object takes its defaults",
+  "env decides": "a key the environment decides is not a boot read",
+  reload: "a hot reload recomputes the hot settings as at boot: env, then config.json, then the default",
+  "fail closed": "an unreadable value on a key that guards a protection takes the restrictive value",
+  "local-tools":
+    "the local-tools override is read by its schema (unset keys null, the port an integer); packages/mcp skips that entry",
+} as const;
+type Rule = keyof typeof RULES;
+
+/** Every difference with the Python recording, scenario → key → [value now, rules]; a key is a setting, `boot reads` (paths no longer read), `warnings`, `error` (none now), `functions.<call>` or `reload.<setting>`. */
+// prettier-ignore
+const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonly [unknown, Rule, ...Rule[]]>>>> = {
+  vide: {
+    "boot reads": [["mcp.local_token"], "env decides"],
+  },
+  absent: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+  },
+  exemple: {
+    "boot reads": [["mcp.local_token", "mcp.servers_dir"], "env decides"],
+  },
+  realiste: {
+    "LOCAL_MCP_SERVERS_RAW": [{ "local-tools": { transport: "sse", host: null, port: 9877, mount: null } }, "local-tools"],
+    "functions.feature_enabled(voice_stt)": [{ valeur: false }, "D-2a"],
+    "reload.VISION_FORMAT": ["omniparser", "reload"],
+    "reload.VISION_PROMPT": ["", "reload"],
+    "reload.VISION_TIMEOUT_SEC": [30, "reload"],
+    "reload.COMPRESSION_ENABLED": [true, "reload"],
+    "reload.COMPRESSION_EXTERNAL_MODEL": ["", "reload"],
+    "reload.COMPACTION_BUFFER_TOKENS": [0, "reload"],
+    "reload.COMPACTION_PARTIAL_TARGET_RATIO": [0.6, "reload"],
+    "reload.PRUNE_ENABLED": [true, "reload"],
+    "reload.PRUNE_MIN_TOKENS": [0, "reload"],
+    "reload.MEMORY_ENABLED": [true, "reload"],
+  },
+  entiers_en_texte: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+    "LLAMA_RETRIES": [3, "D-4"],
+    "LLAMA_THINKING_BUDGET_TOKENS": [8192, "D-4"],
+    "LLAMA_TOOL_TIMEOUT_S": [300, "D-4"],
+    "METRICS_RETENTION_DAYS": [90, "D-4"],
+    "TASK_MAX_ITERS_EXPLORE": [60, "D-4"],
+  },
+  flottants_et_booleens: {
+    "boot reads": [["app.db_path", "desktop.disable_shell", "desktop.frame_strict_owner", "llama.resumable_stream", "llama.return_progress", "llm.debug.enabled", "llm.detach_run_on_disconnect", "mcp.servers_dir"], "env decides"],
+    "COMPACTION_PARTIAL_TARGET_RATIO": [0.6, "D-4"],
+    "COMPRESSION_ENABLED": [false, "D-2a"],
+    "DB_POOL_MAX": [8, "D-4"],
+    "DB_TIMEOUT": [60, "D-4"],
+    "DESKTOP_EXPOSE_RAW_TOOLS": [false, "D-2a"],
+    "LLAMA_LOADING_WAIT_S": [90, "D-4"],
+    "LLAMA_MAX_TOOL_ITERATIONS": [200, "D-4"],
+    "LLAMA_RETRIES": [3, "D-4"],
+    "LLAMA_RETRY_BACKOFF_CAP_S": [15, "D-4"],
+    "LLAMA_THINKING_OUTPUT_UNCAPPED": [true, "D-2a"],
+    "LLAMA_TIMEOUT_SEC": [600, "D-4"],
+    "LLAMA_TOOL_TIMEOUT_S": [300, "D-4"],
+    "PRUNE_ENABLED": [true, "unset"],
+    "SKILLS_MIN_SCORE": [1, "D-4"],
+    "THINKING_HISTORY_MAX_CHARS": [400000, "D-4"],
+  },
+  mauvais_types: {
+    "boot reads": [["mcp.servers_dir"], "env decides"],
+    "DB_NAME": ["elpis", "D-5"],
+    "DB_TLS": ["require", "fail closed"],
+    "DB_USER": ["elpis", "D-5"],
+    "DESKTOP_SCREENSHOT_FORMAT": ["png", "D-5"],
+    "LOCAL_MCP_HOST": ["127.0.0.1", "D-5"],
+    "LOCAL_MCP_SERVERS_RAW": [null, "shape"],
+    "LOCAL_MCP_URL": ["http://127.0.0.1:8765/mcp", "D-5"],
+    "METRICS_TIMEZONE": ["", "D-5"],
+    "SESSION_SECRET": ["<VOLATIL>", "D-5"],
+    "warnings": [[], "D-5"],
+    "functions.session_cookie_attrs": [{ valeur: { cookie_name: "mcpwebui_session", same_site: "lax", https_only: false, max_age: 86400 } }, "shape"],
+    "functions.builtin_local_mcp": [{ valeur: { builtin: true, transport: "streamable-http", host: "127.0.0.1", port: 8765, mount: "/mcp" } }, "D-5"],
+    "functions.builtin_local_mcp_url": [{ valeur: "http://127.0.0.1:8765/mcp" }, "D-5"],
+  },
+  hors_bornes_bas: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+  },
+  hors_bornes_haut: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+    "functions.https_ports": [{ valeur: { main: 1000, admin: 8443 } }, "D-4"],
+  },
+  env_vides: {
+    "boot reads": [["mcp.servers_dir"], "env decides"],
+    "LLM_DEBUG_ENABLED": [true, "unset"],
+  },
+  env_surcharge_tout: {
+    "boot reads": [["app.db_path", "app.max_recent_chats", "app.max_upload_mb", "app.memory_dir", "app.sandbox_dir", "app.system_prompts.ax_memory_header", "app.system_prompts.compressor", "app.system_prompts.default", "database.backend", "database.host", "database.name", "database.pool_max", "database.port", "database.timeout", "database.tls", "database.user", "desktop.act_settle_poll_ms", "desktop.act_settle_quiet_ms", "desktop.agent_timeout_sec", "desktop.frame_strict_owner", "desktop.max_elements", "desktop.max_elements_chat", "desktop.observe_scope", "desktop.replay_self_heal_max", "desktop.screenshot_format", "desktop.screenshot_quality", "desktop.stale_frame_ham", "desktop.studio_act_settle_ms", "desktop.studio_max_nodes", "desktop.tool_result_max_chars", "desktop.tool_result_max_tokens", "desktop.transport_retries", "llama.content_resume_max", "llama.engine", "llama.ip", "llama.loading_wait_s", "llama.max_concurrency", "llama.max_models", "llama.max_tokens_chat", "llama.max_tokens_thinking", "llama.max_tool_iterations", "llama.model", "llama.port", "llama.reasoning_control", "llama.reasoning_soft_budget_tokens", "llama.resumable_stream", "llama.retries", "llama.retry_backoff_cap_s", "llama.retry_backoff_sec", "llama.return_progress", "llama.sse_ping_interval_s", "llama.think_resume_max", "llama.think_resume_total_tokens", "llama.thinking_budget_tokens", "llama.thinking_output_uncapped", "llama.timeout_sec", "llama.tool_loop_max_s", "llama.tool_timeout_s", "llama.url", "llm.compaction.buffer_tokens", "llm.compaction.partial_target_ratio", "llm.compaction.per_run_max", "llm.compaction.threshold_pct", "llm.compaction.threshold_tokens", "llm.compression.endpoint_model", "llm.compression.endpoint_timeout_sec", "llm.compression.endpoint_url", "llm.compression.external_model", "llm.compression.max_per_chat", "llm.ctx_image_token_cost", "llm.debug.enabled", "llm.debug.max_body_chars", "llm.debug.max_entries", "llm.detach_run_on_disconnect", "llm.prune.every_iters", "llm.prune.min_tokens", "llm.prune.protect_tokens", "llm.scheduling_mode", "llm.task.child_timeout_s", "llm.task.max_iters.custom", "llm.task.max_iters.explore", "llm.task.max_iters.general", "llm.task.max_iters.implement", "llm.task.max_iters.pr", "llm.task.max_iters.verify", "llm.task.max_iters.web", "llm.task.resume_max", "llm.task.resume_ttl_s", "llm.task.subagent_depth", "llm.thinking.history_max_chars", "maintenance.daily_report_retention_days", "maintenance.hour", "maintenance.metrics_retention_days", "maintenance.routine_runs_retention_days", "maintenance.session_messages_retention_days", "maintenance.tool_metrics_retention_days", "maintenance.usage_events_retention_days", "mcp.local_client_tokens", "mcp.local_host", "mcp.local_port", "mcp.local_token", "mcp.local_tool_families", "mcp.local_url", "mcp.servers_dir", "mcp.tools_cache_ttl_sec", "memory.memory_char_limit", "memory.user_char_limit", "metrics.business_hours.days", "metrics.business_hours.end", "metrics.business_hours.start", "metrics.timezone", "skills.char_budget", "skills.dir", "skills.index_max", "skills.min_score", "skills.user_dir", "skins.dir", "tools.git.timeout_s", "vision.a11y_skip_min", "vision.endpoint_url", "vision.format", "vision.model", "vision.passes", "vision.prompt", "vision.timeout_sec"], "env decides"],
+    "DETACH_RUN_ON_DISCONNECT": [false, "D-2d"],
+    "LOCAL_MCP_SERVERS_RAW": [{ "local-tools": { transport: "sse", host: null, port: 9877, mount: null } }, "local-tools"],
+    "functions.feature_enabled(voice_stt)": [{ valeur: false }, "D-2a"],
+    "reload.VISION_ENDPOINT_URL": ["", "reload"],
+    "reload.VISION_FORMAT": ["omniparser", "reload"],
+    "reload.VISION_MODEL": ["", "reload"],
+    "reload.VISION_PASSES": [2, "reload"],
+    "reload.VISION_TIMEOUT_SEC": [30, "reload"],
+    "reload.VISION_A11Y_SKIP_MIN": [12, "reload"],
+    "reload.VISION_RESPONSE_MAP": [{}, "reload"],
+    "reload.DESKTOP_AGENT_TIMEOUT_SEC": [30, "reload"],
+    "reload.DESKTOP_REPLAY_SELF_HEAL_MAX": [10, "reload"],
+    "reload.DESKTOP_STALE_FRAME_HAM": [10, "reload"],
+    "reload.DESKTOP_SCREENSHOT_QUALITY": [85, "reload"],
+    "reload.DESKTOP_TOOL_RESULT_MAX_CHARS": [60000, "reload"],
+    "reload.DESKTOP_MAX_ELEMENTS_CHAT": [0, "reload"],
+    "reload.DESKTOP_TARGETS": [[], "reload"],
+    "reload.COMPRESSION_ENABLED": [true, "reload"],
+    "reload.COMPRESSION_KEEP_RECENT": [6, "reload"],
+    "reload.COMPRESSION_KEEP_BRIDGE": [3, "reload"],
+    "reload.COMPRESSION_EXTERNAL_MODEL": ["", "reload"],
+    "reload.COMPRESSION_ENDPOINT_URL": ["", "reload"],
+    "reload.COMPRESSION_ENDPOINT_MODEL": ["", "reload"],
+    "reload.COMPRESSION_ENDPOINT_TIMEOUT_SEC": [120, "reload"],
+    "reload.COMPRESSION_MAX_PER_CHAT": [12, "reload"],
+    "reload.COMPACTION_PARTIAL_TARGET_RATIO": [0.6, "reload"],
+    "reload.COMPACTION_THRESHOLD_PCT": [0, "reload"],
+    "reload.COMPACTION_THRESHOLD_TOKENS": [0, "reload"],
+    "reload.PRUNE_ENABLED": [true, "reload"],
+    "reload.PRUNE_PROTECT_TOKENS": [0, "reload"],
+    "reload.PRUNE_MIN_TOKENS": [0, "reload"],
+    "reload.MEMORY_ENABLED": [true, "reload"],
+    "reload.MEMORY_MD_CHAR_LIMIT": [2200, "reload"],
+    "reload.USER_MD_CHAR_LIMIT": [1375, "reload"],
+  },
+  desktop_cibles: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+    "DESKTOP_TARGETS": [[{ name: "a", os: "linux", agent_url: "http://a", agent_token: "", default: false, access: "list", allowed_users: ["Z", "x", "é"] }, { name: "b", os: "linux", agent_url: "http://b", agent_token: "", default: true, access: "list", allowed_users: [] }, { name: "c", os: "macos", agent_url: "http://c", agent_token: "", default: true, access: "all", allowed_users: [] }], "D-5", "fail closed"],
+    "functions.get_desktop_target()": [{ valeur: { name: "b", os: "linux", agent_url: "http://b", agent_token: "", default: true, access: "list", allowed_users: [] } }, "D-5", "fail closed"],
+    "functions.get_desktop_target(inconnue)": [{ valeur: { name: "b", os: "linux", agent_url: "http://b", agent_token: "", default: true, access: "list", allowed_users: [] } }, "D-5", "fail closed"],
+    "functions.get_desktop_target(a)": [{ valeur: { name: "a", os: "linux", agent_url: "http://a", agent_token: "", default: false, access: "list", allowed_users: ["Z", "x", "é"] } }, "D-5", "fail closed"],
+    "functions.get_desktop_target(b)": [{ valeur: { name: "b", os: "linux", agent_url: "http://b", agent_token: "", default: true, access: "list", allowed_users: [] } }, "D-5", "fail closed"],
+    "functions.get_desktop_target(12)": [{ valeur: { name: "b", os: "linux", agent_url: "http://b", agent_token: "", default: true, access: "list", allowed_users: [] } }, "D-5", "fail closed"],
+  },
+  compression_compaction: {
+    "boot reads": [["app.db_path", "llm.compression.endpoint_url", "mcp.servers_dir"], "env decides"],
+    "PRUNE_ENABLED": [true, "D-2a"],
+    "PRUNE_MIN_TOKENS": [0, "D-4"],
+    "reload.COMPRESSION_KEEP_RECENT": [6, "reload"],
+    "reload.COMPRESSION_KEEP_BRIDGE": [3, "reload"],
+    "reload.COMPRESSION_EXTERNAL_MODEL": ["", "reload"],
+    "reload.COMPRESSION_ENDPOINT_MODEL": ["", "reload"],
+    "reload.PRUNE_ENABLED": [true, "reload"],
+    "reload.PRUNE_PROTECT_TOKENS": [0, "reload"],
+    "reload.PRUNE_MIN_TOKENS": [0, "reload"],
+  },
+  taches: {
+    "AGENTS_ENABLED": [true, "unset"],
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+    "TASK_MAX_ITERS_VERIFY": [60, "D-4"],
+    "TASK_MAX_ITERS_WEB": [60, "D-4"],
+  },
+  mcp_local: {
+    "boot reads": [["app.db_path", "mcp.local_client_tokens", "mcp.servers_dir"], "env decides"],
+    "LOCAL_MCP_SERVERS_RAW": [{ "local-tools": { transport: " HTTP ", host: null, port: 9000, mount: null, extra: null, expose_opencode: false }, autre: {} }, "local-tools"],
+    "functions.builtin_local_mcp": [{ valeur: { builtin: true, expose_opencode: false, transport: "streamable-http", host: "127.0.0.1", port: 9000, mount: "/mcp" } }, "unset", "local-tools"],
+  },
+  jetons_config: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+    "LOCAL_MCP_SERVERS_RAW": [{ "local-tools": { transport: "SSE", host: null, port: null, mount: "/racine" } }, "local-tools"],
+  },
+  secret_fichier_elargi: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+  },
+  secret_fichier_trop_court: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+  },
+  secret_faible_env: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+  },
+  prompts: {
+    "boot reads": [["app.db_path", "app.system_prompts.ax_memory_header", "app.system_prompts.compressor", "mcp.servers_dir"], "env decides"],
+  },
+  chemins_et_liens: {
+    "boot reads": [["app.db_path", "app.memory_dir", "app.sandbox_dir", "app.system_prompts.default", "mcp.servers_dir", "skills.dir", "skills.user_dir", "skins.dir"], "env decides"],
+  },
+  json_nan_infini: {
+    "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+    "COMPACTION_PARTIAL_TARGET_RATIO": [0.6, "D-4"],
+    "LLAMA_LOADING_WAIT_S": [90, "D-4"],
+    "LLAMA_PORT": ["8080", "D-4"],
+    "LLAMA_RETRY_BACKOFF_CAP_S": [15, "D-4"],
+    "LLAMA_RETRY_BACKOFF_SEC": [0.6, "D-4"],
+    "LLAMA_URL": ["http://127.0.0.1:8080/v1/chat/completions", "D-4"],
+    "functions.session_cookie_attrs": [{ valeur: { cookie_name: "mcpwebui_session", same_site: "lax", https_only: false, max_age: 86400 } }, "D-4"],
+    "functions.sandbox_import_max_pct": [{ valeur: 60 }, "D-4"],
+  },
+  "json exposant": {
+    "LLAMA_MODEL": ["local-model", "D-5"],
+  },
+  "mcp port texte": {
+    "error": [null, "D-4"],
+    LOCAL_MCP_URL: ["http://127.0.0.1:8765/mcp", "D-4"],
+  },
+  "mcp port liste": {
+    "error": [null, "D-4"],
+    LOCAL_MCP_URL: ["http://127.0.0.1:8765/mcp", "D-4"],
+  },
+  "mcp montage nombre": {
+    "LOCAL_MCP_URL": ["http://127.0.0.1:8765/mcp", "D-5", "D-4"],
+  },
+  "détache on": {
+    "DETACH_RUN_ON_DISCONNECT": [true, "D-2d"],
+  },
+  "debug 'x'": {
+    "LLM_DEBUG_ENABLED": [true, "D-2d"],
+  },
+  "debug ' '": {
+    "LLM_DEBUG_ENABLED": [true, "unset"],
+  },
+};
+
+/** `expected` from the Python recording, or the value the deviation table gives for this scenario and key. */
+function ecart(nom: string, cle: string, expected: unknown): unknown {
+  const deviation = SCHEMA_DEVIATIONS[nom]?.[cle];
+  return deviation === undefined ? expected : deviation[0];
+}
+
 function appel(fonction: () => unknown, j: [string, string][]): Appel {
   try {
     return { valeur: normaliser(fonction(), j) };
@@ -370,21 +589,25 @@ function avecEnvDAppel<T>(env: Record<string, string>, f: () => T): T {
 }
 
 function verifierFonctions(attendu: Fonctions, j: [string, string][], libelle: string): void {
+  const voulu = (appelNom: string, valeur: unknown): unknown =>
+    ecart(libelle, `functions.${appelNom}`, valeur);
   for (const [nom, resultat] of Object.entries(attendu.feature_enabled)) {
     expect(
       appel(() => featureEnabled(nom), j),
       `${libelle} feature_enabled(${nom})`,
-    ).toEqual(resultat);
+    ).toEqual(voulu(`feature_enabled(${nom})`, resultat));
   }
   expect(appel(() => featureEnabled("absente", false), j)).toEqual(attendu.feature_enabled_defaut_faux);
-  expect(appel(httpsEnabled, j), `${libelle} https_enabled`).toEqual(attendu.https_enabled);
-  expect(appel(httpsPorts, j), `${libelle} https_ports`).toEqual(attendu.https_ports);
+  expect(appel(httpsEnabled, j), `${libelle} https_enabled`).toEqual(
+    voulu("https_enabled", attendu.https_enabled),
+  );
+  expect(appel(httpsPorts, j), `${libelle} https_ports`).toEqual(voulu("https_ports", attendu.https_ports));
   expect(appel(sessionCookieAttrs, j), `${libelle} session_cookie_attrs`).toEqual(
-    attendu.session_cookie_attrs,
+    voulu("session_cookie_attrs", attendu.session_cookie_attrs),
   );
   expect(appel(maxRecentChats, j), `${libelle} max_recent_chats`).toEqual(attendu.max_recent_chats);
   expect(appel(sandboxImportMaxPct, j), `${libelle} sandbox_import_max_pct`).toEqual(
-    attendu.sandbox_import_max_pct,
+    voulu("sandbox_import_max_pct", attendu.sandbox_import_max_pct),
   );
   expect(appel(dbPassword, j), `${libelle} db_password`).toEqual(attendu.db_password);
   for (const [chemin, defaut, resultat] of attendu.live_config_value) {
@@ -395,16 +618,24 @@ function verifierFonctions(attendu: Fonctions, j: [string, string][], libelle: s
   }
   const integre = attendu.builtin_local_mcp;
   expect(appel(builtinLocalMcp, j), `${libelle} builtin_local_mcp`).toEqual(
-    "valeur" in integre ? { valeur: sansExposeOpencode(integre.valeur) } : integre,
+    voulu(
+      "builtin_local_mcp",
+      "valeur" in integre ? { valeur: sansExposeOpencode(integre.valeur) } : integre,
+    ),
   );
   expect(appel(builtinLocalMcpUrl, j), `${libelle} builtin_local_mcp_url`).toEqual(
-    attendu.builtin_local_mcp_url,
+    voulu("builtin_local_mcp_url", attendu.builtin_local_mcp_url),
   );
   for (const [nom, resultat] of attendu.get_desktop_target) {
     expect(
       appel(() => getDesktopTarget(nom, false), j),
       `${libelle} get_desktop_target(${nom})`,
-    ).toEqual("valeur" in resultat ? { valeur: avecJetonAgent(resultat.valeur) } : resultat);
+    ).toEqual(
+      voulu(
+        `get_desktop_target(${nom})`,
+        "valeur" in resultat ? { valeur: avecJetonAgent(resultat.valeur) } : resultat,
+      ),
+    );
   }
 }
 
@@ -423,8 +654,14 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
   const attendus = avecEcartsRetraits(
     avecEcartDonnees({ ...vecteurs.reference.reglages, ...attendu.reglages }, obtenus),
   );
-  for (const cle of CLES) expect(obtenus[cle], `${scenario.nom} › ${cle}`).toEqual(attendus[cle]);
-  const enMoins = new Set(attendu.lectures?.en_moins ?? []);
+  const deviation = ecart(scenario.nom, "boot reads", []);
+  const nonLus = new Set(Array.isArray(deviation) ? deviation.map(String) : []);
+  const lusAttendus = attendus["BOOT_READ_PATHS"];
+  if (Array.isArray(lusAttendus))
+    attendus["BOOT_READ_PATHS"] = lusAttendus.filter((l) => !nonLus.has(String(l)));
+  for (const cle of CLES)
+    expect(obtenus[cle], `${scenario.nom} › ${cle}`).toEqual(ecart(scenario.nom, cle, attendus[cle]));
+  const enMoins = new Set([...(attendu.lectures?.en_moins ?? []), ...nonLus]);
   const lecturesAttendues = [
     ...vecteurs.reference.lectures.filter((l) => !enMoins.has(l) && !LECTURES_RETIREES.includes(l)),
     ...(attendu.lectures?.en_plus ?? []),
@@ -432,7 +669,9 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
   expect([...lectures].sort(comparePointsDeCode), `${scenario.nom} › BOOT_READ_PATHS`).toEqual(
     lecturesAttendues,
   );
-  expect(avertissements(capture), `${scenario.nom} › avertissements`).toEqual(attendu.avertissements);
+  expect(avertissements(capture), `${scenario.nom} › avertissements`).toEqual(
+    ecart(scenario.nom, "warnings", attendu.avertissements),
+  );
   for (const [chemin, mode] of Object.entries(attendu.modes ?? {})) {
     const reel = chemin.replaceAll("<TMP>", tmp);
     expect(`0o${(statSync(reel).mode & 0o777).toString(8)}`, `${scenario.nom} › mode de ${chemin}`).toBe(
@@ -467,7 +706,7 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
       const apres = normaliser(config, j) as Record<string, unknown>;
       for (const [cle, valeur] of Object.entries(attendu.rechargement.reglages)) {
         expect(apres[cle], `${scenario.nom} › rechargé › ${cle}`).toEqual(
-          cle === "DESKTOP_TARGETS" ? avecJetonAgent(valeur) : valeur,
+          ecart(scenario.nom, `reload.${cle}`, cle === "DESKTOP_TARGETS" ? avecJetonAgent(valeur) : valeur),
         );
       }
     }
@@ -509,6 +748,17 @@ describe("scénarios Python de shared_infra.config", () => {
   });
 });
 
+describe("differences with the Python recording", () => {
+  it("each names a recorded case and documented rules", () => {
+    const noms = new Set([...vecteurs.scenarios, ...vecteurs.variantes].map((s) => s.nom));
+    for (const [nom, cles] of Object.entries(SCHEMA_DEVIATIONS)) {
+      expect(noms.has(nom), nom).toBe(true);
+      for (const [cle, [, ...regles]] of Object.entries(cles))
+        for (const regle of regles) expect(RULES[regle], `${nom} › ${cle}`).toMatch(/\w/u);
+    }
+  });
+});
+
 describe("variantes Python (clés ciblées)", () => {
   // Écart voulu : les variantes « runs … » testent `llm.max_runs_per_user`, retiré.
   for (const variante of vecteurs.variantes.filter((v) => !v.nom.startsWith("runs "))) {
@@ -517,7 +767,10 @@ describe("variantes Python (clés ciblées)", () => {
       const { tmp } = p;
       try {
         const capture = calculer(p.env);
-        if (variante.attendu.erreur !== undefined)
+        if (
+          variante.attendu.erreur !== undefined &&
+          ecart(variante.nom, "error", variante.attendu.erreur) !== null
+        )
           return verifierErreur(capture, variante.attendu.erreur, variante.nom);
         expect(capture.erreur, `${variante.nom} : ${String(capture.erreur)}`).toBeUndefined();
         const obtenus = normaliserReglages(
@@ -525,6 +778,8 @@ describe("variantes Python (clés ciblées)", () => {
           jetons(tmp),
         );
         const attendus = avecEcartsRetraits(avecEcartDonnees(variante.attendu.reglages ?? {}, obtenus));
+        for (const [cle, deviation] of Object.entries(SCHEMA_DEVIATIONS[variante.nom] ?? {}))
+          if (cle !== "error") attendus[cle] = deviation[0];
         for (const [cle, valeur] of Object.entries(attendus)) {
           expect(obtenus[cle], `${variante.nom} › ${cle}`).toEqual(valeur);
         }
@@ -535,22 +790,47 @@ describe("variantes Python (clés ciblées)", () => {
   }
 });
 
+/** Value of config.json `section.key` once read by the schema (the functions below take parsed values). */
+function viaSchema(brut: Record<string, unknown>): ConfigFile {
+  return parseConfigFile(brut).file;
+}
+
+const texteEnv = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+// The as_int, as_float, as_str and as_bool blocks left with their helpers: config.json values are read by the schema (config-file-schema.test.ts).
 const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
-  as_int: (v, d) => asInt(v, d as number),
-  as_float: (v, d) => asFloat(v, d as number),
-  as_str: (v, d) => asStr(v, d as string),
-  as_bool: (v, d) => asBool(v, d),
   deep_get: (d, chemin, defaut) => deepGet(d, chemin as string, defaut),
-  coerce_desktop_targets: (v) => coerceDesktopTargets(v),
-  parse_client_tokens: (e, c) => parseClientTokens(e, c),
-  parse_client_token_families: (e, c) => parseClientTokenFamilies(e, c),
+  coerce_desktop_targets: (v) =>
+    normalizeDesktopTargets(viaSchema({ desktop: { targets: v } }).desktop.targets),
+  parse_client_tokens: (e, c) =>
+    parseClientTokens(texteEnv(e), viaSchema({ mcp: { local_client_tokens: c } }).mcp.local_client_tokens),
+  parse_client_token_families: (e, c) =>
+    parseClientTokenFamilies(
+      texteEnv(e),
+      viaSchema({ mcp: { local_client_tokens: c } }).mcp.local_client_tokens,
+    ),
   safe_sandbox_name: (nom) => safeSandboxName(nom as string | null),
   chemin_pur: (p) => [pyPath(p as string), pyParent(p as string)],
   mcp_integre: (hote, port, brut) => {
-    const d = builtinLocalMcpDepuis(hote as string, port as number, brut);
+    const surcharge = viaSchema({ mcp: { local_servers: brut } }).mcp.local_servers?.["local-tools"];
+    const d = builtinLocalMcpDepuis(hote as string, port as number, surcharge);
     return [d, appel(() => builtinLocalMcpUrlDepuis(d), [])];
   },
   retired_backend_message: (moteur) => retiredBackendMessage(moteur as string),
+};
+
+/** Pure cases read differently since config.json goes through its schema, by index: the rule that explains each. */
+const PURES_RETIREES: Readonly<Record<string, Readonly<Record<number, string>>>> = {
+  coerce_desktop_targets: {
+    0: "D-5: a machine with a numeric name or URL and non-text allowed_users entries are left out (were Python spellings)",
+    6: "D-5: numeric allowed_users entries are left out (were their decimal text)",
+  },
+  parse_client_tokens: { 10: "a table key named __proto__ is dropped by the schema (Zod's prototype guard)" },
+  mcp_integre: {
+    3: "D-4: a port that is not an integer falls back to the base port (the URL raised ValueError)",
+    4: "unset: a blank host or mount keeps the base value (a blank host was kept)",
+    7: "D-5: a list transport, a boolean port and a numeric mount fall back to the base values",
+  },
 };
 
 describe("fonctions pures de config.py", () => {
@@ -558,14 +838,8 @@ describe("fonctions pures de config.py", () => {
     it(`${nom} : ${vecteurs.fonctions_pures[nom]?.length ?? 0} cas`, () => {
       const cas = vecteurs.fonctions_pures[nom] ?? [];
       expect(cas.length).toBeGreaterThan(3);
-      for (const { entree, ...resultat } of cas) {
-        // Retired cases: Python's strip() blanks U+001C and U+0085 and keeps U+FEFF, `trim()` does the reverse; a setting is no key.
-        if (
-          nom === "as_str" &&
-          Array.isArray(entree) &&
-          ["\u001c", "\u0085", "\ufeff"].includes(String(entree[0]))
-        )
-          continue;
+      for (const [indice, { entree, ...resultat }] of cas.entries()) {
+        if (PURES_RETIREES[nom]?.[indice] !== undefined) continue;
         const voulu =
           nom === "coerce_desktop_targets" && "valeur" in resultat
             ? { valeur: avecJetonAgent(resultat.valeur) }
@@ -585,14 +859,14 @@ describe("fonctions pures de config.py", () => {
   });
 
   it("les tables de jetons n'héritent de rien : constructor ou __proto__ ne sont pas des jetons", () => {
-    const jetons = parseClientTokens("tok:alice:git", null);
-    const familles = parseClientTokenFamilies("tok:alice:git", null);
+    const jetons = parseClientTokens("tok:alice:git", {});
+    const familles = parseClientTokenFamilies("tok:alice:git", {});
     for (const cle of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
       expect(jetons[cle], cle).toBeUndefined();
       expect(familles[cle], cle).toBeUndefined();
     }
     expect(jetons["tok"]).toBe("alice");
-    expect(parseClientTokens(null, { __proto__: "x" })).toEqual({});
-    expect(Object.keys(parseClientTokens("__proto__:mallory", null))).toEqual(["__proto__"]);
+    expect(parseClientTokens(undefined, Object.create({ inherited: "x" }))).toEqual({});
+    expect(Object.keys(parseClientTokens("__proto__:mallory", {}))).toEqual(["__proto__"]);
   });
 });

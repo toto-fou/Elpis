@@ -103,6 +103,11 @@ function flag(fallback: boolean) {
   return z.preprocess(absentWhenUnset, BOOLEAN_FORMS.default(fallback));
 }
 
+/** A boolean whose default is the permissive value of a protection: only an absent key takes it; `null` and blank text are not read (wrap it in `failClosed`). */
+function flagWhenPresent(fallback: boolean) {
+  return BOOLEAN_FORMS.default(fallback);
+}
+
 function int(fallback: number) {
   return z.preprocess(absentWhenUnset, INTEGER_FORMS.default(fallback));
 }
@@ -254,7 +259,7 @@ const executors = section({
   idle_kill_hours: int(24),
   force_user_docker: flag(false),
   // Sudo in the sandboxes whose network is not filtered: an unreadable value refuses it.
-  allow_sudo: failClosed(flag(true), false),
+  allow_sudo: failClosed(flagWhenPresent(true), false),
   network_profiles: z.preprocess(
     absentWhenUnset,
     z.array(z.preprocess(emptyWhenUnset, networkProfile), { error: "expected a list" }).default([]),
@@ -376,7 +381,7 @@ const llm = section({
   }),
   // Debug capture keeps request bodies: an unreadable value turns it off.
   debug: section({
-    enabled: failClosed(flag(true), false),
+    enabled: failClosed(flagWhenPresent(true), false),
     max_entries: int(500),
     max_body_chars: int(100000),
   }),

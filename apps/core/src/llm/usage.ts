@@ -8,7 +8,7 @@ export interface Usage {
   /** Output, reasoning included. */
   readonly completion_tokens: number;
   readonly total_tokens: number;
-  /** Present when the provider reported its cache share, even 0. */
-  readonly cache_read_input_tokens?: number;
-  readonly cache_creation_input_tokens?: number;
+  /** Cache read and written, both included in `prompt_tokens`; 0 when the provider reported none. */
+  readonly cache_read_input_tokens: number;
+  readonly cache_creation_input_tokens: number;
 }

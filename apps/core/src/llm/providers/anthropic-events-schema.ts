@@ -14,7 +14,7 @@ const index = z.int().nonnegative().default(0);
 const count = z.int().nonnegative().nullish();
 
 /** Token counts of one event; a count left out or `null` is not reported by that event. */
-export const anthropicUsageSchema = z.object({
+const anthropicUsageSchema = z.object({
   input_tokens: count,
   output_tokens: count,
   cache_read_input_tokens: count,
@@ -37,6 +37,7 @@ function typesOf(union: {
 }
 
 const knownBlocks = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("text") }),
   z.object({ type: z.literal("tool_use"), id: text, name: text }),
   z.object({ type: z.literal("thinking"), thinking: text, signature: text }),
 ]);
@@ -104,7 +105,7 @@ const knownEvents = z.discriminatedUnion("type", [
 const KNOWN_EVENTS = typesOf(knownEvents);
 
 /** Every event the reader meets; `usage` stays opaque here and is read by `readAnthropicUsage`. */
-export const anthropicEventSchema = z.union([knownEvents, otherType(KNOWN_EVENTS)]);
+const anthropicEventSchema = z.union([knownEvents, otherType(KNOWN_EVENTS)]);
 export type AnthropicEvent = z.infer<typeof anthropicEventSchema>;
 
 /** Dotted path of the first issue, following the first branch of each union (the known types). */
@@ -135,8 +136,8 @@ export function readAnthropicUsage(raw: unknown, eventType: string): AnthropicUs
   if (parsed.success) return parsed.data;
   const at = issuePath(parsed.error.issues);
   warnThrottled(
-    `[llm] anthropic ${eventType} usage ignored`,
-    new ProviderEventError(`usage${at ? ` at ${at}` : ""} is not a token report`),
+    "[llm] anthropic usage report ignored",
+    new ProviderEventError(`${eventType} usage${at ? ` at ${at}` : ""} is not a token report`),
     log,
   );
   return undefined;

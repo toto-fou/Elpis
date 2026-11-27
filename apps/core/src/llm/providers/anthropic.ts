@@ -358,14 +358,14 @@ export function buildBody(
 
 /** Decoded JSON of each `data:` line of an Anthropic SSE stream; a line that is not JSON is skipped and traced. */
 export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGenerator<unknown> {
-  for await (const brut of resp.aiterLines()) {
-    let ligne = brut.trim();
-    if (!ligne || ligne.startsWith("event:") || ligne.startsWith(":")) continue;
-    if (ligne.startsWith("data:")) ligne = ligne.slice(5).trim();
-    if (!ligne || ligne === "[DONE]") continue;
+  for await (const raw of resp.aiterLines()) {
+    let line = raw.trim();
+    if (!line || line.startsWith("event:") || line.startsWith(":")) continue;
+    if (line.startsWith("data:")) line = line.slice(5).trim();
+    if (!line || line === "[DONE]") continue;
     let value: unknown;
     try {
-      value = parseJsonPy(ligne);
+      value = parseJsonPy(line);
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       warnThrottled("[llm] anthropic stream line is not JSON, skipped", e, log);
@@ -375,19 +375,20 @@ export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGene
   }
 }
 
-export type SurJeton = ((jeton: string) => Promise<void> | void) | null | undefined;
-export type SurAppel =
-  ((index: number, nom: string, args: string) => Promise<void> | void) | null | undefined;
+export type TokenCallback = ((token: string) => Promise<void> | void) | null | undefined;
+export type ToolDeltaCallback =
+  ((index: number, name: string, args: string) => Promise<void> | void) | null | undefined;
 
-interface Rappels {
-  onContentToken?: SurJeton;
-  onThinkingToken?: SurJeton;
-  onToolCallDelta?: SurAppel;
+interface StreamCallbacks {
+  onContentToken?: TokenCallback;
+  onThinkingToken?: TokenCallback;
+  onToolCallDelta?: ToolDeltaCallback;
   isCancelled?: (() => boolean) | null;
   signal?: AbortSignal;
 }
 
-async function sansErreur(fn: () => Promise<void> | void): Promise<void> {
+/** Runs a display callback; its failure is traced and never stops the stream. */
+async function notifyDisplay(fn: () => Promise<void> | void): Promise<void> {
   try {
     await fn();
   } catch (e) {
@@ -418,7 +419,7 @@ export type AnthropicReply = {
   readonly model: string;
 };
 
-/** A block by index; it stays after its stop, so a late text or thinking delta reads as it always did. */
+/** A block by index; it stays after its stop, where late text, thinking and signature deltas still reach it. */
 type Block = { stopped: boolean } & (
   | {
       readonly kind: "tool_use";
@@ -429,6 +430,7 @@ type Block = { stopped: boolean } & (
     }
   | { readonly kind: "thinking"; readonly block: { type: "thinking"; thinking: string; signature: string } }
   | { readonly kind: "redacted_thinking"; readonly block: RedactedThinkingBlock }
+  | { readonly kind: "text" }
   | { readonly kind: "other" }
 );
 
@@ -461,7 +463,7 @@ function mergeUsage(acc: AnthropicUsage, next: AnthropicUsage | undefined): Anth
 async function startBlock(
   r: Reading,
   event: EventOf<"content_block_start">,
-  rappels: Rappels,
+  callbacks: StreamCallbacks,
 ): Promise<void> {
   const block = event.content_block;
   if (block?.type === "tool_use") {
@@ -475,8 +477,8 @@ async function startBlock(
       oaiIndex,
       json: "",
     });
-    const onTool = rappels.onToolCallDelta;
-    if (onTool) await sansErreur(() => onTool(oaiIndex, name, ""));
+    const onTool = callbacks.onToolCallDelta;
+    if (onTool) await notifyDisplay(() => onTool(oaiIndex, name, ""));
   } else if (block?.type === "thinking")
     r.blocks.set(event.index, {
       stopped: false,
@@ -485,24 +487,29 @@ async function startBlock(
     });
   else if (block?.type === "redacted_thinking")
     r.blocks.set(event.index, { stopped: false, kind: "redacted_thinking", block });
+  else if (block?.type === "text") r.blocks.set(event.index, { stopped: false, kind: "text" });
   else r.blocks.set(event.index, { stopped: false, kind: "other" });
 }
 
-/** Text and thinking read whatever block they name; tool arguments only reach a tool block still open. */
+/** Any delta of a block of unknown type is skipped; text and thinking need no open block; tool arguments need an open tool block. */
 async function applyDelta(
   r: Reading,
   event: EventOf<"content_block_delta">,
-  rappels: Rappels,
+  callbacks: StreamCallbacks,
 ): Promise<void> {
   const block = r.blocks.get(event.index);
   const delta = event.delta;
+  if (block?.kind === "other") {
+    log.debug("[llm] anthropic stream delta of a block of unknown type, skipped");
+    return;
+  }
   if (delta?.type === "text_delta" && delta.text) {
     r.content.push(delta.text);
-    if (rappels.onContentToken) await rappels.onContentToken(delta.text);
+    if (callbacks.onContentToken) await callbacks.onContentToken(delta.text);
   } else if (delta?.type === "thinking_delta" && delta.thinking) {
     if (block?.kind === "thinking") block.block.thinking += delta.thinking;
     r.thinking.push(delta.thinking);
-    if (rappels.onThinkingToken) await rappels.onThinkingToken(delta.thinking);
+    if (callbacks.onThinkingToken) await callbacks.onThinkingToken(delta.thinking);
   } else if (delta?.type === "signature_delta" && block?.kind === "thinking")
     block.block.signature += delta.signature ?? "";
   else if (delta?.type === "input_json_delta") {
@@ -510,8 +517,8 @@ async function applyDelta(
       throw new ProviderEventError(`Anthropic stream event ${event.type} names no open tool block`);
     const fragment = delta.partial_json ?? "";
     block.json += fragment;
-    const onTool = rappels.onToolCallDelta;
-    if (onTool && fragment) await sansErreur(() => onTool(block.oaiIndex, "", fragment));
+    const onTool = callbacks.onToolCallDelta;
+    if (onTool && fragment) await notifyDisplay(() => onTool(block.oaiIndex, "", fragment));
   }
 }
 
@@ -541,10 +548,21 @@ function stopBlock(r: Reading, event: EventOf<"content_block_stop">): void {
   else if (block.kind === "tool_use") r.toolCalls.push(toolCall(r, block));
 }
 
+/** A tool block still open when the stream ends emits no call, though its name and fragments were displayed: traced. */
+function warnOpenToolBlocks(r: Reading): void {
+  const open = [...r.blocks].filter(([, b]) => b.kind === "tool_use" && !b.stopped).map(([index]) => index);
+  if (open.length > 0)
+    warnThrottled(
+      "[llm] anthropic tool block open at the end of the stream, dropped",
+      new ProviderEventError(`tool block ${open.join(", ")} never stopped`),
+      log,
+    );
+}
+
 async function readEvent(
   r: Reading,
   event: Exclude<AnthropicEvent, { type: "error" | "message_stop" }>,
-  rappels: Rappels,
+  callbacks: StreamCallbacks,
 ): Promise<void> {
   switch (event.type) {
     case "message_start":
@@ -552,9 +570,9 @@ async function readEvent(
       r.usage = mergeUsage(r.usage, readAnthropicUsage(event.message?.usage, event.type));
       return;
     case "content_block_start":
-      return startBlock(r, event, rappels);
+      return startBlock(r, event, callbacks);
     case "content_block_delta":
-      return applyDelta(r, event, rappels);
+      return applyDelta(r, event, callbacks);
     case "content_block_stop":
       return stopBlock(r, event);
     case "message_delta":
@@ -584,11 +602,11 @@ function streamError(error: EventOf<"error">["error"], raw: unknown, url: string
   });
 }
 
-/** Ouvre `/v1/messages` et consomme le flux : `{content, thinking, tool_calls, thinking_blocks, usage, stop_reason, model}`. */
+/** Opens `/v1/messages` and reads the stream into one reply. */
 export async function consumeStream(
   target: CibleAnthropic,
   body: Dict,
-  rappels: Rappels,
+  callbacks: StreamCallbacks,
 ): Promise<AnthropicReply> {
   const client = getLlmClient(target.baseUrl || "https://api.anthropic.com");
   const url = messagesUrl(target);
@@ -608,26 +626,27 @@ export async function consumeStream(
     client,
     "POST",
     url,
-    { json: body, headers: buildHeaders(target), signal: rappels.signal },
+    { json: body, headers: buildHeaders(target), signal: callbacks.signal },
     async (resp) => {
       if (resp.statusCode >= 400) {
-        const texte = new TextDecoder("utf-8").decode(await resp.aread());
-        throw providerHttpError(resp.statusCode, texte, {
+        const text = new TextDecoder("utf-8").decode(await resp.aread());
+        throw providerHttpError(resp.statusCode, text, {
           url,
           headers: resp.headers,
-          message: `Anthropic ${resp.statusCode}: ${[...texte].slice(0, 500).join("")}`,
+          message: `Anthropic ${resp.statusCode}: ${[...text].slice(0, 500).join("")}`,
         });
       }
       for await (const raw of iterSse(resp)) {
-        if (rappels.isCancelled?.() || rappels.signal?.aborted) {
+        if (callbacks.isCancelled?.() || callbacks.signal?.aborted) {
           await resp.aclose();
           throw new CancelledError("User cancelled mid-stream");
         }
         const event = parseAnthropicEvent(raw);
         if (event.type === "message_stop") break;
         if (event.type === "error") throw streamError(event.error, raw, url);
-        await readEvent(r, event, rappels);
+        await readEvent(r, event, callbacks);
       }
+      warnOpenToolBlocks(r);
     },
   );
   try {
@@ -646,22 +665,22 @@ export async function consumeStream(
   };
 }
 
-/** Usage Anthropic → forme OpenAI ; l'entrée INCLUT le cache lu et écrit, comme partout ailleurs. */
+/** Anthropic usage in the OpenAI shape; the input INCLUDES the cache read and written, as everywhere else. */
 export function normalizeUsage(u: AnthropicUsage): Usage {
-  const lu = u.cache_read_input_tokens ?? 0;
-  const ecrit = u.cache_creation_input_tokens ?? 0;
-  const entree = (u.input_tokens ?? 0) + lu + ecrit;
-  const sortie = u.output_tokens ?? 0;
+  const read = u.cache_read_input_tokens ?? 0;
+  const written = u.cache_creation_input_tokens ?? 0;
+  const input = (u.input_tokens ?? 0) + read + written;
+  const output = u.output_tokens ?? 0;
   return {
-    prompt_tokens: entree,
-    completion_tokens: sortie,
-    total_tokens: entree + sortie,
-    cache_read_input_tokens: lu,
-    cache_creation_input_tokens: ecrit,
+    prompt_tokens: input,
+    completion_tokens: output,
+    total_tokens: input + output,
+    cache_read_input_tokens: read,
+    cache_creation_input_tokens: written,
   };
 }
 
-/** `stop_reason` Anthropic → `finish_reason` OpenAI (« length » avant « tool_calls »). */
+/** Anthropic `stop_reason` as an OpenAI `finish_reason` ("length" before "tool_calls"). */
 export function finishFromStopReason(stopReason: string | null, options: { hasToolCalls: boolean }): string {
   if (stopReason === "max_tokens") return "length";
   if (options.hasToolCalls) return "tool_calls";
@@ -671,8 +690,8 @@ export function finishFromStopReason(stopReason: string | null, options: { hasTo
 export interface OptionsChat {
   target: CibleAnthropic;
   model?: string | null;
-  onThinkingToken?: SurJeton;
-  onContentToken?: SurJeton;
+  onThinkingToken?: TokenCallback;
+  onContentToken?: TokenCallback;
   thinkingMode?: boolean;
   isCancelled?: (() => boolean) | null;
   samplingOverride?: unknown;
@@ -704,7 +723,7 @@ export function sansReflexion(corps: Dict): Dict {
 export async function anthropicChatWithToolsStream(
   messages: readonly unknown[],
   toolsPayload: readonly unknown[],
-  options: OptionsChat & { onToolCallDelta?: SurAppel },
+  options: OptionsChat & { onToolCallDelta?: ToolDeltaCallback },
 ): Promise<Dict> {
   const body = buildBody(options.target, messages, {
     toolsPayload,
@@ -714,7 +733,7 @@ export async function anthropicChatWithToolsStream(
     stream: true,
     cache: true,
   });
-  const rappels: Rappels = {
+  const callbacks: StreamCallbacks = {
     onContentToken: options.onContentToken,
     onThinkingToken: options.onThinkingToken,
     onToolCallDelta: options.onToolCallDelta,
@@ -723,11 +742,11 @@ export async function anthropicChatWithToolsStream(
   };
   let res: AnthropicReply;
   try {
-    res = await consumeStream(options.target, body, rappels);
+    res = await consumeStream(options.target, body, callbacks);
   } catch (e) {
     if (!refusReflexion(e)) throw e;
     log.warn("réflexion refusée par l'API (400) : nouvel essai sans blocs de réflexion");
-    res = await consumeStream(options.target, sansReflexion(body), rappels);
+    res = await consumeStream(options.target, sansReflexion(body), callbacks);
   }
   const message: Dict = { role: "assistant", content: res.content || null };
   if (res.thinking) message["reasoning_content"] = res.thinking;

@@ -21,7 +21,7 @@ const DOCUMENTED: [string, string, unknown][] = [
   [
     "text block start",
     '{"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}',
-    { type: "content_block_start", index: 0, content_block: { type: "other", name: "text" } },
+    { type: "content_block_start", index: 0, content_block: { type: "text" } },
   ],
   [
     "tool_use block start",
@@ -180,7 +180,7 @@ describe("parseAnthropicEvent", () => {
     expect(detail(null)).toEqual({ type: "", message: "{}" });
   });
 
-  it("is classified as an unexpected failure, like the Python errors it replaces", () => {
+  it("is classified as an unexpected failure (KIND_UNKNOWN)", () => {
     expect(llmErrorKind(new ProviderEventError("x"))).toBe(KIND_UNKNOWN);
   });
 });
@@ -211,10 +211,9 @@ describe("readAnthropicUsage", () => {
   it("a report that does not parse is ignored with a warning naming the event and the path, never the value", () => {
     installerCrochetJournal((_level, message) => void lines.push(message));
     expect(readAnthropicUsage({ input_tokens: "987654" }, "message_delta")).toBeUndefined();
-    expect(lines.filter((l) => l.includes("usage ignored"))).toEqual([
-      expect.stringContaining("message_delta usage ignored"),
+    expect(lines.filter((l) => l.includes("usage report ignored"))).toEqual([
+      expect.stringContaining("message_delta usage at input_tokens is not a token report"),
     ]);
-    expect(lines.join("\n")).toContain("at input_tokens");
     expect(lines.join("\n")).not.toContain("987654");
     for (const bad of [
       5,

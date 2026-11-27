@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/providers/ecart-anthropic.ts — écart voulu à l'ancien cœur Python : la réflexion adaptative (Claude ≥ 4.6) est demandée aussi avec des outils. */
+/** apps/core/test/llm/providers/ecart-anthropic.ts — deliberate deviations from the recorded Python vectors: adaptive thinking requested with tools too (`corpsAnthropicTs`), an error event without message quoted as JSON (`fluxAnthropicTs`). */
 type Dict = Record<string, unknown>;
 
 interface StreamOutcome {

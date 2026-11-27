@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/providers/characterization-anthropic-events.test.ts — today's reading of Anthropic stream events: recorded streams with one field altered at a time. */
+/** apps/core/test/llm/providers/characterization-anthropic-events.test.ts — reading of Anthropic stream events: recorded streams with one field altered at a time. */
 import "../environnement-fournisseurs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -472,6 +472,19 @@ const BLOCK_START: Case[] = [
       '{"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {}}',
     ),
     expect: NO_VIDE_CALL,
+  },
+  {
+    name: "server tool block with its input deltas, then its result block (documented web search)",
+    base: "tools",
+    alter: insert(
+      13,
+      'data: {"type": "content_block_start", "index": 4, "content_block": {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {}}}',
+      'data: {"type": "content_block_delta", "index": 4, "delta": {"type": "input_json_delta", "partial_json": "{\\"query\\": \\"m\\"}"}}',
+      'data: {"type": "content_block_stop", "index": 4}',
+      'data: {"type": "content_block_start", "index": 5, "content_block": {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": [{"type": "web_search_result", "title": "t", "url": "https://e.x"}]}}',
+      'data: {"type": "content_block_stop", "index": 5}',
+    ),
+    expect: {},
   },
   {
     name: "unknown block type",
@@ -1075,6 +1088,6 @@ for (const [group, cases] of [
   ["block lifecycle", BLOCK_LIFECYCLE],
   ["error events", ERRORS],
 ] as const)
-  describe(`Anthropic stream events today: ${group}`, () => {
+  describe(`Anthropic stream events: ${group}`, () => {
     for (const c of cases) it(c.name, check(c));
   });

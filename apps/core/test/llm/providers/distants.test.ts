@@ -531,7 +531,7 @@ describe("Anthropic stream: block lifecycle", () => {
     ]);
   });
 
-  it("text and thinking deltas are kept whatever block they name, as before", async () => {
+  it("text and thinking deltas are kept whatever known block they name, or none", async () => {
     serve([
       start(0, { type: "thinking", thinking: "", signature: "" }),
       delta(0, { type: "thinking_delta", thinking: "a" }),
@@ -565,6 +565,60 @@ describe("Anthropic stream: block lifecycle", () => {
     expect([r.thinking_blocks, r.tool_calls]).toEqual([
       [{ type: "thinking", thinking: "p", signature: "S" }],
       [{ id: "t1", type: "function", function: { name: "f", arguments: "{}" } }],
+    ]);
+  });
+
+  it("a block of unknown type is skipped whole, input deltas included (documented web search)", async () => {
+    serve([
+      start(0, { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: {} }),
+      delta(0, { type: "input_json_delta", partial_json: '{"query": "m"}' }),
+      delta(0, { type: "text_delta", text: "hidden" }),
+      stop(0),
+      start(1, { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [] }),
+      stop(1),
+      start(2, { type: "text", text: "" }),
+      delta(2, { type: "text_delta", text: "found" }),
+      stop(2),
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect([r.content, r.tool_calls]).toEqual(["found", []]);
+  });
+
+  it("a tool block still open at the end of the stream emits no call, with one warning naming its index", async () => {
+    const { installerCrochetJournal } = await import("../../../src/journal");
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      serve([
+        start(3, { type: "tool_use", id: "t1", name: "f" }),
+        delta(3, { type: "input_json_delta", partial_json: '{"secret": 1}' }),
+      ]);
+      const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+      expect(r.tool_calls).toEqual([]);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    const warned = lines.filter((l) => l.includes("tool block open at the end of the stream"));
+    expect(warned).toEqual([expect.stringContaining("tool block 3 never stopped")]);
+    expect(warned.join("")).not.toContain("secret");
+  });
+
+  it("two usage reports that do not parse in one stream give one warning", async () => {
+    const { installerCrochetJournal } = await import("../../../src/journal");
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      serve([
+        { type: "message_start", message: { usage: { input_tokens: "12" } } },
+        { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: -1 } },
+      ]);
+      const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+      expect(r.usage.prompt_tokens).toBe(0);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    expect(lines.filter((l) => l.includes("usage report ignored"))).toEqual([
+      expect.stringContaining("message_start usage at input_tokens is not a token report"),
     ]);
   });
 

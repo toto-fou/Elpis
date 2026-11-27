@@ -383,12 +383,12 @@ export function resolveAccess(
   let gestion: boolean;
   let sourceGestion: string;
   if (up.can_manage_models !== null && up.can_manage_models !== undefined) {
-    gestion = veritePy(up.can_manage_models);
+    gestion = up.can_manage_models;
     sourceGestion = "user";
   } else {
     const vals = groupes
       .filter((g) => g.can_manage_models !== null && g.can_manage_models !== undefined)
-      .map((g) => veritePy(g.can_manage_models));
+      .map((g) => g.can_manage_models === true);
     if (vals.length > 0) {
       gestion = vals.some((v) => v);
       sourceGestion = "groups";
@@ -451,8 +451,8 @@ function uidOuNul(userId: unknown): number | null {
 }
 
 function resoudre(ctx: Contexte | null, isAdmin: boolean | null | undefined): Acces {
-  if (ctx === null) return resolveAccess(null, [], { isAdmin: veritePy(isAdmin) });
-  const admin = isAdmin === null || isAdmin === undefined ? ctx.is_admin : veritePy(isAdmin);
+  if (ctx === null) return resolveAccess(null, [], { isAdmin: isAdmin === true });
+  const admin = isAdmin === null || isAdmin === undefined ? ctx.is_admin : isAdmin;
   return resolveAccess(ctx.user, ctx.groups, { isAdmin: admin });
 }
 

@@ -152,7 +152,7 @@ export async function resolveLlmTarget(
       raison = "provider";
     }
   }
-  if (ligne !== null && veritePy(ligne) && actif(ligne) && veritePy(ligne.key_error)) {
+  if (ligne !== null && veritePy(ligne) && actif(ligne) && ligne.key_error) {
     ligne = null;
     raison = "key";
   }

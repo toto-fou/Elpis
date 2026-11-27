@@ -227,13 +227,13 @@ export async function refusSessionDAutrui(sessionId: unknown, username: string):
   });
 }
 
-/** Corps JSON d'une réponse du service (valeurs lues comme Python : `1.0` reste `1.0`) ; `null` si ce n'est pas du JSON. */
+/** Corps JSON d'une réponse du service (valeurs lues comme Python : `1.0` reste `1.0`) ; `undefined` (avec un avertissement) si ce n'est pas du JSON. */
 function decoderCorps(texte: string): unknown {
   try {
     return pyJsonLoads(texte);
   } catch (e) {
     warnNameOnly("[browser] response body is not JSON", e);
-    return null;
+    return undefined;
   }
 }
 
@@ -377,7 +377,8 @@ export class ClientNavigateur {
     }
     if (r.statut === 410) return errPw("Session expired", "reopen with pw_session(action='start')");
     if (r.statut !== 200) {
-      const c = parseServiceError(decoderCorps(r.texte));
+      const corps = decoderCorps(r.texte);
+      const c = corps === undefined ? null : parseServiceError(corps);
       const msg = c !== null && c.fields.error !== "" ? c.fields.error : null;
       const onglet =
         c !== null && msg

@@ -165,7 +165,7 @@ export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale
       }
     }
     const nom = safeSlice(a.name, 0, 200);
-    const ancetres = a.ancestors === undefined ? [] : parseAncestors(a.ancestors);
+    const ancetres = a.ancestors === undefined || a.ancestors === null ? [] : parseAncestors(a.ancestors);
     if (ancetres === null) return null;
     return await verrouAx.avec(() =>
       b.transaction(async (x) => {

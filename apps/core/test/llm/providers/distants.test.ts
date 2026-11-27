@@ -531,7 +531,7 @@ describe("Anthropic stream: block lifecycle", () => {
     ]);
   });
 
-  it("text and thinking deltas are kept whatever known block they name, or none", async () => {
+  it("text and thinking deltas are kept whatever block they name: known, unknown kind, no block, or none", async () => {
     serve([
       start(0, { type: "thinking", thinking: "", signature: "" }),
       delta(0, { type: "thinking_delta", thinking: "a" }),
@@ -541,11 +541,16 @@ describe("Anthropic stream: block lifecycle", () => {
       delta(5, { type: "text_delta", text: "x" }),
       delta(6, { type: "thinking_delta", thinking: "c" }),
       delta(7, { type: "signature_delta", signature: "Z" }),
+      start(8, { type: "future_block" }),
+      delta(8, { type: "text_delta", text: "y" }),
+      delta(8, { type: "thinking_delta", thinking: "d" }),
+      { type: "content_block_start", index: 9 },
+      delta(9, { type: "text_delta", text: "z" }),
     ]);
     const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
     expect([r.content, r.thinking, r.thinking_blocks]).toEqual([
-      "x",
-      "abc",
+      "xyz",
+      "abcd",
       [{ type: "thinking", thinking: "ab", signature: "S" }],
     ]);
   });

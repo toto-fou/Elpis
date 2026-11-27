@@ -782,6 +782,40 @@ const BLOCK_LIFECYCLE: Case[] = [
   },
   { name: "text delta without index", base: "text", alter: edit(3, '"index": 0, ', ""), expect: {} },
   {
+    name: "text delta on a block of unknown kind",
+    base: "text",
+    alter: insert(
+      6,
+      'data: {"type": "content_block_start", "index": 5, "content_block": {"type": "future_block"}}',
+      'data: {"type": "content_block_delta", "index": 5, "delta": {"type": "text_delta", "text": "X"}}',
+    ),
+    expect: {
+      result: { content: "BonXjour" },
+      events: [
+        ["content", "Bon"],
+        ["content", "X"],
+        ["content", "jour  "],
+      ],
+    },
+  },
+  {
+    name: "text delta after a start without a block",
+    base: "text",
+    alter: insert(
+      6,
+      'data: {"type": "content_block_start", "index": 5}',
+      'data: {"type": "content_block_delta", "index": 5, "delta": {"type": "text_delta", "text": "X"}}',
+    ),
+    expect: {
+      result: { content: "BonXjour" },
+      events: [
+        ["content", "Bon"],
+        ["content", "X"],
+        ["content", "jour  "],
+      ],
+    },
+  },
+  {
     name: "thinking delta for an index never started",
     base: "tools",
     alter: insert(

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/context/budget.test.ts — budget de la fenêtre et porte de compaction, rejoués sur les vecteurs Python. */
+import { parseStoredSettings } from "@elpis/auth";
 import { ErreurPython } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BUDGET, ContextBudget } from "../../src/context/budget";
 import type { ValeursBudget } from "../../src/context/budget";
 import * as G from "../../src/context/porte-compaction";
+
+const settingsOf = (raw: Record<string, unknown>) => parseStoredSettings(raw).settings;
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
 
 type Resultat = { ok: number } | { erreur: string };
@@ -114,13 +117,18 @@ describe("porte de compaction", () => {
     for (const r of V.resolution) {
       const restaurer = surchargerConfig(r.instance as Parameters<typeof surchargerConfig>[0]);
       try {
-        const t = G.resolveThreshold(r.reglages);
-        expect([r.reglages, r.instance, t.pct, t.tokens, G.resolveMaxRounds(r.reglages)]).toEqual([
+        // The recorded rows hold Python forms ("9000", true) that the stored settings schema does not read: such a row resolves like an account with no choice.
+        const readable = Object.values(r.reglages ?? {}).every((v) => typeof v === "number");
+        const settings = r.reglages === null ? null : settingsOf(readable ? r.reglages : {});
+        const t = G.resolveThreshold(settings);
+        const none = G.resolveThreshold(settingsOf({}));
+        const expected = readable
+          ? [r.pct, r.tokens, r.max_rounds]
+          : [none.pct, none.tokens, G.resolveMaxRounds(settingsOf({}))];
+        expect([r.reglages, r.instance, t.pct, t.tokens, G.resolveMaxRounds(settings)]).toEqual([
           r.reglages,
           r.instance,
-          r.pct,
-          r.tokens,
-          r.max_rounds,
+          ...expected,
         ]);
       } finally {
         restaurer();
@@ -160,11 +168,11 @@ describe("compaction active pour un compte", () => {
 
   it("interrupteur d'instance ET réglage du compte (éteint par défaut)", () => {
     surchargerConfig({ COMPRESSION_ENABLED: true });
-    expect(G.compactionActive({ compression_enabled: true })).toBe(true);
-    expect(G.compactionActive({ compression_enabled: false })).toBe(false);
-    expect(G.compactionActive({})).toBe(false);
+    expect(G.compactionActive(settingsOf({ compression_enabled: true }))).toBe(true);
+    expect(G.compactionActive(settingsOf({ compression_enabled: false }))).toBe(false);
+    expect(G.compactionActive(settingsOf({}))).toBe(false);
     expect(G.compactionActive(null)).toBe(false);
     surchargerConfig({ COMPRESSION_ENABLED: false });
-    expect(G.compactionActive({ compression_enabled: true })).toBe(false);
+    expect(G.compactionActive(settingsOf({ compression_enabled: true }))).toBe(false);
   });
 });

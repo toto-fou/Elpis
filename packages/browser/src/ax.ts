@@ -536,7 +536,7 @@ export async function renderFocusedDomForPrompt(
     return `KNOWN UI: ${cheminInerte(site)}\nFOCUSED ON: [${cheminInerte(currentPath)}] (no DOM recorded yet, use pw_page(op='inspect') to discover)`;
   const byId = page.byId;
   let courant: NoeudDom | undefined;
-  if (veritePy(options.currentNodeId) && byId.has(options.currentNodeId as number))
+  if ((options.currentNodeId ?? 0) !== 0 && byId.has(options.currentNodeId as number))
     courant = byId.get(options.currentNodeId as number);
   else
     courant = [...byId.values()]
@@ -564,7 +564,7 @@ export async function renderFocusedDomForPrompt(
     });
     lignes.push("");
   }
-  const parent = veritePy(courant.parent_id) ? byId.get(courant.parent_id as number) : undefined;
+  const parent = (courant.parent_id ?? 0) !== 0 ? byId.get(courant.parent_id as number) : undefined;
   if (parent !== undefined) {
     const freres = parent.children.filter((c) => c.id !== courant.id);
     if (freres.length) {

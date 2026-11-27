@@ -109,7 +109,7 @@ export function errPw(
   options: { code?: string; message?: string; fix?: string | null; [cle: string]: unknown } = {},
 ): Dict {
   const { code, message, fix, ...contexte } = options;
-  const correctif = (veritePy(fix) ? fix : hint) || null;
+  const correctif = (fix ? fix : hint) || null;
   return err(code || codeNavigateur(msg), sansAnsi(message || strPy(msg)), { ...contexte, fix: correctif });
 }
 

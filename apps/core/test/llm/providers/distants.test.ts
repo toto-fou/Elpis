@@ -499,6 +499,87 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
   });
 });
 
+describe("Anthropic stream: block lifecycle", () => {
+  const target = (): { baseUrl: string; apiKey: string; model: string } => ({
+    baseUrl: s.url,
+    apiKey: "k",
+    model: "",
+  });
+  const serve = (events: readonly unknown[]): void => {
+    s.sse(
+      "POST /v1/messages",
+      events.map((e) => `data: ${JSON.stringify(e)}`),
+    );
+  };
+  const start = (index: number, block: Dict): Dict => ({
+    type: "content_block_start",
+    index,
+    content_block: block,
+  });
+  const delta = (index: number, d: Dict): Dict => ({ type: "content_block_delta", index, delta: d });
+  const stop = (index: number): Dict => ({ type: "content_block_stop", index });
+
+  it("a stream without block indexes is block 0", async () => {
+    serve([
+      { type: "content_block_start", content_block: { type: "tool_use", id: "t1", name: "f" } },
+      { type: "content_block_delta", delta: { type: "input_json_delta", partial_json: '{"a": 1}' } },
+      { type: "content_block_stop" },
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect(r.tool_calls).toEqual([
+      { id: "t1", type: "function", function: { name: "f", arguments: '{"a": 1}' } },
+    ]);
+  });
+
+  it("text and thinking deltas are kept whatever block they name, as before", async () => {
+    serve([
+      start(0, { type: "thinking", thinking: "", signature: "" }),
+      delta(0, { type: "thinking_delta", thinking: "a" }),
+      stop(0),
+      delta(0, { type: "thinking_delta", thinking: "b" }),
+      delta(0, { type: "signature_delta", signature: "S" }),
+      delta(5, { type: "text_delta", text: "x" }),
+      delta(6, { type: "thinking_delta", thinking: "c" }),
+      delta(7, { type: "signature_delta", signature: "Z" }),
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect([r.content, r.thinking, r.thinking_blocks]).toEqual([
+      "x",
+      "abc",
+      [{ type: "thinking", thinking: "ab", signature: "S" }],
+    ]);
+  });
+
+  it("a block is emitted once: a stop for a block that is not open changes nothing", async () => {
+    serve([
+      start(0, { type: "thinking", thinking: "p", signature: "S" }),
+      stop(0),
+      stop(0),
+      start(1, { type: "tool_use", id: "t1", name: "f" }),
+      delta(1, { type: "input_json_delta", partial_json: "{}" }),
+      stop(1),
+      stop(1),
+      stop(9),
+    ]);
+    const r = await m.anthropic.consumeStream(target(), { model: "c" }, {});
+    expect([r.thinking_blocks, r.tool_calls]).toEqual([
+      [{ type: "thinking", thinking: "p", signature: "S" }],
+      [{ id: "t1", type: "function", function: { name: "f", arguments: "{}" } }],
+    ]);
+  });
+
+  it("tool arguments need an open tool block: never opened, another type, or already stopped", async () => {
+    const tool = start(0, { type: "tool_use", id: "t1", name: "f" });
+    for (const before of [[], [start(0, { type: "thinking" })], [tool, stop(0)]]) {
+      serve([...before, delta(0, { type: "input_json_delta", partial_json: "{}" })]);
+      await expect(m.anthropic.consumeStream(target(), { model: "c" }, {})).rejects.toMatchObject({
+        name: "ProviderEventError",
+        message: "Anthropic stream event content_block_delta names no open tool block",
+      });
+    }
+  });
+});
+
 describe("découverte des modèles d'un connecteur (vecteurs Python)", () => {
   type CasDecouverte = Extract<VecteursDistants["decouverte"][number], { ligne: Dict }>;
 

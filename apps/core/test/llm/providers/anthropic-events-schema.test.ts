@@ -145,6 +145,22 @@ describe("parseAnthropicEvent", () => {
     }
   });
 
+  it("an absent index is block 0; a present one must be a safe integer >= 0", () => {
+    expect(parseAnthropicEvent({ type: "content_block_stop" })).toEqual({
+      type: "content_block_stop",
+      index: 0,
+    });
+    expect(parseAnthropicEvent({ type: "content_block_delta", delta: null })).toEqual({
+      type: "content_block_delta",
+      index: 0,
+      delta: null,
+    });
+    for (const index of [null, -1, 1.5, "0", 2 ** 53])
+      expect(() => parseAnthropicEvent({ type: "content_block_stop", index })).toThrow(
+        "Anthropic stream event content_block_stop is malformed at index",
+      );
+  });
+
   it("a redacted thinking block is the decoded object itself", () => {
     const block = JSON.parse('{"type": "redacted_thinking", "data": "xx", "extra": {"k": 1}}') as unknown;
     const event = parseAnthropicEvent({ type: "content_block_start", index: 1, content_block: block });

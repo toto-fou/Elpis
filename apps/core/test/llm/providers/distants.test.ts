@@ -354,78 +354,6 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     }
   });
 
-  it("chemin classique : reprise d'une panne transitoire tant que rien n'a été streamé, puis méta du tour", async () => {
-    vi.spyOn(Math, "random").mockReturnValue(0);
-    let tour = 0;
-    s.route("POST /v1/messages", (_q, rep) => {
-      if (tour++ === 0) {
-        rep.writeHead(529, { "content-type": "application/json" });
-        rep.end('{"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}');
-        return;
-      }
-      rep.writeHead(200, { "content-type": "text/event-stream" });
-      rep.end(
-        [
-          'data: {"type": "message_start", "message": {"model": "claude-x", "usage": {"input_tokens": 3}}}',
-          'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": "hmm"}}',
-          'data: {"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": "ok"}}',
-          'data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 2}}',
-        ].join("\n") + "\n",
-      );
-    });
-    const jetons: string[] = [];
-    const cible = { baseUrl: s.url, apiKey: "k", model: "claude-sonnet-4-6" };
-    const connecteur = new m.cible.LlmTarget({
-      isDefault: false,
-      wire: "anthropic",
-      providerType: "anthropic",
-    });
-    const [pense, contenu, meta] = await m.cible.useLlmTarget(connecteur, () =>
-      m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-        target: cible,
-        onContentToken: (t) => void jetons.push(t),
-      }),
-    );
-    expect([pense, contenu, jetons, tour]).toEqual(["hmm", "ok", ["ok"], 2]);
-    expect(meta).toEqual({
-      usage: {
-        prompt_tokens: 3,
-        completion_tokens: 2,
-        total_tokens: 5,
-        cache_read_input_tokens: 0,
-        cache_creation_input_tokens: 0,
-      },
-      timings: {},
-      model: "claude-x",
-      thinking: "hmm",
-      finish_reason: "stop",
-      truncated: false,
-      truncated_in_think: false,
-      thinking_tokens: 1,
-      thinking_tokens_estimated: true,
-    });
-    expect(s.sur("/v1/messages")[1]?.json()).toMatchObject({
-      model: "claude-sonnet-4-6",
-      max_tokens: 8192,
-      stream: true,
-    });
-  });
-
-  it("chemin classique : refus définitif (4xx) = message actionnable sans nouvelle tentative", async () => {
-    s.json(
-      "POST /v1/messages",
-      { type: "error", error: { type: "invalid_request_error", message: "prompt is too long" } },
-      400,
-    );
-    const [pense, contenu, meta] = await m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-      target: { baseUrl: s.url, apiKey: "k", model: "" },
-    });
-    expect(pense).toBe("");
-    expect(contenu).toMatch(/^⚠ Erreur LLM : La conversation dépasse la fenêtre de contexte/);
-    expect(meta).toEqual({ usage: {}, timings: {}, error: true });
-    expect(s.sur("/v1/messages")).toHaveLength(1);
-  });
-
   it("chemin outils : appels OpenAI, blocs de réflexion signés gardés, finish_reason ; annulation propagée", async () => {
     s.sse("POST /v1/messages", [
       'data: {"type": "content_block_start", "index": 0, "content_block": {"type": "thinking"}}',
@@ -475,21 +403,24 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     let stop = false;
     const avant = s.deconnexions;
     await expect(
-      m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-        target: cible,
-        isCancelled: () => stop,
-        onContentToken: () => {
-          stop = true;
+      m.anthropic.consumeStream(
+        cible,
+        { model: "c" },
+        {
+          isCancelled: () => stop,
+          onContentToken: () => {
+            stop = true;
+          },
         },
-      }),
+      ),
     ).rejects.toBeInstanceOf(m.client.CancelledError);
     const ctl = new AbortController();
     await expect(
-      m.anthropic.anthropicChatStream([{ role: "user", content: "x" }], {
-        target: cible,
-        signal: ctl.signal,
-        onContentToken: () => ctl.abort(),
-      }),
+      m.anthropic.consumeStream(
+        cible,
+        { model: "c" },
+        { signal: ctl.signal, onContentToken: () => ctl.abort() },
+      ),
     ).rejects.toBeInstanceOf(m.client.CancelledError);
     await attendre(50);
     expect(s.deconnexions).toBe(avant + 2);

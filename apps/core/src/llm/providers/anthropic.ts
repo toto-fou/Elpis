@@ -13,24 +13,14 @@ import {
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
-import { config, parseJsonPy } from "@elpis/config";
+import { parseJsonPy } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
-import { avecFlux, CancelledError, estAnnulation, getLlmClient } from "../client-http";
+import { avecFlux, CancelledError, getLlmClient } from "../client-http";
 import type { ReponseFlux } from "../client-http";
-import { measureThinkingTokens } from "../jetons-raisonnement";
 import { executions } from "../ports";
-import {
-  KIND_UNKNOWN,
-  llmErrorIsFatal,
-  llmErrorKind,
-  llmErrorUserMessage,
-  noteLlmSuccess,
-  providerHttpError,
-  ProviderError,
-  retryPause,
-} from "../reprises";
+import { providerHttpError, ProviderError } from "../reprises";
 import type { CibleTransport } from "./openai-compat";
 
 const log = journal("anthropic");
@@ -604,87 +594,6 @@ export interface OptionsChat {
   samplingOverride?: unknown;
   chatId?: string | null;
   signal?: AbortSignal;
-}
-
-/** Chemin classique : `[thinking, content, meta]`, relancé tant que rien n'a été streamé et que la panne est transitoire. */
-export async function anthropicChatStream(
-  messages: readonly unknown[],
-  options: OptionsChat,
-): Promise<[string, string, Dict]> {
-  const body = buildBody(options.target, messages, {
-    toolsPayload: null,
-    samplingOverride: options.samplingOverride,
-    thinkingMode: options.thinkingMode ?? false,
-    model: options.model ?? null,
-    stream: true,
-  });
-  let streame = false;
-  const marquer = (cb: SurJeton): SurJeton =>
-    cb
-      ? async (jeton: string): Promise<void> => {
-          streame = true;
-          await cb(jeton);
-        }
-      : null;
-  const surContenu = marquer(options.onContentToken);
-  const surPensee = marquer(options.onThinkingToken);
-  let tentative = 0;
-  let res: Dict;
-  for (;;) {
-    try {
-      res = await consumeStream(options.target, body, {
-        onContentToken: surContenu,
-        onThinkingToken: surPensee,
-        isCancelled: options.isCancelled,
-        signal: options.signal,
-      });
-      noteLlmSuccess();
-      break;
-    } catch (e) {
-      if (estAnnulation(e)) throw e;
-      log.warn(
-        `échec stream (essai ${tentative + 1}) : ${String(e instanceof Error ? e.message : e).slice(0, 200)}`,
-      );
-      if (
-        tentative < intPy(config.LLAMA_RETRIES) &&
-        !streame &&
-        !llmErrorIsFatal(e) &&
-        llmErrorKind(e) !== KIND_UNKNOWN &&
-        !(options.isCancelled && options.isCancelled())
-      ) {
-        await retryPause(e, tentative, {
-          isCancelled: options.isCancelled,
-          label: "anthropic_classic",
-          signal: options.signal,
-        });
-        tentative += 1;
-        continue;
-      }
-      return ["", `⚠ Erreur LLM : ${llmErrorUserMessage(e)}`, { usage: {}, timings: {}, error: true }];
-    }
-  }
-  const fin = finishFromStopReason(res["stop_reason"], { hasToolCalls: false });
-  const meta: Dict = {
-    usage: res["usage"],
-    timings: {},
-    model: res["model"],
-    thinking: res["thinking"],
-    finish_reason: fin,
-    truncated: fin === "length",
-    truncated_in_think: Boolean(fin === "length" && !res["content"] && res["thinking"]),
-  };
-  try {
-    const [tt, estime] = await measureThinkingTokens((res["thinking"] as string) || "", {
-      modelId: options.model || null,
-      usage: res["usage"],
-      outputTokens: getPy(res["usage"] ?? {}, "completion_tokens", 0),
-    });
-    meta["thinking_tokens"] = tt;
-    meta["thinking_tokens_estimated"] = estime;
-  } catch (e) {
-    log.debug(`tokens de réflexion non mesurés : ${String(e)}`);
-  }
-  return [res["thinking"] as string, res["content"] as string, meta];
 }
 
 /** Refus 400 qui cite la réflexion (bloc lié à un autre historique, bloc attendu absent), levé avant tout jeton. */

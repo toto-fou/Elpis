@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** packages/fichiers/src/historique.ts — historique des fichiers modifiés pendant une session (shared_infra/sandbox/file_history.py) : mêmes fichiers, même verrou et mêmes entrées que les services Python. */
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import type { Dirent } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -10,24 +19,24 @@ import { deflateSync, inflateSync } from "node:zlib";
 import {
   clesOrdonnees,
   comparePointsDeCode,
-  ErreurPython,
   estDict,
   estErreurValeur,
   FlottantPy,
-  getPy,
   HttpError,
-  itemPy,
+  isErrno,
   journalDe,
   lireTextePy,
-  nomTypePy,
+  parseStoredJson,
   poserCle,
   pyJsonDumps,
   pyJsonLoads,
-  veritePy,
+  warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
+import { parseHistoryIndex, parseSessionMeta } from "./history-schema";
+import type { HistoryEntry, HistoryIndexView } from "./history-schema";
 import { warnUnlessMissing } from "./trace";
 
 /** Au-delà : version notée, contenu non gardé. */
@@ -66,18 +75,113 @@ export function dossierCompte(uid: number): string {
   return path.join(racineHistorique(), String(Math.trunc(uid)));
 }
 
-function estErreurOs(e: unknown): boolean {
-  return typeof (e as { code?: unknown } | null)?.code === "string";
-}
-
-/** `_read_json` : défaut si le fichier manque, ne se lit pas ou n'est pas du JSON. */
-function lireJson(p: string, defaut: unknown): unknown {
+/** A file read as text, or `null` when it is absent; any other failure is thrown for the caller to decide. */
+function readTextOrNull(p: string): string | null {
   try {
-    return pyJsonLoads(lireTextePy(p));
+    return lireTextePy(p);
   } catch (e) {
-    if (estErreurOs(e) || estErreurValeur(e)) return defaut;
+    if (isErrno(e, "ENOENT")) return null;
     throw e;
   }
+}
+
+/** The text is not JSON, not valid UTF-8, or has an integer too long: unreadable, as opposed to a failure of the disk. */
+const isUnreadable = (e: unknown): boolean => estErreurValeur(e) || e instanceof SyntaxError;
+
+/** A readable entry: the parsed value decides, the raw one (and its raw `versions`) is what is completed and rewritten. */
+interface ReadEntry {
+  readonly parsed: HistoryEntry;
+  readonly raw: Dict;
+  readonly rawVersions: unknown[];
+}
+/** An index decoded twice: `raw` (lossless, the only thing rewritten or forwarded), and its readable entries by path. */
+interface IndexRead {
+  readonly raw: Dict;
+  readonly entries: ReadonlyMap<string, ReadEntry>;
+  readonly unreadable: HistoryIndexView["unreadable"];
+}
+type IndexState =
+  | { readonly state: "ok"; readonly index: IndexRead }
+  | { readonly state: "absent" }
+  | { readonly state: "unreadable" }
+  | { readonly state: "failed"; readonly error: unknown };
+
+function readIndex(p: string): IndexState {
+  let text: string | null;
+  let raw: unknown;
+  let view: HistoryIndexView | null;
+  try {
+    text = readTextOrNull(p);
+    if (text === null) return { state: "absent" };
+    raw = pyJsonLoads(text);
+    view = parseHistoryIndex(parseStoredJson(text));
+  } catch (e) {
+    return isUnreadable(e) ? { state: "unreadable" } : { state: "failed", error: e };
+  }
+  if (view === null || !estDict(raw)) return { state: "unreadable" };
+  const entries = new Map<string, ReadEntry>();
+  for (const [path, parsed] of view.entries) {
+    const entry = raw[path];
+    const rawVersions = estDict(entry) ? entry["versions"] : undefined;
+    if (estDict(entry) && Array.isArray(rawVersions)) entries.set(path, { parsed, raw: entry, rawVersions });
+  }
+  return { state: "ok", index: { raw, entries, unreadable: view.unreadable } };
+}
+
+const emptyIndex = (): IndexRead => ({ raw: {}, entries: new Map(), unreadable: [] });
+
+/** Name of an error class, for a warning that must not carry the message. */
+const describeName = (e: unknown): string => (e instanceof Error ? e.name : "non-error");
+
+/** One warning for the entries skipped by a read (their paths and the first problem inside each, never a value). */
+function warnSkippedEntries(index: IndexRead): void {
+  if (index.unreadable.length === 0) return;
+  const shown = index.unreadable.slice(0, 5).map((u) => `${u.path} (${u.at})`);
+  const more =
+    index.unreadable.length > shown.length ? ` +${index.unreadable.length - shown.length} more` : "";
+  warnThrottled("[files] history entries skipped", new Error(shown.join(", ") + more));
+}
+
+/** The index for a reader: an index that cannot be read serves an empty list, with a warning; unreadable entries are skipped with a warning. */
+function indexForReading(p: string): IndexRead {
+  const s = readIndex(p);
+  if (s.state === "ok") {
+    warnSkippedEntries(s.index);
+    return s.index;
+  }
+  if (s.state === "unreadable") warnThrottled("[files] history index unreadable", new Error(p));
+  else if (s.state === "failed")
+    warnThrottled("[files] history index not read", new Error(`${p}: ${describeName(s.error)}`));
+  return emptyIndex();
+}
+
+/** An index that cannot be read is moved to a name that does not exist yet (`index.json.unreadable`, then `.1`, `.2`…), never over an earlier copy; the file is linked under the new name before the old one is removed. A failure is thrown. */
+function setIndexAside(p: string): void {
+  for (let n = 0; n < 1000; n++) {
+    const target = n === 0 ? `${p}.unreadable` : `${p}.unreadable.${n}`;
+    try {
+      linkSync(p, target);
+    } catch (e) {
+      if (isErrno(e, "EEXIST")) continue;
+      throw e;
+    }
+    unlinkSync(p);
+    journalDe("file_history").error(`[file_history] ${p} unreadable, set aside as ${target}`);
+    return;
+  }
+  throw new Error("no free name to set the unreadable index aside");
+}
+
+/** The index a write starts from: the file, an empty one when absent, an empty one after the unreadable file was set aside; any disk failure throws. */
+function indexForWriting(p: string): IndexRead {
+  const s = readIndex(p);
+  if (s.state === "ok") {
+    warnSkippedEntries(s.index);
+    return s.index;
+  }
+  if (s.state === "failed") throw s.error;
+  if (s.state === "unreadable") setIndexAside(p);
+  return emptyIndex();
 }
 
 /** `_write_json` : temporaire `<nom>.<pid>.tmp` puis remplacement ; une demi-paire lève comme l'encodage UTF-8 de Python. */
@@ -199,11 +303,24 @@ async function demarrerSansVerrou(uid: number): Promise<string> {
   return sid;
 }
 
-/** Id de `session.json` s'il est un texte non vide. */
-function idEnregistre(uid: number): string | null {
-  const cur = lireJson(path.join(dossierCompte(uid), "session.json"), {});
-  const sid = estDict(cur) ? getPy(cur, "id") : null;
-  return typeof sid === "string" && sid ? sid : null;
+/** `session.json` read both ways: the id that parsed, and `started` as written (forwarded as is when it parses). */
+function readSession(uid: number): { id: string | null; started: unknown } {
+  const p = path.join(dossierCompte(uid), "session.json");
+  let raw: unknown;
+  let meta;
+  try {
+    const text = readTextOrNull(p);
+    if (text === null) return { id: null, started: null };
+    raw = pyJsonLoads(text);
+    meta = parseSessionMeta(parseStoredJson(text));
+  } catch (e) {
+    warnThrottled("[files] history session file not read", new Error(`${p}: ${describeName(e)}`));
+    return { id: null, started: null };
+  }
+  if (meta.badKeys.length)
+    warnThrottled("[files] history session file keys refused", new Error(`${p}: ${meta.badKeys.join(",")}`));
+  const started = meta.startedValid && estDict(raw) && Object.hasOwn(raw, "started") ? raw["started"] : null;
+  return { id: meta.id, started };
 }
 
 /** `start_session` (au login) : nouvelle session, anciennes élaguées ; un échec est journalisé et rend un id jamais écrit. */
@@ -218,12 +335,12 @@ export async function startSession(uid: number): Promise<string> {
 
 /** `_current_unlocked` : à appeler verrou tenu (il n'est pas réentrant). */
 async function courantSansVerrou(uid: number): Promise<string> {
-  return idEnregistre(uid) ?? demarrerSansVerrou(uid);
+  return readSession(uid).id ?? demarrerSansVerrou(uid);
 }
 
 /** `current_session` : session enregistrée, sinon créée sous le verrou. */
 export async function currentSession(uid: number): Promise<string> {
-  const sid = idEnregistre(uid);
+  const sid = readSession(uid).id;
   if (sid !== null) return sid;
   return sousVerrou(uid, () => courantSansVerrou(uid));
 }
@@ -311,27 +428,16 @@ export async function getBlob(uid: number, sha: unknown): Promise<Buffer | null>
   return null;
 }
 
-/** `l[-1]` d'une liste Python ; IndexError si vide, TypeError hors liste. */
-function dernier(l: unknown): unknown {
-  if (!Array.isArray(l)) throw new ErreurPython("TypeError", `'${nomTypePy(l)}' object is not subscriptable`);
-  if (!l.length) throw new ErreurPython("IndexError", "list index out of range");
-  return l[l.length - 1];
-}
-
-/** `ent["versions"]` exigé liste (append, len). */
-function versionsDe(ent: unknown): unknown[] {
-  const vs = itemPy(ent, "versions");
-  if (!Array.isArray(vs))
-    throw new ErreurPython("AttributeError", `'${nomTypePy(vs)}' object has no attribute 'append'`);
-  return vs;
-}
-
 function majCliche(c: Dict, source: string): void {
   poserCle(c, "ts", maintenant());
   poserCle(c, "source", source);
 }
 
-/** `record_write` sous le verrou du compte (session courante tenue). */
+/** Last version of a path as a snapshot: the version, else the original when there is none. */
+const lastSnapshot = (e: HistoryEntry): { sha: string | null; exists: boolean } =>
+  e.versions.at(-1) ?? e.original;
+
+/** `record_write` under the account lock (current session held): the entry is read through its schema, but it is the raw entry that is completed and rewritten with the rest of the index. */
 function noterEcriture(
   uid: number,
   cle: string,
@@ -342,38 +448,38 @@ function noterEcriture(
 ): void {
   const sdir = dossierSession(uid, sid);
   const idxP = path.join(sdir, "index.json");
-  const idx = lireJson(idxP, {});
-  let ent = getPy(idx, cle);
-  if (ent === null) {
-    ent = { original: cliche(sdir, avant), versions: [], created: maintenant() };
+  const index = indexForWriting(idxP);
+  const read = index.entries.get(cle);
+  let rawEntry: Dict;
+  let versions: unknown[];
+  let lastSha: string | null | undefined;
+  if (read === undefined) {
+    if (Object.hasOwn(index.raw, cle)) throw new Error("history entry unreadable, left as it is");
+    versions = [];
+    rawEntry = { original: cliche(sdir, avant), versions, created: maintenant() };
+    lastSha = undefined;
   } else {
-    const vs = versionsDe(ent);
-    const orig = vs.length ? null : getPy(ent, "original");
-    const prec = vs.length ? dernier(vs) : veritePy(orig) ? orig : {};
+    rawEntry = read.raw;
+    versions = read.rawVersions;
+    const prec = lastSnapshot(read.parsed);
     const bsnap = cliche(sdir, avant);
-    const shaAvant = getPy(bsnap, "sha");
-    if (
-      (shaAvant !== null && shaAvant !== getPy(prec, "sha")) ||
-      (avant === null && veritePy(getPy(prec, "exists")))
-    ) {
+    const shaAvant = bsnap["sha"];
+    if ((shaAvant !== null && shaAvant !== prec.sha) || (avant === null && prec.exists)) {
       majCliche(bsnap, "other");
-      vs.push(bsnap);
-    }
+      versions.push(bsnap);
+      lastSha = typeof shaAvant === "string" ? shaAvant : null;
+    } else lastSha = read.parsed.versions.at(-1)?.sha;
   }
   const ver = cliche(sdir, apres);
-  const vs = versionsDe(ent);
-  const der = vs.length ? dernier(vs) : null;
-  const memeQueDernier = der !== null && getPy(der, "sha") === ver["sha"] && ver["sha"] !== null;
+  const memeQueDernier = lastSha !== undefined && lastSha === ver["sha"] && ver["sha"] !== null;
   if (!memeQueDernier) {
     majCliche(ver, src);
-    vs.push(ver);
-    if (vs.length > MAX_VERSIONS) {
-      const garde = [vs[0], ...vs.slice(-(MAX_VERSIONS - 1))];
-      poserCle(ent as Dict, "versions", garde);
-    }
+    versions.push(ver);
+    if (versions.length > MAX_VERSIONS)
+      poserCle(rawEntry, "versions", [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))]);
   }
-  poserCle(idx as Dict, cle, ent);
-  ecrireJson(idxP, idx);
+  poserCle(index.raw, cle, rawEntry);
+  ecrireJson(idxP, index.raw);
 }
 
 /** `record_write` : `avant` sert d'original à la première écriture de la session, `apres` est le contenu écrit (`null` = suppression) ; ne lève jamais. */
@@ -397,7 +503,7 @@ export async function recordWrite(
   }
 }
 
-/** `record_move` : un fichier (ou un dossier et son contenu) renommé garde son historique sous son nouveau nom. */
+/** `record_move`: a file (or a folder and its content) that is renamed keeps its history under its new name; an unreadable entry stays where it is. */
 export async function recordMove(uid: number, ancien: string, nouveau: string): Promise<void> {
   try {
     const a = normRel(ancien);
@@ -406,85 +512,61 @@ export async function recordMove(uid: number, ancien: string, nouveau: string): 
     await sousVerrou(uid, async () => {
       const sdir = dossierSession(uid, await courantSansVerrou(uid));
       const idxP = path.join(sdir, "index.json");
-      const idx = lireJson(idxP, {});
-      if (!estDict(idx)) throw new ErreurPython("TypeError", `'${nomTypePy(idx)}' object is not iterable`);
+      const index = indexForReading(idxP);
       let deplace = false;
-      for (const k of [...clesOrdonnees(idx)]) {
+      for (const k of [...clesOrdonnees(index.raw)]) {
         if (k !== a && !k.startsWith(a + "/")) continue;
         const nk = b + k.slice(a.length);
-        if (Object.hasOwn(idx, nk)) continue;
-        const v = idx[k];
-        delete idx[k];
-        poserCle(idx, nk, v);
-        if (!estDict(v))
-          throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object does not support item assignment`);
-        poserCle(v, "moved_from", k);
+        const moved = index.entries.get(k);
+        if (moved === undefined || Object.hasOwn(index.raw, nk)) continue;
+        delete index.raw[k];
+        poserCle(index.raw, nk, moved.raw);
+        poserCle(moved.raw, "moved_from", k);
         deplace = true;
       }
-      if (deplace) ecrireJson(idxP, idx);
+      if (deplace) ecrireJson(idxP, index.raw);
     });
   } catch (e) {
     journalDe("file_history").error({ err: e }, `[file_history] record_move uid=${uid}`);
   }
 }
 
-/** `-(x or 0)` d'un horodatage. */
-function cleTri(ts: unknown): number {
-  if (!veritePy(ts)) return 0;
-  if (ts instanceof FlottantPy) return -ts.valeur;
-  if (typeof ts === "number") return -ts;
-  if (typeof ts === "bigint") return -Number(ts);
-  if (typeof ts === "boolean") return -Number(ts);
-  throw new ErreurPython("TypeError", `bad operand type for unary -: '${nomTypePy(ts)}'`);
-}
-
-/** `session_info` : session courante, début, fichiers notés (dernier écrit d'abord). */
+/** `session_info`: current session, start, files noted (last written first); the timestamps and the source are those of the raw decode. */
 export async function sessionInfo(uid: number): Promise<Dict> {
   const sid = await currentSession(uid);
-  const meta = lireJson(path.join(dossierCompte(uid), "session.json"), {});
-  const idx = lireJson(path.join(dossierSession(uid, sid), "index.json"), {});
-  if (!estDict(idx))
-    throw new ErreurPython("AttributeError", `'${nomTypePy(idx)}' object has no attribute 'items'`);
-  const fichiers: Dict[] = [];
-  for (const k of clesOrdonnees(idx)) {
-    const e = idx[k];
-    const vsBrut = getPy(e, "versions");
-    const vs = veritePy(vsBrut) ? vsBrut : [];
-    const der = veritePy(vs) ? dernier(vs) : {};
-    const orig = getPy(e, "original");
-    fichiers.push({
-      path: k,
-      versions: longueur(vs),
-      original_exists: veritePy(getPy(veritePy(orig) ? orig : {}, "exists")),
-      deleted: veritePy(der) && !veritePy(getPy(der, "exists", true)),
-      last_ts: getPy(der, "ts"),
-      last_source: getPy(der, "source"),
+  const meta = readSession(uid);
+  const index = indexForReading(path.join(dossierSession(uid, sid), "index.json"));
+  const files: { info: Dict; sortKey: number }[] = [];
+  for (const k of clesOrdonnees(index.raw)) {
+    const read = index.entries.get(k);
+    if (read === undefined) continue;
+    const last = read.parsed.versions.at(-1);
+    const rawLast = read.rawVersions.at(-1);
+    files.push({
+      info: {
+        path: k,
+        versions: read.parsed.versions.length,
+        original_exists: read.parsed.original.exists,
+        deleted: last !== undefined && !last.exists,
+        last_ts: estDict(rawLast) ? (rawLast["ts"] ?? null) : null,
+        last_source: estDict(rawLast) ? (rawLast["source"] ?? null) : null,
+      },
+      sortKey: -(last?.ts ?? 0),
     });
   }
-  const cles = fichiers.map((f) => cleTri(f["last_ts"]));
-  const ordre = fichiers.map((_, i) => i).sort((x, y) => (cles[x] as number) - (cles[y] as number));
-  return { session: sid, started: getPy(meta, "started"), files: ordre.map((i) => fichiers[i]) };
+  files.sort((x, y) => x.sortKey - y.sortKey);
+  return { session: sid, started: meta.started, files: files.map((f) => f.info) };
 }
 
-/** `len(x)` d'une liste, d'un texte ou d'un dict. */
-function longueur(v: unknown): number {
-  if (Array.isArray(v)) return v.length;
-  if (typeof v === "string") return Array.from(v).length;
-  if (estDict(v)) return Object.keys(v).length;
-  throw new ErreurPython("TypeError", `object of type '${nomTypePy(v)}' has no len()`);
-}
-
-/** `file_entry` : entrée du fichier dans la session courante, augmentée de `path` ; `null` si absente. */
+/** `file_entry`: the entry of the file in the current session, with `path` added; `null` when absent or unreadable. */
 export async function fileEntry(uid: number, rel: string): Promise<Dict | null> {
   const cle = normRel(rel);
   if (!cle) return null;
-  const idx = lireJson(path.join(dossierSession(uid, await currentSession(uid)), "index.json"), {});
-  const e = getPy(idx, cle);
-  if (!veritePy(e)) return null;
-  if (!estDict(e))
-    throw new ErreurPython("ValueError", "dictionary update sequence element #0 has wrong length");
+  const index = indexForReading(path.join(dossierSession(uid, await currentSession(uid)), "index.json"));
+  const read = index.entries.get(cle);
+  if (read === undefined) return null;
   const copie: Dict = {};
-  for (const k of clesOrdonnees(e)) poserCle(copie, k, e[k]);
+  for (const k of clesOrdonnees(read.raw)) poserCle(copie, k, read.raw[k]);
   poserCle(copie, "path", cle);
   return copie;
 }

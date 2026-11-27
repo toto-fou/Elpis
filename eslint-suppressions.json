@@ -4386,7 +4386,7 @@
   },
   "packages/sandbox/src/registre.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/sandbox/src/reseau.ts": {

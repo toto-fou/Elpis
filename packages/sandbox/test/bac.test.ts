@@ -36,7 +36,6 @@ import {
   resetImageLoadState,
   resetUserSandboxCache,
   retenirChoixProfil,
-  runningContainerStats,
   sandboxAdminConfigDepuis,
   sousVerrouDeCycle,
   UserSandbox,
@@ -588,40 +587,11 @@ describe("CLI Docker", () => {
   });
 });
 
-describe("compte courant, statistiques, IP d'aperçu", () => {
+describe("compte courant, IP d'aperçu", () => {
   it("ensureContainerRunning : 503 si le conteneur ne tourne pas", async () => {
     fauxDocker({});
     await expect(ensureContainerRunning(5)).rejects.toMatchObject({ statusCode: 503 });
     expect(existsSync(path.join(tmp, "sb", "user_5", "work"))).toBe(true);
-  });
-
-  it("running_container_stats : conteneur en marche du compte, CPU et mémoire en Mio", async () => {
-    const cli = new FauxCli([
-      { motif: ["ps"], out: "elpis-sb-a\nelpis-sb-b\n" },
-      { motif: ["stats"], out: " 12.5%| 1.5GiB / 2GiB \n" },
-    ]);
-    expect(await runningContainerStats(4, cli)).toEqual({ cpu_pct: 12.5, mem_mb: 1536 });
-    expect(cli.appels[0]).toEqual([
-      "ps",
-      "--filter",
-      "label=elpis.user_id=4",
-      "--filter",
-      "status=running",
-      "--format",
-      "{{.Names}}",
-      5,
-    ]);
-    expect(await runningContainerStats(4, new FauxCli([{ motif: ["ps"], out: " " }]))).toBeNull();
-    const illisible = new FauxCli([
-      { motif: ["ps"], out: "n" },
-      { motif: ["stats"], out: "x%|1MiB" },
-    ]);
-    expect(await runningContainerStats(4, illisible)).toBeNull();
-    const sansMem = new FauxCli([
-      { motif: ["ps"], out: "n" },
-      { motif: ["stats"], out: "1|?" },
-    ]);
-    expect(await runningContainerStats(4, sansMem)).toEqual({ cpu_pct: 1, mem_mb: 0 });
   });
 
   it("previewContainerIp : pas de mémoire sans flux d'événements sain", async () => {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/test/characterization-config.test.ts — today's reading of the executors section of config.json (limits, sudo, image, run options, disk, network profiles and their K10 hash), of the capture variable and of what Docker prints, pinned as literals before the section goes through the config schema. */
+/** packages/sandbox/test/characterization-config.test.ts — today's reading of the executors section of config.json (limits, sudo, image, run options, disk, network profiles and their K10 hash), of the capture variable and of what Docker prints (entry inspection, exit code), pinned as literals before the section goes through the config schema. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -18,7 +18,6 @@ import {
   reglagesMontages,
   reglagesNavigateurBac,
   RUN_SPEC,
-  runningContainerStats,
   seuilsDisque,
   UserSandbox,
 } from "../src/index";
@@ -492,27 +491,6 @@ describe("environment and Docker output", () => {
     );
   });
 
-  it("docker stats: CPU and memory of the running container", async () => {
-    // prettier-ignore
-    const inputs: Inputs<string> = [
-      ["12.5% | 1.5GiB", "12.5%|1.5GiB / 2GiB"], ["0.00% | 0B", "0.00%|0B / 0B"], ["-- | --", "--|-- / --"],
-      ["spaces", " 3% | 12MiB / 1GiB "], ["nan%", "nan%|1MiB / 1GiB"], ["inf%", "inf%|1MiB / 1GiB"],
-      ["1_0%", "1_0%|1MiB / 1GiB"], ["1e2%", "1e2%|1MiB / 1GiB"], ["-1%", "-1%|1MiB / 1GiB"],
-      [".MiB", "12.5%|.MiB / 1GiB"], ["1.2.3MiB", "12.5%|1.2.3MiB / 1GiB"], ["no memory", "12.5%"], ["|", "|"],
-      ["1e3MiB", "12.5%|1e3MiB / 1GiB"],
-    ];
-    await checkAsync("stats", inputs, async (v) => {
-      const cli = new FauxCli([
-        { motif: ["ps"], out: "elpis-sb-a\n" },
-        { motif: ["stats"], out: v },
-      ]);
-      return runningContainerStats(4, cli).then(
-        (r) => r,
-        (e: unknown) => `throws ${e instanceof Error ? e.name : typeof e}`,
-      );
-    });
-  });
-
   it("entry inspection: allowed for a user, a user of a hardened container, the root step", () => {
     // prettier-ignore
     const inputs: Inputs<string> = [
@@ -827,14 +805,6 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     '" 100000 "': 100000, '"+100000"': 100000, '"1_000_000"': 1000000, '"١٢٣٤٥٦٧"': 1234567, '"1e6"': 33554432,
     '"100000.0"': 33554432, '"abc"': 33554432, '"nan"': 33554432, "NINES": Infinity, '"-5"': 65536,
     '"\\ufeff100000"': 33554432, '"\\u001c100000"': 33554432,
-  },
-  stats: {
-    "12.5% | 1.5GiB": { cpu_pct: 12.5, mem_mb: 1536 }, "0.00% | 0B": { cpu_pct: 0, mem_mb: 0 }, "-- | --": null,
-    "spaces": { cpu_pct: 3, mem_mb: 12 }, "nan%": { cpu_pct: NaN, mem_mb: 1 },
-    "inf%": { cpu_pct: Infinity, mem_mb: 1 }, "1_0%": { cpu_pct: 10, mem_mb: 1 },
-    "1e2%": { cpu_pct: 100, mem_mb: 1 }, "-1%": { cpu_pct: -1, mem_mb: 1 }, ".MiB": "throws ValueError",
-    "1.2.3MiB": "throws ValueError", "no memory": { cpu_pct: 12.5, mem_mb: 0 }, "|": null,
-    "1e3MiB": { cpu_pct: 12.5, mem_mb: 0 },
   },
   entry: {
     "plain": [true, false, true], "no-new-privileges": [true, true, true],

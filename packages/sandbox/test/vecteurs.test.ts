@@ -15,7 +15,6 @@ import {
   DEFAULT_IMAGE,
   definirFabriqueAgent,
   ExecError,
-  mib,
   netcfgHash,
   profilReseauDepuis,
   reglagesBac,
@@ -104,7 +103,6 @@ const V = JSON.parse(
   netcfg: { profil: Record<string, unknown>; hash: string }[];
   images: { valeur: unknown; image: string }[];
   archives: { image: string; chemins: string[] }[];
-  mib: ({ texte: string; mib: number | null } | { texte: string; erreur: string; message: string })[];
   captures: { cap: number; morceaux: string[]; valeur: string; omis: number }[];
   profil_reglages: { reglages: unknown; profil: string }[];
   scenarios: Scenario[];
@@ -170,18 +168,7 @@ describe("empreintes, images, archives, profil des réglages", () => {
   });
 });
 
-describe("_mib et _BoundedCapture", () => {
-  it("_mib", () => {
-    for (const c of V.mib) {
-      if ("erreur" in c) {
-        expect(() => mib(c.texte), c.texte).toThrow(c.message);
-        continue;
-      }
-      const v = mib(c.texte);
-      if (c.mib === null) expect(v, c.texte).toBeNull();
-      else expect(v, c.texte).toBeCloseTo(c.mib, 12);
-    }
-  });
+describe("_BoundedCapture", () => {
   it("capture bornée : tête, queue, milieu compté", () => {
     for (const c of V.captures) {
       const b = new CaptureBornee(c.cap);

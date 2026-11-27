@@ -53,6 +53,12 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/oauth.json", import.meta.u
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const SECURITE = ["content-security-policy", "x-frame-options", "referrer-policy"];
 
+/** The consent envelope is written as native JSON; the recording holds Python's spelling of the same claims (`\u00e9`, `1800000000.0`). Its claims are compared, not its bytes. */
+const maskReq = (html: string): string =>
+  html.replace(/name="req" value="[^"]*"/u, 'name="req" value="{req}"');
+const claimsOf = (envelope: string): unknown =>
+  JSON.parse(Buffer.from(envelope.split(".")[0] ?? "", "base64url").toString("utf-8"));
+
 function quotePlus(s: string): string {
   return s.includes(" ") ? quotePy(s, " ").replaceAll(" ", "+") : quotePy(s, "");
 }
@@ -182,11 +188,14 @@ describe.each(MOTEURS)("routes OAuth (%s)", (moteur) => {
           .map(([k, v]) => [k, k === "content-type" ? (v.split(";")[0] ?? "") : v]),
       );
       expect(
-        { statut: r.statusCode, corps: r.body, entetes: vus },
+        { statut: r.statusCode, corps: maskReq(r.body), entetes: vus },
         `étape ${i} : ${e.m ?? ""} ${e.u ?? ""}`,
-      ).toEqual({ ...attendu, entetes: attendus });
+      ).toEqual({ ...attendu, corps: maskReq(attendu?.corps ?? ""), entetes: attendus });
     }
-    expect(valeurs).toEqual(V.valeurs);
+    expect({ ...valeurs, req: valeurs["req"]?.map(claimsOf) }).toEqual({
+      ...V.valeurs,
+      req: V.valeurs["req"]?.map(claimsOf),
+    });
   });
 });
 

@@ -671,8 +671,8 @@ export async function* runTurn(
                   signal: controleur.signal,
                   onEvent,
                   usageSink: taskUsage,
-                  customAgents: Array.isArray(plan.userSettings["custom_agents"])
-                    ? (plan.userSettings["custom_agents"] as unknown[])
+                  customAgents: Array.isArray(plan.userSettings.custom_agents)
+                    ? plan.userSettings.custom_agents
                     : [],
                   userMcpConfigs: await agentMcpConfigs(db, plan.userSettings, uid, plan.secretsMcp),
                   userId: uid,
@@ -688,7 +688,7 @@ export async function* runTurn(
                   onEvent,
                   signal: controleur.signal,
                   sink: imageSink,
-                  prefs: plan.userSettings["image_prefs"],
+                  prefs: plan.userSettings.image_prefs,
                 })
               : {};
             const routineBuiltin: Record<string, OutilIntegre> = plan.routineToolOn

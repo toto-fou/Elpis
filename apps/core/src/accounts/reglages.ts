@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/reglages.ts — document de réglages d'un compte : lecture augmentée (défauts, mascottes, skin, sandbox, images, MCP sans secret) et écriture filtrée (accounts/routes_settings.py). */
-import { getUserSettings, getUsernameById, ligneUtilisateur, mergeUserSettings } from "@elpis/auth";
+import {
+  getUserSettings,
+  getUsernameById,
+  ligneUtilisateur,
+  mergeUserSettings,
+  parseStoredSettings,
+  readUserSettingsDocument,
+} from "@elpis/auth";
 import {
   cleHashPy,
   clesOrdonnees,
@@ -109,11 +116,12 @@ const AVATAR_ASSISTANT = ["assistant_icon", "assistant_avatar"] as const;
 
 /** Défauts du document, dans l'ordre de `api_get_settings` ; le skin est le défaut d'instance du moment. */
 function defauts(mascotte: string): [string, unknown][] {
+  const d = parseStoredSettings({}).settings;
   return [
-    ["mcp_servers", []],
-    ["shared_mcp_visible", []],
+    ["mcp_servers", d.mcp_servers],
+    ["shared_mcp_visible", d.shared_mcp_visible],
     ["active_mcp_url", ""],
-    ["system_prompt", ""],
+    ["system_prompt", d.system_prompt],
     ["assistant_name", "Elpis"],
     ["editor_dark_mode", true],
     ["dark_mode", false],
@@ -133,21 +141,21 @@ function defauts(mascotte: string): [string, unknown][] {
     ["editor_auto_save", "off"],
     ["editor_persist_tabs", true],
     ["editor_follow_active", false],
-    ["memory_enabled", false],
+    ["memory_enabled", d.memory_enabled],
     ["hide_thinking", false],
-    ["agents_enabled", false],
-    ["custom_agents", []],
-    ["live_shell_enabled", true],
-    ["compression_enabled", false],
-    ["compression_threshold_pct", 0],
-    ["compression_threshold_tokens", 0],
-    ["compression_max_rounds", 0],
-    ["enable_mcp", true],
-    ["voice_input_enabled", false],
-    ["voice_reply_enabled", false],
+    ["agents_enabled", d.agents_enabled],
+    ["custom_agents", d.custom_agents],
+    ["live_shell_enabled", d.live_shell_enabled],
+    ["compression_enabled", d.compression_enabled],
+    ["compression_threshold_pct", d.compression_threshold_pct],
+    ["compression_threshold_tokens", d.compression_threshold_tokens],
+    ["compression_max_rounds", d.compression_max_rounds],
+    ["enable_mcp", d.enable_mcp],
+    ["voice_input_enabled", d.voice_input_enabled],
+    ["voice_reply_enabled", d.voice_reply_enabled],
     ["voice_reply_tools_enabled", false],
-    ["image_enabled", true],
-    ["image_tool_enabled", true],
+    ["image_enabled", d.image_enabled],
+    ["image_tool_enabled", d.image_tool_enabled],
   ];
 }
 
@@ -204,7 +212,7 @@ function selecteurDeModele(): boolean {
 
 /** `GET /api/settings` : réglages enregistrés complétés des défauts et des valeurs calculées côté serveur. */
 export async function lireReglages(base: Base, uid: number, journal: Journal, mode: ModeApp): Promise<Dict> {
-  const saved = await getUserSettings(base, uid, (m) => journal.error(m));
+  const { document: saved, settings } = await readUserSettingsDocument(base, uid, (m) => journal.error(m));
   // Écart voulu au Python : l'avatar de l'assistant est le logo de l'application ; les anciens choix sont ignorés.
   for (const k of AVATAR_ASSISTANT) delete saved[k];
   const liste = defauts("boite_or");
@@ -228,7 +236,7 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   const cfg = getImageConfig();
   const pret = await readyFor(base, uid, cfg);
   poserCle(saved, "image_ready", pret);
-  poserCle(saved, "image_available", pret && enabledIn(saved));
+  poserCle(saved, "image_available", pret && enabledIn(settings));
   poserCle(saved, "image_prefs", cleanPrefs(getOu(saved, "image_prefs", null), cfg));
   const serveurs = saved["mcp_servers"];
   if (Array.isArray(serveurs)) {

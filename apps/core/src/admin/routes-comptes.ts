@@ -11,7 +11,7 @@ import {
   getUserGroups,
   getUser,
   getUsernameById,
-  getUserSettings,
+  readUserSettings,
   leverMinSession,
   ligneUtilisateur,
   listClients,
@@ -29,7 +29,7 @@ import {
   ErreurNomUtilisateur,
 } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
-import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
+import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import {
   arrondiPy,
   comparePointsDeCode,
@@ -42,7 +42,6 @@ import {
   nomTypePy,
   reprPy,
   texteNet,
-  texteOu,
   veritePy,
   versFlottantPy,
   warnThrottled,
@@ -355,11 +354,11 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       ).map(([id]) => Number(id)),
     );
     for (const u of comptes) {
-      const s = u["_settings"] as Dict;
-      delete u["_settings"];
-      u["sandbox_quota_mb"] = Object.hasOwn(s, "sandbox_quota_mb") ? s["sandbox_quota_mb"] : quotaGlobal;
+      const s = u["settings"] as StoredSettings;
+      delete u["settings"];
+      u["sandbox_quota_mb"] = s.sandbox_quota_mb ?? quotaGlobal;
       u["network_profile_id"] = profilReseauDesReglages(s);
-      u["forced_network_profile_id"] = texteOu(getPy(s, "forced_network_profile_id"), "");
+      u["forced_network_profile_id"] = s.forced_network_profile_id;
       const id = u["id"] as number;
       const octets = await sandboxUsageBytes(id, travailBac(u["username"] as string, id));
       u["sandbox_used_mb"] = versFlottantPy(arrondiPy(octets / MO, 2));
@@ -461,14 +460,14 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       );
     const username = await getUsernameById(base, cible);
     if (!username) throw new HttpError(404, `User ${cible} introuvable`);
-    const avant = profilReseauDesReglages(await getUserSettings(base, cible));
+    const avant = profilReseauDesReglages(await readUserSettings(base, cible));
     await mergeUserSettings(base, cible, (s) => {
       if (profil) {
         s["forced_network_profile_id"] = profil;
         s["network_profile_id"] = profil;
       } else delete s["forced_network_profile_id"];
     });
-    const apres = profilReseauDesReglages(await getUserSettings(base, cible));
+    const apres = profilReseauDesReglages(await readUserSettings(base, cible));
     let detruit = false;
     if (apres !== avant) {
       try {

@@ -6,6 +6,8 @@ import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
 
 import type { LigneUtilisateur } from "./session";
+import { storedSettingsFromText } from "./stored-settings-schema";
+import type { StoredSettings } from "./stored-settings-schema";
 
 const NOM_CANONIQUE = /^[A-Za-z0-9_-]+$/u;
 /** Noms qui croisent un dossier interne des bacs ou un repli : `_snapshots`, `guest`, `user_<n>`. */
@@ -216,18 +218,47 @@ export function reglagesDepuis(texte: unknown, corrompu?: () => void): Record<st
   return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
-/** `get_user_settings` ; un settings_json corrompu est signalé (la prochaine sauvegarde l'écrasera). */
+/** Log line for a settings_json that cannot be read: the one text every reader of the column uses. */
+export const corruptSettingsMessage = (uid: number): string =>
+  `[users] settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`;
+
+/** The stored column text of an account (`undefined` for a missing account): the one SELECT behind every read of the settings. */
+async function settingsText(x: Executeur, uid: number): Promise<unknown> {
+  return (await x.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [uid]))
+    ?.settings_json;
+}
+
+/** Account settings read through their schema, to decide a behaviour; a corrupt settings_json is reported through `warn` (the next save overwrites it). */
+export async function readUserSettings(
+  x: Executeur,
+  uid: number,
+  warn?: (message: string) => void,
+): Promise<StoredSettings> {
+  return storedSettingsFromText(await settingsText(x, uid), uid, () => warn?.(corruptSettingsMessage(uid)));
+}
+
+/** The settings document as stored (for the GET, which serves it as is) with its typed reading, from one SELECT; a corrupt settings_json is reported through `warn`. */
+export async function readUserSettingsDocument(
+  x: Executeur,
+  uid: number,
+  warn?: (message: string) => void,
+): Promise<{ document: Record<string, unknown>; settings: StoredSettings }> {
+  const text = await settingsText(x, uid);
+  let reported = false;
+  const report = (): void => {
+    if (!reported) warn?.(corruptSettingsMessage(uid));
+    reported = true;
+  };
+  return { document: reglagesDepuis(text, report), settings: storedSettingsFromText(text, uid, report) };
+}
+
+/** `get_user_settings`: the document as stored, to rewrite it or serve it as is; a corrupt settings_json is reported through `warn` (the next save overwrites it). */
 export async function getUserSettings(
   x: Executeur,
   uid: number,
-  avertir?: (message: string) => void,
+  warn?: (message: string) => void,
 ): Promise<Record<string, unknown>> {
-  const r = await x.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [uid]);
-  return reglagesDepuis(r?.settings_json, () =>
-    avertir?.(
-      `[users] settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`,
-    ),
-  );
+  return reglagesDepuis(await settingsText(x, uid), () => warn?.(corruptSettingsMessage(uid)));
 }
 
 export function reglagesEnJson(reglages: Record<string, unknown>): string {

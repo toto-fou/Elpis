@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/identite.ts — enveloppe d'identité du compte et en-têtes vers l'hôte d'outils (`_identity_for`, `relay_headers`), choix du bac à sable enregistré par main. */
-import { compteSuspendu, reglagesEnJson } from "@elpis/auth";
+import { compteSuspendu, corruptSettingsMessage, reglagesEnJson, storedSettingsFromText } from "@elpis/auth";
+import type { StoredSettings } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import {
   ErreurJsonPy,
@@ -8,17 +9,12 @@ import {
   estDict,
   getPy,
   HttpError,
-  lire,
   poserCle,
   pyJsonLoads,
   pyJsonLoadsOctets,
   reprPy,
-  texteNet,
-  texteOu,
   veritePy,
 } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 
@@ -30,23 +26,10 @@ import type { SandboxHost } from "./hotes";
 export { profilReseauDesReglages as resolveNetworkProfileId };
 
 /** `resolve_network_profile_id` : profil forcé par l'admin, sinon choisi, sinon « isolated ». */
-export function profilReseauDesReglages(reglages: Dict): string {
-  const force = texteOu(lire(reglages, "forced_network_profile_id"), "").trim();
-  return force || texteOu(lire(reglages, "network_profile_id"), "").trim() || "isolated";
-}
-
-/** `get_user_settings` sur la colonne lue : `{}` si absente, illisible ou pas un objet. */
-function reglagesDe(uid: number, brut: unknown): Dict {
-  if (typeof brut !== "string" || !brut) return {};
-  try {
-    const valeur = parseJsonPy(brut);
-    return estDict(valeur) ? valeur : {};
-  } catch {
-    journal("users").error(
-      `settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`,
-    );
-    return {};
-  }
+export function profilReseauDesReglages(
+  reglages: Pick<StoredSettings, "forced_network_profile_id" | "network_profile_id">,
+): string {
+  return reglages.forced_network_profile_id.trim() || reglages.network_profile_id.trim() || "isolated";
 }
 
 /** Seules les opérations d'administration sur un compte suspendu (arrêt de son bac, de ses jobs) passent `tolererSuspension`. */
@@ -65,13 +48,15 @@ export async function identiteRelais(uid: number, options: OptionsIdentite = {})
   if (options.tolererSuspension !== true && compteSuspendu(ligne))
     throw new HttpError(401, "session revoked or expired");
   const nom = typeof ligne?.username === "string" && ligne.username ? ligne.username : `user_${uid}`;
-  const reglages = reglagesDe(uid, ligne?.settings_json);
+  const reglages = storedSettingsFromText(ligne?.settings_json, uid, () =>
+    journal("users").error(corruptSettingsMessage(uid)),
+  );
   return creerIdentite({
     user_id: uid,
     username: nom,
     is_admin: ligne?.is_admin === 1,
     network_profile_id: profilReseauDesReglages(reglages),
-    forced_network_profile_id: texteNet(lire(reglages, "forced_network_profile_id")),
+    forced_network_profile_id: reglages.forced_network_profile_id.trim(),
   });
 }
 
@@ -105,9 +90,7 @@ function reglagesAEcrire(uid: number, brut: unknown): Record<string, unknown> {
     valeur = pyJsonLoads(brut);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
-    journal("users").error(
-      `settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`,
-    );
+    journal("users").error(corruptSettingsMessage(uid));
     return {};
   }
   return estDict(valeur) ? valeur : {};
@@ -133,7 +116,7 @@ export async function enregistrerChoixBac(
       ]);
       if (!ligne) return;
       const reglages = reglagesAEcrire(uid, ligne.settings_json);
-      const impose = texteNet(lire(reglages, "forced_network_profile_id"));
+      const impose = storedSettingsFromText(ligne.settings_json, uid).forced_network_profile_id.trim();
       if (profils.has(impose) && impose !== profil) return refus();
       poserCle(reglages, "sandbox_mode", mode);
       poserCle(reglages, "network_profile_id", profil);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/etat.ts — suspension et réactivation d'un compte : état et coupure des sessions posés en une écriture, puis flux, terminaux, exécutions et bac coupés. */
-import { getUsernameById, getUserSettings, revoquerTousAcces } from "@elpis/auth";
+import { getUsernameById, readUserSettings, revoquerTousAcces } from "@elpis/auth";
 import type { DependancesJetons } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
 
@@ -124,7 +124,7 @@ async function detruireBac(dep: DependancesEtat, uid: number): Promise<boolean> 
   try {
     if (!dep.bac) throw new Error("pas de pilote de bac à sable dans ce process");
     const username = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
-    const profil = profilReseauDesReglages(await getUserSettings(dep.base, uid));
+    const profil = profilReseauDesReglages(await readUserSettings(dep.base, uid));
     await dep.bac.detruireConteneur(uid, username, travailBac(username, uid), profil);
     return true;
   } catch (e) {

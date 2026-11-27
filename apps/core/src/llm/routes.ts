@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/routes.ts — `/api/llm` : connecteurs du compte, modèles et propriétés, santé, chargement, infill sous l'ordonnanceur, file (shared_infra/llm/routes*.py). */
 
-import { getUserSettings, ligneUtilisateur, metaSession, revaliderFlux } from "@elpis/auth";
+import { ligneUtilisateur, metaSession, readUserSettings, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import {
   arrondiPy,
@@ -702,8 +702,7 @@ async function fenetreDuCompte(
       ctx = 0;
     }
   }
-  const lus = await getUserSettings(dep.base, uid);
-  const settings: Dict = estDict(lus) ? lus : {};
+  const settings = await readUserSettings(dep.base, uid);
   return resumeFenetre(ctx, resolveThreshold(settings), compactionActive(settings));
 }
 

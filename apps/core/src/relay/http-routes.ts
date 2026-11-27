@@ -3,12 +3,13 @@
 import {
   compteSuspendu,
   getUser,
-  getUserSettings,
   ligneUtilisateur,
   nomCanonique,
+  parseStoredSettings,
+  readUserSettings,
   resoudreJeton,
 } from "@elpis/auth";
-import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
+import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
 import { estDict, getPy, HttpError, intPy, ouPy, strPy, ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/fichiers/shared";
@@ -53,11 +54,11 @@ async function idCanonique(base: DependancesInterne["auth"]["base"], nom: string
 async function identite(dep: DependancesInterne, uid: number): Promise<Dict | null> {
   const ligne = await ligneUtilisateur(dep.auth.base, uid);
   if (!ligne || compteSuspendu(ligne)) return null;
-  let reglages: Record<string, unknown>;
+  let reglages: StoredSettings;
   try {
-    reglages = await getUserSettings(dep.auth.base, uid);
+    reglages = await readUserSettings(dep.auth.base, uid);
   } catch {
-    reglages = {};
+    reglages = parseStoredSettings({}).settings;
   }
   const admin = ligne.is_admin as unknown;
   return {
@@ -351,10 +352,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         traiter: async (req) => {
           const { user_id } = entrees(req, { query: { user_id: py.int().defaut(0) } }).query;
           if (!user_id) throw new HttpError(400, "user_id requis");
-          let quota: number | null = null;
+          let quota: number | null;
           try {
-            const reglages = await getUserSettings(base, user_id);
-            if (Object.hasOwn(reglages, "sandbox_quota_mb")) quota = intPy(reglages["sandbox_quota_mb"]);
+            quota = (await readUserSettings(base, user_id)).sandbox_quota_mb;
           } catch {
             quota = null;
           }

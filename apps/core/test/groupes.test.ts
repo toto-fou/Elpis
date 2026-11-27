@@ -85,6 +85,24 @@ function sansOrdreAgrege(texte: string): string {
   return pyJsonDumps(v, { ensureAscii: false });
 }
 
+/** The text of a recorded list of accounts without its `"_settings": {...}` members. */
+function withoutRawSettings(text: string): string {
+  const key = ', "_settings": ';
+  let out = "";
+  let from = 0;
+  for (let at = text.indexOf(key); at >= 0; at = text.indexOf(key, from)) {
+    out += text.slice(from, at);
+    let end = at + key.length;
+    for (let depth = 0; ;) {
+      const c = text[end++];
+      if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) break;
+    }
+    from = end;
+  }
+  return out + text.slice(from);
+}
+
 describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
   let t: BaseDeTest;
   let dossier: string;
@@ -156,10 +174,15 @@ describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
 
   it("rejoue le scénario et rend les mêmes résultats et le même état des tables (vecteurs)", async () => {
     for (const [i, e] of V.etapes.entries()) {
-      const attendu = V.sorties[i];
+      const recorded = V.sorties[i];
+      const attendu =
+        e.op === "tous" && recorded && "r" in recorded ? { r: withoutRawSettings(recorded.r) } : recorded;
       let obtenu: unknown;
       try {
-        const r = await executer(e);
+        const lu = await executer(e);
+        // The recorded `_settings` (the raw column) is replaced by the typed `settings`, which the console route consumes and drops: neither is compared.
+        const r =
+          e.op === "tous" && Array.isArray(lu) ? lu.map(({ settings: _settings, ...rest }) => rest) : lu;
         // Écart voulu : l'état de suspension (absent du Python) est retiré avant comparaison, à sa valeur par défaut exacte.
         obtenu = {
           r: pyJsonDumps(r ?? null, { ensureAscii: false }).replaceAll(

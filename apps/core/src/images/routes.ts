@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/routes.ts — routes utilisateur des images : état proposé au compte, galerie, fichier (vignette), suppression ; images d'autrui en 404 (shared_infra/image/routes.py). */
-import {
-  ErreurLecturePy,
-  estAlnumPy,
-  getOu,
-  getPy,
-  HttpError,
-  pyJsonLoads,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { ErreurLecturePy, estAlnumPy, getPy, HttpError, pyJsonLoads, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
@@ -80,7 +71,7 @@ export async function statusFor(base: Base, uid: number): Promise<Dict> {
     tool_enabled: toolEnabledIn(settings),
     ...publicStatus(cfg),
   };
-  out["prefs"] = cleanPrefs(getOu(settings ?? {}, "image_prefs", null), cfg);
+  out["prefs"] = cleanPrefs(settings?.image_prefs, cfg);
   out["stored"] = await countForUser(base, uid);
   return out;
 }

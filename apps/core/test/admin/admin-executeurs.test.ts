@@ -16,7 +16,7 @@ import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { signerSession } from "@elpis/auth";
+import { parseStoredSettings, signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import {
   configuredImage,
@@ -673,8 +673,8 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       const r = await conteneursPerimes(
         ACTEUR,
         profils,
-        async (uid) => ({ profil: uid === 2 ? "web" : "isolated" }),
-        (reglages) => String(reglages["profil"]),
+        async (uid) => parseStoredSettings({ network_profile_id: uid === 2 ? "web" : "isolated" }).settings,
+        (reglages) => reglages.network_profile_id,
         sudo,
       );
       return r.map((c) => String(c["container"]));
@@ -721,8 +721,8 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       const r = await conteneursPerimes(
         ACTEUR,
         profils,
-        async (uid) => ({ profil: chez[uid] ?? "isolated" }),
-        (reglages) => String(reglages["profil"]),
+        async (uid) => parseStoredSettings({ network_profile_id: chez[uid] ?? "isolated" }).settings,
+        (reglages) => reglages.network_profile_id,
         sudo,
         domaines,
       );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/regle.ts — règle Git du profil réseau d'un compte, lue par le core : serveurs choisis par l'administrateur, portées des comptes Git du compte. */
-import { getUserSettings } from "@elpis/auth";
+import { readUserSettings } from "@elpis/auth";
 import { chargerConfigBac, profilParId } from "@elpis/sandbox/shared";
 import type { ProfilReseau } from "@elpis/sandbox/shared";
 import type { Base } from "@elpis/db";
@@ -11,7 +11,7 @@ import { resolveNetworkProfileId } from "../relay/identite";
 import { listConnectorScopes } from "./connecteurs";
 
 async function profilDuCompte(base: Base, uid: number): Promise<ProfilReseau> {
-  return profilParId(chargerConfigBac(), resolveNetworkProfileId(await getUserSettings(base, uid)));
+  return profilParId(chargerConfigBac(), resolveNetworkProfileId(await readUserSettings(base, uid)));
 }
 
 /** Règle Git du compte, comme l'applique le relais. */

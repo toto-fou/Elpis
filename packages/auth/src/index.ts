@@ -42,6 +42,8 @@ export * from "./jetons";
 export * from "./defaut";
 export * from "./comptes";
 export * from "./groupes";
+export { parseStoredSettings, storedSettingsFromText, storedSettingsSchema } from "./stored-settings-schema";
+export type { StoredSettings } from "./stored-settings-schema";
 export {
   ACCESS_PREFIX,
   authenticateClient,

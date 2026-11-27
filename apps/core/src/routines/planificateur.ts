@@ -7,11 +7,11 @@ import {
   accesPerimeDe,
   compteSuspendu,
   getUsernameById,
-  getUserSettings,
   ligneAcces,
   ligneUtilisateur,
+  readUserSettings,
 } from "@elpis/auth";
-import type { Fraicheurs } from "@elpis/auth";
+import type { Fraicheurs, StoredSettings } from "@elpis/auth";
 import {
   bestEffort,
   CancelledError,
@@ -242,13 +242,14 @@ export function deniedForRoutine(): Set<string> {
 export async function rehydrateMcpSecrets(
   base: Base,
   snapshot: unknown,
-  reglages: unknown,
+  reglages: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible"> | null,
   confiance = false,
   proprietaire: number | null = null,
 ): Promise<Dict[]> {
-  const r = ouPy(reglages, {});
-  const serveurs = iterExige(ouPy(lire(r, "mcp_servers"), []));
-  const visibles = new Set(iterExige(ouPy(lire(r, "shared_mcp_visible"), [])).map((v) => strPy(v)));
+  const serveurs: unknown[] = Array.isArray(reglages?.mcp_servers) ? reglages.mcp_servers : [];
+  const visibles = new Set(
+    (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).map((v) => strPy(v)),
+  );
   const parId = new Map<string, Dict>();
   const parUrl = new Map<unknown, Dict>();
   const parNom = new Map<unknown, Dict>();
@@ -720,11 +721,11 @@ export class Planificateur {
         return;
       }
       routine = fraiche;
-      let reglages: Dict | null = null;
+      let reglages: StoredSettings | null = null;
       let erreurReglages: unknown = null;
       for (let essai = 0; essai < 3; essai++) {
         try {
-          reglages = ouPy(await getUserSettings(this.base, compte), {}) as Dict;
+          reglages = await readUserSettings(this.base, compte);
           break;
         } catch (e) {
           erreurReglages = e;
@@ -838,7 +839,7 @@ export class Planificateur {
         const memoire =
           bestEffort(
             "[routines] memory setting",
-            () => veritePy(config.MEMORY_ENABLED) && veritePy(lire(reglages, "memory_enabled") ?? false),
+            () => veritePy(config.MEMORY_ENABLED) && reglages.memory_enabled,
             (e) => e instanceof ErreurPython,
           ) ?? false;
         let slotParent: number | null = null;

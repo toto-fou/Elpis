@@ -71,14 +71,5 @@
     "where": "value",
     "strictTypes": true,
     "note": "identity, NaN kept; never for strings"
-  },
-  {
-    "helper": "poserCle",
-    "args": ["dict", "safeKeyLiteral", "anything"],
-    "to": "{0:p}{1:member} = {2}",
-    "where": "statement",
-    "strictTypes": true,
-    "note": "literal key that is neither digits, __proto__ nor an Object.prototype member; the receiver is a local object literal that has not left the function, so no Python key-order register (ordre.ts) can exist on it and the plain assignment gives the same keys in the same order",
-    "receiver": "fresh"
   }
 ]

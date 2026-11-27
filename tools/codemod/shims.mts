@@ -9,8 +9,7 @@ import type * as TS from "typescript";
 
 /**
  * What a rule demands of one argument: its static type (`...OrNullish`: the same plus `undefined` and `null`; `array`:
- * `T[]` or `readonly T[]` with `T` not `any`; `dict`: a plain-object type with a string index signature of `unknown`), a non-empty string literal type (`nonEmptyStringLiteral`), a string
- * literal in the source that is a safe object key (`safeKeyLiteral`), or nothing at all (`anything`).
+ * `T[]` or `readonly T[]` with `T` not `any`) or a non-empty string literal type (`nonEmptyStringLiteral`).
  */
 export type ArgKind =
   | "string"
@@ -20,10 +19,7 @@ export type ArgKind =
   | "booleanOrNullish"
   | "stringOrNullish"
   | "numberOrNullish"
-  | "array"
-  | "dict"
-  | "safeKeyLiteral"
-  | "anything";
+  | "array";
 
 const ARG_KINDS: readonly ArgKind[] = [
   "string",
@@ -34,9 +30,6 @@ const ARG_KINDS: readonly ArgKind[] = [
   "stringOrNullish",
   "numberOrNullish",
   "array",
-  "dict",
-  "safeKeyLiteral",
-  "anything",
 ];
 
 export interface ShimRule {
@@ -46,24 +39,17 @@ export interface ShimRule {
   readonly rest?: ArgKind;
   /**
    * Replacement text: `{0}`, `{1}` are arguments, `{*}` all of them joined by ", ". `{0:p}` is an argument used as an
-   * operand or receiver (parenthesised unless primary, optional chains included); `{1:member}` is the string-literal
-   * argument as a member access (`.name`, or `["name"]` when it is not an identifier or the project forbids dot access
-   * on index signatures).
+   * operand or receiver (parenthesised unless primary, optional chains included).
    */
   readonly to: string;
   /** Replacement used instead of `to` when the call is the test of an `if`/`while`/`?:`/`!`/`&&`/`||` that is itself a test. */
   readonly toTest?: string;
-  /** `value`: the call result is used, a call that is a whole statement is left (a bare expression there fails the lint); `statement`: only a whole statement; absent: anywhere. */
-  readonly where?: "value" | "statement";
+  /** `value`: the call result is used, a call that is a whole statement is left (a bare expression there fails the lint); absent: anywhere. */
+  readonly where?: "value";
   /** Arguments (by index) the replacement evaluates later or less often: they must be a name or a literal. */
   readonly pureArgs?: readonly number[];
   /** Type parameters and `{}` are refused, nullish members are told apart (the 4.4 rules). */
   readonly strictTypes?: boolean;
-  /**
-   * `fresh`: the receiver (first argument) must be a local variable initialised with an object literal in the same
-   * function that has not escaped before the call, so that no Python key-order register can exist on it.
-   */
-  readonly receiver?: "fresh";
   /** Names of @elpis/common the replacement text uses (imported by the tool when missing). */
   readonly imports?: readonly string[];
   readonly note?: string;
@@ -285,10 +271,9 @@ export function validateRules(table: unknown): ShimRule[] {
       (r.imports !== undefined &&
         !(Array.isArray(r.imports) && r.imports.every((n) => typeof n === "string"))) ||
       (r.toTest !== undefined && typeof r.toTest !== "string") ||
-      (r.where !== undefined && r.where !== "value" && r.where !== "statement") ||
+      (r.where !== undefined && r.where !== "value") ||
       (r.pureArgs !== undefined &&
-        !(Array.isArray(r.pureArgs) && r.pureArgs.every((n) => Number.isInteger(n)))) ||
-      (r.receiver !== undefined && r.receiver !== "fresh")
+        !(Array.isArray(r.pureArgs) && r.pureArgs.every((n) => Number.isInteger(n))))
     )
       throw new Error(`rule ${i}: {helper, args, to} expected`);
     return r as ShimRule;
@@ -357,7 +342,6 @@ interface Ctx {
   readonly checker: TS.TypeChecker;
   readonly rules: ReadonlyMap<string, readonly ShimRule[]>;
   readonly root: string;
-  readonly options: TS.CompilerOptions;
 }
 
 /** The name of the shim a call or reference stands for (the declaration under any alias), or null. */
@@ -371,14 +355,6 @@ function shimName(ctx: Ctx, node: TS.Node, names: ReadonlySet<string>): string |
   const file = decl.getSourceFile().fileName.replaceAll("\\", "/");
   const rel = relative(ctx.root, realpathSafe(ctx.ts, file)).replaceAll("\\", "/");
   return rel.startsWith(SHIM_HOME) ? sym.name : null;
-}
-
-/** `.name`, or `["name"]` when the key is not an identifier or the project forbids dot access on index signatures. */
-function memberText(ctx: Ctx, key: TS.Expression): string {
-  const name = (key as TS.StringLiteralLike).text;
-  return /^[A-Za-z_$][\w$]*$/.test(name) && !ctx.options.noPropertyAccessFromIndexSignature
-    ? `.${name}`
-    : `[${JSON.stringify(name)}]`;
 }
 
 function realpathSafe(ts: typeof TS, f: string): string {
@@ -435,14 +411,6 @@ function typeProblem(ctx: Ctx, type: TS.Type, kind: ArgKind, strict: boolean): s
     const element = checker.getTypeArguments(t as TS.TypeReference)[0];
     return !element || element.flags & F.Any ? "any-array" : null;
   }
-  if (base === "dict") {
-    if ((t.symbol?.flags ?? 0) & ts.SymbolFlags.Class) return "class-instance";
-    if (!(t.flags & F.Object) || checker.isArrayType(t)) return `type-${checker.typeToString(t)}`;
-    const indexed = checker
-      .getIndexInfosOfType(t)
-      .some((i) => i.keyType.flags & F.String && i.type.flags & F.Unknown);
-    return indexed && t.getCallSignatures().length === 0 ? null : `type-${checker.typeToString(t)}`;
-  }
   return `kind-${kind}`;
 }
 
@@ -454,14 +422,6 @@ function hasAssertion(ts: typeof TS, e: TS.Node): boolean {
 
 /** Why an argument does not satisfy a kind, or null when it does. */
 function argProblem(ctx: Ctx, arg: TS.Expression, kind: ArgKind, strict: boolean): string | null {
-  if (kind === "anything") return null;
-  if (kind === "safeKeyLiteral") {
-    if (!ctx.ts.isStringLiteralLike(arg)) return "dynamic-key";
-    if (arg.text === "__proto__") return "proto-key";
-    // A member of Object.prototype gives the property its inherited type (`d.constructor` is a Function): the assignment would not compile.
-    if (arg.text in Object.prototype) return "prototype-member-key";
-    return /^[0-9]+$/.test(arg.text) ? "integer-like-key" : null;
-  }
   if (strict && hasAssertion(ctx.ts, arg)) return "asserted-type";
   const type = ctx.checker.getTypeAtLocation(arg);
   if (kind !== "nonEmptyStringLiteral") return typeProblem(ctx, type, kind, strict);
@@ -643,107 +603,6 @@ interface FilePlan {
   readonly mixedUnit: boolean;
 }
 
-/** A call whose receiver is a local variable initialised with an object literal. */
-interface FreshReceiver {
-  readonly symbol: TS.Symbol;
-  readonly declaration: TS.VariableDeclaration;
-  readonly scope: TS.Node;
-}
-interface FreshCall {
-  readonly call: TS.CallExpression;
-  readonly receiver: FreshReceiver;
-  readonly emit: () => void;
-  readonly left: (why: string) => void;
-}
-
-/** The function (or file, or static block) a node belongs to. */
-function scopeOf(ts: typeof TS, node: TS.Node): TS.Node | undefined {
-  for (let n: TS.Node | undefined = node.parent; n; n = n.parent)
-    if (ts.isFunctionLike(n) || ts.isSourceFile(n) || ts.isClassStaticBlockDeclaration(n)) return n;
-  return undefined;
-}
-
-/** The receiver as a fresh local object: `const d = {...}` in the same function as the call (not exported, no methods or accessors), or why not. */
-function freshReceiver(ctx: Ctx, id: TS.Expression): FreshReceiver | string {
-  const { ts, checker } = ctx;
-  const no = "receiver-not-local-literal";
-  if (!ts.isIdentifier(id)) return no;
-  const symbol = checker.getSymbolAtLocation(id);
-  const declaration = symbol?.valueDeclaration;
-  if (!symbol || !declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer)
-    return no;
-  if (
-    !ts.isIdentifier(declaration.name) ||
-    ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Export
-  )
-    return no;
-  let init: TS.Expression = declaration.initializer;
-  while (ts.isParenthesizedExpression(init)) init = init.expression;
-  if (!ts.isObjectLiteralExpression(init)) return no;
-  if (init.properties.some((m) => ts.isMethodDeclaration(m) || ts.isAccessor(m))) return no;
-  const scope = scopeOf(ts, declaration);
-  return scope && scope === scopeOf(ts, id) ? { symbol, declaration, scope } : no;
-}
-
-/**
- * True when no Python key-order register (ordre.ts) can exist on the receiver at the call: every earlier reference to
- * the object (and every one in a loop that holds the call but not the declaration, and every one in a nested function)
- * is a property read, a plain property assignment, or the receiver of another call that is rewritten too. A register
- * is only made by a helper that was given the object, so an object that never left this function has none.
- */
-function isFresh(
-  ctx: Ctx,
-  sf: TS.SourceFile,
-  f: FreshCall,
-  kept: ReadonlySet<TS.CallExpression>,
-  cache: Map<TS.Symbol, TS.Identifier[]>,
-): boolean {
-  const { ts, checker } = ctx;
-  const { symbol, declaration, scope } = f.receiver;
-  let refs = cache.get(symbol);
-  if (!refs) {
-    refs = [];
-    const found = refs;
-    const walk = (n: TS.Node): void => {
-      if (ts.isIdentifier(n) && n.text === symbol.name && n !== declaration.name) {
-        const shorthand = ts.isShorthandPropertyAssignment(n.parent) && n.parent.name === n;
-        const sym = shorthand
-          ? checker.getShorthandAssignmentValueSymbol(n.parent)
-          : checker.getSymbolAtLocation(n);
-        if (sym === symbol) found.push(n);
-      }
-      ts.forEachChild(n, walk);
-    };
-    walk(scope);
-    cache.set(symbol, refs);
-  }
-  const at = f.call.getStart(sf);
-  const loops: TS.Node[] = [];
-  for (let n: TS.Node = f.call; n !== scope && n.parent; n = n.parent)
-    if (ts.isIterationStatement(n, false) && !(n.pos <= declaration.pos && declaration.end <= n.end))
-      loops.push(n);
-  const allowed = (r: TS.Identifier): boolean => {
-    if (scopeOf(ts, r) !== scope) return false;
-    const p = r.parent;
-    if (ts.isCallExpression(p) && p.arguments[0] === r) return kept.has(p);
-    if ((ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) && p.expression === r) {
-      const q = p.parent;
-      if (ts.isBinaryExpression(q) && q.left === p) return q.operatorToken.kind === ts.SyntaxKind.EqualsToken;
-      if (ts.isDeleteExpression(q) || ts.isPostfixUnaryExpression(q)) return false;
-      if (ts.isPrefixUnaryExpression(q))
-        return q.operator !== ts.SyntaxKind.PlusPlusToken && q.operator !== ts.SyntaxKind.MinusMinusToken;
-      return !(ts.isCallExpression(q) && q.expression === p);
-    }
-    return false;
-  };
-  return refs.every((r) => {
-    if (r === f.call.arguments[0]) return true;
-    const relevant =
-      scopeOf(ts, r) !== scope || r.getStart(sf) < at || loops.some((l) => l.pos <= r.pos && r.end <= l.end);
-    return !relevant || allowed(r);
-  });
-}
-
 /** Decides, call by call, what to rewrite in one source file. */
 function planFile(
   ctx: Ctx,
@@ -832,25 +691,6 @@ function planFile(
   });
   plan.mixedUnit = has("longueurPy") && (has("findPy") || variableCut);
 
-  // Calls whose receiver must be a fresh local object (rule.receiver "fresh"), decided together once all are known.
-  const fresh: FreshCall[] = [];
-  const refsCache = new Map<TS.Symbol, TS.Identifier[]>();
-  const localLiteral = (id: TS.Expression): FreshReceiver | string => freshReceiver(ctx, id);
-  const settleFresh = (): void => {
-    const kept = new Set(fresh.map((f) => f.call));
-    for (let changed = true; changed;) {
-      changed = false;
-      for (const f of fresh)
-        if (kept.has(f.call) && !isFresh(ctx, sf, f, kept, refsCache)) {
-          kept.delete(f.call);
-          changed = true;
-        }
-    }
-    for (const f of fresh)
-      if (kept.has(f.call)) f.emit();
-      else f.left("receiver-not-fresh");
-  };
-
   const handle = (call: TS.CallExpression, name: string): void => {
     const left = (why: string): void =>
       void plan.counts.push([
@@ -891,9 +731,7 @@ function planFile(
       lastProblem = problem;
     }
     if (!rule) return left(lastProblem ?? "no-rule");
-    const discarded = ts.isExpressionStatement(call.parent);
-    if (rule.where === "statement" && !discarded) return left("not-a-statement");
-    if (rule.where === "value" && discarded) return left("discarded-result");
+    if (rule.where === "value" && ts.isExpressionStatement(call.parent)) return left("discarded-result");
     if ((rule.pureArgs ?? []).some((i) => !isPure(ts, args[i]!))) return left("effectful-argument");
     const testPosition = rule.toTest !== undefined && isTestPosition(ts, call);
     if (
@@ -912,50 +750,37 @@ function planFile(
       outside = outside.slice(0, s - start) + outside.slice(e - start);
     if (/\/[/*]/.test(outside)) return left("comment-in-call");
     const chosen = rule;
-    const emit = (): void => {
-      plan.edits.push({
-        start,
-        end: call.getEnd(),
-        build: (inner) => {
-          const argText = args.map((a) => inner(a.getStart(sf), a.getEnd()));
-          const template = testPosition ? chosen.toTest! : chosen.to;
-          if (template === "{0}")
-            return isSafeContext(ts, call) || isPrimaryText(ts, argText[0]!)
-              ? argText[0]!
-              : `(${argText[0]!})`;
-          const out = template
-            .replaceAll("{*}", argText.join(", "))
-            .replace(
-              /(-?)\{(\d)(?::(p|member))?\}(\.?)/g,
-              (_m, neg: string, d: string, form: string, dot: string) => {
-                const i = Number(d);
-                const t = argText[i]!;
-                if (form === "member") return `${memberText(ctx, args[i]!)}${dot}`;
-                if (form === "p") return `${isOperandText(ts, t) ? t : `(${t})`}${dot}`;
-                return (neg || dot) && !isPrimaryText(ts, t) ? `${neg}(${t})${dot}` : `${neg}${t}${dot}`;
-              },
-            );
-          return isSafeContext(ts, call) || isPrimaryText(ts, out) || isComparisonIn(ts, call, out)
-            ? out
-            : `(${out})`;
-        },
-      });
-      plan.counts.push([
-        name,
-        "rewritten",
-        ruleId(rule),
-        sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
-      ]);
-      for (const n of rule.imports ?? []) plan.needs.add(n);
-      if (ts.isIdentifier(call.expression)) plan.rewrittenLocals.add(call.expression.text);
-    };
-    if (chosen.receiver !== "fresh") return emit();
-    const receiver = localLiteral(args[0]!);
-    if (typeof receiver === "string") return left(receiver);
-    fresh.push({ call, receiver, emit, left });
+    plan.edits.push({
+      start,
+      end: call.getEnd(),
+      build: (inner) => {
+        const argText = args.map((a) => inner(a.getStart(sf), a.getEnd()));
+        const template = testPosition ? chosen.toTest! : chosen.to;
+        if (template === "{0}")
+          return isSafeContext(ts, call) || isPrimaryText(ts, argText[0]!) ? argText[0]! : `(${argText[0]!})`;
+        const out = template
+          .replaceAll("{*}", argText.join(", "))
+          .replace(/(-?)\{(\d)(?::(p))?\}(\.?)/g, (_m, neg: string, d: string, form: string, dot: string) => {
+            const i = Number(d);
+            const t = argText[i]!;
+            if (form === "p") return `${isOperandText(ts, t) ? t : `(${t})`}${dot}`;
+            return (neg || dot) && !isPrimaryText(ts, t) ? `${neg}(${t})${dot}` : `${neg}${t}${dot}`;
+          });
+        return isSafeContext(ts, call) || isPrimaryText(ts, out) || isComparisonIn(ts, call, out)
+          ? out
+          : `(${out})`;
+      },
+    });
+    plan.counts.push([
+      name,
+      "rewritten",
+      ruleId(rule),
+      sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
+    ]);
+    for (const n of rule.imports ?? []) plan.needs.add(n);
+    if (ts.isIdentifier(call.expression)) plan.rewrittenLocals.add(call.expression.text);
   };
   for (const { call, name } of found) handle(call, name);
-  settleFresh();
   return plan;
 }
 
@@ -1193,7 +1018,7 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
         batch.map((f) => join(root, f)),
         options,
       );
-      const ctx: Ctx = { ts, rules, root, options, checker: program.getTypeChecker() };
+      const ctx: Ctx = { ts, rules, root, checker: program.getTypeChecker() };
       const pending: (Candidate & { plan: FilePlan })[] = [];
       for (const f of batch) {
         const sf = program.getSourceFile(join(root, f));

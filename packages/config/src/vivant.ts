@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/vivant.ts — config.json relu à chaud (cache brut et vue typée), écriture atomique, rechargements et fonctions publiques de config.py. */
+/** packages/config/src/vivant.ts — config.json read live (raw cache and typed view), atomic write, hot reloads and the public functions of config.py. */
 import { randomInt } from "node:crypto";
 import {
   chmodSync,
@@ -71,8 +71,8 @@ let cacheCle: string | null = null;
 let cacheValeur: Readonly<Dict> = VIDE;
 let cacheA = 0;
 const derniersRechargements = { desktop: 0, compression: 0, memoire: 0 };
-let vueTypeeDe: Readonly<Dict> | null = null;
-let vueTypee: ConfigFile | null = null;
+let typedViewOf: Readonly<Dict> | null = null;
+let typedView: ConfigFile | null = null;
 
 /** Vue partagée et gelée de config.json : relue si mtime, taille ou inode changent, et au plus tard après 1 s. */
 export function configView(): Readonly<Dict> {
@@ -98,20 +98,20 @@ export function invalidateConfigCache(): void {
   cacheCle = null;
   cacheValeur = VIDE;
   cacheA = 0;
-  vueTypeeDe = null;
-  vueTypee = null;
+  typedViewOf = null;
+  typedView = null;
 }
 
 /** config.json typed by its schema, parsed once per read of `configView()` (an unreadable key at its default, warned while it keeps failing). */
 export function configFile(): ConfigFile {
-  const brut = configView();
-  if (vueTypee === null || brut !== vueTypeeDe) {
-    const { file, fallbacks } = parseConfigFile(brut);
+  const raw = configView();
+  if (typedView === null || raw !== typedViewOf) {
+    const { file, fallbacks } = parseConfigFile(raw);
     reportConfigFallbacks(fallbacks);
-    vueTypee = file;
-    vueTypeeDe = brut;
+    typedView = file;
+    typedViewOf = raw;
   }
-  return vueTypee;
+  return typedView;
 }
 
 /** Cache vidé et repères de rechargement à zéro, comme après un import neuf du module Python. */
@@ -144,7 +144,7 @@ export function liveConfigValue(chemin: string, defaut: unknown = null): unknown
   );
 }
 
-/** Attributs du cookie de session, source unique du middleware et de la déconnexion ; `same_site: none` impose `https_only`. */
+/** Session cookie attributes, the one source of the middleware and of logout; `same_site: none` forces `https_only`. */
 export function sessionCookieAttrs(): AttributsCookie {
   const session = configFile().security.session;
   return {
@@ -155,12 +155,12 @@ export function sessionCookieAttrs(): AttributsCookie {
   };
 }
 
-/** Plafond de conversations actives relu à chaque appel ; `APP_MAX_RECENT_CHATS` prime ; plancher 1. */
+/** Cap of active chats, read at each call: an integer `APP_MAX_RECENT_CHATS` wins, else config.json; floor 1. */
 export function maxRecentChats(): number {
   return Math.max(1, envInt(process.env, "APP_MAX_RECENT_CHATS") ?? configFile().app.max_recent_chats);
 }
 
-/** `features.<nom>` de config.json, relu à chaque appel ; absent : `defaut`. */
+/** `features.<nom>` of config.json, read at each call; absent: `defaut`. */
 export function featureEnabled(nom: string, defaut = true): boolean {
   const features = configFile().features;
   return (Object.hasOwn(features, nom) ? features[nom] : undefined) ?? defaut;
@@ -170,13 +170,13 @@ export function httpsEnabled(): boolean {
   return configFile().security.https.enabled;
 }
 
-/** Ports du frontal Caddy. */
+/** Ports of the Caddy front end. */
 export function httpsPorts(): PortsHttps {
   const https = configFile().security.https;
   return { main: https.main_port, admin: https.admin_port };
 }
 
-/** `app.sandbox_import_max_pct`, relu à chaud, borné à [1, 100]. */
+/** `app.sandbox_import_max_pct`, read live, bounded to [1, 100]. */
 export function sandboxImportMaxPct(): number {
   return Math.max(1, Math.min(100, configFile().app.sandbox_import_max_pct));
 }
@@ -291,7 +291,7 @@ function mtimeConfig(): number | null {
   }
 }
 
-/** Resynchronise VISION_* et DESKTOP_* (même sous-ensemble que Python) avec config.json, l'env d'abord comme au démarrage ; vrai si relu. Une affectation par clé : le lint de l'invariant 7 lit ici les clés rechargées à chaud. */
+/** Recomputes VISION_* and DESKTOP_* (Python's subset) as at boot, env first; true when reread. One assignment per key: the invariant 7 lint reads the hot keys here. */
 export function reloadDesktopConfigFromDisk(force = false): boolean {
   const mtime = mtimeConfig();
   if (mtime === null || (!force && mtime <= derniersRechargements.desktop)) return false;
@@ -335,7 +335,7 @@ export function getDesktopTarget(nom = "", recharger = true): CibleDesktop | nul
   return cibles[0] ?? null;
 }
 
-/** Resynchronise COMPRESSION_*, COMPACTION_* (hors per_run_max) et PRUNE_* (hors every_iters), l'env d'abord ; vrai si relu. */
+/** Recomputes COMPRESSION_*, COMPACTION_* (but per_run_max) and PRUNE_* (but every_iters), env first; true when reread. */
 export function reloadCompressionConfigFromDisk(force = false): boolean {
   const mtime = mtimeConfig();
   if (mtime === null || (!force && mtime <= derniersRechargements.compression)) return false;
@@ -366,7 +366,7 @@ export function marquerCompressionAJour(): void {
   if (mtime !== null && mtime !== undefined) derniersRechargements.compression = mtime;
 }
 
-/** Resynchronise MEMORY_ENABLED, MEMORY_MD_CHAR_LIMIT et USER_MD_CHAR_LIMIT, l'env d'abord ; vrai si relu. */
+/** Recomputes MEMORY_ENABLED, MEMORY_MD_CHAR_LIMIT and USER_MD_CHAR_LIMIT, env first; true when reread. */
 export function reloadMemoryConfigFromDisk(force = false): boolean {
   const mtime = mtimeConfig();
   if (mtime === null || (!force && mtime <= derniersRechargements.memoire)) return false;

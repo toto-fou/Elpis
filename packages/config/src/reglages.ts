@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/reglages.ts — tous les réglages de config.py (env > config.json lu par son schéma > défaut), calculés comme à l'import Python. */
+/** packages/config/src/reglages.ts — every setting of config.py: env, else config.json read by its schema, else the default, computed as the Python import did. */
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -233,33 +233,33 @@ export interface BuiltinLocalMcp extends Dict {
 
 const OVERRIDES_READ_HERE: ReadonlySet<string> = new Set(["transport", "host", "port", "mount"]);
 
-/** `_builtin_local_mcp` : descripteur du service d'outils intégré, surchargé par `mcp.local_servers["local-tools"]` (une clé non posée garde la valeur de base). */
+/** `_builtin_local_mcp`: descriptor of the built-in tool service, overridden by `mcp.local_servers["local-tools"]` (an unset key keeps the base value). */
 export function builtinLocalMcpDepuis(
   hote: string,
   port: number,
-  surcharge: LocalToolsOverride | undefined,
+  override: LocalToolsOverride | undefined,
 ): BuiltinLocalMcp {
-  const autres = Object.entries(surcharge ?? {}).filter(
+  const passedOn = Object.entries(override ?? {}).filter(
     ([cle, valeur]) => !OVERRIDES_READ_HERE.has(cle) && valeur !== null && valeur !== undefined,
   );
-  const t = (surcharge?.transport ?? "streamable-http").trim().toLowerCase();
+  const t = (override?.transport ?? "streamable-http").trim().toLowerCase();
   const transport = ["http", "streamable-http", "streamable_http"].includes(t)
     ? "streamable-http"
     : t === "sse"
       ? "sse"
       : "stdio";
-  const montage = surcharge?.mount ?? "";
+  const mount = override?.mount ?? "";
   return {
     builtin: true,
-    ...Object.fromEntries(autres),
+    ...Object.fromEntries(passedOn),
     transport,
-    host: surcharge?.host ?? (hote || "127.0.0.1"),
-    port: surcharge?.port ?? (port || 8765),
-    mount: montage.trim() ? montage : transport === "sse" ? "/sse" : "/mcp",
+    host: override?.host ?? (hote || "127.0.0.1"),
+    port: override?.port ?? (port || 8765),
+    mount: mount.trim() ? mount : transport === "sse" ? "/sse" : "/mcp",
   };
 }
 
-/** `_builtin_local_mcp_url` : URL réseau en boucle locale, quel que soit le transport (l'hôte d'outils est un service). */
+/** `_builtin_local_mcp_url`: loopback network URL whatever the transport (the tool host is a service). */
 export function builtinLocalMcpUrlDepuis(d: BuiltinLocalMcp): string {
   return `http://${d.host || "127.0.0.1"}:${d.port || 8765}${d.mount}`;
 }
@@ -514,8 +514,8 @@ export function desktopHotSettings(env: Env, file: ConfigFile) {
 /** COMPRESSION_*, COMPACTION_* (but per_run_max) and PRUNE_* (but every_iters) that `reloadCompressionConfigFromDisk` recomputes. */
 export function compressionHotSettings(env: Env, file: ConfigFile) {
   const { compression, compaction, prune } = file.llm;
-  const seuilPct = envInt(env, "APP_COMPACTION_THRESHOLD_PCT") ?? compaction.threshold_pct;
-  const seuilJetons = envInt(env, "APP_COMPACTION_THRESHOLD_TOKENS") ?? compaction.threshold_tokens;
+  const thresholdPct = envInt(env, "APP_COMPACTION_THRESHOLD_PCT") ?? compaction.threshold_pct;
+  const thresholdTokens = envInt(env, "APP_COMPACTION_THRESHOLD_TOKENS") ?? compaction.threshold_tokens;
   return {
     COMPRESSION_ENABLED: compression.enabled,
     COMPRESSION_KEEP_RECENT: clamp(2, 50, compression.keep_recent_turns),
@@ -546,8 +546,8 @@ export function compressionHotSettings(env: Env, file: ConfigFile) {
       0.9,
       envFloat(env, "APP_COMPACTION_PARTIAL_TARGET_RATIO") ?? compaction.partial_target_ratio,
     ),
-    COMPACTION_THRESHOLD_PCT: seuilPct <= 0 ? 0 : clamp(30, 100, seuilPct),
-    COMPACTION_THRESHOLD_TOKENS: seuilJetons <= 0 ? 0 : clamp(2_048, 4_000_000, seuilJetons),
+    COMPACTION_THRESHOLD_PCT: thresholdPct <= 0 ? 0 : clamp(30, 100, thresholdPct),
+    COMPACTION_THRESHOLD_TOKENS: thresholdTokens <= 0 ? 0 : clamp(2_048, 4_000_000, thresholdTokens),
     PRUNE_ENABLED: prune.enabled,
     PRUNE_PROTECT_TOKENS: Math.max(0, envInt(env, "APP_PRUNE_PROTECT_TOKENS") ?? prune.protect_tokens),
     PRUNE_MIN_TOKENS: Math.max(0, envInt(env, "APP_PRUNE_MIN_TOKENS") ?? prune.min_tokens),
@@ -568,12 +568,12 @@ export function memoryHotSettings(env: Env, file: ConfigFile) {
   };
 }
 
-/** Calcule les réglages comme l'import de config.py : env, sinon config.json lu par son schéma ; `lectures` = chemins de config.json lus (BOOT_READ_PATHS), `file` = la vue typée de ce fichier. */
+/** Settings as the config.py import computed them: env, else config.json read by its schema; `lectures` = the config.json paths read (BOOT_READ_PATHS), `file` = the typed view of that file. */
 export function calculerReglages(env: Env, brut: unknown, racine: string, cheminConfig?: string) {
-  const lu = parseConfigFile(brut);
-  reportConfigFallbacks(lu.fallbacks);
+  const parsed = parseConfigFile(brut);
+  reportConfigFallbacks(parsed.fallbacks);
   const lectures = new Set<string>();
-  const file = recordReads(lu.file, lectures);
+  const file = recordReads(parsed.file, lectures);
   const { llama, llm, desktop, mcp, database, app, maintenance, metrics, skills } = file;
 
   const PROJECT_ROOT = racine;
@@ -663,7 +663,8 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     envInt(env, "APP_DESKTOP_TOOL_RESULT_MAX_TOKENS") ?? desktop.tool_result_max_tokens,
   );
   const DESKTOP_EXPOSE_RAW_TOOLS = envFlag(env, "APP_DESKTOP_EXPOSE_RAW_TOOLS") ?? desktop.expose_raw_tools;
-  const DESKTOP_DISABLE_SHELL = envFlag(env, "APP_DESKTOP_DISABLE_SHELL") ?? desktop.disable_shell;
+  // The environment can strengthen this switch, never relax it.
+  const DESKTOP_DISABLE_SHELL = envFlag(env, "APP_DESKTOP_DISABLE_SHELL") === true || desktop.disable_shell;
 
   const TOOLS_CACHE_TTL_SEC = envFloat(env, "MCP_TOOLS_CACHE_TTL_SEC") ?? mcp.tools_cache_ttl_sec;
   const LOCAL_MCP_HOST = envText(env, "LOCAL_MCP_HOST") ?? mcp.local_host;
@@ -680,17 +681,15 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     LOCAL_MCP_PORT,
     LOCAL_MCP_SERVERS_RAW?.["local-tools"],
   );
-  // The last fallback is never reached (the descriptor's transport is never empty); docs/configuration/config-file.md still documents the key.
-  const LOCAL_MCP_TRANSPORT =
-    envText(env, "LOCAL_MCP_TRANSPORT")?.trim() || descripteurIntegre.transport || mcp.local_transport;
+  const LOCAL_MCP_TRANSPORT = envText(env, "LOCAL_MCP_TRANSPORT")?.trim() || descripteurIntegre.transport;
   const LOCAL_MCP_URL_EXPLICIT = (envText(env, "LOCAL_MCP_URL") ?? mcp.local_url).trim();
   const LOCAL_MCP_URL = LOCAL_MCP_URL_EXPLICIT || builtinLocalMcpUrlDepuis(descripteurIntegre);
   const LOCAL_MCP_TOOL_FAMILIES =
     (envText(env, "LOCAL_MCP_TOOL_FAMILIES") ?? mcp.local_tool_families).trim() || "all";
-  const jetonsEnv = envText(env, "LOCAL_MCP_CLIENT_TOKENS");
-  const jetonsFichier = jetonsEnv === undefined ? mcp.local_client_tokens : {};
-  const LOCAL_MCP_CLIENT_TOKENS = parseClientTokens(jetonsEnv, jetonsFichier);
-  const LOCAL_MCP_CLIENT_TOKEN_FAMILIES = parseClientTokenFamilies(jetonsEnv, jetonsFichier);
+  const tokensEnv = envText(env, "LOCAL_MCP_CLIENT_TOKENS");
+  const tokensFile = tokensEnv === undefined ? mcp.local_client_tokens : {};
+  const LOCAL_MCP_CLIENT_TOKENS = parseClientTokens(tokensEnv, tokensFile);
+  const LOCAL_MCP_CLIENT_TOKEN_FAMILIES = parseClientTokenFamilies(tokensEnv, tokensFile);
   const DB_PATH = resolveRel(DB_BRUT, racine);
   const MCP_SERVERS_DIR = resolvePath(
     envText(env, "MCP_SERVERS_DIR") ??
@@ -853,7 +852,11 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const SKILLS_CHAR_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_CHAR_BUDGET") ?? skills.char_budget);
   const SKILLS_INDEX_MAX = Math.max(0, envInt(env, "APP_SKILLS_INDEX_MAX") ?? skills.index_max);
 
-  const LLM_DEBUG_ENABLED = envFlag(env, "APP_LLM_DEBUG_ENABLED") ?? llm.debug.enabled;
+  // Debug capture keeps request bodies: an env value that is not a boolean word turns it off (warned).
+  const LLM_DEBUG_ENABLED =
+    envText(env, "APP_LLM_DEBUG_ENABLED") === undefined
+      ? llm.debug.enabled
+      : (envFlag(env, "APP_LLM_DEBUG_ENABLED") ?? false);
   const LLM_DEBUG_MAX_ENTRIES = Math.max(
     10,
     envInt(env, "APP_LLM_DEBUG_MAX_ENTRIES") ?? llm.debug.max_entries,
@@ -1000,7 +1003,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     HOT_RELOAD_PATHS,
     BOOT_READ_PATHS,
   };
-  return { reglages, lectures: BOOT_READ_PATHS, file: lu.file };
+  return { reglages, lectures: BOOT_READ_PATHS, file: parsed.file };
 }
 
 export type Reglages = ReturnType<typeof calculerReglages>["reglages"];

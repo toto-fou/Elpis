@@ -5,7 +5,7 @@ import { z } from "zod";
 import { gelerProfond } from "./brut";
 
 /** Configuration text read as a boolean, trimmed and in any case: the words `deploy/configure.py` `as_bool` accepts, and their opposites. */
-export const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
+const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
   ["1", true],
   ["true", true],
   ["yes", true],
@@ -44,8 +44,14 @@ export function booleanFromText(text: string): boolean | undefined {
   return BOOLEAN_WORDS.get(text.trim().toLowerCase());
 }
 
-/** What a key tells the parse: its restrictive value (a key that guards a protection), or that it is a section. */
-const KEY_ROLES = z.registry<{ restrictive?: unknown; section?: true }>();
+/** What a key tells the parse: its restrictive value (a key that guards a protection), that it is a section, or a table whose keys the file chooses. */
+const KEY_ROLES = z.registry<{ restrictive?: unknown; section?: true; table?: true }>();
+
+/** Marks an object whose keys are data (feature names, tokens, server names): a key named `__proto__` there is dropped and listed. */
+function tableRole<T extends z.core.$ZodType>(schema: T): T {
+  KEY_ROLES.add(schema, { table: true });
+  return schema;
+}
 
 const absentWhenUnset = (v: unknown): unknown => (isUnset(v) ? undefined : v);
 const emptyWhenUnset = (v: unknown): unknown => (v === undefined || isUnset(v) ? {} : v);
@@ -145,7 +151,10 @@ function table<T extends z.ZodType>(value: T) {
       : isPlainObject(v)
         ? Object.fromEntries(Object.entries(v).filter(([, x]) => !isUnset(x)))
         : v;
-  return z.preprocess(withoutUnset, z.record(z.string(), value, { error: "expected an object" }).default({}));
+  return z.preprocess(
+    withoutUnset,
+    tableRole(z.record(z.string(), value, { error: "expected an object" })).default({}),
+  );
 }
 
 const UNSET_ELEMENT = z.custom<null>((v) => isUnset(v)).transform(() => null);
@@ -184,21 +193,20 @@ const desktopTargets = z.preprocess(
 /** `mcp.local_servers["local-tools"]`: overrides of the built-in tool service; other keys pass to its descriptor (packages/mcp reads them). */
 const localToolsOverride = z.preprocess(
   absentWhenUnset,
-  z
-    .object(
-      { transport: textOrUnset(), host: textOrUnset(), port: intOrUnset(), mount: textOrUnset() },
-      { error: "expected an object" },
-    )
-    .loose()
-    .optional(),
+  tableRole(
+    z
+      .object(
+        { transport: textOrUnset(), host: textOrUnset(), port: intOrUnset(), mount: textOrUnset() },
+        { error: "expected an object" },
+      )
+      .loose(),
+  ).optional(),
 );
 
 /** `mcp.local_servers`: the deprecated server registry, handed as is to packages/mcp (its own lot parses the entries); only "local-tools" is read here. */
 const localServers = z.preprocess(
   absentWhenUnset,
-  z
-    .object({ "local-tools": localToolsOverride }, { error: "expected an object" })
-    .loose()
+  tableRole(z.object({ "local-tools": localToolsOverride }, { error: "expected an object" }).loose())
     .nullable()
     .default(null),
 );
@@ -273,7 +281,12 @@ const llm = section({
       pr: int(40),
     }),
   }),
-  debug: section({ enabled: flag(true), max_entries: int(500), max_body_chars: int(100000) }),
+  // Debug capture keeps request bodies: an unreadable value turns it off.
+  debug: section({
+    enabled: failClosed(flag(true), false),
+    max_entries: int(500),
+    max_body_chars: int(100000),
+  }),
 });
 
 const vision = section({
@@ -284,8 +297,11 @@ const vision = section({
   passes: int(2),
   timeout_sec: int(30),
   a11y_skip_min: int(12),
-  /** Handed as is to the desktop tools, which read the mapping themselves. */
-  response_map: table(z.unknown()),
+  /** Handed as is to the desktop detection code, which reads the mapping itself (a null entry overrides a preset). */
+  response_map: z.preprocess(
+    absentWhenUnset,
+    tableRole(z.record(z.string(), z.unknown(), { error: "expected an object" })).default({}),
+  ),
 });
 
 const desktop = section({
@@ -315,7 +331,6 @@ const mcp = section({
   local_host: text("127.0.0.1"),
   local_port: int(8765),
   local_servers: localServers,
-  local_transport: text("sse"),
   local_token: text(""),
   local_url: text(""),
   local_tool_families: text("all"),
@@ -329,7 +344,18 @@ const database = section({
   port: int(0),
   name: text("elpis"),
   user: text("elpis"),
-  tls: failClosed(text("off"), "require"),
+  /** A JSON boolean is a plausible hand-written mode: false is no TLS, true is encrypted. */
+  tls: failClosed(
+    z.preprocess(
+      absentWhenUnset,
+      z
+        .union([TEXT_FORM, z.boolean().transform((on) => (on ? "require" : "off"))], {
+          error: "expected text or a boolean",
+        })
+        .default("off"),
+    ),
+    "require",
+  ),
   pool_max: int(8),
   timeout: decimal(60),
   generation: int(0),
@@ -509,6 +535,21 @@ function sectionPaths(shape: Readonly<Record<string, AnySchema>>, prefix: string
 
 const SECTION_PATHS: ReadonlySet<string> = new Set(sectionPaths(configFileSchema.shape, ""));
 
+/** Tables of `raw` holding an own `__proto__` key, which the schema drops: listed so that nothing is dropped silently. */
+function prototypeKeys(raw: unknown, schema: AnySchema, path: readonly string[]): ConfigFallback[] {
+  if (!isPlainObject(raw)) return [];
+  const inner = core(schema);
+  const here =
+    KEY_ROLES.get(inner)?.table === true && Object.hasOwn(raw, "__proto__")
+      ? [{ path: path.join("."), reason: "a key named __proto__ is not read", restrictive: false }]
+      : [];
+  if (!(inner instanceof z.ZodObject)) return here;
+  const below = Object.entries(inner.shape).flatMap(([key, child]) =>
+    Object.hasOwn(raw, key) ? prototypeKeys(raw[key], child, [...path, key]) : [],
+  );
+  return [...here, ...below];
+}
+
 /** The only config.json parser: a typed, deep-frozen view; an unreadable key takes its default (its restrictive value on a protection), an unreadable list or table entry is left out, and each is listed in `fallbacks`. */
 export function parseConfigFile(raw: unknown): ParsedConfigFile {
   const fallbacks: ConfigFallback[] = [];
@@ -517,6 +558,7 @@ export function parseConfigFile(raw: unknown): ParsedConfigFile {
     fallbacks.push({ path: "", reason: "expected an object", restrictive: false });
     input = {};
   }
+  fallbacks.push(...prototypeKeys(input, configFileSchema, []));
   const first = configFileSchema.safeParse(input);
   if (first.success) return { file: gelerProfond(first.data), fallbacks };
   const copy = isPlainObject(input) ? input : {};

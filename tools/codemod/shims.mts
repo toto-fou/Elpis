@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation helpers of @elpis/common (strings, coercions, dict access) by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…`. */
+/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation helpers of @elpis/common (strings, coercions, dict access) by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…`. */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
@@ -9,8 +9,7 @@ import type * as TS from "typescript";
 
 /**
  * What a rule demands of one argument: its static type (`...OrNullish`: the same plus `undefined` and `null`; `array`:
- * `T[]` or `readonly T[]` with `T` not `any`; `stringArray`: such an array whose elements accept a string; `dict`: a
- * plain-object type with a string index signature), a non-empty string literal type (`nonEmptyStringLiteral`), a string
+ * `T[]` or `readonly T[]` with `T` not `any`; `dict`: a plain-object type with a string index signature of `unknown`), a non-empty string literal type (`nonEmptyStringLiteral`), a string
  * literal in the source that is a safe object key (`safeKeyLiteral`), or nothing at all (`anything`).
  */
 export type ArgKind =
@@ -22,7 +21,6 @@ export type ArgKind =
   | "stringOrNullish"
   | "numberOrNullish"
   | "array"
-  | "stringArray"
   | "dict"
   | "safeKeyLiteral"
   | "anything";
@@ -36,7 +34,6 @@ const ARG_KINDS: readonly ArgKind[] = [
   "stringOrNullish",
   "numberOrNullish",
   "array",
-  "stringArray",
   "dict",
   "safeKeyLiteral",
   "anything",
@@ -58,14 +55,15 @@ export interface ShimRule {
   readonly toTest?: string;
   /** `value`: the call result is used, a call that is a whole statement is left (a bare expression there fails the lint); `statement`: only a whole statement; absent: anywhere. */
   readonly where?: "value" | "statement";
-  /** Arguments (by index) the replacement evaluates later, less often or in another order: they must be free of side effects. */
+  /** Arguments (by index) the replacement evaluates later or less often: they must be a name or a literal. */
   readonly pureArgs?: readonly number[];
   /** Type parameters and `{}` are refused, nullish members are told apart (the 4.4 rules). */
   readonly strictTypes?: boolean;
-  /** The rule is applied only when this flag is given with `--enable`. */
-  readonly flag?: string;
-  /** Left when the call is inside a `try` block that has a `catch` (the helper's throw may be the designed fallback). */
-  readonly refuseInTryCatch?: boolean;
+  /**
+   * `fresh`: the receiver (first argument) must be a local variable initialised with an object literal in the same
+   * function that has not escaped before the call, so that no Python key-order register can exist on it.
+   */
+  readonly receiver?: "fresh";
   /** Names of @elpis/common the replacement text uses (imported by the tool when missing). */
   readonly imports?: readonly string[];
   readonly note?: string;
@@ -98,8 +96,6 @@ export interface ShimOptions {
   readonly dryRun?: boolean;
   /** Fill `calls` of the report. */
   readonly listCalls?: boolean;
-  /** Flags of the rules that are off by default (`flag` in the table). */
-  readonly enable?: readonly string[];
   /** Files per TypeScript program (memory bound); default 40. */
   readonly batch?: number;
   /** Keep the touched files prettier-clean (only when they were clean before); default true. */
@@ -170,7 +166,7 @@ export const EXCLUDED_CALLS: readonly CallExclusion[] = [
   },
   {
     file: /^apps\/core\/src\/loop\/texte-direct\.ts$/,
-    functions: ["liveStreamRest", "partEmettable", "apres", "onToken", "flush", "prefixerDejaEmis"],
+    functions: ["liveStreamRest", "partEmettable", "onToken", "flush", "prefixerDejaEmis"],
     reason: "streamed-text-units",
   },
   {
@@ -292,7 +288,7 @@ export function validateRules(table: unknown): ShimRule[] {
       (r.where !== undefined && r.where !== "value" && r.where !== "statement") ||
       (r.pureArgs !== undefined &&
         !(Array.isArray(r.pureArgs) && r.pureArgs.every((n) => Number.isInteger(n)))) ||
-      (r.flag !== undefined && typeof r.flag !== "string")
+      (r.receiver !== undefined && r.receiver !== "fresh")
     )
       throw new Error(`rule ${i}: {helper, args, to} expected`);
     return r as ShimRule;
@@ -362,7 +358,6 @@ interface Ctx {
   readonly rules: ReadonlyMap<string, readonly ShimRule[]>;
   readonly root: string;
   readonly options: TS.CompilerOptions;
-  readonly enabled: ReadonlySet<string>;
 }
 
 /** The name of the shim a call or reference stands for (the declaration under any alias), or null. */
@@ -390,68 +385,55 @@ function realpathSafe(ts: typeof TS, f: string): string {
   return ts.sys.realpath?.(f) ?? f;
 }
 
-/** Why a type is not exactly what a kind needs, or null when it is. */
-function typeProblem(ctx: Ctx, type: TS.Type, kind: "string" | "number"): string | null {
+/**
+ * Why a type is not exactly what a kind needs, or null when it is. `strict` (the 4.4 rules): a type parameter is
+ * refused (otherwise its constraint is read) and the object kinds `array` and `dict` are known.
+ */
+function typeProblem(ctx: Ctx, type: TS.Type, kind: ArgKind, strict: boolean): string | null {
   const { ts, checker } = ctx;
   const F = ts.TypeFlags;
-  const flat: TS.Type[] = type.isUnion() ? type.types : [type];
-  const wanted = kind === "string" ? F.StringLike : F.NumberLike;
+  const flat: readonly TS.Type[] = type.isUnion() ? type.types : [type];
+  const nullable = kind.endsWith("OrNullish");
+  const base = kind.replace("OrNullish", "");
+  const wanted =
+    base === "string"
+      ? F.StringLike
+      : base === "number"
+        ? F.NumberLike
+        : base === "boolean"
+          ? F.BooleanLike
+          : 0;
+  const rest: TS.Type[] = [];
   for (const raw of flat) {
     let t = raw;
     if (t.flags & F.Any) return "any";
     if (t.flags & F.Unknown) return "unknown";
     if (t.flags & F.Never) return "never";
-    if (t.flags & F.TypeParameter) {
+    if (t.flags & (strict ? F.InstantiableNonPrimitive : F.TypeParameter)) {
+      if (strict) return "type-parameter";
       const c = checker.getBaseConstraintOfType(t);
       if (!c || c.flags & (F.Any | F.Unknown)) return "unconstrained-generic";
       t = c;
     }
-    if (t.flags & (F.Undefined | F.Null | F.Void))
+    if (t.flags & (F.Undefined | F.Null | F.Void)) {
+      if (nullable && t.flags & (F.Undefined | F.Null)) continue;
       return flat.length > 1 ? "union-with-undefined" : "type-undefined";
-    if (t.flags & wanted) continue;
-    if (t.flags & F.Intersection && (t as TS.IntersectionType).types.some((m) => m.flags & wanted)) continue;
-    return flat.length > 1 ? "union-type" : `type-${checker.typeToString(raw)}`;
-  }
-  return null;
-}
-
-/** The members of a type, a union taken apart. */
-const members = (type: TS.Type): readonly TS.Type[] => (type.isUnion() ? type.types : [type]);
-
-/** Why a type is not what a 4.4 kind needs (no generics, `any`, `unknown`, `{}`; nullish members only where the kind allows them), or null. */
-function strictProblem(ctx: Ctx, type: TS.Type, kind: ArgKind): string | null {
-  const { ts, checker } = ctx;
-  const F = ts.TypeFlags;
-  const flat = members(type);
-  for (const t of flat) {
-    if (t.flags & F.Any) return "any";
-    if (t.flags & F.Unknown) return "unknown";
-    if (t.flags & F.Never) return "never";
-    if (t.flags & F.InstantiableNonPrimitive) return "type-parameter";
-  }
-  const rest = flat.filter((t) => !(t.flags & (F.Undefined | F.Null)));
-  const nullable = kind.endsWith("OrNullish");
-  if (rest.length === 0) return "type-nullish";
-  if (rest.length !== flat.length && !nullable) return "union-with-nullish";
-  const base = kind.replace("OrNullish", "");
-  const flag = base === "boolean" ? F.BooleanLike : base === "string" ? F.StringLike : F.NumberLike;
-  if (base === "boolean" || base === "string" || base === "number") {
-    for (const t of rest) {
-      if (t.flags & flag) continue;
-      if (t.flags & F.Intersection && (t as TS.IntersectionType).types.some((m) => m.flags & flag)) continue;
-      return flat.length > 1 ? "union-type" : `type-${checker.typeToString(t)}`;
     }
-    return null;
+    if (wanted) {
+      if (t.flags & wanted) continue;
+      if (t.flags & F.Intersection && (t as TS.IntersectionType).types.some((m) => m.flags & wanted))
+        continue;
+      return flat.length > 1 ? "union-type" : `type-${checker.typeToString(raw)}`;
+    }
+    rest.push(t);
   }
+  if (wanted) return flat.every((t) => t.flags & (F.Undefined | F.Null)) ? "type-undefined" : null;
   if (rest.length !== 1) return "union-type";
   const t = rest[0]!;
-  if (base === "array" || base === "stringArray") {
+  if (base === "array") {
     if (!checker.isArrayType(t)) return `type-${checker.typeToString(t)}`;
     const element = checker.getTypeArguments(t as TS.TypeReference)[0];
-    if (!element || element.flags & F.Any) return "any-array";
-    if (base === "stringArray" && !checker.isTypeAssignableTo(checker.getStringType(), element))
-      return "element-type";
-    return null;
+    return !element || element.flags & F.Any ? "any-array" : null;
   }
   if (base === "dict") {
     if ((t.symbol?.flags ?? 0) & ts.SymbolFlags.Class) return "class-instance";
@@ -464,6 +446,12 @@ function strictProblem(ctx: Ctx, type: TS.Type, kind: ArgKind): string | null {
   return `kind-${kind}`;
 }
 
+/** True when the expression contains a type assertion, `as` cast or non-null assertion: its static type is then a claim, not a proof. */
+function hasAssertion(ts: typeof TS, e: TS.Node): boolean {
+  if (ts.isAsExpression(e) || ts.isTypeAssertionExpression(e) || ts.isNonNullExpression(e)) return true;
+  return ts.forEachChild(e, (c) => (hasAssertion(ts, c) ? true : undefined)) ?? false;
+}
+
 /** Why an argument does not satisfy a kind, or null when it does. */
 function argProblem(ctx: Ctx, arg: TS.Expression, kind: ArgKind, strict: boolean): string | null {
   if (kind === "anything") return null;
@@ -474,13 +462,12 @@ function argProblem(ctx: Ctx, arg: TS.Expression, kind: ArgKind, strict: boolean
     if (arg.text in Object.prototype) return "prototype-member-key";
     return /^[0-9]+$/.test(arg.text) ? "integer-like-key" : null;
   }
+  if (strict && hasAssertion(ctx.ts, arg)) return "asserted-type";
   const type = ctx.checker.getTypeAtLocation(arg);
-  if (strict || !["string", "number", "nonEmptyStringLiteral"].includes(kind))
-    return strictProblem(ctx, type, kind);
-  if (kind !== "nonEmptyStringLiteral") return typeProblem(ctx, type, kind as "string" | "number");
-  const p = typeProblem(ctx, type, "string");
+  if (kind !== "nonEmptyStringLiteral") return typeProblem(ctx, type, kind, strict);
+  const p = typeProblem(ctx, type, "string", strict);
   if (p) return p;
-  const flat: TS.Type[] = type.isUnion() ? type.types : [type];
+  const flat: readonly TS.Type[] = type.isUnion() ? type.types : [type];
   return flat.every((t) => t.isStringLiteral() && t.value !== "") ? null : "non-literal-arg";
 }
 
@@ -541,47 +528,16 @@ function isComparisonIn(ts: typeof TS, call: TS.CallExpression, text: string): b
   );
 }
 
-/** True when evaluating the expression twice, later, never or in another order cannot be seen: names, literals, member reads, operators; no call, `new`, `await`, assignment, increment. */
+/** True for a name or a literal: evaluating it later or not at all cannot be seen (a member read could run a getter). */
 function isPure(ts: typeof TS, e: TS.Node): boolean {
-  if (
+  const K = ts.SyntaxKind;
+  if (ts.isParenthesizedExpression(e)) return isPure(ts, e.expression);
+  return (
     ts.isIdentifier(e) ||
     ts.isStringLiteralLike(e) ||
     ts.isNumericLiteral(e) ||
-    ts.isRegularExpressionLiteral(e)
-  )
-    return true;
-  const K = ts.SyntaxKind;
-  if ([K.ThisKeyword, K.TrueKeyword, K.FalseKeyword, K.NullKeyword].includes(e.kind)) return true;
-  if (ts.isPropertyAccessExpression(e)) return isPure(ts, e.expression);
-  if (ts.isElementAccessExpression(e)) return isPure(ts, e.expression) && isPure(ts, e.argumentExpression);
-  if (
-    ts.isParenthesizedExpression(e) ||
-    ts.isNonNullExpression(e) ||
-    ts.isAsExpression(e) ||
-    ts.isSatisfiesExpression(e)
-  )
-    return isPure(ts, e.expression);
-  if (ts.isTemplateExpression(e)) return e.templateSpans.every((sp) => isPure(ts, sp.expression));
-  if (ts.isPrefixUnaryExpression(e))
-    return e.operator !== K.PlusPlusToken && e.operator !== K.MinusMinusToken && isPure(ts, e.operand);
-  if (ts.isTypeOfExpression(e)) return isPure(ts, e.expression);
-  if (ts.isBinaryExpression(e))
-    return (
-      e.operatorToken.kind !== K.CommaToken &&
-      !(e.operatorToken.kind >= K.FirstAssignment && e.operatorToken.kind <= K.LastAssignment) &&
-      isPure(ts, e.left) &&
-      isPure(ts, e.right)
-    );
-  if (ts.isConditionalExpression(e))
-    return isPure(ts, e.condition) && isPure(ts, e.whenTrue) && isPure(ts, e.whenFalse);
-  return false;
-}
-
-/** True when the call is inside the block of a `try` that has a `catch`. */
-function insideTryCatch(ts: typeof TS, node: TS.Node): boolean {
-  for (let n: TS.Node = node; n.parent; n = n.parent)
-    if (ts.isTryStatement(n.parent) && n.parent.tryBlock === n && n.parent.catchClause) return true;
-  return false;
+    [K.ThisKeyword, K.TrueKeyword, K.FalseKeyword, K.NullKeyword].includes(e.kind)
+  );
 }
 
 /** The text parsed as an expression, or undefined. */
@@ -617,17 +573,36 @@ function isOperandText(ts: typeof TS, text: string): boolean {
   return isPrimaryText(ts, text) && !(e && e.flags & ts.NodeFlags.OptionalChain);
 }
 
+/** The name a function is known by (declaration, method, or arrow or function expression bound to a variable or property), or undefined. */
+function functionName(ts: typeof TS, n: TS.Node): string | undefined {
+  if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name) return n.name.getText();
+  if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) {
+    const p = n.parent;
+    if ((ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p)) && ts.isIdentifier(p.name))
+      return p.name.text;
+  }
+  return undefined;
+}
+
 /** Names of the functions around a node, innermost first. */
 function enclosingFunctions(ts: typeof TS, node: TS.Node): string[] {
   const out: string[] = [];
   for (let n: TS.Node | undefined = node.parent; n; n = n.parent) {
-    if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name) out.push(n.name.getText());
-    else if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) {
-      const p = n.parent;
-      if ((ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p)) && ts.isIdentifier(p.name))
-        out.push(p.name.text);
-    }
+    const name = functionName(ts, n);
+    if (name !== undefined) out.push(name);
   }
+  return out;
+}
+
+/** Every function name of a file, as the exclusions know them. */
+function definedFunctions(ts: typeof TS, sf: TS.SourceFile): Set<string> {
+  const out = new Set<string>();
+  const walk = (n: TS.Node): void => {
+    const name = functionName(ts, n);
+    if (name !== undefined) out.add(name);
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
   return out;
 }
 
@@ -668,6 +643,107 @@ interface FilePlan {
   readonly mixedUnit: boolean;
 }
 
+/** A call whose receiver is a local variable initialised with an object literal. */
+interface FreshReceiver {
+  readonly symbol: TS.Symbol;
+  readonly declaration: TS.VariableDeclaration;
+  readonly scope: TS.Node;
+}
+interface FreshCall {
+  readonly call: TS.CallExpression;
+  readonly receiver: FreshReceiver;
+  readonly emit: () => void;
+  readonly left: (why: string) => void;
+}
+
+/** The function (or file, or static block) a node belongs to. */
+function scopeOf(ts: typeof TS, node: TS.Node): TS.Node | undefined {
+  for (let n: TS.Node | undefined = node.parent; n; n = n.parent)
+    if (ts.isFunctionLike(n) || ts.isSourceFile(n) || ts.isClassStaticBlockDeclaration(n)) return n;
+  return undefined;
+}
+
+/** The receiver as a fresh local object: `const d = {...}` in the same function as the call (not exported, no methods or accessors), or why not. */
+function freshReceiver(ctx: Ctx, id: TS.Expression): FreshReceiver | string {
+  const { ts, checker } = ctx;
+  const no = "receiver-not-local-literal";
+  if (!ts.isIdentifier(id)) return no;
+  const symbol = checker.getSymbolAtLocation(id);
+  const declaration = symbol?.valueDeclaration;
+  if (!symbol || !declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer)
+    return no;
+  if (
+    !ts.isIdentifier(declaration.name) ||
+    ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Export
+  )
+    return no;
+  let init: TS.Expression = declaration.initializer;
+  while (ts.isParenthesizedExpression(init)) init = init.expression;
+  if (!ts.isObjectLiteralExpression(init)) return no;
+  if (init.properties.some((m) => ts.isMethodDeclaration(m) || ts.isAccessor(m))) return no;
+  const scope = scopeOf(ts, declaration);
+  return scope && scope === scopeOf(ts, id) ? { symbol, declaration, scope } : no;
+}
+
+/**
+ * True when no Python key-order register (ordre.ts) can exist on the receiver at the call: every earlier reference to
+ * the object (and every one in a loop that holds the call but not the declaration, and every one in a nested function)
+ * is a property read, a plain property assignment, or the receiver of another call that is rewritten too. A register
+ * is only made by a helper that was given the object, so an object that never left this function has none.
+ */
+function isFresh(
+  ctx: Ctx,
+  sf: TS.SourceFile,
+  f: FreshCall,
+  kept: ReadonlySet<TS.CallExpression>,
+  cache: Map<TS.Symbol, TS.Identifier[]>,
+): boolean {
+  const { ts, checker } = ctx;
+  const { symbol, declaration, scope } = f.receiver;
+  let refs = cache.get(symbol);
+  if (!refs) {
+    refs = [];
+    const found = refs;
+    const walk = (n: TS.Node): void => {
+      if (ts.isIdentifier(n) && n.text === symbol.name && n !== declaration.name) {
+        const shorthand = ts.isShorthandPropertyAssignment(n.parent) && n.parent.name === n;
+        const sym = shorthand
+          ? checker.getShorthandAssignmentValueSymbol(n.parent)
+          : checker.getSymbolAtLocation(n);
+        if (sym === symbol) found.push(n);
+      }
+      ts.forEachChild(n, walk);
+    };
+    walk(scope);
+    cache.set(symbol, refs);
+  }
+  const at = f.call.getStart(sf);
+  const loops: TS.Node[] = [];
+  for (let n: TS.Node = f.call; n !== scope && n.parent; n = n.parent)
+    if (ts.isIterationStatement(n, false) && !(n.pos <= declaration.pos && declaration.end <= n.end))
+      loops.push(n);
+  const allowed = (r: TS.Identifier): boolean => {
+    if (scopeOf(ts, r) !== scope) return false;
+    const p = r.parent;
+    if (ts.isCallExpression(p) && p.arguments[0] === r) return kept.has(p);
+    if ((ts.isPropertyAccessExpression(p) || ts.isElementAccessExpression(p)) && p.expression === r) {
+      const q = p.parent;
+      if (ts.isBinaryExpression(q) && q.left === p) return q.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+      if (ts.isDeleteExpression(q) || ts.isPostfixUnaryExpression(q)) return false;
+      if (ts.isPrefixUnaryExpression(q))
+        return q.operator !== ts.SyntaxKind.PlusPlusToken && q.operator !== ts.SyntaxKind.MinusMinusToken;
+      return !(ts.isCallExpression(q) && q.expression === p);
+    }
+    return false;
+  };
+  return refs.every((r) => {
+    if (r === f.call.arguments[0]) return true;
+    const relevant =
+      scopeOf(ts, r) !== scope || r.getStart(sf) < at || loops.some((l) => l.pos <= r.pos && r.end <= l.end);
+    return !relevant || allowed(r);
+  });
+}
+
 /** Decides, call by call, what to rewrite in one source file. */
 function planFile(
   ctx: Ctx,
@@ -677,6 +753,15 @@ function planFile(
   exclusions: readonly CallExclusion[],
 ): FilePlan {
   const { ts } = ctx;
+  for (const x of exclusions) {
+    if (!x.functions || !x.file.test(rel)) continue;
+    const defined = definedFunctions(ts, sf);
+    for (const name of x.functions)
+      if (!defined.has(name))
+        throw new Error(
+          `exclusion "${x.reason}" names the function ${name}, which ${rel} does not define: it was renamed or moved, and its guard would silently stop working`,
+        );
+  }
   const plan: { -readonly [K in keyof FilePlan]: FilePlan[K] } = {
     edits: [],
     rewrittenLocals: new Set(),
@@ -724,7 +809,13 @@ function planFile(
         member && ts.isCallExpression(parent.parent) && parent.parent.expression === parent;
       if (!callee && !memberCallee && !(ts.isPropertyAssignment(parent) && parent.name === node)) {
         const n = shimName(ctx, node, names);
-        if (n) plan.counts.push([n, "value-not-called"]);
+        if (n)
+          plan.counts.push([
+            n,
+            "value-not-called",
+            undefined,
+            sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+          ]);
       }
     }
     ts.forEachChild(node, visit);
@@ -740,6 +831,25 @@ function planFile(
     return !(t.isUnion() ? t.types : [t]).every((u) => u.isNumberLiteral());
   });
   plan.mixedUnit = has("longueurPy") && (has("findPy") || variableCut);
+
+  // Calls whose receiver must be a fresh local object (rule.receiver "fresh"), decided together once all are known.
+  const fresh: FreshCall[] = [];
+  const refsCache = new Map<TS.Symbol, TS.Identifier[]>();
+  const localLiteral = (id: TS.Expression): FreshReceiver | string => freshReceiver(ctx, id);
+  const settleFresh = (): void => {
+    const kept = new Set(fresh.map((f) => f.call));
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const f of fresh)
+        if (kept.has(f.call) && !isFresh(ctx, sf, f, kept, refsCache)) {
+          kept.delete(f.call);
+          changed = true;
+        }
+    }
+    for (const f of fresh)
+      if (kept.has(f.call)) f.emit();
+      else f.left("receiver-not-fresh");
+  };
 
   const handle = (call: TS.CallExpression, name: string): void => {
     const left = (why: string): void =>
@@ -784,8 +894,6 @@ function planFile(
     const discarded = ts.isExpressionStatement(call.parent);
     if (rule.where === "statement" && !discarded) return left("not-a-statement");
     if (rule.where === "value" && discarded) return left("discarded-result");
-    if (rule.flag && !ctx.enabled.has(rule.flag)) return left(`flag-off:${rule.flag}`);
-    if (rule.refuseInTryCatch && insideTryCatch(ts, call)) return left("inside-try-catch");
     if ((rule.pureArgs ?? []).some((i) => !isPure(ts, args[i]!))) return left("effectful-argument");
     const testPosition = rule.toTest !== undefined && isTestPosition(ts, call);
     if (
@@ -804,41 +912,50 @@ function planFile(
       outside = outside.slice(0, s - start) + outside.slice(e - start);
     if (/\/[/*]/.test(outside)) return left("comment-in-call");
     const chosen = rule;
-    plan.edits.push({
-      start,
-      end: call.getEnd(),
-      build: (inner) => {
-        const argText = args.map((a) => inner(a.getStart(sf), a.getEnd()));
-        const template = testPosition ? chosen.toTest! : chosen.to;
-        if (template === "{0}")
-          return isSafeContext(ts, call) || isPrimaryText(ts, argText[0]!) ? argText[0]! : `(${argText[0]!})`;
-        const out = template
-          .replaceAll("{*}", argText.join(", "))
-          .replace(
-            /(-?)\{(\d)(?::(p|member))?\}(\.?)/g,
-            (_m, neg: string, d: string, form: string, dot: string) => {
-              const i = Number(d);
-              const t = argText[i]!;
-              if (form === "member") return `${memberText(ctx, args[i]!)}${dot}`;
-              if (form === "p") return `${isOperandText(ts, t) ? t : `(${t})`}${dot}`;
-              return (neg || dot) && !isPrimaryText(ts, t) ? `${neg}(${t})${dot}` : `${neg}${t}${dot}`;
-            },
-          );
-        return isSafeContext(ts, call) || isPrimaryText(ts, out) || isComparisonIn(ts, call, out)
-          ? out
-          : `(${out})`;
-      },
-    });
-    plan.counts.push([
-      name,
-      "rewritten",
-      ruleId(rule),
-      sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
-    ]);
-    for (const n of rule.imports ?? []) plan.needs.add(n);
-    if (ts.isIdentifier(call.expression)) plan.rewrittenLocals.add(call.expression.text);
+    const emit = (): void => {
+      plan.edits.push({
+        start,
+        end: call.getEnd(),
+        build: (inner) => {
+          const argText = args.map((a) => inner(a.getStart(sf), a.getEnd()));
+          const template = testPosition ? chosen.toTest! : chosen.to;
+          if (template === "{0}")
+            return isSafeContext(ts, call) || isPrimaryText(ts, argText[0]!)
+              ? argText[0]!
+              : `(${argText[0]!})`;
+          const out = template
+            .replaceAll("{*}", argText.join(", "))
+            .replace(
+              /(-?)\{(\d)(?::(p|member))?\}(\.?)/g,
+              (_m, neg: string, d: string, form: string, dot: string) => {
+                const i = Number(d);
+                const t = argText[i]!;
+                if (form === "member") return `${memberText(ctx, args[i]!)}${dot}`;
+                if (form === "p") return `${isOperandText(ts, t) ? t : `(${t})`}${dot}`;
+                return (neg || dot) && !isPrimaryText(ts, t) ? `${neg}(${t})${dot}` : `${neg}${t}${dot}`;
+              },
+            );
+          return isSafeContext(ts, call) || isPrimaryText(ts, out) || isComparisonIn(ts, call, out)
+            ? out
+            : `(${out})`;
+        },
+      });
+      plan.counts.push([
+        name,
+        "rewritten",
+        ruleId(rule),
+        sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
+      ]);
+      for (const n of rule.imports ?? []) plan.needs.add(n);
+      if (ts.isIdentifier(call.expression)) plan.rewrittenLocals.add(call.expression.text);
+    };
+    if (chosen.receiver !== "fresh") return emit();
+    const receiver = localLiteral(args[0]!);
+    if (typeof receiver === "string") return left(receiver);
+    fresh.push({ call, receiver, emit, left });
   };
   for (const { call, name } of found) handle(call, name);
+  settleFresh();
   return plan;
 }
 
@@ -938,6 +1055,10 @@ function optionsFor(
           throw new Error(
             `${cfg}: strictNullChecks is off, the checker cannot tell string from string | undefined`,
           );
+        if (!options.noUncheckedIndexedAccess)
+          throw new Error(
+            `${cfg}: noUncheckedIndexedAccess is off, an index read is typed without undefined`,
+          );
         cache.set(cfg, options);
       }
       return { key: cfg, options };
@@ -1026,7 +1147,6 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
     ...rules.keys(),
     ...([...rules.keys()].some((h) => COERCIONS.includes(h)) ? COERCIONS : []),
   ]);
-  const enabled = new Set(opts.enable ?? []);
   const mention = new RegExp(`\\b(${[...names].join("|")})\\b`);
   const result: ShimReport = {
     helpers: {},
@@ -1073,7 +1193,7 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
         batch.map((f) => join(root, f)),
         options,
       );
-      const ctx: Ctx = { ts, rules, root, options, enabled, checker: program.getTypeChecker() };
+      const ctx: Ctx = { ts, rules, root, options, checker: program.getTypeChecker() };
       const pending: (Candidate & { plan: FilePlan })[] = [];
       for (const f of batch) {
         const sf = program.getSourceFile(join(root, f));
@@ -1185,14 +1305,13 @@ export function formatReport(r: ShimReport): string {
 
 async function main(args: string[]): Promise<number> {
   try {
-    const flagsWithValue = ["--root", "--rules", "--batch", "--enable"];
+    const flagsWithValue = ["--root", "--rules", "--batch"];
     const value = (flag: string): string | undefined =>
       args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
-    const enable = args.flatMap((a, i) => (a === "--enable" && args[i + 1] ? [args[i + 1]!] : []));
     const paths = args.filter((a, i) => !a.startsWith("--") && !flagsWithValue.includes(args[i - 1] ?? ""));
     if (!paths.length)
       throw new Error(
-        "usage: shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…",
+        "usage: shims.mts [--root <dir>] [--rules <file>] [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…",
       );
     const root = value("--root") ?? process.cwd();
     const rulesFile =
@@ -1203,7 +1322,6 @@ async function main(args: string[]): Promise<number> {
       paths,
       rules: validateRules(JSON.parse(readFileSync(rulesFile, "utf8")) as unknown),
       dryRun: args.includes("--dry-run"),
-      enable,
       listCalls: args.includes("--calls"),
       ...(batch ? { batch: Number(batch) } : {}),
     });

@@ -56,30 +56,13 @@
     "note": "never any[] (Array.isArray on unknown); [] is false in both"
   },
   {
-    "helper": "ouPy",
-    "args": ["string", "string"],
-    "to": "{0:p} || {1:p}",
-    "where": "value",
-    "pureArgs": [1],
-    "strictTypes": true,
-    "note": "not for numbers (NaN), arrays or dicts ([] and {} are kept by ||); the default is evaluated lazily by ||, so it must be pure"
-  },
-  {
-    "helper": "ouPy",
-    "args": ["boolean", "boolean"],
-    "to": "{0:p} || {1:p}",
-    "where": "value",
-    "pureArgs": [1],
-    "strictTypes": true
-  },
-  {
     "helper": "texteOu",
     "args": ["stringOrNullish", "string"],
     "to": "{0:p} || {1:p}",
     "where": "value",
     "pureArgs": [1],
     "strictTypes": true,
-    "note": "str() of a string is the string; a nullish or empty value gives the default"
+    "note": "str() of a string is the string; a nullish or empty value gives the default; the default is a name or a literal because || evaluates it lazily"
   },
   {
     "helper": "floatPy",
@@ -90,61 +73,12 @@
     "note": "identity, NaN kept; never for strings"
   },
   {
-    "helper": "estEntierPy",
-    "args": ["number"],
-    "to": "Number.isInteger({0})",
-    "where": "value",
-    "strictTypes": true
-  },
-  {
-    "helper": "exigerDict",
-    "args": ["dict"],
-    "to": "{0}",
-    "where": "value",
-    "strictTypes": true,
-    "note": "the type already proves what the helper checks at run time"
-  },
-  {
-    "helper": "iterExige",
-    "args": ["array"],
-    "to": "{0}",
-    "where": "value",
-    "strictTypes": true
-  },
-  {
-    "helper": "inPy",
-    "args": ["string", "string"],
-    "to": "{1:p}.includes({0})",
-    "where": "value",
-    "pureArgs": [0],
-    "strictTypes": true,
-    "note": "operands are evaluated in the other order: the key must be pure"
-  },
-  {
-    "helper": "inPy",
-    "args": ["string", "stringArray"],
-    "to": "{1:p}.includes({0})",
-    "where": "value",
-    "pureArgs": [0],
-    "strictTypes": true,
-    "note": "includes is === for a string key; the element type must accept a string"
-  },
-  {
     "helper": "poserCle",
     "args": ["dict", "safeKeyLiteral", "anything"],
     "to": "{0:p}{1:member} = {2}",
     "where": "statement",
     "strictTypes": true,
-    "note": "literal key that is neither digits nor __proto__; the Python key order is lost for a dict that also gets integer-like keys through poserCle"
-  },
-  {
-    "helper": "intPy",
-    "args": ["number"],
-    "to": "Math.trunc({0})",
-    "where": "value",
-    "strictTypes": true,
-    "flag": "int-trunc",
-    "refuseInTryCatch": true,
-    "note": "off by default: NaN and +-Infinity give NaN and +-Infinity instead of throwing, -0.5 gives -0 instead of 0; only once the producer is schema-checked"
+    "note": "literal key that is neither digits, __proto__ nor an Object.prototype member; the receiver is a local object literal that has not left the function, so no Python key-order register (ordre.ts) can exist on it and the plain assignment gives the same keys in the same order",
+    "receiver": "fresh"
   }
 ]

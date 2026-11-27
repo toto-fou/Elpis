@@ -1039,19 +1039,20 @@ describe("sudo refusé : réglage allow_sudo", () => {
     [1, true],
     ["false", false],
     [0, false],
-    [null, true],
-    [" ", true],
-  ])("value %j read as a config.json boolean (null or blank: unset): sudo %s", (valeur, sudo) => {
+  ])("value %j read as a config.json boolean: sudo %s", (valeur, sudo) => {
     expect(lire({ allow_sudo: valeur })).toMatchObject({ sudo, avis: [] });
   });
 
-  it.each([[[]], [{}], ["abc"], [5]])("value %j not a boolean: sudo refused, the key named", (valeur) => {
-    const { file, fallbacks } = parseConfigFile({ executors: { allow_sudo: valeur } });
-    expect(configBacDepuis(file.executors, () => undefined).allow_sudo).toBe(false);
-    expect(fallbacks).toEqual([
-      { path: "executors.allow_sudo", reason: "expected a boolean", restrictive: true },
-    ]);
-  });
+  it.each([[null], [""], [" "], [[]], [{}], ["abc"], [5]])(
+    "value %j not a boolean: sudo refused, the key named",
+    (valeur) => {
+      const { file, fallbacks } = parseConfigFile({ executors: { allow_sudo: valeur } });
+      expect(configBacDepuis(file.executors, () => undefined).allow_sudo).toBe(false);
+      expect(fallbacks).toEqual([
+        { path: "executors.allow_sudo", reason: "expected a boolean", restrictive: true },
+      ]);
+    },
+  );
 
   it("exec_user : numérique seulement ; root refusé quand sudo l'est, avec avertissement", () => {
     expect(lire({ exec_user: "2000:3000" })).toMatchObject({ execUser: "2000:3000", avis: [] });

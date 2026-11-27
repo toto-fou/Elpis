@@ -17,11 +17,14 @@ import {
   McpFileSaturee,
   PoolMcp,
 } from "../src";
-import type { ClientMcp, OptionsAppelClient, OptionsPool, OutilMcp } from "../src";
+import type { ClientMcp, OptionsAppelClient, OptionsPool, OutilMcp, ToolCallResult } from "../src";
 import { capturerJournal, lireVecteurs } from "./aides";
 
 type Dict = Record<string, unknown>;
-type Comportement = (nom: string, args: Dict, opts: OptionsAppelClient) => Promise<unknown>;
+type Comportement = (nom: string, args: Dict, opts: OptionsAppelClient) => Promise<ToolCallResult>;
+
+/** A one-text result, the smallest the SDK accepts. */
+const result = (text: string): ToolCallResult => ({ content: [{ type: "text", text }] });
 
 const journal = capturerJournal();
 const DELAIS = lireVecteurs<{ delais: Dict }>("mcp-paquet").delais;
@@ -59,7 +62,7 @@ class FauxClient implements ClientMcp {
   appels: { nom: string; args: Dict; meta: unknown }[] = [];
   enCours = 0;
   maxEnCours = 0;
-  comportement: Comportement = async (nom) => ({ ok: nom });
+  comportement: Comportement = async (nom) => result(nom);
   surConnexion: (signal: AbortSignal) => Promise<void> = async () => undefined;
   surListe: (signal: AbortSignal) => Promise<OutilMcp[]> = async () => this.outils;
 
@@ -78,7 +81,7 @@ class FauxClient implements ClientMcp {
     return this.surListe(signal);
   }
 
-  async appelerOutil(nom: string, args: Dict, opts: OptionsAppelClient): Promise<unknown> {
+  async appelerOutil(nom: string, args: Dict, opts: OptionsAppelClient): Promise<ToolCallResult> {
     this.appels.push({ nom, args, meta: opts.meta });
     this.enCours++;
     this.maxEnCours = Math.max(this.maxEnCours, this.enCours);
@@ -267,9 +270,9 @@ describe("appels d'outils", () => {
   it("le _meta n'est transmis que s'il est non vide ; le résultat du serveur est rendu tel quel", async () => {
     const p = pool();
     const c = new FauxClient();
-    expect(await p.callTool(CFG, "lire", { a: 1 }, { resolveClient: () => c, meta: {} })).toEqual({
-      ok: "lire",
-    });
+    expect(await p.callTool(CFG, "lire", { a: 1 }, { resolveClient: () => c, meta: {} })).toEqual(
+      result("lire"),
+    );
     await p.callTool(CFG, "lire", {}, { resolveClient: () => c, meta: { username: "alice", chat_id: "c1" } });
     expect(c.appels.map((a) => a.meta)).toEqual([undefined, { username: "alice", chat_id: "c1" }]);
     expect(c.appels[0]?.args).toEqual({ a: 1 });
@@ -304,7 +307,7 @@ describe("appels d'outils", () => {
           Promise.reject(new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }));
       return c;
     };
-    expect(await p.callTool(CFG, "lire", { x: 1 }, { resolveClient: resoudre })).toEqual({ ok: "lire" });
+    expect(await p.callTool(CFG, "lire", { x: 1 }, { resolveClient: resoudre })).toEqual(result("lire"));
     const [a, b] = FauxClient.crees as [FauxClient, FauxClient];
     expect(a.appels).toHaveLength(1);
     expect(b.appels).toHaveLength(1);
@@ -341,7 +344,7 @@ describe("appels d'outils", () => {
           Promise.reject(erreurHttp(404, "Error POSTing to endpoint (HTTP 404): Session not found"));
       return c;
     };
-    expect(await p.callTool(CFG, "ecrire", {}, { resolveClient: resoudre })).toEqual({ ok: "ecrire" });
+    expect(await p.callTool(CFG, "ecrire", {}, { resolveClient: resoudre })).toEqual(result("ecrire"));
     expect(FauxClient.crees[1]?.appels).toHaveLength(1);
   });
 
@@ -352,17 +355,19 @@ describe("appels d'outils", () => {
       if (FauxClient.crees.length === 1) c.comportement = () => Promise.reject(new Error("Not connected"));
       return c;
     };
-    expect(await p.callTool(CFG, "ecrire", {}, { resolveClient: resoudre })).toEqual({ ok: "ecrire" });
+    expect(await p.callTool(CFG, "ecrire", {}, { resolveClient: resoudre })).toEqual(result("ecrire"));
     expect(FauxClient.crees[1]?.appels).toHaveLength(1);
   });
 
   it("délai d'exécution démesuré ou infini : l'appel aboutit (pas de délai immédiat)", async () => {
     const p = pool();
     const c = new FauxClient();
-    c.comportement = () => attendre(20).then(() => "fini");
-    expect(await p.callTool(CFG, "lire", {}, { resolveClient: () => c, execTimeoutS: 3e6 })).toBe("fini");
-    expect(await p.callTool(CFG, "lire", {}, { resolveClient: () => c, execTimeoutS: Infinity })).toBe(
-      "fini",
+    c.comportement = () => attendre(20).then(() => result("fini"));
+    expect(await p.callTool(CFG, "lire", {}, { resolveClient: () => c, execTimeoutS: 3e6 })).toEqual(
+      result("fini"),
+    );
+    expect(await p.callTool(CFG, "lire", {}, { resolveClient: () => c, execTimeoutS: Infinity })).toEqual(
+      result("fini"),
     );
   });
 
@@ -385,7 +390,7 @@ describe("appels d'outils", () => {
     const appels = [1, 2].map(() => p.callTool(CFG, "lire", {}, { resolveClient: resoudre }));
     await attendre(5);
     liberer();
-    expect(await Promise.all(appels)).toEqual([{ ok: "lire" }, { ok: "lire" }]);
+    expect(await Promise.all(appels)).toEqual([result("lire"), result("lire")]);
     expect(crees).toBe(2);
     expect(journal.some((l) => l.message.includes("a déjà été reconnecté par un autre appel"))).toBe(true);
   });
@@ -434,7 +439,7 @@ describe("appels d'outils", () => {
     const c = new FauxClient();
     let liberer: () => void = () => undefined;
     const porte = new Promise<void>((r) => (liberer = r));
-    c.comportement = () => porte.then(() => "fini");
+    c.comportement = () => porte.then(() => result("fini"));
     const premier = p.callTool(CFG, "lire", {}, { resolveClient: () => c });
     await attendre(5);
     const second = p.callTool(CFG, "lire", {}, { resolveClient: () => c, queueTimeoutS: 0.03 });
@@ -444,7 +449,7 @@ describe("appels d'outils", () => {
     );
     expect(c.appels).toHaveLength(1);
     liberer();
-    expect(await premier).toBe("fini");
+    expect(await premier).toEqual(result("fini"));
   });
 
   it("(re)connexion trop longue dans la borne de file : McpFileSaturee, rien d'exécuté", async () => {
@@ -464,7 +469,7 @@ describe("appels d'outils", () => {
     const porte = new Promise<void>((r) => (liberer = r));
     c.comportement = async (_n, args) => {
       await porte;
-      return args["i"];
+      return result(String(args["i"]));
     };
     await p.getOrConnect(CFG, () => c);
     const alice = [1, 2, 3].map((i) =>
@@ -476,7 +481,7 @@ describe("appels d'outils", () => {
     await attendre(5);
     expect(c.enCours).toBe(3);
     liberer();
-    expect(await Promise.all([...alice, bob])).toEqual([1, 2, 3, 9]);
+    expect(await Promise.all([...alice, bob])).toEqual([result("1"), result("2"), result("3"), result("9")]);
     expect(c.maxEnCours).toBe(3);
   });
 
@@ -485,7 +490,7 @@ describe("appels d'outils", () => {
     const c = new FauxClient(false);
     c.comportement = async () => {
       await attendre(5);
-      return 1;
+      return result("1");
     };
     await Promise.all([1, 2, 3].map(() => p.callTool(CFG, "lire", {}, { resolveClient: () => c })));
     expect(c.maxEnCours).toBe(1);
@@ -499,13 +504,13 @@ describe("fermeture, drainage et nettoyage", () => {
     const c = new FauxClient();
     c.comportement = async () => {
       await attendre(30);
-      return "fini";
+      return result("fini");
     };
     const appel = p.callTool(CFG, "lire", {}, { resolveClient: () => c });
     await attendre(5);
     await p.invalidate(CFG);
     expect(c.fermetures).toBe(1);
-    expect(await appel).toBe("fini");
+    expect(await appel).toEqual(result("fini"));
     expect(p.taille).toBe(0);
   });
 
@@ -527,7 +532,7 @@ describe("fermeture, drainage et nettoyage", () => {
     let ttl = 360;
     const p = pool({ ttlOutilsS: () => ttl });
     const c = new FauxClient();
-    c.comportement = () => attendre(30).then(() => "ok");
+    c.comportement = () => attendre(30).then(() => result("ok"));
     await p.getOrConnect(CFG, () => c);
     const appel = p.callTool(CFG, "lire", {}, { resolveClient: () => c });
     await attendre(2);
@@ -540,7 +545,7 @@ describe("fermeture, drainage et nettoyage", () => {
     ctl.abort(new DOMException("Stop", "AbortError"));
     await expect(reconnexion).rejects.toThrow("Stop");
     expect(c.fermetures).toBe(0);
-    expect(await appel).toBe("ok");
+    expect(await appel).toEqual(result("ok"));
     await p.attendreFermetures();
     expect(c.fermetures).toBe(1);
     expect(crees).toBe(0);
@@ -552,7 +557,7 @@ describe("fermeture, drainage et nettoyage", () => {
     const inactive = new FauxClient();
     const occupee = new FauxClient();
     let liberer: () => void = () => undefined;
-    occupee.comportement = () => new Promise((r) => (liberer = () => r("ok")));
+    occupee.comportement = () => new Promise((r) => (liberer = () => r(result("ok"))));
     const cfgOccupee = { ...CFG, url: "http://occupe/mcp" };
     await p.getOrConnect(CFG, () => inactive);
     await p.getOrConnect(INTEGREE, () => new FauxClient());

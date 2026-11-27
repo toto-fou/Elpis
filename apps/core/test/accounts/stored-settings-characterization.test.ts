@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/accounts/stored-settings-characterization.test.ts — pins how `users.settings_json` is read and written today: the decode of the column, the boolean readings of each gate, GET and PUT of /api/settings. */
-import { getUserSettings, mergeUserSettings, reglagesEnJson } from "@elpis/auth";
+import { getUserSettings, mergeUserSettings, readUserSettings, reglagesEnJson } from "@elpis/auth";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -120,8 +120,8 @@ describe("boolean readings of each gate, per stored form", () => {
   it("image_enabled / image_tool_enabled: enabledIn, toolEnabledIn (`!== false`)", async () => {
     const out: string[] = [];
     for (const [label, text] of BOOLEAN_FORMS) {
-      const a = await getUserSettings(t.base, await row(withKey(text, "image_enabled")));
-      const b = await getUserSettings(t.base, await row(withKey(text, "image_tool_enabled")));
+      const a = await readUserSettings(t.base, await row(withKey(text, "image_enabled")));
+      const b = await readUserSettings(t.base, await row(withKey(text, "image_tool_enabled")));
       out.push(`${label}: image_enabled=${enabledIn(a)} image_tool_enabled(tool only)=${toolEnabledIn(b)}`);
     }
     expect(out).toMatchInlineSnapshot(`
@@ -130,14 +130,14 @@ describe("boolean readings of each gate, per stored form", () => {
         "true: image_enabled=true image_tool_enabled(tool only)=true",
         "false: image_enabled=false image_tool_enabled(tool only)=false",
         "null: image_enabled=true image_tool_enabled(tool only)=true",
-        "0: image_enabled=true image_tool_enabled(tool only)=true",
+        "0: image_enabled=false image_tool_enabled(tool only)=false",
         "1: image_enabled=true image_tool_enabled(tool only)=true",
-        "0.0: image_enabled=true image_tool_enabled(tool only)=true",
-        ""false": image_enabled=true image_tool_enabled(tool only)=true",
-        ""true": image_enabled=true image_tool_enabled(tool only)=true",
-        """: image_enabled=true image_tool_enabled(tool only)=true",
-        "[]: image_enabled=true image_tool_enabled(tool only)=true",
-        "{}: image_enabled=true image_tool_enabled(tool only)=true",
+        "0.0: image_enabled=false image_tool_enabled(tool only)=false",
+        ""false": image_enabled=false image_tool_enabled(tool only)=false",
+        ""true": image_enabled=false image_tool_enabled(tool only)=false",
+        """: image_enabled=false image_tool_enabled(tool only)=false",
+        "[]: image_enabled=false image_tool_enabled(tool only)=false",
+        "{}: image_enabled=false image_tool_enabled(tool only)=false",
         "NaN: image_enabled=true image_tool_enabled(tool only)=true",
       ]
     `);
@@ -147,7 +147,7 @@ describe("boolean readings of each gate, per stored form", () => {
     const out: string[] = [];
     for (const [label, text] of BOOLEAN_FORMS)
       out.push(
-        `${label}: ${compactionActive(await getUserSettings(t.base, await row(withKey(text, "compression_enabled"))))}`,
+        `${label}: ${compactionActive(await readUserSettings(t.base, await row(withKey(text, "compression_enabled"))))}`,
       );
     expect(out).toMatchInlineSnapshot(`
       [
@@ -158,12 +158,12 @@ describe("boolean readings of each gate, per stored form", () => {
         "0: false",
         "1: true",
         "0.0: false",
-        ""false": true",
-        ""true": true",
+        ""false": false",
+        ""true": false",
         """: false",
         "[]: false",
         "{}: false",
-        "NaN: true",
+        "NaN: false",
       ]
     `);
   });
@@ -182,14 +182,14 @@ describe("boolean readings of each gate, per stored form", () => {
           "true: wake off=false",
           "false: wake off=true",
           "null: wake off=false",
-          "0: wake off=false",
+          "0: wake off=true",
           "1: wake off=false",
-          "0.0: wake off=false",
-          ""false": wake off=false",
-          ""true": wake off=false",
-          """: wake off=false",
-          "[]: wake off=false",
-          "{}: wake off=false",
+          "0.0: wake off=true",
+          ""false": wake off=true",
+          ""true": wake off=true",
+          """: wake off=true",
+          "[]: wake off=true",
+          "{}: wake off=true",
           "NaN: wake off=false",
         ]
       `);
@@ -205,30 +205,32 @@ describe("other keys read through public functions", () => {
     const out: string[] = [];
     for (const f of forms) {
       const own = profilReseauDesReglages(
-        await getUserSettings(t.base, await row(`{"network_profile_id": ${f}}`)),
+        await readUserSettings(t.base, await row(`{"network_profile_id": ${f}}`)),
       );
       const forced = profilReseauDesReglages(
-        await getUserSettings(
+        await readUserSettings(
           t.base,
           await row(`{"forced_network_profile_id": ${f}, "network_profile_id": "own"}`),
         ),
       );
       out.push(`${f}: own=${JSON.stringify(own)} forced=${JSON.stringify(forced)}`);
     }
-    expect(profilReseauDesReglages({})).toBe("isolated");
+    expect(profilReseauDesReglages({ network_profile_id: "", forced_network_profile_id: "" })).toBe(
+      "isolated",
+    );
     expect(out).toMatchInlineSnapshot(`
       [
         ""x": own="x" forced="x"",
         "" y ": own="y" forced="y"",
         """: own="isolated" forced="own"",
         "null: own="isolated" forced="own"",
-        "0: own="isolated" forced="own"",
-        "1: own="1" forced="1"",
-        "true: own="True" forced="True"",
-        "[]: own="isolated" forced="own"",
-        "{}: own="isolated" forced="own"",
-        "1.5: own="1.5" forced="1.5"",
-        "NaN: own="nan" forced="nan"",
+        "0: own="isolated" forced="isolated"",
+        "1: own="isolated" forced="isolated"",
+        "true: own="isolated" forced="isolated"",
+        "[]: own="isolated" forced="isolated"",
+        "{}: own="isolated" forced="isolated"",
+        "1.5: own="isolated" forced="isolated"",
+        "NaN: own="isolated" forced="own"",
       ]
     `);
   });
@@ -250,7 +252,7 @@ describe("other keys read through public functions", () => {
     ];
     const out: string[] = [];
     for (const f of forms) {
-      const s = await getUserSettings(
+      const s = await readUserSettings(
         t.base,
         await row(
           `{"compression_threshold_pct": ${f}, "compression_threshold_tokens": ${f}, "compression_max_rounds": ${f}}`,
@@ -269,10 +271,10 @@ describe("other keys read through public functions", () => {
         "-3: pct=0/auto tokens=0/auto rounds=0",
         "1.0: pct=30/pct tokens=2048/tokens rounds=1",
         "1.5: pct=30/pct tokens=2048/tokens rounds=1",
-        ""50": pct=50/pct tokens=2048/tokens rounds=50",
+        ""50": pct=0/auto tokens=0/auto rounds=null",
         ""x": pct=0/auto tokens=0/auto rounds=null",
         "null: pct=0/auto tokens=0/auto rounds=null",
-        "true: pct=30/pct tokens=2048/tokens rounds=1",
+        "true: pct=0/auto tokens=0/auto rounds=null",
         "[]: pct=0/auto tokens=0/auto rounds=null",
         "NaN: pct=0/auto tokens=0/auto rounds=null",
         "9007199254740993: pct=100/pct tokens=4000000/tokens rounds=200",

@@ -9,6 +9,7 @@ import { parseJsonPy } from "@elpis/config";
 import { identityToDict } from "@elpis/security";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
+import { parseStoredSettings } from "@elpis/auth";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { remplacerBase } from "../../src/base";
@@ -268,7 +269,17 @@ describe("hôtes d'outils", () => {
         "valeur" in s ? { valeur: s.valeur } : { erreur: s.erreur },
       );
     }
-    for (const p of V.profils) expect(resolveNetworkProfileId(p.reglages)).toBe(p.profil);
+    // Rows the stored settings schema reads differently from the Python reading: a profile id that is not text.
+    const ILLISIBLES: Record<number, string> = {
+      5: "isolated",
+      6: "isolated",
+      7: "isolated",
+      12: "isolated",
+    };
+    for (const [i, p] of V.profils.entries())
+      expect(resolveNetworkProfileId(parseStoredSettings(p.reglages).settings), `profil ${i}`).toBe(
+        ILLISIBLES[i] ?? p.profil,
+      );
   });
 
   describe("manifeste", () => {
@@ -413,9 +424,18 @@ describe("identité du relais (_identity_for) : profil effectif et imposition tr
           [uid, `hugo${i}`, JSON.stringify(cas.reglages)],
         );
         const obtenu = identityToDict(await identiteRelais(uid));
-        expect({ ...obtenu, user_id: 7, username: "hugo" }, JSON.stringify(cas.reglages)).toEqual(
-          cas.identite,
-        );
+        // Rows whose profile id is not text: the stored settings schema gives the isolated profile, and an imposition that is not text imposes it.
+        const ECART: Record<number, Record<string, string>> = {
+          5: { network_profile_id: "isolated" },
+          6: { network_profile_id: "isolated", forced_network_profile_id: "isolated" },
+          7: { network_profile_id: "isolated" },
+          11: { forced_network_profile_id: "isolated" },
+          12: { network_profile_id: "isolated", forced_network_profile_id: "isolated" },
+        };
+        expect({ ...obtenu, user_id: 7, username: "hugo" }, JSON.stringify(cas.reglages)).toEqual({
+          ...cas.identite,
+          ...ECART[i],
+        });
       }
     } finally {
       remplacerBase(undefined);

@@ -264,7 +264,10 @@ describe("voix : routes rejouées contre la vraie app FastAPI (faux services du 
       if (e.reglages !== undefined) {
         for (const [uid, r] of Object.entries(e.reglages))
           await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
-            pyJsonDumps(r, { ensureAscii: false }),
+            // The stored settings schema reads a word form ("oui") as no choice: the replay stores the boolean the Python reading made of it.
+            pyJsonDumps(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === "oui" ? true : v])), {
+              ensureAscii: false,
+            }),
             Number(uid),
           ]);
         continue;

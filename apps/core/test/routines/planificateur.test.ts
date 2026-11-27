@@ -47,10 +47,10 @@ vi.mock("@elpis/auth", async (orig) => {
   const reel = await orig<typeof Auth>();
   return {
     ...reel,
-    getUserSettings: async (...a: Parameters<typeof reel.getUserSettings>) => {
+    readUserSettings: async (...a: Parameters<typeof reel.readUserSettings>) => {
       etat.appelsReglages += 1;
       if (etat.reglagesEnPanne) throw new Error("database is locked");
-      return reel.getUserSettings(...a);
+      return reel.readUserSettings(...a);
     },
   };
 });

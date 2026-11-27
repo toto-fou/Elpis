@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation helpers of @elpis/common (strings, coercions, dict access) by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--batch <n>] <file|folder>…`. */
+/** tools/codemod/shims.mts — temporary tooling, deleted with tools/codemod/ at the end of phase 4 (when no call of these helpers is left): replace calls to the Python-emulation helpers of @elpis/common (strings, coercions, dict access) by their native form, only where the TypeScript checker proves the static argument types the rule needs. Usage: `node tools/codemod/shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…`. */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
@@ -77,6 +77,8 @@ export interface Tally {
 }
 export interface ShimReport {
   readonly helpers: Record<string, Tally>;
+  /** With `listCalls`: one line `file:line helper outcome` per counted call. */
+  calls?: string[];
   /** Rewritten calls per rule (`helper(arg kinds)`), then per component. */
   readonly rules: Record<string, Record<string, number>>;
   /** The same counts per component (package, app, core feature folder), with the files touched. */
@@ -94,6 +96,8 @@ export interface ShimOptions {
   readonly paths: readonly string[];
   readonly rules: readonly ShimRule[];
   readonly dryRun?: boolean;
+  /** Fill `calls` of the report. */
+  readonly listCalls?: boolean;
   /** Flags of the rules that are off by default (`flag` in the table). */
   readonly enable?: readonly string[];
   /** Files per TypeScript program (memory bound); default 40. */
@@ -347,7 +351,7 @@ function render(text: string, edits: readonly Edit[], start: number, end: number
 }
 
 /** One counted call: the helper, `rewritten` or the reason it was left, and the id of the rule that rewrote it. */
-type Count = readonly [helper: string, key: string, rule?: string];
+type Count = readonly [helper: string, key: string, rule?: string, line?: number];
 
 const ruleId = (r: ShimRule): string =>
   `${r.helper}(${[...r.args, ...(r.rest ? [`...${r.rest}`] : [])].join(", ")})`;
@@ -738,7 +742,13 @@ function planFile(
   plan.mixedUnit = has("longueurPy") && (has("findPy") || variableCut);
 
   const handle = (call: TS.CallExpression, name: string): void => {
-    const left = (why: string): void => void plan.counts.push([name, why]);
+    const left = (why: string): void =>
+      void plan.counts.push([
+        name,
+        why,
+        undefined,
+        sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
+      ]);
     const candidates = ctx.rules.get(name);
     if (!candidates) return left("no-rule");
     const args = call.arguments;
@@ -819,7 +829,12 @@ function planFile(
           : `(${out})`;
       },
     });
-    plan.counts.push([name, "rewritten", ruleId(rule)]);
+    plan.counts.push([
+      name,
+      "rewritten",
+      ruleId(rule),
+      sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1,
+    ]);
     for (const n of rule.imports ?? []) plan.needs.add(n);
     if (ts.isIdentifier(call.expression)) plan.rewrittenLocals.add(call.expression.text);
   };
@@ -1024,7 +1039,8 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
     diagnostics: [],
     dryRun: opts.dryRun === true,
   };
-  const count = (file: string, helper: string, key: string, rule?: string): void => {
+  const count = (file: string, helper: string, key: string, rule?: string, line?: number): void => {
+    if (opts.listCalls && line !== undefined) (result.calls ??= []).push(`${file}:${line} ${helper} ${key}`);
     tally((result.helpers[helper] ??= { rewritten: 0, left: {} }), key);
     tally((result.components[componentOf(file)] ??= { rewritten: 0, left: {}, files: 0 }), key);
     if (rule && key === "rewritten") {
@@ -1068,7 +1084,7 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
         const plan = planFile(ctx, sf, names, f, EXCLUDED_CALLS);
         if (plan.mixedUnit) result.mixedUnit.push(f);
         if (!plan.edits.length) {
-          for (const [h, k, r] of plan.counts) count(f, h, k, r);
+          for (const [h, k, r, l] of plan.counts) count(f, h, k, r, l);
           continue;
         }
         plan.edits.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -1085,8 +1101,8 @@ export async function applyShims(opts: ShimOptions): Promise<ShimReport> {
       const fresh = newDiagnostics(ts, root, options, pending);
       for (const p of pending) {
         const bad = fresh.get(p.file) ?? [];
-        for (const [h, k, r] of p.plan.counts)
-          count(p.file, h, bad.length && k === "rewritten" ? "blocked-by-diagnostic" : k, r);
+        for (const [h, k, r, l] of p.plan.counts)
+          count(p.file, h, bad.length && k === "rewritten" ? "blocked-by-diagnostic" : k, r, l);
         if (bad.length) {
           result.diagnostics.push(...bad);
           continue;
@@ -1161,6 +1177,7 @@ export function formatReport(r: ShimReport): string {
   lines.push("", `MIXED-UNIT FILES (${r.mixedUnit.length})`);
   for (const f of r.mixedUnit) lines.push(`MIXED ${f}`);
   for (const f of r.excluded) lines.push(`EXCLUDED ${f}`);
+  for (const c of r.calls ?? []) lines.push(`CALL ${c}`);
   for (const n of r.notes) lines.push(`NOTE ${n}`);
   for (const d of r.diagnostics) lines.push(`DIAGNOSTIC ${d}`);
   return lines.join("\n");
@@ -1175,7 +1192,7 @@ async function main(args: string[]): Promise<number> {
     const paths = args.filter((a, i) => !a.startsWith("--") && !flagsWithValue.includes(args[i - 1] ?? ""));
     if (!paths.length)
       throw new Error(
-        "usage: shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--batch <n>] <file|folder>…",
+        "usage: shims.mts [--root <dir>] [--rules <file>] [--enable <flag>]… [--dry-run] [--json] [--calls] [--batch <n>] <file|folder>…",
       );
     const root = value("--root") ?? process.cwd();
     const rulesFile =
@@ -1187,6 +1204,7 @@ async function main(args: string[]): Promise<number> {
       rules: validateRules(JSON.parse(readFileSync(rulesFile, "utf8")) as unknown),
       dryRun: args.includes("--dry-run"),
       enable,
+      listCalls: args.includes("--calls"),
       ...(batch ? { batch: Number(batch) } : {}),
     });
     console.log(args.includes("--json") ? JSON.stringify(r, null, 2) : formatReport(r));

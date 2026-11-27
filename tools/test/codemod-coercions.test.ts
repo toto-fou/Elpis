@@ -530,6 +530,17 @@ describe("4.4 exclusions and guarantees of the tool", () => {
     });
   });
 
+  it("lists every counted call with its outcome when asked", async () => {
+    const { report } = await rewrite(
+      [`export const a = (n: number) => veritePy(n);`, `export const b = (u: unknown) => veritePy(u);`],
+      { dryRun: true, listCalls: true },
+    );
+    expect(report.calls).toEqual([
+      "packages/a/src/x.ts:2 veritePy rewritten",
+      "packages/a/src/x.ts:3 veritePy unknown",
+    ]);
+  });
+
   it("counts the helpers it has no rule for, writes nothing in a dry run, and the output is prettier-clean", async () => {
     const root = fixture({
       [FILE]:

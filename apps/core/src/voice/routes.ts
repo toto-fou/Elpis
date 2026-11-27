@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-import { getUserSettings } from "@elpis/auth";
+import { readUserSettings, storedSettingsFromText } from "@elpis/auth";
+import type { StoredSettings } from "@elpis/auth";
 import {
   arrondiEntierPy,
   encoderUtf8Py,
@@ -230,12 +231,12 @@ function cacheEcrit(cle: string, audio: Uint8Array, mime: string): void {
 }
 
 /** Réglages du compte ; illisibles = `{}` (journalisé). */
-async function reglages(base: Executeur, uid: number): Promise<Dict> {
+async function reglages(base: Executeur, uid: number): Promise<StoredSettings> {
   try {
-    return (await getUserSettings(base, uid)) ?? {};
+    return await readUserSettings(base, uid);
   } catch {
     log.warn(`[voice] réglages illisibles pour uid=${uid}`);
-    return {};
+    return storedSettingsFromText(undefined, uid);
   }
 }
 
@@ -268,8 +269,8 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     return repondreAnnotee(rep, {
       stt,
       tts,
-      dictation: stt && veritePy(getPy(r, "voice_input_enabled")),
-      reply: tts && veritePy(getPy(r, "voice_reply_enabled")),
+      dictation: stt && r.voice_input_enabled,
+      reply: tts && r.voice_reply_enabled,
       language: cfg.stt["language"],
       sample_rate: 16000,
       max_utterance_sec: cfg.stt["max_utterance_sec"],
@@ -287,7 +288,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
     const cfg = configVoix();
     const [sttActif] = drapeauxVoix(cfg);
     if (!sttActif) throw new HttpError(403, "La dictée est désactivée sur cette instance.");
-    if (!veritePy(getPy(await reglages(dep.base, uid), "voice_input_enabled")))
+    if (!(await reglages(dep.base, uid)).voice_input_enabled)
       throw new HttpError(403, "La dictée est désactivée dans vos paramètres.");
     controleDebit("transcribe", uid);
     const stt = cfg.stt;
@@ -343,10 +344,7 @@ export function creerFamilleVoix(dep: DependancesVoix): Famille {
       corps = {};
     }
     if (!estDict(corps)) throw new HttpError(400, "Le payload doit être un objet JSON.");
-    if (
-      getPy(corps, "auto") === true &&
-      !veritePy(getPy(await reglages(dep.base, uid), "voice_reply_enabled"))
-    )
+    if (getPy(corps, "auto") === true && !(await reglages(dep.base, uid)).voice_reply_enabled)
       throw new HttpError(403, "La réponse vocale est désactivée dans vos paramètres.");
     controleDebit("speak", uid);
     const tts = cfg.tts;

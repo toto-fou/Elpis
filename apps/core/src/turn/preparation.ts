@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/preparation.ts — préparation d'un tour : payload client → plan (cible, serveurs MCP résolus côté serveur, interrupteurs du compte, historique, titre, secrets attachés avant le flux), ressources et base de l'enregistrement optimiste (chatbot_app/turn/preparation.py). */
-import { getUserSettings, getUsernameById, ligneUtilisateur } from "@elpis/auth";
+import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth";
+import type { StoredSettings } from "@elpis/auth";
 import {
   bestEffortDetached,
   estDict,
@@ -223,15 +224,13 @@ const nombre = (v: unknown): number | null =>
 async function resoudreServeurs(
   base: Base,
   uid: number,
-  settings: Dict,
+  settings: StoredSettings,
   actifs: unknown[],
   cache: CacheSecretsMcp,
 ): Promise<Dict[]> {
   const enConfiance = await confianceDe(base, uid);
   const visibles = new Set(
-    (Array.isArray(settings["shared_mcp_visible"]) ? (settings["shared_mcp_visible"] as unknown[]) : []).map(
-      strPy,
-    ),
+    (Array.isArray(settings.shared_mcp_visible) ? (settings.shared_mcp_visible as unknown[]) : []).map(strPy),
   );
   const resolus: Dict[] = [];
   for (const srv of actifs) {
@@ -414,25 +413,24 @@ export async function prepareTurn(
     bestEffortDetached("[turn] model cache refresh", () => refreshModelCache());
     diffuserLog(`[LLM] Modèle auto-chargé par requête chat: ${selectedModel}`, "INFO");
   }
-  const lus = await getUserSettings(base, uid);
-  const settings: Dict = estDict(lus) ? lus : {};
+  const settings = await readUserSettings(base, uid);
   const username = (await getUsernameById(base, uid)) || `user_${uid}`;
   const secretsMcp: CacheSecretsMcp = new Map();
   if (veritePy(actifs))
     actifs = await resoudreServeurs(base, uid, settings, Array.isArray(actifs) ? actifs : [], secretsMcp);
   let activeMcpServers = (Array.isArray(actifs) ? actifs : []) as Dict[];
-  const memoryOn = Boolean(config.MEMORY_ENABLED) && veritePy(getOu(settings, "memory_enabled", false));
-  let agentsOn = Boolean(config.AGENTS_ENABLED) && veritePy(getOu(settings, "agents_enabled", false));
+  const memoryOn = Boolean(config.MEMORY_ENABLED) && settings.memory_enabled;
+  let agentsOn = Boolean(config.AGENTS_ENABLED) && settings.agents_enabled;
   if (agentsOn) {
-    const agents = getOu(settings, "custom_agents", null);
+    const agents = settings.custom_agents;
     agentsOn = hasActiveAgents(Array.isArray(agents) ? agents : []);
   }
-  const liveShellOn = veritePy(getOu(settings, "live_shell_enabled", true));
-  const webCapturesOn = veritePy(getOu(settings, "web_step_screenshots", false));
+  const liveShellOn = settings.live_shell_enabled;
+  const webCapturesOn = settings.web_step_screenshots;
   const compressionOn = compactionActive(settings);
   const compactionThreshold = resolveThreshold(settings);
   const compactionMaxRounds = resolveMaxRounds(settings);
-  const mcpOn = veritePy(getOu(settings, "enable_mcp", true));
+  const mcpOn = settings.enable_mcp;
   if (!mcpOn) {
     activeMcpServers = [];
     uiToolCats = [];
@@ -477,8 +475,7 @@ export async function prepareTurn(
       log.debug(`[chat.image_tool_gate] ${String(e)}`);
     }
   }
-  const routineToolOn =
-    mcpOn && !planMode && !ephemeral && getOu(settings, "routine_tool_enabled", null) !== false;
+  const routineToolOn = mcpOn && !planMode && !ephemeral && settings.routine_tool_enabled;
   const aServeurLocal = activeMcpServers.some((s) => estDict(s) && s["command"] === "DEFAULT_LOCAL_PYTHON");
   if (
     !aServeurLocal &&
@@ -486,8 +483,7 @@ export async function prepareTurn(
   )
     activeMcpServers = [...activeMcpServers, builtinClientCfg([]) as Dict];
   const baseSys = (config.SYSTEM_PROMPT_DEFAULT || "").trim();
-  const sysCompte = getOu(settings, "system_prompt", "");
-  const userSys = (typeof sysCompte === "string" ? sysCompte : strPy(sysCompte)).trim();
+  const userSys = settings.system_prompt.trim();
   const customSys = baseSys && userSys ? `${baseSys}\n\n---\n\n${userSys}` : baseSys || userSys;
 
   if (!Array.isArray(brut)) throw new HttpError(400, "messages doit être une liste");

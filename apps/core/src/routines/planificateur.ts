@@ -7,11 +7,11 @@ import {
   accesPerimeDe,
   compteSuspendu,
   getUsernameById,
-  getUserSettings,
   ligneAcces,
   ligneUtilisateur,
+  readUserSettings,
 } from "@elpis/auth";
-import type { Fraicheurs } from "@elpis/auth";
+import type { Fraicheurs, StoredSettings } from "@elpis/auth";
 import {
   bestEffort,
   CancelledError,
@@ -720,11 +720,11 @@ export class Planificateur {
         return;
       }
       routine = fraiche;
-      let reglages: Dict | null = null;
+      let reglages: StoredSettings | null = null;
       let erreurReglages: unknown = null;
       for (let essai = 0; essai < 3; essai++) {
         try {
-          reglages = ouPy(await getUserSettings(this.base, compte), {}) as Dict;
+          reglages = await readUserSettings(this.base, compte);
           break;
         } catch (e) {
           erreurReglages = e;
@@ -838,7 +838,7 @@ export class Planificateur {
         const memoire =
           bestEffort(
             "[routines] memory setting",
-            () => veritePy(config.MEMORY_ENABLED) && veritePy(lire(reglages, "memory_enabled") ?? false),
+            () => veritePy(config.MEMORY_ENABLED) && reglages.memory_enabled,
             (e) => e instanceof ErreurPython,
           ) ?? false;
         let slotParent: number | null = null;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/acces.ts — qui peut générer (instance, groupes autorisés, cases du compte) et préférences ramenées aux limites du moteur (shared_infra/image/access.py). */
-import { getUserGroups, getUserSettings, ligneUtilisateur } from "@elpis/auth";
+import { getUserGroups, ligneUtilisateur, readUserSettings } from "@elpis/auth";
+import type { StoredSettings } from "@elpis/auth";
 import { ErreurPython, estDict, getOu, intPy, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
@@ -43,9 +44,9 @@ export async function readyFor(base: Executeur, userId: number, cfg?: ConfigImag
 }
 
 /** Réglages du compte, ou `null` s'ils sont illisibles. */
-export async function readSettings(base: Executeur, userId: number): Promise<Dict | null> {
+export async function readSettings(base: Executeur, userId: number): Promise<StoredSettings | null> {
   try {
-    return await getUserSettings(base, Math.trunc(userId), (m) => log.error(m));
+    return await readUserSettings(base, Math.trunc(userId), (m) => log.error(m));
   } catch (e) {
     log.warn({ err: e }, `réglages du compte ${userId} illisibles`);
     return null;
@@ -53,13 +54,13 @@ export async function readSettings(base: Executeur, userId: number): Promise<Dic
 }
 
 /** Case « Images » du compte (cochée par défaut) ; réglages illisibles : non. */
-export function enabledIn(settings: Dict | null): boolean {
-  return settings !== null && getOu(settings, "image_enabled", null) !== false;
+export function enabledIn(settings: StoredSettings | null): boolean {
+  return settings !== null && settings.image_enabled;
 }
 
 /** Case « Par le modèle », sous la case « Images ». */
-export function toolEnabledIn(settings: Dict | null): boolean {
-  return settings !== null && enabledIn(settings) && getOu(settings, "image_tool_enabled", null) !== false;
+export function toolEnabledIn(settings: StoredSettings | null): boolean {
+  return settings !== null && settings.image_enabled && settings.image_tool_enabled;
 }
 
 /** `int(v)` ; TypeError, ValueError et OverflowError donnent `null`. */

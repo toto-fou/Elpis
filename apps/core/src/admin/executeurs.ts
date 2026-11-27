@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/executeurs.ts — réglages des bacs à sable vus et validés par la console, conteneurs des comptes relevés par l'hôte d'outils (shared_infra/routes/admin/executors.py, executors/_user_sandbox.py, _image_loader.py). */
+import type { StoredSettings } from "@elpis/auth";
 import {
   bestEffort,
   ErreurPython,
@@ -9,14 +10,12 @@ import {
   HttpError,
   intPy,
   iterExige,
-  lire,
   nomTypePy,
   ouPy,
   poserCle,
   reprPy,
   reseauPy,
   strPy,
-  texteNet,
   veritePy,
   warnThrottled,
   safeSlice,
@@ -374,8 +373,8 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
 export async function conteneursPerimes(
   acteur: Acteur | undefined,
   profils: readonly Dict[],
-  reglagesDe: (uid: number) => Promise<Dict>,
-  profilDe: (reglages: Dict) => string,
+  reglagesDe: (uid: number) => Promise<StoredSettings>,
+  profilDe: (reglages: StoredSettings) => string,
   sudo: boolean,
   domaines: Readonly<Record<string, Readonly<Record<string, string[] | null>>>> = {},
 ): Promise<Dict[]> {
@@ -434,16 +433,16 @@ export async function conteneursPerimes(
 
 /** Comptes et profil réseau de leur sandbox (`profilDe`, celui des conteneurs) avec son origine : imposé, choisi, sinon le profil isolé, qui sert aussi de repli à un profil disparu. */
 export function comptesDesProfils(
-  comptes: readonly { id: number; username: string; reglages: Dict }[],
+  comptes: readonly { id: number; username: string; reglages: StoredSettings }[],
   profils: readonly { id: string }[],
-  profilDe: (reglages: Dict) => string,
+  profilDe: (reglages: StoredSettings) => string,
 ): Dict[] {
   return comptes.map((c) => {
     const voulu = profilDe(c.reglages);
     const connu = profils.some((p) => p.id === voulu);
     let origine = "default";
-    if (connu && texteNet(lire(c.reglages, "forced_network_profile_id"))) origine = "forced";
-    else if (connu && texteNet(lire(c.reglages, "network_profile_id"))) origine = "chosen";
+    if (connu && c.reglages.forced_network_profile_id.trim()) origine = "forced";
+    else if (connu && c.reglages.network_profile_id.trim()) origine = "chosen";
     return { user_id: c.id, username: c.username, profile_id: connu ? voulu : "isolated", origin: origine };
   });
 }

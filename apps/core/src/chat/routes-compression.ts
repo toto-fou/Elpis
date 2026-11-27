@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/routes-compression.ts — compression manuelle d'une conversation hors flux : état pour le bouton, compaction `/compact` persistée en tête du chat (chatbot_app/routes/chat_compression.py). */
-import { getUserSettings, getUsernameById } from "@elpis/auth";
+import { getUsernameById, readUserSettings } from "@elpis/auth";
 import {
   estDict,
   floatPy,
@@ -108,7 +108,7 @@ async function etatCompression(dep: DependancesChatCompression, req: FastifyRequ
     }
   }
   const tour = intPy(veritePy((etat ?? {})["round"]) ? (etat ?? {})["round"] : 0);
-  const max = maxParChat(resolveMaxRounds(await getUserSettings(dep.base, uid)));
+  const max = maxParChat(resolveMaxRounds(await readUserSettings(dep.base, uid)));
   const tours = countTurns(vue);
   const minimum = intPy(config.COMPRESSION_KEEP_RECENT) + intPy(config.COMPRESSION_KEEP_BRIDGE);
   let reason: string;
@@ -181,7 +181,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
   manualCompressionBegin(uid, chatId);
   try {
     rechargerConfig();
-    const userMax = resolveMaxRounds(await getUserSettings(dep.base, uid));
+    const userMax = resolveMaxRounds(await readUserSettings(dep.base, uid));
     const lue = vueModele(chat);
     const persistes = lue.persistes;
     let { vue, etat } = lue;

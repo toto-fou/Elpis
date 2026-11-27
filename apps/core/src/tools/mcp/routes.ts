@@ -2,7 +2,7 @@
 /** apps/core/src/tools/mcp/routes.ts — `/api/mcp` : dossiers déjà déposés (suppression seule ; plus de dépôt ni de liste), catégories d'outils, serveurs du manifeste, bibliothèque partagée (écriture admin, stdio refusé), bouton « Tester » (shared_infra/mcp/panel.py). */
 import { rmSync, statSync } from "node:fs";
 
-import { getUserSettings, ligneUtilisateur } from "@elpis/auth";
+import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import {
   arrondiPy,
   estDict,
@@ -367,9 +367,9 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
     if (ancien !== null) etat = await secretsPartage(dep.base, ancien);
     brouillon = { ...p, id: "t" };
   } else {
-    const reglages = await getUserSettings(dep.base, uid);
+    const reglages = await readUserSettings(dep.base, uid);
     const sid = strPy(veritePy(getPy(data, "id")) ? getPy(data, "id") : "");
-    const liste = reglages["mcp_servers"];
+    const liste = reglages.mcp_servers;
     ancien = null;
     for (const s of Array.isArray(liste) ? liste : []) {
       if (estDict(s) && strPy(getPy(s, "id")) === sid) {

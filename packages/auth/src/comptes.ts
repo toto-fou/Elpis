@@ -6,6 +6,8 @@ import type { Base, Executeur } from "@elpis/db";
 import { completerCoutRefus, hachageAJour, hashPassword, tokenHex, verifyPassword } from "@elpis/security";
 
 import type { LigneUtilisateur } from "./session";
+import { storedSettingsFromText } from "./stored-settings-schema";
+import type { StoredSettings } from "./stored-settings-schema";
 
 const NOM_CANONIQUE = /^[A-Za-z0-9_-]+$/u;
 /** Noms qui croisent un dossier interne des bacs ou un repli : `_snapshots`, `guest`, `user_<n>`. */
@@ -216,7 +218,21 @@ export function reglagesDepuis(texte: unknown, corrompu?: () => void): Record<st
   return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
-/** `get_user_settings` ; un settings_json corrompu est signalé (la prochaine sauvegarde l'écrasera). */
+/** Réglages du compte lus par leur schéma, pour décider d'un comportement ; un settings_json corrompu est signalé (la prochaine sauvegarde l'écrasera). */
+export async function readUserSettings(
+  x: Executeur,
+  uid: number,
+  avertir?: (message: string) => void,
+): Promise<StoredSettings> {
+  const r = await x.get<{ settings_json: unknown }>("SELECT settings_json FROM users WHERE id=?", [uid]);
+  return storedSettingsFromText(r?.settings_json, uid, () =>
+    avertir?.(
+      `[users] settings_json corrompu pour uid=${uid} — retour aux défauts ; la prochaine sauvegarde écrasera la ligne`,
+    ),
+  );
+}
+
+/** `get_user_settings` : le document tel qu'enregistré, pour le réécrire ou le servir tel quel ; un settings_json corrompu est signalé (la prochaine sauvegarde l'écrasera). */
 export async function getUserSettings(
   x: Executeur,
   uid: number,

@@ -61,7 +61,7 @@
   },
   "apps/core/src/admin/executeurs.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 12
     }
   },
   "apps/core/src/admin/hotes-outils.ts": {
@@ -101,7 +101,7 @@
   },
   "apps/core/src/admin/routes-comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 14
     }
   },
   "apps/core/src/admin/routes-config.ts": {
@@ -559,7 +559,7 @@
   },
   "apps/core/src/images/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/images/sdcpp.ts": {
@@ -1207,7 +1207,7 @@
   },
   "apps/core/src/relay/identite.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/core/src/relay/index.ts": {

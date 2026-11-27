@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-executeurs.ts — `/api/admin` des exécuteurs et des hôtes d'outils : réglages des bacs à sable, santé Docker, conteneurs des comptes, GC ; affectations et migration entre hôtes (shared_infra/routes/admin/executors.py, toolhosts.py). */
-import { getUserSettings, getUsernameById, reglagesDepuis } from "@elpis/auth";
+import { getUsernameById, readUserSettings, storedSettingsFromText } from "@elpis/auth";
 import {
   argsRunPermis,
   chargerConfigBac,
@@ -99,7 +99,7 @@ async function enregistrer(dep: DependancesAdminExecuteurs, req: FastifyRequest)
   const perimes = await conteneursPerimes(
     acteurDe(req),
     profils,
-    (uid) => getUserSettings(dep.base, uid),
+    (uid) => readUserSettings(dep.base, uid),
     (reglages) => resolveNetworkProfileId(reglages),
     getPy(assainie, "allow_sudo", true) === true,
   );
@@ -148,7 +148,7 @@ async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promi
   const perimes = await conteneursPerimes(
     acteurDe(req),
     cfg.network_profiles.map((p) => ({ ...p })),
-    (uid) => getUserSettings(dep.base, uid),
+    (uid) => readUserSettings(dep.base, uid),
     (reglages) => resolveNetworkProfileId(reglages),
     cfg.allow_sudo,
     domaines,
@@ -160,7 +160,7 @@ async function etat(dep: DependancesAdminExecuteurs, req: FastifyRequest): Promi
     lignes.map((l) => ({
       id: intPy(l.id),
       username: l.username,
-      reglages: reglagesDepuis(l.settings_json),
+      reglages: storedSettingsFromText(l.settings_json, intPy(l.id)),
     })),
     cfg.network_profiles,
     (reglages) => resolveNetworkProfileId(reglages),

@@ -6,7 +6,7 @@ import {
   accesPerimeDe,
   compteSuspendu,
   getUser,
-  getUserSettings,
+  readUserSettings,
   ligneAcces,
   ligneUtilisateur,
 } from "@elpis/auth";
@@ -864,7 +864,7 @@ export class ServiceJobs {
     return (
       (await bestEffort(
         "[jobs] read wake setting",
-        async () => (await getUserSettings(this.base, uid))["jobs_wake"] === false,
+        async () => !(await readUserSettings(this.base, uid)).jobs_wake,
       )) ?? false
     );
   }

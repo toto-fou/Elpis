@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { reconcileThinkingContent } from "../../src/loop/reconciliation-raisonnement";
 import { lireVecteurs } from "../vecteurs-moteur";
-import { comparerResume, hasAstral, hasStripDifference } from "./aides";
+import { comparerResume } from "./aides";
 import type { Resume } from "./aides";
 
 interface Vecteurs {
@@ -14,24 +14,34 @@ interface Vecteurs {
 
 const V = lireVecteurs<Vecteurs>("boucle-raisonnement");
 
+/** Recorded combinations retired: an astral thinking (axis 7, 8) or content (axis 6) crosses the recorded 200 and 3x thresholds differently in UTF-16 units; only open thinking without tool calls and finish other than "length" is affected. */
+const RETIRED_PAIRS = new Set(["6,6", "7,2", "7,3", "7,4", "7,5", "7,8", "8,4", "8,5"]);
+const RETIRED_COUNT = 24;
+const isRetired = (a: number, b: number, inThink: boolean, hadToolCalls: boolean, finish: number): boolean =>
+  RETIRED_PAIRS.has(`${a},${b}`) && inThink && !hadToolCalls && finish !== 1;
+
 describe("vecteurs Python de reconcile_thinking_content", () => {
   it("produit complet : vides, blancs Unicode, seuils 200 et 3× en points de code, appels d'outil, finish", () => {
     const axes = V.reconciliation_axes;
     expect(V.reconciliations.length).toBe(
       axes.thinking.length * axes.content.length * 2 * 2 * axes.finish.length,
     );
+    let retired = 0;
     for (const [[a, b, inThink, hadToolCalls, f], sortie] of V.reconciliations) {
       const thinking = axes.thinking[a] ?? null;
       const content = axes.content[b] ?? null;
       const finish = axes.finish[f] ?? null;
-      // Retired: recorded thresholds count code points; astral axes values cross them differently in UTF-16 units.
-      if (hasAstral([thinking, content]) || hasStripDifference([thinking, content])) continue;
+      if (isRetired(a, b, inThink, hadToolCalls, f)) {
+        retired++;
+        continue;
+      }
       comparerResume(
         reconcileThinkingContent(thinking, content, { inThink, hadToolCalls, finish }),
         sortie,
         JSON.stringify([a, b, inThink, hadToolCalls, f]),
       );
     }
+    expect(retired).toBe(RETIRED_COUNT);
   });
 });
 

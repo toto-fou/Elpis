@@ -8,7 +8,7 @@ import type { Reglages } from "@elpis/config";
 
 import * as R from "../../src/loop/reprise-raisonnement";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
-import { comparerResume, hasAstral } from "./aides";
+import { comparerResume } from "./aides";
 import type { Resume } from "./aides";
 
 type Recette = [string, number][] | null;
@@ -25,6 +25,11 @@ interface Vecteurs {
 }
 
 const V = lireVecteurs<Vecteurs>("boucle-raisonnement");
+
+/** Recorded cases retired by index: 150,000 emoji exceed the recorded code-point limits, but count twice in UTF-16 units. */
+const RETIRED_BORNES = new Set([5, 6, 7, 8]);
+const RETIRED_QUEUES = new Set([8, 9]);
+const RETIRED_PROSE_LONGUE = new Set([2, 3, 4]);
 
 function texte(r: Recette): string | null {
   return r === null ? null : r.map(([motif, n]) => motif.repeat(n)).join("");
@@ -57,8 +62,7 @@ describe("constantes", () => {
 describe("bornes et queues de reprise (vecteurs Python, points de code)", () => {
   it("clip_resume_thinking : suffixe en points de code, marqueur, astral et combinants", () => {
     expect(V.bornes.length).toBeGreaterThanOrEqual(12);
-    // Retired: vector cases with astral text, whose recorded counts and cuts are in code points (UTF-16 units now).
-    for (const b of V.bornes.filter((b) => !hasAstral(texte(b.recette))))
+    for (const b of V.bornes.filter((_, i) => !RETIRED_BORNES.has(i)))
       comparerResume(R.clipResumeThinking(texte(b.recette)), b.sortie, JSON.stringify(b.recette));
   });
 
@@ -70,13 +74,13 @@ describe("bornes et queues de reprise (vecteurs Python, points de code)", () => 
   });
 
   it("build_resume_tail (natif et repli) et build_content_resume_tail", () => {
-    for (const q of V.queues.filter((q) => !hasAstral(texte(q.recette))))
+    for (const q of V.queues.filter((_, i) => !RETIRED_QUEUES.has(i)))
       comparerResume(
         R.buildResumeTail(texte(q.recette), { native: q.natif }),
         q.sortie,
         `${JSON.stringify(q.recette)} natif=${q.natif}`,
       );
-    for (const q of V.queues_prose.filter((q) => !hasAstral(texte(q.recette))))
+    for (const q of V.queues_prose)
       comparerResume(R.buildContentResumeTail(texte(q.recette) ?? ""), q.sortie, JSON.stringify(q.recette));
   });
 });
@@ -161,7 +165,7 @@ describe("décisions de reprise sous chaque jeu de plafonds", () => {
   }
 
   it("prose de plus de 200 000 unités UTF-16 : refusée", () => {
-    for (const p of V.prose_longue.filter((p) => !hasAstral(texte(p.recette)))) {
+    for (const p of V.prose_longue.filter((_, i) => !RETIRED_PROSE_LONGUE.has(i))) {
       const prose = texte(p.recette) ?? "";
       expect(R.shouldAutoResumeContent({ finish: "length", content: prose, nativeOk: true })).toEqual(
         p.decision,

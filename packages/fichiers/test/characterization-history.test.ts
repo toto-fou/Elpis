@@ -586,7 +586,7 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
     },
     sessionInfo: {
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": null, "last_source": "editor"}]}':
-        ["absent", "null", "NaN"],
+        ["absent", "null"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 0, "last_source": "editor"}]}':
         ["zero"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 1.5, "last_source": "editor"}]}':
@@ -607,6 +607,8 @@ const EXPECTED: Record<string, Record<string, Grouped>> = {
         ["integer beyond 2^53"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": 9007199254740992.0, "last_source": "editor"}]}':
         ["whole float beyond 2^53"],
+      '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": NaN, "last_source": "editor"}]}':
+        ["NaN"],
       '{"session": "20260101-000000-aaaaaa", "started": 100.5, "files": [{"path": "a", "versions": 1, "original_exists": true, "deleted": false, "last_ts": -1, "last_source": "editor"}]}':
         ["negative"],
     },

@@ -68,15 +68,15 @@ describe("an unreadable entry beside readable ones", () => {
     expect((info["files"] as { path: string }[]).map((f) => f.path)).toEqual(["a", "c"]);
     expect(await fileEntry(1, "b")).toBeNull();
     expect(await fileEntry(1, "a")).not.toBeNull();
-    const warned = lines.filter((l) => l.includes("history entry skipped"));
+    const warned = lines.filter((l) => l.includes("history entries skipped"));
     expect(warned.length).toBeGreaterThan(0);
     for (const l of warned) {
-      expect(l).toContain("(b)");
+      expect(l).toContain("b (");
       expect(l).not.toContain(SECRET_MARK);
     }
   });
 
-  it("stays in the file, byte for byte, when another entry is written", async () => {
+  it("stays in the file, value for value, when another entry is written", async () => {
     const c = entry("1.5");
     seed(`{"b": ${BAD}, "c": ${c}, "a": ${entry("2.0")}}`);
     await recordWrite(1, "a", buf("x"), buf("y"), "editor");
@@ -84,6 +84,27 @@ describe("an unreadable entry beside readable ones", () => {
     expect(after.startsWith(`{"b": ${BAD}, "c": ${c}, "a": {`)).toBe(true);
     expect(after).toContain('"source": "editor"');
     expect(lines.filter((l) => l.startsWith("error"))).toEqual([]);
+  });
+
+  it("a readable neighbour is rewritten from the raw decode: its `2.0`, its unknown key and its order survive", async () => {
+    const neighbour = `{"original": {"exists": true, "sha": null, "size": 0}, "versions": [], "created": 2.0, "extra": {"k": [1, 2.0]}}`;
+    seed(`{"n": ${neighbour}, "a": ${entry("1.5")}}`);
+    await recordWrite(1, "a", buf("x"), buf("y"), "editor");
+    expect(readIndex().startsWith(`{"n": ${neighbour}, "a": {`)).toBe(true);
+  });
+
+  it("each writer warns about the entries it skips", async () => {
+    seed(`{"b": ${BAD}, "a": ${entry("2.0")}}`);
+    await recordWrite(1, "a", buf("x"), buf("y"), "editor");
+    expect(lines.filter((l) => l.startsWith("warn") && l.includes("history entries skipped"))).toHaveLength(
+      1,
+    );
+    lines = [];
+    await recordMove(1, "a", "c");
+    expect(lines.filter((l) => l.startsWith("warn") && l.includes("history entries skipped"))).toHaveLength(
+      1,
+    );
+    expect(lines.join("\n")).not.toContain(SECRET_MARK);
   });
 
   it("is never written over: a write to its own path is refused and logged, the file is unchanged", async () => {
@@ -121,6 +142,24 @@ describe("an index that cannot be read", () => {
     expect(lines.filter((l) => l.includes("set aside"))).toHaveLength(1);
   });
 
+  it("a second unreadable index never replaces the first copy", async () => {
+    seed("{");
+    await recordWrite(1, "a", buf("x"), buf("y"), "editor");
+    writeFileSync(indexFile(), "[1, 2]");
+    await recordWrite(1, "a", buf("y"), buf("z"), "editor");
+    writeFileSync(indexFile(), "");
+    await recordWrite(1, "a", buf("z"), buf("w"), "editor");
+    const copies = readdirSync(sdir()).filter((n) => n.startsWith("index.json.unreadable"));
+    expect(copies.sort()).toEqual([
+      "index.json.unreadable",
+      "index.json.unreadable.1",
+      "index.json.unreadable.2",
+    ]);
+    expect(readFileSync(`${indexFile()}.unreadable`, "utf-8")).toBe("{");
+    expect(readFileSync(`${indexFile()}.unreadable.1`, "utf-8")).toBe("[1, 2]");
+    expect(readFileSync(`${indexFile()}.unreadable.2`, "utf-8")).toBe("");
+  });
+
   it("an absent index is not an error: a fresh one, nothing set aside", async () => {
     seed(null);
     await recordWrite(1, "a", buf("x"), buf("y"), "editor");
@@ -130,7 +169,8 @@ describe("an index that cannot be read", () => {
 
   it("when it cannot be set aside, nothing is written and the failure is logged", async () => {
     seed("{");
-    mkdirSync(`${indexFile()}.unreadable/inside`, { recursive: true });
+    mkdirSync(`${indexFile()}.unreadable`);
+    for (let n = 1; n < 1000; n++) mkdirSync(`${indexFile()}.unreadable.${n}`);
     await recordWrite(1, "a", buf("x"), buf("y"), "editor");
     expect(readIndex()).toBe("{");
     expect(lines.some((l) => l.startsWith("error") && l.includes("record_write"))).toBe(true);

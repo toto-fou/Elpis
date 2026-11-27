@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/registre.ts — bacs du process par compte (`get_user_sandbox`), bac du compte courant d'après l'enveloppe (exec_bridge, routes_lifecycle), statistiques et IP d'aperçu. */
-import { floatPy, HttpError, splitPy, warnThrottled, trimEndChars } from "@elpis/common";
+/** packages/sandbox/src/registre.ts — bacs du process par compte (`get_user_sandbox`), bac du compte courant d'après l'enveloppe (exec_bridge, routes_lifecycle) et IP d'aperçu. */
+import { HttpError, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import {
   current,
@@ -11,11 +11,8 @@ import {
 } from "@elpis/security";
 
 import type { AgentBac } from "./agent";
-import { DockerCli } from "./cli";
-import type { CliDocker } from "./cli";
 import { loadAdminConfig, UserSandbox } from "./conteneur";
 import { getReadinessCache } from "./disponibilite";
-import { decoderRemplace, labelFilter, which } from "./docker";
 import { ensureWorkSubdir } from "./travail";
 import { warnClass } from "./absence";
 
@@ -165,62 +162,6 @@ export async function ensureContainerRunning(uid: number): Promise<void> {
       503,
       "Sandbox container non démarré. Ouvrez le terminal pour le lancer (POST /api/sandbox/me).",
     );
-}
-
-const UNITES_MIB: Readonly<Record<string, number>> = {
-  b: 1 / 1048576,
-  kib: 1 / 1024,
-  kb: 1000 / 1048576,
-  mib: 1.0,
-  mb: 1e6 / 1048576,
-  gib: 1024.0,
-  gb: 1e9 / 1048576,
-  tib: 1048576.0,
-  tb: 1e12 / 1048576,
-};
-const BLANCS = "[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*";
-const MIB_RE = new RegExp(`^${BLANCS}([0-9.]+)${BLANCS}([A-Za-z]+)${BLANCS}$`, "u");
-
-/** `_mib` : « 123.4MiB » (moitié gauche de `MemUsage`) en Mio ; `float()` lève ValueError comme le Python. */
-export function mib(texte: string): number | null {
-  const m = MIB_RE.exec(texte);
-  const unite = m?.[2]?.toLowerCase();
-  if (!m || unite === undefined || !Object.hasOwn(UNITES_MIB, unite)) return null;
-  return floatPy(m[1]) * (UNITES_MIB[unite] ?? 0);
-}
-
-/** `running_container_stats` : `{cpu_pct, mem_mb}` du conteneur EN MARCHE du compte, `null` sinon (rien n'est démarré). */
-export async function runningContainerStats(
-  uid: number,
-  cli: CliDocker = new DockerCli(),
-): Promise<{ cpu_pct: number; mem_mb: number } | null> {
-  if (which("docker") === null && cli instanceof DockerCli) return null;
-  const [rc, out] = await cli.call(
-    ["ps", ...labelFilter("user_id", String(uid)), "--filter", "status=running", "--format", "{{.Names}}"],
-    { timeoutS: 5 },
-  );
-  const noms = rc === 0 ? splitPy(decoderRemplace(out)) : [];
-  const nom = noms[0];
-  if (nom === undefined) return null;
-  const [rc2, out2] = await cli.call(
-    ["stats", "--no-stream", "--format", "{{.CPUPerc}}|{{.MemUsage}}", nom],
-    {
-      timeoutS: 10,
-    },
-  );
-  if (rc2 !== 0) return null;
-  const texte = decoderRemplace(out2).trim();
-  const i = texte.indexOf("|");
-  const [cpu, mem] = i < 0 ? [texte, ""] : [texte.slice(0, i), texte.slice(i + 1)];
-  let cpuPct: number;
-  try {
-    cpuPct = floatPy(trimEndChars(cpu.trim(), "%"));
-  } catch (e) {
-    if ((e as Error).name !== "ValueError") throw e;
-    return null;
-  }
-  const memMb = mib(mem.split("/", 1)[0] ?? "");
-  return { cpu_pct: cpuPct, mem_mb: memMb ?? 0.0 };
 }
 
 const IP_TTL_S = 5;

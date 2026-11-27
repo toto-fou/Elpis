@@ -91,6 +91,48 @@ function avecSectionJobs(
     ),
   };
 }
+/** Recorded cases read differently since the executors section goes through the config schema (decisions-4.4.md): what they give now and why. */
+const SCHEMA_DIFFERENCES: {
+  readonly hashes: Readonly<Record<string, readonly [hash: string, rule: string]>>;
+  readonly images: Readonly<Record<string, readonly [image: string, rule: string]>>;
+  readonly steps: Readonly<
+    Record<number, readonly [response: { statut: number; corps: string }, rule: string]>
+  >;
+  readonly dockerCalls: { readonly at: number; readonly calls: readonly string[]; readonly rule: string };
+} = {
+  hashes: {
+    b: ["2c827aa49932", "a port is a safe integer or integer text: 3.9 is not read and is left out"],
+  },
+  images: {
+    "5": ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
+    "1.0": ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
+    True: ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
+  },
+  steps: {
+    61: [
+      {
+        statut: 200,
+        corps:
+          '{"daemon_ok":true,"server_version":"27.1.1","image":"elpis/sandbox:1.8.0","image_loaded":true,"archive_available":false,"archive_path":null,"image_load_state":{"status":"not_checked","image":null,"archive_path":null,"progress_msg":""}}',
+      },
+      "limits.memory_mb that is not an integer takes its default: the health check answers instead of failing",
+    ],
+    62: [
+      { statut: 200, corps: '{"ok":true}' },
+      "the same section no longer fails the request: the container is stopped",
+    ],
+  },
+  dockerCalls: {
+    at: 10,
+    calls: [
+      "version --format {{.Server.Version}}",
+      "image inspect elpis/sandbox:1.8.0",
+      "stop -t 5 elpis-sb-bob",
+    ],
+    rule: "the calls of steps 61 and 62, which now run",
+  },
+};
+
 /** [compte, méthode (ou CONFIG, DOCKER, MTIME, MCP), chemin, corps, statut TS si écart]. */
 type Etape = [string, string, string, unknown, number?];
 
@@ -145,9 +187,16 @@ function cookie(uid: number): string {
 
 describe("exécuteurs : fonctions pures (vecteurs)", () => {
   it("netcfg_hash de profils variés (relus par NetworkProfile.from_dict) et configured_image", () => {
-    for (const [profil, attendu] of V.fonctions.profils)
-      expect(netcfgHash(profilReseauDepuis(profil, () => undefined)), String(profil["id"])).toBe(attendu);
-    for (const [valeur, attendu] of IMAGES) expect(configuredImage(valeur), String(valeur)).toBe(attendu);
+    for (const [profil, attendu] of V.fonctions.profils) {
+      const id = String(profil["id"]);
+      expect(netcfgHash(profilReseauDepuis(profil, () => undefined)), id).toBe(
+        SCHEMA_DIFFERENCES.hashes[id]?.[0] ?? attendu,
+      );
+    }
+    for (const [valeur, attendu] of IMAGES)
+      expect(configuredImage(valeur), String(valeur)).toBe(
+        SCHEMA_DIFFERENCES.images[attendu]?.[0] ?? attendu,
+      );
   });
 
   it("exec_user et domaines : chiffres et lettres ASCII seulement, chaîne entière (676e766, 8f8d5c6)", () => {
@@ -424,7 +473,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
       expect(
         { statut: r.statusCode, corps: r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>") },
         `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(avecSectionJobs(methode, chemin, V.reponses[i]));
+      ).toEqual(SCHEMA_DIFFERENCES.steps[i]?.[0] ?? avecSectionJobs(methode, chemin, V.reponses[i]));
       for (const jeton of ["jeton-a", "jeton-b"]) expect(r.body).not.toContain(jeton);
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "admin." }).map((l) => pyJsonDumps(l));
@@ -433,7 +482,8 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     const appels = readFileSync(path.join(d, "docker", "appels.log"), "utf-8")
       .split("\n")
       .filter((l) => l);
-    expect(appels).toEqual(V.appels_docker);
+    const { at, calls } = SCHEMA_DIFFERENCES.dockerCalls;
+    expect(appels).toEqual([...V.appels_docker.slice(0, at), ...calls, ...V.appels_docker.slice(at)]);
     expect(
       await t.base.valeurs(
         "SELECT user_id, host_id, created_at, updated_at FROM sandbox_placements ORDER BY user_id",

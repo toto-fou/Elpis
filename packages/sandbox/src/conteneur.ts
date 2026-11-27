@@ -18,9 +18,9 @@ import {
 
 import {
   decoderUtf8,
+  ErreurDecodage,
   estChiffresPy,
   fixePy,
-  intPy,
   getPy,
   groupeDonnees,
   journalDe,
@@ -34,7 +34,8 @@ import {
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
-import { config, configView, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, configFile, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
+import type { ExecutorsSection } from "@elpis/config";
 import { hostAddressesRecent, O_PATH, viaFd } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
 
@@ -64,7 +65,7 @@ import {
   utilisateurDurci,
   UTILISATEUR_IMAGE,
 } from "./durcissement";
-import { configuredImage } from "./image";
+import { effectiveImage } from "./image";
 import {
   AGENT_MOUNT,
   AGENT_RUN_DIR,
@@ -151,15 +152,19 @@ export const reglagesBac = {
 export type ConfigSandbox = ConfigBac & { image: string };
 
 /** `SandboxAdminConfig.from_dict` (image comprise). */
-export function sandboxAdminConfigDepuis(brut: unknown, avertir?: Avertir): ConfigSandbox {
-  const d = ouPy(brut, {});
-  const image = configuredImage(getPy(d, "image"));
-  return { image, ...(avertir ? configBacDepuis(brut, avertir) : configBacDepuis(brut)) };
+export function sandboxAdminConfigDepuis(section: ExecutorsSection, avertir?: Avertir): ConfigSandbox {
+  return { image: effectiveImage(section.image), ...configBacDepuis(section, avertir) };
 }
 
 /** `load_admin_config` : section `executors` de config.json, relue à chaque appel. */
 export function loadAdminConfig(): ConfigSandbox {
-  return sandboxAdminConfigDepuis(ouPy(getPy(configView(), "executors"), {}));
+  return sandboxAdminConfigDepuis(configFile().executors);
+}
+
+/** `{{.State.ExitCode}}` as Docker prints it, a decimal integer; `null` for any other text. */
+function exitCodeOf(text: string): number | null {
+  const t = text.trim();
+  return /^-?[0-9]+$/u.test(t) ? Number(t) : null;
 }
 
 /** `resolve_network_profile_id` : imposition de l'admin, sinon choix du compte, sinon « isolated ». */
@@ -845,10 +850,10 @@ export class UserSandbox implements BacPourAgent {
         const i = texte.indexOf("|");
         const code = i < 0 ? texte : texte.slice(0, i);
         const reste = i < 0 ? "" : texte.slice(i + 1);
-        exitCode = rcInspect === 0 ? intPy(code) : -1;
+        exitCode = rcInspect === 0 ? (exitCodeOf(code) ?? -1) : -1;
         oom = reste.trim().toLowerCase() === "true";
       } catch (e) {
-        if (!(e instanceof Error) || e.name !== "ValueError") throw e;
+        if (!(e instanceof ErreurDecodage)) throw e;
         exitCode = -1;
       }
       if ((exitCode === 137 || exitCode === 143) && !oom) exitCode = 0;
@@ -1135,6 +1140,12 @@ export class UserSandbox implements BacPourAgent {
   private async create(signal?: AbortSignal): Promise<void> {
     const pre = await this.status(signal);
     if (pre.running) return;
+    if (this.cfg.unreadableKeys.length > 0) {
+      journalDe("sandbox").warn(
+        `[sandbox] ${this.containerName} not created: ${this.cfg.unreadableKeys.join(", ")} unreadable in config.json`,
+      );
+      throw new ExecError(DEMARRAGE_IMPOSSIBLE);
+    }
     this.entreesVerifiees.clear();
     await this.ensureImage(signal);
     this.preparerArbre();

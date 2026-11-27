@@ -45,6 +45,7 @@ import { SESSION_RECHECK_MS } from "../../src/relay/index";
 import { leastLoaded } from "../../src/relay/placement";
 import { decouperCible } from "@elpis/http";
 import { configBacDepuis, DOMAIN_RE, PROFILE_ID_RE, profilParId } from "@elpis/sandbox";
+import { executorsSection } from "@elpis/sandbox/test";
 
 type Paires = [string, string][];
 type Resultat<T> = { valeur: T } | { erreur: string };
@@ -374,6 +375,157 @@ describe("hôtes d'outils", () => {
   });
 });
 
+/** Rules of step 4.4 that explain a difference with the Python recording of the executors section (decisions-4.4.md). */
+const SECTION_RULES = {
+  shape: "a section or a sub-section that is not an object takes its defaults; nothing throws",
+  unset: "null or blank text means unset: the default",
+  "D-2a": "a config.json boolean is a JSON boolean, 0/1 or a boolean word; any other value takes the default",
+  "D-4":
+    "an integer is a safe integer or integer text: a fraction, a boolean, 1_000, NaN or Infinity takes the default",
+  "D-5": "a text key holds text: a number or a boolean takes the default (an id: the entry is not a profile)",
+  "integer port":
+    "a port is a safe integer or integer text: any other element is left out; ports written as anything but a list close the profile",
+  lists:
+    "a list key holds a list of text: anything else is empty, an element that is not text is left out (traced by the config reader, not by the sandbox)",
+  "unreadable isolation":
+    "runtime or extra_run_args that does not read keeps no option and is listed in unreadableKeys: no container is created",
+  entries: "an entry without an id or a name, and an unknown mode, are warned",
+  "built-in isolated":
+    "the network of the built-in profile isolated is fixed (no network): the network settings of its entry are not read, with a warning",
+} as const;
+
+interface SectionDifference {
+  readonly rules: readonly (keyof typeof SECTION_RULES)[];
+  readonly warningsRemoved?: readonly string[];
+  readonly warningsAdded?: readonly string[];
+  readonly settings?: Readonly<Record<string, unknown>>;
+  /** Ids of the profiles read now, in order. */
+  readonly ids?: readonly string[];
+  /** Fields that differ in the profile of that id (`id#n`: its n-th duplicate); a profile not recorded is compared with an empty one. */
+  readonly profiles?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly lookups?: readonly (readonly [string, string])[];
+}
+
+/** Recorded executors cases read differently since the section goes through the config schema, by case index; every case also carries `unreadableKeys` (empty unless listed). */
+// prettier-ignore
+const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
+  // "x"
+  5: { rules: ["shape"] },
+  // 5
+  6: { rules: ["shape"] },
+  // [1]
+  7: { rules: ["shape"] },
+  // {"limits": [1]}
+  9: { rules: ["shape"] },
+  // {"limits": {"memory_mb": "4096", "cpu_quota_pct": 50.9, "pids_max": true, "timeout_s": " 7_0 "}, "id
+  10: { rules: ["D-4","D-2a","unreadable isolation"], warningsRemoved: ["[sandbox] executors.extra_run_args : --a 5 (option non permise) ignoré","[sandbox] executors.extra_run_args : ['x'] None (option non permise) ignoré"], settings: {"cpu_quota_pct":100,"pids_max":512,"timeout_s":600,"force_user_docker":false,"unreadableKeys":["executors.extra_run_args"]} },
+  // {"limits": {"memory_mb": "abc"}}
+  11: { rules: ["D-4"] },
+  // {"limits": {"timeout_s": null}}
+  12: { rules: ["unset"] },
+  // {"idle_kill_hours": null}
+  13: { rules: ["unset"] },
+  // {"limits": {"pids_max": Infinity}}
+  14: { rules: ["D-4"] },
+  // {"limits": {"pids_max": NaN}}
+  15: { rules: ["D-4"] },
+  // {"exec_user": 0, "runtime": 5}
+  16: { rules: ["unreadable isolation"], settings: {"runtime":"","unreadableKeys":["executors.runtime"]} },
+  // {"extra_run_args": "--x"}
+  17: { rules: ["unreadable isolation"], warningsRemoved: ["[sandbox] executors.extra_run_args : - (option non permise) ignoré","[sandbox] executors.extra_run_args : - x (option non permise) ignoré"], settings: {"unreadableKeys":["executors.extra_run_args"]} },
+  // {"extra_run_args": 3}
+  18: { rules: ["unreadable isolation"], settings: {"unreadableKeys":["executors.extra_run_args"]} },
+  // {"network_profiles": [{"id": "lan", "name": "LAN", "mode": "allowlist_ip", "ips": ["10.0.0.0/24", " 
+  20: { rules: ["integer port","lists"], warningsRemoved: ["[sandbox] profil réseau 'lan' : ips '7' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips '1.5' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips 'None' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips 'False' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips \"['a']\" ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips \"{'k': 1}\" ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : domaine '5' ignoré (invalide)","[sandbox] profil réseau 'lan' : domaine 'none' ignoré (invalide)"], profiles: {"lan":{"ports":[443,80,22]}} },
+  // {"network_profiles": [{"id": "a", "name": "A", "ports": [Infinity]}]}
+  21: { rules: ["integer port"], warningsAdded: ["[sandbox] profil réseau 'a' : aucun port valide, aucune destination gardée"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
+  // {"network_profiles": [{"id": "a", "name": "A", "ports": "443", "ips": "10.1", "dns": {"x": 1}}]}
+  22: { rules: ["integer port","lists"], warningsRemoved: ["[sandbox] profil réseau 'a' : ips '1' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '0' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '.' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : dns 'x' ignoré (IPv4 attendue)"], warningsAdded: ["[sandbox] profil réseau 'a' : aucun port valide, aucune destination gardée"], profiles: {"a":{"ports":[]}} },
+  // {"network_profiles": [{"id": "a", "name": "A", "ports": 5}]}
+  23: { rules: ["integer port"], warningsAdded: ["[sandbox] profil réseau 'a' : aucun port valide, aucune destination gardée"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
+  // {"network_profiles": [{"id": "a", "name": "A", "ips": true}]}
+  24: { rules: ["lists"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
+  // {"network_profiles": [{"id": "a", "name": "A", "domains": "a.com"}]}
+  25: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'a' : domaine 'a' ignoré (invalide)","[sandbox] profil réseau 'a' : domaine 'c' ignoré (invalide)","[sandbox] profil réseau 'a' : domaine 'o' ignoré (invalide)","[sandbox] profil réseau 'a' : domaine 'm' ignoré (invalide)"] },
+  // {"network_profiles": [{"id": "a", "name": "A", "domains": 7}]}
+  26: { rules: ["lists"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
+  // {"network_profiles": [{"id": "Lan", "name": "L"}, {"id": " lan ", "name": " Le LAN ", "mode": "BRIDG
+  27: { rules: ["D-5","entries"], warningsRemoved: ["[sandbox] profil réseau ignoré : identifiant de profil invalide : 'True'"], warningsAdded: ["[sandbox] network profile 'lan': unknown mode 'BRIDGE', no network","[sandbox] network profile ignored: no id or no name"], ids: ["isolated","lan","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","lan","a","web"], lookups: [["5","isolated"]] },
+  // {"network_profiles": [{"id": "isolated", "name": "Isol\u00e9 maison", "mode": "bridge"}, {"id": "z", "name": "Z"}]}
+  28: { rules: ["built-in isolated"], warningsAdded: ["[sandbox] config.json › executors.network_profiles: the network of the built-in profile isolated is fixed (no network), these keys of its entry are not read: mode"], profiles: {"isolated":{"mode":"none"}} },
+  // {"network_profiles": 4}
+  31: { rules: ["lists"] },
+  // {"network_mode": "bridge", "network_allowlist": ["1.2.3.4", 5, null]}
+  32: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'legacy' : ips '5' ignoré (IPv4 attendue)","[sandbox] profil réseau 'legacy' : ips 'None' ignoré (IPv4 attendue)"] },
+  // {"network_allowlist": "10.0.0.1"}
+  33: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'legacy' : ips '1' ignoré (IPv4 attendue)","[sandbox] profil réseau 'legacy' : ips '0' ignoré (IPv4 attendue)","[sandbox] profil réseau 'legacy' : ips '.' ignoré (IPv4 attendue)"], ids: ["isolated"], lookups: [["legacy","isolated"]] },
+  // {"network_mode": 7}
+  35: { rules: ["D-5"], ids: ["isolated"], lookups: [["legacy","isolated"]] },
+  // {"network_allowlist": 5}
+  36: { rules: ["lists"] },
+  // {"network_allowlist": {"a": 1}, "network_mode": ""}
+  37: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'legacy' : ips 'a' ignoré (IPv4 attendue)"], ids: ["isolated"], lookups: [["legacy","isolated"]] },
+};
+
+/** A profile with nothing set, the base of a profile the recording does not hold. */
+function emptyProfile(id: string): Record<string, unknown> {
+  return {
+    id,
+    name: "",
+    mode: "none",
+    ips: [],
+    description: "",
+    domains: [],
+    ports: [],
+    dns: [],
+    block_metadata: false,
+    block_lan: false,
+    block_host: false,
+    git_access: "all",
+    git_servers: [],
+  };
+}
+
+/** What a recorded executors case gives now: its recording (a recorded error: the defaults of case 0), changed where `SECTION_DIFFERENCES` says. */
+function sectionNow(
+  c: Vecteurs["config_bac"][number],
+  i: number,
+): {
+  warnings: string[];
+  warningsInAnyOrder: boolean;
+  config: Record<string, unknown>;
+  lookups?: [string, string][];
+} {
+  const d = SECTION_DIFFERENCES[i];
+  const defaults = V.config_bac[0];
+  if (defaults === undefined || !("config" in defaults)) throw new Error("case 0 holds the defaults");
+  if ("erreur" in c && d === undefined) throw new Error(`case ${i}: a recorded error must be listed`);
+  const recorded = profileTextCutInUnits("config" in c ? c.config : defaults.config);
+  const listed = recorded["network_profiles"];
+  const profiles = Array.isArray(listed)
+    ? listed.filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null)
+    : [];
+  const seen = new Map<string, number>();
+  const ids = d?.ids ?? profiles.map((p) => String(p["id"]));
+  const network_profiles = ids.map((id) => {
+    const n = seen.get(id) ?? 0;
+    seen.set(id, n + 1);
+    const base = profiles.filter((p) => p["id"] === id)[n] ?? emptyProfile(id);
+    return { ...base, ...d?.profiles?.[n === 0 ? id : `${id}#${n}`] };
+  });
+  const removed = d?.warningsRemoved ?? [];
+  const lookups = c.profils?.map(([id, p]): [string, string] => [
+    id,
+    d?.lookups?.find(([x]) => x === id)?.[1] ?? p,
+  ]);
+  return {
+    warnings: [...c.avertissements.filter((w) => !removed.includes(w)), ...(d?.warningsAdded ?? [])],
+    warningsInAnyOrder: removed.length > 0 || (d?.warningsAdded ?? []).length > 0,
+    config: { ...recorded, unreadableKeys: [], ...d?.settings, network_profiles },
+    ...(lookups === undefined ? {} : { lookups }),
+  };
+}
+
 /** Deviation: a profile name is cut at 60 UTF-16 units and a description at 200, the recording cut in code points; only astral text differs. */
 function profileTextCutInUnits(config: Record<string, unknown>): Record<string, unknown> {
   const profiles = config["network_profiles"] as { name: string; description: string }[];
@@ -397,17 +549,25 @@ describe("profils réseau revérifiés à la lecture (7867257, 4c76244)", () => 
     }
   });
 
-  it.each(V.config_bac.map((c) => [c.texte.slice(0, 70), c] as const))("executors %s", (_nom, c) => {
+  it.each(V.config_bac.map((c, i) => [c.texte.slice(0, 70), c, i] as const))("executors %s", (_nom, c, i) => {
     const avertis: string[] = [];
-    const r = resultat(() => configBacDepuis(parseJsonPy(c.texte), (m) => avertis.push(`[sandbox] ${m}`)));
-    expect([...new Set(avertis)]).toEqual(c.avertissements);
-    if ("erreur" in c) {
-      expect(r).toEqual({ erreur: c.erreur });
-      return;
-    }
+    const r = resultat(() =>
+      configBacDepuis(executorsSection(parseJsonPy(c.texte)), (m) => avertis.push(`[sandbox] ${m}`)),
+    );
+    const now = sectionNow(c, i);
+    const warnings = [...new Set(avertis)];
+    if (now.warningsInAnyOrder) expect([...warnings].sort()).toEqual([...now.warnings].sort());
+    else expect(warnings).toEqual(now.warnings);
     if (!("valeur" in r)) throw new Error(`erreur inattendue : ${r.erreur}`);
-    expect(r.valeur).toEqual(profileTextCutInUnits(c.config));
-    expect(c.profils?.map(([id]) => [id, profilParId(r.valeur, id).id])).toEqual(c.profils);
+    expect(r.valeur).toEqual(now.config);
+    expect(now.lookups?.map(([id]) => [id, profilParId(r.valeur, id).id])).toEqual(now.lookups);
+  });
+
+  it("each difference with the recording names a recorded case and documented rules", () => {
+    for (const [i, d] of Object.entries(SECTION_DIFFERENCES)) {
+      expect(V.config_bac[Number(i)], `case ${i}`).toBeDefined();
+      for (const rule of d.rules) expect(SECTION_RULES[rule], `case ${i}`).toMatch(/\w/u);
+    }
   });
 });
 

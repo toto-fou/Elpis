@@ -10,7 +10,7 @@ import { z } from "zod";
 
 import { brancherJournal } from "@elpis/common";
 
-import { configFileSchema, parseConfigFile } from "../src/config-file-schema";
+import { configFileSchema, parseConfigFile, UNREADABLE } from "../src/config-file-schema";
 import { envFlag, envInt } from "../src/env";
 import { calculerReglages, configFile, reinitialiserCaches, surchargerConfig } from "../src/index";
 
@@ -166,7 +166,6 @@ describe("keys that guard a protection fail closed", () => {
     ["security.https.enabled", false, true, 2],
     ["desktop.disable_shell", false, true, "peut-être"],
     ["database.tls", "off", "require", 5],
-    ["llm.debug.enabled", true, false, "maybe"],
   ];
 
   const at = (dotted: string, value: unknown): Record<string, unknown> =>
@@ -186,6 +185,40 @@ describe("keys that guard a protection fail closed", () => {
       expect(fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[dotted, true]]);
     });
   }
+
+  it.each([
+    [
+      "llm.debug.enabled",
+      (f: ReturnType<typeof read>["file"]): boolean => f.llm.debug.enabled,
+      (v: unknown) => ({ llm: { debug: { enabled: v } } }),
+    ],
+    [
+      "executors.allow_sudo",
+      (f: ReturnType<typeof read>["file"]): boolean => f.executors.allow_sudo,
+      (v: unknown) => ({ executors: { allow_sudo: v } }),
+    ],
+  ] as const)(
+    "%s: only an absent key gives true; null, blank and unreadable values give false (traced)",
+    (path, value, file) => {
+      expect(value(read({}).file)).toBe(true);
+      for (const [v, expected] of [
+        [true, true],
+        ["oui", true],
+        [1, true],
+        [false, false],
+        ["off", false],
+      ] as const)
+        expect([v, value(read(file(v)).file)]).toEqual([v, expected]);
+      for (const v of [null, "", " ", "maybe", 2, []]) {
+        const { file: f, fallbacks } = read(file(v));
+        expect([v, value(f), fallbacks.map((x) => [x.path, x.restrictive])]).toEqual([
+          v,
+          false,
+          [[path, true]],
+        ]);
+      }
+    },
+  );
 
   it("database.tls: a JSON boolean is a mode, false no TLS and true encrypted", () => {
     expect(read({ database: { tls: false } })).toMatchObject({ fallbacks: [] });
@@ -412,6 +445,160 @@ describe("10,000 arbitrary files", () => {
       const again = parseConfigFile(file);
       expect(again.fallbacks, `case ${i}`).toEqual([]);
       expect(isDeepStrictEqual(again.file, file), `case ${i}: view not read back as is`).toBe(true);
+    }
+  });
+});
+
+describe("executors: the sandbox section", () => {
+  const executors = (section: unknown) => read({ executors: section });
+  const profile = (entry: unknown) => executors({ network_profiles: [entry] });
+
+  it("an unset section reads as the shipped defaults", () => {
+    for (const section of [undefined, null, {}, "x", 5, [1]]) {
+      const { file } = executors(section);
+      expect(file.executors).toMatchObject({
+        image: "",
+        runtime: "",
+        extra_run_args: [],
+        exec_user: "10001:10001",
+        limits: { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 },
+        idle_kill_hours: 24,
+        force_user_docker: false,
+        allow_sudo: true,
+        network_profiles: [],
+        network_mode: "",
+        network_allowlist: [],
+        disk: { warn_pct: 85, refuse_pct: 97 },
+      });
+    }
+  });
+
+  it("ports: integers or integer text read, any other element kept in place as null; a value that is not a list is one unread port", () => {
+    const ports = (value: unknown) => profile({ id: "p", name: "P", ports: value });
+    expect(
+      ports([443, "80", " +22 ", 8080.5, "4_43", true, null, [1], "x"]).file.executors.network_profiles[0]
+        ?.ports,
+    ).toEqual([443, 80, 22, null, null, null, null, null, null]);
+    for (const value of [undefined, null, []])
+      expect(ports(value).file.executors.network_profiles[0]?.ports).toEqual([]);
+    for (const value of ["443", 443, true, "", " ", {}, { 443: 1 }]) {
+      const { file, fallbacks } = ports(value);
+      expect([file.executors.network_profiles[0]?.ports, fallbacks]).toEqual([
+        [null],
+        [{ path: "executors.network_profiles", reason: "expected a list", restrictive: true }],
+      ]);
+    }
+  });
+
+  it("runtime and extra_run_args cannot be read: UNREADABLE, traced as restrictive", () => {
+    for (const runtime of [true, 5, [], {}, ["runsc"]]) {
+      const { file, fallbacks } = executors({ runtime });
+      expect([file.executors.runtime, fallbacks]).toEqual([
+        UNREADABLE,
+        [{ path: "executors.runtime", reason: "expected text", restrictive: true }],
+      ]);
+    }
+    for (const args of ["--shm-size=1g", 5, {}, ["--dns", null, "192.0.2.1"], ["--shm-size", 5]]) {
+      const { file, fallbacks } = executors({ extra_run_args: args });
+      expect([file.executors.extra_run_args, fallbacks]).toEqual([
+        UNREADABLE,
+        [{ path: "executors.extra_run_args", reason: "expected a list of text", restrictive: true }],
+      ]);
+    }
+    expect(executors({ runtime: null, extra_run_args: null }).file.executors).toMatchObject({
+      runtime: "",
+      extra_run_args: [],
+    });
+    expect(executors({ extra_run_args: ["--shm-size", "1g", " "] }).file.executors.extra_run_args).toEqual([
+      "--shm-size",
+      "1g",
+      " ",
+    ]);
+  });
+
+  it("protections and sudo: config.json booleans; any other value takes the restrictive one", () => {
+    const blocks = (v: unknown) =>
+      profile({ id: "p", name: "P", block_metadata: v, block_lan: v, block_host: v });
+    for (const [v, expected] of [
+      [true, true],
+      ["false", false],
+      [0, false],
+      [null, false],
+      ["oui", true],
+    ] as const) {
+      const p = blocks(v).file.executors.network_profiles[0];
+      expect([v, p?.block_metadata, p?.block_lan, p?.block_host]).toEqual([v, expected, expected, expected]);
+    }
+    for (const v of [[], {}, 2, "vrai"]) {
+      const { file, fallbacks } = blocks(v);
+      expect([file.executors.network_profiles[0]?.block_lan, fallbacks.length]).toEqual([true, 3]);
+    }
+    expect(executors({ allow_sudo: "no" }).file.executors.allow_sudo).toBe(false);
+    expect(executors({ allow_sudo: [] }).fallbacks).toEqual([
+      { path: "executors.allow_sudo", reason: "expected a boolean", restrictive: true },
+    ]);
+    expect(executors({ allow_sudo: [] }).file.executors.allow_sudo).toBe(false);
+  });
+
+  it("mode and git_access are text as written (no trim, no case folding); a Git rule that is not text reaches the listed servers only", () => {
+    const p = (entry: Record<string, unknown>) =>
+      profile({ id: "p", name: "P", ...entry }).file.executors.network_profiles[0];
+    expect([p({ mode: " Bridge" })?.mode, p({ mode: null })?.mode, p({ mode: 1 })?.mode]).toEqual([
+      " Bridge",
+      "none",
+      "none",
+    ]);
+    expect([
+      p({})?.git_access,
+      p({ git_access: null })?.git_access,
+      p({ git_access: "" })?.git_access,
+    ]).toEqual(["all", "all", ""]);
+    expect([p({ git_access: " ALL" })?.git_access, p({ git_access: 5 })?.git_access]).toEqual([
+      " ALL",
+      "servers",
+    ]);
+  });
+
+  it("10,000 arbitrary sections with profile-shaped entries: no throw, input unchanged, the view read back as is", () => {
+    const next = generator(0x5b0c5a);
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
+    const value = (depth: number): unknown => {
+      const r = next();
+      if (depth > 2 || r < 0.6) return pick(SCALARS);
+      if (r < 0.8) return Array.from({ length: Math.floor(next() * 4) }, () => value(depth + 1));
+      const o: Record<string, unknown> = {};
+      setOwn(o, pick(ODD_KEYS), value(depth + 1));
+      return o;
+    };
+    const PROFILE_KEYS = [
+      "id", "name", "description", "mode", "ips", "domains", "dns", "ports", "block_metadata", "block_lan",
+      "block_host", "git_access", "git_servers", "__proto__", "constructor",
+    ]; // prettier-ignore
+    const SECTION_KEYS = [
+      "image", "runtime", "extra_run_args", "exec_user", "limits", "idle_kill_hours", "force_user_docker",
+      "allow_sudo", "network_mode", "network_allowlist", "disk", "__proto__",
+    ]; // prettier-ignore
+    const entry = (): unknown => {
+      if (next() < 0.1) return value(1);
+      const o: Record<string, unknown> = {};
+      for (const key of PROFILE_KEYS) if (next() < 0.4) setOwn(o, key, value(1));
+      return o;
+    };
+    for (let i = 0; i < 10_000; i++) {
+      const section: Record<string, unknown> = {};
+      for (const key of SECTION_KEYS) if (next() < 0.3) setOwn(section, key, value(0));
+      if (next() < 0.8)
+        setOwn(section, "network_profiles", Array.from({ length: Math.floor(next() * 4) }, entry));
+      const raw = { executors: section };
+      const before = snapshot(raw);
+      const { file } = parseConfigFile(raw);
+      expect(isDeepStrictEqual(raw, before), `case ${i}: input changed`).toBe(true);
+      const again = parseConfigFile(file);
+      expect(again.fallbacks, `case ${i}`).toEqual([]);
+      expect(
+        isDeepStrictEqual(again.file.executors, file.executors),
+        `case ${i}: view not read back as is`,
+      ).toBe(true);
     }
   });
 });

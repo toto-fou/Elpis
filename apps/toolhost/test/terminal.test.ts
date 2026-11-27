@@ -271,7 +271,7 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
         );
       afterEach(() => writeFileSync(path.join(dossier, "config.json"), "{}"));
 
-      it.each([false, "oui"])(
+      it.each([false, "non", ["oui"]])(
         "réglage %j : sans no-new-privileges, refus ; avec, accepté",
         async (valeur) => {
           ecrireSudo(valeur);
@@ -285,12 +285,15 @@ describe("terminal de l'hôte (vrai PTY, faux docker)", () => {
         },
       );
 
-      it("sudo permis : conteneur sans no-new-privileges accepté", async () => {
-        ecrireSudo(true);
-        docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
-        const r = await frapper();
-        expect([r.status, await r.json()]).toEqual([200, { ok: true }]);
-      });
+      it.each([true, "oui"])(
+        "sudo permis (%j) : conteneur sans no-new-privileges accepté",
+        async (valeur) => {
+          ecrireSudo(valeur);
+          docker.poserGarde('false\nnull\n["no-new-privileges:false"]');
+          const r = await frapper();
+          expect([r.status, await r.json()]).toEqual([200, { ok: true }]);
+        },
+      );
     });
 
     it("inspection en échec : autre message, 503", async () => {

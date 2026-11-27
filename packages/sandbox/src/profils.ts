@@ -6,29 +6,18 @@ import {
   adresseIpOuNul,
   canonicalJson,
   comparePointsDeCode,
-  ErreurPython,
-  estDict,
-  estErreurPython,
-  getPy,
-  intPy,
-  iterExige,
   journalDe,
-  lire,
-  ouPy,
   reprPy,
   reseauPy,
-  strPy,
   texteIp,
-  texteNet,
-  texteOu,
-  veritePy,
   warnThrottled,
   safeSlice,
   trimEndChars,
 } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-import { configView } from "@elpis/config";
+import { configFile, UNREADABLE } from "@elpis/config";
+import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 
+import { pinnedAddressesSchema } from "./docker-inspect-schema";
 import { argsRunPermis } from "./options-run";
 
 /** Règles de la console (POST /api/admin/executors) ; `[a-zA-Z]` : l'IGNORECASE ASCII de Python. */
@@ -36,11 +25,14 @@ export const PROFILE_ID_RE = /^[a-z0-9_-]+$/u;
 export const DOMAIN_RE =
   /^(?=.{1,253}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/u;
 
-const MODES: readonly unknown[] = ["none", "bridge", "allowlist_ip"];
+const NETWORK_MODES = ["none", "bridge", "allowlist_ip"] as const;
+const isNetworkMode = (v: string): v is ProfilReseau["mode"] =>
+  (NETWORK_MODES as readonly string[]).includes(v);
 
 /** Règle Git d'un profil : tous les dépôts (`all`), ceux des serveurs choisis par l'administrateur (`servers`), ceux que couvrent les comptes Git du compte (`accounts`). */
 export const ACCES_GIT = ["all", "servers", "accounts"] as const;
 export type AccesGit = (typeof ACCES_GIT)[number];
+const isGitAccess = (v: string): v is AccesGit => (ACCES_GIT as readonly string[]).includes(v);
 const SEGMENT_GIT = /^[A-Za-z0-9._~-]+$/u;
 const HOTE_GIT =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[1-9][0-9]{0,4})?$/u;
@@ -58,12 +50,12 @@ export function serveurGitCanonique(texte: string): string | null {
   return [hote, ...segments].join("/");
 }
 
-/** `NetworkProfile.to_dict()` ; un profil migré (legacy) garde `mode` et `ips` tels quels. */
+/** A network profile as the sandbox applies it (`NetworkProfile.to_dict()`). */
 export interface ProfilReseau {
   id: string;
   name: string;
-  mode: unknown;
-  ips: unknown[];
+  mode: (typeof NETWORK_MODES)[number];
+  ips: string[];
   description: string;
   domains: string[];
   ports: number[];
@@ -91,6 +83,8 @@ export interface ConfigBac {
   extra_run_args: string[];
   /** `sudo` permis dans les bacs dont le réseau n'est pas filtré (root dans le conteneur) ; vrai par défaut, faux : tous les bacs durcis. */
   allow_sudo: boolean;
+  /** Isolation keys of config.json that could not be read: no container is created while one is listed. */
+  unreadableKeys: readonly string[];
 }
 
 export type Avertir = (message: string) => void;
@@ -109,10 +103,13 @@ export function oublierSignalements(): void {
   signales.clear();
 }
 
+/** Id of the built-in profile an account falls back to; its network is the code's, never config.json's. */
+const FALLBACK_PROFILE_ID = "isolated";
+
 /** `_default_profiles()[0]`. */
 function profilIsole(): ProfilReseau {
   return {
-    id: "isolated",
+    id: FALLBACK_PROFILE_ID,
     name: "Isolé total",
     mode: "none",
     ips: [],
@@ -144,124 +141,124 @@ export function resolveurValide(texte: string): string | null {
   return a !== null && a.version === 4 && a.zone === null ? texteIp(a) : null;
 }
 
-/** `[str(x).strip() for x in (v or []) if str(x).strip()]`. */
-function textes(v: unknown): string[] {
-  return iterExige(ouPy(v, []))
-    .map((x) => strPy(x).trim())
-    .filter((x) => x !== "");
-}
-
-/** `_ints` : `int(x)` de chaque élément, ceux qui lèvent TypeError ou ValueError ignorés. */
-function entiers(v: unknown): number[] {
-  const sortie: number[] = [];
-  for (const x of iterExige(ouPy(v, []))) {
-    try {
-      sortie.push(intPy(x));
-    } catch (e) {
-      if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    }
-  }
-  return sortie;
-}
-
-/** Entrées d'une liste d'adresses du profil passées par leur validateur, les autres signalées et ignorées (config.json édité à la main). */
-function valides(
-  d: Dict,
-  cle: "ips" | "dns",
-  valider: (s: string) => string | null,
-  avertir: Avertir,
+/** Entries of an address list of profile `id` that `valid` reads, in canonical form; the others are warned and left out (config.json edited by hand). */
+function addresses(
+  texts: readonly string[],
+  id: string,
+  key: "ips" | "dns",
+  valid: (s: string) => string | null,
+  warn: Avertir,
 ): string[] {
-  const sortie: string[] = [];
-  for (const brut of textes(lire(d, cle))) {
-    const v = valider(brut);
-    if (v !== null) sortie.push(v);
-    else
-      avertir(
-        `profil réseau ${reprPy(strPy(lire(d, "id") ?? null))} : ${cle} ${reprPy(brut)} ignoré (IPv4 attendue)`,
-      );
+  const out: string[] = [];
+  for (const text of texts.map((x) => x.trim()).filter((x) => x !== "")) {
+    const v = valid(text);
+    if (v !== null) out.push(v);
+    else warn(`profil réseau ${reprPy(id)} : ${key} ${reprPy(text)} ignoré (IPv4 attendue)`);
   }
-  return sortie;
+  return out;
 }
 
-/** `_domaines_valides` : domaines conformes à la règle de la console, les autres signalés. */
-function domainesValides(d: Dict, avertir: Avertir): string[] {
-  const sortie: string[] = [];
-  for (const x of iterExige(ouPy(lire(d, "domains"), []))) {
-    const dom = trimEndChars(strPy(x).trim().toLowerCase(), ".");
-    if (dom && DOMAIN_RE.test(dom)) sortie.push(dom);
-    else if (dom) {
-      avertir(
-        `profil réseau ${reprPy(strPy(lire(d, "id") ?? null))} : domaine ${reprPy(dom)} ignoré (invalide)`,
-      );
-    }
+/** Domains that follow the console's rule, in lower case without trailing dots; the others are warned. */
+function validDomains(texts: readonly string[], id: string, warn: Avertir): string[] {
+  const out: string[] = [];
+  for (const text of texts) {
+    const dom = trimEndChars(text.trim().toLowerCase(), ".");
+    if (dom && DOMAIN_RE.test(dom)) out.push(dom);
+    else if (dom) warn(`profil réseau ${reprPy(id)} : domaine ${reprPy(dom)} ignoré (invalide)`);
   }
-  return sortie;
+  return out;
 }
 
-/** Règle Git lue : absente (ou `null`), tous les dépôts ; illisible, les serveurs listés seuls (signalé) ; serveurs illisibles, ou autre chose qu'une liste, ignorés et signalés. */
-export function regleGitDepuis(
-  d: Dict,
-  pid: string,
-  avertir: Avertir,
+/** Git rule of a profile: an access other than the three reaches the listed servers only (warned); a server that does not read is warned and left out. */
+export function gitRuleFrom(
+  entry: Pick<NetworkProfileEntry, "git_access" | "git_servers">,
+  id: string,
+  warn: Avertir,
 ): Pick<ProfilReseau, "git_access" | "git_servers"> {
-  const brut = lire(d, "git_access");
-  let acces: AccesGit = "all";
-  if ((ACCES_GIT as readonly unknown[]).includes(brut)) acces = brut as AccesGit;
-  else if (brut !== undefined && brut !== null) {
-    avertir(
-      `profil réseau ${reprPy(pid)} : git_access ${reprPy(strPy(brut))} illisible, serveurs listés seuls`,
+  let access: AccesGit = "servers";
+  if (isGitAccess(entry.git_access)) access = entry.git_access;
+  else
+    warn(
+      `profil réseau ${reprPy(id)} : git_access ${reprPy(entry.git_access)} illisible, serveurs listés seuls`,
     );
-    acces = "servers";
-  }
-  const serveurs: string[] = [];
-  const brutServeurs = lire(d, "git_servers");
-  if (brutServeurs !== undefined && brutServeurs !== null && !Array.isArray(brutServeurs))
-    avertir(`profil réseau ${reprPy(pid)} : git_servers ignoré (une liste est attendue)`);
-  for (const x of Array.isArray(brutServeurs) ? textes(brutServeurs) : []) {
-    const v = serveurGitCanonique(x);
-    if (v !== null) serveurs.push(v);
+  const servers: string[] = [];
+  for (const text of entry.git_servers.map((x) => x.trim()).filter((x) => x !== "")) {
+    const v = serveurGitCanonique(text);
+    if (v !== null) servers.push(v);
     else
-      avertir(
-        `profil réseau ${reprPy(pid)} : serveur Git ${reprPy(x)} ignoré (hôte[:port][/organisation] attendu)`,
+      warn(
+        `profil réseau ${reprPy(id)} : serveur Git ${reprPy(text)} ignoré (hôte[:port][/organisation] attendu)`,
       );
   }
-  return { git_access: acces, git_servers: serveurs };
+  return { git_access: access, git_servers: servers };
 }
 
-/** `NetworkProfile.from_dict` : identifiant revérifié (ValueError sinon), domaines filtrés. */
-export function profilReseauDepuis(d: Dict, avertir: Avertir = signalerUneFois): ProfilReseau {
-  const pid = safeSlice(texteNet(lire(d, "id")), 0, 32);
-  if (!PROFILE_ID_RE.test(pid)) {
-    throw new ErreurPython("ValueError", `identifiant de profil invalide : ${reprPy(pid)}`);
-  }
-  const mode = lire(d, "mode");
-  const demandes = entiers(lire(d, "ports"));
-  const ports = demandes.filter((p) => p >= 1 && p <= 65535);
-  // Des ports demandés dont aucun n'est valide : profil fermé, plutôt qu'ouvert sur tous les ports.
-  const ferme = iterExige(ouPy(lire(d, "ports"), [])).length > 0 && ports.length === 0;
-  if (ferme) avertir(`profil réseau ${reprPy(pid)} : aucun port valide, aucune destination gardée`);
+/** The fallback profile read from its entry: name, description and Git rule as written, the built-in network whatever the entry asks (warned). */
+function fallbackProfileFrom(entry: NetworkProfileEntry, name: string, warn: Avertir): ProfilReseau {
+  const asked = Object.entries({
+    mode: entry.mode !== "none",
+    ips: entry.ips.length > 0,
+    domains: entry.domains.length > 0,
+    dns: entry.dns.length > 0,
+    ports: entry.ports.length > 0,
+    block_metadata: entry.block_metadata,
+    block_lan: entry.block_lan,
+    block_host: entry.block_host,
+  }).flatMap(([key, set]) => (set ? [key] : []));
+  if (asked.length > 0)
+    warn(
+      `config.json › executors.network_profiles: the network of the built-in profile ${FALLBACK_PROFILE_ID} is fixed (no network), these keys of its entry are not read: ${asked.join(", ")}`,
+    );
   return {
-    id: pid,
-    name: safeSlice(texteNet(lire(d, "name")), 0, 60),
-    mode: MODES.includes(mode) ? mode : "none",
-    ips: ferme ? [] : valides(d, "ips", ipv4Canonique, avertir),
-    description: safeSlice(texteOu(lire(d, "description"), ""), 0, 200),
-    domains: ferme ? [] : domainesValides(d, avertir),
+    ...profilIsole(),
+    name,
+    description: safeSlice(entry.description, 0, 200),
+    ...gitRuleFrom(entry, FALLBACK_PROFILE_ID, warn),
+  };
+}
+
+/** The profile an entry describes, its identifier checked and its lists filtered (the fallback profile keeps its built-in network); `null` (warned) when the entry names no valid profile. */
+export function networkProfileFrom(
+  entry: NetworkProfileEntry,
+  warn: Avertir = signalerUneFois,
+): ProfilReseau | null {
+  const id = safeSlice(entry.id.trim(), 0, 32);
+  const name = safeSlice(entry.name.trim(), 0, 60);
+  if (id === "" || name === "") {
+    warn("network profile ignored: no id or no name");
+    return null;
+  }
+  if (!PROFILE_ID_RE.test(id)) {
+    warn(`profil réseau ignoré : identifiant de profil invalide : ${reprPy(id)}`);
+    return null;
+  }
+  if (id === FALLBACK_PROFILE_ID) return fallbackProfileFrom(entry, name, warn);
+  let mode: ProfilReseau["mode"] = "none";
+  if (isNetworkMode(entry.mode)) mode = entry.mode;
+  else warn(`network profile ${reprPy(id)}: unknown mode ${reprPy(entry.mode)}, no network`);
+  const ports = entry.ports.filter((p): p is number => p !== null && p >= 1 && p <= 65535);
+  // Des ports demandés dont aucun n'est valide : profil fermé, plutôt qu'ouvert sur tous les ports.
+  const closed = entry.ports.length > 0 && ports.length === 0;
+  if (closed) warn(`profil réseau ${reprPy(id)} : aucun port valide, aucune destination gardée`);
+  return {
+    id,
+    name,
+    mode,
+    ips: closed ? [] : addresses(entry.ips, id, "ips", ipv4Canonique, warn),
+    description: safeSlice(entry.description, 0, 200),
+    domains: closed ? [] : validDomains(entry.domains, id, warn),
     ports,
-    dns: valides(d, "dns", resolveurValide, avertir),
-    block_metadata: veritePy(lire(d, "block_metadata")),
-    block_lan: veritePy(lire(d, "block_lan")),
-    block_host: veritePy(lire(d, "block_host")),
-    ...regleGitDepuis(d, pid, avertir),
+    dns: addresses(entry.dns, id, "dns", resolveurValide, warn),
+    block_metadata: entry.block_metadata,
+    block_lan: entry.block_lan,
+    block_host: entry.block_host,
+    ...gitRuleFrom(entry, id, warn),
   };
 }
 
 /** Options `docker run` de l'administrateur : celles hors de la liste permise sont retirées et signalées (config.json édité à la main). */
-function optionsPermises(brut: unknown, avertir: Avertir): string[] {
-  const args = iterExige(ouPy(brut, []))
-    .map(strPy)
-    .filter((x) => x.trim() !== "");
-  const { gardes, refus } = argsRunPermis(args);
+function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
+  const { gardes, refus } = argsRunPermis(args.filter((x) => x.trim() !== ""));
   for (const r of refus) avertir(`executors.extra_run_args : ${r} ignoré`);
   return gardes;
 }
@@ -269,8 +266,8 @@ function optionsPermises(brut: unknown, avertir: Avertir): string[] {
 /** `uid:gid` numérique des commandes du compte ; toute autre forme, ou root quand sudo est refusé, revient à l'utilisateur de l'image avec un avertissement. */
 export const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const EXEC_USER_DEFAUT = "10001:10001";
-function execUserValide(brut: unknown, sudo: boolean, avertir: Avertir): string {
-  const texte = texteOu(brut, EXEC_USER_DEFAUT).trim();
+function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
+  const texte = brut.trim();
   if (!EXEC_USER_RE.test(texte)) {
     avertir(`executors.exec_user ${reprPy(texte)} ignoré (uid:gid numérique attendu)`);
     return EXEC_USER_DEFAUT;
@@ -282,58 +279,48 @@ function execUserValide(brut: unknown, sudo: boolean, avertir: Avertir): string 
   return texte;
 }
 
-/** `SandboxAdminConfig.from_dict` : profils invalides ignorés et signalés, migration legacy, « isolated » toujours présent. */
-export function configBacDepuis(brut: unknown, avertir: Avertir = signalerUneFois): ConfigBac {
-  const d = ouPy(brut, {});
-  const limites = ouPy(getPy(d, "limits"), {});
-  const profils: ProfilReseau[] = [];
-  for (const p of iterExige(ouPy(getPy(d, "network_profiles"), []))) {
-    if (!estDict(p) || !veritePy(lire(p, "id")) || !veritePy(lire(p, "name"))) continue;
-    try {
-      profils.push(profilReseauDepuis(p, avertir));
-    } catch (e) {
-      if (!estErreurPython(e, "ValueError")) throw e;
-      avertir(`profil réseau ignoré : ${e.message}`);
-    }
-  }
-  if (
-    profils.length === 0 &&
-    (veritePy(getPy(d, "network_mode")) || veritePy(getPy(d, "network_allowlist")))
-  ) {
-    profils.push({
-      id: "legacy",
-      name: "Profil migré (legacy)",
-      mode: MODES.includes(getPy(d, "network_mode", "none")) ? getPy(d, "network_mode", "none") : "none",
-      ips: valides({ id: "legacy", ips: getPy(d, "network_allowlist") }, "ips", ipv4Canonique, avertir),
-      description: "Migré automatiquement depuis l'ancienne config.",
-      domains: [],
-      ports: [],
-      dns: [],
-      block_metadata: false,
-      block_lan: false,
-      block_host: false,
-      git_access: "all",
-      git_servers: [],
-    });
-  }
-  const brutSudo = getPy(d, "allow_sudo", true);
-  const sudo = brutSudo === true;
-  if (typeof brutSudo !== "boolean")
-    avertir(`executors.allow_sudo ${reprPy(strPy(brutSudo))} illisible : sudo refusé`);
-  if (profils.length === 0) profils.push(profilIsole());
-  else if (!profils.some((p) => p.id === "isolated")) profils.unshift(profilIsole());
+/** Profile migrated from a section without profiles (`network_mode`, `network_allowlist`). */
+function legacyProfile(s: ExecutorsSection, warn: Avertir): ProfilReseau {
   return {
-    memory_mb: intPy(getPy(limites, "memory_mb", 2048)),
-    cpu_quota_pct: intPy(getPy(limites, "cpu_quota_pct", 100)),
-    pids_max: intPy(getPy(limites, "pids_max", 512)),
-    timeout_s: intPy(getPy(limites, "timeout_s", 600)),
-    exec_user: execUserValide(getPy(d, "exec_user"), sudo, avertir),
-    force_user_docker: veritePy(getPy(d, "force_user_docker", false)),
-    idle_kill_hours: intPy(getPy(d, "idle_kill_hours", 24)),
+    id: "legacy",
+    name: "Profil migré (legacy)",
+    mode: isNetworkMode(s.network_mode) ? s.network_mode : "none",
+    ips: addresses(s.network_allowlist, "legacy", "ips", ipv4Canonique, warn),
+    description: "Migré automatiquement depuis l'ancienne config.",
+    domains: [],
+    ports: [],
+    dns: [],
+    block_metadata: false,
+    block_lan: false,
+    block_host: false,
+    git_access: "all",
+    git_servers: [],
+  };
+}
+
+/** `SandboxAdminConfig.from_dict` : profils invalides ignorés et signalés, migration legacy, « isolated » toujours présent. */
+export function configBacDepuis(s: ExecutorsSection, avertir: Avertir = signalerUneFois): ConfigBac {
+  const profils = s.network_profiles.flatMap((e) => networkProfileFrom(e, avertir) ?? []);
+  if (profils.length === 0 && (s.network_mode !== "" || s.network_allowlist.length > 0))
+    profils.push(legacyProfile(s, avertir));
+  if (profils.length === 0) profils.push(profilIsole());
+  else if (!profils.some((p) => p.id === FALLBACK_PROFILE_ID)) profils.unshift(profilIsole());
+  return {
+    memory_mb: s.limits.memory_mb,
+    cpu_quota_pct: s.limits.cpu_quota_pct,
+    pids_max: s.limits.pids_max,
+    timeout_s: s.limits.timeout_s,
+    exec_user: execUserValide(s.exec_user, s.allow_sudo, avertir),
+    force_user_docker: s.force_user_docker,
+    idle_kill_hours: s.idle_kill_hours,
     network_profiles: profils,
-    runtime: texteNet(getPy(d, "runtime")),
-    extra_run_args: optionsPermises(getPy(d, "extra_run_args"), avertir),
-    allow_sudo: sudo,
+    runtime: s.runtime === UNREADABLE ? "" : s.runtime.trim(),
+    extra_run_args: s.extra_run_args === UNREADABLE ? [] : optionsPermises(s.extra_run_args, avertir),
+    allow_sudo: s.allow_sudo,
+    unreadableKeys: [
+      ...(s.runtime === UNREADABLE ? ["executors.runtime"] : []),
+      ...(s.extra_run_args === UNREADABLE ? ["executors.extra_run_args"] : []),
+    ],
   };
 }
 
@@ -341,14 +328,14 @@ export function configBacDepuis(brut: unknown, avertir: Avertir = signalerUneFoi
 export function profilParId(config: ConfigBac, id: string): ProfilReseau {
   return (
     config.network_profiles.find((p) => p.id === id) ??
-    config.network_profiles.find((p) => p.id === "isolated") ??
+    config.network_profiles.find((p) => p.id === FALLBACK_PROFILE_ID) ??
     profilIsole()
   );
 }
 
 /** `load_admin_config` : section `executors` de config.json, relue à chaud. */
 export function chargerConfigBac(avertir: Avertir = signalerUneFois): ConfigBac {
-  return configBacDepuis(ouPy(getPy(configView(), "executors"), {}), avertir);
+  return configBacDepuis(configFile().executors, avertir);
 }
 
 /** Label text is ASCII by construction (domain regex, IPv4 text, ports, fixed modes); anything else would change the hash and recreate every container, so it is refused. */
@@ -372,18 +359,15 @@ export function domainesEpingles(etiquette: string): Record<string, string[]> | 
   let v: unknown;
   try {
     v = JSON.parse(etiquette);
-  } catch {
-    if (etiquette !== "")
-      warnThrottled("[sandbox] pinned addresses label unreadable", new TypeError("not JSON"));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    if (etiquette !== "") warnThrottled("[sandbox] pinned addresses label unreadable", e);
     return null;
   }
-  if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
-  const sortie: Record<string, string[]> = {};
-  for (const [dom, ips] of Object.entries(v as Record<string, unknown>)) {
-    if (!Array.isArray(ips) || !ips.every((x) => typeof x === "string")) return null;
-    sortie[dom] = ips as string[];
-  }
-  return sortie;
+  const r = pinnedAddressesSchema.safeParse(v);
+  if (!r.success)
+    journalDe("sandbox").debug("[sandbox] pinned addresses label is not a table of address lists");
+  return r.success ? r.data : null;
 }
 
 /** Domaines à présent rendus dont aucune adresse n'est épinglée dans le conteneur (recréation utile) ; un domaine sans réponse (`null`) ou irrésoluble (`[]`) n'y entre pas. */
@@ -416,14 +400,14 @@ export function protectionsDe(
 
 /** `netcfg_hash` : empreinte stable (12 hex) de la config réseau d'un profil (étiquette `elpis.netcfg`) ; les protections n'y entrent que cochées (profils d'avant inchangés). */
 export function netcfgHash(p: ProfilReseau): string {
-  const tries = (l: readonly unknown[]): string[] => l.map((x) => x as string).sort(comparePointsDeCode);
+  const tries = (l: readonly string[]): string[] => [...l].sort(comparePointsDeCode);
   const protections = protectionsDe(p);
   const charge = asciiLabelText(
     canonicalJson({
       mode: p.mode,
       ips: tries(p.ips),
       domains: tries(p.domains),
-      ports: p.ports.map((x) => intPy(x)).sort((a, b) => a - b),
+      ports: [...p.ports].sort((a, b) => a - b),
       dns: tries(p.dns),
       ...(protections.length > 0 ? { blocks: protections } : {}),
     }),

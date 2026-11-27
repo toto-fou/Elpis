@@ -187,12 +187,12 @@ export interface AgentListing {
 /** Résultat de `git` par l'agent (`returncode`, `stdout`, `stderr`, `truncated`, `timed_out`, `duration_ms`). */
 export type ResultatGitAgent = z.infer<typeof gitResultSchema>;
 
-/** Bilan d'une veille : curseur (`last_seq`), jobs vivants, remise à zéro du compteur. */
-export interface WatchEnd {
+/** End of a watch: the cursor (`last_seq`), the jobs still alive, whether the event counter was reset. A type alias, so it still fits the `Dict` its consumers declare. */
+export type WatchEnd = {
   readonly last_seq: number;
   readonly running: number;
   readonly reset: boolean;
-}
+};
 
 /** `s[:n]` de Python (points de code). */
 export function tronquerPy(s: string, n: number): string {

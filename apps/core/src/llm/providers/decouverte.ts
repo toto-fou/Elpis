@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/decouverte.ts — découverte des modèles et test de connexion d'un connecteur (OpenAI-compatible ou Anthropic), sans jamais rendre la clé. */
-import { strPy, veritePy, estDict, splitlinesPy, getPy, iterExige } from "@elpis/common";
+import { veritePy, splitlinesPy, getPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
 import { LlmTarget } from "../cible";
+import { parseModelList } from "../engine-replies-schema";
 import { motifCle } from "../cle-coffre";
 import { getLlmClient } from "../client-http";
 import { engineForTarget } from "../moteurs";
@@ -28,12 +29,12 @@ export const FREE_MODEL_SUFFIX = "-free";
 export const FREE_MODEL_PROVIDERS: readonly string[] = ["opencode"];
 
 /** Sous-ensemble GRATUIT des modèles d'un fournisseur (convention `-free` d'OpenCode Zen). */
-export function freeModels(providerType: string | null | undefined, modelIds: readonly unknown[]): unknown[] {
+export function freeModels(providerType: string | null | undefined, modelIds: readonly string[]): string[] {
   if (!FREE_MODEL_PROVIDERS.includes(providerType || "")) return [];
-  return modelIds.filter((m) => strPy(m).endsWith(FREE_MODEL_SUFFIX));
+  return modelIds.filter((m) => m.endsWith(FREE_MODEL_SUFFIX));
 }
 
-function ordonner(providerType: string, ids: readonly unknown[]): unknown[] {
+function ordonner(providerType: string, ids: readonly string[]): string[] {
   const gratuits = new Set(freeModels(providerType, ids));
   if (gratuits.size === 0) return [...ids];
   return [...ids.filter((m) => gratuits.has(m)), ...ids.filter((m) => !gratuits.has(m))];
@@ -66,7 +67,7 @@ export function modelsUrlAndHeaders(row: Dict): [string, Record<string, string>]
 }
 
 /** `{models, free}` : liste ordonnée (gratuits en tête) et sous-ensemble gratuit. */
-export function decorate(row: Dict, ids: readonly unknown[]): Dict {
+export function decorate(row: Dict, ids: readonly string[]): Dict {
   const pt = texte(row, "provider_type");
   return { models: ordonner(pt, ids), free: freeModels(pt, ids) };
 }
@@ -86,11 +87,7 @@ export async function fetchModels(row: Dict, options: { timeout?: number } = {})
   try {
     const r = await client.get(url, { headers: entetes, timeout: options.timeout ?? 8.0 });
     if (r.statusCode === 200) {
-      const donnees = r.json();
-      const items = estDict(donnees) ? getPy(donnees, "data") : null;
-      let ids: unknown[] = iterExige(veritePy(items) ? items : [])
-        .filter((m) => estDict(m) && veritePy(getPy(m, "id")))
-        .map((m) => getPy(m, "id"));
+      let ids: string[] = (parseModelList(r.json()) ?? []).map((m) => m.id);
       if (ids.length === 0 && manuel.length > 0) ids = manuel;
       return { ok: true, status: 200, ...decorate(row, ids) };
     }

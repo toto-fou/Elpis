@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llama-capacites.ts — ce que le llama-server en face sait faire (build et rôle lus sur `/props`), mis en cache avec un TTL. */
-import { intPy, strPy, veritePy, exigerDict } from "@elpis/common";
+import { intPy, strPy, veritePy } from "@elpis/common";
 
 import { journal } from "../../journal";
+import { parseLlamaProps } from "../engine-replies-schema";
 import { getAdminClient, monotonic } from "../llama-http";
 import { currentEngine } from "../moteurs";
 import type { EngineRef } from "../moteurs";
@@ -141,17 +142,10 @@ export async function engineCaps(
   try {
     const r = await getAdminClient().get(`${base}/props`, { timeout: 3.0, headers });
     if (r.statusCode === 200) {
-      const brut: unknown = r.json();
-      const props = exigerDict(veritePy(brut) ? brut : {});
-      const build = parseBuild(props["build_info"]);
-      if (build > 0) {
-        const role = props["role"];
-        caps = new EngineCaps({
-          known: true,
-          build,
-          isRouter: strPy(veritePy(role) ? role : "") === "router",
-        });
-      }
+      const props = parseLlamaProps(r.json());
+      const build = props === null ? 0 : parseBuild(props.build_info);
+      if (props !== null && build > 0)
+        caps = new EngineCaps({ known: true, build, isRouter: props.role === "router" });
     }
   } catch (e) {
     log.debug(`sonde /props impossible (${String(e).slice(0, 120)}) — repli sur le comportement historique`);

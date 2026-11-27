@@ -614,7 +614,7 @@
   },
   "apps/core/src/llm/capacites.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/llm/cible.ts": {
@@ -669,7 +669,7 @@
   },
   "apps/core/src/llm/modeles.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 1
     }
   },
   "apps/core/src/llm/moteurs.ts": {
@@ -694,12 +694,12 @@
   },
   "apps/core/src/llm/providers/decouverte.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/llm/providers/llama-capacites.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/llm/providers/llama-flux.ts": {
@@ -709,7 +709,7 @@
   },
   "apps/core/src/llm/providers/llama-modeles.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 1
     }
   },
   "apps/core/src/llm/providers/llamacpp.ts": {
@@ -748,11 +748,6 @@
     }
   },
   "apps/core/src/llm/scheduler/python.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/llm/sonde-moteur.ts": {
     "elpis/no-python-shim": {
       "count": 3
     }

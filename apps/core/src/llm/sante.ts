@@ -23,6 +23,7 @@ import { journal } from "../journal";
 import { currentTarget } from "./cible";
 import type { LlmTarget } from "./cible";
 import { ClientHttp, ConnectError, delais, getLlmClient } from "./client-http";
+import { firstPositive, parseModelList } from "./engine-replies-schema";
 import { buildHeaders as enTetesAnthropic } from "./providers/anthropic";
 import { headers as enTetesOpenai } from "./providers/openai-compat";
 import { llamaGet, llamaGetText, METRICS_OFF_S, metricsOffUntil, monotonic } from "./llama-http";
@@ -215,16 +216,10 @@ export function routerMetricsPath(models: unknown): string | null {
 
 /** Fenêtre annoncée par `/v1/models` (`max_model_len` de vLLM et SGLang) pour `modele`, sinon la première connue. */
 export function contexteAnnonce(data: unknown, modele = ""): number {
-  const entrees = estDict(data) ? getPy(data, "data") : null;
-  if (!Array.isArray(entrees)) return 0;
-  const lire = (m: unknown): number => {
-    const v = estDict(m) ? getPy(m, "max_model_len") : null;
-    return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0;
-  };
-  const exact = entrees.find((m) => estDict(m) && (getPy(m, "id") === modele || getPy(m, "root") === modele));
-  if (exact !== undefined && lire(exact) > 0) return lire(exact);
-  for (const m of entrees) if (lire(m) > 0) return lire(m);
-  return 0;
+  const entrees = parseModelList(data);
+  if (entrees === null) return 0;
+  const exact = entrees.find((m) => m.id === modele || m.root === modele);
+  return firstPositive(exact?.max_model_len, ...entrees.map((m) => m.max_model_len));
 }
 
 function chargeVisible(charge: EtatCharge): Dict {

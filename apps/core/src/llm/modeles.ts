@@ -1,20 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/modeles.ts — fenêtre par slot, nombre de slots et slots occupés du serveur de la cible (caches du process à TTL) ; invalidation globale par registre. */
-import {
-  ErreurPython,
-  estErreurPython,
-  intPy,
-  quotePy,
-  strPy,
-  veritePy,
-  estDict,
-  getPy,
-  warnThrottled,
-} from "@elpis/common";
+import { quotePy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { envInt } from "@elpis/config";
 
 import { journal } from "../journal";
 import { VISION_CAPABILITY_CACHE } from "./constantes";
+import { firstPositive, parseLlamaProps, parseSlotEntry } from "./engine-replies-schema";
+import type { LlamaProps } from "./engine-replies-schema";
 import { engineCaps } from "./providers/llama-capacites";
 import { llamaGet, llamaGetText, monotonic } from "./llama-http";
 import { currentEngine, engineLimits } from "./moteurs";
@@ -43,24 +36,11 @@ export async function autoloadSuffix(): Promise<string> {
   }
 }
 
-/** `n_ctx` d'une réponse `/props` : `default_generation_settings.n_ctx`, puis `.params.n_ctx`, puis la racine. */
-export function extractNCtx(props: unknown): number {
-  if (!estDict(props)) return 0;
-  const brut = getPy(props, "default_generation_settings");
-  const gs = veritePy(brut) ? brut : {};
-  if (!estDict(gs)) return 0;
-  let n = getPy(gs, "n_ctx");
-  if (!veritePy(n)) {
-    const params = getPy(gs, "params");
-    if (estDict(params)) n = getPy(params, "n_ctx");
-  }
-  if (!veritePy(n)) n = getPy(props, "n_ctx");
-  try {
-    return veritePy(n) ? intPy(n) : 0;
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return 0;
-    throw e;
-  }
+/** `n_ctx` d'une réponse `/props` : `default_generation_settings.n_ctx`, puis `.params.n_ctx`, puis la racine ; 0 = inconnue. */
+export function extractNCtx(props: LlamaProps | null): number {
+  if (props === null || props.generationMalformed) return 0;
+  const generation = props.default_generation_settings;
+  return firstPositive(generation?.n_ctx, generation?.params?.n_ctx, props.n_ctx);
 }
 
 function cheminProps(modelId: string, suffixe: string): string {
@@ -80,44 +60,33 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
     cachedContextSize.delete(cle);
     cachedContextSizeTs.delete(cle);
   }
-  const surcharge = eng.isBuiltin ? (process.env["LLAMA_N_CTX_PER_SLOT"] || "").trim() : "";
-  if (surcharge) {
-    try {
-      const v = intPy(surcharge);
-      if (v > 0) {
-        setCtxCache(cle, v);
-        log.info(`[context_size] n_ctx/slot=${v} (override LLAMA_N_CTX_PER_SLOT)`);
-        return v;
-      }
-    } catch (e) {
-      if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
-      log.warn(`[context_size] LLAMA_N_CTX_PER_SLOT invalide (${surcharge}) — ignoré`);
-    }
+  const surcharge = eng.isBuiltin ? envInt(process.env, "LLAMA_N_CTX_PER_SLOT") : undefined;
+  if (surcharge !== undefined && surcharge > 0) {
+    setCtxCache(cle, surcharge);
+    log.info(`[context_size] n_ctx/slot=${surcharge} (override LLAMA_N_CTX_PER_SLOT)`);
+    return surcharge;
   }
   if (modelId) {
     const props = await llamaGet(cheminProps(modelId, await autoloadSuffix()), 3.0);
-    if (veritePy(props)) {
-      const n = extractNCtx(props);
-      if (n > 0) {
-        setCtxCache(cle, n);
-        log.info(`[context_size] n_ctx/slot=${n} (via /props?model=${modelId} — déjà par slot)`);
-        return n;
-      }
+    const n = extractNCtx(parseLlamaProps(props));
+    if (n > 0) {
+      setCtxCache(cle, n);
+      log.info(`[context_size] n_ctx/slot=${n} (via /props?model=${modelId} — déjà par slot)`);
+      return n;
     }
   }
   const props = await llamaGet("/props", 3.0);
-  if (veritePy(props)) {
-    const n = extractNCtx(props);
-    if (n > 0) {
-      setCtxCache(cle, n);
-      log.info(`[context_size] n_ctx/slot=${n} (via /props — déjà par slot)`);
-      return n;
-    }
+  const n = extractNCtx(parseLlamaProps(props));
+  if (n > 0) {
+    setCtxCache(cle, n);
+    log.info(`[context_size] n_ctx/slot=${n} (via /props — déjà par slot)`);
+    return n;
   }
   const texte = await llamaGetText("/metrics", 3.0);
   if (texte) {
     const pm = parsePrometheusMetrics(texte);
-    const total = intPy(pm["llamacpp_n_ctx_total"] ?? 0);
+    const totalMetric = pm["llamacpp_n_ctx_total"];
+    const total = totalMetric !== undefined && Number.isFinite(totalMetric) ? Math.trunc(totalMetric) : 0;
     if (total > 0) {
       const slots = await getModelTotalSlots(modelId);
       if (slots >= 1) {
@@ -130,7 +99,7 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
       let diviseur: number;
       try {
         const [, concurrence] = await engineLimits(eng);
-        diviseur = Math.max(1, intPy(concurrence || 1));
+        diviseur = Math.max(1, concurrence || 1);
       } catch {
         diviseur = 1;
       }
@@ -183,19 +152,9 @@ export function setCachedTotalSlots(n: number): void {
   cachedTotalSlots = n;
 }
 
-/** `total_slots` (ou `max_instances` d'un routeur) d'une réponse `/props`. */
-export function extractSlots(props: unknown): number {
-  if (!estDict(props)) return 0;
-  for (const cle of ["total_slots", "max_instances"]) {
-    const v = getPy(props, cle);
-    try {
-      if (veritePy(v) && intPy(v) > 0) return intPy(v);
-    } catch (e) {
-      if (estErreurPython(e, "TypeError", "ValueError")) continue;
-      throw e;
-    }
-  }
-  return 0;
+/** `total_slots` (ou `max_instances` d'un routeur) d'une réponse `/props` ; 0 = inconnu. */
+export function extractSlots(props: LlamaProps | null): number {
+  return props === null ? 0 : firstPositive(props.total_slots, props.max_instances);
 }
 
 /** Slots parallèles (`-np`) du serveur de la cible, cache par modèle à TTL ; 0 si injoignable ou sans slots. */
@@ -211,28 +170,24 @@ export async function getModelTotalSlots(modelId?: string | null): Promise<numbe
   if (eng.isBuiltin && cachedTotalSlots > 0 && cle === "" && totalSlotsCache.size === 0)
     return cachedTotalSlots;
   if (modelId) {
-    const props = await llamaGet(cheminProps(modelId, await autoloadSuffix()), 3.0);
-    if (veritePy(props)) {
-      const total = extractSlots(props);
-      if (total > 0) {
-        if (eng.isBuiltin) cachedTotalSlots = total;
-        totalSlotsCache.set(cle, [total, monotonic()]);
-        log.info(`[total_slots] total_slots=${total} (via /props?model=${modelId})`);
-        return total;
-      }
-    }
-  }
-  const props = await llamaGet("/props", 3.0);
-  if (veritePy(props)) {
-    const total = extractSlots(props);
+    const total = extractSlots(
+      parseLlamaProps(await llamaGet(cheminProps(modelId, await autoloadSuffix()), 3.0)),
+    );
     if (total > 0) {
       if (eng.isBuiltin) cachedTotalSlots = total;
-      const p = props as Dict;
-      const source = p["role"] === "router" && !veritePy(p["total_slots"]) ? "max_instances" : "total_slots";
       totalSlotsCache.set(cle, [total, monotonic()]);
-      log.info(`[total_slots] ${source}=${total} (via /props, role=${strPy(p["role"] ?? "?")})`);
+      log.info(`[total_slots] total_slots=${total} (via /props?model=${modelId})`);
       return total;
     }
+  }
+  const props = parseLlamaProps(await llamaGet("/props", 3.0));
+  const total = extractSlots(props);
+  if (props !== null && total > 0) {
+    if (eng.isBuiltin) cachedTotalSlots = total;
+    const source = props.role === "router" && (props.total_slots ?? 0) <= 0 ? "max_instances" : "total_slots";
+    totalSlotsCache.set(cle, [total, monotonic()]);
+    log.info(`[total_slots] ${source}=${total} (via /props, role=${props.role ?? "?"})`);
+    return total;
   }
   log.debug("[total_slots] indisponible — fallback config.");
   return 0;
@@ -260,31 +215,12 @@ export function poserSlotsOccupes(cache: ReadonlySet<number> | null, ts: number)
   slotsBusyTs = ts;
 }
 
-function occupe(s: Dict): boolean {
-  let enCours = getPy(s, "is_processing");
-  if (enCours === null || enCours === undefined) {
-    const st = getPy(s, "state");
-    enCours = st === 1 || st === true || st === "processing" || st === "PROCESSING";
-  }
-  return veritePy(enCours);
-}
-
-function ajouterId(occupes: Set<number>, id: unknown): void {
-  try {
-    occupes.add(intPy(id));
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-  }
-}
-
 /** Slots EN TRAITEMENT d'une réponse `/slots` (`is_processing`, sinon `state` 1 / processing). */
 export function parseBusy(slots: readonly unknown[]): ReadonlySet<number> {
   const occupes = new Set<number>();
-  for (const s of slots) {
-    if (!estDict(s)) continue;
-    const id = getPy(s, "id");
-    if (id === null || id === undefined) continue;
-    if (occupe(s)) ajouterId(occupes, id);
+  for (const slot of slots) {
+    const entry = parseSlotEntry(slot);
+    if (entry?.busy) occupes.add(entry.id);
   }
   return occupes;
 }

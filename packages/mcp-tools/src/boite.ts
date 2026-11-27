@@ -16,6 +16,7 @@ import {
   intPy,
   pyJsonLoads,
   reprPy,
+  safeSlice,
   sansAccentsPy,
   splitlinesPy,
   strPy,
@@ -81,21 +82,21 @@ export function err(code: string, message: string, options: OptionsErr = {}): Di
   return e;
 }
 
-/** Coupe un texte en points de code et dit combien a été omis. */
+/** Coupe un texte en unités UTF-16 (jamais au milieu d'une paire de substitution) et dit combien a été omis. */
 export function clipText(
   texte: unknown,
   maxChars: number | null = null,
   options: { label?: string } = {},
 ): string {
   if (texte === null || texte === undefined) return "";
-  const points = Array.from(strPy(texte));
+  const complet = strPy(texte);
   const limite = maxChars ?? TEXT_BUDGET;
-  if (points.length <= limite) return points.join("");
-  const omis = points.length - limite;
+  if (complet.length <= limite) return complet;
+  const garde = safeSlice(complet, 0, limite);
   return (
-    points.slice(0, limite).join("") +
-    `\n…[${options.label ?? "content"} truncated: ${omis} characters omitted out of ` +
-    `${points.length} — narrow the query (range, filter) to see the rest]`
+    garde +
+    `\n…[${options.label ?? "content"} truncated: ${complet.length - garde.length} characters omitted out of ` +
+    `${complet.length} — narrow the query (range, filter) to see the rest]`
   );
 }
 

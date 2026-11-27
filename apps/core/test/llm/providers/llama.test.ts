@@ -289,14 +289,18 @@ describe("vecteurs Python : formes pures", () => {
   });
 
   it("événement d'erreur SSE → ProviderError (statut, corps, message)", () => {
-    for (const c of V.llama.erreurs_sse) {
+    // Retired: a code in Arabic-Indic digits read as a status was a side effect of Python's int(), not a chosen tolerance.
+    const retired = (c: { entree: unknown }): boolean =>
+      JSON.stringify(c.entree) === '{"code":"\u0664\u0660\u0660"}';
+    expect(V.llama.erreurs_sse.filter(retired)).toHaveLength(1);
+    for (const c of V.llama.erreurs_sse.filter((x) => !retired(x))) {
       const { entree, ...attendu } = c;
       expect(erreurDe(m.llamacpp.sseError(structuredClone(entree))), JSON.stringify(entree)).toEqual(attendu);
     }
     expect(m.llamacpp.sseError({ type: "constructor" }).response.statusCode).toBe(500);
     expect(m.llamacpp.sseError({ code: "toString" }).response.statusCode).toBe(500);
-    expect(m.llamacpp.sseError({ code: "٤٢٩" }).response.statusCode).toBe(429);
-    expect(() => m.llamacpp.sseError({ code: "²" })).toThrow(expect.objectContaining({ type: "ValueError" }));
+    expect(m.llamacpp.sseError({ code: "\u0664\u0662\u0669" }).response.statusCode).toBe(500);
+    expect(m.llamacpp.sseError({ code: "\u00b2" }).response.statusCode).toBe(500);
   });
 
   it("capacités : numéro de build, propriétés selon la preuve, racine du serveur", () => {

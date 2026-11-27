@@ -409,7 +409,6 @@ export function splice(base: Base, at: number, count: number, ...added: unknown[
   return events;
 }
 
-export const failure = (name: string, message: string): Failure => ({ name, message });
 /** A provider error event, with the status, text and body the taxonomy reads. */
 export const streamFailure = (status: number, text: string, body: string): Failure => ({
   name: "ProviderError",
@@ -452,21 +451,21 @@ export const progressRead = (progress: Dict): Expectation => ({
   result: { progress },
   events: splice("llamacpp", 0, 1, ["progress", progress]),
 });
-export const OVERFLOW = failure("OverflowError", "cannot convert float infinity to integer");
 
-/** The llama-server stream failing on a line inserted before the content chunk, on the content chunk, on the tool call opening, on its first fragment. */
+/** A chunk refused as malformed, at the path it names. */
+export const refused = (path: string): Failure => ({
+  name: "ProviderEventError",
+  message: `OpenAI-compatible stream chunk is malformed at ${path}`,
+});
+
+/** The llama-server stream failing before the content is read (a line inserted before the content chunk, or the content chunk refused), on the tool call opening, on its first fragment, on the finish chunk, on its first chunk; a refused chunk adds nothing. */
 export const failsBeforeContent = (error: Failure): Expectation => ({
   result: { content: "", tool_calls: [], usage: {}, timings: tick(5), finish_reason: null },
   events: splice("llamacpp", 3, 4),
   error,
 });
-export const failsAtContent = (error: Failure): Expectation => ({
-  result: { content: "", tool_calls: [], usage: {}, timings: tick(7), finish_reason: null },
-  events: splice("llamacpp", 3, 4),
-  error,
-});
 export const failsAtToolOpening = (error: Failure): Expectation => ({
-  result: { tool_calls: [], usage: {}, timings: tick(10), finish_reason: null },
+  result: { tool_calls: [], usage: {}, timings: tick(7), finish_reason: null },
   events: splice("llamacpp", 4, 3),
   error,
 });
@@ -474,10 +473,29 @@ export const failsAtFragment = (error: Failure): Expectation => ({
   result: {
     tool_calls: [call(LLAMA_ID, "read_file", "")],
     usage: {},
-    timings: tick(14),
+    timings: tick(10),
     finish_reason: null,
   },
   events: splice("llamacpp", 5, 2),
+  error,
+});
+export const failsAtFinish = (error: Failure): Expectation => ({
+  result: { usage: {}, timings: tick(19), finish_reason: null },
+  error,
+});
+export const failsAtFirstChunk = (error: Failure): Expectation => ({
+  result: {
+    content: "",
+    thinking: "",
+    tool_calls: [],
+    usage: {},
+    timings: {},
+    finish_reason: null,
+    pre_emitted: false,
+    completion_id: null,
+    progress: {},
+  },
+  events: [],
   error,
 });
 export const CONTEXT_EXCEEDED: Failure = streamFailure(

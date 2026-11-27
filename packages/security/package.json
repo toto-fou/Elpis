@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@elpis/common": "*",
-    "@elpis/locks": "*"
+    "@elpis/config": "*",
+    "@elpis/locks": "*",
+    "zod": "4.6.7"
   }
 }

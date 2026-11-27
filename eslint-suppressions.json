@@ -4446,7 +4446,7 @@
   },
   "packages/security/src/identite.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 4
     }
   },
   "packages/security/src/index.ts": {
@@ -4461,7 +4461,7 @@
   },
   "packages/security/src/mots-de-passe.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 2
     }
   },
   "packages/security/src/outils.ts": {

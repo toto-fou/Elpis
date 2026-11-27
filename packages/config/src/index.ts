@@ -6,6 +6,8 @@ import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
 export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
 export type { ConfigFile } from "./config-file-schema";
+export { envFlag, envFloat, envInt, envText } from "./env";
+export { reportEnvFallback } from "./report";
 export * from "./contexte";
 export {
   buildIdDepuis,

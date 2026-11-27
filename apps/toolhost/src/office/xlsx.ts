@@ -15,6 +15,7 @@ import {
 } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
+import { wholeNumber } from "./ooxml-numbers";
 import { AnalyseurXml, ErreurXml, nomLocal, parcourir } from "./xml";
 import type { ElementXml } from "./xml";
 
@@ -400,23 +401,14 @@ export async function numberFormats(zf: ArchiveOffice): Promise<string[]> {
   const custom = new Map<number, string>();
   for (const fmt of parcourir(racine)) {
     if (nomLocal(fmt.tag) !== "numFmt") continue;
-    try {
-      custom.set(intPy(fmt.attrib.get("numFmtId") ?? "-1"), fmt.attrib.get("formatCode") ?? "");
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-    }
+    const id = wholeNumber(fmt.attrib.get("numFmtId") ?? "-1");
+    if (id !== null) custom.set(id, fmt.attrib.get("formatCode") ?? "");
   }
   for (const xfs of parcourir(racine)) {
     if (nomLocal(xfs.tag) !== "cellXfs") continue;
     for (const xf of xfs.children) {
       if (nomLocal(xf.tag) !== "xf") continue;
-      let fid: number;
-      try {
-        fid = intPy(xf.attrib.get("numFmtId") ?? "0");
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-        fid = 0;
-      }
+      const fid = wholeNumber(xf.attrib.get("numFmtId") ?? "0") ?? 0;
       codes.push(custom.get(fid) ?? BUILTIN_CODES.get(fid) ?? "General");
       if (codes.length >= STYLES_MAX_XF) break;
     }
@@ -657,12 +649,7 @@ export async function* iterRows(
   const [tagRow, tagC, tagV, tagT] = [ns + "row", ns + "c", ns + "v", ns + "t"];
   try {
     for await (const el of iterparse(f, (e) => e.tag === tagRow)) {
-      let r = 0;
-      try {
-        r = intPy(el.attrib.get("r") || 0);
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-      }
+      const r = wholeNumber(el.attrib.get("r") ?? "") ?? 0;
       const cells: string[] = [];
       let tronquee = false;
       for (const c of el.children) {
@@ -686,26 +673,14 @@ export async function* iterRows(
               break;
             }
           if (t === "s") {
-            let j: number;
-            try {
-              j = intPy(raw || 0);
-            } catch (e) {
-              if (!(e instanceof ErreurPython)) throw e;
-              j = -1;
-            }
+            const j = wholeNumber(raw ?? "") ?? -1;
             txt = j >= 0 && j < sst.length ? (sst[j] as string) : "";
           } else {
             const si = c.attrib.get("s");
             let fmt: Format;
             if (si === undefined) fmt = formats[0] ?? GENERAL;
             else {
-              let k: number;
-              try {
-                k = intPy(si);
-              } catch (e) {
-                if (!(e instanceof ErreurPython)) throw e;
-                k = 0;
-              }
+              const k = wholeNumber(si) ?? 0;
               fmt = k >= 0 && k < formats.length ? (formats[k] as Format) : GENERAL;
             }
             txt = formatValue(raw, t, fmt, date1904);

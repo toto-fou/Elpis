@@ -2781,7 +2781,7 @@
   },
   "apps/toolhost/src/office/apercu.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 5
     }
   },
   "apps/toolhost/src/office/archive.ts": {
@@ -2791,22 +2791,12 @@
   },
   "apps/toolhost/src/office/conversion.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/toolhost/src/office/docx.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/office/elagage.ts": {
-    "elpis/no-python-shim": {
       "count": 2
     }
   },
   "apps/toolhost/src/office/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/office/xlsx.ts": {

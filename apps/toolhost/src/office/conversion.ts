@@ -23,17 +23,8 @@ import os from "node:os";
 import path from "node:path";
 
 import { bwrap, which } from "@elpis/sandbox";
-import {
-  ErreurPython,
-  intPy,
-  isErrno,
-  journalDe,
-  realpathPy,
-  splitlinesPy,
-  strPy,
-  warnThrottled,
-} from "@elpis/common";
-import { liveConfigValue } from "@elpis/config";
+import { isErrno, journalDe, realpathPy, splitlinesPy, warnThrottled } from "@elpis/common";
+import { configFile } from "@elpis/config";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
 const log = journalDe("office");
@@ -68,44 +59,25 @@ export const PDF_EXPORT_FILTERS: Readonly<Record<string, string>> = {
   odp: "impress_pdf_Export",
   ods: "calc_pdf_Export",
 };
-const DEFAUTS: Readonly<Record<string, unknown>> = {
-  isolation: "auto",
-  timeout_s: 60,
-  slots: 2,
-  slots_per_user: 1,
-  wait_s: 20,
-  max_pdf_mb: 300,
-};
-
-/** `cfg` : `office_preview.<cle>` relu à l'appel ; absent ou nul : la valeur par défaut. */
-export function cfg(cle: string, defaut?: unknown): unknown {
-  const d = defaut === undefined || defaut === null ? (DEFAUTS[cle] ?? null) : defaut;
-  const v = liveConfigValue(`office_preview.${cle}`, d);
-  return v === null || v === undefined ? d : v;
+/** `office_preview` of config.json, read at each call. */
+export function officePreview(): ReturnType<typeof configFile>["office_preview"] {
+  return configFile().office_preview;
 }
 
-function estErreurConversion(e: unknown): boolean {
-  return e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError");
-}
-
-/** `_int_cfg` : entier borné, la valeur par défaut s'il est illisible. */
-export function intCfg(cle: string, lo: number, hi: number): number {
-  let v: number;
-  try {
-    v = intPy(cfg(cle));
-  } catch (e) {
-    if (!estErreurConversion(e)) throw e;
-    v = intPy(DEFAUTS[cle]);
-  }
-  return Math.max(lo, Math.min(hi, v));
+/** A whole-number setting of `office_preview` held between `lo` and `hi`. */
+export function intCfg(
+  cle: "timeout_s" | "wait_s" | "slots" | "slots_per_user" | "max_pdf_mb",
+  lo: number,
+  hi: number,
+): number {
+  return Math.max(lo, Math.min(hi, officePreview()[cle]));
 }
 
 /** `soffice_bin` : chemin réel du lanceur `program/soffice`, `""` s'il manque. */
 export function sofficeBin(): string {
-  const brut = cfg("soffice_bin", "");
   const cand =
     (process.env["APP_SOFFICE_BIN"] ?? "").trim() ||
-    (brut === null || brut === undefined || brut === false || brut === "" ? "" : strPy(brut)).trim() ||
+    officePreview().soffice_bin.trim() ||
     which("soffice") ||
     "";
   if (!cand) return "";
@@ -151,9 +123,7 @@ let averti = false;
 
 /** `isolation_mode` : `"bwrap"`, ou `"none"` seulement si la configuration le dit ; sinon 503. */
 export async function isolationMode(): Promise<string> {
-  const brut = cfg("isolation");
-  const mode = veriteTexte(brut, "auto").trim().toLowerCase();
-  if (mode === "none") {
+  if (officePreview().isolation.trim().toLowerCase() === "none") {
     if (!averti) {
       averti = true;
       log.warn('[office] aperçus Office SANS isolation (office_preview.isolation = "none")');
@@ -162,11 +132,6 @@ export async function isolationMode(): Promise<string> {
   }
   if (await bwrap.probe()) return "bwrap";
   throw new ErreurOffice("isolation_unavailable", 503, "Isolation indisponible sur le serveur (bubblewrap)");
-}
-
-/** `str(x or defaut)`. */
-function veriteTexte(x: unknown, defaut: string): string {
-  return x === null || x === undefined || x === false || x === "" || x === 0 ? defaut : strPy(x);
 }
 
 const PROFILE_VERSION = "2";

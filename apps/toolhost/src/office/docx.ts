@@ -2,9 +2,10 @@
 /** apps/toolhost/src/office/docx.ts — texte brut d'un .docx comme `Document(...)` de python-docx 1.2 (routes_files.py `_texte_docx`) : paragraphes du corps, puis tableaux (`row.cells` : gridSpan, vMerge). */
 import posix from "node:path/posix";
 
-import { ArchiveZip, HttpError, intPy } from "@elpis/common";
+import { ArchiveZip, HttpError } from "@elpis/common";
 import type { MembreZip } from "@elpis/common";
 
+import { wholeNumber } from "./ooxml-numbers";
 import { analyserTout, ErreurXml } from "./xml";
 import type { ElementXml } from "./xml";
 
@@ -163,7 +164,9 @@ function textePara(p: ElementXml): string {
 function valeurDecimale(el: ElementXml): number {
   const v = el.attrib.get(W + "val");
   if (v === undefined) throw new Error("required 'w:val' attribute not present");
-  return intPy(v);
+  const n = wholeNumber(v);
+  if (n === null) throw new Error(`invalid literal for int() with base 10: ${JSON.stringify(v)}`);
+  return n;
 }
 
 function gridSpan(tc: ElementXml): number {

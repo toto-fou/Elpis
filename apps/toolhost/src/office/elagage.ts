@@ -3,28 +3,16 @@
 import { lstat, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { estErreurPython, intPy, warnThrottled } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 import { inodesVerrouilles, JOUR_S, retirerVerrousLibres } from "@elpis/locks";
 
 import { cacheRoot } from "./apercu";
-import { cfg, dossierVerrous } from "./conversion";
+import { dossierVerrous, officePreview } from "./conversion";
 import { redactedCause, warnUnlessAbsent, fallbackUnlessAbsent } from "../redacted-cause";
 
 const KEY_RE = /^[0-9a-f]{40}$/u;
 const NOM_VERROU = /^[a-z0-9][a-z0-9_.-]{0,80}$/u;
 const MANIFEST = "manifest.json";
-const LIMITES_OFFICE = { cache_mb: 2048, cache_user_mb: 512, cache_ttl_days: 14 } as const;
-
-/** `_limit` : réglage entier `office_preview.<cle>`, la valeur par défaut s'il est illisible (TypeError, ValueError). */
-function limiteOffice(cle: keyof typeof LIMITES_OFFICE): number {
-  try {
-    return intPy(cfg(cle, LIMITES_OFFICE[cle]));
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return LIMITES_OFFICE[cle];
-    throw e;
-  }
-}
-
 async function listerNoms(dossier: string): Promise<string[]> {
   try {
     return await readdir(dossier);
@@ -155,8 +143,8 @@ export async function elaguerCacheOffice(
     warnThrottled("office: locating the cache root", redactedCause(e));
     return { removed: 0, locks: 0 };
   }
-  const ttlS = limiteOffice("cache_ttl_days") * JOUR_S;
-  const capCompte = limiteOffice("cache_user_mb") * 1024 * 1024;
+  const ttlS = officePreview().cache_ttl_days * JOUR_S;
+  const capCompte = officePreview().cache_user_mb * 1024 * 1024;
   const comptes: string[] = [];
   for (const e of await readdir(path.join(racine, "u"), { withFileTypes: true }).catch(
     fallbackUnlessAbsent("office: listing the cache accounts", []),
@@ -168,7 +156,7 @@ export async function elaguerCacheOffice(
   const toutes: EntreeCache[] = [];
   for (const compte of comptes) toutes.push(...(await entreesCache(compte)));
   let total = toutes.reduce((n, e) => n + e.taille, 0);
-  const plafond = limiteOffice("cache_mb") * 1024 * 1024;
+  const plafond = officePreview().cache_mb * 1024 * 1024;
   for (const e of trier(toutes)) {
     if (total <= plafond) break;
     if (await retirerDossierCle(e.chemin, e.cle, verrouilles)) {

@@ -154,7 +154,7 @@ async function apercu(
       if (e["kind"] !== "file")
         skipped.push({
           path: e["path"],
-          reason: e["kind"] === "link" || veritePy(e["link"]) ? "lien symbolique" : "fichier spécial",
+          reason: e["kind"] === "link" ? "lien symbolique" : "fichier spécial",
         });
     const fichiers = entrees
       .filter((e) => e["kind"] === "file" && entierDe(e, "size") <= GREP_MAX_FILE_BYTES)

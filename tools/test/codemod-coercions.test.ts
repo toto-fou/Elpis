@@ -5,19 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import {
-  estEntierPy,
-  exigerDict,
-  floatPy,
-  inPy,
-  intPy,
-  iterExige,
-  ouPy,
-  poserCle,
-  texteOu,
-  veritePy,
-} from "@elpis/common";
-import { applyShims, EXCLUDED_CALLS, validateRules, type ShimRule } from "../codemod/shims.mts";
+import { clesOrdonnees, floatPy, poserCle, pyJsonDumps, texteOu, veritePy } from "@elpis/common";
+import { applyShims, validateRules, type ShimRule } from "../codemod/shims.mts";
 
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -25,6 +14,9 @@ afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
 const RULES: ShimRule[] = validateRules(
   JSON.parse(readFileSync(join(import.meta.dirname, "../codemod/tables/4.4-coercion-rules.json"), "utf8")),
 );
+const ruleId = (r: ShimRule): string => `${r.helper}(${r.args.join(", ")})`;
+/** The rules that a rewrite test has seen fire: the last test compares them with the table. */
+const exercised = new Set<string>();
 
 /** The signatures of the real helpers (bodies are not read: the tool resolves the declaration, the checker reads the types). */
 const COMMON = `
@@ -40,6 +32,7 @@ export function exigerDict(v: unknown): Dict { return v as Dict; }
 export function iterExige(v: unknown): unknown[] { return v as unknown[]; }
 export function inPy(k: string, c: unknown): boolean { return String(c).includes(k); }
 export function poserCle(d: object, k: string, v: unknown): void { (d as Dict)[k] = v; }
+export function mettreAJourPy(d: Dict, autre: unknown): void { Object.assign(d, autre); }
 export function getPy(d: unknown, k: string, def: unknown = null): unknown { return (d as Dict)[k] ?? def; }
 `;
 
@@ -79,14 +72,15 @@ const read = (root: string, p: string): string => readFileSync(join(root, p), "u
 const run = (root: string, extra: Partial<Parameters<typeof applyShims>[0]> = {}) =>
   applyShims({ root, paths: ["packages/a"], rules: RULES, format: false, ...extra });
 const FILE = "packages/a/src/x.ts";
-const names =
-  "ErreurPython, veritePy, ouPy, texteOu, intPy, floatPy, estEntierPy, exigerDict, iterExige, inPy, poserCle";
-const HEAD = `import { type Dict, ${names} } from "@elpis/common";\n`;
+const NAMES =
+  "ErreurPython, getPy, veritePy, ouPy, texteOu, intPy, floatPy, estEntierPy, exigerDict, iterExige, inPy, poserCle, mettreAJourPy";
+const HEAD = `import { type Dict, ${NAMES} } from "@elpis/common";\n`;
 
 /** Runs the tool on one file made of the given lines and returns the file after the run and the report. */
 async function rewrite(lines: string[], options: Partial<Parameters<typeof applyShims>[0]> = {}) {
   const root = fixture({ [FILE]: `${HEAD}${lines.join("\n")}\n` });
   const report = await run(root, options);
+  for (const id of Object.keys(report.rules)) exercised.add(id);
   return { out: read(root, FILE).replace(/^import [^\n]*\n/, ""), report, root };
 }
 
@@ -102,18 +96,9 @@ describe("4.4 rules: rewrites", () => {
     ["veritePy(array)", "v: string[]", "veritePy(v)", "v.length > 0"],
     ["veritePy(array)", "v: readonly number[]", "veritePy(v)", "v.length > 0"],
     ["veritePy(array)", "v: unknown[]", "veritePy(v)", "v.length > 0"],
-    ["ouPy(string, string)", "v: string", 'ouPy(v, "x")', 'v || "x"'],
-    ["ouPy(boolean, boolean)", "v: boolean, d: boolean", "ouPy(v, d)", "v || d"],
     ["texteOu(stringOrNullish, string)", "v: string", 'texteOu(v, "x")', 'v || "x"'],
-    ["texteOu(stringOrNullish, string)", "v: string | undefined", 'texteOu(v, "x")', 'v || "x"'],
+    ["texteOu(stringOrNullish, string)", "v: string | undefined, d: string", "texteOu(v, d)", "v || d"],
     ["floatPy(number)", "v: number", "floatPy(v)", "v"],
-    ["estEntierPy(number)", "v: number", "estEntierPy(v)", "Number.isInteger(v)"],
-    ["exigerDict(dict)", "v: Dict", "exigerDict(v)", "v"],
-    ["exigerDict(dict)", "v: Record<string, unknown>", "exigerDict(v)", "v"],
-    ["iterExige(array)", "v: string[]", "iterExige(v)", "v"],
-    ["inPy(string, string)", "k: string, c: string", "inPy(k, c)", "c.includes(k)"],
-    ["inPy(string, stringArray)", "k: string, c: string[]", "inPy(k, c)", "c.includes(k)"],
-    ["inPy(string, stringArray)", "k: string, c: readonly unknown[]", "inPy(k, c)", "c.includes(k)"],
   ];
   it.each(cases)("%s: (%s) => %s", async (id, params, call, expected) => {
     const { out, report } = await rewrite([`export const f = (${params}) => ${call};`]);
@@ -121,45 +106,52 @@ describe("4.4 rules: rewrites", () => {
     expect(Object.keys(report.rules)).toEqual([id]);
   });
 
-  it("rewrites a literal key into a member assignment, only as a whole statement", async () => {
+  it("rewrites a literal key of a fresh local object into a member assignment, as a whole statement", async () => {
     const { out, report } = await rewrite([
-      `export function f(d: Dict, v: number) {`,
+      `export function f(v: number) {`,
+      `  const d: Dict = {};`,
       `  poserCle(d, "name", v);`,
       `  poserCle(d, "kebab-key", v);`,
       `  poserCle(d, "length", v);`,
+      `  d["x"] = v;`,
       `  if (v) poserCle(d, "a", v + 1);`,
+      `  return d;`,
       `}`,
     ]);
     expect(out).toContain(`  d.name = v;`);
     expect(out).toContain(`  d["kebab-key"] = v;`);
     expect(out).toContain(`  d.length = v;`);
     expect(out).toContain(`  if (v) d.a = v + 1;`);
-    expect(report.helpers["poserCle"]?.rewritten).toBe(4);
+    expect(report.helpers["poserCle"]).toEqual({ rewritten: 4, left: {} });
     expect(out).not.toContain("poserCle");
   });
 
   it("uses the bracket form when the project forbids dot access on index signatures", async () => {
     const root = fixture(
-      { [FILE]: `${HEAD}export function f(d: Dict, v: number) {\n  poserCle(d, "name", v);\n}\n` },
+      {
+        [FILE]: `${HEAD}export function f(v: number) {\n  const d: Dict = {};\n  poserCle(d, "name", v);\n  return d;\n}\n`,
+      },
       { noPropertyAccessFromIndexSignature: true },
     );
     await run(root);
     expect(read(root, FILE)).toContain(`  d["name"] = v;`);
   });
 
-  it("leaves poserCle for a dynamic, integer-like or __proto__ key, a non-Dict target, or a value position", async () => {
+  it("leaves a key that is dynamic, integer-like, __proto__ or an Object.prototype member, and a call that is not a statement", async () => {
     const { report } = await rewrite([
-      `interface Row { id: number }`,
-      `export function f(d: Dict, k: string, row: Row, v: number) {`,
+      `export function f(k: string, v: number) {`,
+      `  const d: Dict = {};`,
       `  poserCle(d, k, v);`,
-      `  poserCle(d, "1", v);`,
-      `  poserCle(d, "007", v);`,
-      `  poserCle(d, "__proto__", v);`,
-      `  poserCle(d, "constructor", v);`,
-      `  poserCle(d, "toString", v);`,
-      `  poserCle(row, "id", v);`,
-      `  const g = () => poserCle(d, "a", v);`,
-      `  return g;`,
+      `  const e: Dict = {};`,
+      `  poserCle(e, "1", v);`,
+      `  poserCle(e, "007", v);`,
+      `  const g: Dict = {};`,
+      `  poserCle(g, "__proto__", v);`,
+      `  poserCle(g, "constructor", v);`,
+      `  poserCle(g, "toString", v);`,
+      `  const h: Dict = {};`,
+      `  const fn = () => poserCle(h, "a", v);`,
+      `  return [d, e, g, h, fn];`,
       `}`,
     ]);
     expect(report.helpers["poserCle"]).toEqual({
@@ -169,22 +161,334 @@ describe("4.4 rules: rewrites", () => {
         "integer-like-key": 2,
         "proto-key": 1,
         "prototype-member-key": 2,
-        "type-Row": 1,
         "not-a-statement": 1,
       },
     });
   });
 
-  it("leaves a call that is a whole statement for the value rules (a bare expression fails the lint)", async () => {
-    const { report } = await rewrite([`export function f(v: Dict) {`, `  exigerDict(v);`, `}`]);
-    expect(report.helpers["exigerDict"]).toEqual({ rewritten: 0, left: { "discarded-result": 1 } });
+  it("leaves a receiver whose type is not the plain dict", async () => {
+    const { report } = await rewrite([
+      `interface Row { id: number }`,
+      `class Box { n = 1 }`,
+      `export function f(v: number) {`,
+      `  const row: Row = { id: 1 };`,
+      `  const typed: Record<string, string> = {};`,
+      `  poserCle(row, "id", v);`,
+      `  poserCle(typed, "a", "b");`,
+      `  const b = new Box();`,
+      `  poserCle(b, "n", v);`,
+      `}`,
+    ]);
+    expect(report.helpers["poserCle"]?.rewritten).toBe(0);
+    expect(Object.keys(report.helpers["poserCle"]?.left ?? {}).sort()).toEqual([
+      "class-instance",
+      "type-Record<string, string>",
+      "type-Row",
+    ]);
+  });
+});
+
+describe("4.4 rules: poserCle keeps the Python key order only on a fresh local object", () => {
+  /** One function per case; the call is rewritten (`yes`) or left with `receiver-not-fresh` or `receiver-not-local-literal`. */
+  const cases: [string, string[], "yes" | "receiver-not-fresh" | "receiver-not-local-literal"][] = [
+    [
+      "an object loaded from JSON (the reviewer's case)",
+      [
+        `declare function jsonLoads(s: string): Dict;`,
+        `export function f() {`,
+        `  const d = jsonLoads('{"name":"x","7":1}');`,
+        `  d["enabled"] = true;`,
+        `  poserCle(d, "main_port", 443);`,
+        `}`,
+      ],
+      "receiver-not-local-literal",
+    ],
+    [
+      "a parameter",
+      [`export function f(d: Dict) {`, `  poserCle(d, "a", 1);`, `}`],
+      "receiver-not-local-literal",
+    ],
+    [
+      "a property of something",
+      [`export function f(o: { d: Dict }) {`, `  poserCle(o.d, "a", 1);`, `}`],
+      "receiver-not-local-literal",
+    ],
+    [
+      "a variable initialised with a copy",
+      [`export function f(o: Dict) {`, `  const d: Dict = { ...o };`, `  poserCle(d, "a", 1);`, `}`],
+      "yes",
+    ],
+    [
+      "a module-level exported object",
+      [`export const d: Dict = {};`, `poserCle(d, "a", 1);`],
+      "receiver-not-local-literal",
+    ],
+    [
+      "a module-level object used in a function",
+      [`const d: Dict = {};`, `export function f() {`, `  poserCle(d, "a", 1);`, `}`],
+      "receiver-not-local-literal",
+    ],
+    [
+      "a literal with a method",
+      [`export function f() {`, `  const d: Dict = { m() { return 1; } };`, `  poserCle(d, "a", 1);`, `}`],
+      "receiver-not-local-literal",
+    ],
+    [
+      "reads and plain assignments before",
+      [
+        `export function f(o: Dict) {`,
+        `  const d: Dict = { b: 1 };`,
+        `  const x = d["b"];`,
+        `  d["c"] = x;`,
+        `  d.e = o;`,
+        `  poserCle(d, "a", 1);`,
+        `  poserCle(d, "7", 2);`,
+        `  return d;`,
+        `}`,
+      ],
+      "yes",
+    ],
+    [
+      "an escape after the call only",
+      [
+        `declare function keep(d: Dict): void;`,
+        `export function f() {`,
+        `  const d: Dict = {};`,
+        `  poserCle(d, "a", 1);`,
+        `  keep(d);`,
+        `  poserCle(d, "7", 2);`,
+        `}`,
+      ],
+      "yes",
+    ],
+    [
+      "passed to a call before",
+      [
+        `declare function keep(d: Dict): void;`,
+        `export function f() {`,
+        `  const d: Dict = {};`,
+        `  keep(d);`,
+        `  poserCle(d, "a", 1);`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "mettreAJourPy before",
+      [
+        `export function f(o: Dict) {`,
+        `  const d: Dict = {};`,
+        `  mettreAJourPy(d, o);`,
+        `  poserCle(d, "a", 1);`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "an integer-like poserCle before (left, so it may have made a register)",
+      [
+        `export function f() {`,
+        `  const d: Dict = { b: 1 };`,
+        `  poserCle(d, "7", 1);`,
+        `  poserCle(d, "a", 2);`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "a dynamic poserCle before",
+      [
+        `export function f(k: string) {`,
+        `  const d: Dict = {};`,
+        `  poserCle(d, k, 1);`,
+        `  poserCle(d, "a", 2);`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "spread into another object before",
+      [
+        `export function f() {`,
+        `  const d: Dict = {};`,
+        `  const e = { ...d };`,
+        `  poserCle(d, "a", 1);`,
+        `  return e;`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "an alias before",
+      [
+        `export function f() {`,
+        `  const d: Dict = {};`,
+        `  const e = d;`,
+        `  poserCle(d, "a", 1);`,
+        `  return e;`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "a shorthand property before",
+      [
+        `export function f() {`,
+        `  const d: Dict = {};`,
+        `  const o = { d };`,
+        `  poserCle(d, "a", 1);`,
+        `  return o;`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "delete before",
+      [
+        `export function f() {`,
+        `  const d: Dict = { x: 1 };`,
+        `  delete d["x"];`,
+        `  poserCle(d, "a", 1);`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "a method call on it before",
+      [`export function f() {`, `  const d: Dict = {};`, `  d.toString();`, `  poserCle(d, "a", 1);`, `}`],
+      "receiver-not-fresh",
+    ],
+    [
+      "a logical assignment before",
+      [`export function f() {`, `  const d: Dict = {};`, `  d["n"] ||= 1;`, `  poserCle(d, "a", 1);`, `}`],
+      "receiver-not-fresh",
+    ],
+    [
+      "a closure that mentions it, defined before",
+      [
+        `export function f() {`,
+        `  const d: Dict = {};`,
+        `  const g = () => d["x"];`,
+        `  poserCle(d, "a", 1);`,
+        `  return g;`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "a closure that mentions it, defined after but hoisted",
+      [
+        `export function f() {`,
+        `  const d: Dict = {};`,
+        `  poserCle(d, "a", 1);`,
+        `  function g() { return d; }`,
+        `  return g;`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "a loop that passes it on after the call",
+      [
+        `declare function keep(d: Dict): void;`,
+        `export function f(ks: string[]) {`,
+        `  const d: Dict = {};`,
+        `  for (const k of ks) {`,
+        `    poserCle(d, "a", k);`,
+        `    keep(d);`,
+        `  }`,
+        `}`,
+      ],
+      "receiver-not-fresh",
+    ],
+    [
+      "a loop that only reads and assigns it",
+      [
+        `export function f(ks: string[]) {`,
+        `  const d: Dict = {};`,
+        `  for (const k of ks) {`,
+        `    poserCle(d, "a", k);`,
+        `    d[k] = 1;`,
+        `  }`,
+        `}`,
+      ],
+      "yes",
+    ],
+    [
+      "a loop that declares the object itself",
+      [
+        `declare function keep(d: Dict): void;`,
+        `export function f(ks: string[]) {`,
+        `  for (const k of ks) {`,
+        `    const d: Dict = {};`,
+        `    poserCle(d, "a", k);`,
+        `    keep(d);`,
+        `  }`,
+        `}`,
+      ],
+      "yes",
+    ],
+  ];
+  it.each(cases)("%s", async (_title, lines, expected) => {
+    const { out, report } = await rewrite(lines);
+    const left = report.helpers["poserCle"]?.left ?? {};
+    const rewritten = report.helpers["poserCle"]?.rewritten ?? 0;
+    if (expected === "yes") {
+      expect(rewritten).toBeGreaterThan(0);
+      expect(left["receiver-not-fresh"]).toBeUndefined();
+      expect(out).toMatch(/\bd(\.a|\["b"\]) = /);
+    } else {
+      expect(left[expected]).toBeGreaterThan(0);
+      expect(out).toContain("poserCle(");
+    }
+  });
+
+  it("an accepted fresh object dumps the same JSON as the helper, with literal and integer-like keys mixed", async () => {
+    const original = [
+      `export function f(v: number) {`,
+      `  const d: Dict = { "7": 1, b: 2 };`,
+      `  poserCle(d, "name", v);`,
+      `  d["x"] = v;`,
+      `  poserCle(d, "10", v);`,
+      `  poserCle(d, "2", v);`,
+      `  poserCle(d, "enabled", true);`,
+      `  return d;`,
+      `}`,
+    ];
+    const { out, report } = await rewrite(original);
+    // "name" is rewritten; "10", "2" (integer-like) stay, so "enabled" stays too: a register may exist by then.
+    expect(report.helpers["poserCle"]).toEqual({
+      rewritten: 1,
+      left: { "integer-like-key": 2, "receiver-not-fresh": 1 },
+    });
+    const plain = (lines: string): string =>
+      lines.replace("export function f(v: number)", "function f(v)").replaceAll(": Dict", "");
+    const call = (lines: string[], v: number): unknown =>
+      new Function("poserCle", "v", `${plain(lines.join("\n"))}\nreturn f(v);`)(poserCle, v);
+    const a = call(original, 5) as object;
+    const b = call(out.trimEnd().split("\n"), 5) as object;
+    expect(out).toContain(`  d.name = v;`);
+    expect(pyJsonDumps(b)).toBe(pyJsonDumps(a));
+    expect(clesOrdonnees(b)).toEqual(clesOrdonnees(a));
+  });
+
+  it("the reviewer's case differs: a register made by a JSON load puts the unrecorded key before", async () => {
+    const { pyJsonLoads } = await import("@elpis/common");
+    const viaHelper = pyJsonLoads('{"name":"x","7":1}') as Record<string, unknown>;
+    viaHelper["enabled"] = true;
+    poserCle(viaHelper, "main_port", 443);
+    const viaAssign = pyJsonLoads('{"name":"x","7":1}') as Record<string, unknown>;
+    viaAssign["enabled"] = true;
+    viaAssign["main_port"] = 443;
+    expect(pyJsonDumps(viaAssign)).not.toBe(pyJsonDumps(viaHelper));
   });
 });
 
 describe("4.4 rules: the emitted form follows the position of the call", () => {
   it("keeps a bare string where only truthiness is read, and an explicit test elsewhere", async () => {
     const { out } = await rewrite([
-      `export function f(s: string, t: string | undefined, n: number, ok: boolean) {`,
+      `declare function f(b: boolean): number;`,
+      `export function g(s: string, t: string | undefined, n: number, ok: boolean) {`,
       `  if (veritePy(s)) return 1;`,
       `  while (veritePy(t)) break;`,
       `  const a = veritePy(s) ? 1 : 2;`,
@@ -194,8 +498,9 @@ describe("4.4 rules: the emitted form follows the position of the call", () => {
       `  if (ok || !veritePy(t)) return 4;`,
       `  const d = veritePy(s);`,
       `  const e = veritePy(t);`,
-      `  const g = [veritePy(n)];`,
-      `  return { a, b, c, d, e, g };`,
+      `  const h = [veritePy(n)];`,
+      `  f(veritePy(s));`,
+      `  return veritePy(s);`,
       `}`,
     ]);
     expect(out).toContain(`if (s) return 1;`);
@@ -207,7 +512,9 @@ describe("4.4 rules: the emitted form follows the position of the call", () => {
     expect(out).toContain(`if (ok || !t) return 4;`);
     expect(out).toContain(`const d = s !== "";`);
     expect(out).toContain(`const e = Boolean(t);`);
-    expect(out).toContain(`const g = [n !== 0];`);
+    expect(out).toContain(`const h = [n !== 0];`);
+    expect(out).toContain(`  f(s !== "");`);
+    expect(out).toContain(`  return s !== "";`);
   });
 
   it("never turns a literal into the test of a condition (no-constant-condition)", async () => {
@@ -218,6 +525,11 @@ describe("4.4 rules: the emitted form follows the position of the call", () => {
       `}`,
     ]);
     expect(report.helpers["veritePy"]).toEqual({ rewritten: 1, left: { "literal-test": 1 } });
+  });
+
+  it("leaves a call that is a whole statement for the value rules (a bare expression fails the lint)", async () => {
+    const { report } = await rewrite([`export function f(n: number) {`, `  veritePy(n);`, `}`]);
+    expect(report.helpers["veritePy"]).toEqual({ rewritten: 0, left: { "discarded-result": 1 } });
   });
 });
 
@@ -239,13 +551,26 @@ describe("4.4 rules: precedence", () => {
     expect(out).toContain(`=> ((x ?? y) ?? 0) !== 0;`);
   });
 
+  it("keeps an optional chain in parentheses when it is an operand or a receiver", async () => {
+    const { out } = await rewrite([
+      `export const a = (o: { s: string; items: string[] }) => veritePy(o?.s);`,
+      `export const b = (o: { s: string; items: string[] }) => veritePy(o?.items);`,
+      `export const c = (o: { s: string } | undefined) => veritePy(o?.s);`,
+      `export const d = (o: { s: string } | undefined) => texteOu(o?.s, "x");`,
+    ]);
+    expect(out).toContain(`=> (o?.s) !== "";`);
+    expect(out).toContain(`=> (o?.items).length > 0;`);
+    expect(out).toContain(`=> Boolean(o?.s);`);
+    expect(out).toContain(`=> (o?.s) || "x";`);
+  });
+
   it("parenthesises a rewritten call used as an operand, a receiver or a sum member", async () => {
     const { out } = await rewrite([
-      `export const a = (s: string, t: string, x: string) => ouPy(s, t) + x;`,
-      `export const b = (s: string, t: string) => (ouPy(s, t) as string).length;`,
+      `export const a = (s: string, t: string, x: string) => texteOu(s, t) + x;`,
+      `export const b = (s: string, t: string) => (texteOu(s, t) as string).length;`,
       `export const c = (s: string, t: string) => texteOu(s, t).length;`,
-      `export const d = (s: string, t: string) => \`\${ouPy(s, t)}!\`;`,
-      `export const e = (v: number, w: string) => [veritePy(v), ouPy(w, "x")];`,
+      `export const d = (s: string, t: string) => \`\${texteOu(s, t)}!\`;`,
+      `export const e = (v: number, w: string) => [veritePy(v), texteOu(w, "x")];`,
       `export const f = (v: number) => !veritePy(v);`,
       `export const g = (v: string[]) => (veritePy(v) ? 1 : 2);`,
       `export const h = (v: number, w: number) => veritePy(v) && veritePy(w);`,
@@ -264,26 +589,24 @@ describe("4.4 rules: precedence", () => {
 
   it("rewrites nested calls from the rendered text, not the original one", async () => {
     const { out } = await rewrite([
-      `export const a = (v: string, w: string) => ouPy(texteOu(v, "x"), w);`,
+      `export const a = (v: string, w: string) => texteOu(texteOu(v, "x"), w);`,
       `export const b = (v: string, w: string) => texteOu(texteOu(v, "x"), w).length;`,
-      `export const c = (n: number, c: boolean, a: string, b: string) => texteOu(c ? a : b, "z");`,
-      `export const d = (n: number, a: string | undefined, b: string) => inPy(a ?? b, [b]);`,
+      `export const c = (c: boolean, a: string, b: string) => texteOu(c ? a : b, "z");`,
+      `export const d = (a: string | undefined, b: string) => veritePy(texteOu(a ?? b, "z"));`,
     ]);
     expect(out).toContain(`=> (v || "x") || w;`);
     expect(out).toContain(`=> ((v || "x") || w).length;`);
     expect(out).toContain(`=> (c ? a : b) || "z";`);
-    expect(out).toContain(`=> [b].includes(a ?? b);`);
+    expect(out).toContain(`=> ((a ?? b) || "z") !== "";`);
   });
 
   it("parenthesises a member assignment target that is an optional chain", async () => {
     const { out } = await rewrite([
-      `export function f(o: { d: Dict } | undefined, v: number) {`,
-      `  poserCle(o?.d ?? {}, "a", v);`,
+      `export function f(v: number) {`,
       `  const x: Dict = {};`,
       `  poserCle(x, "b", v);`,
       `}`,
     ]);
-    expect(out).toContain(`  (o?.d ?? {}).a = v;`);
     expect(out).toContain(`  x.b = v;`);
   });
 });
@@ -305,38 +628,18 @@ describe("4.4 rules: refusals", () => {
     ],
     "floatPy(v)": [
       ["v: string", "type-string"],
-      ["v: number | undefined", "union-with-nullish"],
+      ["v: number | undefined", "union-with-undefined"],
       ["v: any", "any"],
       ["v: unknown", "unknown"],
       ["v: number | string", "union-type"],
-    ],
-    "estEntierPy(v)": [
-      ["v: unknown", "unknown"],
       ["v: bigint", "type-bigint"],
-      ["v: number | null", "union-with-nullish"],
     ],
-    "exigerDict(v)": [
-      ["v: any", "any"],
+    'texteOu(v, "d")': [
       ["v: unknown", "unknown"],
-      ["v: Dict | undefined", "union-with-nullish"],
-      ["v: Dict | Date", "union-type"],
-      ["v: Map<string, unknown>", "type-Map<string, unknown>"],
-      ["v: string[]", "type-string[]"],
-      ["v: Date", "type-Date"],
-      ["v: Error", "type-Error"],
-      ["v: Box", "class-instance"],
-      ["v: { a: number }", "type-{ a: number; }"],
-      ["v: Record<string, string>", "type-Record<string, string>"],
-    ],
-    "iterExige(v)": [
+      ["v: number", "type-number"],
+      ["v: boolean", "union-type"],
       ["v: any", "any"],
-      ["v: unknown", "unknown"],
-      ["v: any[]", "any-array"],
-      ["v: string", "type-string"],
-      ["v: Set<string>", "type-Set<string>"],
-      ["v: string[] | undefined", "union-with-nullish"],
-      ["v: string[] | number[]", "union-type"],
-      ["v: [string, number]", "type-[string, number]"],
+      ["v: string | number", "union-type"],
     ],
   };
   for (const [call, cases] of Object.entries(bad))
@@ -355,170 +658,145 @@ describe("4.4 rules: refusals", () => {
     const { report } = await rewrite([
       `export const a = <T extends string>(v: T) => veritePy(v);`,
       `export const b = <T extends number>(v: T) => floatPy(v);`,
-      `export const c = <T extends string[]>(v: T) => iterExige(v);`,
-      `export const d = <T>(v: T) => veritePy(v);`,
+      `export const c = <T>(v: T) => veritePy(v);`,
     ]);
     expect(report.helpers["veritePy"]).toEqual({ rewritten: 0, left: { "type-parameter": 2 } });
     expect(report.helpers["floatPy"]?.left).toEqual({ "type-parameter": 1 });
-    expect(report.helpers["iterExige"]?.left).toEqual({ "type-parameter": 1 });
   });
 
   it("refuses the array that Array.isArray gives on an unknown value", async () => {
     const { out, report } = await rewrite([
       `export function f(v: unknown) {`,
-      `  if (Array.isArray(v)) return veritePy(v) ? iterExige(v) : [];`,
-      `  return [];`,
+      `  if (Array.isArray(v)) return veritePy(v) ? 1 : 0;`,
+      `  return 2;`,
       `}`,
     ]);
     expect(out).toContain(`veritePy(v)`);
-    expect(out).toContain(`iterExige(v)`);
     expect(report.helpers["veritePy"]?.left).toEqual({ "any-array": 1 });
-    expect(report.helpers["iterExige"]?.left).toEqual({ "any-array": 1 });
   });
 
-  it("refuses the arguments of the string rules that are not exactly strings or booleans", async () => {
-    const { report } = await rewrite([
-      `export const a = (v: number, d: number) => ouPy(v, d);`,
-      `export const b = (v: string[], d: string[]) => ouPy(v, d);`,
-      `export const c = (v: Dict, d: Dict) => ouPy(v, d);`,
-      `export const d = (v: string | undefined, d: string) => ouPy(v, d);`,
-      `export const e = (v: string, d: number) => ouPy(v, d);`,
-      `export const f = (v: unknown, d: string) => texteOu(v, d);`,
-      `export const g = (v: number, d: string) => texteOu(v, d);`,
-      `export const h = (v: boolean, d: string) => texteOu(v, d);`,
-      `export const i = (v: any, d: string) => texteOu(v, d);`,
+  it("refuses an argument that carries a type assertion, a non-null assertion or a cast", async () => {
+    const { out, report } = await rewrite([
+      `export const a = (t: string | undefined) => veritePy(t!);`,
+      `export const b = (x: unknown) => veritePy(x as string);`,
+      `export const c = (x: unknown) => veritePy((x as number));`,
+      `export const d = (x: unknown) => veritePy(<string>x);`,
+      `export const e = (o: { name: string } | undefined) => veritePy(o!.name);`,
+      `export const f = (x: unknown) => texteOu(x as string, "d");`,
+      `export const g = (x: unknown, v: number) => { const d = {} as Dict; poserCle(d, "a", v); return d; };`,
+      `export const h = (t: string | undefined) => veritePy(t ?? "");`,
     ]);
-    expect(report.helpers["ouPy"]?.rewritten).toBe(0);
-    expect(report.helpers["texteOu"]?.rewritten).toBe(0);
+    expect(report.helpers["veritePy"]).toEqual({ rewritten: 1, left: { "asserted-type": 5 } });
+    expect(report.helpers["texteOu"]).toEqual({ rewritten: 0, left: { "asserted-type": 1 } });
+    expect(out).toContain(`veritePy(t!)`);
+    expect(out).toContain(`(t ?? "") !== ""`);
   });
 
-  it("refuses strings for floatPy and intPy, and strings or arrays for inPy that do not hold a string", async () => {
-    const { report } = await rewrite([
-      `export const a = (v: string) => floatPy(v);`,
-      `export const b = (v: string) => intPy(v);`,
-      `export const c = (k: string, c: number[]) => inPy(k, c);`,
-      `export const d = (k: string, c: Dict) => inPy(k, c);`,
-      `export const e = (k: string, c: unknown) => inPy(k, c);`,
-      `export const f = (k: string, c: ("a" | "b")[]) => inPy(k, c);`,
-      `export const g = (k: string, c: any[]) => inPy(k, c);`,
+  it("refuses a comment inside the call", async () => {
+    const { out, report } = await rewrite([
+      `export const a = (n: number) => veritePy(/* not 0 */ n);`,
+      `export const b = (n: number) => veritePy(n /* why */);`,
+      `export const c = (n: number) => veritePy(n) /* after */;`,
     ]);
-    expect(report.helpers["floatPy"]?.rewritten).toBe(0);
-    expect(report.helpers["intPy"]?.rewritten).toBe(0);
-    expect(report.helpers["inPy"]?.left).toEqual({
-      "element-type": 2,
-      "type-Dict": 1,
-      unknown: 1,
-      "any-array": 1,
-    });
+    expect(report.helpers["veritePy"]).toEqual({ rewritten: 1, left: { "comment-in-call": 2 } });
+    expect(out).toContain(`veritePy(/* not 0 */ n)`);
+    expect(out).toContain(`=> n !== 0 /* after */;`);
   });
-});
 
-describe("4.4 rules: side effects, order and try blocks", () => {
-  it("leaves a default or a key that has a side effect (the replacement evaluates it lazily or later)", async () => {
+  it("refuses a default that is not a name or a literal (the replacement evaluates it lazily)", async () => {
     const { out, report } = await rewrite([
       `declare function f(): string;`,
-      `declare const o: { name: string; list: string[] };`,
-      `export const a = (v: string) => ouPy(v, f());`,
-      `export const b = (v: string) => texteOu(v, f());`,
-      `export const c = (c: string[]) => inPy(f(), c);`,
-      `export const d = (v: string) => ouPy(v, o.name);`,
-      `export const e = (v: string) => ouPy(v, \`x\${v}\`);`,
-      `export const g = (k: string) => inPy(k, o.list);`,
+      `declare const o: { name: string };`,
+      `export const a = (v: string) => texteOu(v, f());`,
+      `export const b = (v: string) => texteOu(v, o.name);`,
+      `export const c = (v: string) => texteOu(v, \`x\${v}\`);`,
+      `export const d = (v: string, w: string) => texteOu(v, w);`,
+      `export const e = (v: string) => texteOu(v, \`x\`);`,
+      `export const g = (v: string) => texteOu(v, ("x"));`,
     ]);
-    expect(report.helpers["ouPy"]).toEqual({ rewritten: 2, left: { "effectful-argument": 1 } });
-    expect(report.helpers["texteOu"]).toEqual({ rewritten: 0, left: { "effectful-argument": 1 } });
-    expect(report.helpers["inPy"]).toEqual({ rewritten: 1, left: { "effectful-argument": 1 } });
-    expect(out).toContain("ouPy(v, f())");
+    expect(report.helpers["texteOu"]).toEqual({ rewritten: 3, left: { "effectful-argument": 3 } });
+    expect(out).toContain("texteOu(v, f())");
+    expect(out).toContain("texteOu(v, o.name)");
   });
 
-  it("intPy(number) is off by default and needs --enable int-trunc", async () => {
-    const lines = [`export const a = (n: number) => intPy(n);`];
-    const off = await rewrite(lines);
-    expect(off.out).toContain("intPy(n)");
-    expect(off.report.helpers["intPy"]).toEqual({ rewritten: 0, left: { "flag-off:int-trunc": 1 } });
-    const on = await rewrite(lines, { enable: ["int-trunc"] });
-    expect(on.out).toContain("=> Math.trunc(n);");
-    expect(on.report.rules).toEqual({ "intPy(number)": { "packages/a": 1 } });
-  });
-
-  it("intPy(number) stays inside a try that has a catch, and goes in a try with only a finally", async () => {
-    const { out, report } = await rewrite(
-      [
-        `export function f(n: number) {`,
-        `  try { return intPy(n); } catch (e) { if (e instanceof ErreurPython) return 0; throw e; }`,
-        `}`,
-        `export function g(n: number) {`,
-        `  try { return [1].map(() => intPy(n)); } catch { return []; }`,
-        `}`,
-        `export function h(n: number) {`,
-        `  try { return intPy(n); } finally { n = 0; }`,
-        `}`,
-      ],
-      { enable: ["int-trunc"] },
-    );
-    expect(report.helpers["intPy"]).toEqual({ rewritten: 1, left: { "inside-try-catch": 2 } });
-    expect(out).toContain("return Math.trunc(n); }");
+  it("leaves the helpers that have no rule: they need the schema of their source", async () => {
+    const { report } = await rewrite([
+      `export const a = (v: string, d: string) => ouPy(v, d);`,
+      `export const b = (n: number) => intPy(n);`,
+      `export const c = (n: number) => estEntierPy(n);`,
+      `export const d = (v: Dict) => exigerDict(v);`,
+      `export const e = (v: string[]) => iterExige(v);`,
+      `export const f = (k: string, c: string[]) => inPy(k, c);`,
+      `export const g = (d: Dict) => getPy(d, "k");`,
+    ]);
+    for (const h of ["ouPy", "intPy", "estEntierPy", "exigerDict", "iterExige", "inPy", "getPy"])
+      expect(report.helpers[h], h).toEqual({ rewritten: 0, left: { "no-rule": 1 } });
   });
 });
 
 describe("4.4 exclusions and guarantees of the tool", () => {
-  it("keeps the canonical functions K8 to K11 and K13, and the frozen zones", async () => {
-    const body = `${HEAD}export function F(v: boolean) { return veritePy(v); }\nexport function other(v: boolean) { return veritePy(v); }\n`;
-    const named = (fn: string): string => body.replaceAll("function F", `function ${fn}`);
-    const root = fixture({
-      "packages/a/src/placeholder.ts": "export {};\n",
-      "apps/core/src/memory/magasin.ts": named("computeEntryId"),
-      "apps/core/src/context/elagage.ts": named("userSuffixSig"),
-      "packages/sandbox/src/profils.ts": named("netcfgHash"),
-      "packages/fichiers/src/agent.ts": named("entierBorne"),
-      "apps/toolhost/src/reponse-agent.ts": named("etagAgent"),
-      "packages/security/src/audit.ts": named("signer"),
-      "apps/core/src/secrets/x.ts": named("signer"),
-      "packages/rag/src/x.ts": named("signer"),
-    });
-    const r = await applyShims({
-      root,
-      paths: ["apps", "packages"],
-      rules: RULES,
-      format: false,
-    });
-    for (const f of [
-      "apps/core/src/memory/magasin.ts",
-      "apps/core/src/context/elagage.ts",
-      "packages/sandbox/src/profils.ts",
-      "packages/fichiers/src/agent.ts",
-      "apps/toolhost/src/reponse-agent.ts",
-    ]) {
+  /** The canonical functions: file and the names the table lists for it. */
+  const canonical: Record<string, string[]> = {
+    "apps/core/src/memory/magasin.ts": ["computeEntryId"],
+    "apps/core/src/context/elagage.ts": ["userSuffixSig"],
+    "packages/sandbox/src/profils.ts": ["netcfgHash", "etiquetteDomaines"],
+    "packages/fichiers/src/agent.ts": ["objetJson", "entierBorne", "entreeValide"],
+    "apps/toolhost/src/reponse-agent.ts": ["etagAgent", "mtimeS", "entier", "entierPy", "reponseAgent"],
+    "packages/fichiers/src/ecritures.ts": ["sandboxStatMtime"],
+  };
+  const fnLine = (n: string): string => `export function ${n}(v: boolean) { return veritePy(v); }`;
+  const withHead = (lines: string[]): string => `${HEAD}${lines.join("\n")}\n`;
+
+  it("keeps the canonical functions K8 to K11 and K13, rewrites the rest of their files, and leaves the frozen zones", async () => {
+    const files: Record<string, string> = { "packages/a/src/placeholder.ts": "export {};\n" };
+    for (const [f, fns] of Object.entries(canonical))
+      files[f] = withHead([...fns.map(fnLine), fnLine("other")]);
+    const frozen = ["packages/security/src/audit.ts", "apps/core/src/secrets/x.ts", "packages/rag/src/x.ts"];
+    for (const f of frozen) files[f] = withHead([fnLine("signer")]);
+    const root = fixture(files);
+    const r = await applyShims({ root, paths: ["apps", "packages"], rules: RULES, format: false });
+    for (const [f, fns] of Object.entries(canonical)) {
       const text = read(root, f);
-      expect(text, f).toMatch(/export function \w+\(v: boolean\) \{ return veritePy\(v\); \}/);
-      expect(text, f).toContain("return v; }");
+      for (const n of fns)
+        expect(text, `${f} ${n}`).toContain(`function ${n}(v: boolean) { return veritePy(v); }`);
+      expect(text, f).toContain(`function other(v: boolean) { return v; }`);
     }
-    for (const f of ["packages/security/src/audit.ts", "apps/core/src/secrets/x.ts", "packages/rag/src/x.ts"])
-      expect(read(root, f), f).toBe(body.replace("function F", "function signer"));
-    expect(r.helpers["veritePy"]?.left).toEqual({
-      "excluded:canonical-K8": 1,
-      "excluded:canonical-K9": 1,
-      "excluded:canonical-K10-K11": 1,
-      "excluded:canonical-K13": 2,
+    for (const f of frozen) expect(read(root, f), f).toBe(files[f]);
+    expect(r.helpers["veritePy"]).toEqual({
+      rewritten: 6,
+      left: {
+        "excluded:canonical-K8": 1,
+        "excluded:canonical-K9": 1,
+        "excluded:canonical-K10-K11": 2,
+        "excluded:canonical-K13": 9,
+      },
     });
-    expect(EXCLUDED_CALLS.filter((x) => x.reason === "canonical-K13")).toHaveLength(3);
+  });
+
+  it("fails, writing nothing, when a function an exclusion names is not in its file any more", async () => {
+    const text = withHead([fnLine("renamedComputeEntryId"), fnLine("other")]);
+    const root = fixture({ "apps/core/src/memory/magasin.ts": text });
+    await expect(
+      applyShims({ root, paths: ["apps/core/src/memory"], rules: RULES, format: false }),
+    ).rejects.toThrow(/canonical-K8.*computeEntryId.*does not define/);
+    expect(read(root, "apps/core/src/memory/magasin.ts")).toBe(text);
   });
 
   it("writes nothing for a file whose new text adds a diagnostic, and says which rule it was", async () => {
     const root = fixture({
-      [FILE]: `${HEAD}export const a = (s: string) => ouPy(s, "x") === 5;\nexport const b = (n: number) => veritePy(n);\n`,
+      [FILE]: `${HEAD}export const a = (n: number) => veritePy(n) ?? 1;\nexport const b = (n: number) => veritePy(n);\n`,
     });
     const before = read(root, FILE);
     const r = await run(root);
     expect(read(root, FILE)).toBe(before);
     expect(r.diagnostics.length).toBeGreaterThan(0);
-    expect(r.helpers["ouPy"]).toEqual({ rewritten: 0, left: { "blocked-by-diagnostic": 1 } });
+    expect(r.helpers["veritePy"]).toEqual({ rewritten: 0, left: { "blocked-by-diagnostic": 2 } });
     expect(r.rules).toEqual({});
   });
 
   it("removes the import of a helper that is no longer used, and counts per rule and component", async () => {
     const root = fixture({
-      [FILE]: `import { veritePy, ouPy } from "@elpis/common";\nexport const a = (n: number) => veritePy(n);\nexport const b = (s: string) => ouPy(s, "x");\nexport const c = (u: unknown) => veritePy(u);\n`,
+      [FILE]: `import { veritePy, texteOu } from "@elpis/common";\nexport const a = (n: number) => veritePy(n);\nexport const b = (s: string) => texteOu(s, "x");\nexport const c = (u: unknown) => veritePy(u);\n`,
       "apps/core/src/chat/y.ts": `import { veritePy } from "@elpis/common";\nexport const a = (n: number) => veritePy(n);\n`,
     });
     const r = await applyShims({ root, paths: ["apps", "packages"], rules: RULES, format: false });
@@ -526,46 +804,54 @@ describe("4.4 exclusions and guarantees of the tool", () => {
     expect(read(root, "apps/core/src/chat/y.ts")).toBe(`export const a = (n: number) => n !== 0;\n`);
     expect(r.rules).toEqual({
       "veritePy(number)": { "packages/a": 1, "apps/core/chat": 1 },
-      "ouPy(string, string)": { "packages/a": 1 },
+      "texteOu(stringOrNullish, string)": { "packages/a": 1 },
     });
   });
 
-  it("lists every counted call with its outcome when asked", async () => {
+  it("lists every counted call with its outcome when asked, value references included", async () => {
     const { report } = await rewrite(
-      [`export const a = (n: number) => veritePy(n);`, `export const b = (u: unknown) => veritePy(u);`],
+      [
+        `export const a = (n: number) => veritePy(n);`,
+        `export const b = (u: unknown) => veritePy(u);`,
+        `export const c = [1].map(veritePy);`,
+      ],
       { dryRun: true, listCalls: true },
     );
-    expect(report.calls).toEqual([
+    expect([...(report.calls ?? [])].sort()).toEqual([
       "packages/a/src/x.ts:2 veritePy rewritten",
       "packages/a/src/x.ts:3 veritePy unknown",
+      "packages/a/src/x.ts:4 veritePy value-not-called",
     ]);
   });
 
   it("counts the helpers it has no rule for, writes nothing in a dry run, and the output is prettier-clean", async () => {
     const root = fixture({
-      [FILE]:
-        `${HEAD}export const a = (d: Dict) => getPy(d, "k");\nexport const b = (n: number, s: string) => [veritePy(n), ouPy(s, "a very long default text that needs the line to be wrapped by prettier somewhere around here")];\n`.replace(
-          "{ type Dict,",
-          "{ getPy, type Dict,",
-        ),
+      [FILE]: `${HEAD}export const a = (d: Dict) => getPy(d, "k");\nexport const b = (n: number, s: string) => [veritePy(n), texteOu(s, "a very long default text that needs the line to be wrapped by prettier somewhere around here")];\n`,
     });
     const before = read(root, FILE);
     const dry = await run(root, { dryRun: true });
     expect(read(root, FILE)).toBe(before);
     expect(dry.helpers["getPy"]).toEqual({ rewritten: 0, left: { "no-rule": 1 } });
     expect(dry.dryRun).toBe(true);
-    await run(root, { format: true });
+    await run(root);
     expect(read(root, FILE)).toContain("n !== 0");
+  });
+
+  it("refuses a project that does not check indexed access", async () => {
+    const root = fixture(
+      { [FILE]: `${HEAD}export const a = (n: number) => veritePy(n);\n` },
+      { noUncheckedIndexedAccess: false },
+    );
+    await expect(run(root)).rejects.toThrow(/noUncheckedIndexedAccess is off/);
   });
 });
 
 /** The expression a rule emits for a call over parameters `v`, `d`, evaluated as plain JavaScript. */
 async function natives(
   calls: { helper: string; types: string; args: string }[],
-  enable: string[] = [],
 ): Promise<((...a: unknown[]) => unknown)[]> {
   const lines = calls.map((c, i) => `export const f${i} = (${c.types}) => ${c.helper}(${c.args});`);
-  const { out } = await rewrite(lines, { enable });
+  const { out } = await rewrite(lines);
   return calls.map((c, i) => {
     const m = new RegExp(`export const f${i} = \\(.*?\\) => (.*);$`, "m").exec(out);
     if (!m) throw new Error(`call ${i} (${c.helper}) was not rewritten:\n${out}`);
@@ -620,130 +906,66 @@ describe("4.4 rules: equivalence with the real helpers over the values of the de
       `export const s = (v: string) => (veritePy(v) ? "T" : "F");`,
       `export const t = (v: string | undefined) => (!veritePy(v) ? "F" : "T");`,
     ]);
-    const s = new Function("v", `return ${/=> (.*);$/m.exec(out.split("\n")[0]!)![1]!};`) as (
-      v: unknown,
-    ) => string;
-    const t = new Function("v", `return ${/=> (.*);$/m.exec(out.split("\n")[1]!)![1]!};`) as (
-      v: unknown,
-    ) => string;
+    const body = (line: string): string => /=> (.*);$/m.exec(line)![1]!;
+    const s = new Function("v", `return ${body(out.split("\n")[0]!)};`) as (v: unknown) => string;
+    const t = new Function("v", `return ${body(out.split("\n")[1]!)};`) as (v: unknown) => string;
     for (const v of STRINGS) expect(s(v) === "T", v).toBe(veritePy(v));
     for (const v of [...STRINGS, ...NULLISH]) expect(t(v) === "T", String(v)).toBe(veritePy(v));
   });
 
-  it("ouPy and texteOu over strings and booleans, texteOu over nullish strings too", async () => {
+  it("texteOu over strings, and over nullish strings", async () => {
     const fns = await natives([
-      { helper: "ouPy", types: "v: string, d: string", args: "v, d" },
-      { helper: "ouPy", types: "v: boolean, d: boolean", args: "v, d" },
       { helper: "texteOu", types: "v: string, d: string", args: "v, d" },
       { helper: "texteOu", types: "v: string | null, d: string", args: "v, d" },
       { helper: "texteOu", types: "v: string | undefined, d: string", args: "v, d" },
     ]);
     for (const v of STRINGS)
-      for (const d of STRINGS) {
-        expect(same(fns[0]!(v, d), ouPy(v, d)), `ouPy ${v}|${d}`).toBe(true);
-        expect(same(fns[2]!(v, d), texteOu(v, d)), `texteOu ${v}|${d}`).toBe(true);
-      }
-    for (const v of BOOLS) for (const d of BOOLS) expect(same(fns[1]!(v, d), ouPy(v, d))).toBe(true);
+      for (const d of STRINGS) expect(same(fns[0]!(v, d), texteOu(v, d)), `texteOu ${v}|${d}`).toBe(true);
     for (const v of [...STRINGS, ...NULLISH])
       for (const d of STRINGS) {
-        expect(same(fns[3]!(v ?? null, d), texteOu(v, d))).toBe(true);
-        expect(same(fns[4]!(v ?? undefined, d), texteOu(v, d))).toBe(true);
+        expect(same(fns[1]!(v ?? null, d), texteOu(v, d))).toBe(true);
+        expect(same(fns[2]!(v ?? undefined, d), texteOu(v, d))).toBe(true);
       }
   });
 
-  it("the rules that would differ do not exist: numbers, arrays and dicts keep their helper", async () => {
-    expect(ouPy(NaN, 5)).toBeNaN();
-    expect(NaN || 5).toBe(5);
-    expect(ouPy([], "d")).toBe("d");
-    expect([] || "d").toEqual([]);
-    expect(ouPy({}, "d")).toBe("d");
-    expect(texteOu(5, "d")).toBe("5");
-    const { out } = await rewrite([
-      `export const a = (v: number, d: number) => ouPy(v, d);`,
-      `export const b = (v: string[], d: string[]) => ouPy(v, d);`,
-      `export const c = (v: Dict, d: Dict) => ouPy(v, d);`,
-      `export const d = (v: number, d: string) => texteOu(v, d);`,
-    ]);
-    expect(out.match(/ouPy\(v, d\)/g)).toHaveLength(3);
-    expect(out).toContain("texteOu(v, d)");
+  it("floatPy over numbers", async () => {
+    const [fn] = await natives([{ helper: "floatPy", types: "v: number", args: "v" }]);
+    for (const v of NUMBERS) expect(same(fn!(v), floatPy(v)), `floatPy ${v}`).toBe(true);
   });
 
-  it("floatPy and estEntierPy over numbers", async () => {
-    const fns = await natives([
-      { helper: "floatPy", types: "v: number", args: "v" },
-      { helper: "estEntierPy", types: "v: number", args: "v" },
-    ]);
-    for (const v of NUMBERS) {
-      expect(same(fns[0]!(v), floatPy(v)), `floatPy ${v}`).toBe(true);
-      expect(same(fns[1]!(v), estEntierPy(v)), `estEntierPy ${v}`).toBe(true);
-    }
-  });
-
-  it("exigerDict and iterExige are the identity on the values of their type", async () => {
-    const fns = await natives([
-      { helper: "exigerDict", types: "v: Dict", args: "v" },
-      { helper: "iterExige", types: "v: string[]", args: "v" },
-    ]);
-    for (const v of [
-      {},
-      { a: 1 },
-      Object.create(null) as Record<string, unknown>,
-      { __proto__: null, b: [] },
-    ]) {
-      expect(fns[0]!(v)).toBe(exigerDict(v));
-    }
-    for (const v of [[], ["a"], ["a", "b"]]) expect(fns[1]!(v)).toBe(iterExige(v));
-  });
-
-  it("inPy over strings and arrays, with keys that are empty, astral, lone surrogates or look like other types", async () => {
-    const fns = await natives([
-      { helper: "inPy", types: "k: string, c: string", args: "k, c" },
-      { helper: "inPy", types: "k: string, c: string[]", args: "k, c" },
-      { helper: "inPy", types: "k: string, c: unknown[]", args: "k, c" },
-    ]);
-    const keys = ["", "a", "0", "\u{1F600}", "\uD800", "undefined", "NaN"];
-    for (const k of keys) {
-      for (const c of ["", "abc", "a\u{1F600}b", "\uD800x", "NaN undefined"])
-        expect(fns[0]!(k, c), `${k}|${c}`).toBe(inPy(k, c));
-      for (const c of [[], ["a"], ["0", "\u{1F600}"], [""], ["NaN"], new Array<string>(2)])
-        expect(fns[1]!(k, c), `${k}|${String(c)}`).toBe(inPy(k, c));
-      for (const c of [[], [0, "0"], [undefined], [NaN, "NaN"], [null], [{}]])
-        expect(fns[2]!(k, c)).toBe(inPy(k, c));
-    }
-  });
-
-  it("poserCle with a literal key: same own property and key order as the helper", async () => {
-    const names = ["name", "kebab-key", "length", "a", "__x"];
-    for (const key of names) {
+  it("poserCle with a literal key on a fresh local object: same own property and key order as the helper", async () => {
+    for (const key of ["name", "kebab-key", "length", "a", "__x"]) {
       const { out } = await rewrite([
-        `export function f(d: Dict, v: unknown) {`,
+        `export function f(v: unknown) {`,
+        `  const d: Dict = {};`,
         `  poserCle(d, ${JSON.stringify(key)}, v);`,
+        `  return d;`,
         `}`,
       ]);
-      const stmt = /^  (.*);$/m.exec(out)![1]!;
-      const native = new Function("d", "v", `${stmt};`) as (d: object, v: unknown) => void;
-      for (const start of [
-        () => ({}),
-        () => ({ a: 1 }),
-        () => ({ a: 1, [key]: 0 }),
-        () => Object.create(null) as object,
-      ]) {
+      const stmt = /^ {2}(d[^\n]*);$/m.exec(out)![1]!;
+      for (const initial of ["{}", "{ a: 1 }", `{ a: 1, ${JSON.stringify(key)}: 0 }`, '{ "7": 1, b: 2 }']) {
         for (const v of [1, null, undefined, "x", [1], { z: 1 }]) {
-          const real = start();
-          const nat = start();
-          poserCle(real, key, v);
-          native(nat, v);
+          const real = new Function(
+            "poserCle",
+            "v",
+            `const d = ${initial}; poserCle(d, ${JSON.stringify(key)}, v); return d;`,
+          )(poserCle, v) as Record<string, unknown>;
+          const nat = new Function("v", `const d = ${initial}; ${stmt}; return d;`)(v) as Record<
+            string,
+            unknown
+          >;
           expect(Object.getOwnPropertyDescriptor(nat, key), key).toEqual(
             Object.getOwnPropertyDescriptor(real, key),
           );
-          expect(Object.keys(nat), key).toEqual(Object.keys(real));
+          expect(clesOrdonnees(nat), key).toEqual(clesOrdonnees(real));
+          expect(pyJsonDumps(nat)).toBe(pyJsonDumps(real));
           expect(Object.getPrototypeOf(nat)).toBe(Object.getPrototypeOf(real));
         }
       }
     }
   });
 
-  it("poserCle with __proto__ or an integer-like key is refused because the two forms differ", () => {
+  it("poserCle with __proto__ is refused because the two forms differ", () => {
     const real: Record<string, unknown> = {};
     poserCle(real, "__proto__", { polluted: true });
     expect(Object.getPrototypeOf(real)).toBe(Object.prototype);
@@ -754,22 +976,7 @@ describe("4.4 rules: equivalence with the real helpers over the values of the de
     expect(Object.keys(native)).toEqual([]);
   });
 
-  it("intPy(number) behind the flag: the same integer for every finite value, and the documented differences", async () => {
-    const [fn] = await natives([{ helper: "intPy", types: "v: number", args: "v" }], ["int-trunc"]);
-    for (const v of NUMBERS.filter((n) => Number.isFinite(n)))
-      expect(fn!(v) === intPy(v), `intPy ${v}`).toBe(true);
-    // Differences, the reason the rule is off by default:
-    for (const v of [NaN, Infinity, -Infinity]) {
-      expect(() => intPy(v)).toThrow();
-      expect(fn!(v)).toBe(Math.trunc(v));
-    }
-    expect(Object.is(intPy(-0.5), 0)).toBe(true);
-    expect(Object.is(fn!(-0.5), -0)).toBe(true);
-  });
-
-  it("rule table: every rule is exercised above or refuses on purpose", () => {
-    const ids = RULES.map((r) => `${r.helper}(${r.args.join(", ")})`);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(18);
+  it("every rule of the table is exercised by a rewrite test above", () => {
+    expect([...exercised].sort()).toEqual(RULES.map(ruleId).sort());
   });
 });

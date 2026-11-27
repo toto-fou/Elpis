@@ -8,8 +8,6 @@ import {
   veritePy,
   estDict,
   getPy,
-  estChiffresPy,
-  iterExige,
   warnThrottled,
 } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
@@ -28,11 +26,21 @@ import { getModelContextSize } from "../modeles";
 import { currentEngine } from "../moteurs";
 import { getPreserveReasoningSupport, getReasoningEffortValues } from "../parametres";
 import { executions } from "../ports";
-import { EFFORTS_DIALECTE_ETENDU, texteReflexion } from "../profils";
+import { EFFORTS_DIALECTE_ETENDU } from "../profils";
 import { providerHttpError } from "../reprises";
 import type { ProviderError } from "../reprises";
 import { observerUsage } from "../sonde-moteur";
 import { engineCaps } from "./llama-capacites";
+import {
+  errorOfLine,
+  isShownProgress,
+  parseOpenAiChunk,
+  readOpenAiUsage,
+  readStreamError,
+  readTimings,
+  reportOf,
+} from "./openai-chunk-schema";
+import type { ChunkHead, OpenAiChunk, ToolCallFragment } from "./openai-chunk-schema";
 
 const log = journal("llama_payload");
 
@@ -201,53 +209,18 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
   return payload;
 }
 
-/** Type d'erreur SSE → code HTTP équivalent quand l'événement n'en porte pas. */
-export const SSE_ERROR_STATUS: Readonly<Record<string, number>> = {
-  exceed_context_size_error: 400,
-  invalid_request_error: 400,
-  authentication_error: 401,
-  permission_error: 403,
-  not_found_error: 404,
-  rate_limit_error: 429,
-  rate_limit_exceeded: 429,
-  insufficient_quota: 429,
-  overloaded_error: 529,
-  unavailable_error: 503,
-};
-
-function statutSse(cle: string): number {
-  return Object.hasOwn(SSE_ERROR_STATUS, cle) ? (SSE_ERROR_STATUS[cle] ?? 0) : 0;
-}
-
-/** Événement d'erreur SSE → `ProviderError` au corps `{"error": …}` lisible par la taxonomie. */
-export function sseError(errEntree: unknown): ProviderError {
-  const err: Dict = estDict(errEntree)
-    ? errEntree
-    : { message: strPy(veritePy(errEntree) ? errEntree : "erreur de flux") };
-  let statut = 0;
-  const code = getPy(err, "code");
-  if (typeof code === "number" && Number.isInteger(code) && code >= 400 && code <= 599) statut = code;
-  else if (typeof code === "string" && estChiffresPy(code)) {
-    const n = intPy(code);
-    if (n >= 400 && n <= 599) statut = n;
-  }
-  if (!statut) {
-    const type = getPy(err, "type");
-    statut =
-      statutSse(strPy(veritePy(type) ? type : "")) || statutSse(strPy(veritePy(code) ? code : "")) || 500;
-  }
-  const corps = pyJsonDumps({ error: err }, { ensureAscii: false });
-  const m = veritePy(getPy(err, "message")) ? getPy(err, "message") : getPy(err, "type");
-  const message = strPy(veritePy(m) ? m : "erreur de flux");
-  return providerHttpError(statut, corps, {
-    message: `erreur du fournisseur en cours de flux (${statut}) : ${[...message].slice(0, 300).join("")}`,
+/** Stream error event → `ProviderError` with the `{"error": …}` body the taxonomy reads. */
+export function sseError(event: unknown): ProviderError {
+  const e = readStreamError(event);
+  return providerHttpError(e.status, pyJsonDumps({ error: e.fields }, { ensureAscii: false }), {
+    message: `erreur du fournisseur en cours de flux (${e.status}) : ${[...e.text].slice(0, 300).join("")}`,
   });
 }
 
 /** Accumulateur d'un appel d'outil en cours de flux ; `idMoteur` : id annoncé par le moteur (`null` s'il n'en a pas donné). */
 interface AppelEnCours {
-  id: unknown;
-  idMoteur: unknown;
+  id: string;
+  idMoteur: string | null;
   type: "function";
   function: { name: string; arguments_parts: string[] };
 }
@@ -258,11 +231,12 @@ export class SseStreamResult {
   thinkingParts: string[] = [];
   /** Appels par numéro d'Elpis (ordre d'ouverture) ; `slotParIndex` : appel en cours pour chaque `index` du moteur. */
   toolCallsAcc = new Map<number, AppelEnCours>();
-  slotParIndex = new Map<unknown, number>();
+  slotParIndex = new Map<number, number>();
   indexReutilise = false;
+  /** The engine's last usage report and timings as sent, forwarded to the loop. */
   usage: Dict = {};
   timings: Dict = {};
-  finishReason: unknown = null;
+  finishReason: string | null = null;
   inThink = false;
   streamPreEmittedThinking = false;
   reroutedThinkChars = 0;
@@ -284,31 +258,31 @@ export class SseStreamResult {
 
   /** `tool_calls` assemblés (deltas → structure OpenAI), dans l'ordre d'ouverture des appels. */
   builtToolCalls(): Dict[] {
-    return [...this.toolCallsAcc.entries()].map(([i, acc]) => ({
-      id: veritePy(acc.id) ? acc.id : `call_${strPy(i)}`,
+    return [...this.toolCallsAcc.values()].map((acc) => ({
+      id: acc.id,
       type: "function",
       function: { name: acc.function.name, arguments: acc.function.arguments_parts.join("") },
     }));
   }
 
   /** Appel visé par un delta : un nouvel id du moteur portant un nom, sur un index dont l'appel est déjà nommé, ouvre un appel distinct. */
-  appelPour(index: unknown, idMoteur: unknown, nomDelta: string): [number, AppelEnCours] {
+  appelPour(index: number, idMoteur: string, nomDelta: string): [number, AppelEnCours] {
     const slot = this.slotParIndex.get(index);
     const acc = slot === undefined ? undefined : this.toolCallsAcc.get(slot);
     if (slot !== undefined && acc !== undefined) {
       const autreAppel =
-        veritePy(idMoteur) &&
+        idMoteur !== "" &&
         nomDelta !== "" &&
         acc.function.name !== "" &&
-        veritePy(acc.idMoteur) &&
+        acc.idMoteur !== null &&
         idMoteur !== acc.idMoteur;
       if (!autreAppel) return [slot, acc];
       this.indexReutilise = true;
     }
     const neuf = this.toolCallsAcc.size;
     const appel: AppelEnCours = {
-      id: veritePy(idMoteur) ? idMoteur : `call_${neuf}`,
-      idMoteur: veritePy(idMoteur) ? idMoteur : null,
+      id: idMoteur || `call_${neuf}`,
+      idMoteur: idMoteur || null,
       type: "function",
       function: { name: "", arguments_parts: [] },
     };
@@ -344,13 +318,6 @@ export interface OptionsConsommation {
   sink?: SseStreamResult | null;
 }
 
-/** Premier élément de `choices` (`(chunk.get("choices") or [{}])[0]`), levant comme Python sur une forme cassée. */
-function premierChoix(choix: unknown): unknown {
-  if (Array.isArray(choix)) return choix[0];
-  if (typeof choix === "string") return choix.charAt(0);
-  throw Object.assign(new Error("0"), { name: "KeyError" });
-}
-
 /** Rappel d'affichage ou fermeture : une erreur n'interrompt jamais le flux. */
 async function auMieux(fn: () => unknown): Promise<void> {
   try {
@@ -360,124 +327,165 @@ async function auMieux(fn: () => unknown): Promise<void> {
   }
 }
 
+const NO_VALUE = Symbol("no value");
+/** An SSE field other than data (`event:`, `id:`, `retry:`, any `name:`): skipped. */
+const SSE_FIELD = /^[A-Za-z][A-Za-z_-]*:/u;
+
+/** The JSON value a line carries; an `error:` line throws its error; `[DONE]`, comments and other SSE fields carry none, and a data line that does not decode is skipped with a warning. */
+function lineValue(line: string): unknown {
+  if (!line || line.startsWith(":")) return NO_VALUE;
+  if (line.startsWith("error:")) {
+    const sent = line.slice(6).trim();
+    let value: unknown;
+    try {
+      value = parseJsonPy(sent);
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      throw sseError(sent);
+    }
+    throw sseError(errorOfLine(value));
+  }
+  let payload = line;
+  if (line.startsWith("data:")) payload = line.slice(5).trim();
+  else if (SSE_FIELD.test(line)) return NO_VALUE;
+  if (!payload || payload === "[DONE]") return NO_VALUE;
+  try {
+    return parseJsonPy(payload);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    warnThrottled("[llm] stream line is not JSON, skipped", e, log);
+    return NO_VALUE;
+  }
+}
+
+/** Text of a fragment's arguments: text as sent, an object as the Python-spaced JSON of the decoded value (as recorded), an empty object as nothing. */
+function argumentsText(args: string | Readonly<Dict> | null | undefined): string {
+  if (typeof args === "string") return args;
+  if (args === null || args === undefined || Object.keys(args).length === 0) return "";
+  return pyJsonDumps(args, { ensureAscii: false });
+}
+
+/** One tool call fragment into its call (state machine of `appelPour`), shown as it arrives. */
+async function applyToolFragment(
+  r: SseStreamResult,
+  fragment: ToolCallFragment,
+  o: OptionsConsommation,
+): Promise<void> {
+  const name = fragment.function?.name ?? "";
+  const engineId = fragment.id ?? "";
+  const reused = r.indexReutilise;
+  const [i, call] = r.appelPour(fragment.index ?? 0, engineId, name);
+  if (r.indexReutilise && !reused)
+    log.warn(
+      `[LLM_REQ ${o.reqId}] le moteur réutilise l'index d'un appel d'outil déjà nommé — appel distinct ouvert ` +
+        "(sinon deux appels fusionnés en un nom collé)",
+    );
+  if (engineId && call.idMoteur === null) call.idMoteur = engineId;
+  if (engineId) call.id = engineId;
+  const args = argumentsText(fragment.function?.arguments);
+  if (name) call.function.name += name;
+  if (args) call.function.arguments_parts.push(args);
+  const onTool = o.onToolCallDelta;
+  if (onTool && (name || args)) await auMieux(() => onTool(i, name, args));
+}
+
+/** Content through the `<think>` splitter; thinking in the content after a native reasoning channel goes to the answer (anti-echo guard), traced once past 200 characters. */
+async function emitContent(r: SseStreamResult, content: string, o: OptionsConsommation): Promise<void> {
+  for (const [genre, segment] of o.tagSplitter.feed(content)) {
+    if (genre === "thinking" && r.streamPreEmittedThinking) {
+      r.reroutedThinkChars += segment.length;
+      if (r.reroutedThinkChars >= 200 && !r.reroutedThinkWarned) {
+        r.reroutedThinkWarned = true;
+        log.warn(
+          `[LLM_REQ ${o.reqId}] garde anti-écho : bloc <think> tardif rerouté en content (≥200 chars cumulés) — ` +
+            "possible raisonnement résiduel affiché en réponse.",
+        );
+      }
+      r.contentParts.push(segment);
+      if (o.onContentToken) await o.onContentToken(segment);
+    } else if (genre === "thinking") {
+      r.thinkingParts.push(segment);
+      if (o.onThinkingToken) await o.onThinkingToken(segment);
+    } else {
+      r.contentParts.push(segment);
+      if (o.onContentToken) await o.onContentToken(segment);
+    }
+  }
+  r.inThink = o.tagSplitter.inThink;
+}
+
+interface StreamState {
+  readonly o: OptionsConsommation;
+  slotLogged: boolean;
+}
+
+/** Usage and timings kept for the end of the stream, and the completion id, from any chunk. */
+function readHead(r: SseStreamResult, chunk: ChunkHead): void {
+  const usage = reportOf(chunk.usage, "usage");
+  if (usage !== undefined) r.usage = usage;
+  const timings = reportOf(chunk.timings, "timings");
+  if (timings !== undefined) r.timings = timings;
+  if (!r.completionId && chunk.id) r.completionId = chunk.id;
+}
+
+/** A prompt progress shown when its counts are counts. */
+async function showProgress(
+  r: SseStreamResult,
+  progress: Readonly<Dict>,
+  o: OptionsConsommation,
+): Promise<void> {
+  if (!isShownProgress(progress)) return;
+  r.promptProgress = progress;
+  const onProgress = o.onPromptProgress;
+  if (onProgress) await auMieux(() => onProgress(progress));
+}
+
+/** The first choice of a chunk: the slot logged once, then its reasoning, tool call fragments and content. */
+async function readChunk(r: SseStreamResult, chunk: OpenAiChunk, s: StreamState): Promise<void> {
+  const choice = chunk.choices?.[0];
+  const slot = chunk.id_slot ?? choice?.id_slot;
+  if (!s.slotLogged && slot !== undefined) {
+    log.info(`[LLM_REQ ${s.o.reqId}] SLOT=${slot} assigné (user=${strPy(s.o.userId)})`);
+    s.slotLogged = true;
+  }
+  if (choice === undefined) return;
+  if (choice.finish_reason) r.finishReason = choice.finish_reason;
+  const thinking = choice.delta?.reasoning_content || choice.delta?.reasoning || "";
+  const fragments = choice.delta?.tool_calls ?? [];
+  const content = choice.delta?.content ?? "";
+  if (r.premierMs === null && (thinking || fragments.length > 0 || content)) r.premierMs = performance.now();
+  if (thinking) {
+    r.streamPreEmittedThinking = true;
+    r.thinkingParts.push(thinking);
+    if (s.o.onThinkingToken) await s.o.onThinkingToken(thinking);
+  }
+  for (const fragment of fragments) await applyToolFragment(r, fragment, s.o);
+  if (content) await emitContent(r, content, s.o);
+}
+
 /** Consomme le flux SSE de llama-server ou d'un OpenAI-compatible : annulation, usage, raisonnement (`reasoning_content` ou `reasoning`), appels d'outils, contenu. */
 export async function consumeLlamaSse(resp: FluxSse, o: OptionsConsommation): Promise<SseStreamResult> {
   const r = o.sink ?? new SseStreamResult();
-  let slotJournalise = false;
-  const decoupeur = o.tagSplitter;
+  const state: StreamState = { o, slotLogged: false };
   for await (const brute of resp.aiterLines()) {
     if ((o.isCancelled && o.isCancelled()) || o.signal?.aborted) {
       log.info(`[LLM_REQ ${o.reqId}] CANCEL mid-stream → fermeture stream`);
       await auMieux(() => resp.aclose());
       throw new CancelledError("User cancelled mid-stream");
     }
-    let ligne = brute.trim();
-    if (!ligne || ligne === "data: [DONE]") continue;
-    const ligneErreur = ligne.startsWith("error:");
-    if (ligneErreur) ligne = ligne.slice(6).trim();
-    else if (ligne.startsWith("data:")) ligne = ligne.slice(5).trim();
-    let morceau: unknown;
-    try {
-      morceau = parseJsonPy(ligne);
-    } catch {
-      if (ligneErreur) throw sseError(ligne);
+    const value = lineValue(brute.trim());
+    if (value === NO_VALUE) continue;
+    const line = parseOpenAiChunk(value);
+    if (line === null) {
+      log.debug("[llm] stream value that is not an object, skipped");
       continue;
     }
-    if (ligneErreur) throw sseError(estDict(morceau) ? getPy(morceau, "error", morceau) : morceau);
-    if (!estDict(morceau)) continue;
-    const chunk = morceau;
-    if (veritePy(getPy(chunk, "error")) && !veritePy(getPy(chunk, "choices"))) throw sseError(chunk["error"]);
-    if (veritePy(getPy(chunk, "usage"))) r.usage = chunk["usage"] as Dict;
-    if (veritePy(getPy(chunk, "timings"))) r.timings = chunk["timings"] as Dict;
-    if (!r.completionId && veritePy(getPy(chunk, "id"))) r.completionId = strPy(chunk["id"]);
-    const pp = getPy(chunk, "prompt_progress");
-    if (estDict(pp) && Object.keys(pp).length > 0) {
-      r.promptProgress = pp;
-      if (o.onPromptProgress) {
-        const surProgression = o.onPromptProgress;
-        await auMieux(() => surProgression(pp));
-      }
-      continue;
-    }
-    if (!slotJournalise) {
-      let slot = getPy(chunk, "id_slot");
-      if (slot === null || slot === undefined) {
-        const c = getPy(chunk, "choices");
-        slot = getPy(premierChoix(veritePy(c) ? c : [{}]), "id_slot");
-      }
-      if (slot !== null && slot !== undefined) {
-        log.info(`[LLM_REQ ${o.reqId}] SLOT=${strPy(slot)} assigné (user=${strPy(o.userId)})`);
-        slotJournalise = true;
-      }
-    }
-    const c = getPy(chunk, "choices");
-    const choix = veritePy(c) ? c : [];
-    if (!veritePy(choix)) continue;
-    const choice = premierChoix(choix);
-    if (veritePy(getPy(choice, "finish_reason"))) r.finishReason = getPy(choice, "finish_reason");
-    const d = getPy(choice, "delta");
-    const delta = veritePy(d) ? d : {};
-    const rc = texteReflexion(delta);
-    const utile = rc || veritePy(getPy(delta, "tool_calls")) || veritePy(getPy(delta, "content"));
-    if (r.premierMs === null && utile) r.premierMs = performance.now();
-    if (rc) {
-      r.streamPreEmittedThinking = true;
-      r.thinkingParts.push(rc);
-      if (o.onThinkingToken) await o.onThinkingToken(rc);
-    }
-    const tcDeltas = getPy(delta, "tool_calls");
-    if (veritePy(tcDeltas)) {
-      for (const tcd of iterExige(tcDeltas)) {
-        const fb = getPy(tcd, "function");
-        const fn = veritePy(fb) ? fb : {};
-        const n = getPy(fn, "name");
-        const nomDelta = (veritePy(n) ? n : "") as string;
-        const idMoteur = getPy(tcd, "id");
-        const dejaReutilise = r.indexReutilise;
-        const [i, acc] = r.appelPour(getPy(tcd, "index", 0), idMoteur, nomDelta);
-        if (r.indexReutilise && !dejaReutilise)
-          log.warn(
-            `[LLM_REQ ${o.reqId}] le moteur réutilise l'index d'un appel d'outil déjà nommé — appel distinct ouvert ` +
-              "(sinon deux appels fusionnés en un nom collé)",
-          );
-        if (veritePy(idMoteur) && !veritePy(acc.idMoteur)) acc.idMoteur = idMoteur;
-        if (veritePy(idMoteur)) acc.id = idMoteur;
-        const a = getPy(fn, "arguments");
-        let argsDelta: unknown = veritePy(a) ? a : "";
-        if (typeof argsDelta !== "string") argsDelta = pyJsonDumps(argsDelta, { ensureAscii: false });
-        if (nomDelta) acc.function.name += nomDelta;
-        if (argsDelta) acc.function.arguments_parts.push(argsDelta as string);
-        if (o.onToolCallDelta && (nomDelta || argsDelta)) {
-          const surAppel = o.onToolCallDelta;
-          await auMieux(() => surAppel(i, nomDelta, argsDelta as string));
-        }
-      }
-    }
-    const ct = getPy(delta, "content");
-    if (!veritePy(ct)) continue;
-    for (const [genre, segment] of decoupeur.feed(ct as string)) {
-      if (genre === "thinking" && r.streamPreEmittedThinking) {
-        r.reroutedThinkChars += segment.length;
-        if (r.reroutedThinkChars >= 200 && !r.reroutedThinkWarned) {
-          r.reroutedThinkWarned = true;
-          log.warn(
-            `[LLM_REQ ${o.reqId}] garde anti-écho : bloc <think> tardif rerouté en content (≥200 chars cumulés) — ` +
-              "possible raisonnement résiduel affiché en réponse.",
-          );
-        }
-        r.contentParts.push(segment);
-        if (o.onContentToken) await o.onContentToken(segment);
-      } else if (genre === "thinking") {
-        r.thinkingParts.push(segment);
-        if (o.onThinkingToken) await o.onThinkingToken(segment);
-      } else {
-        r.contentParts.push(segment);
-        if (o.onContentToken) await o.onContentToken(segment);
-      }
-    }
-    r.inThink = decoupeur.inThink;
+    if (line.kind === "error") throw sseError(line.error);
+    readHead(r, line.chunk);
+    if (line.kind === "progress") await showProgress(r, line.progress, o);
+    else await readChunk(r, line.chunk, state);
   }
-  for (const [genre, segment] of decoupeur.flush()) {
+  for (const [genre, segment] of o.tagSplitter.flush()) {
     if (genre === "thinking") {
       r.thinkingParts.push(segment);
       if (o.onThinkingToken) await o.onThinkingToken(segment);
@@ -486,28 +494,19 @@ export async function consumeLlamaSse(resp: FluxSse, o: OptionsConsommation): Pr
       if (o.onContentToken) await o.onContentToken(segment);
     }
   }
-  r.inThink = decoupeur.inThink;
+  r.inThink = o.tagSplitter.inThink;
   finDeFlux(r);
   return r;
 }
 
-/** Jetons repris du cache KV sous `cache_read_input_tokens` (inclus dans `prompt_tokens`) ; appel versé à l'exécution courante. */
+/** End of the stream: timings and usage report read once (one that does not parse is dropped), the cache read derived from the details or `timings.cache_n` written into the forwarded report, timings measured where the engine sends none, the call counted for the current run. */
 export function finDeFlux(r: SseStreamResult): void {
-  const u = r.usage;
-  observerUsage(u);
-  if (estDict(u) && Object.keys(u).length > 0 && !Object.hasOwn(u, "cache_read_input_tokens")) {
-    const det = getPy(u, "prompt_tokens_details");
-    let cache: unknown = estDict(det) ? getPy(det, "cached_tokens") : null;
-    if ((cache === null || cache === undefined) && estDict(r.timings)) cache = getPy(r.timings, "cache_n");
-    let n: number;
-    try {
-      n = intPy(veritePy(cache) ? cache : 0);
-    } catch (e) {
-      if (!(e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError"))) throw e;
-      n = 0;
-    }
-    if (n > 0) u["cache_read_input_tokens"] = n;
-  }
+  r.timings = readTimings(r.timings);
+  const reading = readOpenAiUsage(r.usage, r.timings);
+  if (reading === undefined) r.usage = {};
+  else if (reading.cacheDerived && reading.usage.cache_read_input_tokens > 0)
+    r.usage["cache_read_input_tokens"] = reading.usage.cache_read_input_tokens;
+  observerUsage(r.usage);
   r.finMs ??= performance.now();
   if (Object.keys(r.timings).length === 0 && moteurSansTimings()) {
     const t = timingsMesures(r);
@@ -529,25 +528,20 @@ function moteurSansTimings(): boolean {
   }
 }
 
-function entierUsage(u: Dict, cle: string): number {
-  const v = getPy(u, cle);
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0;
-}
-
 /** `timings` à la forme de llama.cpp mesurés par Elpis ; prefill (délai du premier delta) seulement si l'usage rapporte le cache. */
 export function timingsMesures(r: SseStreamResult): Dict | null {
-  if (r.debutMs === null || r.premierMs === null || !estDict(r.usage)) return null;
-  const entree = entierUsage(r.usage, "prompt_tokens");
-  const sortie = entierUsage(r.usage, "completion_tokens");
-  const cacheRapporte = estDict(getPy(r.usage, "prompt_tokens_details"));
-  if (sortie <= 0 && (entree <= 0 || !cacheRapporte)) return null;
+  if (r.debutMs === null || r.premierMs === null) return null;
+  const reading = readOpenAiUsage(r.usage, r.timings);
+  if (reading === undefined) return null;
+  const { prompt_tokens: entree, completion_tokens: sortie } = reading.usage;
+  if (sortie <= 0 && (entree <= 0 || !reading.cacheReported)) return null;
   const fin = r.finMs ?? performance.now();
   const generation: Dict = {
     predicted_n: sortie,
     predicted_ms: Math.round(Math.max(0, fin - r.premierMs) * 10) / 10,
   };
-  if (!cacheRapporte) return { ...generation, source: "elpis" };
-  const cache = Math.min(entree, entierUsage(r.usage, "cache_read_input_tokens"));
+  if (!reading.cacheReported) return { ...generation, source: "elpis" };
+  const cache = Math.min(entree, reading.usage.cache_read_input_tokens);
   return {
     prompt_n: entree - cache,
     prompt_ms: Math.round(Math.max(0, r.premierMs - r.debutMs) * 10) / 10,

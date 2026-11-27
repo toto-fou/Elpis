@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { journal } from "../../journal";
 import { ProviderEventError } from "../reprises";
+import { issuePath } from "./issue-path";
 
 const log = journal("anthropic");
 
@@ -107,16 +108,6 @@ const KNOWN_EVENTS = typesOf(knownEvents);
 /** Every event the reader meets; `usage` stays opaque here and is read by `readAnthropicUsage`. */
 const anthropicEventSchema = z.union([knownEvents, otherType(KNOWN_EVENTS)]);
 export type AnthropicEvent = z.infer<typeof anthropicEventSchema>;
-
-/** Dotted path of the first issue, following the first branch of each union (the known types). */
-function issuePath(issues: readonly z.core.$ZodIssue[]): string {
-  const issue = issues[0];
-  if (issue === undefined) return "";
-  const here = issue.path.map(String);
-  const nested = issue.code === "invalid_union" ? issue.errors[0] : undefined;
-  const below = nested === undefined ? "" : issuePath(nested);
-  return [...here, ...(below ? [below] : [])].join(".");
-}
 
 /** One decoded `data:` value as an event; a malformed one throws, naming its type and the path, never a value. */
 export function parseAnthropicEvent(raw: unknown): AnthropicEvent {

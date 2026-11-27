@@ -2,22 +2,14 @@
 /** apps/core/src/llm/providers/llama-flux.ts — flux reprenable de llama-server : session nommée (HMAC), reprise, arrêt explicite, fin du raisonnement, signe de vie observé. */
 import { createHmac } from "node:crypto";
 
-import {
-  strPy,
-  utf8Remplace,
-  veritePy,
-  estDict,
-  getPy,
-  iterExige,
-  warnThrottled,
-  trimEndChars,
-} from "@elpis/common";
+import { strPy, utf8Remplace, veritePy, warnThrottled, trimEndChars } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
 import type { ClientHttp, Delais, ReponseFlux } from "../client-http";
 import { currentEngine } from "../moteurs";
+import { isAcknowledged, readLiveStreams } from "./llama-control-schema";
 
 const log = journal("llama_stream");
 
@@ -55,7 +47,7 @@ export async function lookupStreams(
   convIds: readonly string[],
   model = "",
   options: { headers?: Readonly<Record<string, string>> | null } = {},
-): Promise<Map<unknown, Dict>> {
+): Promise<Map<string, Readonly<Dict>>> {
   if (convIds.length === 0) return new Map();
   try {
     const payload: Dict = { conversation_ids: [...convIds] };
@@ -66,13 +58,7 @@ export async function lookupStreams(
       headers: options.headers ?? null,
     });
     if (r.statusCode !== 200) return new Map();
-    const corps = r.json();
-    const sortie = new Map<unknown, Dict>();
-    for (const ligne of iterExige(veritePy(corps) ? corps : [])) {
-      if (estDict(ligne) && veritePy(getPy(ligne, "conversation_id")))
-        sortie.set(ligne["conversation_id"], ligne);
-    }
-    return sortie;
+    return readLiveStreams(r.json());
   } catch (e) {
     log.debug(`lookup indisponible : ${String(e).slice(0, 120)}`);
     return new Map();
@@ -162,11 +148,7 @@ export async function endReasoning(
       timeout: 10.0,
       headers: options.headers ?? null,
     });
-    let ok = false;
-    if (r.statusCode === 200) {
-      const lu = r.json();
-      ok = veritePy(getPy(veritePy(lu) ? lu : {}, "success"));
-    }
+    const ok = r.statusCode === 200 && isAcknowledged(r.json());
     if (!ok) log.info(`reasoning_end refusé (HTTP ${r.statusCode}) : ${r.text.slice(0, 160)}`);
     return ok;
   } catch (e) {

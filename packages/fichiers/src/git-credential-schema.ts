@@ -2,7 +2,7 @@
 /** packages/fichiers/src/git-credential-schema.ts — the credential the core returns for a repository (`GET /api/internal/git/credential`): text fields the core always builds; anything else is refused, never read as text. */
 import { z } from "zod";
 
-import { warnThrottled } from "@elpis/common";
+import { journalDe, warnThrottled } from "@elpis/common";
 
 const gitCredentialSchema = z.object({
   /** Never empty: the core returns no credential without a token. */
@@ -19,6 +19,7 @@ export function parseGitCredential(raw: unknown): GitCredential | null {
   warnThrottled(
     "[git] connector credential refused",
     new Error(r.error.issues.map((i) => i.path.join(".") || "(reply)").join(",")),
+    journalDe("git"),
   );
   return null;
 }

@@ -48,9 +48,8 @@ export function parseHistoryIndex(plain: unknown): HistoryIndexView | null {
 
 /** Folder name of a session (`nouvelIdSession`): it becomes a path segment, so nothing else is accepted. */
 const sessionId = z.string().regex(/^\d{8}-\d{6}-[0-9a-f]{6}$/u);
-const sessionMetaSchema = z.object({ id: sessionId, started: timestamp.nullish() });
 
-export interface SessionMetaView {
+interface SessionMetaView {
   readonly id: string | null;
   /** `started` parses (absent or null count): the raw value may be forwarded. */
   readonly startedValid: boolean;
@@ -58,12 +57,13 @@ export interface SessionMetaView {
   readonly badKeys: readonly string[];
 }
 
-/** `session.json` decoded as plain JSON: each key is read on its own, so a bad `started` never loses the `id`. */
+/** `session.json` decoded as plain JSON: each key is read on its own (as an own property), so a bad `started` never loses the `id`. */
 export function parseSessionMeta(plain: unknown): SessionMetaView {
   if (plain === null || typeof plain !== "object" || Array.isArray(plain))
     return { id: null, startedValid: false, badKeys: ["(file)"] };
-  const idOk = sessionMetaSchema.shape.id.safeParse(Reflect.get(plain, "id"));
-  const startedOk = sessionMetaSchema.shape.started.safeParse(Reflect.get(plain, "started"));
+  const own = (key: string): unknown => (Object.hasOwn(plain, key) ? Reflect.get(plain, key) : undefined);
+  const idOk = sessionId.safeParse(own("id"));
+  const startedOk = timestamp.nullish().safeParse(own("started"));
   const badKeys = [...(idOk.success ? [] : ["id"]), ...(startedOk.success ? [] : ["started"])];
   return { id: idOk.success ? idOk.data : null, startedValid: startedOk.success, badKeys };
 }

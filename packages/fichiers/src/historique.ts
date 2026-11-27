@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** packages/fichiers/src/historique.ts — historique des fichiers modifiés pendant une session (shared_infra/sandbox/file_history.py) : mêmes fichiers, même verrou et mêmes entrées que les services Python. */
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, existsSync, lstatSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import type { Dirent } from "node:fs";
 import { lstat, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -67,7 +76,7 @@ export function dossierCompte(uid: number): string {
 }
 
 /** A file read as text, or `null` when it is absent; any other failure is thrown for the caller to decide. */
-function lireTexteOuNul(p: string): string | null {
+function readTextOrNull(p: string): string | null {
   try {
     return lireTextePy(p);
   } catch (e) {
@@ -77,80 +86,102 @@ function lireTexteOuNul(p: string): string | null {
 }
 
 /** The text is not JSON, not valid UTF-8, or has an integer too long: unreadable, as opposed to a failure of the disk. */
-const estIllisible = (e: unknown): boolean => estErreurValeur(e) || e instanceof SyntaxError;
+const isUnreadable = (e: unknown): boolean => estErreurValeur(e) || e instanceof SyntaxError;
 
-/** An index decoded twice: `raw` (lossless, the only thing rewritten or forwarded) and the parsed view (what decides). */
-interface IndexLu {
+/** A readable entry: the parsed value decides, the raw one (and its raw `versions`) is what is completed and rewritten. */
+interface ReadEntry {
+  readonly parsed: HistoryEntry;
   readonly raw: Dict;
-  readonly vue: HistoryIndexView;
+  readonly rawVersions: unknown[];
 }
-type EtatIndex =
-  | { readonly etat: "ok"; readonly index: IndexLu }
-  | { readonly etat: "absent" }
-  | { readonly etat: "illisible" }
-  | { readonly etat: "erreur"; readonly erreur: unknown };
+/** An index decoded twice: `raw` (lossless, the only thing rewritten or forwarded), and its readable entries by path. */
+interface IndexRead {
+  readonly raw: Dict;
+  readonly entries: ReadonlyMap<string, ReadEntry>;
+  readonly unreadable: HistoryIndexView["unreadable"];
+}
+type IndexState =
+  | { readonly state: "ok"; readonly index: IndexRead }
+  | { readonly state: "absent" }
+  | { readonly state: "unreadable" }
+  | { readonly state: "failed"; readonly error: unknown };
 
-function lireIndex(p: string): EtatIndex {
-  let texte: string | null;
-  try {
-    texte = lireTexteOuNul(p);
-  } catch (e) {
-    return estIllisible(e) ? { etat: "illisible" } : { etat: "erreur", erreur: e };
-  }
-  if (texte === null) return { etat: "absent" };
+function readIndex(p: string): IndexState {
+  let text: string | null;
   let raw: unknown;
-  let vue: HistoryIndexView | null;
+  let view: HistoryIndexView | null;
   try {
-    raw = pyJsonLoads(texte);
-    vue = parseHistoryIndex(parseStoredJson(texte));
+    text = readTextOrNull(p);
+    if (text === null) return { state: "absent" };
+    raw = pyJsonLoads(text);
+    view = parseHistoryIndex(parseStoredJson(text));
   } catch (e) {
-    return estIllisible(e) ? { etat: "illisible" } : { etat: "erreur", erreur: e };
+    return isUnreadable(e) ? { state: "unreadable" } : { state: "failed", error: e };
   }
-  return estDict(raw) && vue !== null ? { etat: "ok", index: { raw, vue } } : { etat: "illisible" };
+  if (view === null || !estDict(raw)) return { state: "unreadable" };
+  const entries = new Map<string, ReadEntry>();
+  for (const [path, parsed] of view.entries) {
+    const entry = raw[path];
+    const rawVersions = estDict(entry) ? entry["versions"] : undefined;
+    if (estDict(entry) && Array.isArray(rawVersions)) entries.set(path, { parsed, raw: entry, rawVersions });
+  }
+  return { state: "ok", index: { raw, entries, unreadable: view.unreadable } };
 }
 
-const indexVide = (): IndexLu => ({ raw: {}, vue: { entries: new Map(), unreadable: [] } });
+const emptyIndex = (): IndexRead => ({ raw: {}, entries: new Map(), unreadable: [] });
 
-function signalerEntrees(index: IndexLu): void {
-  for (const u of index.vue.unreadable)
-    warnThrottled(`[files] history entry skipped (${u.path})`, new Error(u.at));
+/** Name of an error class, for a warning that must not carry the message. */
+const describeName = (e: unknown): string => (e instanceof Error ? e.name : "non-error");
+
+/** One warning for the entries skipped by a read (their paths and the first problem inside each, never a value). */
+function warnSkippedEntries(index: IndexRead): void {
+  if (index.unreadable.length === 0) return;
+  const shown = index.unreadable.slice(0, 5).map((u) => `${u.path} (${u.at})`);
+  const more =
+    index.unreadable.length > shown.length ? ` +${index.unreadable.length - shown.length} more` : "";
+  warnThrottled("[files] history entries skipped", new Error(shown.join(", ") + more));
 }
 
-/** The index for a reader: an index that cannot be read serves an empty list, with a warning; unreadable entries are skipped with one warning each. */
-function indexPourLecture(p: string): IndexLu {
-  const s = lireIndex(p);
-  if (s.etat === "ok") {
-    signalerEntrees(s.index);
+/** The index for a reader: an index that cannot be read serves an empty list, with a warning; unreadable entries are skipped with a warning. */
+function indexForReading(p: string): IndexRead {
+  const s = readIndex(p);
+  if (s.state === "ok") {
+    warnSkippedEntries(s.index);
     return s.index;
   }
-  if (s.etat === "illisible")
-    warnThrottled(`[files] history index unreadable (${p})`, new Error("unreadable"));
-  else if (s.etat === "erreur") warnThrottled(`[files] history index not read (${p})`, s.erreur);
-  return indexVide();
+  if (s.state === "unreadable") warnThrottled("[files] history index unreadable", new Error(p));
+  else if (s.state === "failed")
+    warnThrottled("[files] history index not read", new Error(`${p}: ${describeName(s.error)}`));
+  return emptyIndex();
 }
 
-/** The raw entry of a path the view holds, or `null`. */
-function entreeBrute(index: IndexLu, cle: string): Dict | null {
-  const v = Object.hasOwn(index.raw, cle) ? index.raw[cle] : undefined;
-  return estDict(v) ? v : null;
-}
-
-/** An index that cannot be read is set aside (never overwritten) so history starts again; a failure to do so is thrown. */
-function ecarterIndex(p: string): void {
-  renameSync(p, `${p}.unreadable`);
-  journalDe("file_history").error(`[file_history] ${p} unreadable, set aside as ${p}.unreadable`);
+/** An index that cannot be read is moved to a name that does not exist yet (`index.json.unreadable`, then `.1`, `.2`…), never over an earlier copy; the file is linked under the new name before the old one is removed. A failure is thrown. */
+function setIndexAside(p: string): void {
+  for (let n = 0; n < 1000; n++) {
+    const target = n === 0 ? `${p}.unreadable` : `${p}.unreadable.${n}`;
+    try {
+      linkSync(p, target);
+    } catch (e) {
+      if (isErrno(e, "EEXIST")) continue;
+      throw e;
+    }
+    unlinkSync(p);
+    journalDe("file_history").error(`[file_history] ${p} unreadable, set aside as ${target}`);
+    return;
+  }
+  throw new Error("no free name to set the unreadable index aside");
 }
 
 /** The index a write starts from: the file, an empty one when absent, an empty one after the unreadable file was set aside; any disk failure throws. */
-function indexPourEcriture(p: string): IndexLu {
-  const s = lireIndex(p);
-  if (s.etat === "ok") {
-    signalerEntrees(s.index);
+function indexForWriting(p: string): IndexRead {
+  const s = readIndex(p);
+  if (s.state === "ok") {
+    warnSkippedEntries(s.index);
     return s.index;
   }
-  if (s.etat === "erreur") throw s.erreur;
-  if (s.etat === "illisible") ecarterIndex(p);
-  return indexVide();
+  if (s.state === "failed") throw s.error;
+  if (s.state === "unreadable") setIndexAside(p);
+  return emptyIndex();
 }
 
 /** `_write_json` : temporaire `<nom>.<pid>.tmp` puis remplacement ; une demi-paire lève comme l'encodage UTF-8 de Python. */
@@ -273,30 +304,23 @@ async function demarrerSansVerrou(uid: number): Promise<string> {
 }
 
 /** `session.json` read both ways: the id that parsed, and `started` as written (forwarded as is when it parses). */
-function lireSession(uid: number): { id: string | null; started: unknown } {
+function readSession(uid: number): { id: string | null; started: unknown } {
   const p = path.join(dossierCompte(uid), "session.json");
-  let texte: string | null;
-  let brut: unknown;
-  let vue;
+  let raw: unknown;
+  let meta;
   try {
-    texte = lireTexteOuNul(p);
-    if (texte === null) return { id: null, started: null };
-    brut = pyJsonLoads(texte);
-    vue = parseSessionMeta(parseStoredJson(texte));
+    const text = readTextOrNull(p);
+    if (text === null) return { id: null, started: null };
+    raw = pyJsonLoads(text);
+    meta = parseSessionMeta(parseStoredJson(text));
   } catch (e) {
-    warnThrottled(`[files] history session file not read (${p})`, e);
+    warnThrottled("[files] history session file not read", new Error(`${p}: ${describeName(e)}`));
     return { id: null, started: null };
   }
-  if (vue.badKeys.length)
-    warnThrottled(`[files] history session file keys refused (${p})`, new Error(vue.badKeys.join(",")));
-  const started =
-    vue.startedValid && estDict(brut) && Object.hasOwn(brut, "started") ? brut["started"] : null;
-  return { id: vue.id, started };
-}
-
-/** Id of `session.json` when it has the shape of a session. */
-function idEnregistre(uid: number): string | null {
-  return lireSession(uid).id;
+  if (meta.badKeys.length)
+    warnThrottled("[files] history session file keys refused", new Error(`${p}: ${meta.badKeys.join(",")}`));
+  const started = meta.startedValid && estDict(raw) && Object.hasOwn(raw, "started") ? raw["started"] : null;
+  return { id: meta.id, started };
 }
 
 /** `start_session` (au login) : nouvelle session, anciennes élaguées ; un échec est journalisé et rend un id jamais écrit. */
@@ -311,12 +335,12 @@ export async function startSession(uid: number): Promise<string> {
 
 /** `_current_unlocked` : à appeler verrou tenu (il n'est pas réentrant). */
 async function courantSansVerrou(uid: number): Promise<string> {
-  return idEnregistre(uid) ?? demarrerSansVerrou(uid);
+  return readSession(uid).id ?? demarrerSansVerrou(uid);
 }
 
 /** `current_session` : session enregistrée, sinon créée sous le verrou. */
 export async function currentSession(uid: number): Promise<string> {
-  const sid = idEnregistre(uid);
+  const sid = readSession(uid).id;
   if (sid !== null) return sid;
   return sousVerrou(uid, () => courantSansVerrou(uid));
 }
@@ -410,10 +434,10 @@ function majCliche(c: Dict, source: string): void {
 }
 
 /** Last version of a path as a snapshot: the version, else the original when there is none. */
-const dernierCliche = (e: HistoryEntry): { sha: string | null; exists: boolean } =>
+const lastSnapshot = (e: HistoryEntry): { sha: string | null; exists: boolean } =>
   e.versions.at(-1) ?? e.original;
 
-/** `record_write` sous le verrou du compte (session courante tenue) : l'entrée est lue par son schéma, mais c'est l'entrée brute qui est complétée et réécrite avec le reste de l'index. */
+/** `record_write` under the account lock (current session held): the entry is read through its schema, but it is the raw entry that is completed and rewritten with the rest of the index. */
 function noterEcriture(
   uid: number,
   cle: string,
@@ -424,40 +448,37 @@ function noterEcriture(
 ): void {
   const sdir = dossierSession(uid, sid);
   const idxP = path.join(sdir, "index.json");
-  const index = indexPourEcriture(idxP);
-  const lue = index.vue.entries.get(cle);
-  let brute: Dict;
+  const index = indexForWriting(idxP);
+  const read = index.entries.get(cle);
+  let rawEntry: Dict;
   let versions: unknown[];
-  let derniereSha: string | null | undefined;
-  if (lue === undefined) {
+  let lastSha: string | null | undefined;
+  if (read === undefined) {
     if (Object.hasOwn(index.raw, cle)) throw new Error("history entry unreadable, left as it is");
     versions = [];
-    brute = { original: cliche(sdir, avant), versions, created: maintenant() };
-    derniereSha = undefined;
+    rawEntry = { original: cliche(sdir, avant), versions, created: maintenant() };
+    lastSha = undefined;
   } else {
-    const b = entreeBrute(index, cle);
-    const vs = b === null ? null : b["versions"];
-    if (b === null || !Array.isArray(vs)) throw new Error("history entry unreadable, left as it is");
-    brute = b;
-    versions = vs;
-    const prec = dernierCliche(lue);
+    rawEntry = read.raw;
+    versions = read.rawVersions;
+    const prec = lastSnapshot(read.parsed);
     const bsnap = cliche(sdir, avant);
     const shaAvant = bsnap["sha"];
     if ((shaAvant !== null && shaAvant !== prec.sha) || (avant === null && prec.exists)) {
       majCliche(bsnap, "other");
       versions.push(bsnap);
-      derniereSha = typeof shaAvant === "string" ? shaAvant : null;
-    } else derniereSha = lue.versions.length ? (lue.versions.at(-1)?.sha ?? null) : undefined;
+      lastSha = typeof shaAvant === "string" ? shaAvant : null;
+    } else lastSha = read.parsed.versions.at(-1)?.sha;
   }
   const ver = cliche(sdir, apres);
-  const memeQueDernier = derniereSha !== undefined && derniereSha === ver["sha"] && ver["sha"] !== null;
+  const memeQueDernier = lastSha !== undefined && lastSha === ver["sha"] && ver["sha"] !== null;
   if (!memeQueDernier) {
     majCliche(ver, src);
     versions.push(ver);
     if (versions.length > MAX_VERSIONS)
-      poserCle(brute, "versions", [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))]);
+      poserCle(rawEntry, "versions", [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))]);
   }
-  poserCle(index.raw, cle, brute);
+  poserCle(index.raw, cle, rawEntry);
   ecrireJson(idxP, index.raw);
 }
 
@@ -482,7 +503,7 @@ export async function recordWrite(
   }
 }
 
-/** `record_move` : un fichier (ou un dossier et son contenu) renommé garde son historique sous son nouveau nom ; une entrée illisible reste où elle est. */
+/** `record_move`: a file (or a folder and its content) that is renamed keeps its history under its new name; an unreadable entry stays where it is. */
 export async function recordMove(uid: number, ancien: string, nouveau: string): Promise<void> {
   try {
     const a = normRel(ancien);
@@ -491,16 +512,16 @@ export async function recordMove(uid: number, ancien: string, nouveau: string): 
     await sousVerrou(uid, async () => {
       const sdir = dossierSession(uid, await courantSansVerrou(uid));
       const idxP = path.join(sdir, "index.json");
-      const index = indexPourLecture(idxP);
+      const index = indexForReading(idxP);
       let deplace = false;
       for (const k of [...clesOrdonnees(index.raw)]) {
         if (k !== a && !k.startsWith(a + "/")) continue;
         const nk = b + k.slice(a.length);
-        const v = index.vue.entries.has(k) ? entreeBrute(index, k) : null;
-        if (v === null || Object.hasOwn(index.raw, nk)) continue;
+        const moved = index.entries.get(k);
+        if (moved === undefined || Object.hasOwn(index.raw, nk)) continue;
         delete index.raw[k];
-        poserCle(index.raw, nk, v);
-        poserCle(v, "moved_from", k);
+        poserCle(index.raw, nk, moved.raw);
+        poserCle(moved.raw, "moved_from", k);
         deplace = true;
       }
       if (deplace) ecrireJson(idxP, index.raw);
@@ -510,44 +531,42 @@ export async function recordMove(uid: number, ancien: string, nouveau: string): 
   }
 }
 
-/** `session_info` : session courante, début, fichiers notés (dernier écrit d'abord). */
+/** `session_info`: current session, start, files noted (last written first); the timestamps and the source are those of the raw decode. */
 export async function sessionInfo(uid: number): Promise<Dict> {
   const sid = await currentSession(uid);
-  const meta = lireSession(uid);
-  const index = indexPourLecture(path.join(dossierSession(uid, sid), "index.json"));
-  const fichiers: { info: Dict; cle: number }[] = [];
+  const meta = readSession(uid);
+  const index = indexForReading(path.join(dossierSession(uid, sid), "index.json"));
+  const files: { info: Dict; sortKey: number }[] = [];
   for (const k of clesOrdonnees(index.raw)) {
-    const e = index.vue.entries.get(k);
-    const brute = entreeBrute(index, k);
-    if (e === undefined || brute === null) continue;
-    const der = e.versions.at(-1);
-    const bruts = brute["versions"];
-    const derBrut = Array.isArray(bruts) ? bruts.at(-1) : undefined;
-    fichiers.push({
+    const read = index.entries.get(k);
+    if (read === undefined) continue;
+    const last = read.parsed.versions.at(-1);
+    const rawLast = read.rawVersions.at(-1);
+    files.push({
       info: {
         path: k,
-        versions: e.versions.length,
-        original_exists: e.original.exists,
-        deleted: der !== undefined && !der.exists,
-        last_ts: estDict(derBrut) && der?.ts != null ? (derBrut["ts"] ?? null) : null,
-        last_source: der?.source ?? null,
+        versions: read.parsed.versions.length,
+        original_exists: read.parsed.original.exists,
+        deleted: last !== undefined && !last.exists,
+        last_ts: estDict(rawLast) ? (rawLast["ts"] ?? null) : null,
+        last_source: estDict(rawLast) ? (rawLast["source"] ?? null) : null,
       },
-      cle: -(der?.ts ?? 0),
+      sortKey: -(last?.ts ?? 0),
     });
   }
-  fichiers.sort((x, y) => x.cle - y.cle);
-  return { session: sid, started: meta.started, files: fichiers.map((f) => f.info) };
+  files.sort((x, y) => x.sortKey - y.sortKey);
+  return { session: sid, started: meta.started, files: files.map((f) => f.info) };
 }
 
-/** `file_entry` : entrée du fichier dans la session courante, augmentée de `path` ; `null` si absente ou illisible. */
+/** `file_entry`: the entry of the file in the current session, with `path` added; `null` when absent or unreadable. */
 export async function fileEntry(uid: number, rel: string): Promise<Dict | null> {
   const cle = normRel(rel);
   if (!cle) return null;
-  const index = indexPourLecture(path.join(dossierSession(uid, await currentSession(uid)), "index.json"));
-  const e = index.vue.entries.has(cle) ? entreeBrute(index, cle) : null;
-  if (e === null) return null;
+  const index = indexForReading(path.join(dossierSession(uid, await currentSession(uid)), "index.json"));
+  const read = index.entries.get(cle);
+  if (read === undefined) return null;
   const copie: Dict = {};
-  for (const k of clesOrdonnees(e)) poserCle(copie, k, e[k]);
+  for (const k of clesOrdonnees(read.raw)) poserCle(copie, k, read.raw[k]);
   poserCle(copie, "path", cle);
   return copie;
 }

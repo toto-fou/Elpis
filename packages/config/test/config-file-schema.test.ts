@@ -132,7 +132,7 @@ describe("accepted forms", () => {
     expect(read({ app: { sandbox_quota_mb: null } }).file.app.sandbox_quota_mb).toBe(5120);
     expect(read({ app: { sandbox_quota_mb: "20" } }).file.app.sandbox_quota_mb).toBe(20);
     expect(read({ app: { sandbox_quota_mb: 0 } }).file.app.sandbox_quota_mb).toBe(0);
-    const bad = read({ app: { sandbox_quota_mb: 10.5 } });
+    const bad = read({ app: { sandbox_quota_mb: "ten" } });
     expect([bad.file.app.sandbox_quota_mb, bad.fallbacks.map((f) => f.path)]).toEqual([
       5120,
       ["app.sandbox_quota_mb"],

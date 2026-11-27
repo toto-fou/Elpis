@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/test/files-readings.test.ts — the readings of the file routes that no sandbox state decides: ruff's diagnostics entry by entry, a grep hit that lacks its match positions, the tree size from the environment. */
 import { brancherJournal } from "@elpis/common";
+import { AgentError } from "@elpis/fichiers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { contextHit } from "../src/files/commun";
@@ -137,8 +138,8 @@ describe("a grep hit with the positions of its match", () => {
     ["no end", { ...hit, match_end: undefined }],
     ["a file name alone", { file: "a.txt" }],
   ])("%s: refused, never read as position 0", (_label, h) => {
-    expect(() => contextHit(h)).toThrow("grep hit without match positions");
-    expect(() => apercuRecherche(h)).toThrow("grep hit without match positions");
+    expect(() => contextHit(h)).toThrow(AgentError);
+    expect(() => apercuRecherche(h)).toThrow(AgentError);
   });
 });
 

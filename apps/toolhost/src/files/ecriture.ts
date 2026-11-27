@@ -27,6 +27,7 @@ import {
 import type { Dict, ErreurPydantic } from "@elpis/common";
 import { config } from "@elpis/config";
 import {
+  AgentError,
   agentHttp,
   base64Strict,
   recordMove,
@@ -749,12 +750,14 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
         throw new HttpError(400, "Impossible de copier un dossier dans lui-même");
       await sousVerrouQuota(uid, async () => {
         const qMb = await quotaMb(ctx.rappel, uid);
-        const du = await parAgent("Copie", () => agent.fsop("du", { path: src, deadline_s: 30 }));
-        if (du.bytes === undefined) throw new Error("du of the agent: no byte count");
+        const du = await parAgent("Copie", async () => {
+          const r = await agent.fsop("du", { path: src, deadline_s: 30 });
+          if (r.bytes === undefined) throw new AgentError("bad_response", "du without a byte count");
+          return { bytes: r.bytes, complete: r.complete === true };
+        });
         const taille = Number(du.bytes);
         if (qMb > 0) {
-          if (du.complete !== true)
-            throw new HttpError(413, "Arborescence trop grande pour vérifier le quota");
+          if (!du.complete) throw new HttpError(413, "Arborescence trop grande pour vérifier le quota");
           const utilise = await sandboxUsageBytes(uid, racine, { quotaBytes: qMb * MIO });
           if (utilise + taille > qMb * MIO) throw new HttpError(413, `Quota sandbox dépassé (${qMb} Mo)`);
         }

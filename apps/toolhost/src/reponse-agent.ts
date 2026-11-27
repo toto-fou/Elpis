@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/sandbox";
-import { arrondiEntierPy, BLANC_PY, HttpError, intPy, reprFlottant, strPy } from "@elpis/common";
+import { arrondiEntierPy, HttpError, reprFlottant, strPy } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "@elpis/fichiers";
 import type { AgentClient, StatEntry } from "@elpis/fichiers";
 import { premierEntete } from "@elpis/http";
@@ -31,7 +31,7 @@ type OptionsVersion = {
 };
 /** A `stat` entry that exists and was read: a file, a folder or something else (not missing, in error or a link that could not be followed). */
 export type StatPresent = Exclude<StatEntry, { kind: "missing" | "error" | "link" }>;
-const PLAGE = new RegExp(`^${BLANC_PY}*bytes=(\\p{Nd}*)-(\\p{Nd}*)${BLANC_PY}*$`, "u");
+const PLAGE = /^\s*bytes=([0-9]*)-([0-9]*)\s*$/u;
 const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MOIS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // Secondes des 1er janvier de l'an 1 et 31 décembre 9999 à 23:59:59 (bornes de `datetime`).
@@ -50,11 +50,6 @@ export function mtimeS(ns: number | bigint): number {
   return Number(q) + Number(r) * 1e-9;
 }
 
-/** Entier de chiffres décimaux Unicode (`\d` et `int()` de Python), exact. */
-function entier(chiffres: string): bigint {
-  return BigInt(Array.from(chiffres, (c) => String(intPy(c))).join(""));
-}
-
 /** `_plage` : `[début, fin[` d'un `Range` à une plage ; `null` sans plage utilisable (plusieurs : fichier entier) ; `"invalide"` hors du fichier (416). */
 export function plage(
   entete: string | null | undefined,
@@ -64,11 +59,11 @@ export function plage(
   if (!m || (!m[1] && !m[2])) return null;
   const t = BigInt(taille);
   if (!m[1]) {
-    const n = entier(m[2] ?? "");
+    const n = BigInt(m[2] ?? "");
     return n ? [Number(t > n ? t - n : 0n), taille] : "invalide";
   }
-  const debut = entier(m[1]);
-  const borne = m[2] ? entier(m[2]) + 1n : t;
+  const debut = BigInt(m[1]);
+  const borne = m[2] ? BigInt(m[2]) + 1n : t;
   const fin = borne < t ? borne : t;
   return debut < t && debut < fin ? [Number(debut), Number(fin)] : "invalide";
 }
@@ -91,12 +86,8 @@ export function dateHttp(t: number): string {
 }
 
 /** ETag de `_reponse_agent` : md5 de mtime, taille et inode (un remplacement de même taille et même date change l'ETag). */
-export function etagAgent(
-  taille: number | bigint,
-  mtimeNs: number | bigint,
-  ino: number | bigint | null,
-): string {
-  const cle = `${reprFlottant(mtimeS(mtimeNs))}-${String(taille)}-${ino === null ? "None" : String(ino)}`;
+export function etagAgent(taille: number | bigint, mtimeNs: number | bigint, ino: number | bigint): string {
+  const cle = `${reprFlottant(mtimeS(mtimeNs))}-${String(taille)}-${String(ino)}`;
   return `"${createHash("md5").update(cle, "utf8").digest("hex")}"`;
 }
 

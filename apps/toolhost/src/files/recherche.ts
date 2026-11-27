@@ -105,14 +105,16 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
       : [[], null];
     return [f, t, tr, bi] as const;
   });
-  const matches = trouves.map(contextHit).map((h) => ({
-    path: h.file,
-    line: h.line,
-    col: h.col,
-    snippet: h.text,
-    match_start: h.match_start,
-    match_end: h.match_end,
-  }));
+  const matches = await parAgent("Recherche", async () =>
+    trouves.map(contextHit).map((h) => ({
+      path: h.file,
+      line: h.line,
+      col: h.col,
+      snippet: h.text,
+      match_start: h.match_start,
+      match_end: h.match_end,
+    })),
+  );
   return {
     matches,
     total_files_scanned: fichiers.length,

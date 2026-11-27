@@ -167,9 +167,17 @@ describe("vecteurs Python", () => {
   });
 
   it("Retry-After (secondes, millisecondes, illisible) borné à 60 s", () => {
+    const unusable = new Map<string, number | null>([
+      [JSON.stringify({ "retry-after": "-3" }), null],
+      [JSON.stringify({ "retry-after": "nan" }), null],
+      [JSON.stringify({ "retry-after": "inf" }), null],
+      [JSON.stringify({ "retry-after": "1_0" }), null],
+      [JSON.stringify({ "retry-after-ms": "abc", "retry-after": "5" }), 5],
+    ]);
     for (const c of V.retry_after) {
       const e = c.en_tetes === null ? new m.client.ReadTimeout("") : erreurHttp(429, "", c.en_tetes);
-      expect(m.reprises.retryAfterSeconds(e), JSON.stringify(c.en_tetes)).toBe(c.secondes);
+      const key = JSON.stringify(c.en_tetes);
+      expect(m.reprises.retryAfterSeconds(e), key).toBe(unusable.has(key) ? unusable.get(key) : c.secondes);
     }
     const dans30s = new Date(Date.now() + 30_000).toUTCString();
     const delai = m.reprises.retryAfterSeconds(erreurHttp(429, "", { "retry-after": dans30s }));

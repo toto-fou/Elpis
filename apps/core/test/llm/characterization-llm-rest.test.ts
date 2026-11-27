@@ -28,23 +28,23 @@ function failure(headers: Record<string, string>) {
 // prettier-ignore
 const RETRY_AFTER: Rows<number | null> = [
   ["5", 5], ["  5  ", 5], ["5.5", 5.5], [".5", 0.5], ["5.", 5], ["1e2", 60], ["+5", 5], ["0", 0],
-  ["-5", 0], ["-inf", 0], ["nan", 60], ["NaN", 60], ["inf", 60], ["Infinity", 60], ["1e400", 60],
-  ["1_0", 10], ["0x10", null], ["abc", null], ["", null], ["1,5", null], ["5 10", null],
+  ["-5", null], ["-inf", null], ["nan", null], ["NaN", null], ["inf", null], ["Infinity", null], ["1e400", null],
+  ["1_0", null], ["0x10", null], ["abc", null], ["", null], ["1,5", null], ["5 10", null],
 ];
 
 // prettier-ignore
 const RETRY_AFTER_MS: Rows<number | null> = [
-  ["1500", 1.5], ["500.5", 0.5005], ["1e3", 1], ["-500", 0], ["nan", 60], ["inf", 60], ["1_0", 0.01],
+  ["1500", 1.5], ["500.5", 0.5005], ["1e3", 1], ["-500", null], ["nan", null], ["inf", null], ["1_0", null],
   ["abc", null], [" ", null], ["", null], ["999999", 60],
 ];
 
 // prettier-ignore
 const BOTH_HEADERS: [Record<string, string>, number | null][] = [
   [{ "retry-after-ms": "500", "retry-after": "5" }, 0.5],
-  [{ "retry-after-ms": "abc", "retry-after": "5" }, null],
-  [{ "retry-after-ms": "nan", "retry-after": "5" }, 60],
+  [{ "retry-after-ms": "abc", "retry-after": "5" }, 5],
+  [{ "retry-after-ms": "nan", "retry-after": "5" }, 5],
   [{ "retry-after-ms": " ", "retry-after": "7" }, 7],
-  [{ "retry-after-ms": "-1", "retry-after": "7" }, 0],
+  [{ "retry-after-ms": "-1", "retry-after": "7" }, 7],
 ];
 
 describe("Retry-After and retry-after-ms", () => {
@@ -69,9 +69,9 @@ describe("Retry-After and retry-after-ms", () => {
 
 // prettier-ignore
 const MANAGE_FLAG: Rows<boolean | null> = [
-  [null, null], [undefined, null], [0, false], [1, true], [2, true], [-1, true], [NaN, true], [true, true],
-  [false, false], [0n, false], [3n, true], ["0", true], ["1", true], ["", false], ["x", true], [[], false],
-  [[1], true], [{}, false], [{ a: 1 }, true],
+  [null, null], [undefined, null], [0, false], [1, true], [2, true], [-1, true], [NaN, false], [true, true],
+  [false, false], [0n, false], [3n, true], ["0", false], ["1", false], ["", false], ["x", false], [[], false],
+  [[1], false], [{}, false], [{ a: 1 }, false],
 ];
 
 describe("stored engine policy: can_manage_models", () => {

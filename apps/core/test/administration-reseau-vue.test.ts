@@ -22,6 +22,7 @@ import {
   sandboxAdminConfigDepuis,
   UserSandbox,
 } from "@elpis/sandbox";
+import { executorsSection } from "@elpis/sandbox/test";
 import { DNS_DE_GARDE } from "../../../packages/sandbox/src/reseau";
 import { dossierTemporaire, FauxCli } from "../../../packages/sandbox/test/aides";
 
@@ -125,7 +126,10 @@ function envoye(p: ProfilVu & { name: string }): Record<string, unknown> {
 async function creation(p: ProfilVu & { name: string }, sudo = true, enregistre = false) {
   const avertis: string[] = [];
   const profils = enregistre ? profilsAssainis({ network_profiles: [envoye(p)] }, avertis) : [envoye(p)];
-  const cfg = sandboxAdminConfigDepuis({ network_profiles: profils, allow_sudo: sudo }, () => undefined);
+  const cfg = sandboxAdminConfigDepuis(
+    executorsSection({ network_profiles: profils, allow_sudo: sudo }),
+    () => undefined,
+  );
   const sb = new UserSandbox(1, "alice", path.join(tmp, "sb", "alice", "work"), cfg, p.id, {
     cli: new FauxCli(),
   });
@@ -182,7 +186,7 @@ describe("vue réseau de la console : mêmes constantes et plages que @elpis/san
   it.each(COMBINAISONS)(
     "plages refusées %j : celles de plagesRefusees, relevé de la machine compris",
     async (c) => {
-      const p = { id: "o", mode: "bridge", ...c };
+      const p = { id: "o", mode: "bridge" as const, ...c };
       const reelles = await plagesRefusees(protectionsDe({ ...p }), () => Promise.resolve(MACHINE));
       expect(vue.plagesRefusees(vue.protectionsVues(p), MACHINE_VUE)).toEqual(reelles);
     },

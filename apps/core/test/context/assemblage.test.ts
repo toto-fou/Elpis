@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
 import * as A from "../../src/context/assemblage";
+import type { ProfilEffectif } from "../../src/context/ports";
 import { CTX } from "../../src/context/config-contexte";
 import {
   installerMemoireAx,
@@ -98,7 +99,10 @@ function axHorsTete(a: Vecteurs["assemblages"][number]): [unknown[], string] {
   return [sortie, cadreAx(bloc[1]!)];
 }
 const ATTENDUS = V.assemblages.map(axHorsTete);
-const COMPTES: Record<string, [string, string]> = { alice: ["lan", "bridge"], bob: ["isolated", "none"] };
+const COMPTES: Record<string, [string, ProfilEffectif["mode"]]> = {
+  alice: ["lan", "bridge"],
+  bob: ["isolated", "none"],
+};
 const SITES: Record<string, string> = { github: "github.com", wiki: "wiki.local" };
 
 function installerDoublures(capacites: boolean): void {

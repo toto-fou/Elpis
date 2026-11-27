@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { ProfilReseau } from "@elpis/sandbox";
+import { executorsSection } from "@elpis/sandbox/test";
 import type { Dict } from "@elpis/common";
 import { AgentClient, arreterRelais } from "@elpis/fichiers";
 import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
@@ -51,7 +52,11 @@ afterEach(async () => {
 
 const profil = (git_access: string, git_servers: string[] = []): ProfilReseau =>
   profilParId(
-    configBacDepuis({ network_profiles: [{ id: "p", name: "P", mode: "bridge", git_access, git_servers }] }),
+    configBacDepuis(
+      executorsSection({
+        network_profiles: [{ id: "p", name: "P", mode: "bridge", git_access, git_servers }],
+      }),
+    ),
     "p",
   );
 

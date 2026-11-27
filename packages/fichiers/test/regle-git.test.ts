@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { ProfilReseau } from "@elpis/sandbox";
+import { executorsSection } from "@elpis/sandbox/test";
 import { adresseIpOuNul, reseauPy } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import type { HoteMachine } from "@elpis/security";
@@ -36,7 +37,11 @@ const source = (portees: PorteeGit[] | Error = []): SourceGit => ({
 });
 const profilGit = (git_access: string, git_servers: string[] = []): ProfilReseau =>
   profilParId(
-    configBacDepuis({ network_profiles: [{ id: "p", name: "P", mode: "bridge", git_access, git_servers }] }),
+    configBacDepuis(
+      executorsSection({
+        network_profiles: [{ id: "p", name: "P", mode: "bridge", git_access, git_servers }],
+      }),
+    ),
     "p",
   );
 const servers = (...hotes: string[]): RegleGit => ({
@@ -480,18 +485,20 @@ describe.skipIf(!PYTHON)("runNetwork : règle Git du profil", () => {
 
   it("garde par défaut : protections du profil appliquées au dépôt permis", async () => {
     bac.networkProfile = profilParId(
-      configBacDepuis({
-        network_profiles: [
-          {
-            id: "p",
-            name: "P",
-            mode: "bridge",
-            block_lan: true,
-            git_access: "servers",
-            git_servers: [hote()],
-          },
-        ],
-      }),
+      configBacDepuis(
+        executorsSection({
+          network_profiles: [
+            {
+              id: "p",
+              name: "P",
+              mode: "bridge",
+              block_lan: true,
+              git_access: "servers",
+              git_servers: [hote()],
+            },
+          ],
+        }),
+      ),
       "p",
     );
     const e = await refus(clone(source(), { garde: undefined }));

@@ -26,12 +26,14 @@ const texte = (p: ProfilEffectif): string => texteReseau(capaciteReseau(p));
 
 describe("capacité réseau du profil appliqué", () => {
   it("aucun réseau : mode none, mode inconnu ou absent ; listes et protections sans effet", () => {
-    for (const p of [
+    const profils: ProfilEffectif[] = [
       { mode: "none" },
-      { mode: "autre" },
-      { mode: undefined },
+      // A mode outside the profile type, as an unknown or missing one would reach the reader.
+      { mode: "autre" as never },
+      { mode: undefined as never },
       { mode: "none", ips: ["10.0.0.1"], domains: ["pypi.org"], ports: [443], block_lan: true },
-    ])
+    ];
+    for (const p of profils)
       expect(capaciteReseau(p), JSON.stringify(p)).toEqual({
         niveau: "none",
         git: { acces: "all" },
@@ -99,7 +101,7 @@ describe("capacité réseau du profil appliqué", () => {
   });
 
   it("règle Git, quel que soit le mode : tous, serveurs choisis (triés, sans doublon ; aucun : refus), comptes Git vérifiés", () => {
-    for (const mode of ["none", "allowlist_ip", "bridge"]) {
+    for (const mode of ["none", "allowlist_ip", "bridge"] as const) {
       const git = (p: Omit<ProfilEffectif, "mode">): unknown => capaciteReseau({ mode, ...p }).git;
       expect(git({})).toEqual({ acces: "all" });
       expect(git({ git_access: "all", git_servers: ["x.org"] })).toEqual({ acces: "all" });
@@ -197,7 +199,7 @@ describe("texte vu par le modèle", () => {
     expect(git({ git_access: "servers", git_servers: [], block_lan: true })).toBe(
       `${GIT}the relay refuses every repository (no Git server is allowed)${SHELL}`,
     );
-    for (const mode of ["none", "allowlist_ip"])
+    for (const mode of ["none", "allowlist_ip"] as const)
       expect(texte({ mode, ...un, block_metadata: true, block_lan: true, block_host: true })).not.toContain(
         REFUS_GIT,
       );
@@ -261,7 +263,7 @@ describe("texte vu par le modèle", () => {
       { dns: ["10.0.0.53"] },
       { git_servers: ["github.com/acme"] },
       { git_access: "accounts" as const },
-      { mode: "bridge" },
+      { mode: "bridge" as const },
     ])
       expect(texte({ ...profil, ...change }), JSON.stringify(change)).not.toBe(reference);
   });

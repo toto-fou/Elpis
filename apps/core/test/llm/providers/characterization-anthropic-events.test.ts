@@ -499,8 +499,9 @@ const BLOCK_START: Case[] = [
     name: "index absent",
     base: "tools",
     alter: edit(7, '"index": 2, ', ""),
-    expect: eventError("Anthropic stream event content_block_start is malformed at index", [
+    expect: eventError("Anthropic stream event content_block_delta names no open tool block", [
       ["thinking", "je pense"],
+      ["tool", 0, "fs_read", ""],
     ]),
   },
   {
@@ -705,7 +706,7 @@ const BLOCK_DELTA: Case[] = [
     name: "input_json_delta index absent",
     base: "tools",
     alter: edit(8, '"index": 2, ', ""),
-    expect: eventError("Anthropic stream event content_block_delta is malformed at index", [
+    expect: eventError("Anthropic stream event content_block_delta names no open tool block", [
       ["thinking", "je pense"],
       ["tool", 0, "fs_read", ""],
     ]),
@@ -726,33 +727,25 @@ const BLOCK_STOP: Case[] = [
     name: "tool block stopped twice",
     base: "tools",
     alter: insert(11, 'data: {"type": "content_block_stop", "index": 2}'),
-    expect: eventError(
-      "Anthropic stream event content_block_stop names no open block",
-      TOOL_EVENTS_WITHOUT_VIDE,
-    ),
+    expect: {},
   },
   {
     name: "thinking block stopped twice",
     base: "tools",
     alter: insert(5, 'data: {"type": "content_block_stop", "index": 0}'),
-    expect: eventError("Anthropic stream event content_block_stop names no open block", [
-      ["thinking", "je pense"],
-    ]),
+    expect: {},
   },
   {
     name: "stop index absent",
     base: "tools",
     alter: edit(10, ', "index": 2', ""),
-    expect: eventError(
-      "Anthropic stream event content_block_stop is malformed at index",
-      TOOL_EVENTS_WITHOUT_VIDE,
-    ),
+    expect: { result: { tool_calls: [VIDE_CALL] } },
   },
   {
     name: "stop for an index never started",
     base: "tools",
     alter: insert(13, 'data: {"type": "content_block_stop", "index": 9}'),
-    expect: eventError("Anthropic stream event content_block_stop names no open block"),
+    expect: {},
   },
 ];
 
@@ -765,14 +758,16 @@ const BLOCK_LIFECYCLE: Case[] = [
       6,
       `${TEXT_DELTA.replace('"index": 0', '"index": 5')}, "delta": {"type": "text_delta", "text": "X"}}`,
     ),
-    expect: eventError("Anthropic stream event content_block_delta names no open block", FIRST_TOKEN),
+    expect: {
+      result: { content: "BonXjour" },
+      events: [
+        ["content", "Bon"],
+        ["content", "X"],
+        ["content", "jour  "],
+      ],
+    },
   },
-  {
-    name: "text delta without index",
-    base: "text",
-    alter: edit(3, '"index": 0, ', ""),
-    expect: eventError("Anthropic stream event content_block_delta is malformed at index", []),
-  },
+  { name: "text delta without index", base: "text", alter: edit(3, '"index": 0, ', ""), expect: {} },
   {
     name: "thinking delta for an index never started",
     base: "tools",
@@ -780,9 +775,15 @@ const BLOCK_LIFECYCLE: Case[] = [
       4,
       'data: {"type": "content_block_delta", "index": 7, "delta": {"type": "thinking_delta", "thinking": " encore"}}',
     ),
-    expect: eventError("Anthropic stream event content_block_delta names no open block", [
-      ["thinking", "je pense"],
-    ]),
+    expect: {
+      result: { thinking: "je pense encore" },
+      events: [
+        ["thinking", "je pense"],
+        ["thinking", " encore"],
+        ...TOOL_EVENTS_WITHOUT_VIDE.slice(1),
+        ["tool", 1, "vide", ""],
+      ],
+    },
   },
   {
     name: "thinking delta after its block stopped",
@@ -791,9 +792,18 @@ const BLOCK_LIFECYCLE: Case[] = [
       5,
       'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": " encore"}}',
     ),
-    expect: eventError("Anthropic stream event content_block_delta names no open block", [
-      ["thinking", "je pense"],
-    ]),
+    expect: {
+      result: {
+        thinking: "je pense encore",
+        thinking_blocks: [{ ...THINKING_BLOCK, thinking: "je pense encore" }, REDACTED_BLOCK],
+      },
+      events: [
+        ["thinking", "je pense"],
+        ["thinking", " encore"],
+        ...TOOL_EVENTS_WITHOUT_VIDE.slice(1),
+        ["tool", 1, "vide", ""],
+      ],
+    },
   },
   {
     name: "json delta after its block stopped",
@@ -803,7 +813,7 @@ const BLOCK_LIFECYCLE: Case[] = [
       'data: {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "x"}}',
     ),
     expect: eventError(
-      "Anthropic stream event content_block_delta names no open block",
+      "Anthropic stream event content_block_delta names no open tool block",
       TOOL_EVENTS_WITHOUT_VIDE,
     ),
   },
@@ -814,9 +824,7 @@ const BLOCK_LIFECYCLE: Case[] = [
       4,
       'data: {"type": "content_block_delta", "index": 7, "delta": {"type": "signature_delta", "signature": "Z"}}',
     ),
-    expect: eventError("Anthropic stream event content_block_delta names no open block", [
-      ["thinking", "je pense"],
-    ]),
+    expect: {},
   },
 ];
 

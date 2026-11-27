@@ -9,20 +9,12 @@ interface StreamOutcome {
   evenements: unknown[];
 }
 
-/** Recorded stream outcome brought to the TS reader: an error without message is quoted as JSON, a delta with no open block is a malformed stream. */
+/** Recorded stream outcome brought to the TS reader: an error event without message is quoted as JSON. */
 export function fluxAnthropicTs(c: StreamOutcome): Omit<StreamOutcome, "nom"> {
   if (c.nom === "erreur_inconnue" && c.erreur)
     return {
       ...c,
       erreur: { ...c.erreur, message: c.erreur.message.replace("{'type': 'bizarre'}", '{"type":"bizarre"}') },
-    };
-  if (c.nom === "lignes_bizarres")
-    return {
-      erreur: {
-        type: "ProviderEventError",
-        message: "Anthropic stream event content_block_delta names no open block",
-      },
-      evenements: [],
     };
   return c;
 }

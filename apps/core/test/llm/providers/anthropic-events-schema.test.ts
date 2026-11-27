@@ -121,7 +121,6 @@ describe("parseAnthropicEvent", () => {
         { type: "content_block_stop", index: -3 },
         "Anthropic stream event content_block_stop is malformed at index",
       ],
-      [{ type: "content_block_stop" }, "Anthropic stream event content_block_stop is malformed at index"],
       [
         { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: 987654 } },
         "Anthropic stream event content_block_start is malformed at content_block.id",

@@ -395,7 +395,6 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     s.sse(
       "POST /v1/messages",
       [
-        'data: {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}',
         'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "a"}}',
         'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "b"}}',
         'data: {"type": "message_stop"}',
@@ -440,8 +439,7 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
       }
       rep.writeHead(200, { "content-type": "text/event-stream" });
       rep.end(
-        'data: {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}\n\n' +
-          'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}}\n\n' +
+        'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}}\n\n' +
           'data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}}\n\n',
       );
     });

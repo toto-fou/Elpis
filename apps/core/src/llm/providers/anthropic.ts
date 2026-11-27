@@ -418,7 +418,8 @@ export type AnthropicReply = {
   readonly model: string;
 };
 
-type OpenBlock =
+/** A block by index; it stays after its stop, so a late text or thinking delta reads as it always did. */
+type Block = { stopped: boolean } & (
   | {
       readonly kind: "tool_use";
       readonly id: string;
@@ -426,16 +427,17 @@ type OpenBlock =
       readonly oaiIndex: number;
       json: string;
     }
-  | { readonly kind: "thinking"; thinking: string; signature: string }
+  | { readonly kind: "thinking"; readonly block: { type: "thinking"; thinking: string; signature: string } }
   | { readonly kind: "redacted_thinking"; readonly block: RedactedThinkingBlock }
-  | { readonly kind: "other" };
+  | { readonly kind: "other" }
+);
 
 interface Reading {
   readonly content: string[];
   readonly thinking: string[];
   readonly thinkingBlocks: ThinkingBlock[];
   readonly toolCalls: ToolCall[];
-  readonly open: Map<number, OpenBlock>;
+  readonly blocks: Map<number, Block>;
   usage: AnthropicUsage;
   stopReason: string;
   model: string;
@@ -456,14 +458,6 @@ function mergeUsage(acc: AnthropicUsage, next: AnthropicUsage | undefined): Anth
   };
 }
 
-/** The block a delta or a stop names; none open means the stream is malformed. */
-function openBlock(r: Reading, event: EventOf<"content_block_delta" | "content_block_stop">): OpenBlock {
-  const block = r.open.get(event.index);
-  if (block === undefined)
-    throw new ProviderEventError(`Anthropic stream event ${event.type} names no open block`);
-  return block;
-}
-
 async function startBlock(
   r: Reading,
   event: EventOf<"content_block_start">,
@@ -473,7 +467,8 @@ async function startBlock(
   if (block?.type === "tool_use") {
     const oaiIndex = r.nextToolIndex++;
     const name = block.name ?? "";
-    r.open.set(event.index, {
+    r.blocks.set(event.index, {
+      stopped: false,
       kind: "tool_use",
       id: block.id || `call_${oaiIndex}`,
       name,
@@ -483,32 +478,36 @@ async function startBlock(
     const onTool = rappels.onToolCallDelta;
     if (onTool) await sansErreur(() => onTool(oaiIndex, name, ""));
   } else if (block?.type === "thinking")
-    r.open.set(event.index, {
+    r.blocks.set(event.index, {
+      stopped: false,
       kind: "thinking",
-      thinking: block.thinking ?? "",
-      signature: block.signature ?? "",
+      block: { type: "thinking", thinking: block.thinking ?? "", signature: block.signature ?? "" },
     });
-  else if (block?.type === "redacted_thinking") r.open.set(event.index, { kind: "redacted_thinking", block });
-  else r.open.set(event.index, { kind: "other" });
+  else if (block?.type === "redacted_thinking")
+    r.blocks.set(event.index, { stopped: false, kind: "redacted_thinking", block });
+  else r.blocks.set(event.index, { stopped: false, kind: "other" });
 }
 
+/** Text and thinking read whatever block they name; tool arguments only reach a tool block still open. */
 async function applyDelta(
   r: Reading,
   event: EventOf<"content_block_delta">,
   rappels: Rappels,
 ): Promise<void> {
-  const block = openBlock(r, event);
+  const block = r.blocks.get(event.index);
   const delta = event.delta;
   if (delta?.type === "text_delta" && delta.text) {
     r.content.push(delta.text);
     if (rappels.onContentToken) await rappels.onContentToken(delta.text);
   } else if (delta?.type === "thinking_delta" && delta.thinking) {
-    if (block.kind === "thinking") block.thinking += delta.thinking;
+    if (block?.kind === "thinking") block.block.thinking += delta.thinking;
     r.thinking.push(delta.thinking);
     if (rappels.onThinkingToken) await rappels.onThinkingToken(delta.thinking);
-  } else if (delta?.type === "signature_delta" && block.kind === "thinking")
-    block.signature += delta.signature ?? "";
-  else if (delta?.type === "input_json_delta" && block.kind === "tool_use") {
+  } else if (delta?.type === "signature_delta" && block?.kind === "thinking")
+    block.block.signature += delta.signature ?? "";
+  else if (delta?.type === "input_json_delta") {
+    if (block?.kind !== "tool_use" || block.stopped)
+      throw new ProviderEventError(`Anthropic stream event ${event.type} names no open tool block`);
     const fragment = delta.partial_json ?? "";
     block.json += fragment;
     const onTool = rappels.onToolCallDelta;
@@ -517,7 +516,7 @@ async function applyDelta(
 }
 
 /** The tool call of a finished block; arguments that are not JSON (cut by the output cap) become `{}`. */
-function toolCall(r: Reading, block: Extract<OpenBlock, { kind: "tool_use" }>): ToolCall {
+function toolCall(r: Reading, block: Extract<Block, { kind: "tool_use" }>): ToolCall {
   let args = block.json.trim() || "{}";
   try {
     parseJsonPy(args);
@@ -529,11 +528,15 @@ function toolCall(r: Reading, block: Extract<OpenBlock, { kind: "tool_use" }>): 
   return { id: block.id, type: "function", function: { name: block.name, arguments: args } };
 }
 
+/** A block is emitted once; a stop for a block that is not open (never started, or already stopped) changes nothing. */
 function stopBlock(r: Reading, event: EventOf<"content_block_stop">): void {
-  const block = openBlock(r, event);
-  r.open.delete(event.index);
-  if (block.kind === "thinking")
-    r.thinkingBlocks.push({ type: "thinking", thinking: block.thinking, signature: block.signature });
+  const block = r.blocks.get(event.index);
+  if (block === undefined || block.stopped) {
+    log.debug("[llm] anthropic stream stop for a block that is not open, ignored");
+    return;
+  }
+  block.stopped = true;
+  if (block.kind === "thinking") r.thinkingBlocks.push(block.block);
   else if (block.kind === "redacted_thinking") r.thinkingBlocks.push({ ...block.block });
   else if (block.kind === "tool_use") r.toolCalls.push(toolCall(r, block));
 }
@@ -594,7 +597,7 @@ export async function consumeStream(
     thinking: [],
     thinkingBlocks: [],
     toolCalls: [],
-    open: new Map(),
+    blocks: new Map(),
     usage: {},
     stopReason: "",
     model: typeof body["model"] === "string" ? body["model"] : "",

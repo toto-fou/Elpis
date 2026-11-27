@@ -9,7 +9,8 @@ import { ProviderEventError } from "../reprises";
 const log = journal("anthropic");
 
 const text = z.string().nullish();
-const index = z.int().nonnegative();
+/** Absent: block 0, a stream without block indexes being a single block; present, a safe integer ≥ 0. */
+const index = z.int().nonnegative().default(0);
 const count = z.int().nonnegative().nullish();
 
 /** Token counts of one event; a count left out or `null` is not reported by that event. */

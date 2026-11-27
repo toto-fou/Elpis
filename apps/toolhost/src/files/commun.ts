@@ -100,7 +100,7 @@ type ContextHit = GrepHit & { match_start: number; match_end: number };
 /** The hit with its match positions, or a failure when the agent sent a file name or a hit without them. */
 export function contextHit(h: GrepHit | GrepFileHit): ContextHit {
   if (!("line" in h) || h.match_start === undefined || h.match_end === undefined)
-    throw new Error("grep hit without match positions");
+    throw new AgentError("bad_response", "grep hit without match positions");
   return { ...h, match_start: h.match_start, match_end: h.match_end };
 }
 

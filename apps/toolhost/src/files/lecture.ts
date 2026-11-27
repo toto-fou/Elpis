@@ -384,7 +384,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
         return [l, tr, bi, t] as const;
       });
       const truncated = tronque || bilan?.hits_truncated === true || bilan?.timed_out === true;
-      const items = trouves.map((h) => apercuRecherche(h, apercu));
+      const items = await parAgent("Recherche", async () => trouves.map((h) => apercuRecherche(h, apercu)));
       return reponseJson(r, { items, errors: liste.errors, truncated });
     }),
     routeLecture("GET", "/api/sandbox/download", async (q, r) => {

@@ -2826,7 +2826,7 @@
   },
   "apps/toolhost/src/reponse-agent.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/toolhost/src/sandbox/console.ts": {
@@ -2857,11 +2857,6 @@
   "apps/toolhost/src/terminal/pty.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/toolhost/src/terminal/quota.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "apps/toolhost/src/terminal/routes.ts": {

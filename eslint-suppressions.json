@@ -724,7 +724,7 @@
   },
   "apps/core/src/llm/reprises.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 6
     }
   },
   "apps/core/src/llm/routes.ts": {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`), sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
 import { ErreurPython, intPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
+import { envInt } from "@elpis/config";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
@@ -144,12 +145,7 @@ export async function declaredWindow(connectorId: unknown): Promise<number> {
 }
 
 export function envDefault(): number {
-  try {
-    return Math.max(0, intPy(process.env["LLM_REMOTE_N_CTX"] || 0));
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return 0;
-    throw e;
-  }
+  return Math.max(0, envInt(process.env, "LLM_REMOTE_N_CTX") ?? 0);
 }
 
 /** Ce que la résolution lit d'une cible (une `LlmTarget` ou tout objet de même forme). */

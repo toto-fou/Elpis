@@ -1,19 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
-import {
-  estDict,
-  floatPy,
-  getPy,
-  intPy,
-  maxPy,
-  minPy,
-  splitPy,
-  strPy,
-  veritePy,
-  warnThrottled,
-  ErreurPython,
-  safeSlice,
-} from "@elpis/common";
+import { estDict, getPy, intPy, splitPy, strPy, veritePy, warnThrottled, safeSlice } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
 
 import { journal } from "../journal";
@@ -73,12 +60,7 @@ function cfg(nom: string, defaut: number): number {
 }
 
 function codeStatut(e: HTTPStatusError): number {
-  try {
-    return intPy(e.response.statusCode);
-  } catch (e2) {
-    warnThrottled("[llm] provider status code unreadable", e2);
-    return 0;
-  }
+  return e.response.statusCode;
 }
 
 /** Rejouer la MÊME requête reproduira l'erreur : 4xx hors 408, 409 et 429. */
@@ -318,33 +300,32 @@ export function parseHttpDate(raw: string, nowS: number): number | null {
   return Date.UTC(year, month, day, h, mi, s) / 1000;
 }
 
-/** Délai d'un `Retry-After` (secondes ou date HTTP) ou `retry-after-ms`, borné à `RETRY_AFTER_CAP_S` ; `null` sans en-tête lisible. */
+const DECIMAL_SECONDS = /^\+?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+/** A header value read as a delay: finite, non-negative decimal text; anything else is no usable header. */
+function headerNumber(text: string): number | null {
+  const trimmed = text.trim();
+  if (!DECIMAL_SECONDS.test(trimmed)) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Delay of a `retry-after-ms` or `Retry-After` header (seconds or HTTP date), capped at `RETRY_AFTER_CAP_S`; the first usable header wins, `null` when none is. */
 export function retryAfterSeconds(
   e: unknown,
   maintenant: () => number = () => Date.now() / 1000,
 ): number | null {
   if (!(e instanceof HTTPStatusError)) return null;
-  let brut: string;
-  try {
-    brut = (e.response.headers.get("retry-after-ms") || "").trim();
-    if (brut) return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, floatPy(brut) / 1000.0));
-    brut = (e.response.headers.get("retry-after") || "").trim();
-  } catch (e2) {
-    if (e2 instanceof ErreurPython) return null;
-    throw e2;
-  }
+  const capped = (seconds: number): number => Math.max(0.0, Math.min(RETRY_AFTER_CAP_S, seconds));
+  const ms = headerNumber(e.response.headers.get("retry-after-ms") ?? "");
+  if (ms !== null) return capped(ms / 1000.0);
+  const brut = (e.response.headers.get("retry-after") ?? "").trim();
+  const secondes = headerNumber(brut);
+  if (secondes !== null) return capped(secondes);
   if (!brut) return null;
-  let secondes: number;
-  try {
-    secondes = floatPy(brut);
-  } catch (e2) {
-    if (!(e2 instanceof ErreurPython)) throw e2;
-    const now = maintenant();
-    const quand = parseHttpDate(brut, now);
-    if (quand === null) return null;
-    secondes = quand - now;
-  }
-  return maxPy(0.0, minPy(RETRY_AFTER_CAP_S, secondes));
+  const now = maintenant();
+  const quand = parseHttpDate(brut, now);
+  return quand === null ? null : capped(quand - now);
 }
 
 export type EstAnnule = (() => boolean) | null | undefined;

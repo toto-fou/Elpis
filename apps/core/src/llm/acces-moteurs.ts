@@ -20,6 +20,7 @@ import { estTableAbsente } from "@elpis/db";
 
 import { journal } from "../journal";
 import { listSharedConnectors } from "./connecteurs";
+import { readManageFlag } from "./engine-policy-schema";
 import { BUILTIN_KEY, connectorKey } from "./moteurs";
 import type { PortAccesMoteurs } from "./ports";
 
@@ -174,7 +175,7 @@ export function decodeRow(engineKeysRaw: unknown, manageRaw: unknown): Politique
   }
   return {
     engine_keys: keys,
-    can_manage_models: manageRaw === null || manageRaw === undefined ? null : veritePy(manageRaw),
+    can_manage_models: readManageFlag(manageRaw),
   };
 }
 
@@ -383,12 +384,12 @@ export function resolveAccess(
   let gestion: boolean;
   let sourceGestion: string;
   if (up.can_manage_models !== null && up.can_manage_models !== undefined) {
-    gestion = up.can_manage_models;
+    gestion = veritePy(up.can_manage_models);
     sourceGestion = "user";
   } else {
     const vals = groupes
       .filter((g) => g.can_manage_models !== null && g.can_manage_models !== undefined)
-      .map((g) => g.can_manage_models === true);
+      .map((g) => veritePy(g.can_manage_models));
     if (vals.length > 0) {
       gestion = vals.some((v) => v);
       sourceGestion = "groups";

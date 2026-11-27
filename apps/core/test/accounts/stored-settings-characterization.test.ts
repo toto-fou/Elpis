@@ -258,8 +258,14 @@ describe("other keys read through public functions", () => {
           `{"compression_threshold_pct": ${f}, "compression_threshold_tokens": ${f}, "compression_max_rounds": ${f}}`,
         ),
       );
-      const pct = resolveThreshold({ compression_threshold_pct: s["compression_threshold_pct"] });
-      const tok = resolveThreshold({ compression_threshold_tokens: s["compression_threshold_tokens"] });
+      const pct = resolveThreshold({
+        ...s,
+        compression_threshold_tokens: 0,
+      });
+      const tok = resolveThreshold({
+        ...s,
+        compression_threshold_pct: 0,
+      });
       out.push(
         `${f}: pct=${pct.pct}/${pct.mode} tokens=${tok.tokens}/${tok.mode} rounds=${resolveMaxRounds(s)}`,
       );

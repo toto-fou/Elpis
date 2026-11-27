@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { parseStoredSettings } from "@elpis/auth";
 import type * as Auth from "@elpis/auth";
 import { CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -802,13 +803,13 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
   });
 
   it("stdio d'un propriétaire non admin écarté ; commande postée sans correspondance jetée ; sentinelle reconstruite", async () => {
-    const reglages = {
+    const reglages = parseStoredSettings({
       mcp_servers: [
         { id: "s1", name: "Local", type: "stdio", command: "python", args: ["-m", "x"] },
         { id: "h1", name: "Wiki", type: "http", url: "http://wiki.example.com/mcp" },
       ],
       shared_mcp_visible: [],
-    };
+    }).settings;
     const snapshot = [
       { id: "s1", name: "Local", type: "stdio" },
       { id: "h1", name: "Wiki", type: "http" },
@@ -822,7 +823,9 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
       { type: "stdio", name: "zz", command: "sh -c 'id > /tmp/x'" },
       { type: "http", name: "yy", url: "http://10.0.0.5:8080/mcp" },
     ];
-    expect(await P.rehydrateMcpSecrets(b, poste, { mcp_servers: [] }, true)).toEqual([]);
+    expect(
+      await P.rehydrateMcpSecrets(b, poste, parseStoredSettings({ mcp_servers: [] }).settings, true),
+    ).toEqual([]);
     const sentinelle = [
       {
         type: "sse",
@@ -834,7 +837,7 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
         filter_categories: ["fs"],
       },
     ];
-    expect(await P.rehydrateMcpSecrets(b, sentinelle, {})).toEqual([
+    expect(await P.rehydrateMcpSecrets(b, sentinelle, parseStoredSettings({}).settings)).toEqual([
       { type: "stdio", name: "Outils Locaux", command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
     ]);
     expect(await P.rehydrateMcpSecrets(b, null, null)).toEqual([]);
@@ -853,7 +856,7 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
         userId: 1,
         username: "alice",
       });
-      const reglages = {
+      const reglages = parseStoredSettings({
         mcp_servers: [
           {
             id: "server_1754",
@@ -865,7 +868,7 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
             secret_id: sid,
           },
         ],
-      };
+      }).settings;
       for (const snap of [
         [{ id: "server_1754", name: "x", type: "sse" }],
         [{ url: "http://perso.example.com/mcp", type: "sse" }],

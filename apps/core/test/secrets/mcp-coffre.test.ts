@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { parseStoredSettings } from "@elpis/auth";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -361,7 +362,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
       [],
       [{ id: "a", name: "A", type: "http", url: "https://a/mcp", auth_mode: "bearer", auth_secret: "v1" }],
     );
-    const reglages = { mcp_servers: liste };
+    const reglages = parseStoredSettings({ mcp_servers: liste }).settings;
     const sid = liste[0]?.["secret_id"] as number;
     expect(await resolvePersonal(t.base, alice, reglages, "a", { confiance: true })).toMatchObject({
       authorization: "Bearer v1",

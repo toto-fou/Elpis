@@ -15,7 +15,7 @@ function flag(fallback: boolean) {
   return z.preprocess(unsetWhenNull, BOOLEAN_FORMS.default(fallback));
 }
 
-/** A protection read as off when it holds `null`, as the old readers did (`veritePy(null)`): `null` is not "unset" here, so it falls back to the restrictive value. */
+/** A protection holding `null` is not "unset": it does not parse here, so it takes its restrictive value (off). */
 function protectionFlag(fallback: boolean) {
   return BOOLEAN_FORMS.default(fallback);
 }

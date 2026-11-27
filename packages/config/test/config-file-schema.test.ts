@@ -606,6 +606,8 @@ describe("executors: the sandbox section", () => {
         `case ${i}: view not read back as is`,
       ).toBe(true);
     }
+  });
+});
 
 describe("session settings and token policy keys (read by packages/auth)", () => {
   const session = (key: string, value: unknown) => read({ security: { session: { [key]: value } } });

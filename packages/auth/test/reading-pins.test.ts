@@ -39,13 +39,14 @@ async function outcome(run: () => unknown): Promise<string> {
   }
 }
 
-type Table = Record<string, Record<string, string>>;
+type Table = Record<string, unknown>;
+type Forms = Record<string, Record<string, string>>;
 
 async function table(
   forms: Record<string, readonly string[]>,
   run: (field: string, form: string) => unknown,
-): Promise<Table> {
-  const out: Table = {};
+): Promise<Forms> {
+  const out: Forms = {};
   for (const [field, list] of Object.entries(forms)) {
     out[field] = {};
     for (const form of list)

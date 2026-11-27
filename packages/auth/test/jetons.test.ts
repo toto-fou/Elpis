@@ -88,8 +88,20 @@ describe("vecteurs Python (accounts/tokens.py)", () => {
     }
   });
 
-  it.each(J.politiques.map((c) => [JSON.stringify(c.config), c] as const))("policy %s", (_n, c) => {
+  // Retired: `max_days: "abc"` read as the default of 90; an unreadable limit now takes the restrictive value (pinned below).
+  it.each(
+    J.politiques
+      .filter((c) => c.config["mcp.tokens.max_days"] !== "abc")
+      .map((c) => [JSON.stringify(c.config), c] as const),
+  )("policy %s", (_n, c) => {
     expect(politique(imbriquer(c.config))).toEqual(c.politique);
+  });
+
+  it("an unreadable lifetime or quota limit takes the restrictive value", () => {
+    expect(politique({ mcp: { tokens: { max_days: "abc", max_per_user: "abc" } } })).toMatchObject({
+      max_days: 1,
+      max_per_user: 1,
+    });
   });
 });
 

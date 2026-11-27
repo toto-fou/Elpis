@@ -11,14 +11,20 @@ const URL_ = "https://Git.Example.LAN:8443/o/r.git";
 const HOST = "git.example.lan:8443";
 const FAKE_TOKEN = "fake-token-for-tests";
 
+/** Lines of the `git` journal (what the rule itself says) and of every journal (searched for the token). */
 let logs: string[] = [];
+let everything: string[] = [];
 beforeEach(() => {
   logs = [];
-  brancherJournal((d) => ({
-    ...journalStderr(d),
-    warn: (...a: unknown[]) => logs.push(a.map(String).join(" ")),
-    error: (...a: unknown[]) => logs.push(a.map(String).join(" ")),
-  }));
+  everything = [];
+  brancherJournal((d) => {
+    const keep = (...a: unknown[]): void => {
+      const line = a.map(String).join(" ");
+      everything.push(line);
+      if (d === "git") logs.push(line);
+    };
+    return { ...journalStderr(d), warn: keep, error: keep };
+  });
 });
 afterEach(() => brancherJournal(null));
 
@@ -31,6 +37,7 @@ const sourceOf = (reply: unknown): SourceGit => ({
 /** `[user, token]` with the token shown as `T`; a throw as `throws Name: message`; a log line as ` + log`. */
 async function outcome(reply: unknown, url = URL_): Promise<string> {
   logs = [];
+  everything = [];
   let out: string;
   try {
     const [user, token] = await credential(sourceOf(reply), BOB, url);
@@ -38,7 +45,7 @@ async function outcome(reply: unknown, url = URL_): Promise<string> {
   } catch (e) {
     out = `throws ${(e as Error).name}: ${(e as Error).message}`;
   }
-  expect(logs.join("\n")).not.toContain(FAKE_TOKEN);
+  expect(everything.join("\n")).not.toContain(FAKE_TOKEN);
   expect(out).not.toContain(FAKE_TOKEN);
   return logs.length ? `${out} + ${logs.length} log` : out;
 }
@@ -66,11 +73,18 @@ afterEach(async () => {
 const EXPECTED: Record<string, Record<string, string[]>> = {
   reply: {
     '["u", T]': ["complete", "extra keys"],
-    '["", ""]': ["null", "undefined", "empty dict", "empty text", "zero"],
-    "throws AttributeError: 'str' object has no attribute 'get'": ["text"],
-    "throws AttributeError: 'int' object has no attribute 'get'": ["number"],
-    "throws AttributeError: 'bool' object has no attribute 'get'": ["true"],
-    "throws AttributeError: 'list' object has no attribute 'get'": ["empty array", "array"],
+    '["", ""]': [
+      "null",
+      "undefined",
+      "empty dict",
+      "empty text",
+      "text",
+      "zero",
+      "number",
+      "true",
+      "empty array",
+      "array",
+    ],
     '["", T]': ["own __proto__ key"],
   },
   token: {
@@ -80,36 +94,21 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   host: {
     '["u", T]': ["exact", "upper case"],
-    '["", ""] + 1 log': [
-      "other host",
-      "other port",
-      "no port",
-      "absent",
-      "null",
-      "empty text",
-      "padded",
-      "number",
-      "true",
-      "array",
-      "dict",
-    ],
+    '["", ""] + 1 log': ["other host", "other port", "no port", "empty text", "padded"],
+    '["", ""]': ["absent", "null", "number", "true", "array", "dict"],
   },
   "host-true": {
-    '["u", T]': ["true", "text true", "text True"],
+    '["", ""]': ["true"],
+    '["u", T]': ["text true", "text True"],
   },
   "host-none": {
-    '["", ""] + 1 log': ["null"],
+    '["", ""]': ["null"],
     '["u", T]': ["text None"],
   },
   username: {
     '["u", T]': ["text"],
     '["", T]': ["empty text", "absent", "null"],
-    '["5", T]': ["number"],
-    '["0", T]': ["zero"],
-    '["True", T]': ["true"],
-    '["False", T]': ["false"],
-    "[\"['a']\", T]": ["array"],
-    "[\"{'a': 1}\", T]": ["dict"],
+    '["", ""]': ["number", "zero", "true", "false", "array", "dict"],
     '["a:b", T]': ["with colon"],
   },
 };

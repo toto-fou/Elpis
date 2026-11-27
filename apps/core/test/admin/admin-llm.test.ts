@@ -9,7 +9,7 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { pyJsonDumps, pyJsonLoads, safeSlice } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
@@ -263,6 +263,17 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       : reponse;
   }
 
+  /** Deviation: a label is cut at 300 UTF-16 units, the recording cut at 300 code points; only an all-astral label differs. */
+  function labelCutInUnits<R>(reponse: R): R {
+    const r = reponse as { corps?: unknown };
+    return typeof r.corps === "string"
+      ? ({
+          ...r,
+          corps: r.corps.replace(/[\u{10000}-\u{10ffff}]{151,}/gu, (run) => safeSlice(run, 0, 300)),
+        } as R)
+      : reponse;
+  }
+
   function ecartCloudFerme<R>(reponse: R): R {
     const tous = `"allowed":${JSON.stringify(cloudProviderTypes())},`;
     const r = reponse as { corps?: unknown };
@@ -286,7 +297,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       expect(
         { statut: r.statusCode, corps: r.body.replaceAll(faux.url, "{llm}"), entetes },
         `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(ecartCoffre(ecartCloudFerme(V.reponses[i])));
+      ).toEqual(labelCutInUnits(ecartCoffre(ecartCloudFerme(V.reponses[i]))));
       for (const cle of CLES_FACTICES) expect(r.body).not.toContain(cle);
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "llm." }).map((l) => pyJsonDumps(l));

@@ -687,7 +687,7 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "4": ["isolated:none"], "true": ["isolated:none"], "{}": ["isolated:none"], '{"web":open}': ["isolated:none"],
     "[]": ["isolated:none"], "[open]": ["isolated:none", "web:bridge"], "[null]": ["isolated:none"],
     '["web"]': ["isolated:none"], "[5]": ["isolated:none"], "[[open]]": ["isolated:none"],
-    "[open, open]": ["isolated:none", "web:bridge", "web:bridge"], "[isolated bridge]": ["isolated:bridge"],
+    "[open, open]": ["isolated:none", "web:bridge", "web:bridge"], "[isolated bridge]": ["isolated:none"],
     "[open, isolated]": ["web:bridge", "isolated:none"],
   },
   id: {

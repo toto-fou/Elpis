@@ -1,0 +1,1264 @@
+// SPDX-License-Identifier: MIT
+/** packages/browser/test/characterization-inputs.test.ts — how the package reads the replies of the browser service, tool calls and results, chat messages, AX rows and network profiles today; each field is tried in the same forms and the outcomes are grouped (one expected value per outcome). */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { adresseIpOuNul, brancherJournal, journalStderr } from "@elpis/common";
+import type { AdresseIp } from "@elpis/common";
+import { initialiserBase } from "@elpis/db";
+import { ouvrirBaseDeTest } from "@elpis/db/test";
+import type { BaseDeTest } from "@elpis/db/test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  detectSessionUrl,
+  findPath,
+  loadDomTree,
+  recordAction,
+  recordInspection,
+  searchNodes,
+  siteSignal,
+} from "../src";
+import {
+  axExtractNodesFromInspect,
+  ClientNavigateur,
+  refusSessionDAutrui,
+  screenshotResult,
+} from "../src/client";
+import {
+  extractPwScreenshotUrl,
+  extractPwVisionCapture,
+  getPwSessionOwner,
+  pwOwnerPath,
+  pwVerbOf,
+  registerPwSessionOwner,
+  trackPwSessionOwnership,
+  unregisterPwSessionOwner,
+} from "../src/session";
+import { jugeRelaisBac } from "../src/url";
+import type { HoteNavigateur } from "../src/url";
+import { urlCouranteDeSession } from "../src/url-session";
+
+// ── Harness: PROBE_OUT=<file> records the outcomes; otherwise they are compared with EXPECTED (grouped by outcome) ──
+
+const ABSENT = Symbol("absent");
+const PROBE = process.env["PROBE_OUT"];
+const recorded: Record<string, string> = {};
+const vus = new Set<string>();
+
+const show = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) =>
+    x === undefined
+      ? "__undefined__"
+      : typeof x === "bigint"
+        ? `${x}n`
+        : typeof x === "number" && !Number.isFinite(x)
+          ? String(x)
+          : x,
+  );
+
+/** Runs one case `<group>/<label>`; the group's outcomes are listed in EXPECTED (the usual one, then the labels that differ). */
+async function pin(id: string, produce: () => unknown): Promise<void> {
+  let out: string;
+  try {
+    out = show(await produce());
+  } catch (e) {
+    out = `throws ${(e as Error).constructor.name}: ${(e as Error).message}`;
+  }
+  if (PROBE !== undefined) {
+    recorded[id] = out;
+    return;
+  }
+  const cut = id.lastIndexOf("/");
+  const groupe = EXPECTED[id.slice(0, cut)];
+  const label = id.slice(cut + 1);
+  vus.add(id);
+  const attendu =
+    groupe === undefined
+      ? undefined
+      : (Object.entries(groupe[1]).find(([, l]) => l.includes(label))?.[0] ?? groupe[0]);
+  expect(out, id).toBe(attendu);
+}
+
+const FORMES: [string, unknown][] = [
+  ["absent", ABSENT],
+  ["null", null],
+  ["string", "abc"],
+  ["number", 7],
+  ["zero", 0],
+  ["float", 1.5],
+  ["true", true],
+  ["false", false],
+  ["empty", ""],
+  ["array", ["x"]],
+  ["object", { a: 1 }],
+];
+const forms = (normal: unknown): [string, unknown][] => [["normal", normal], ...FORMES];
+const avec = (base: Record<string, unknown>, key: string, value: unknown): Record<string, unknown> => {
+  const o = { ...base };
+  if (value === ABSENT) delete o[key];
+  else o[key] = value;
+  return o;
+};
+/** Every field of `base` in every form; the case id is `<group>/<field>/<form>`. */
+async function grid(
+  group: string,
+  base: Record<string, unknown>,
+  fn: (o: Record<string, unknown>) => unknown,
+): Promise<void> {
+  for (const key of Object.keys(base))
+    for (const [label, value] of forms(base[key]))
+      await pin(`${group}/${key}/${label}`, () => fn(avec(base, key, value)));
+}
+const PROTO = JSON.parse(
+  '{"__proto__": {"error": "inherited", "action": "inherited"}, "constructor": 5}',
+) as Record<string, unknown>;
+
+// ── Fake browser service ──
+
+let dossier = "";
+let serveur: Server;
+let socket = "";
+let rep = { statut: 200, texte: "{}" };
+beforeAll(async () => {
+  dossier = mkdtempSync(join(tmpdir(), "elpis-nav-caract-"));
+  socket = join(dossier, "s.sock");
+  serveur = createServer((_req, res) => {
+    res.writeHead(rep.statut, { "content-type": "application/json" });
+    res.end(rep.texte);
+  });
+  await new Promise<void>((fin) => serveur.listen(socket, fin));
+  process.env["PW_OWNERS_DIR"] = join(dossier, "owners");
+});
+afterAll(async () => {
+  serveur.closeAllConnections();
+  await new Promise<void>((fin) => serveur.close(() => fin()));
+  rmSync(dossier, { recursive: true, force: true });
+  delete process.env["PW_OWNERS_DIR"];
+});
+const service = (): { socket: string; jeton: string } => ({ socket, jeton: "" });
+const client = (): ClientNavigateur =>
+  new ClientNavigateur({ owner: "alice", service: service(), delaiS: 5 });
+const reponse = (statut: number, corps: unknown): void => {
+  rep = { statut, texte: typeof corps === "string" ? corps : show(corps) };
+};
+let warnings: string[] = [];
+beforeEach(() => {
+  warnings = [];
+  brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => warnings.push(a.join(" ")) }));
+});
+afterEach(() => brancherJournal(null));
+
+// ── 1. Error reply of the service ──
+
+describe("error reply read by req", () => {
+  const corps = {
+    error: "boom",
+    code: "my_code",
+    fix: "do x",
+    tab_hint: "on tab 2",
+    active_tab: 1,
+    total_tabs: 2,
+    suggestions: ["a"],
+  };
+  it("each field in each form, status 500", async () => {
+    await grid("req500", corps, async (o) => (reponse(500, o), client().req("GET", "/x")));
+  });
+  it("error and code on other statuses", async () => {
+    for (const statut of [404, 410, 200])
+      for (const key of ["error", "code"])
+        for (const [label, value] of forms(corps[key as "error" | "code"]))
+          await pin(
+            `req${statut}/${key}/${label}`,
+            async () => (reponse(statut, avec(corps, key, value)), client().req("GET", "/x")),
+          );
+  });
+  it("whole bodies", async () => {
+    const bodies: [string, string][] = [
+      ["array", "[1,2]"],
+      ["string", '"boom"'],
+      ["number", "7"],
+      ["null", "null"],
+      ["empty", ""],
+      ["broken", "{broken"],
+      ["proto-own", '{"__proto__": {"error": "inherited"}, "error": "boom", "code": "c1"}'],
+      ["proto-only", '{"__proto__": {"error": "inherited", "code": "c2"}}'],
+      ["constructor", '{"constructor": 5, "error": "boom", "code": "c3"}'],
+      [
+        "context",
+        '{"error":"boom","code":"c4","ok":true,"status":"x","owner":"o","message":"m","extra":{"k":1.0}}',
+      ],
+    ];
+    for (const statut of [500, 200, 404])
+      for (const [label, texte] of bodies)
+        await pin(
+          `reqbody${statut}/${label}`,
+          async () => (reponse(statut, texte), client().req("GET", "/x")),
+        );
+  });
+});
+
+// ── 2. Snapshots: page observation after an action, current url ──
+
+describe("snapshot and result read by finishAct, axGetCurrentUrl, urlCouranteDeSession", () => {
+  it("finishAct", async () => {
+    for (const [label, value] of forms("boom")) {
+      await pin(
+        `finishAct-snapshot-error/${label}`,
+        async () => (
+          reponse(200, avec({ page: 1 }, "error", value)),
+          client().finishAct({ ok: true }, "s1", true)
+        ),
+      );
+      await pin(
+        `finishAct-result-error/${label}`,
+        async () => (
+          reponse(200, { page: 1 }),
+          client().finishAct(avec({ ok: true }, "error", value), "s1", true)
+        ),
+      );
+    }
+    for (const [label, snap] of [
+      ["array", "[1]"],
+      ["string", '"x"'],
+      ["null", "null"],
+      ["broken", "{x"],
+    ] as const)
+      await pin(
+        `finishAct-snapshot-body/${label}`,
+        async () => (reponse(200, snap), client().finishAct({ ok: true }, "s1", true)),
+      );
+    for (const [label, result] of [
+      ["array", [1]],
+      ["string", "x"],
+      ["null", null],
+      ["number", 5],
+    ] as const)
+      await pin(
+        `finishAct-result-type/${label}`,
+        async () => (reponse(200, { page: 1 }), client().finishAct(result, "s1", true)),
+      );
+  });
+  it("urls", async () => {
+    for (const [label, value] of forms("http://a.example/")) {
+      await pin(
+        `axGetCurrentUrl/${label}`,
+        async () => (reponse(200, avec({ url: "x" }, "url", value)), client().axGetCurrentUrl("s1")),
+      );
+      await pin(
+        `urlCouranteDeSession-url/${label}`,
+        async () => (
+          reponse(200, avec({ current_url: "http://c.example/" }, "url", value)),
+          urlCouranteDeSession(service(), "alice", "abcdefgh1")
+        ),
+      );
+      await pin(
+        `urlCouranteDeSession-current_url/${label}`,
+        async () => (
+          reponse(200, avec({ url: "" }, "current_url", value)),
+          urlCouranteDeSession(service(), "alice", "abcdefgh1")
+        ),
+      );
+    }
+    for (const [label, texte, statut] of [
+      ["array", "[1]", 200],
+      ["null", "null", 200],
+      ["string", '"http://s.example/"', 200],
+      ["broken", "{x", 200],
+      ["empty", "", 200],
+      ["status-500", '{"url":"http://a.example/"}', 500],
+      ["proto", '{"__proto__": {"url": "http://p.example/"}}', 200],
+    ] as const) {
+      await pin(
+        `urlCouranteDeSession-body/${label}`,
+        async () => (reponse(statut, texte), urlCouranteDeSession(service(), "alice", "abcdefgh1")),
+      );
+      await pin(
+        `axGetCurrentUrl-body/${label}`,
+        async () => (reponse(statut, texte), client().axGetCurrentUrl("s1")),
+      );
+    }
+  });
+});
+
+// ── 3. Screenshot and inspection replies ──
+
+describe("screenshot and inspection replies", () => {
+  it("screenshotResult", async () => {
+    const base = {
+      screenshot: "shot_abc_1.png",
+      screenshot_step: 3,
+      elements: [{ a: 1 }],
+      error: ABSENT,
+    };
+    await grid("screenshotResult", base, (o) =>
+      screenshotResult(avec(o, "error", o["error"]), { target: "t" }),
+    );
+    for (const [label, value] of forms({ screenshot: "x.png" }))
+      await pin(`screenshotResult-whole/${label}`, () =>
+        screenshotResult(value === ABSENT ? undefined : value),
+      );
+    await pin("screenshotResult-whole/proto", () => screenshotResult(PROTO));
+  });
+  it("axExtractNodesFromInspect", async () => {
+    const item = { role: "button", type: "button", name: "Go", text: "Go" };
+    for (const key of Object.keys(item))
+      for (const [label, value] of forms(item[key as keyof typeof item]))
+        await pin(`axExtract-item-${key}/${label}`, () =>
+          axExtractNodesFromInspect({ interactives: [avec(item, key, value)] }),
+        );
+    for (const [label, value] of forms([item]))
+      await pin(`axExtract-interactives/${label}`, () =>
+        axExtractNodesFromInspect(avec({}, "interactives", value)),
+      );
+    for (const [label, value] of forms({ interactives: [item] }))
+      await pin(`axExtract-whole/${label}`, () =>
+        axExtractNodesFromInspect(value === ABSENT ? undefined : value),
+      );
+    await pin("axExtract-whole/proto", () => axExtractNodesFromInspect(PROTO));
+    await pin("axExtract-items/mixed", () =>
+      axExtractNodesFromInspect({ interactives: [5, null, "x", [1], item] }),
+    );
+  });
+});
+
+// ── 4. Tool calls and tool results seen by the session tracker (security: session ownership) ──
+
+describe("session ownership readers", () => {
+  const SID_A = "SESSIONAAA1";
+  const SID_B = "SESSIONBBB1";
+  it("pwVerbOf", async () => {
+    for (const outil of ["pw_session", "pw_act", "pw_page", "unknown_tool", "constructor", "__proto__"])
+      for (const key of ["action", "do", "op"])
+        for (const [label, value] of forms("go"))
+          await pin(`pwVerbOf-${outil}-${key}/${label}`, () => pwVerbOf(outil, avec({}, key, value)));
+    for (const [label, value] of forms({ action: "go" }))
+      await pin(`pwVerbOf-args/${label}`, () => pwVerbOf("pw_session", value === ABSENT ? undefined : value));
+    await pin("pwVerbOf-args/proto", () => pwVerbOf("pw_page", PROTO));
+    await pin("pwVerbOf-args/second-alias", () => pwVerbOf("pw_act", { action: 5, do: " go " }));
+    await pin("pwVerbOf-args/blank-first", () => pwVerbOf("pw_act", { action: "  ", do: " go " }));
+  });
+  it("a session id of any form: path, owner lookup, refusal", async () => {
+    const ids: [string, unknown][] = [
+      ...forms("abcdefgh1"),
+      ["traversal", "../etc/passwd1"],
+      ["spaces", " abcdefgh1 "],
+      ["long", "a".repeat(65)],
+      ["number8", 12345678],
+    ];
+    for (const [label, value] of ids) {
+      const v = value === ABSENT ? undefined : value;
+      await pin(`pwOwnerPath/${label}`, () => pwOwnerPath(v)?.split("/").at(-1) ?? null);
+      await pin(`getPwSessionOwner/${label}`, () => getPwSessionOwner(v));
+      await pin(`refusSessionDAutrui/${label}`, () => refusSessionDAutrui(v, "alice"));
+    }
+    await registerPwSessionOwner("12345678", "alice");
+    await pin("refusSessionDAutrui-registered-text-id/number8", () => refusSessionDAutrui(12345678, "alice"));
+    await pin("getPwSessionOwner-registered-text-id/number8", () => getPwSessionOwner(12345678));
+    await unregisterPwSessionOwner("12345678");
+  });
+  it("trackPwSessionOwnership", async () => {
+    const remise = async (): Promise<void> => {
+      await unregisterPwSessionOwner(SID_A);
+      await unregisterPwSessionOwner(SID_B);
+    };
+    const suivre = async (args: unknown, resultat: unknown, avant = false): Promise<unknown> => {
+      await remise();
+      if (avant) await registerPwSessionOwner(SID_A, "alice");
+      await trackPwSessionOwnership("pw_session", args, resultat, "alice");
+      const s = [await getPwSessionOwner(SID_A), await getPwSessionOwner(SID_B)];
+      await remise();
+      return s;
+    };
+    for (const key of ["session_id", "sid"])
+      for (const [label, value] of forms(SID_B))
+        await pin(`track-start-${key}/${label}`, () =>
+          suivre(
+            { action: "start" },
+            show(avec({ session_id: "x".repeat(9), sid: "y".repeat(9) }, key, value)),
+          ),
+        );
+    for (const key of ["ok", "error"])
+      for (const [label, value] of forms(key === "ok" ? true : ""))
+        await pin(`track-stop-${key}/${label}`, () =>
+          suivre({ action: "stop", session_id: SID_A }, show(avec({}, key, value)), true),
+        );
+    for (const [label, value] of forms(SID_A))
+      await pin(`track-stop-args-session_id/${label}`, () =>
+        suivre(avec({ action: "stop" }, "session_id", value), show({ ok: true }), true),
+      );
+    for (const [label, value] of forms({ action: "start" }))
+      await pin(`track-args/${label}`, () =>
+        suivre(value === ABSENT ? undefined : value, show({ session_id: SID_B })),
+      );
+    for (const [label, resultat] of [
+      ["undefined", undefined],
+      ["null", null],
+      ["empty", ""],
+      ["object", { ok: true }],
+      ["number", 5],
+      ["json-array", "[1]"],
+      ["json-null", "null"],
+      ["broken", "{x"],
+      ["proto", `{"__proto__": {"session_id": "${SID_B}"}}`],
+    ] as const) {
+      await pin(`track-result-start/${label}`, () => suivre({ action: "start" }, resultat));
+      await pin(`track-result-stop/${label}`, () =>
+        suivre({ action: "stop", session_id: SID_A }, resultat, true),
+      );
+    }
+    await pin("track-cleanup/cleanup", async () => {
+      await remise();
+      await registerPwSessionOwner(SID_A, "alice");
+      await trackPwSessionOwnership("pw_session", { action: "cleanup" }, "{}", "alice");
+      return getPwSessionOwner(SID_A);
+    });
+  });
+  it("extractPwScreenshotUrl and extractPwVisionCapture", async () => {
+    const sid = "abcdef012345";
+    const data = { screenshot: `shot_${sid}_4.png`, screenshot_step: 7 };
+    for (const key of Object.keys(data))
+      for (const [label, value] of forms(data[key as keyof typeof data]))
+        await pin(`screenshotUrl-${key}/${label}`, () =>
+          extractPwScreenshotUrl("pw_page", { session_id: sid }, show(avec(data, key, value)), 1000),
+        );
+    for (const [label, value] of [
+      ["bigint", 5n],
+      ["negative", -1],
+      ["huge", 1e21],
+    ] as const)
+      await pin(`screenshotUrl-step-extra/${label}`, () =>
+        extractPwScreenshotUrl(
+          "pw_page",
+          { session_id: sid },
+          `{"screenshot_step": ${String(value).replace("n", "")}}`,
+          1000,
+        ),
+      );
+    for (const key of ["session_id", "sid"])
+      for (const [label, value] of forms(sid)) {
+        await pin(`screenshotUrl-args-${key}/${label}`, () =>
+          extractPwScreenshotUrl("pw_page", avec({}, key, value), show(data), 1000),
+        );
+        await pin(`visionCapture-args-${key}/${label}`, () =>
+          extractPwVisionCapture(
+            "pw_page",
+            avec({ action: "inspect" }, key, value),
+            show({ vision_screenshot: `vision_${sid}_2.jpg` }),
+          ),
+        );
+      }
+    await pin("screenshotUrl-args-both/session_id-number-sid-valid", () =>
+      extractPwScreenshotUrl("pw_page", { session_id: 5, sid }, show(data), 1000),
+    );
+    await pin("screenshotUrl-args-both/session_id-zero-sid-valid", () =>
+      extractPwScreenshotUrl("pw_page", { session_id: 0, sid }, show(data), 1000),
+    );
+    await pin("screenshotUrl-args-both/session_id-empty-sid-valid", () =>
+      extractPwScreenshotUrl("pw_page", { session_id: "", sid }, show(data), 1000),
+    );
+    for (const [label, value] of forms(`vision_${sid}_2.jpg`))
+      await pin(`visionCapture-name/${label}`, () =>
+        extractPwVisionCapture(
+          "pw_page",
+          { action: "inspect", session_id: sid },
+          show(avec({}, "vision_screenshot", value)),
+        ),
+      );
+    for (const [label, value] of forms({ session_id: sid }))
+      await pin(`screenshotUrl-args/${label}`, () =>
+        extractPwScreenshotUrl("pw_page", value === ABSENT ? undefined : value, show(data), 1000),
+      );
+    for (const [label, resultat] of [
+      ["undefined", undefined],
+      ["empty", ""],
+      ["object", data],
+      ["json-array", "[1]"],
+      ["json-null", "null"],
+      ["broken", "{x"],
+      ["proto", '{"__proto__": {"screenshot_step": 3}}'],
+    ] as const) {
+      await pin(`screenshotUrl-result/${label}`, () =>
+        extractPwScreenshotUrl("pw_page", { session_id: sid }, resultat, 1000),
+      );
+      await pin(`visionCapture-result/${label}`, () =>
+        extractPwVisionCapture("pw_page", { action: "inspect", session_id: sid }, resultat),
+      );
+    }
+  });
+});
+
+// ── 5. Chat messages and AX rows ──
+
+describe("detectSessionUrl and AX rows", () => {
+  let t: BaseDeTest;
+  beforeEach(async () => {
+    t = ouvrirBaseDeTest("sqlite");
+    await initialiserBase(t.base);
+  });
+  afterEach(async () => {
+    await t.fermer();
+  });
+  const SITE = "s.example";
+  const URL_PAGE = `https://${SITE}/page`;
+  const etat = async (): Promise<unknown> => ({
+    nodes: await t.base.all(
+      "SELECT n.path, p.node_key AS parent, n.node_type, n.region_tag, n.role, n.name, n.node_key, n.verified_count, n.stale FROM ax_nodes n LEFT JOIN ax_nodes p ON p.id = n.parent_id ORDER BY n.id",
+    ),
+    selectors: await t.base.all(
+      "SELECT strategy, value, success_count, failure_count FROM ax_selectors ORDER BY id",
+    ),
+  });
+  const vider = async (): Promise<void> => {
+    await t.base.run("DELETE FROM ax_selectors");
+    await t.base.run("DELETE FROM ax_nodes");
+  };
+  const graine = async (stale = 1): Promise<number> => {
+    const id = await t.base.insertId(
+      "INSERT INTO ax_nodes (site, path, parent_id, node_type, region_tag, role, name, node_key, verified_count, last_ok, stale) VALUES (?, '/page', NULL, 'element', 'body', 'button', 'OK', 'button:ok', 5, 1, ?)",
+      [SITE, stale],
+    );
+    await t.base.run(
+      "INSERT INTO ax_selectors (node_id, strategy, value, success_count, failure_count) VALUES (?, 'css', 'a.b', 3, 0)",
+      [id],
+    );
+    return id;
+  };
+  it("detectSessionUrl", async () => {
+    const lire = async (): Promise<string | null> => "http://current.example/";
+    const sid = "abcdef012345";
+    const msg = { role: "tool", content: `{"session_id": "${sid}"}` };
+    for (const [label, value] of [
+      ...forms(msg),
+      ["content-array", { content: [`session_id ${sid}`] }],
+      ["content-object", { content: { session_id: sid } }],
+      ["proto", PROTO],
+    ] as const)
+      await pin(`detectSessionUrl-message/${label}`, () =>
+        detectSessionUrl([value === ABSENT ? undefined : value], "alice", lire),
+      );
+    for (const [label, value] of forms(msg.content))
+      await pin(`detectSessionUrl-content/${label}`, () =>
+        detectSessionUrl([avec(msg, "content", value)], "alice", lire),
+      );
+    for (const [label, list] of [
+      ["null", null],
+      ["empty", []],
+      ["non-dict-first", [msg, 5]],
+      ["null-element", [null, msg]],
+      ["older-first", [msg, { role: "user", content: "x" }]],
+    ] as const)
+      await pin(`detectSessionUrl-list/${label}`, () => detectSessionUrl(list, "alice", lire));
+  });
+  it("recordAction reads the reply of the action and its ancestors", async () => {
+    const result = { status: "ok", error: "", url: URL_PAGE };
+    const enregistrer = async (a: Record<string, unknown>): Promise<unknown> => {
+      const r = await recordAction(t.base, {
+        url: URL_PAGE,
+        role: "button",
+        name: "Go",
+        result,
+        locatorKw: { css: "a.b" },
+        ...a,
+      } as never);
+      const s = [r, await etat()];
+      await vider();
+      return s;
+    };
+    for (const key of ["error", "url"])
+      for (const [label, value] of forms(result[key as "error" | "url"]))
+        await pin(`recordAction-result-${key}/${label}`, () =>
+          enregistrer({ result: avec(result, key, value) }),
+        );
+    for (const [label, value] of forms(result))
+      await pin(`recordAction-result/${label}`, () =>
+        enregistrer({ result: value === ABSENT ? undefined : value }),
+      );
+    const anc = { role: "navigation", tag: "nav", name: "Menu" };
+    for (const key of Object.keys(anc))
+      for (const [label, value] of forms(anc[key as keyof typeof anc]))
+        await pin(`recordAction-ancestor-${key}/${label}`, () =>
+          enregistrer({ ancestors: [avec(anc, key, value)] }),
+        );
+    for (const [label, value] of forms([anc]))
+      await pin(`recordAction-ancestors/${label}`, () =>
+        enregistrer({ ancestors: value === ABSENT ? undefined : value }),
+      );
+  });
+  it("recordInspection reads the nodes found on the page", async () => {
+    const item = { role: "button", type: "button", name: "OK", text: "OK" };
+    for (const key of Object.keys(item))
+      for (const [label, value] of forms(item[key as keyof typeof item]))
+        await pin(`recordInspection-item-${key}/${label}`, async () => {
+          await graine();
+          try {
+            const presents = axExtractNodesFromInspect({ interactives: [avec(item, key, value)] });
+            return [await recordInspection(t.base, URL_PAGE, presents as never), await etat()];
+          } finally {
+            await vider();
+          }
+        });
+  });
+  it("rows: stale flags and counts", async () => {
+    await graine(0);
+    for (const stale of [0, 1, 2, null])
+      await pin(`rows-stale/${String(stale)}`, async () => {
+        await t.base
+          .run("UPDATE ax_nodes SET stale = ?", [stale])
+          .catch((e: unknown) => (e as Error).message);
+        const arbre = await loadDomTree(t.base, SITE, { includeStale: true });
+        return [
+          [...arbre.values()].map((p) => [...p.byId.values()].map((n) => n.stale)),
+          await searchNodes(t.base, SITE, "ok"),
+        ];
+      });
+    await t.base.run("UPDATE ax_nodes SET stale = 0");
+    await pin("rows-signal/one-node", () => siteSignal(t.base, SITE));
+    await pin("rows-signal/failing-read", () =>
+      siteSignal({ ...t.base, get: () => Promise.reject(new Error("db down")) } as never, SITE),
+    );
+    const id = await t.base.get<{ id: number }>("SELECT id FROM ax_nodes");
+    for (const stale of [0, 1, 2])
+      await pin(`rows-findPath-action_stale/${stale}`, async () => {
+        await t.base.run("UPDATE ax_nodes SET stale = ?", [stale]);
+        await t.base.run("DELETE FROM ax_transitions");
+        await t.base.run(
+          "INSERT INTO ax_transitions (site, from_path, action_node_id, to_path, verified_count, last_ok) VALUES (?, '/a', ?, '/b', 2, 1)",
+          [SITE, id?.["id"]],
+        );
+        const r = (await findPath(t.base, SITE, "/b", "/a")) as { found?: unknown; steps?: unknown[] };
+        return { found: r.found, steps: r.steps?.length };
+      });
+  });
+});
+
+// ── 6. Network policy (security): verdicts per destination, profile mode and allowlist ──
+
+describe("browser destination verdicts", () => {
+  const hote: HoteNavigateur = {
+    adresses: ["192.168.50.5", "2001:db8::5"]
+      .map((a) => adresseIpOuNul(a))
+      .filter((a): a is AdresseIp => a !== null),
+    reseaux: [{ version: 4, adresse: 0xac110000n, masque: 0xffff0000n }],
+  };
+  const TABLE: Record<string, string[]> = {
+    "example.org": ["93.184.216.34"],
+    "lan.example": ["10.0.0.7"],
+    "intranet.lan": ["10.0.0.8"],
+    "piege.example": ["93.184.216.34", "127.0.0.1"],
+    "meta.example": ["169.254.169.254"],
+    "prive.example": ["10.1.2.3"],
+    "double.example": ["93.184.216.34", "2001:db8::50"],
+  };
+  const resoudre = async (nom: string): Promise<string[]> => {
+    const a = TABLE[nom];
+    if (a === undefined) throw new Error(`getaddrinfo ENOTFOUND ${nom}`);
+    return a;
+  };
+  const verdict = async (
+    profil: Record<string, unknown>,
+    nom: string,
+    port = 443,
+    allowlist: unknown = [],
+  ): Promise<unknown> => {
+    const v = await jugeRelaisBac(
+      () => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [], ...profil }) as never,
+      { allowlist, hote, resoudre },
+    )(nom, port);
+    return v.ok ? { ok: true, adresses: v.adresses } : { ok: false, motif: v.motif };
+  };
+  const HOTES = [
+    "127.0.0.1",
+    "::1",
+    "169.254.169.254",
+    "0.0.0.0",
+    "192.168.50.5",
+    "172.17.0.3",
+    "piege.example",
+    "meta.example",
+    "lan.example",
+    "prive.example",
+    "example.org",
+    "double.example",
+    "introuvable.example",
+  ];
+  it("every destination under every mode and every plain allowlist", async () => {
+    const modes: [string, unknown][] = [
+      ["bridge", "bridge"],
+      ["none", "none"],
+      ["allowlist_ip", "allowlist_ip"],
+      ["upper", "BRIDGE"],
+      ["number", 5],
+      ["null", null],
+      ["undefined", undefined],
+      ["array", ["bridge"]],
+    ];
+    for (const [label, mode] of modes)
+      for (const h of HOTES)
+        await pin(`mode-${h}/${label}`, () =>
+          verdict({ mode, ips: ["93.184.216.0/24"], domains: ["lan.example"], ports: [443] }, h),
+        );
+    const listes: [string, unknown][] = [
+      ["array", ["intranet.lan"]],
+      ["text-comma", "intranet.lan, 10.0.0.0/8"],
+      ["star", "*.lan"],
+      ["dot", ".example"],
+      ["empty-text", ""],
+      ["empty-array", []],
+      ["network", ["10.0.0.0/24"]],
+      ["case", ["LAN.EXAMPLE ", " Intranet.LAN"]],
+    ];
+    for (const [label, liste] of listes)
+      for (const h of HOTES) await pin(`allowlist-${h}/${label}`, () => verdict({}, h, 443, liste));
+  });
+  it("profile protections and ports", async () => {
+    const base = {
+      mode: "allowlist_ip",
+      ips: ["93.184.216.0/24"],
+      domains: ["lan.example"],
+      ports: [443],
+      block_metadata: true,
+      block_lan: true,
+      block_host: true,
+    };
+    for (const key of ["block_metadata", "block_lan", "block_host"])
+      for (const [label, value] of [
+        ["true", true],
+        ["false", false],
+        ["absent", ABSENT],
+      ] as const)
+        for (const h of ["example.org", "lan.example", "prive.example", "meta.example", "127.0.0.1"])
+          await pin(`protection-${key}-${h}/${label}`, () =>
+            verdict({ ...base, mode: "bridge", ...avec({}, key, value) }, h),
+          );
+    for (const port of [443, 80, 0, 65535])
+      await pin(`port/${port}`, () => verdict(base, "example.org", port));
+    for (const [label, ips] of [
+      ["strings", ["93.184.216.0/24"]],
+      ["mixed", [5, null, "93.184.216.0/24", ["x"], "bad"]],
+      ["none", []],
+    ] as const)
+      for (const h of ["example.org", "lan.example", "prive.example"])
+        await pin(`ips-${h}/${label}`, () => verdict({ ...base, ips, domains: [] }, h));
+  });
+});
+
+// EXPECTED: recorded from the code before the schemas (PROBE_OUT=<file>), never edited by hand: per group, the usual outcome, then the outcomes of the labels that differ.
+// BEGIN EXPECTED
+// prettier-ignore
+const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
+  "req500/error": ["{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["absent"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":null,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["null"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"abc [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":7,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["number"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":0,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["zero"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":1.5,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["float"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":true,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["true"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":false,\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["false"],
+    "{\"ok\":false,\"error\":\"browser_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":\\\"\\\",\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["empty"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":[\\\"x\\\"],\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["array"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"error\\\":{\\\"a\\\":1},\\\"code\\\":\\\"my_code\\\",\\\"fix\\\":\\\"do x\\\",\\\"tab_hint\\\":\\\"on tab 2\\\",\\\"active_tab\\\":1,\\\"total_tabs\\\":2,\\\"suggestions\\\":[\\\"a\\\"]}\"}": ["object"],
+  }],
+  "req500/code": ["{\"ok\":false,\"error\":\"boom\",\"message\":\"boom [on tab 2]\",\"active_tab\":1,\"total_tabs\":2}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["normal"],
+    "{\"ok\":false,\"error\":\"abc\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+  }],
+  "req500/fix": ["{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["normal"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"abc\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"7\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["number"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"1.5\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["float"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"True\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["true"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"['x']\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["array"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"{'a': 1}\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["object"],
+  }],
+  "req500/tab_hint": ["{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["normal"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [abc]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+  }],
+  "req500/active_tab": ["{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"total_tabs\":2,\"suggestions\":[\"a\"],\"active_tab\":null}": ["absent"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":null,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["null"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":\"abc\",\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":7,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["number"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":0,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["zero"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1.5,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["float"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":true,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["true"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":false,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["false"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":\"\",\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["empty"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":[\"x\"],\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["array"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":{\"a\":1},\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["object"],
+  }],
+  "req500/total_tabs": ["{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"suggestions\":[\"a\"],\"total_tabs\":null}": ["absent"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":null,\"suggestions\":[\"a\"]}": ["null"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":\"abc\",\"suggestions\":[\"a\"]}": ["string"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":7,\"suggestions\":[\"a\"]}": ["number"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":0,\"suggestions\":[\"a\"]}": ["zero"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":1.5,\"suggestions\":[\"a\"]}": ["float"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":true,\"suggestions\":[\"a\"]}": ["true"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":false,\"suggestions\":[\"a\"]}": ["false"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":\"\",\"suggestions\":[\"a\"]}": ["empty"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":[\"x\"],\"suggestions\":[\"a\"]}": ["array"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":{\"a\":1},\"suggestions\":[\"a\"]}": ["object"],
+  }],
+  "req500/suggestions": ["{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2}": ["absent"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":null}": ["null"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":\"abc\"}": ["string"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":7}": ["number"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":0}": ["zero"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":1.5}": ["float"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":true}": ["true"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":false}": ["false"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":\"\"}": ["empty"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"x\"]}": ["array"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":{\"a\":1}}": ["object"],
+  }],
+  "req404/error": ["{\"ok\":false,\"error\":\"session_not_found\",\"message\":\"Session not found\",\"fix\":\"start one with pw_session(action='start')\"}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["normal"],
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"abc [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+  }],
+  "req404/code": ["{\"ok\":false,\"error\":\"session_not_found\",\"message\":\"Session not found\",\"fix\":\"start one with pw_session(action='start')\"}", {
+    "{\"ok\":false,\"error\":\"my_code\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["normal"],
+    "{\"ok\":false,\"error\":\"abc\",\"message\":\"boom [on tab 2]\",\"fix\":\"do x\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+  }],
+  "req410/error": ["{\"ok\":false,\"error\":\"session_expired\",\"message\":\"Session expired\",\"fix\":\"reopen with pw_session(action='start')\"}", {}],
+  "req410/code": ["{\"ok\":false,\"error\":\"session_expired\",\"message\":\"Session expired\",\"fix\":\"reopen with pw_session(action='start')\"}", {}],
+  "req200/error": ["{\"error\":\"boom\",\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["absent"],
+    "{\"error\":null,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["null"],
+    "{\"error\":\"abc\",\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+    "{\"error\":7,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["number"],
+    "{\"error\":0,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["zero"],
+    "{\"error\":1.5,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["float"],
+    "{\"error\":true,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["true"],
+    "{\"error\":false,\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["false"],
+    "{\"error\":\"\",\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["empty"],
+    "{\"error\":[\"x\"],\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["array"],
+    "{\"error\":{\"a\":1},\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["object"],
+  }],
+  "req200/code": ["{\"error\":\"boom\",\"code\":\"my_code\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}", {
+    "{\"error\":\"boom\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["absent"],
+    "{\"error\":\"boom\",\"code\":null,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["null"],
+    "{\"error\":\"boom\",\"code\":\"abc\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["string"],
+    "{\"error\":\"boom\",\"code\":7,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["number"],
+    "{\"error\":\"boom\",\"code\":0,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["zero"],
+    "{\"error\":\"boom\",\"code\":1.5,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["float"],
+    "{\"error\":\"boom\",\"code\":true,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["true"],
+    "{\"error\":\"boom\",\"code\":false,\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["false"],
+    "{\"error\":\"boom\",\"code\":\"\",\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["empty"],
+    "{\"error\":\"boom\",\"code\":[\"x\"],\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["array"],
+    "{\"error\":\"boom\",\"code\":{\"a\":1},\"fix\":\"do x\",\"tab_hint\":\"on tab 2\",\"active_tab\":1,\"total_tabs\":2,\"suggestions\":[\"a\"]}": ["object"],
+  }],
+  "reqbody500": ["{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"[1,2]\"}", {
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"\\\"boom\\\"\"}": ["string"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"7\"}": ["number"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"null\"}": ["null"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\"}": ["empty"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{broken\"}": ["broken"],
+    "{\"ok\":false,\"error\":\"c1\",\"message\":\"boom\"}": ["proto-own"],
+    "{\"ok\":false,\"error\":\"service_error\",\"message\":\"Playwright error (500)\",\"fix\":\"{\\\"__proto__\\\": {\\\"error\\\": \\\"inherited\\\", \\\"code\\\": \\\"c2\\\"}}\"}": ["proto-only"],
+    "{\"ok\":false,\"error\":\"c3\",\"message\":\"boom\",\"constructor\":5}": ["constructor"],
+    "{\"ok\":false,\"error\":\"c4\",\"message\":\"boom\",\"extra\":{\"k\":1.0}}": ["context"],
+  }],
+  "reqbody200": ["[1,2]", {
+    "\"boom\"": ["string"],
+    "7": ["number"],
+    "null": ["null"],
+    "{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"Expecting value: line 1 column 1 (char 0)\"}": ["empty"],
+    "{\"ok\":false,\"error\":\"invalid_response\",\"message\":\"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\"}": ["broken"],
+    "{\"__proto__\":{\"error\":\"inherited\"},\"error\":\"boom\",\"code\":\"c1\"}": ["proto-own"],
+    "{\"__proto__\":{\"error\":\"inherited\",\"code\":\"c2\"}}": ["proto-only"],
+    "{\"constructor\":5,\"error\":\"boom\",\"code\":\"c3\"}": ["constructor"],
+    "{\"error\":\"boom\",\"code\":\"c4\",\"ok\":true,\"status\":\"x\",\"owner\":\"o\",\"message\":\"m\",\"extra\":{\"k\":1.0}}": ["context"],
+  }],
+  "reqbody404": ["{\"ok\":false,\"error\":\"session_not_found\",\"message\":\"Session not found\",\"fix\":\"start one with pw_session(action='start')\"}", {
+    "{\"ok\":false,\"error\":\"c1\",\"message\":\"boom\"}": ["proto-own"],
+    "{\"ok\":false,\"error\":\"c3\",\"message\":\"boom\",\"constructor\":5}": ["constructor"],
+    "{\"ok\":false,\"error\":\"c4\",\"message\":\"boom\",\"extra\":{\"k\":1.0}}": ["context"],
+  }],
+  "finishAct-snapshot-error": ["{\"ok\":true}", {
+    "{\"ok\":true,\"page_after\":{\"page\":1}}": ["absent"],
+    "{\"ok\":true,\"page_after\":{\"page\":1,\"error\":null}}": ["null"],
+    "{\"ok\":true,\"page_after\":{\"page\":1,\"error\":0}}": ["zero"],
+    "{\"ok\":true,\"page_after\":{\"page\":1,\"error\":false}}": ["false"],
+    "{\"ok\":true,\"page_after\":{\"page\":1,\"error\":\"\"}}": ["empty"],
+  }],
+  "finishAct-result-error": ["{\"ok\":true,\"error\":\"boom\"}", {
+    "{\"ok\":true,\"page_after\":{\"page\":1}}": ["absent"],
+    "{\"ok\":true,\"error\":null,\"page_after\":{\"page\":1}}": ["null"],
+    "{\"ok\":true,\"error\":\"abc\"}": ["string"],
+    "{\"ok\":true,\"error\":7}": ["number"],
+    "{\"ok\":true,\"error\":0,\"page_after\":{\"page\":1}}": ["zero"],
+    "{\"ok\":true,\"error\":1.5}": ["float"],
+    "{\"ok\":true,\"error\":true}": ["true"],
+    "{\"ok\":true,\"error\":false,\"page_after\":{\"page\":1}}": ["false"],
+    "{\"ok\":true,\"error\":\"\",\"page_after\":{\"page\":1}}": ["empty"],
+    "{\"ok\":true,\"error\":[\"x\"]}": ["array"],
+    "{\"ok\":true,\"error\":{\"a\":1}}": ["object"],
+  }],
+  "finishAct-snapshot-body": ["{\"ok\":true}", {}],
+  "finishAct-result-type": ["[1]", {
+    "\"x\"": ["string"],
+    "null": ["null"],
+    "5": ["number"],
+  }],
+  "axGetCurrentUrl": ["\"\"", {
+    "\"http://a.example/\"": ["normal"],
+    "\"abc\"": ["string"],
+    "7": ["number"],
+    "1.5": ["float"],
+    "true": ["true"],
+    "[\"x\"]": ["array"],
+    "{\"a\":1}": ["object"],
+  }],
+  "urlCouranteDeSession-url": ["\"http://c.example/\"", {
+    "\"http://a.example/\"": ["normal"],
+    "\"abc\"": ["string"],
+    "null": ["number","float","true","array","object"],
+  }],
+  "urlCouranteDeSession-current_url": ["null", {
+    "\"http://a.example/\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "urlCouranteDeSession-body": ["null", {
+    "throws ErreurJsonPy: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)": ["broken"],
+    "throws ErreurJsonPy: Expecting value: line 1 column 1 (char 0)": ["empty"],
+  }],
+  "axGetCurrentUrl-body": ["\"\"", {}],
+  "screenshotResult/screenshot": ["{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}", {
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"abc\",\"screenshot_url\":\"/api/playwright/screenshot/abc\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["string"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":7,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["number"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":0,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["zero"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":1.5,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["float"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":true,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["true"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":false,\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["false"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"\",\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["empty"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":[\"x\"],\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["array"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":{\"a\":1},\"screenshot_url\":null,\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["object"],
+  }],
+  "screenshotResult/screenshot_step": ["{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"elements\":[{\"a\":1}]}", {
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":7,\"elements\":[{\"a\":1}]}": ["number"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":0,\"elements\":[{\"a\":1}]}": ["zero"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":true,\"elements\":[{\"a\":1}]}": ["true"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":false,\"elements\":[{\"a\":1}]}": ["false"],
+  }],
+  "screenshotResult/elements": ["{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3}", {
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}": ["normal"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":\"abc\"}": ["string"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":7}": ["number"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":1.5}": ["float"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":true}": ["true"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[\"x\"]}": ["array"],
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":{\"a\":1}}": ["object"],
+  }],
+  "screenshotResult/error": ["{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"shot_abc_1.png\",\"screenshot_url\":\"/api/playwright/screenshot/shot_abc_1.png\",\"full_page\":false,\"target\":\"t\",\"screenshot_step\":3,\"elements\":[{\"a\":1}]}", {
+    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":\"abc\"}": ["string"],
+    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":7}": ["number"],
+    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":1.5}": ["float"],
+    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":true}": ["true"],
+    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":[\"x\"]}": ["array"],
+    "{\"screenshot\":\"shot_abc_1.png\",\"screenshot_step\":3,\"elements\":[{\"a\":1}],\"error\":{\"a\":1}}": ["object"],
+  }],
+  "screenshotResult-whole": ["{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false}", {
+    "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"x.png\",\"screenshot_url\":\"/api/playwright/screenshot/x.png\",\"full_page\":false}": ["normal"],
+    "\"__undefined__\"": ["absent"],
+    "null": ["null"],
+    "\"abc\"": ["string"],
+    "7": ["number"],
+    "0": ["zero"],
+    "1.5": ["float"],
+    "true": ["true"],
+    "false": ["false"],
+    "\"\"": ["empty"],
+    "[\"x\"]": ["array"],
+  }],
+  "axExtract-item-role": ["[{\"role\":\"button\",\"name\":\"Go\"}]", {
+    "[{\"role\":\"abc\",\"name\":\"Go\"}]": ["string"],
+    "[{\"role\":7,\"name\":\"Go\"}]": ["number"],
+    "[{\"role\":1.5,\"name\":\"Go\"}]": ["float"],
+    "[{\"role\":true,\"name\":\"Go\"}]": ["true"],
+    "[{\"role\":[\"x\"],\"name\":\"Go\"}]": ["array"],
+    "[{\"role\":{\"a\":1},\"name\":\"Go\"}]": ["object"],
+  }],
+  "axExtract-item-type": ["[{\"role\":\"button\",\"name\":\"Go\"}]", {}],
+  "axExtract-item-name": ["[{\"role\":\"button\",\"name\":\"Go\"}]", {
+    "[{\"role\":\"button\",\"name\":\"abc\"}]": ["string"],
+    "[{\"role\":\"button\",\"name\":7}]": ["number"],
+    "[{\"role\":\"button\",\"name\":1.5}]": ["float"],
+    "[{\"role\":\"button\",\"name\":true}]": ["true"],
+    "[{\"role\":\"button\",\"name\":[\"x\"]}]": ["array"],
+    "[{\"role\":\"button\",\"name\":{\"a\":1}}]": ["object"],
+  }],
+  "axExtract-item-text": ["[{\"role\":\"button\",\"name\":\"Go\"}]", {}],
+  "axExtract-interactives": ["[]", {
+    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal"],
+  }],
+  "axExtract-whole": ["[]", {
+    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal"],
+  }],
+  "axExtract-items": ["[{\"role\":\"button\",\"name\":\"Go\"}]", {}],
+  "pwVerbOf-pw_session-action": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-pw_session-do": ["\"\"", {}],
+  "pwVerbOf-pw_session-op": ["\"\"", {}],
+  "pwVerbOf-pw_act-action": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-pw_act-do": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-pw_act-op": ["\"\"", {}],
+  "pwVerbOf-pw_page-action": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-pw_page-do": ["\"\"", {}],
+  "pwVerbOf-pw_page-op": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-unknown_tool-action": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-unknown_tool-do": ["\"\"", {}],
+  "pwVerbOf-unknown_tool-op": ["\"\"", {}],
+  "pwVerbOf-constructor-action": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-constructor-do": ["\"\"", {}],
+  "pwVerbOf-constructor-op": ["\"\"", {}],
+  "pwVerbOf-__proto__-action": ["\"\"", {
+    "\"go\"": ["normal"],
+    "\"abc\"": ["string"],
+  }],
+  "pwVerbOf-__proto__-do": ["\"\"", {}],
+  "pwVerbOf-__proto__-op": ["\"\"", {}],
+  "pwVerbOf-args": ["\"\"", {
+    "\"go\"": ["normal","second-alias","blank-first"],
+  }],
+  "pwOwnerPath": ["null", {
+    "\"abcdefgh1.owner\"": ["normal"],
+    "\"12345678.owner\"": ["number8"],
+  }],
+  "getPwSessionOwner": ["null", {}],
+  "refusSessionDAutrui": ["{\"ok\":false,\"error\":\"not_your_session\",\"message\":\"unknown browser session for this account\",\"fix\":\"pw_session(action='start', url=…) opens (or finds) your own\"}", {
+    "null": ["absent","null","zero","false","empty"],
+  }],
+  "refusSessionDAutrui-registered-text-id": ["null", {}],
+  "getPwSessionOwner-registered-text-id": ["\"alice\"", {}],
+  "track-start-session_id": ["[null,null]", {
+    "[null,\"alice\"]": ["normal"],
+  }],
+  "track-start-sid": ["[null,null]", {}],
+  "track-stop-ok": ["[null,null]", {
+    "[\"alice\",null]": ["false"],
+  }],
+  "track-stop-error": ["[null,null]", {
+    "[\"alice\",null]": ["string","number","float","true","array","object"],
+  }],
+  "track-stop-args-session_id": ["[\"alice\",null]", {
+    "[null,null]": ["normal"],
+  }],
+  "track-args": ["[null,null]", {
+    "[null,\"alice\"]": ["normal"],
+  }],
+  "track-result-start": ["[null,null]", {}],
+  "track-result-stop": ["[null,null]", {
+    "[\"alice\",null]": ["number","json-array","json-null"],
+  }],
+  "track-cleanup": ["\"alice\"", {}],
+  "screenshotUrl-screenshot": ["{\"url\":\"/api/playwright/screenshot/step_abcdef012345_7.jpg?t=1000000\",\"step\":7,\"session_id\":\"abcdef012345\"}", {
+    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
+  }],
+  "screenshotUrl-screenshot_step": ["{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}", {}],
+  "screenshotUrl-step-extra": ["null", {
+    "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_5.jpg?t=1000000\",\"step\":5,\"session_id\":\"abcdef012345\"}": ["bigint"],
+  }],
+  "screenshotUrl-args-session_id": ["null", {
+    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
+  }],
+  "visionCapture-args-session_id": ["null", {
+    "\"vision_abcdef012345_2.jpg\"": ["normal"],
+  }],
+  "screenshotUrl-args-sid": ["null", {
+    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
+  }],
+  "visionCapture-args-sid": ["null", {
+    "\"vision_abcdef012345_2.jpg\"": ["normal"],
+  }],
+  "screenshotUrl-args-both": ["{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}", {
+    "null": ["session_id-number-sid-valid"],
+  }],
+  "visionCapture-name": ["null", {
+    "\"vision_abcdef012345_2.jpg\"": ["normal"],
+  }],
+  "screenshotUrl-args": ["null", {
+    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
+  }],
+  "screenshotUrl-result": ["null", {}],
+  "visionCapture-result": ["null", {}],
+  "detectSessionUrl-message": ["null", {
+    "\"http://current.example/\"": ["normal"],
+  }],
+  "detectSessionUrl-content": ["null", {
+    "\"http://current.example/\"": ["normal"],
+  }],
+  "detectSessionUrl-list": ["null", {
+    "\"http://current.example/\"": ["null-element","older-first"],
+  }],
+  "recordAction-result-error": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
+    "[null,{\"nodes\":[],\"selectors\":[]}]": ["string","number","float","true","array","object"],
+  }],
+  "recordAction-result-url": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {}],
+  "recordAction-result": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal","object"],
+  }],
+  "recordAction-ancestor-role": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"nav\",\"role\":\"nav\",\"name\":\"Menu\",\"node_key\":\"nav:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"nav:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"abc\",\"role\":\"abc\",\"name\":\"Menu\",\"node_key\":\"abc:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"abc:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["string"],
+    "[null,{\"nodes\":[],\"selectors\":[]}]": ["number","float","true","array","object"],
+  }],
+  "recordAction-ancestor-tag": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {}],
+  "recordAction-ancestor-name": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"\",\"node_key\":\"region:navigation\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:navigation\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"abc\",\"node_key\":\"navigation:abc\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:abc\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["string"],
+    "[null,{\"nodes\":[],\"selectors\":[]}]": ["number","float","true","array","object"],
+  }],
+  "recordAction-ancestors": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
+    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["array"],
+  }],
+  "recordInspection-item-role": ["[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
+    "[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]": ["string"],
+    "throws TypeError: 'number' object has no attribute 'strip'": ["number","float"],
+    "throws TypeError: 'boolean' object has no attribute 'strip'": ["true"],
+    "throws TypeError: 'object' object has no attribute 'strip'": ["array","object"],
+  }],
+  "recordInspection-item-type": ["[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {}],
+  "recordInspection-item-name": ["[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
+    "[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]": ["string"],
+    "throws TypeError: 'number' object has no attribute 'strip'": ["number","float"],
+    "throws TypeError: 'boolean' object has no attribute 'strip'": ["true"],
+    "throws TypeError: 'object' object has no attribute 'strip'": ["array","object"],
+  }],
+  "recordInspection-item-text": ["[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {}],
+  "rows-stale": ["[[[true]],[{\"path\":\"/page\",\"role\":\"button\",\"name\":\"OK\",\"region_tag\":\"body\",\"verified_count\":5,\"stale\":true,\"selector\":{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}}]]", {
+    "[[[false]],[{\"path\":\"/page\",\"role\":\"button\",\"name\":\"OK\",\"region_tag\":\"body\",\"verified_count\":5,\"stale\":false,\"selector\":{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}}]]": ["0"],
+  }],
+  "rows-signal": ["1", {
+    "3": ["failing-read"],
+  }],
+  "rows-findPath-action_stale": ["{\"found\":false,\"steps\":0}", {
+    "{\"found\":true,\"steps\":1}": ["0"],
+  }],
+  "mode-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-::1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (::1)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-169.254.169.254": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-0.0.0.0": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (0.0.0.0)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-192.168.50.5": ["{\"ok\":false,\"motif\":\"address of the machine hosting Elpis (192.168.50.5)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-172.17.0.3": ["{\"ok\":false,\"motif\":\"internal network of the machine hosting Elpis (172.17.0.3)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-piege.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-lan.example": ["{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-prive.example": ["{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+    "{\"ok\":false,\"motif\":\"prive.example is not in the sandbox's allowed destinations\"}": ["allowlist_ip"],
+  }],
+  "mode-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "mode-double.example": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\",\"2001:db8::50\"]}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+    "{\"ok\":false,\"motif\":\"double.example is not in the sandbox's allowed destinations\"}": ["allowlist_ip"],
+  }],
+  "mode-introuvable.example": ["{\"ok\":false,\"motif\":\"name not found (introuvable.example)\"}", {
+    "{\"ok\":false,\"motif\":\"the sandbox network is none: only sites served inside the sandbox (localhost) are reachable\"}": ["none"],
+  }],
+  "allowlist-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
+  "allowlist-::1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (::1)\"}", {}],
+  "allowlist-169.254.169.254": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
+  "allowlist-0.0.0.0": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (0.0.0.0)\"}", {}],
+  "allowlist-192.168.50.5": ["{\"ok\":false,\"motif\":\"address of the machine hosting Elpis (192.168.50.5)\"}", {}],
+  "allowlist-172.17.0.3": ["{\"ok\":false,\"motif\":\"internal network of the machine hosting Elpis (172.17.0.3)\"}", {}],
+  "allowlist-piege.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
+  "allowlist-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
+  "allowlist-lan.example": ["{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}", {
+    "{\"ok\":false,\"motif\":\"local network host not in the allowlist (lan.example)\"}": ["array","star"],
+  }],
+  "allowlist-prive.example": ["{\"ok\":false,\"motif\":\"local network host not in the allowlist (prive.example)\"}", {
+    "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["text-comma","dot","empty-text","empty-array"],
+  }],
+  "allowlist-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
+  "allowlist-double.example": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\",\"2001:db8::50\"]}", {}],
+  "allowlist-introuvable.example": ["{\"ok\":false,\"motif\":\"name not found (introuvable.example)\"}", {}],
+  "protection-block_metadata-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
+  "protection-block_metadata-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is on the local network, refused by the sandbox network\"}", {}],
+  "protection-block_metadata-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is on the local network, refused by the sandbox network\"}", {}],
+  "protection-block_metadata-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
+  "protection-block_metadata-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
+  "protection-block_lan-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
+  "protection-block_lan-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is on the local network, refused by the sandbox network\"}", {
+    "{\"ok\":true,\"adresses\":[\"10.0.0.7\"]}": ["false"],
+  }],
+  "protection-block_lan-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is on the local network, refused by the sandbox network\"}", {
+    "{\"ok\":true,\"adresses\":[\"10.1.2.3\"]}": ["false"],
+  }],
+  "protection-block_lan-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
+  "protection-block_lan-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
+  "protection-block_host-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {}],
+  "protection-block_host-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is on the local network, refused by the sandbox network\"}", {}],
+  "protection-block_host-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is on the local network, refused by the sandbox network\"}", {}],
+  "protection-block_host-meta.example": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (169.254.169.254)\"}", {}],
+  "protection-block_host-127.0.0.1": ["{\"ok\":false,\"motif\":\"address reserved to the host or its local network (127.0.0.1)\"}", {}],
+  "port": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {
+    "{\"ok\":false,\"motif\":\"port 80 is not one of the sandbox's allowed ports\"}": ["80"],
+    "{\"ok\":false,\"motif\":\"port 0 is not one of the sandbox's allowed ports\"}": ["0"],
+    "{\"ok\":false,\"motif\":\"port 65535 is not one of the sandbox's allowed ports\"}": ["65535"],
+  }],
+  "ips-example.org": ["{\"ok\":true,\"adresses\":[\"93.184.216.34\"]}", {
+    "{\"ok\":false,\"motif\":\"example.org is not in the sandbox's allowed destinations\"}": ["none"],
+  }],
+  "ips-lan.example": ["{\"ok\":false,\"motif\":\"lan.example is not in the sandbox's allowed destinations\"}", {}],
+  "ips-prive.example": ["{\"ok\":false,\"motif\":\"prive.example is not in the sandbox's allowed destinations\"}", {}],
+};
+// END EXPECTED
+
+afterAll(() => {
+  if (PROBE !== undefined) writeFileSync(PROBE, JSON.stringify(recorded, null, 1));
+  else
+    for (const [groupe, e] of Object.entries(EXPECTED))
+      for (const l of Object.values(e[1]).flat())
+        expect(vus.has(`${groupe}/${l}`), `${groupe}/${l} was not run`).toBe(true);
+});

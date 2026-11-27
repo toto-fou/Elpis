@@ -13,7 +13,6 @@ import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { Dict } from "@elpis/common";
 
-import { hasAstral } from "./aides";
 import { remplacerBase } from "../../src/base";
 import {
   captureLlmExchange,
@@ -210,6 +209,9 @@ describe("durée tirée des timings (vecteurs Python : float(), chaînes, boolé
   });
 });
 
+/** Recorded capture retired by index: its request JSON is cut at 1000 units around an astral character, the recorded cut is in code points. */
+const RETIRED_CAPTURE = 17;
+
 describe("lignes llm_calls écrites par la capture : identiques au Python (SQLite des vecteurs)", () => {
   let t: BaseDeTest;
   let restaurer: () => void;
@@ -236,8 +238,7 @@ describe("lignes llm_calls écrites par la capture : identiques au Python (SQLit
 
   it(`${V.captures.length} captures dans l'ordre : compte résolu, JSON borné en unités UTF-16, affinités SQLite, cas sautés`, async () => {
     expect(V.captures.length).toBeGreaterThanOrEqual(30);
-    // Retired: captures with astral text, whose recorded cut is in code points (UTF-16 units now).
-    for (const c of V.captures.filter((c) => !hasAstral(pyJsonLoads(c.kwargs_json)))) {
+    for (const c of V.captures.filter((_, i) => i !== RETIRED_CAPTURE)) {
       const remettre = surchargerConfig(c.reglages);
       ctx = c.ctx;
       const avant = await dernierId(t.base);

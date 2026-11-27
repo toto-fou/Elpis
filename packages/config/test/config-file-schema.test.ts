@@ -127,6 +127,18 @@ describe("accepted forms", () => {
     }
   });
 
+  it("app.sandbox_quota_mb: 5120 when unset, an integer otherwise, 0 or less kept (unlimited)", () => {
+    expect(read({}).file.app.sandbox_quota_mb).toBe(5120);
+    expect(read({ app: { sandbox_quota_mb: null } }).file.app.sandbox_quota_mb).toBe(5120);
+    expect(read({ app: { sandbox_quota_mb: "20" } }).file.app.sandbox_quota_mb).toBe(20);
+    expect(read({ app: { sandbox_quota_mb: 0 } }).file.app.sandbox_quota_mb).toBe(0);
+    const bad = read({ app: { sandbox_quota_mb: 10.5 } });
+    expect([bad.file.app.sandbox_quota_mb, bad.fallbacks.map((f) => f.path)]).toEqual([
+      5120,
+      ["app.sandbox_quota_mb"],
+    ]);
+  });
+
   it("numbers: finite JSON numbers or decimal text; nan, inf and their spellings fall back", () => {
     for (const [value, expected] of [
       [1.5, 1.5],

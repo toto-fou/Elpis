@@ -9,7 +9,7 @@ import { connect } from "node:net";
 import path from "node:path";
 
 import { adresseIpOuNul, reseauPy } from "@elpis/common";
-import type { AdresseIp, Dict, Reseau } from "@elpis/common";
+import type { AdresseIp, Reseau } from "@elpis/common";
 import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,6 +26,7 @@ import {
   run,
   runNetwork,
 } from "../src/git";
+import type { GitCredential } from "../src/git-credential-schema";
 import type { SourceGit } from "../src/git";
 import {
   activesDuTicket,
@@ -577,7 +578,7 @@ describe.skipIf(!PYTHON)("dépôts, pull local, anciens identifiants", () => {
 
   it("source des connecteurs en panne : aucun identifiant, aucun hôte permis", async () => {
     const panne: SourceGit = {
-      gitCredential: async (): Promise<Dict | null> => {
+      gitCredential: async (): Promise<GitCredential | null> => {
         throw new Error("core injoignable");
       },
       connectorHosts: async () => {

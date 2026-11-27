@@ -616,16 +616,13 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
     "200 saved=0 exec_failed: Ce chemin n'est pas un fichier ordinaire": ["fifo"],
   },
   "quota key": {
-    "200 5120": ["absent"],
-    "500 ": ["null", "blank text", "word", "array"],
-    "200 10": ["integer", "float"],
+    "200 5120": ["absent", "null", "float", "blank text", "word", "true", "array", "huge"],
+    "200 10": ["integer"],
     "200 0": ["zero"],
     "200 -3": ["negative"],
     "200 12": ["whole float"],
     "200 20": ["numeric text"],
     "200 30": ["padded text"],
-    "200 1": ["true"],
-    "200 1e+30": ["huge"],
   },
   range: {
     "416": ['"bytes=2-1"', '"bytes=99-"'],

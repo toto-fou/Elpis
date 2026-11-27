@@ -100,9 +100,8 @@ afterEach(async () => {
 const EXPECTED: Record<string, Record<string, string[]>> = {
   reply: {
     '["u", T]': ["complete", "extra keys"],
-    '["", ""]': [
-      "null",
-      "undefined",
+    '["", ""]': ["null", "undefined"],
+    '["", ""] + 1 log': [
       "empty dict",
       "empty text",
       "text",

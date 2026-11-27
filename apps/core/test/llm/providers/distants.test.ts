@@ -5,7 +5,7 @@ import "../environnement-fournisseurs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { lireVecteurs } from "../../vecteurs-moteur";
-import { corpsAnthropicTs } from "./ecart-anthropic";
+import { corpsAnthropicTs, fluxAnthropicTs } from "./ecart-anthropic";
 import { sortieAssainieTs } from "./ecart-dialecte-etendu";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
 import { moteurFrais, urlLlama } from "../moteur-frais";
@@ -43,7 +43,7 @@ interface VecteursDistants {
     }[];
     versions: { id: string | null; version: [number, number] | null; reflexion: (Dict | null)[] }[];
     usages: { entree: Dict; sortie: Dict }[];
-    fins: { stop: unknown; outils: boolean; fin: string }[];
+    fins: { stop: string | null; outils: boolean; fin: string }[];
   };
   anthropic_flux: {
     nom: string;
@@ -342,9 +342,10 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
         brute = e;
         erreur = erreurDe(e);
       }
-      expect(resultat, c.nom).toEqual(c.resultat);
-      expect(erreur, c.nom).toEqual(c.erreur);
-      expect(evenements, c.nom).toEqual(c.evenements);
+      const attendu = fluxAnthropicTs(c);
+      expect(resultat, c.nom).toEqual(attendu.resultat);
+      expect(erreur, c.nom).toEqual(attendu.erreur);
+      expect(evenements, c.nom).toEqual(attendu.evenements);
       const requete = s.sur("/v1/messages")[0];
       expect(requete?.json(), c.nom).toEqual(c.appel[2]);
       for (const [k, v] of Object.entries(c.appel[3]))
@@ -394,6 +395,7 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     s.sse(
       "POST /v1/messages",
       [
+        'data: {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}',
         'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "a"}}',
         'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "b"}}',
         'data: {"type": "message_stop"}',
@@ -438,7 +440,8 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
       }
       rep.writeHead(200, { "content-type": "text/event-stream" });
       rep.end(
-        'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}}\n\n' +
+        'data: {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}\n\n' +
+          'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "ok"}}\n\n' +
           'data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}}\n\n',
       );
     });

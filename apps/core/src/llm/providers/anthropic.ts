@@ -9,7 +9,6 @@ import {
   estDict,
   getPy,
   iterExige,
-  mettreAJourPy,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -20,7 +19,10 @@ import { journal } from "../../journal";
 import { avecFlux, CancelledError, getLlmClient } from "../client-http";
 import type { ReponseFlux } from "../client-http";
 import { executions } from "../ports";
-import { providerHttpError, ProviderError } from "../reprises";
+import { providerHttpError, ProviderError, ProviderEventError } from "../reprises";
+import type { Usage } from "../usage";
+import { parseAnthropicEvent, readAnthropicUsage } from "./anthropic-events-schema";
+import type { AnthropicEvent, AnthropicUsage, RedactedThinkingBlock } from "./anthropic-events-schema";
 import type { CibleTransport } from "./openai-compat";
 
 const log = journal("anthropic");
@@ -354,18 +356,22 @@ export function buildBody(
   return corps;
 }
 
-/** Objets `data:` JSON d'un flux SSE Anthropic. */
+/** Decoded JSON of each `data:` line of an Anthropic SSE stream; a line that is not JSON is skipped and traced. */
 export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGenerator<unknown> {
   for await (const brut of resp.aiterLines()) {
-    let ligne = (brut || "").trim();
+    let ligne = brut.trim();
     if (!ligne || ligne.startsWith("event:") || ligne.startsWith(":")) continue;
     if (ligne.startsWith("data:")) ligne = ligne.slice(5).trim();
     if (!ligne || ligne === "[DONE]") continue;
+    let value: unknown;
     try {
-      yield parseJsonPy(ligne);
-    } catch {
+      value = parseJsonPy(ligne);
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+      warnThrottled("[llm] anthropic stream line is not JSON, skipped", e, log);
       continue;
     }
+    yield value;
   }
 }
 
@@ -389,20 +395,212 @@ async function sansErreur(fn: () => Promise<void> | void): Promise<void> {
   }
 }
 
+/** A tool call in the OpenAI shape the tools path returns. */
+export interface ToolCall {
+  readonly id: string;
+  readonly type: "function";
+  readonly function: { readonly name: string; readonly arguments: string };
+}
+
+/** A thinking block kept for the replay, as the API must receive it back. */
+export type ThinkingBlock =
+  | { readonly type: "thinking"; readonly thinking: string; readonly signature: string }
+  | RedactedThinkingBlock;
+
+/** What one streamed message produced; keys keep the names the tools path and the recorded vectors use. */
+export type AnthropicReply = {
+  readonly content: string;
+  readonly thinking: string;
+  readonly tool_calls: readonly ToolCall[];
+  readonly thinking_blocks: readonly ThinkingBlock[];
+  readonly usage: Usage;
+  readonly stop_reason: string;
+  readonly model: string;
+};
+
+type OpenBlock =
+  | {
+      readonly kind: "tool_use";
+      readonly id: string;
+      readonly name: string;
+      readonly oaiIndex: number;
+      json: string;
+    }
+  | { readonly kind: "thinking"; thinking: string; signature: string }
+  | { readonly kind: "redacted_thinking"; readonly block: RedactedThinkingBlock }
+  | { readonly kind: "other" };
+
+interface Reading {
+  readonly content: string[];
+  readonly thinking: string[];
+  readonly thinkingBlocks: ThinkingBlock[];
+  readonly toolCalls: ToolCall[];
+  readonly open: Map<number, OpenBlock>;
+  usage: AnthropicUsage;
+  stopReason: string;
+  model: string;
+  truncatedArgs: boolean;
+  nextToolIndex: number;
+}
+
+type EventOf<T extends AnthropicEvent["type"]> = Extract<AnthropicEvent, { type: T }>;
+
+/** Counts of a later event replace earlier ones (the API reports them cumulated); a count it does not report keeps its value. */
+function mergeUsage(acc: AnthropicUsage, next: AnthropicUsage | undefined): AnthropicUsage {
+  if (next === undefined) return acc;
+  return {
+    input_tokens: next.input_tokens ?? acc.input_tokens,
+    output_tokens: next.output_tokens ?? acc.output_tokens,
+    cache_read_input_tokens: next.cache_read_input_tokens ?? acc.cache_read_input_tokens,
+    cache_creation_input_tokens: next.cache_creation_input_tokens ?? acc.cache_creation_input_tokens,
+  };
+}
+
+/** The block a delta or a stop names; none open means the stream is malformed. */
+function openBlock(r: Reading, event: EventOf<"content_block_delta" | "content_block_stop">): OpenBlock {
+  const block = r.open.get(event.index);
+  if (block === undefined)
+    throw new ProviderEventError(`Anthropic stream event ${event.type} names no open block`);
+  return block;
+}
+
+async function startBlock(
+  r: Reading,
+  event: EventOf<"content_block_start">,
+  rappels: Rappels,
+): Promise<void> {
+  const block = event.content_block;
+  if (block?.type === "tool_use") {
+    const oaiIndex = r.nextToolIndex++;
+    const name = block.name ?? "";
+    r.open.set(event.index, {
+      kind: "tool_use",
+      id: block.id || `call_${oaiIndex}`,
+      name,
+      oaiIndex,
+      json: "",
+    });
+    const onTool = rappels.onToolCallDelta;
+    if (onTool) await sansErreur(() => onTool(oaiIndex, name, ""));
+  } else if (block?.type === "thinking")
+    r.open.set(event.index, {
+      kind: "thinking",
+      thinking: block.thinking ?? "",
+      signature: block.signature ?? "",
+    });
+  else if (block?.type === "redacted_thinking") r.open.set(event.index, { kind: "redacted_thinking", block });
+  else r.open.set(event.index, { kind: "other" });
+}
+
+async function applyDelta(
+  r: Reading,
+  event: EventOf<"content_block_delta">,
+  rappels: Rappels,
+): Promise<void> {
+  const block = openBlock(r, event);
+  const delta = event.delta;
+  if (delta?.type === "text_delta" && delta.text) {
+    r.content.push(delta.text);
+    if (rappels.onContentToken) await rappels.onContentToken(delta.text);
+  } else if (delta?.type === "thinking_delta" && delta.thinking) {
+    if (block.kind === "thinking") block.thinking += delta.thinking;
+    r.thinking.push(delta.thinking);
+    if (rappels.onThinkingToken) await rappels.onThinkingToken(delta.thinking);
+  } else if (delta?.type === "signature_delta" && block.kind === "thinking")
+    block.signature += delta.signature ?? "";
+  else if (delta?.type === "input_json_delta" && block.kind === "tool_use") {
+    const fragment = delta.partial_json ?? "";
+    block.json += fragment;
+    const onTool = rappels.onToolCallDelta;
+    if (onTool && fragment) await sansErreur(() => onTool(block.oaiIndex, "", fragment));
+  }
+}
+
+/** The tool call of a finished block; arguments that are not JSON (cut by the output cap) become `{}`. */
+function toolCall(r: Reading, block: Extract<OpenBlock, { kind: "tool_use" }>): ToolCall {
+  let args = block.json.trim() || "{}";
+  try {
+    parseJsonPy(args);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    r.truncatedArgs = true;
+    args = "{}";
+  }
+  return { id: block.id, type: "function", function: { name: block.name, arguments: args } };
+}
+
+function stopBlock(r: Reading, event: EventOf<"content_block_stop">): void {
+  const block = openBlock(r, event);
+  r.open.delete(event.index);
+  if (block.kind === "thinking")
+    r.thinkingBlocks.push({ type: "thinking", thinking: block.thinking, signature: block.signature });
+  else if (block.kind === "redacted_thinking") r.thinkingBlocks.push({ ...block.block });
+  else if (block.kind === "tool_use") r.toolCalls.push(toolCall(r, block));
+}
+
+async function readEvent(
+  r: Reading,
+  event: Exclude<AnthropicEvent, { type: "error" | "message_stop" }>,
+  rappels: Rappels,
+): Promise<void> {
+  switch (event.type) {
+    case "message_start":
+      if (event.message?.model) r.model = event.message.model;
+      r.usage = mergeUsage(r.usage, readAnthropicUsage(event.message?.usage, event.type));
+      return;
+    case "content_block_start":
+      return startBlock(r, event, rappels);
+    case "content_block_delta":
+      return applyDelta(r, event, rappels);
+    case "content_block_stop":
+      return stopBlock(r, event);
+    case "message_delta":
+      if (event.delta?.stop_reason) r.stopReason = event.delta.stop_reason;
+      r.usage = mergeUsage(r.usage, readAnthropicUsage(event.usage, event.type));
+      return;
+    case "ping":
+      return;
+    case "other":
+      log.debug(`[llm] anthropic stream event ${event.name.slice(0, 64) || "without type"} skipped`);
+      return;
+    default: {
+      const exhaustive: never = event;
+      return exhaustive;
+    }
+  }
+}
+
+/** The provider error an `error` event carries, with the status its type names (500 when unknown). */
+function streamError(error: EventOf<"error">["error"], raw: unknown, url: string): ProviderError {
+  const status = Object.hasOwn(STREAM_ERROR_STATUS, error.type)
+    ? (STREAM_ERROR_STATUS[error.type] ?? 500)
+    : 500;
+  return providerHttpError(status, ecrireJsonPy(raw), {
+    url,
+    message: `Anthropic stream error (${error.type || status}): ${error.message}`,
+  });
+}
+
 /** Ouvre `/v1/messages` et consomme le flux : `{content, thinking, tool_calls, thinking_blocks, usage, stop_reason, model}`. */
-export async function consumeStream(target: CibleAnthropic, body: Dict, rappels: Rappels): Promise<Dict> {
+export async function consumeStream(
+  target: CibleAnthropic,
+  body: Dict,
+  rappels: Rappels,
+): Promise<AnthropicReply> {
   const client = getLlmClient(target.baseUrl || "https://api.anthropic.com");
   const url = messagesUrl(target);
-  const contenu: string[] = [];
-  const pensees: string[] = [];
-  const blocsPensee: Dict[] = [];
-  const blocs = new Map<unknown, Dict>();
-  const appels: Dict[] = [];
-  let argsTronques = false;
-  const usage: Dict = {};
-  let stopReason = "";
-  let modele = (body["model"] as string | undefined) ?? "";
-  let prochainIndex = 0;
+  const r: Reading = {
+    content: [],
+    thinking: [],
+    thinkingBlocks: [],
+    toolCalls: [],
+    open: new Map(),
+    usage: {},
+    stopReason: "",
+    model: typeof body["model"] === "string" ? body["model"] : "",
+    truncatedArgs: false,
+    nextToolIndex: 0,
+  };
   await avecFlux(
     client,
     "POST",
@@ -417,132 +615,15 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
           message: `Anthropic ${resp.statusCode}: ${[...texte].slice(0, 500).join("")}`,
         });
       }
-      for await (const ev of iterSse(resp)) {
-        if ((rappels.isCancelled && rappels.isCancelled()) || rappels.signal?.aborted) {
+      for await (const raw of iterSse(resp)) {
+        if (rappels.isCancelled?.() || rappels.signal?.aborted) {
           await resp.aclose();
           throw new CancelledError("User cancelled mid-stream");
         }
-        const type = getPy(ev, "type");
-        if (type === "message_start") {
-          const mb = getPy(ev, "message");
-          const msg = veritePy(mb) ? mb : {};
-          const m = getPy(msg, "model");
-          if (veritePy(m)) modele = m as string;
-          const ub = getPy(msg, "usage");
-          if (veritePy(ub)) mettreAJourPy(usage, ub);
-        } else if (type === "content_block_start") {
-          const idx = getPy(ev, "index", 0);
-          const cbb = getPy(ev, "content_block");
-          const cb = veritePy(cbb) ? cbb : {};
-          const btype = getPy(cb, "type");
-          if (btype === "tool_use") {
-            const oai = prochainIndex++;
-            const nom = getPy(cb, "name");
-            blocs.set(idx, {
-              type: "tool_use",
-              tool: {
-                id: veritePy(getPy(cb, "id")) ? getPy(cb, "id") : `call_${oai}`,
-                name: veritePy(nom) ? nom : "",
-                buf: "",
-                oai_index: oai,
-              },
-            });
-            if (rappels.onToolCallDelta) {
-              const f = rappels.onToolCallDelta;
-              await sansErreur(() => f(oai, (veritePy(nom) ? nom : "") as string, ""));
-            }
-          } else if (btype === "thinking") {
-            const t = getPy(cb, "thinking");
-            const sig = getPy(cb, "signature");
-            blocs.set(idx, {
-              type: "thinking",
-              block: {
-                type: "thinking",
-                thinking: veritePy(t) ? t : "",
-                signature: veritePy(sig) ? sig : "",
-              },
-            });
-          } else if (btype === "redacted_thinking")
-            blocs.set(idx, { type: "redacted_thinking", block: { ...(cb as Dict) } });
-          else blocs.set(idx, { type: btype });
-        } else if (type === "content_block_delta") {
-          const idx = getPy(ev, "index", 0);
-          const db = getPy(ev, "delta");
-          const delta = veritePy(db) ? db : {};
-          const dtype = getPy(delta, "type");
-          if (dtype === "text_delta") {
-            const t = getPy(delta, "text");
-            const texte = (veritePy(t) ? t : "") as string;
-            if (texte) {
-              contenu.push(texte);
-              if (rappels.onContentToken) await rappels.onContentToken(texte);
-            }
-          } else if (dtype === "thinking_delta") {
-            const t = getPy(delta, "thinking");
-            const th = (veritePy(t) ? t : "") as string;
-            const bloc = blocs.get(idx);
-            if (th && bloc && bloc["type"] === "thinking") (bloc["block"] as Dict)["thinking"] += th;
-            if (th) {
-              pensees.push(th);
-              if (rappels.onThinkingToken) await rappels.onThinkingToken(th);
-            }
-          } else if (dtype === "signature_delta") {
-            const bloc = blocs.get(idx);
-            const s = getPy(delta, "signature");
-            if (bloc && bloc["type"] === "thinking")
-              (bloc["block"] as Dict)["signature"] += (veritePy(s) ? s : "") as string;
-          } else if (dtype === "input_json_delta") {
-            const f = getPy(delta, "partial_json");
-            const frag = (veritePy(f) ? f : "") as string;
-            const bloc = blocs.get(idx);
-            if (bloc && bloc["type"] === "tool_use") {
-              const outil = bloc["tool"] as Dict;
-              outil["buf"] += frag;
-              if (rappels.onToolCallDelta && frag) {
-                const rappel = rappels.onToolCallDelta;
-                await sansErreur(() => rappel(outil["oai_index"] as number, "", frag));
-              }
-            }
-          }
-        } else if (type === "content_block_stop") {
-          const bloc = blocs.get(getPy(ev, "index", 0));
-          if (bloc && (bloc["type"] === "thinking" || bloc["type"] === "redacted_thinking"))
-            blocsPensee.push(bloc["block"] as Dict);
-          if (bloc && bloc["type"] === "tool_use") {
-            const outil = bloc["tool"] as Dict;
-            let args = (outil["buf"] as string).trim() || "{}";
-            try {
-              parseJsonPy(args);
-            } catch {
-              argsTronques = true;
-              args = "{}";
-            }
-            appels.push({
-              id: outil["id"],
-              type: "function",
-              function: { name: outil["name"], arguments: args },
-            });
-          }
-        } else if (type === "message_delta") {
-          const db = getPy(ev, "delta");
-          const d = veritePy(db) ? db : {};
-          if (veritePy(getPy(d, "stop_reason"))) stopReason = getPy(d, "stop_reason") as string;
-          const ub = getPy(ev, "usage");
-          if (veritePy(ub)) mettreAJourPy(usage, ub);
-        } else if (type === "error") {
-          const eb = getPy(ev, "error");
-          let err: unknown = veritePy(eb) ? eb : {};
-          if (!estDict(err)) err = { message: strPy(err) };
-          const e = err as Dict;
-          const typeErr = veritePy(e["type"]) ? strPy(e["type"]) : "";
-          const code = Object.hasOwn(STREAM_ERROR_STATUS, typeErr)
-            ? (STREAM_ERROR_STATUS[typeErr] ?? 500)
-            : 500;
-          throw providerHttpError(code, ecrireJsonPy(ev), {
-            url,
-            message: `Anthropic stream error (${veritePy(e["type"]) ? strPy(e["type"]) : code}): ${strPy(veritePy(e["message"]) ? e["message"] : e)}`,
-          });
-        } else if (type === "message_stop") break;
+        const event = parseAnthropicEvent(raw);
+        if (event.type === "message_stop") break;
+        if (event.type === "error") throw streamError(event.error, raw, url);
+        await readEvent(r, event, rappels);
       }
     },
   );
@@ -552,22 +633,22 @@ export async function consumeStream(target: CibleAnthropic, body: Dict, rappels:
     log.debug("[runs] appel LLM non compté");
   }
   return {
-    content: contenu.join("").trim(),
-    thinking: pensees.join("").trim(),
-    tool_calls: appels,
-    thinking_blocks: blocsPensee,
-    usage: normalizeUsage(usage),
-    stop_reason: argsTronques && appels.length > 0 ? "max_tokens" : stopReason,
-    model: modele,
+    content: r.content.join("").trim(),
+    thinking: r.thinking.join("").trim(),
+    tool_calls: r.toolCalls,
+    thinking_blocks: r.thinkingBlocks,
+    usage: normalizeUsage(r.usage),
+    stop_reason: r.truncatedArgs && r.toolCalls.length > 0 ? "max_tokens" : r.stopReason,
+    model: r.model,
   };
 }
 
 /** Usage Anthropic → forme OpenAI ; l'entrée INCLUT le cache lu et écrit, comme partout ailleurs. */
-export function normalizeUsage(u: Dict): Dict {
-  const lu = intPy(veritePy(u["cache_read_input_tokens"]) ? u["cache_read_input_tokens"] : 0);
-  const ecrit = intPy(veritePy(u["cache_creation_input_tokens"]) ? u["cache_creation_input_tokens"] : 0);
-  const entree = intPy(veritePy(u["input_tokens"]) ? u["input_tokens"] : 0) + lu + ecrit;
-  const sortie = intPy(veritePy(u["output_tokens"]) ? u["output_tokens"] : 0);
+export function normalizeUsage(u: AnthropicUsage): Usage {
+  const lu = u.cache_read_input_tokens ?? 0;
+  const ecrit = u.cache_creation_input_tokens ?? 0;
+  const entree = (u.input_tokens ?? 0) + lu + ecrit;
+  const sortie = u.output_tokens ?? 0;
   return {
     prompt_tokens: entree,
     completion_tokens: sortie,
@@ -578,10 +659,10 @@ export function normalizeUsage(u: Dict): Dict {
 }
 
 /** `stop_reason` Anthropic → `finish_reason` OpenAI (« length » avant « tool_calls »). */
-export function finishFromStopReason(stopReason: unknown, options: { hasToolCalls: boolean }): string {
+export function finishFromStopReason(stopReason: string | null, options: { hasToolCalls: boolean }): string {
   if (stopReason === "max_tokens") return "length";
   if (options.hasToolCalls) return "tool_calls";
-  return veritePy(stopReason) ? "stop" : "";
+  return stopReason ? "stop" : "";
 }
 
 export interface OptionsChat {
@@ -637,7 +718,7 @@ export async function anthropicChatWithToolsStream(
     isCancelled: options.isCancelled,
     signal: options.signal,
   };
-  let res: Dict;
+  let res: AnthropicReply;
   try {
     res = await consumeStream(options.target, body, rappels);
   } catch (e) {
@@ -645,14 +726,12 @@ export async function anthropicChatWithToolsStream(
     log.warn("réflexion refusée par l'API (400) : nouvel essai sans blocs de réflexion");
     res = await consumeStream(options.target, sansReflexion(body), rappels);
   }
-  const message: Dict = { role: "assistant", content: res["content"] || null };
-  if (res["thinking"]) message["reasoning_content"] = res["thinking"];
-  const appels = res["tool_calls"] as Dict[];
-  if (appels.length > 0) {
-    message["tool_calls"] = appels;
-    if ((res["thinking_blocks"] as Dict[]).length > 0)
-      message["_anthropic_thinking"] = res["thinking_blocks"];
+  const message: Dict = { role: "assistant", content: res.content || null };
+  if (res.thinking) message["reasoning_content"] = res.thinking;
+  if (res.tool_calls.length > 0) {
+    message["tool_calls"] = res.tool_calls;
+    if (res.thinking_blocks.length > 0) message["_anthropic_thinking"] = res.thinking_blocks;
   }
-  const fin = finishFromStopReason(res["stop_reason"], { hasToolCalls: appels.length > 0 });
-  return { choices: [{ index: 0, message, finish_reason: fin }], usage: res["usage"], model: res["model"] };
+  const fin = finishFromStopReason(res.stop_reason, { hasToolCalls: res.tool_calls.length > 0 });
+  return { choices: [{ index: 0, message, finish_reason: fin }], usage: res.usage, model: res.model };
 }

@@ -78,11 +78,6 @@ const TOOL_EVENTS_WITHOUT_FIRST_FRAGMENT = [
   ["tool", 0, "", 'th": "a"}'],
   ["tool", 1, "vide", ""],
 ];
-const TOOL_EVENTS_WITHOUT_FRAGMENTS = [
-  ["thinking", "je pense"],
-  ["tool", 0, "fs_read", ""],
-  ["tool", 1, "vide", ""],
-];
 
 const BASE_RESULTS: Record<Case["base"], { result: Dict; events: unknown[] }> = {
   text: {
@@ -114,8 +109,9 @@ const BASE_RESULTS: Record<Case["base"], { result: Dict; events: unknown[] }> = 
   },
 };
 
-function pythonError(name: string, message: string, events?: unknown[]): Expectation {
-  return events === undefined ? { error: { name, message } } : { error: { name, message }, events };
+function eventError(message: string, events?: unknown[]): Expectation {
+  const error = { name: "ProviderEventError", message };
+  return events === undefined ? { error } : { error, events };
 }
 
 /** Line `at` with its first `from` replaced by `to`; fails when the recorded line no longer holds `from`. */
@@ -138,8 +134,6 @@ function replace(at: number, line: string): Case["alter"] {
 function remove(at: number): Case["alter"] {
   return (lines) => lines.filter((_, i) => i !== at);
 }
-
-const ATTRIBUTE_GET_ON_STR = "'str' object has no attribute 'get'";
 
 /** Text stream lines: 1 message_start, 3 and 6 text deltas, 7 message_delta, 8 message_stop, 9 a delta after the stop. */
 const ENVELOPE: Case[] = [
@@ -178,25 +172,25 @@ const ENVELOPE: Case[] = [
     name: "JSON null as event",
     base: "text",
     alter: insert(6, "data: null"),
-    expect: pythonError("AttributeError", "'NoneType' object has no attribute 'get'", FIRST_TOKEN),
+    expect: eventError("Anthropic stream event is not a JSON object", FIRST_TOKEN),
   },
   {
     name: "JSON number as event",
     base: "text",
     alter: insert(6, "data: 5"),
-    expect: pythonError("AttributeError", "'int' object has no attribute 'get'", FIRST_TOKEN),
+    expect: eventError("Anthropic stream event is not a JSON object", FIRST_TOKEN),
   },
   {
     name: "JSON string as event",
     base: "text",
     alter: insert(6, 'data: "texte"'),
-    expect: pythonError("AttributeError", ATTRIBUTE_GET_ON_STR, FIRST_TOKEN),
+    expect: eventError("Anthropic stream event is not a JSON object", FIRST_TOKEN),
   },
   {
     name: "JSON array as event",
     base: "text",
     alter: insert(6, "data: [1]"),
-    expect: pythonError("AttributeError", "'list' object has no attribute 'get'", FIRST_TOKEN),
+    expect: eventError("Anthropic stream event is not a JSON object", FIRST_TOKEN),
   },
   {
     name: "truncated JSON line is skipped",
@@ -258,13 +252,13 @@ const MESSAGE_START: Case[] = [
     name: "message a string",
     base: "text",
     alter: edit(1, START, '"message": "x"'),
-    expect: pythonError("AttributeError", ATTRIBUTE_GET_ON_STR, []),
+    expect: eventError("Anthropic stream event message_start is malformed at message", []),
   },
   {
     name: "message an empty array",
     base: "text",
     alter: edit(1, START, '"message": []'),
-    expect: NO_MESSAGE,
+    expect: eventError("Anthropic stream event message_start is malformed at message", []),
   },
   {
     name: "model absent",
@@ -288,7 +282,7 @@ const MESSAGE_START: Case[] = [
     name: "model a number",
     base: "text",
     alter: edit(1, '"claude-x"', "5"),
-    expect: { result: { model: 5 } },
+    expect: eventError("Anthropic stream event message_start is malformed at message.model", []),
   },
   {
     name: "usage absent",
@@ -312,23 +306,19 @@ const MESSAGE_START: Case[] = [
     name: "usage a string",
     base: "text",
     alter: edit(1, '{"input_tokens": 12}', '"ab"'),
-    expect: pythonError(
-      "ValueError",
-      "dictionary update sequence element #0 has length 1; 2 is required",
-      [],
-    ),
+    expect: NO_INPUT_TOKENS,
   },
   {
     name: "usage a number",
     base: "text",
     alter: edit(1, '{"input_tokens": 12}', "5"),
-    expect: pythonError("TypeError", "'int' object is not iterable", []),
+    expect: NO_INPUT_TOKENS,
   },
   {
     name: "usage an array of pairs",
     base: "text",
     alter: edit(1, '{"input_tokens": 12}', '[["input_tokens", 7]]'),
-    expect: { result: { usage: usageOf(7, 4, 11) } },
+    expect: NO_INPUT_TOKENS,
   },
   {
     name: "usage as documented: nullable cache counts and keys the reader ignores",
@@ -352,46 +342,24 @@ const MESSAGE_START: Case[] = [
 const COUNT_FORMS: [string, string, Expectation][] = [
   ["null", "null", NO_INPUT_TOKENS],
   ["zero", "0", NO_INPUT_TOKENS],
-  ["digit text", '"12"', {}],
-  ["digit text with spaces", '" 12 "', {}],
+  ["digit text", '"12"', NO_INPUT_TOKENS],
+  ["digit text with spaces", '" 12 "', NO_INPUT_TOKENS],
   ["empty text", '""', NO_INPUT_TOKENS],
-  ["non-numeric text", '"abc"', pythonError("ValueError", "invalid literal for int() with base 10: 'abc'")],
-  ["400-digit text", `"${"9".repeat(400)}"`, { result: { usage: usageOf(Infinity, 4, Infinity) } }],
-  ["fraction", "12.7", {}],
-  ["negative", "-5", { result: { usage: usageOf(-5, 4, -1) } }],
-  ["NaN literal", "NaN", pythonError("ValueError", "cannot convert float NaN to integer")],
-  ["Infinity literal", "Infinity", pythonError("OverflowError", "cannot convert float infinity to integer")],
-  [
-    "number beyond float range",
-    "1e400",
-    pythonError("OverflowError", "cannot convert float infinity to integer"),
-  ],
-  ["huge finite number", "1e300", { result: { usage: usageOf(1e300, 4, 1e300) } }],
-  [
-    "integer beyond 2^53",
-    "9007199254740993",
-    { result: { usage: usageOf(9007199254740992, 4, 9007199254740996) } },
-  ],
-  ["true", "true", { result: { usage: usageOf(1, 4, 5) } }],
+  ["non-numeric text", '"abc"', NO_INPUT_TOKENS],
+  ["400-digit text", `"${"9".repeat(400)}"`, NO_INPUT_TOKENS],
+  ["fraction", "12.7", NO_INPUT_TOKENS],
+  ["negative", "-5", NO_INPUT_TOKENS],
+  ["NaN literal", "NaN", NO_INPUT_TOKENS],
+  ["Infinity literal", "Infinity", NO_INPUT_TOKENS],
+  ["number beyond float range", "1e400", NO_INPUT_TOKENS],
+  ["huge finite number", "1e300", NO_INPUT_TOKENS],
+  ["integer beyond 2^53", "9007199254740993", NO_INPUT_TOKENS],
+  ["true", "true", NO_INPUT_TOKENS],
   ["false", "false", NO_INPUT_TOKENS],
   ["empty array", "[]", NO_INPUT_TOKENS],
-  [
-    "non-empty array",
-    "[1]",
-    pythonError(
-      "TypeError",
-      "int() argument must be a string, a bytes-like object or a real number, not 'list'",
-    ),
-  ],
+  ["non-empty array", "[1]", NO_INPUT_TOKENS],
   ["empty object", "{}", NO_INPUT_TOKENS],
-  [
-    "non-empty object",
-    '{"n": 1}',
-    pythonError(
-      "TypeError",
-      "int() argument must be a string, a bytes-like object or a real number, not 'dict'",
-    ),
-  ],
+  ["non-empty object", '{"n": 1}', NO_INPUT_TOKENS],
 ];
 
 const COUNTS: Case[] = COUNT_FORMS.map(([form, json, expectation]) => ({
@@ -408,7 +376,7 @@ const MESSAGE_DELTA: Case[] = [
     name: "later usage with input_tokens null",
     base: "text",
     alter: edit(7, '{"output_tokens": 4}', '{"output_tokens": 4, "input_tokens": null}'),
-    expect: NO_INPUT_TOKENS,
+    expect: {},
   },
   {
     name: "later usage with a cumulative input_tokens",
@@ -426,7 +394,7 @@ const MESSAGE_DELTA: Case[] = [
     name: "later usage a string",
     base: "text",
     alter: edit(7, '{"output_tokens": 4}', '"x"'),
-    expect: pythonError("ValueError", "dictionary update sequence element #0 has length 1; 2 is required"),
+    expect: { result: { usage: usageOf(12, 0, 12) } },
   },
   {
     name: "later usage with an own __proto__ key",
@@ -444,7 +412,7 @@ const MESSAGE_DELTA: Case[] = [
     name: "output_tokens NaN literal",
     base: "text",
     alter: edit(7, '"output_tokens": 4', '"output_tokens": NaN'),
-    expect: pythonError("ValueError", "cannot convert float NaN to integer"),
+    expect: { result: { usage: usageOf(12, 0, 12) } },
   },
   {
     name: "delta absent",
@@ -462,7 +430,7 @@ const MESSAGE_DELTA: Case[] = [
     name: "delta a string",
     base: "text",
     alter: edit(7, DELTA, '"delta": "x"'),
-    expect: pythonError("AttributeError", ATTRIBUTE_GET_ON_STR),
+    expect: eventError("Anthropic stream event message_delta is malformed at delta"),
   },
   {
     name: "stop_reason null",
@@ -480,7 +448,7 @@ const MESSAGE_DELTA: Case[] = [
     name: "stop_reason a number",
     base: "text",
     alter: edit(7, '"end_turn"', "5"),
-    expect: { result: { stop_reason: 5 } },
+    expect: eventError("Anthropic stream event message_delta is malformed at delta.stop_reason"),
   },
   {
     name: "stop_reason refusal",
@@ -492,7 +460,6 @@ const MESSAGE_DELTA: Case[] = [
 
 const VIDE_START = '{"type": "tool_use", "name": "vide"}';
 const NO_VIDE_CALL = { result: { tool_calls: [FS_READ_CALL] }, events: TOOL_EVENTS_WITHOUT_VIDE };
-const NO_FS_READ_CALL = { result: { tool_calls: [VIDE_CALL] }, events: TOOL_EVENTS_WITHOUT_FRAGMENTS };
 
 /** Tools stream lines: 1 thinking start, 2 thinking delta, 3 signature delta, 4 stop, 5 redacted start, 7 tool_use start, 8 and 9 json deltas, 10 stop, 11 second tool_use start. */
 const BLOCK_START: Case[] = [
@@ -523,20 +490,34 @@ const BLOCK_START: Case[] = [
     name: "content_block a string",
     base: "tools",
     alter: edit(11, VIDE_START, '"x"'),
-    expect: pythonError("AttributeError", ATTRIBUTE_GET_ON_STR, TOOL_EVENTS_WITHOUT_VIDE),
+    expect: eventError(
+      "Anthropic stream event content_block_start is malformed at content_block",
+      TOOL_EVENTS_WITHOUT_VIDE,
+    ),
   },
-  { name: "index absent", base: "tools", alter: edit(7, '"index": 2, ', ""), expect: NO_FS_READ_CALL },
+  {
+    name: "index absent",
+    base: "tools",
+    alter: edit(7, '"index": 2, ', ""),
+    expect: eventError("Anthropic stream event content_block_start is malformed at index", [
+      ["thinking", "je pense"],
+    ]),
+  },
   {
     name: "index a digit text",
     base: "tools",
     alter: edit(7, '"index": 2', '"index": "2"'),
-    expect: NO_FS_READ_CALL,
+    expect: eventError("Anthropic stream event content_block_start is malformed at index", [
+      ["thinking", "je pense"],
+    ]),
   },
   {
     name: "index null",
     base: "tools",
     alter: edit(7, '"index": 2', '"index": null'),
-    expect: NO_FS_READ_CALL,
+    expect: eventError("Anthropic stream event content_block_start is malformed at index", [
+      ["thinking", "je pense"],
+    ]),
   },
   {
     name: "tool id absent",
@@ -554,7 +535,9 @@ const BLOCK_START: Case[] = [
     name: "tool id a number",
     base: "tools",
     alter: edit(7, '"toolu_1"', "7"),
-    expect: { result: { tool_calls: [{ ...FS_READ_CALL, id: 7 }, VIDE_CALL] } },
+    expect: eventError("Anthropic stream event content_block_start is malformed at content_block.id", [
+      ["thinking", "je pense"],
+    ]),
   },
   {
     name: "tool name absent",
@@ -577,18 +560,9 @@ const BLOCK_START: Case[] = [
     name: "tool name a number",
     base: "tools",
     alter: edit(7, '"fs_read"', "5"),
-    expect: {
-      result: {
-        tool_calls: [{ ...FS_READ_CALL, function: { name: 5, arguments: '{"path": "a"}' } }, VIDE_CALL],
-      },
-      events: [
-        ["thinking", "je pense"],
-        ["tool", 0, 5, ""],
-        ["tool", 0, "", '{"pa'],
-        ["tool", 0, "", 'th": "a"}'],
-        ["tool", 1, "vide", ""],
-      ],
-    },
+    expect: eventError("Anthropic stream event content_block_start is malformed at content_block.name", [
+      ["thinking", "je pense"],
+    ]),
   },
   {
     name: "thinking block with initial text",
@@ -602,7 +576,10 @@ const BLOCK_START: Case[] = [
     name: "thinking block signature a number",
     base: "tools",
     alter: edit(1, '"signature": ""', '"signature": 5'),
-    expect: { result: { thinking_blocks: [{ ...THINKING_BLOCK, signature: "5SIG" }, REDACTED_BLOCK] } },
+    expect: eventError(
+      "Anthropic stream event content_block_start is malformed at content_block.signature",
+      [],
+    ),
   },
   {
     name: "redacted block keeps every key",
@@ -653,7 +630,7 @@ const BLOCK_DELTA: Case[] = [
     name: "delta a string",
     base: "text",
     alter: insert(6, `${TEXT_DELTA}, "delta": "x"}`),
-    expect: pythonError("AttributeError", ATTRIBUTE_GET_ON_STR, FIRST_TOKEN),
+    expect: eventError("Anthropic stream event content_block_delta is malformed at delta", FIRST_TOKEN),
   },
   {
     name: "own __proto__ key does not give a delta its type",
@@ -683,22 +660,13 @@ const BLOCK_DELTA: Case[] = [
     name: "text a number",
     base: "text",
     alter: edit(3, '"Bon"', "5"),
-    expect: {
-      result: { content: "5jour" },
-      events: [
-        ["content", 5],
-        ["content", "jour  "],
-      ],
-    },
+    expect: eventError("Anthropic stream event content_block_delta is malformed at delta.text", []),
   },
   {
     name: "thinking a number",
     base: "tools",
     alter: edit(2, '"je pense"', "5"),
-    expect: {
-      result: { thinking: "5", thinking_blocks: [{ ...THINKING_BLOCK, thinking: "5" }, REDACTED_BLOCK] },
-      events: [["thinking", 5], ...TOOL_EVENTS_WITHOUT_VIDE.slice(1), ["tool", 1, "vide", ""]],
-    },
+    expect: eventError("Anthropic stream event content_block_delta is malformed at delta.thinking", []),
   },
   {
     name: "thinking null",
@@ -719,35 +687,37 @@ const BLOCK_DELTA: Case[] = [
     name: "signature a number",
     base: "tools",
     alter: edit(3, '"SIG"', "5"),
-    expect: { result: { thinking_blocks: [{ ...THINKING_BLOCK, signature: "5" }, REDACTED_BLOCK] } },
+    expect: eventError("Anthropic stream event content_block_delta is malformed at delta.signature", [
+      ["thinking", "je pense"],
+    ]),
   },
   { name: "partial_json null", base: "tools", alter: edit(8, '"{\\"pa"', "null"), expect: NO_FIRST_FRAGMENT },
   {
     name: "partial_json a number",
     base: "tools",
     alter: edit(8, '"{\\"pa"', "5"),
-    expect: {
-      result: NO_FIRST_FRAGMENT.result,
-      events: [
-        ["thinking", "je pense"],
-        ["tool", 0, "fs_read", ""],
-        ["tool", 0, "", 5],
-        ["tool", 0, "", 'th": "a"}'],
-        ["tool", 1, "vide", ""],
-      ],
-    },
+    expect: eventError("Anthropic stream event content_block_delta is malformed at delta.partial_json", [
+      ["thinking", "je pense"],
+      ["tool", 0, "fs_read", ""],
+    ]),
   },
   {
     name: "input_json_delta index absent",
     base: "tools",
     alter: edit(8, '"index": 2, ', ""),
-    expect: NO_FIRST_FRAGMENT,
+    expect: eventError("Anthropic stream event content_block_delta is malformed at index", [
+      ["thinking", "je pense"],
+      ["tool", 0, "fs_read", ""],
+    ]),
   },
   {
     name: "input_json_delta index a digit text",
     base: "tools",
     alter: edit(8, '"index": 2', '"index": "2"'),
-    expect: NO_FIRST_FRAGMENT,
+    expect: eventError("Anthropic stream event content_block_delta is malformed at index", [
+      ["thinking", "je pense"],
+      ["tool", 0, "fs_read", ""],
+    ]),
   },
 ];
 
@@ -756,27 +726,33 @@ const BLOCK_STOP: Case[] = [
     name: "tool block stopped twice",
     base: "tools",
     alter: insert(11, 'data: {"type": "content_block_stop", "index": 2}'),
-    expect: { result: { tool_calls: [FS_READ_CALL, FS_READ_CALL, VIDE_CALL] } },
+    expect: eventError(
+      "Anthropic stream event content_block_stop names no open block",
+      TOOL_EVENTS_WITHOUT_VIDE,
+    ),
   },
   {
     name: "thinking block stopped twice",
     base: "tools",
     alter: insert(5, 'data: {"type": "content_block_stop", "index": 0}'),
-    expect: { result: { thinking_blocks: [THINKING_BLOCK, THINKING_BLOCK, REDACTED_BLOCK] } },
+    expect: eventError("Anthropic stream event content_block_stop names no open block", [
+      ["thinking", "je pense"],
+    ]),
   },
   {
     name: "stop index absent",
     base: "tools",
     alter: edit(10, ', "index": 2', ""),
-    expect: {
-      result: { tool_calls: [VIDE_CALL], thinking_blocks: [THINKING_BLOCK, REDACTED_BLOCK, THINKING_BLOCK] },
-    },
+    expect: eventError(
+      "Anthropic stream event content_block_stop is malformed at index",
+      TOOL_EVENTS_WITHOUT_VIDE,
+    ),
   },
   {
     name: "stop for an index never started",
     base: "tools",
     alter: insert(13, 'data: {"type": "content_block_stop", "index": 9}'),
-    expect: {},
+    expect: eventError("Anthropic stream event content_block_stop names no open block"),
   },
 ];
 
@@ -789,16 +765,14 @@ const BLOCK_LIFECYCLE: Case[] = [
       6,
       `${TEXT_DELTA.replace('"index": 0', '"index": 5')}, "delta": {"type": "text_delta", "text": "X"}}`,
     ),
-    expect: {
-      result: { content: "BonXjour" },
-      events: [
-        ["content", "Bon"],
-        ["content", "X"],
-        ["content", "jour  "],
-      ],
-    },
+    expect: eventError("Anthropic stream event content_block_delta names no open block", FIRST_TOKEN),
   },
-  { name: "text delta without index", base: "text", alter: edit(3, '"index": 0, ', ""), expect: {} },
+  {
+    name: "text delta without index",
+    base: "text",
+    alter: edit(3, '"index": 0, ', ""),
+    expect: eventError("Anthropic stream event content_block_delta is malformed at index", []),
+  },
   {
     name: "thinking delta for an index never started",
     base: "tools",
@@ -806,15 +780,9 @@ const BLOCK_LIFECYCLE: Case[] = [
       4,
       'data: {"type": "content_block_delta", "index": 7, "delta": {"type": "thinking_delta", "thinking": " encore"}}',
     ),
-    expect: {
-      result: { thinking: "je pense encore" },
-      events: [
-        ["thinking", "je pense"],
-        ["thinking", " encore"],
-        ...TOOL_EVENTS_WITHOUT_VIDE.slice(1),
-        ["tool", 1, "vide", ""],
-      ],
-    },
+    expect: eventError("Anthropic stream event content_block_delta names no open block", [
+      ["thinking", "je pense"],
+    ]),
   },
   {
     name: "thinking delta after its block stopped",
@@ -823,18 +791,9 @@ const BLOCK_LIFECYCLE: Case[] = [
       5,
       'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "thinking_delta", "thinking": " encore"}}',
     ),
-    expect: {
-      result: {
-        thinking: "je pense encore",
-        thinking_blocks: [{ ...THINKING_BLOCK, thinking: "je pense encore" }, REDACTED_BLOCK],
-      },
-      events: [
-        ["thinking", "je pense"],
-        ["thinking", " encore"],
-        ...TOOL_EVENTS_WITHOUT_VIDE.slice(1),
-        ["tool", 1, "vide", ""],
-      ],
-    },
+    expect: eventError("Anthropic stream event content_block_delta names no open block", [
+      ["thinking", "je pense"],
+    ]),
   },
   {
     name: "json delta after its block stopped",
@@ -843,7 +802,10 @@ const BLOCK_LIFECYCLE: Case[] = [
       11,
       'data: {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "x"}}',
     ),
-    expect: { events: [...TOOL_EVENTS_WITHOUT_VIDE, ["tool", 0, "", "x"], ["tool", 1, "vide", ""]] },
+    expect: eventError(
+      "Anthropic stream event content_block_delta names no open block",
+      TOOL_EVENTS_WITHOUT_VIDE,
+    ),
   },
   {
     name: "signature delta for an index never started",
@@ -852,7 +814,9 @@ const BLOCK_LIFECYCLE: Case[] = [
       4,
       'data: {"type": "content_block_delta", "index": 7, "delta": {"type": "signature_delta", "signature": "Z"}}',
     ),
-    expect: {},
+    expect: eventError("Anthropic stream event content_block_delta names no open block", [
+      ["thinking", "je pense"],
+    ]),
   },
 ];
 
@@ -968,7 +932,7 @@ const ERRORS: Case[] = [
     alter: streamError('{"type": "api_error"}'),
     expect: providerFailure(
       500,
-      "Anthropic stream error (api_error): {'type': 'api_error'}",
+      'Anthropic stream error (api_error): {"type":"api_error"}',
       '{"type": "error", "error": {"type": "api_error"}}',
     ),
   },
@@ -978,7 +942,7 @@ const ERRORS: Case[] = [
     alter: streamError('{"type": "api_error", "message": ""}'),
     expect: providerFailure(
       500,
-      "Anthropic stream error (api_error): {'type': 'api_error', 'message': ''}",
+      'Anthropic stream error (api_error): {"type":"api_error","message":""}',
       '{"type": "error", "error": {"type": "api_error", "message": ""}}',
     ),
   },
@@ -998,7 +962,7 @@ const ERRORS: Case[] = [
     alter: streamError('{"type": 5, "message": "m"}'),
     expect: providerFailure(
       500,
-      "Anthropic stream error (5): m",
+      "Anthropic stream error (500): m",
       '{"type": "error", "error": {"type": 5, "message": "m"}}',
     ),
   },
@@ -1008,7 +972,7 @@ const ERRORS: Case[] = [
     alter: streamError('{"type": "api_error", "message": 5}'),
     expect: providerFailure(
       500,
-      "Anthropic stream error (api_error): 5",
+      'Anthropic stream error (api_error): {"type":"api_error","message":5}',
       '{"type": "error", "error": {"type": "api_error", "message": 5}}',
     ),
   },
@@ -1024,7 +988,7 @@ const ERRORS: Case[] = [
     alter: streamError('[1, "a"]'),
     expect: providerFailure(
       500,
-      "Anthropic stream error (500): [1, 'a']",
+      'Anthropic stream error (500): [1,"a"]',
       '{"type": "error", "error": [1, "a"]}',
     ),
   },

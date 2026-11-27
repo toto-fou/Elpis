@@ -103,10 +103,13 @@ export function oublierSignalements(): void {
   signales.clear();
 }
 
+/** Id of the built-in profile an account falls back to; its definition is the code's, never config.json's. */
+const FALLBACK_PROFILE_ID = "isolated";
+
 /** `_default_profiles()[0]`. */
 function profilIsole(): ProfilReseau {
   return {
-    id: "isolated",
+    id: FALLBACK_PROFILE_ID,
     name: "Isolé total",
     mode: "none",
     ips: [],
@@ -190,12 +193,18 @@ export function gitRuleFrom(
   return { git_access: access, git_servers: servers };
 }
 
-/** The profile an entry describes, its identifier checked and its lists filtered; `null` (warned) when the entry names no valid profile. */
+/** The profile an entry describes, its identifier checked and its lists filtered; the built-in fallback profile for its id (warned); `null` (warned) when the entry names no valid profile. */
 export function networkProfileFrom(
   entry: NetworkProfileEntry,
   warn: Avertir = signalerUneFois,
 ): ProfilReseau | null {
   const id = safeSlice(entry.id.trim(), 0, 32);
+  if (id === FALLBACK_PROFILE_ID) {
+    warn(
+      `config.json › executors.network_profiles: an entry for the built-in profile ${FALLBACK_PROFILE_ID} is ignored, its built-in definition is used`,
+    );
+    return profilIsole();
+  }
   const name = safeSlice(entry.name.trim(), 0, 60);
   if (id === "" || name === "") {
     warn("network profile ignored: no id or no name");
@@ -276,7 +285,7 @@ export function configBacDepuis(s: ExecutorsSection, avertir: Avertir = signaler
   if (profils.length === 0 && (s.network_mode !== "" || s.network_allowlist.length > 0))
     profils.push(legacyProfile(s, avertir));
   if (profils.length === 0) profils.push(profilIsole());
-  else if (!profils.some((p) => p.id === "isolated")) profils.unshift(profilIsole());
+  else if (!profils.some((p) => p.id === FALLBACK_PROFILE_ID)) profils.unshift(profilIsole());
   return {
     memory_mb: s.limits.memory_mb,
     cpu_quota_pct: s.limits.cpu_quota_pct,
@@ -300,7 +309,7 @@ export function configBacDepuis(s: ExecutorsSection, avertir: Avertir = signaler
 export function profilParId(config: ConfigBac, id: string): ProfilReseau {
   return (
     config.network_profiles.find((p) => p.id === id) ??
-    config.network_profiles.find((p) => p.id === "isolated") ??
+    config.network_profiles.find((p) => p.id === FALLBACK_PROFILE_ID) ??
     profilIsole()
   );
 }

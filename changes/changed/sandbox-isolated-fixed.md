@@ -1,0 +1,1 @@
+- Sandbox: the built-in `isolated` network profile, the one every account falls back to, is no longer read from config.json. An entry of `executors.network_profiles` with that id is ignored, the built-in definition is used, and a warning says so.

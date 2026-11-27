@@ -1,31 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/origines.ts — contrôle de l'en-tête `Origin` des requêtes MCP (anti DNS rebinding), règle commune au relais et au service d'outils. */
-import { strPy, estChiffresPy, trimEndChars } from "@elpis/common";
-import { liveConfigValue } from "@elpis/config";
+import { configFile } from "@elpis/config";
 
 const ORIGINE_LONGUEUR_MAX = 2048;
+const PORT_DIGITS = /^\d+$/;
 
-function normaliser(origin: unknown): string {
-  return trimEndChars((strPy(origin ?? "") || "").trim(), "/").toLowerCase();
-}
-
-/** Texte « a, b » ou liste → éléments non vides (`str(x).strip()`). */
-function enListe(v: unknown): string[] {
-  if (typeof v === "string")
-    return v
-      .split(",")
-      .map((x) => x.trim())
-      .filter((x) => x !== "");
-  if (Array.isArray(v) || v instanceof Set) return [...v].map((x) => strPy(x).trim()).filter((x) => x !== "");
-  return [];
+function normaliser(origin: string): string {
+  return origin.trim().replace(/\/+$/, "").toLowerCase();
 }
 
 /** Origines autorisées : `mcp.allowed_origins` et `app.cors_origins` (relus à chaud) + `LOCAL_MCP_ALLOWED_ORIGINS`. */
 export function allowedOrigins(): Set<string> {
+  const file = configFile();
+  const fromEnv = (process.env["LOCAL_MCP_ALLOWED_ORIGINS"] ?? "").split(",");
   const out = new Set<string>();
-  for (const o of enListe(liveConfigValue("mcp.allowed_origins", []))) out.add(normaliser(o));
-  for (const o of enListe(liveConfigValue("app.cors_origins", []))) out.add(normaliser(o));
-  for (const o of enListe(process.env["LOCAL_MCP_ALLOWED_ORIGINS"] ?? "")) out.add(normaliser(o));
+  for (const o of [...file.mcp.allowed_origins, ...file.app.cors_origins, ...fromEnv]) out.add(normaliser(o));
   out.delete("");
   out.delete("null");
   return out;
@@ -36,7 +25,7 @@ function correspond(origin: string, motifs: Set<string>): boolean {
   for (const p of motifs) {
     if (!p.endsWith(":*")) continue;
     const base = p.slice(0, -2);
-    if (origin.startsWith(base + ":") && estChiffresPy(origin.slice(base.length + 1))) return true;
+    if (origin.startsWith(base + ":") && PORT_DIGITS.test(origin.slice(base.length + 1))) return true;
   }
   return false;
 }

@@ -7,34 +7,35 @@ import path from "node:path";
 import {
   comparePointsDeCode,
   ErreurPython,
-  intPy,
-  strPy,
   urlsplit,
   urlunsplit,
-  veritePy,
   estDict,
-  iterExige,
-  lire,
-  poserCle,
   reprPy,
-  texteNet,
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
-import type { ValidateFunction } from "ajv/dist/2020.js";
 
 import { APP_FAMILIES, FAMILY_CATEGORY, FAMILY_NAMES, parseFamilies } from "./familles";
-import { texte } from "./outils";
+import {
+  hostSchema,
+  normalizeSpellings,
+  placementSchema,
+  readItem,
+  SERVER_NAME_PATTERN,
+  serverEntrySchema,
+  showPath,
+  versionSchema,
+  withoutNulls,
+} from "./manifest-schema";
+import type { HostDescriptor, Placement, ServerEntryFields, TYPE_ALIASES } from "./manifest-schema";
 import { journalDe, marquerConfiance } from "./ports";
-import { compilerSchema, erreursSchema } from "./schema-json";
 
 export const BUILTIN_SENTINEL = "DEFAULT_LOCAL_PYTHON";
 
 export const ROLE_TOOLHOST = "toolhost";
 export const ROLE_APP = "app";
 export const ROLE_EXTERNAL = "external";
-const ROLES = [ROLE_TOOLHOST, ROLE_APP, ROLE_EXTERNAL];
 
 export const TYPE_HTTP = "http";
 export const TYPE_SSE = "sse";
@@ -154,9 +155,7 @@ export function substitute(
   const root = options.root ?? racineProjet();
   const warnings = options.warnings ?? null;
   if (estDict(value)) {
-    const out: Dict = {};
-    for (const [k, v] of Object.entries(value)) poserCle(out, k, substitute(v, { root, warnings }));
-    return out;
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v, { root, warnings })]));
   }
   if (Array.isArray(value)) return value.map((v) => substitute(v, { root, warnings }));
   if (typeof value !== "string" || !value.includes("${")) return value;
@@ -220,6 +219,13 @@ export interface RepliStdio {
   env: Record<string, string>;
 }
 
+/** The ways to reach an entry from a third-party application. */
+export type Endpoints = {
+  http?: string;
+  sse?: string;
+  stdio?: { command: string; args: string[]; env: Record<string, string> };
+};
+
 export class ServerEntry {
   name: string;
   type = TYPE_HTTP;
@@ -238,9 +244,10 @@ export class ServerEntry {
   sandbox = "";
   host = "";
   fallback: RepliStdio | null = null;
-  serve: Dict = {};
+  /** `x-elpis.fallback: false`: no stdio fallback is derived for this entry. */
+  fallbackDisabled = false;
+  serve: NonNullable<HostDescriptor["serve"]> = {};
   prompt_fragments: Record<string, string> = {};
-  raw: Dict = {};
 
   constructor(champs: Partial<ServerEntry> & { name: string }) {
     this.name = champs.name;
@@ -308,27 +315,36 @@ export class ServerEntry {
   }
 
   /** Les façons de joindre cette entrée depuis un applicatif tiers (HTTP streamable, SSE, stdio du repli). */
-  endpoints(baseUrl = ""): Dict {
+  endpoints(baseUrl = ""): Endpoints {
     const fam = this.families.length === 1 ? (this.families[0] ?? "") : "";
     let base = trimEndChars(baseUrl || "", "/");
     if (!base && this.url) base = stripMcpPath(this.url);
     const seg = fam ? `/${fam}` : "";
-    const out: Dict = {};
+    const out: Endpoints = {};
     if (base) {
-      out["http"] = `${base}/mcp${seg}`;
-      if (!(this.role === ROLE_APP && this.isNetwork)) out["sse"] = `${base}/sse${seg}`;
+      out.http = `${base}/mcp${seg}`;
+      if (!(this.role === ROLE_APP && this.isNetwork)) out.sse = `${base}/sse${seg}`;
     }
     const fb = this.fallback;
-    if (fb !== null && veritePy(fb.command))
-      out["stdio"] = { command: fb.command, args: [...(fb.args ?? [])], env: { ...(fb.env ?? {}) } };
+    if (fb !== null && fb.command !== "")
+      out.stdio = { command: fb.command, args: [...fb.args], env: { ...fb.env } };
     return out;
   }
 }
 
+/** Where the host of a request resolves: a declared host, a declared host this release could not read (nothing may be sent there or anywhere else), or none. */
+type HostChoice = { key: string; unreadable: boolean } | null;
+
 export class Manifest {
   servers = new Map<string, ServerEntry>();
-  sandbox_hosts = new Map<string, Dict>();
-  placement: Dict = {};
+  sandbox_hosts = new Map<string, HostDescriptor>();
+  /** Hosts written as objects that did not parse: they stop the host resolution instead of letting another host (and its token) take over. */
+  unreadableHosts = new Set<string>();
+  /** Every host key in declaration order, readable or not. */
+  hostOrder: string[] = [];
+  placement: Placement = {};
+  /** The placement block is present but unreadable: no host is chosen implicitly. */
+  placementBlocked = false;
   source = "synthesized";
   path: string | null = null;
   warnings: string[] = [];
@@ -355,37 +371,45 @@ export class Manifest {
     return this.entrees().filter((e) => e.role === ROLE_APP && (e.enabled || !enabledOnly));
   }
 
+  /** The host a request resolves to: the key given, else the placement's, `main`, then the first declared. */
+  chooseHost(key: string | null = ""): HostChoice {
+    const known = (c: string): boolean =>
+      c !== "" && (this.sandbox_hosts.has(c) || this.unreadableHosts.has(c));
+    const as = (c: string): HostChoice => ({ key: c, unreadable: this.unreadableHosts.has(c) });
+    const k = (key ?? "").trim();
+    if (known(k)) return as(k);
+    if (this.placementBlocked) return { key: "", unreadable: true };
+    for (const c of [this.placement.host ?? "", "main"]) if (known(c)) return as(c);
+    const first = this.hostOrder[0];
+    return first === undefined ? null : as(first);
+  }
+
   /** Descripteur d'hôte : clé donnée, sinon celle du placement, `main`, puis le premier déclaré. */
-  host(key: unknown = ""): Dict {
-    const k = texteNet(key);
-    const hote = (cle: string): Dict | null => {
-      const h = this.sandbox_hosts.get(cle);
-      return h === undefined ? null : { ...h };
-    };
-    if (k && this.sandbox_hosts.has(k)) return hote(k) ?? {};
-    for (const c of [texte(lire(this.placement, "host")), "main"])
-      if (c && this.sandbox_hosts.has(c)) return hote(c) ?? {};
-    for (const v of this.sandbox_hosts.values()) return { ...v };
-    return {};
+  host(key: string | null = ""): HostDescriptor {
+    const choice = this.chooseHost(key);
+    if (choice === null || choice.unreadable) return {};
+    return { ...this.sandbox_hosts.get(choice.key) };
   }
 
   /** Origine de l'hôte d'outils : descripteur d'hôte, sinon dérivée d'une entrée toolhost réseau. */
-  hostBaseUrl(key: unknown = ""): string {
-    const url = trimEndChars(texteNet(lire(this.host(key), "url")), "/");
+  hostBaseUrl(key: string | null = ""): string {
+    if (this.chooseHost(key)?.unreadable === true) return "";
+    const url = trimEndChars((this.host(key).url ?? "").trim(), "/");
     if (url) return stripMcpPath(url);
     for (const e of this.toolhosts()) if (e.isNetwork) return stripMcpPath(e.url);
     return "";
   }
 
   /** Base du service MCP (`…/mcp`), à laquelle un client ajoute `/<famille>`. */
-  mcpBaseUrl(key: unknown = ""): string {
+  mcpBaseUrl(key: string | null = ""): string {
     const base = this.hostBaseUrl(key);
     return base ? base + "/mcp" : "";
   }
 
   /** Jeton de service de l'hôte : descripteur, sinon `Authorization` d'une entrée toolhost. */
-  hostToken(key: unknown = ""): string {
-    const tok = texte(lire(this.host(key), "token")).trim();
+  hostToken(key: string | null = ""): string {
+    if (this.chooseHost(key)?.unreadable === true) return "";
+    const tok = (this.host(key).token ?? "").trim();
     if (tok) return tok.toLowerCase().startsWith("bearer") ? tok.slice(7).trim() : tok;
     for (const e of this.toolhosts()) if (e.token) return e.token;
     return "";
@@ -399,8 +423,8 @@ export class Manifest {
     return this.entrees().filter((e) => !e.isBuiltin && (e.enabled || !enabledOnly));
   }
 
-  get(name: unknown): ServerEntry | null {
-    return this.servers.get(texteNet(name)) ?? null;
+  get(name: string | null | undefined): ServerEntry | null {
+    return this.servers.get((name ?? "").trim()) ?? null;
   }
 
   /** Familles à enregistrer sur l'hôte d'outils (une entrée app réseau est servie par son propre service). */
@@ -419,8 +443,8 @@ export class Manifest {
     return FAMILY_NAMES.filter((f) => want.has(f));
   }
 
-  entryForFamily(family: unknown): ServerEntry | null {
-    const fam = texteNet(family).toLowerCase();
+  entryForFamily(family: string | null | undefined): ServerEntry | null {
+    const fam = (family ?? "").trim().toLowerCase();
     return this.builtins().find((e) => e.families.includes(fam)) ?? null;
   }
 
@@ -439,12 +463,10 @@ export class Manifest {
 
   /** Vue d'administration, jetons masqués. */
   toPublicDict(): Dict {
-    const masquer = (h: Record<string, string>): Dict => {
-      const out: Dict = {};
-      for (const [k, v] of Object.entries(h))
-        poserCle(out, k, k.toLowerCase() === "authorization" && v ? "***" : v);
-      return out;
-    };
+    const masquer = (h: Record<string, string>): Dict =>
+      Object.fromEntries(
+        Object.entries(h).map(([k, v]) => [k, k.toLowerCase() === "authorization" && v ? "***" : v]),
+      );
     const base = this.hostBaseUrl();
     const servers = this.entrees().map((e) => ({
       endpoints: e.endpoints(e.role === ROLE_TOOLHOST ? base : ""),
@@ -466,12 +488,12 @@ export class Manifest {
       sandbox: e.sandbox,
       host: e.host,
     }));
-    const hotes: Dict = {};
-    for (const [k, v] of this.sandbox_hosts) {
-      const h: Dict = {};
-      for (const [kk, vv] of Object.entries(v)) poserCle(h, kk, kk === "token" && veritePy(vv) ? "***" : vv);
-      poserCle(hotes, k, h);
-    }
+    const hotes = Object.fromEntries(
+      [...this.sandbox_hosts].map(([k, v]) => [
+        k,
+        Object.fromEntries(Object.entries(v).map(([kk, vv]) => [kk, kk === "token" && vv ? "***" : vv])),
+      ]),
+    );
     return {
       version: this.version,
       source: this.source,
@@ -488,6 +510,27 @@ export class Manifest {
   }
 }
 
+/** The declared hosts as the manifest reads them: the single source for whoever routes to a host. */
+export interface DeclaredHosts {
+  hosts: ReadonlyMap<string, HostDescriptor>;
+  unreadable: ReadonlySet<string>;
+  placement: Placement;
+  placementBlocked: boolean;
+  /** Declaration order, readable or not. */
+  order: readonly string[];
+}
+
+export function declaredHosts(): DeclaredHosts {
+  const m = load();
+  return {
+    hosts: m.sandbox_hosts,
+    unreadable: m.unreadableHosts,
+    placement: m.placement,
+    placementBlocked: m.placementBlocked,
+    order: m.hostOrder,
+  };
+}
+
 /** Bloc `{"mcpServers": {…}}` prêt à coller dans un autre applicatif ; le jeton n'y est que s'il est fourni. */
 export function exportServers(
   entries: ServerEntry[],
@@ -501,25 +544,25 @@ export function exportServers(
     const name = options.prefix ? `${options.prefix}${e.name}` : e.name;
     let spec: Dict;
     if (transport === "stdio") {
-      const st = lire(eps, "stdio") as RepliStdio | undefined;
-      if (!veritePy(st) || st === undefined) continue;
+      const st = eps.stdio;
+      if (st === undefined) continue;
       spec = { type: TYPE_STDIO, command: st.command, args: [...st.args] };
-      if (veritePy(st.env)) spec["env"] = { ...st.env };
+      if (Object.keys(st.env).length > 0) spec["env"] = { ...st.env };
     } else {
-      const url = lire(eps, transport);
-      if (!veritePy(url)) continue;
+      const url = transport === "http" ? eps.http : transport === "sse" ? eps.sse : undefined;
+      if (!url) continue;
       spec = { type: transport === "sse" ? TYPE_SSE : TYPE_HTTP, url };
       if (options.token) spec["headers"] = { Authorization: `Bearer ${options.token}` };
     }
     if (e.description) spec["description"] = e.description;
-    poserCle(out, name, spec);
+    out[name] = spec;
   }
   return { mcpServers: out };
 }
 
 // ── Normalisation ──────────────────────────────────────────────────────────
 
-const TYPE_ALIASES: Readonly<Record<string, string>> = {
+const KIND_OF_ALIAS: Readonly<Record<(typeof TYPE_ALIASES)[number], string>> = {
   http: TYPE_HTTP,
   "streamable-http": TYPE_HTTP,
   streamable_http: TYPE_HTTP,
@@ -532,84 +575,71 @@ const TYPE_ALIASES: Readonly<Record<string, string>> = {
   "in-process": TYPE_INPROCESS,
 };
 
-function normaliserType(raw: unknown, aUrl: boolean, aCommande: boolean): string {
-  const t = texteNet(raw).toLowerCase();
-  if (Object.hasOwn(TYPE_ALIASES, t)) return TYPE_ALIASES[t] ?? TYPE_HTTP;
-  if (aUrl) return TYPE_HTTP;
-  if (aCommande) return TYPE_STDIO;
+function entryKind(alias: ServerEntryFields["type"], hasUrl: boolean, hasCommand: boolean): string {
+  if (alias !== undefined) return KIND_OF_ALIAS[alias];
+  if (hasUrl) return TYPE_HTTP;
+  if (hasCommand) return TYPE_STDIO;
   return TYPE_HTTP;
 }
 
-/** Forme au repos `[{name, value}]` ou dict → dict de textes (clés textuelles non vides, valeurs non nulles). */
-function dictDeTextes(raw: unknown): Record<string, string> {
-  const d: unknown = raw;
-  if (Array.isArray(raw)) {
-    const paires: [unknown, unknown][] = [];
-    for (const p of raw)
-      if (estDict(p) && veritePy(lire(p, "name"))) paires.push([lire(p, "name"), lire(p, "value")]);
-    const vues = new Map<unknown, unknown>();
-    for (const [k, v] of paires) vues.set(k, v);
-    const out: Record<string, string> = {};
-    for (const [k, v] of vues)
-      if (typeof k === "string" && k && v !== null && v !== undefined) poserCle(out, k, strPy(v));
-    return out;
+/** Header or variable map → texts: a whole number reads as its digits, an empty name is left out with a warning. */
+function textEntries(
+  map: Record<string, string | number | null> | undefined,
+  where: string,
+  warnings: string[],
+): Record<string, string> {
+  const entries: [string, string][] = [];
+  for (const [k, v] of Object.entries(map ?? {})) {
+    if (v === null) continue;
+    if (k === "") warnings.push(`${where} : entry with an empty name ignored`);
+    else entries.push([k, String(v)]);
   }
-  if (!estDict(d)) return {};
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(d)) if (k && v !== null && v !== undefined) poserCle(out, k, strPy(v));
-  return out;
+  return Object.fromEntries(entries);
 }
 
-function nomTypePy(v: unknown): string {
-  if (typeof v === "number") return Number.isInteger(v) ? "int" : "float";
-  if (estDict(v)) return "dict";
-  return typeof v;
-}
-
-/** Familles connues dans l'ordre canonique ; liste ou grammaire `all,-x` ; un nom inconnu est ignoré avec avertissement. */
-function listeFamilles(
-  raw: unknown,
+/** Known families in canonical order; a list, or the `all,-x` grammar (a boolean names no family: the entry's default applies); an unknown name is ignored with a warning. */
+function familyNames(
+  value: string[] | string | boolean | undefined,
   warnings: string[],
   where: string,
-  defaut: string[] | null = null,
 ): string[] {
-  if (raw === null || raw === undefined) return defaut !== null ? [...defaut] : [];
-  if (typeof raw === "string") return parseFamilies(raw, (m) => warnings.push(`${where} : ${m}`));
-  if (typeof raw === "boolean") {
-    if (raw && defaut !== null) return [...defaut];
-    return raw ? [...FAMILY_NAMES] : [];
-  }
-  if (Array.isArray(raw)) {
-    const voulues = new Set(raw.filter((x) => typeof x === "string").map((x) => x.trim().toLowerCase()));
-    for (const u of [...voulues].filter((x) => !FAMILY_NAMES.includes(x)).sort(comparePointsDeCode))
-      warnings.push(`${where} : famille d'outils inconnue ignorée : ${reprPy(u)}`);
-    return FAMILY_NAMES.filter((f) => voulues.has(f));
-  }
-  warnings.push(`${where} : liste de familles invalide (${nomTypePy(raw)})`);
-  return defaut !== null ? [...defaut] : [];
+  if (value === undefined || typeof value === "boolean") return [];
+  if (typeof value === "string") return parseFamilies(value, (m) => warnings.push(`${where} : ${m}`));
+  const wanted = new Set(value.map((x) => x.trim().toLowerCase()));
+  for (const u of [...wanted].filter((x) => !FAMILY_NAMES.includes(x)).sort(comparePointsDeCode))
+    warnings.push(`${where} : famille d'outils inconnue ignorée : ${reprPy(u)}`);
+  return FAMILY_NAMES.filter((f) => wanted.has(f));
 }
 
-/** Entrée brute (déjà substituée) → `ServerEntry`, ou `null` si inexploitable (jamais d'exception pour une entrée incohérente). */
+/** An external server is pre-selected for new chats when `default_on` is `true` or a non-empty text or list. */
+function selectedByDefault(value: string[] | string | boolean | undefined): boolean {
+  if (typeof value === "boolean") return value;
+  return value !== undefined && value.length > 0;
+}
+
+/** Raw entry (already substituted) → `ServerEntry`, or `null` when it is refused (the reason is in `warnings`, naming keys and never values). */
 export function normalizeEntry(name: string, raw: unknown, warnings: string[]): ServerEntry | null {
   if (!estDict(raw)) {
     warnings.push(`${name} : entrée ignorée (pas un objet)`);
     return null;
   }
-  const url = texteNet(lire(raw, "url"));
-  const command = texteNet(lire(raw, "command"));
-  const args = iterExige(veritePy(lire(raw, "args")) ? lire(raw, "args") : [])
-    .filter((a) => typeof a === "string" || typeof a === "number" || typeof a === "boolean")
-    .map((a) => strPy(a));
-  const xeBrut = lire(raw, "x-elpis");
-  const xe: Dict = estDict(xeBrut) ? xeBrut : {};
-  let role = strPy(veritePy(lire(xe, "role")) ? lire(xe, "role") : ROLE_EXTERNAL)
-    .trim()
-    .toLowerCase();
-  if (!ROLES.includes(role)) {
-    warnings.push(`${name} : rôle inconnu ${reprPy(role)} → external`);
-    role = ROLE_EXTERNAL;
+  const read = readItem(
+    serverEntrySchema,
+    normalizeSpellings(withoutNulls(raw, ["x-elpis", "serve", "fallback"])),
+    [name],
+  );
+  if (!read.ok) {
+    warnings.push(`${name} : entry skipped — ${read.reasons.join("; ")}`);
+    return null;
   }
-  let typ = normaliserType(lire(raw, "type"), Boolean(url), Boolean(command));
+  warnings.push(...read.warnings);
+  const e = read.value;
+  const xe = e["x-elpis"] ?? {};
+  const url = (e.url ?? "").trim();
+  const command = (e.command ?? "").trim();
+  const args = (e.args ?? []).map((a) => String(a));
+  const role = xe.role ?? ROLE_EXTERNAL;
+  let typ = entryKind(e.type, Boolean(url), Boolean(command));
   const isBuiltin = role === ROLE_TOOLHOST || role === ROLE_APP;
   if (role === ROLE_APP && !url && !command) typ = TYPE_INPROCESS;
   if (NETWORK_TYPES.includes(typ) && !url && !isBuiltin) {
@@ -625,122 +655,63 @@ export function normalizeEntry(name: string, raw: unknown, warnings: string[]): 
     return null;
   }
 
-  const identiteDefaut = isBuiltin ? IDENTITY_META : IDENTITY_TOKEN;
-  let identity = strPy(veritePy(lire(xe, "identity")) ? lire(xe, "identity") : identiteDefaut)
-    .trim()
-    .toLowerCase();
-  if (identity !== IDENTITY_META && identity !== IDENTITY_TOKEN) {
-    warnings.push(`${name} : identity inconnue ${reprPy(identity)}`);
-    identity = identiteDefaut;
-  }
+  let identity = xe.identity ?? (isBuiltin ? IDENTITY_META : IDENTITY_TOKEN);
   if (identity === IDENTITY_META && !isBuiltin) {
     warnings.push(`${name} : identity=meta refusée pour un serveur externe → token`);
     identity = IDENTITY_TOKEN;
   }
 
-  const families = listeFamilles(lire(xe, "families"), warnings, name, []);
-  const dOnBrut = lire(xe, "default_on");
-  let defaultOn: string[];
-  let defaultOnSelf = false;
-  if (isBuiltin) {
-    defaultOn = dOnBrut === true ? [...families] : listeFamilles(dOnBrut, warnings, `${name}.default_on`, []);
-    defaultOn = defaultOn.filter((f) => families.includes(f));
-  } else {
-    defaultOn = [];
-    defaultOnSelf = veritePy(dOnBrut);
-  }
+  const families = familyNames(xe.families, warnings, name);
+  const defaultOnRaw = xe.default_on;
+  const defaultOn = isBuiltin
+    ? (defaultOnRaw === true
+        ? [...families]
+        : familyNames(defaultOnRaw, warnings, `${name}.default_on`)
+      ).filter((f) => families.includes(f))
+    : [];
 
-  let fb: unknown = Object.hasOwn(xe, "fallback") ? xe["fallback"] : null;
+  const fb = xe.fallback;
   let fallback: RepliStdio | null = null;
-  if (fb === false) fb = null;
-  if (estDict(fb) && texteNet(lire(fb, "command"))) {
-    fallback = {
-      type: TYPE_STDIO,
-      command: strPy(lire(fb, "command")).trim(),
-      args: iterExige(veritePy(lire(fb, "args")) ? lire(fb, "args") : []).map((a) => strPy(a)),
-      env: dictDeTextes(lire(fb, "env")),
-    };
-  } else if (fb !== null && fb !== undefined) {
-    warnings.push(`${name} : fallback invalide (command manquante) — ignoré`);
+  if (fb !== undefined && fb !== false) {
+    const fbCommand = fb.command.trim();
+    if (fbCommand)
+      fallback = {
+        type: TYPE_STDIO,
+        command: fbCommand,
+        args: (fb.args ?? []).map((a) => String(a)),
+        env: textEntries(fb.env, `${name}/x-elpis/fallback/env`, warnings),
+      };
+    else warnings.push(`${name} : fallback invalide (command manquante) — ignoré`);
   }
 
-  const serveBrut = lire(xe, "serve");
-  const pfBrut = lire(xe, "prompt_fragments");
-  const pf: Record<string, string> = {};
-  if (estDict(pfBrut)) for (const [k, v] of Object.entries(pfBrut)) poserCle(pf, k, strPy(v));
-
+  const sandbox = (xe.sandbox ?? "").trim();
   return new ServerEntry({
     name,
     type: typ,
     url,
-    headers: dictDeTextes(lire(raw, "headers")),
+    headers: textEntries(e.headers, `${name}/headers`, warnings),
     command,
     args,
-    env: dictDeTextes(lire(raw, "env")),
-    description: texteNet(lire(raw, "description")),
-    enabled: lire(raw, "enabled") !== false,
+    env: textEntries(e.env, `${name}/env`, warnings),
+    description: (e.description ?? "").trim(),
+    enabled: e.enabled ?? true,
     role,
     identity,
     families,
     default_on: defaultOn,
-    default_on_self: defaultOnSelf,
-    sandbox: texteNet(lire(xe, "sandbox")),
-    host: texteNet(veritePy(lire(xe, "host")) ? lire(xe, "host") : lire(xe, "sandbox")),
+    default_on_self: isBuiltin ? false : selectedByDefault(defaultOnRaw),
+    sandbox,
+    host: xe.host !== undefined && xe.host !== "" ? xe.host.trim() : sandbox,
     fallback,
-    serve: estDict(serveBrut) ? { ...serveBrut } : {},
-    prompt_fragments: pf,
-    raw,
+    fallbackDisabled: fb === false,
+    serve: xe.serve ?? {},
+    prompt_fragments: { ...xe.prompt_fragments },
   });
 }
 
-// ── Validation (JSON Schema, tolérante) ──────────────────────────────────────
-
-const schemasEnEchec = new Set<string>();
-const schemas = new Map<string, { schema: unknown; valider: ValidateFunction | null }>();
-
+/** Published schema location (the manifest is read through the schemas in `manifest-schema.ts`, never from this file). */
 export function schemaPath(): string {
   return joindre(racineProjet(), "docs/schemas/mcp.schema.json");
-}
-
-/** Erreurs de schéma (liste vide = valide) ; sans fichier de schéma : validation structurelle minimale. */
-export function validateRaw(raw: unknown): string[] {
-  const errors: string[] = [];
-  if (!estDict(raw)) return ["le manifeste doit être un objet JSON"];
-  const cleRacine = Object.hasOwn(raw, "mcpServers")
-    ? "mcpServers"
-    : Object.hasOwn(raw, "servers")
-      ? "servers"
-      : null;
-  if (cleRacine === null) errors.push("clé racine absente : mcpServers (ou servers)");
-  else if (!estDict(raw[cleRacine])) errors.push(`${cleRacine} doit être un objet nom → serveur`);
-  const sp = schemaPath();
-  let entree = schemas.get(sp);
-  if (entree === undefined) {
-    try {
-      const schema = parseJsonPy(lireTexteUtf8(sp));
-      entree = { schema, valider: compilerSchema(schema, "2020-12") };
-      schemas.set(sp, entree);
-    } catch (e) {
-      if (!schemasEnEchec.has(sp)) {
-        schemasEnEchec.add(sp);
-        journalDe("MCP_MANIFEST").warn(
-          `manifest schema ${sp} unusable, validation skipped: ${e instanceof Error ? e.name : "error"}`,
-        );
-      }
-      return errors;
-    }
-  }
-  try {
-    for (const e of erreursSchema(entree.valider, entree.schema, raw)) {
-      const ou = e.chemin.map((p) => String(p)).join("/") || "(racine)";
-      errors.push(`${ou} : ${e.message}`);
-    }
-  } catch (e) {
-    errors.push(
-      `validation impossible : ${e instanceof Error ? `${e.name}(${reprPy(e.message)})` : strPy(e)}`,
-    );
-  }
-  return errors;
 }
 
 // ── Synthèse depuis la config héritée (aucun fichier) ───────────────────────
@@ -748,7 +719,7 @@ export function validateRaw(raw: unknown): string[] {
 function toolhostHerite(warnings: string[]): Dict {
   const url = config.LOCAL_MCP_URL.trim();
   const token = config.LOCAL_MCP_TOKEN; // already trimmed where the config reads it
-  const famsBrut = texte(config.LOCAL_MCP_TOOL_FAMILIES) || "all";
+  const famsBrut = config.LOCAL_MCP_TOOL_FAMILIES || "all";
   const familles = parseFamilies(famsBrut, (m) => warnings.push(m));
   const compte = familles.filter((f) => (APP_FAMILIES as readonly string[]).includes(f));
   if (compte.length > 0)
@@ -773,50 +744,45 @@ function toolhostHerite(warnings: string[]): Dict {
 
 /** `mcp.local_servers` (registre déprécié) → entrées externes du manifeste synthétisé. */
 function serveursHerites(warnings: string[]): Dict {
-  const raw: unknown = config.LOCAL_MCP_SERVERS_RAW;
-  const out: Dict = {};
-  if (!estDict(raw)) return out;
-  const extras = Object.entries(raw).filter(([k]) => k.trim() !== "" && k !== "local-tools");
+  const registry = config.LOCAL_MCP_SERVERS_RAW;
+  if (!estDict(registry)) return {};
+  const extras = Object.entries(registry).filter(([k]) => k.trim() !== "" && k !== "local-tools");
   if (extras.length > 0)
     warnings.push(
       "config.json › mcp.local_servers est déprécié : déclarez ces serveurs dans mcp.json (mcpServers)",
     );
+  const out: [string, Dict][] = [];
   for (const [name, spec] of extras) {
-    if (!estDict(spec)) continue;
-    const d: Dict = { ...spec };
-    const type = Object.hasOwn(d, "transport") ? d["transport"] : (d["type"] ?? null);
-    delete d["transport"];
-    poserCle(d, "type", type);
-    poserCle(d, "x-elpis", { role: ROLE_EXTERNAL });
-    poserCle(out, name.trim(), d);
+    if (!estDict(spec)) {
+      warnings.push(`mcp.local_servers/${name} : ignored (not an object)`);
+      continue;
+    }
+    const { transport, type, ...rest } = spec;
+    out.push([
+      name.trim(),
+      {
+        ...rest,
+        type: Object.hasOwn(spec, "transport") ? transport : type,
+        "x-elpis": { role: ROLE_EXTERNAL },
+      },
+    ]);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 function synthetiser(warnings: string[]): Dict {
-  const servers: Dict = { [DEFAULT_TOOLHOST_NAME]: toolhostHerite(warnings) };
-  for (const [k, v] of Object.entries(serveursHerites(warnings))) poserCle(servers, k, v);
+  const servers: Dict = { [DEFAULT_TOOLHOST_NAME]: toolhostHerite(warnings), ...serveursHerites(warnings) };
   return { version: MANIFEST_VERSION, mcpServers: servers };
 }
 
 // ── Surcharges d'environnement ───────────────────────────────────────────────
 
 /** `LOCAL_MCP_URL` / `_TOKEN` / `_TOOL_FAMILIES` en environnement priment sur le fichier, pour toutes les entrées intégrées. */
-function appliquerSurchargesEnv(
-  servers: Map<string, ServerEntry>,
-  warnings: string[],
-  hosts: Map<string, Dict>,
-  placement: Dict,
-): void {
+function appliquerSurchargesEnv(m: Manifest, warnings: string[]): void {
+  const servers = m.servers;
   const ths = [...servers.values()].filter((e) => e.role === ROLE_TOOLHOST);
-  let hk = "";
-  for (const k of [texte(lire(placement, "host")), "main"]) {
-    if (k && hosts.has(k)) {
-      hk = k;
-      break;
-    }
-  }
-  if (!hk && hosts.size > 0) hk = hosts.keys().next().value ?? "";
+  const choice = m.chooseHost("");
+  const target = choice !== null && !choice.unreadable ? m.sandbox_hosts.get(choice.key) : undefined;
   const url = (process.env["LOCAL_MCP_URL"] || "").trim();
   if (url && ths.length > 0) {
     const base = stripMcpPath(url);
@@ -829,23 +795,21 @@ function appliquerSurchargesEnv(
       e.url = `${base}${montage}` + (fam ? `/${fam}` : "");
       e.type = montage === "/sse" ? TYPE_SSE : TYPE_HTTP;
     }
-    if (hk) poserCle(hosts.get(hk) ?? {}, "url", base);
+    if (target) target.url = base;
   }
   const tok = (process.env["LOCAL_MCP_TOKEN"] || "").trim();
   if (tok) {
-    if (hk) poserCle(hosts.get(hk) ?? {}, "token", tok);
+    if (target) target.token = tok;
     const cibles = [...ths, ...[...servers.values()].filter((x) => x.role === ROLE_APP && x.isNetwork)];
-    for (const e of cibles) {
-      const h: Record<string, string> = {};
-      for (const [k, v] of Object.entries(e.headers))
-        if (k.toLowerCase() !== "authorization") poserCle(h, k, v);
-      poserCle(h, "Authorization", `Bearer ${tok}`);
-      e.headers = h;
-    }
+    for (const e of cibles)
+      e.headers = {
+        ...Object.fromEntries(Object.entries(e.headers).filter(([k]) => k.toLowerCase() !== "authorization")),
+        Authorization: `Bearer ${tok}`,
+      };
   }
   const fams = process.env["LOCAL_MCP_TOOL_FAMILIES"];
   if (fams !== undefined && fams.trim()) {
-    const voulues = new Set(parseFamilies(fams, (m) => warnings.push(m)));
+    const voulues = new Set(parseFamilies(fams, (msg) => warnings.push(msg)));
     for (const [name, e] of [...servers]) {
       if (!e.isBuiltin) continue;
       const gardees = e.families.filter((f) => voulues.has(f));
@@ -863,12 +827,56 @@ function appliquerSurchargesEnv(
 /** Repli stdio dérivé d'une entrée toolhost réseau qui n'en déclare pas (`"fallback": false` le refuse). */
 function deriverReplis(entries: ServerEntry[]): void {
   for (const e of entries) {
-    const xe = lire(e.raw, "x-elpis");
-    if (e.fallback !== null || !e.isNetwork) continue;
-    if (estDict(xe) && xe["fallback"] === false) continue;
+    if (e.fallback !== null || !e.isNetwork || e.fallbackDisabled) continue;
     if (e.families.length === 0) continue;
     e.fallback = commandeStdioHote(e.families);
   }
+}
+
+/** Reads the host sections: each host is its own item; an object that does not parse blocks its key. */
+function readHosts(m: Manifest, root: Dict, warnings: string[]): void {
+  for (const section of ["sandboxHosts", "toolHosts"]) {
+    if (!Object.hasOwn(root, section)) continue;
+    const declared = root[section];
+    if (!estDict(declared)) {
+      warnings.push(`${section} : ignored (not an object)`);
+      continue;
+    }
+    for (const [key, spec] of Object.entries(declared)) {
+      if (!estDict(spec)) {
+        warnings.push(`${section}/${key} : ignored (not an object)`);
+        continue;
+      }
+      if (!m.hostOrder.includes(key)) m.hostOrder.push(key);
+      const read = readItem(hostSchema, withoutNulls(spec, ["serve"]), [section, key]);
+      if (!read.ok) {
+        m.unreadableHosts.add(key);
+        m.sandbox_hosts.delete(key);
+        warnings.push(`${section}/${key} : host skipped — ${read.reasons.join("; ")}`);
+        continue;
+      }
+      warnings.push(...read.warnings);
+      if (!m.unreadableHosts.has(key))
+        m.sandbox_hosts.set(key, { ...m.sandbox_hosts.get(key), ...read.value });
+    }
+  }
+}
+
+function readPlacement(m: Manifest, root: Dict, warnings: string[]): void {
+  if (!Object.hasOwn(root, "placement") || root["placement"] === null) return;
+  const raw = root["placement"];
+  if (!estDict(raw)) {
+    warnings.push("placement : ignored (not an object)");
+    return;
+  }
+  const read = readItem(placementSchema, withoutNulls(raw), ["placement"]);
+  if (!read.ok) {
+    m.placementBlocked = true;
+    warnings.push(`placement : block skipped, no host is chosen implicitly — ${read.reasons.join("; ")}`);
+    return;
+  }
+  warnings.push(...read.warnings);
+  m.placement = read.value;
 }
 
 function construire(
@@ -881,28 +889,30 @@ function construire(
 ): Manifest {
   const root = racineProjet();
   const sousAvert: string[] = [];
-  const rawSub = substitute(raw, { root, warnings: sousAvert }) as Dict;
+  const substituted = substitute(raw, { root, warnings: sousAvert });
+  const rawSub: Dict = estDict(substituted) ? substituted : {};
   warnings.push(...sousAvert);
-  const cleRacine = Object.hasOwn(rawSub, "mcpServers") ? "mcpServers" : "servers";
-  const serversRaw = estDict(lire(rawSub, cleRacine)) ? (rawSub[cleRacine] as Dict) : {};
   const m = new Manifest();
+  const rootKey = Object.hasOwn(rawSub, "mcpServers")
+    ? "mcpServers"
+    : Object.hasOwn(rawSub, "servers")
+      ? "servers"
+      : null;
+  if (rootKey === null) errors.push("clé racine absente : mcpServers (ou servers)");
+  else if (!estDict(rawSub[rootKey])) errors.push(`${rootKey} doit être un objet nom → serveur`);
+  if (Object.hasOwn(rawSub, "mcpServers") && Object.hasOwn(rawSub, "servers"))
+    errors.push("(racine) : mcpServers and servers are both present, servers is ignored");
+  const serversRaw = rootKey !== null && estDict(rawSub[rootKey]) ? rawSub[rootKey] : {};
   for (const [name, spec] of Object.entries(serversRaw)) {
-    if (!name.trim()) continue;
-    const e = normalizeEntry(name.trim(), spec, warnings);
+    const trimmed = name.trim();
+    if (!trimmed) continue;
+    if (!SERVER_NAME_PATTERN.test(trimmed))
+      warnings.push(`${showPath([rootKey ?? "servers", name])} : name outside the published pattern`);
+    const e = normalizeEntry(trimmed, spec, warnings);
     if (e !== null) m.servers.set(e.name, e);
   }
-  for (const cle of ["sandboxHosts", "toolHosts"]) {
-    const brut = lire(rawSub, cle);
-    if (!estDict(brut)) continue;
-    for (const [k, v] of Object.entries(brut)) {
-      if (!estDict(v)) continue;
-      const cible = m.sandbox_hosts.get(k) ?? {};
-      for (const [kk, vv] of Object.entries(v)) poserCle(cible, kk, vv);
-      m.sandbox_hosts.set(k, cible);
-    }
-  }
-  const pl = lire(rawSub, "placement");
-  m.placement = estDict(pl) ? { ...pl } : {};
+  readHosts(m, rawSub, warnings);
+  readPlacement(m, rawSub, warnings);
   let ths = [...m.servers.values()].filter((e) => e.role === ROLE_TOOLHOST);
   if (ths.length === 1 && ths[0] !== undefined && ths[0].families.length === 0)
     ths[0].families = [...FAMILY_NAMES];
@@ -910,15 +920,15 @@ function construire(
     if (e.families.length === 0)
       warnings.push(`${e.name} : entrée toolhost sans x-elpis.families — aucun outil ne lui est rattaché`);
   if (source === "file") {
-    appliquerSurchargesEnv(m.servers, warnings, m.sandbox_hosts, m.placement);
+    appliquerSurchargesEnv(m, warnings);
     ths = [...m.servers.values()].filter((e) => e.role === ROLE_TOOLHOST);
   }
   deriverReplis(ths);
   let version = MANIFEST_VERSION;
-  try {
-    version = intPy(veritePy(lire(rawSub, "version")) ? lire(rawSub, "version") : MANIFEST_VERSION);
-  } catch (e) {
-    if (!(e instanceof ErreurPython) || e.type === "OverflowError") throw e;
+  if (Object.hasOwn(rawSub, "version") && rawSub["version"] !== null) {
+    const v = versionSchema.safeParse(rawSub["version"]);
+    if (v.success) version = v.data;
+    else warnings.push("version : ignored (expected a whole number, 1 or more)");
   }
   Object.assign(m, { source, path: chemin, warnings, errors, loaded_at: Date.now() / 1000, mtime, version });
   return m;
@@ -961,22 +971,21 @@ export function load(force = false): Manifest {
     try {
       raw = parseJsonPy(lireTexteUtf8(p));
     } catch (e) {
-      errors.push(`${path.basename(p)} illisible : ${e instanceof Error ? e.message : strPy(e)}`);
+      errors.push(`${path.basename(p)} illisible : ${e instanceof Error ? e.message : String(e)}`);
       raw = null;
     }
-    if (estDict(raw)) errors.push(...validateRaw(raw));
     let m: Manifest;
     if (errors.length > 0 && !estDict(raw)) {
       log().error(`${errors.join("; ")} — repli sur la configuration héritée`);
       m = construire(synthetiser(warnings), "synthesized", p, mtime, warnings, errors);
     } else {
-      for (const w of errors) log().warn(`schéma : ${w}`);
       if (!estDict(raw))
         throw new ErreurPython(
           "AttributeError",
-          `'${Array.isArray(raw) ? "list" : nomTypePy(raw)}' object has no attribute 'get'`,
+          `'${Array.isArray(raw) ? "list" : raw === null ? "NoneType" : typeof raw}' object has no attribute 'get'`,
         );
       m = construire(raw, "file", p, mtime, warnings, errors);
+      for (const w of errors) log().warn(`schéma : ${w}`);
       if (m.toolhost() === null)
         m.warnings.push("aucune entrée role=toolhost : le service d'outils intégré n'est pas déclaré");
     }
@@ -1001,8 +1010,6 @@ export function reload(): Manifest {
 export function oublierManifeste(): void {
   cache = null;
   cleCache = "";
-  schemas.clear();
-  schemasEnEchec.clear();
 }
 
 // ── Raccourcis ─────────────────────────────────────────────────────────────
@@ -1042,7 +1049,7 @@ export function builtinClientCfgs(filterCategories: unknown[] | null = null): Co
 }
 
 /** Config de pool d'une entrée externe activée (par nom) : le serveur fait autorité, le navigateur n'envoie que le nom. */
-export function resolveExternalCfg(name: unknown): ConfigMcp | null {
+export function resolveExternalCfg(name: string | null | undefined): ConfigMcp | null {
   const e = load().get(name);
   if (e === null || !e.enabled || e.isBuiltin) return null;
   return e.clientCfg(null);

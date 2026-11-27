@@ -2,6 +2,7 @@
 /** packages/mcp/src/index.ts — point d'entrée de @elpis/mcp : pool unique, manifeste, familles, serveurs des comptes, origines, délégation. */
 export * from "./familles";
 export * from "./manifeste";
+export type { HostDescriptor, Placement } from "./manifest-schema";
 export {
   appliquerSecretsPerso,
   AUTH_MODES,
@@ -66,7 +67,6 @@ export type {
   RepriseHeritee,
 } from "./serveurs";
 export * from "./coffre";
-export { localServers } from "./registre-local";
 export * from "./origines";
 export * from "./delegation";
 export {

@@ -6,20 +6,16 @@ import { lstat, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from
 import {
   dossierDeConfiance,
   ErreurPython,
-  estDict,
   journalDe,
-  lire,
   modePartage,
-  ouPy,
-  pyJsonLoads,
-  strPy,
-  veritePy,
   isErrno,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { pyJoin, safeSandboxName } from "@elpis/config";
 
+import { parsePwToolResult, parseSessionId, parseVerb } from "./tool-call-schema";
+import type { PwToolResult } from "./tool-call-schema";
 import { warnNameOnly } from "./trace";
 
 const log = (): ReturnType<typeof journalDe> => journalDe("pw_owner");
@@ -69,13 +65,8 @@ export const PW_VERB_ALIASES: Readonly<Record<string, readonly string[]>> = {
 
 /** Verbe effectif d'un appel `pw_*`, synonymes résolus et blancs retirés ; `""` sinon. */
 export function pwVerbOf(outil: string, args: unknown): string {
-  if (!estDict(args)) return "";
   const cles = Object.hasOwn(PW_VERB_ALIASES, outil) ? (PW_VERB_ALIASES[outil] ?? ["action"]) : ["action"];
-  for (const k of cles) {
-    const v = lire(args, k);
-    if (typeof v === "string" && v.trim()) return v.trim();
-  }
-  return "";
+  return parseVerb(cles, args);
 }
 
 const proprietaires = new Map<string, string>();
@@ -111,9 +102,8 @@ async function dossierOk(): Promise<boolean> {
 }
 
 /** Chemin du compagnon d'une session, `null` si l'identifiant permettrait une traversée. */
-export function pwOwnerPath(sid: unknown): string | null {
-  const texte = veritePy(sid) ? strPy(sid) : "";
-  return SID_RE.test(texte) ? pyJoin(pwOwnersDir(), `${texte}.owner`) : null;
+export function pwOwnerPath(sid: string): string | null {
+  return SID_RE.test(sid) ? pyJoin(pwOwnersDir(), `${sid}.owner`) : null;
 }
 
 async function elaguer(): Promise<void> {
@@ -156,7 +146,7 @@ function codeDe(e: unknown): string {
   return e instanceof Error && "code" in e && typeof e.code === "string" ? ` ${e.code}` : "";
 }
 
-async function lireCompagnon(sid: unknown): Promise<string | null> {
+async function lireCompagnon(sid: string): Promise<string | null> {
   const chemin = pwOwnerPath(sid);
   if (chemin === null || !(await dossierOk())) return null;
   try {
@@ -203,13 +193,12 @@ export async function unregisterPwSessionOwner(sid: string): Promise<void> {
 }
 
 /** Propriétaire d'une session : mémoire, sinon compagnon disque (session ouverte par un autre processus). */
-export async function getPwSessionOwner(sid: unknown): Promise<string | null> {
-  if (!veritePy(sid)) return null;
-  const cle = strPy(sid);
-  const connu = proprietaires.get(cle);
+export async function getPwSessionOwner(sid: string): Promise<string | null> {
+  if (sid === "") return null;
+  const connu = proprietaires.get(sid);
   if (connu !== undefined) return connu;
   const owner = await lireCompagnon(sid);
-  if (owner) proprietaires.set(cle, owner);
+  if (owner) proprietaires.set(sid, owner);
   return owner;
 }
 
@@ -220,25 +209,22 @@ export async function trackPwSessionOwnership(
   resultat: unknown,
   username: string,
 ): Promise<void> {
-  if (outil !== "pw_session" || !estDict(args)) return;
+  if (outil !== "pw_session") return;
   const action = pwVerbOf("pw_session", args);
   if (!action) return;
-  let data: unknown;
-  try {
-    data = veritePy(resultat) ? pyJsonLoads(resultat as string) : {};
-  } catch (e) {
-    warnNameOnly("[browser] pw_session result is not JSON, ownership not tracked", e);
-    data = {};
+  // No result at all tracks as an empty one; a result that is not the expected JSON tracks nothing.
+  let data: PwToolResult = {};
+  if (resultat !== undefined && resultat !== null && resultat !== "") {
+    const parsed = typeof resultat === "string" ? parsePwToolResult(resultat, "pw_session result") : null;
+    if (parsed === null) return;
+    data = parsed;
   }
-  if (!estDict(data)) return;
   if (action === "start") {
-    const sid = ouPy(lire(data, "session_id") ?? null, lire(data, "sid") ?? null);
-    if (typeof sid === "string" && sid) await registerPwSessionOwner(sid, username);
+    if (data.session_id) await registerPwSessionOwner(data.session_id, username);
   } else if (action === "stop") {
-    const sid = lire(args, "session_id") ?? null;
-    const echec = data["ok"] === false || veritePy(lire(data, "error") ?? null);
-    if (veritePy(sid) && !echec && (await getPwSessionOwner(sid)) === username)
-      await unregisterPwSessionOwner(strPy(sid));
+    const sid = parseSessionId(args);
+    const echec = data.ok === false || Boolean(data.error);
+    if (sid && !echec && (await getPwSessionOwner(sid)) === username) await unregisterPwSessionOwner(sid);
   } else if (action === "cleanup") {
     const retires = [...proprietaires].filter(([, u]) => u === username).map(([s]) => s);
     for (const s of retires) proprietaires.delete(s);
@@ -253,33 +239,26 @@ export function extractPwScreenshotUrl(
   resultat: unknown,
   maintenant = Date.now() / 1000,
 ): Dict | null {
-  if (typeof outil !== "string" || !outil.startsWith("pw_") || !estDict(args)) return null;
-  const sid = ouPy(lire(args, "session_id") ?? null, lire(args, "sid") ?? null);
-  if (typeof sid !== "string" || !sid || !SID_CAPTURE.test(sid)) return null;
+  if (typeof outil !== "string" || !outil.startsWith("pw_")) return null;
+  const sid = parseSessionId(args);
+  if (sid === null || !SID_CAPTURE.test(sid)) return null;
   if (typeof resultat !== "string" || !resultat) return null;
-  let data: unknown;
-  try {
-    data = pyJsonLoads(resultat);
-  } catch (e) {
-    warnNameOnly("[browser] session tool result is not JSON", e);
-    return null;
+  const data = parsePwToolResult(resultat, "session tool result");
+  if (data === null) return null;
+  const nom = data.screenshot;
+  if (typeof nom === "string" && nom.startsWith(`shot_${sid}_`)) {
+    const explicite = nom.slice(sid.length + 6);
+    if (/^[1-9][0-9]{0,8}\.png$/u.test(explicite))
+      return {
+        url: `/api/playwright/screenshot/${nom}?t=${Math.trunc(maintenant * 1000)}`,
+        step: Number(explicite.slice(0, -4)),
+        session_id: sid,
+      };
   }
-  if (!estDict(data)) return null;
-  const nom = lire(data, "screenshot");
-  const explicite =
-    typeof nom === "string" && nom.startsWith(`shot_${sid}_`) ? nom.slice(sid.length + 6) : "";
-  if (/^[1-9][0-9]{0,8}\.png$/u.test(explicite))
-    return {
-      url: `/api/playwright/screenshot/${nom as string}?t=${Math.trunc(maintenant * 1000)}`,
-      step: Number(explicite.slice(0, -4)),
-      session_id: sid,
-    };
-  const pas = lire(data, "screenshot_step");
-  const entier =
-    typeof pas === "boolean" || typeof pas === "bigint" || (typeof pas === "number" && Number.isInteger(pas));
-  if (!entier || Number(pas) <= 0) return null;
+  const pas = data.screenshot_step;
+  if (pas === undefined) return null;
   return {
-    url: `/api/playwright/screenshot/step_${sid}_${strPy(pas)}.jpg?t=${Math.trunc(maintenant * 1000)}`,
+    url: `/api/playwright/screenshot/step_${sid}_${pas}.jpg?t=${Math.trunc(maintenant * 1000)}`,
     step: pas,
     session_id: sid,
   };
@@ -287,22 +266,13 @@ export function extractPwScreenshotUrl(
 
 /** Capture de la vision (`vision_screenshot`) rendue par `pw_page inspect` pour sa propre session → nom du fichier, sinon `null`. */
 export function extractPwVisionCapture(outil: unknown, args: unknown, resultat: unknown): string | null {
-  if (outil !== "pw_page" || pwVerbOf("pw_page", args) !== "inspect" || !estDict(args)) return null;
-  const sid = ouPy(lire(args, "session_id") ?? null, lire(args, "sid") ?? null);
-  if (typeof sid !== "string" || !SID_CAPTURE.test(sid)) return null;
+  if (outil !== "pw_page" || pwVerbOf("pw_page", args) !== "inspect") return null;
+  const sid = parseSessionId(args);
+  if (sid === null || !SID_CAPTURE.test(sid)) return null;
   if (typeof resultat !== "string" || !resultat.includes('"vision_screenshot"')) return null;
-  let data: unknown;
-  try {
-    data = pyJsonLoads(resultat);
-  } catch (e) {
-    warnNameOnly("[browser] vision tool result is not JSON", e);
-    return null;
-  }
-  const nom = estDict(data) ? lire(data, "vision_screenshot") : null;
+  const nom = parsePwToolResult(resultat, "vision tool result")?.vision_screenshot;
   const prefixe = `vision_${sid}_`;
-  return typeof nom === "string" &&
-    nom.startsWith(prefixe) &&
-    /^[0-9]+\.jpg$/u.test(nom.slice(prefixe.length))
+  return nom !== undefined && nom.startsWith(prefixe) && /^[0-9]+\.jpg$/u.test(nom.slice(prefixe.length))
     ? nom
     : null;
 }

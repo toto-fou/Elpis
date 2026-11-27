@@ -8,7 +8,6 @@ import { brancherJournal, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { origineExacte } from "../src/ax";
-import { corpsJson } from "../src/client";
 import { jetonDuBac } from "../src/mode";
 import {
   extractPwScreenshotUrl,
@@ -56,12 +55,6 @@ describe("relay token file", () => {
 });
 
 describe("response and url parsing", () => {
-  it("a body that is not JSON gives {} and a warning that omits the body", () => {
-    expect(corpsJson("{secret-body")).toEqual({});
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).not.toContain("secret-body");
-  });
-
   it("an invalid url has no origin; a valid one keeps it", () => {
     expect(origineExacte("not a url")).toBe("");
     expect(origineExacte("https://example.com/a?b=1")).toBe("https://example.com");

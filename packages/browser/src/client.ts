@@ -18,6 +18,12 @@ import type { Dict } from "@elpis/common";
 import { clipText, err } from "@elpis/mcp-tools";
 
 import { requeteService } from "./mode";
+import {
+  parseInspection,
+  parsePageState,
+  parseScreenshotReply,
+  parseServiceError,
+} from "./service-reply-schema";
 import type { ServiceNavigateur } from "./mode";
 import { getPwSessionOwner, pwVerbOf } from "./session";
 import { warnNameOnly } from "./trace";
@@ -109,7 +115,7 @@ export function errPw(
   options: { code?: string; message?: string; fix?: string | null; [cle: string]: unknown } = {},
 ): Dict {
   const { code, message, fix, ...contexte } = options;
-  const correctif = (veritePy(fix) ? fix : hint) || null;
+  const correctif = (fix ? fix : hint) || null;
   return err(code || codeNavigateur(msg), sansAnsi(message || strPy(msg)), { ...contexte, fix: correctif });
 }
 
@@ -128,7 +134,7 @@ export function codeDuService(msg: string | null): string {
 }
 
 /** Champs d'une erreur du service hors enveloppe (suggestions, candidats, options…), sans les clés de l'enveloppe. */
-function contexteDuService(c: Dict): Dict {
+function contexteDuService(c: Record<string, unknown>): Dict {
   const out: Dict = {};
   for (const [k, v] of Object.entries(c))
     if (!["error", "code", "fix", "message", "ok", "status", "owner", "tab_hint"].includes(k)) out[k] = v;
@@ -203,14 +209,14 @@ export function rappelOnglet(c: Dict, message: string): Dict {
 
 /** `_refus_session_d_autrui` : une session inconnue ou d'un autre compte est refusée (le service revérifie le propriétaire). */
 export async function refusSessionDAutrui(sessionId: unknown, username: string): Promise<Dict | null> {
-  if (!veritePy(sessionId)) return null;
-  let proprio: string | null;
-  try {
-    proprio = await getPwSessionOwner(strPy(sessionId));
-  } catch (e) {
-    warnNameOnly("[browser] session owner lookup failed, session refused", e);
-    proprio = null;
-  }
+  if (sessionId === undefined || sessionId === null || sessionId === "") return null;
+  let proprio: string | null = null;
+  if (typeof sessionId === "string")
+    try {
+      proprio = await getPwSessionOwner(sessionId);
+    } catch (e) {
+      warnNameOnly("[browser] session owner lookup failed, session refused", e);
+    }
   if (proprio !== null && proprio === username) return null;
   return errPw("not_your_session", "", {
     message:
@@ -221,14 +227,13 @@ export async function refusSessionDAutrui(sessionId: unknown, username: string):
   });
 }
 
-/** `_corps_json` : corps JSON s'il est un objet, sinon `{}`. */
-export function corpsJson(texte: string): Dict {
+/** JSON body of a service reply, decoded as Python does (`1.0` stays `1.0`); `undefined` (with a warning) when it is not JSON. */
+function decodeBody(text: string): unknown {
   try {
-    const corps = pyJsonLoads(texte);
-    return estDict(corps) ? corps : {};
+    return pyJsonLoads(text);
   } catch (e) {
     warnNameOnly("[browser] response body is not JSON", e);
-    return {};
+    return undefined;
   }
 }
 
@@ -372,21 +377,32 @@ export class ClientNavigateur {
     }
     if (r.statut === 410) return errPw("Session expired", "reopen with pw_session(action='start')");
     if (r.statut !== 200) {
-      const c = corpsJson(r.texte);
-      const msg = typeof c["error"] === "string" ? c["error"] : null;
-      const onglet = msg ? rappelOnglet(c, msg) : {};
-      // Erreur codée du service (tout statut) : son code, son message, son contexte (suggestions, candidats…) et l'onglet actif.
-      if (msg && typeof c["code"] === "string" && c["code"])
-        return errPw(c["code"], "", {
+      const decoded = decodeBody(r.texte);
+      const c = decoded === undefined ? null : parseServiceError(decoded);
+      const msg = c !== null && c.fields.error !== "" ? c.fields.error : null;
+      const tab =
+        c !== null && msg
+          ? rappelOnglet(
+              {
+                tab_hint: c.fields.tab_hint,
+                active_tab: c.raw["active_tab"],
+                total_tabs: c.raw["total_tabs"],
+              },
+              msg,
+            )
+          : {};
+      // Coded error of the service (any status): its code, message, context (suggestions, candidates…) and active tab.
+      if (c !== null && msg && c.fields.code)
+        return errPw(c.fields.code, "", {
           message: msg,
-          fix: strPy(veritePy(c["fix"]) ? c["fix"] : ""),
-          ...contexteDuService(c),
-          ...onglet,
+          fix: c.fields.fix ?? "",
+          ...contexteDuService(c.raw),
+          ...tab,
         });
       if (r.statut === 404) return errPw("Session not found", "start one with pw_session(action='start')");
       return errPw(msg || `Playwright error (${r.statut})`, msg ? null : safeSlice(r.texte, 0, 500) || null, {
-        code: codeDuService(msg),
-        ...onglet,
+        code: codeDuService(c !== null ? c.fields.error : null),
+        ...tab,
       });
     }
     try {
@@ -420,7 +436,8 @@ export class ClientNavigateur {
     observe: boolean,
     maxItems: unknown = 25,
   ): Promise<unknown> {
-    if (observe && estDict(result) && !veritePy(result["error"])) {
+    const before = observe ? parsePageState(result) : null;
+    if (before !== null && !before.fields.error) {
       try {
         const snap = await this.req("GET", "/smart_inspect", {
           params: {
@@ -432,7 +449,8 @@ export class ClientNavigateur {
           },
           annexe: true,
         });
-        if (estDict(snap) && !veritePy(snap["error"])) result = { ...result, page_after: snap };
+        const after = parsePageState(snap);
+        if (after !== null && !after.fields.error) result = { ...before.raw, page_after: snap };
       } catch (e) {
         warnNameOnly("[browser] page observation after the action failed, result kept", e);
       }
@@ -447,7 +465,7 @@ export class ClientNavigateur {
         params: { session_id: sessionId, skip_screenshot: "true", level: "lite" },
         annexe: true,
       });
-      if (estDict(r)) return veritePy(r["url"]) ? (r["url"] as string) : "";
+      return parsePageState(r)?.fields.url ?? "";
     } catch (e) {
       warnNameOnly("[browser] current url unavailable", e);
       return "";
@@ -539,24 +557,24 @@ export function clampItems(n: unknown, defaut = 25): number {
 
 /** `_screenshot_result` : forme stable de `pw_page(action='screenshot')` (fichier, URL de l'application, étape) ; une erreur passe telle quelle. */
 export function screenshotResult(r: unknown, o: { fullPage?: unknown; target?: string } = {}): unknown {
-  if (!estDict(r) || veritePy(r["error"])) return r;
-  const fichier = r["screenshot"];
+  const outcome = parsePageState(r);
+  if (outcome?.fields.error) return r;
+  const reply = outcome === null ? null : parseScreenshotReply(r);
+  if (reply === null)
+    return errPw("invalid_response", "", {
+      message: "The browser service sent a screenshot reply that could not be read.",
+    });
+  const file = reply.fields.screenshot ?? null;
   const out: Dict = {
     ok: true,
     action: "screenshot",
-    screenshot: fichier ?? null,
-    screenshot_url: typeof fichier === "string" && fichier ? SCREENSHOT_URL_PREFIX + fichier : null,
+    screenshot: file,
+    screenshot_url: file ? SCREENSHOT_URL_PREFIX + file : null,
     full_page: veritePy(o.fullPage ?? false),
   };
   if (o.target) out["target"] = o.target;
-  const pas = r["screenshot_step"];
-  if (
-    typeof pas === "boolean" ||
-    typeof pas === "bigint" ||
-    (typeof pas === "number" && Number.isInteger(pas))
-  )
-    out["screenshot_step"] = pas;
-  if (veritePy(r["elements"])) out["elements"] = r["elements"];
+  if (reply.fields.screenshot_step !== undefined) out["screenshot_step"] = reply.fields.screenshot_step;
+  if (reply.fields.elements?.length) out["elements"] = reply.raw["elements"];
   return out;
 }
 
@@ -675,36 +693,20 @@ export function dslToByKw(target: string): Dict {
   };
 }
 
-const ou = (...vs: unknown[]): unknown => vs.find((v) => veritePy(v)) ?? vs.at(-1);
+/** The `{role, name}` nodes an inspection shows; `complete` is false when an item of the page could not be read, so that its absence proves nothing. */
+export interface InspectedNodes {
+  readonly nodes: { role: string; name: string }[];
+  readonly complete: boolean;
+}
 
-/** `_ax_extract_nodes_from_inspect` : nœuds `{role, name}` des listes connues puis de l'arbre (`tree` ou `ax_tree`). */
-export function axExtractNodesFromInspect(inspectResult: unknown): Dict[] {
-  const noeuds: Dict[] = [];
-  if (!estDict(inspectResult)) return noeuds;
-  const candidats: unknown[] = [];
-  for (const k of ["elements", "interactive", "interactives", "buttons", "inputs", "links", "nodes"]) {
-    const v = inspectResult[k];
-    if (Array.isArray(v)) candidats.push(...v);
+/** `_ax_extract_nodes_from_inspect`: the nodes of the interactive elements of an inspection (the role, else the type; the name, else the text); `null` when the reply cannot be read, which is not "the page has no node". */
+export function axExtractNodesFromInspect(inspection: unknown): InspectedNodes | null {
+  const parsed = parseInspection(inspection);
+  if (parsed === null) return null;
+  const nodes: { role: string; name: string }[] = [];
+  for (const e of parsed.items) {
+    const role = e.role || e.type;
+    if (role) nodes.push({ role, name: e.name || e.text });
   }
-  const arbre = ou(inspectResult["tree"], inspectResult["ax_tree"]);
-  const parcourir = (n: unknown): void => {
-    if (estDict(n)) {
-      const role = ou(n["role"], n["type"], "");
-      const nom = ou(n["name"], n["text"], n["label"], "");
-      if (veritePy(role)) noeuds.push({ role, name: nom });
-      for (const cle of ["children", "nodes"]) {
-        const enfants = ou(n[cle], []);
-        for (const c of Array.isArray(enfants) ? enfants : estDict(enfants) ? Object.keys(enfants) : [])
-          parcourir(c);
-      }
-    } else if (Array.isArray(n)) for (const c of n) parcourir(c);
-  };
-  if (Array.isArray(arbre) || estDict(arbre)) parcourir(arbre);
-  for (const c of candidats) {
-    if (!estDict(c)) continue;
-    const role = ou(c["role"], c["tag"], c["type"], "");
-    const nom = ou(c["name"], c["text"], c["label"], c["accessible_name"], "");
-    if (veritePy(role)) noeuds.push({ role, name: nom });
-  }
-  return noeuds;
+  return { nodes, complete: parsed.complete };
 }

@@ -3456,12 +3456,12 @@
   },
   "packages/browser/src/session.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 2
     }
   },
   "packages/browser/src/url-session.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/browser/src/url.ts": {

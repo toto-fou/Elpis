@@ -1,0 +1,1 @@
+- The browser package reads the replies of the browser service, tool calls and results, and AX rows through one schema per source; a reply that does not match is reported as malformed (never repaired), a network profile with an unknown mode is refused, and a start result names its session by `session_id` only.

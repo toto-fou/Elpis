@@ -350,7 +350,9 @@ describe("URL de la session Playwright (service simulé du bac du compte, vecteu
             urlCouranteDeSession(serviceNavigateur(owner), owner, id),
           );
           const ctx = `${JSON.stringify(messages).slice(0, 80)} ${owner} ${reponse}`;
-          expect(obtenu, ctx).toBe(attendu.resultat);
+          // Deviation: the browser service answers with `url`; a reply whose address is only under the old `current_url` key gives no URL.
+          const fromOldKey = reponse.includes(`"current_url": "${String(attendu.resultat)}"`);
+          expect(obtenu, ctx).toBe(fromOldKey ? null : attendu.resultat);
           expect(demandes, ctx).toEqual(
             attendu.demande === null
               ? []

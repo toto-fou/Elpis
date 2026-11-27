@@ -491,7 +491,7 @@ async function startBlock(
   else r.blocks.set(event.index, { stopped: false, kind: "other" });
 }
 
-/** Any delta of a block of unknown type is skipped; text and thinking need no open block; tool arguments need an open tool block. */
+/** Text and thinking need no open block, whatever its kind; tool arguments go to an open tool block, are skipped on a block of unknown kind, refused elsewhere. */
 async function applyDelta(
   r: Reading,
   event: EventOf<"content_block_delta">,
@@ -499,10 +499,6 @@ async function applyDelta(
 ): Promise<void> {
   const block = r.blocks.get(event.index);
   const delta = event.delta;
-  if (block?.kind === "other") {
-    log.debug("[llm] anthropic stream delta of a block of unknown type, skipped");
-    return;
-  }
   if (delta?.type === "text_delta" && delta.text) {
     r.content.push(delta.text);
     if (callbacks.onContentToken) await callbacks.onContentToken(delta.text);
@@ -513,6 +509,10 @@ async function applyDelta(
   } else if (delta?.type === "signature_delta" && block?.kind === "thinking")
     block.block.signature += delta.signature ?? "";
   else if (delta?.type === "input_json_delta") {
+    if (block?.kind === "other") {
+      log.debug("[llm] anthropic stream tool arguments of a block of unknown kind, skipped");
+      return;
+    }
     if (block?.kind !== "tool_use" || block.stopped)
       throw new ProviderEventError(`Anthropic stream event ${event.type} names no open tool block`);
     const fragment = delta.partial_json ?? "";

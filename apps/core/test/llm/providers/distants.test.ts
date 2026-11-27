@@ -568,11 +568,10 @@ describe("Anthropic stream: block lifecycle", () => {
     ]);
   });
 
-  it("a block of unknown type is skipped whole, input deltas included (documented web search)", async () => {
+  it("tool arguments of a block of unknown kind are skipped (documented web search)", async () => {
     serve([
       start(0, { type: "server_tool_use", id: "srvtoolu_1", name: "web_search", input: {} }),
       delta(0, { type: "input_json_delta", partial_json: '{"query": "m"}' }),
-      delta(0, { type: "text_delta", text: "hidden" }),
       stop(0),
       start(1, { type: "web_search_tool_result", tool_use_id: "srvtoolu_1", content: [] }),
       stop(1),

@@ -128,8 +128,8 @@ const BOOT: readonly BootTable[] = [
     ['"on"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
     ['"off"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['"oui"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
-    ['""', [true, true, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['null', [true, true, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['""', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['null', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['12', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['"12"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['" 12 "', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false

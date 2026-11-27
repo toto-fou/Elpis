@@ -637,7 +637,7 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   switches: {
     "absent": [true, false], "true": [true, true], "false": [false, false], '"true"': [true, true],
     '"false"': [false, false], '"1"': [true, true], '"0"': [false, false], '"on"': [true, true],
-    '"non"': [false, false], '""': [true, false], '" "': [true, false], "null": [true, false], "0": [false, false],
+    '"non"': [false, false], '""': [false, false], '" "': [false, false], "null": [false, false], "0": [false, false],
     "1": [true, true], "12": [false, false], '"12"': [false, false], '" 12 "': [false, false], '"+12"': [false, false],
     '"12.5"': [false, false], "12.5": [false, false], "12.0": [false, false], '"1_000"': [false, false],
     '"١٢"': [false, false], '"nan"': [false, false], "NaN": [false, false], "Infinity": [false, false],

@@ -166,7 +166,6 @@ describe("keys that guard a protection fail closed", () => {
     ["security.https.enabled", false, true, 2],
     ["desktop.disable_shell", false, true, "peut-être"],
     ["database.tls", "off", "require", 5],
-    ["llm.debug.enabled", true, false, "maybe"],
   ];
 
   const at = (dotted: string, value: unknown): Record<string, unknown> =>
@@ -186,6 +185,40 @@ describe("keys that guard a protection fail closed", () => {
       expect(fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[dotted, true]]);
     });
   }
+
+  it.each([
+    [
+      "llm.debug.enabled",
+      (f: ReturnType<typeof read>["file"]): boolean => f.llm.debug.enabled,
+      (v: unknown) => ({ llm: { debug: { enabled: v } } }),
+    ],
+    [
+      "executors.allow_sudo",
+      (f: ReturnType<typeof read>["file"]): boolean => f.executors.allow_sudo,
+      (v: unknown) => ({ executors: { allow_sudo: v } }),
+    ],
+  ] as const)(
+    "%s: only an absent key gives true; null, blank and unreadable values give false (traced)",
+    (path, value, file) => {
+      expect(value(read({}).file)).toBe(true);
+      for (const [v, expected] of [
+        [true, true],
+        ["oui", true],
+        [1, true],
+        [false, false],
+        ["off", false],
+      ] as const)
+        expect([v, value(read(file(v)).file)]).toEqual([v, expected]);
+      for (const v of [null, "", " ", "maybe", 2, []]) {
+        const { file: f, fallbacks } = read(file(v));
+        expect([v, value(f), fallbacks.map((x) => [x.path, x.restrictive])]).toEqual([
+          v,
+          false,
+          [[path, true]],
+        ]);
+      }
+    },
+  );
 
   it("database.tls: a JSON boolean is a mode, false no TLS and true encrypted", () => {
     expect(read({ database: { tls: false } })).toMatchObject({ fallbacks: [] });

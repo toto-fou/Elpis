@@ -566,11 +566,10 @@ export async function findRepos(
   });
   const depots = new Set<string>();
   for (const e of liste.entries) {
-    const p = strPy(getPy(e, "path"));
+    const p = e.path;
     const i = p.lastIndexOf("/");
     if (i < 0 || p.slice(i + 1) !== ".git") continue;
-    const genre = getPy(e, "kind");
-    if (genre === "dir" || genre === "file") depots.add(p.slice(0, i));
+    if (e.kind === "dir" || e.kind === "file") depots.add(p.slice(0, i));
   }
   const tries = [...depots].sort(comparePointsDeCode);
   const hauts = tries.filter((d) => !tries.some((x) => d.startsWith(x + "/")));

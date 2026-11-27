@@ -104,8 +104,8 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     expect((await c.read("/work/dir/a.txt", { offset: 3, length: 2 })).data.toString()).toBe("jo");
     const [e] = await c.stat(["dir/a.txt"], { hash: true });
     expect(e?.["kind"]).toBe("file");
-    expect(e?.["sha256"]).toBe(r["sha256"]);
-    expect(typeof e?.["mtime_ns"]).toBe("bigint");
+    expect(e !== undefined && "sha256" in e ? e.sha256 : null).toBe(r.sha256);
+    expect(typeof (e !== undefined && "mtime_ns" in e ? e.mtime_ns : null)).toBe("bigint");
     expect((await c.stat(["absent"]))[0]?.["kind"]).toBe("missing");
     let liste = await c.list("", { depth: 5 });
     expect(new Set(liste.entries.map((x) => x["path"]))).toEqual(new Set(["dir", "dir/a.txt"]));
@@ -128,7 +128,9 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     expect([e.code, e.status]).toEqual(["changed", 412]);
     expect(e.data["sha256"]).toBe(sha("v1"));
     const [st] = await c.stat(["f"]);
-    await c.write("f", Buffer.from("v2"), { ifMtimeNs: st?.["mtime_ns"] as bigint });
+    await c.write("f", Buffer.from("v2"), {
+      ifMtimeNs: st !== undefined && "mtime_ns" in st ? st.mtime_ns : 0n,
+    });
     expect((await c.read("f")).data.toString()).toBe("v2");
     mkdirSync(path.join(bac.sandboxPath, "d"));
     writeFileSync(path.join(bac.sandboxPath, "d", "f"), "12345");
@@ -180,7 +182,7 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     expect((await refus(c.list("f00"))).code).toBe("not_dir");
     writeFileSync(path.join(bac.sandboxPath, "t.txt"), "un\nDeux trois\nquatre\n");
     const [lignes, bilan] = await c.grep(["t.txt"], "deux");
-    expect(lignes.map((l) => [l["file"], l["line"]])).toEqual([["t.txt", 2]]);
+    expect(lignes.map((l) => [l.file, "line" in l ? l.line : null])).toEqual([["t.txt", 2]]);
     expect(bilan["done"]).toBe(true);
     const avant = await c.changesBegin([]);
     writeFileSync(path.join(bac.sandboxPath, "t.txt"), "changé\n");
@@ -288,7 +290,7 @@ describe.skipIf(!PYTHON)("socket piégé, faux agent, relance", () => {
 
   it("un fichier ordinaire à la place du socket : agent démarré", async () => {
     writeFileSync(bac.socket, "pas un socket");
-    expect((await new AgentClient(bac).hello())["agent"]).toBe("elpis");
+    expect((await new AgentClient(bac).hello()).version).toBe(versionAttendue());
     expect(bac.demarrages).toBe(1);
   });
 

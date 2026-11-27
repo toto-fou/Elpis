@@ -21,9 +21,11 @@ import {
   decalagesEntre,
   entreeValide,
   lignesNdjson,
+  parseFrame,
   relSous,
   tramesArchive,
 } from "../src/agent";
+import { archiveDoneSchema, archiveItemSchema } from "../src/agent-frames-schema";
 import { agentHttp, validateRelPath } from "../src/ecritures";
 import { MAX_FILE, MAX_VERSIONS, normRel, shaOf, SOURCES } from "../src/historique";
 import { amont, basicAuth, commandesPush, entierHexPy, montrer, RelayRefused } from "../src/relais-git";
@@ -147,14 +149,33 @@ describe("client de l'agent (agent_client.py)", () => {
     }
   }
 
+  // The Python client defaulted absent fields; the TS schemas require them (the agent always sends them), so the vectors are completed first.
   it("_rel_sous, _entree_valide, _bilan", () => {
     for (const [p, b, s] of V.agent.rel_sous) expect(relSous(p, b), String(p)).toBe(s);
-    for (const c of V.agent.entree_valide)
-      egal(
-        essayer(() => entreeValide(c.entree, c.max)),
-        c.sortie,
-      );
-    for (const c of V.agent.bilan) egal(bilanArchive(c.entree), c.sortie);
+    for (const c of V.agent.entree_valide) {
+      const attendu = c.sortie;
+      const reel = essayer(() => {
+        const f = parseFrame(
+          archiveItemSchema,
+          { size: 0, mtime_ns: 0, mode: 0, ...c.entree },
+          "trame JSON invalide",
+        );
+        if (!("entry" in f)) throw new Error("not an entry");
+        return entreeValide(f, c.max);
+      });
+      // A refusal keeps its code; its text is now the one of the frame schema or of the bounds check.
+      if ("code" in attendu) expect(reel["code"]).toBe(attendu["code"]);
+      else egal(reel, attendu);
+    }
+    // Vectors 1 to 3 pin tolerance of values the agent cannot send (negative count, boolean, text instead of a list, malformed skipped items) that the schema refuses; the bounds on skipped items are pinned in characterization-frames.test.ts.
+    V.agent.bilan.forEach((c, i) => {
+      const complet = { files: 0, dirs: 0, bytes: 0, omitted: 0, truncated: false, skipped: [], ...c.entree };
+      if (i >= 1) {
+        expect(() => parseFrame(archiveDoneSchema, complet, "x")).toThrow(AgentError);
+        return;
+      }
+      egal(bilanArchive(parseFrame(archiveDoneSchema, complet, "x")), c.sortie);
+    });
   });
 
   it("_lignes : NDJSON borné, signes de vie ignorés, entiers exacts", async () => {

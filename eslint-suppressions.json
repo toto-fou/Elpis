@@ -4021,12 +4021,7 @@
   },
   "packages/fichiers/src/agent.ts": {
     "elpis/no-python-shim": {
-      "count": 10
-    }
-  },
-  "packages/fichiers/src/ecritures.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 6
     }
   },
   "packages/fichiers/src/git.ts": {

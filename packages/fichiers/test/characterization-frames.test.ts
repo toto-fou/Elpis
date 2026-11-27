@@ -8,11 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AgentClient,
   AgentError,
-  bilanArchive,
-  entreeValide,
+  bilanArchive as bilanTypee,
+  entreeValide as entreeTypee,
+  parseFrame,
   objetJson,
   surchargerVersionAttendue,
 } from "../src/agent";
+import { archiveDoneSchema, archiveItemSchema } from "../src/agent-frames-schema";
 import { sandboxAppendChunk, sandboxClear, sandboxStatMtime } from "../src/ecritures";
 import { findRepos } from "../src/git";
 import { BacTest, dossierTemporaire } from "./aides";
@@ -50,6 +52,7 @@ function show(v: unknown): string {
     const o = v as Record<string, unknown>;
     const marque = Object.getPrototypeOf(v) === Object.prototype ? "" : "@proto";
     return `{${Object.keys(o)
+      .sort()
       .map((k) => `${k}:${show(o[k])}`)
       .join(",")}}${marque}`;
   }
@@ -250,7 +253,7 @@ describe("frames of the sandbox agent, read as of today", () => {
             : json('{"size":1,"sha256":"ab","mtime_ns":1764000000999999999,"created":false,"written":1}'),
         run: async (c) => {
           const [e] = await c.stat(["a"]);
-          const mtime = e?.["mtime_ns"] as bigint;
+          const mtime = e !== undefined && "mtime_ns" in e ? e.mtime_ns : 0n;
           const r = await c.write("a", Buffer.from("x"), { ifMtimeNs: mtime });
           return [mtime, dernier.query, r];
         },
@@ -288,7 +291,7 @@ describe("frames of the sandbox agent, read as of today", () => {
     cas.push({
       label: "read-header/refusal-changed",
       reply: json(
-        '{"error":"changed","message":"x","stat":{"size":5,"mtime_ns":1764000000123456789,"ino":9007199254740993}}',
+        '{"error":"changed","message":"x","stat":{"size":5,"mtime_ns":1764000000123456789,"ino":9007199254740993,"dev":65,"mode":420}}',
         412,
       ),
       run: (c) => c.read("a", { expectMtimeNs: 1n }),
@@ -1023,7 +1026,14 @@ describe("frames of the sandbox agent, read as of today", () => {
   });
 
   it("entry and summary checks of an archive, called directly", () => {
-    const lire = (t: string): Record<string, unknown> => objetJson(Buffer.from(t)) as Record<string, unknown>;
+    const lire = (t: string): unknown => objetJson(Buffer.from(t));
+    const entreeValide = (raw: unknown, max: number): unknown => {
+      const f = parseFrame(archiveItemSchema, raw, "trame JSON invalide");
+      if (!("entry" in f)) throw new Error("not an entry");
+      return entreeTypee(f, max);
+    };
+    const bilanArchive = (raw: unknown): ReturnType<typeof bilanTypee> =>
+      bilanTypee(parseFrame(archiveDoneSchema, raw, "trame JSON invalide"));
     const sortie: Record<string, string> = {};
     const noter = (label: string, f: () => unknown): void => {
       try {
@@ -1120,339 +1130,219 @@ describe("frames of the sandbox agent, read as of today", () => {
   });
 });
 
-/** Outcomes of today's run (see `DUMP_FRAMES`). */
+/** Outcomes pinned from the run on the base commit, updated only where the frame schemas refuse what the agent cannot send (see the Files commit that introduced them). */
 const ATTENDU: Record<string, Record<string, string>> = {
   stat: {
-    "stat/entries/absent": "ok []",
-    "stat/entries/null": "ok []",
-    "stat/entries/str": "ok []",
-    "stat/entries/numstr": "ok []",
-    "stat/entries/emptystr": "ok []",
-    "stat/entries/int": "ok []",
-    "stat/entries/neg": "ok []",
-    "stat/entries/zero": "ok []",
-    "stat/entries/one": "ok []",
-    "stat/entries/float": "ok []",
-    "stat/entries/intfloat": "ok []",
-    "stat/entries/true": "ok []",
-    "stat/entries/false": "ok []",
-    "stat/entries/big": "ok []",
-    "stat/entries/negbig": "ok []",
+    "stat/entries/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/one": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat/entries/arr": "ok []",
-    "stat/entries/arr1": "ok [7]",
-    "stat/entries/obj": "ok []",
-    "stat/entries/obj1": "ok []",
-    "stat-entry/path/absent":
-      'ok [{kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/null":
-      'ok [{path:null,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+    "stat/entries/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/entries/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/path/str":
-      'ok [{path:"abc",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"abc",size:3}]',
     "stat-entry/path/numstr":
-      'ok [{path:"7",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"7",size:3}]',
     "stat-entry/path/emptystr":
-      'ok [{path:"",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/int":
-      'ok [{path:7,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/neg":
-      'ok [{path:-3,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/zero":
-      'ok [{path:0,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/one":
-      'ok [{path:1,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/float":
-      'ok [{path:1.5,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/intfloat":
-      'ok [{path:7,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/true":
-      'ok [{path:true,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/false":
-      'ok [{path:false,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/big":
-      'ok [{path:9007199254740993n,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/negbig":
-      'ok [{path:-9007199254740993n,kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/arr":
-      'ok [{path:[],kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/arr1":
-      'ok [{path:[7],kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/obj":
-      'ok [{path:{},kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/path/obj1":
-      'ok [{path:{a:1},kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/absent":
-      'ok [{path:"a",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/null":
-      'ok [{path:"a",kind:null,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/str":
-      'ok [{path:"a",kind:"abc",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/numstr":
-      'ok [{path:"a",kind:"7",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/emptystr":
-      'ok [{path:"a",kind:"",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/int":
-      'ok [{path:"a",kind:7,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/neg":
-      'ok [{path:"a",kind:-3,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/zero":
-      'ok [{path:"a",kind:0,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/one":
-      'ok [{path:"a",kind:1,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/float":
-      'ok [{path:"a",kind:1.5,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/intfloat":
-      'ok [{path:"a",kind:7,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/true":
-      'ok [{path:"a",kind:true,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/false":
-      'ok [{path:"a",kind:false,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/big":
-      'ok [{path:"a",kind:9007199254740993n,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/negbig":
-      'ok [{path:"a",kind:-9007199254740993n,size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/arr":
-      'ok [{path:"a",kind:[],size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/arr1":
-      'ok [{path:"a",kind:[7],size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/obj":
-      'ok [{path:"a",kind:{},size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/kind/obj1":
-      'ok [{path:"a",kind:{a:1},size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/absent":
-      'ok [{path:"a",kind:"file",mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/null":
-      'ok [{path:"a",kind:"file",size:null,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/str":
-      'ok [{path:"a",kind:"file",size:"abc",mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/numstr":
-      'ok [{path:"a",kind:"file",size:"7",mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/emptystr":
-      'ok [{path:"a",kind:"file",size:"",mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"",size:3}]',
+    "stat-entry/path/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/one": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/path/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/one": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/kind/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/int":
-      'ok [{path:"a",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/neg":
-      'ok [{path:"a",kind:"file",size:-3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}]',
+    "stat-entry/size/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/zero":
-      'ok [{path:"a",kind:"file",size:0,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:0}]',
     "stat-entry/size/one":
-      'ok [{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/float":
-      'ok [{path:"a",kind:"file",size:1.5,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}]',
+    "stat-entry/size/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/intfloat":
-      'ok [{path:"a",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/true":
-      'ok [{path:"a",kind:"file",size:true,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/false":
-      'ok [{path:"a",kind:"file",size:false,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}]',
+    "stat-entry/size/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/big":
-      'ok [{path:"a",kind:"file",size:9007199254740993n,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/negbig":
-      'ok [{path:"a",kind:"file",size:-9007199254740993n,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/arr":
-      'ok [{path:"a",kind:"file",size:[],mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/arr1":
-      'ok [{path:"a",kind:"file",size:[7],mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/obj":
-      'ok [{path:"a",kind:"file",size:{},mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/size/obj1":
-      'ok [{path:"a",kind:"file",size:{a:1},mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/absent":
-      'ok [{path:"a",kind:"file",size:3,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/null":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:null,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/str":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:"abc",mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/numstr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:"7",mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/emptystr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:"",mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:9007199254740993n}]',
+    "stat-entry/size/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/int":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:7,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:7,path:"a",size:3}]',
     "stat-entry/mtime_ns/neg":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:-3,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:-3,path:"a",size:3}]',
     "stat-entry/mtime_ns/zero":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:0,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:0,path:"a",size:3}]',
     "stat-entry/mtime_ns/one":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/float":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1.5,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1,path:"a",size:3}]',
+    "stat-entry/mtime_ns/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/intfloat":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:7,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/true":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:true,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/false":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:false,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:7,path:"a",size:3}]',
+    "stat-entry/mtime_ns/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/big":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:9007199254740993n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:9007199254740993n,path:"a",size:3}]',
     "stat-entry/mtime_ns/negbig":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:-9007199254740993n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/arr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:[],mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/arr1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:[7],mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/obj":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:{},mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mtime_ns/obj1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:{a:1},mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/absent":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/null":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:null,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/str":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:"abc",ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/numstr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:"7",ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/emptystr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:"",ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:-9007199254740993n,path:"a",size:3}]',
+    "stat-entry/mtime_ns/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mode/int":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:7,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:7,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat-entry/mode/neg":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:-3,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:-3,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat-entry/mode/zero":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:0,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:0,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat-entry/mode/one":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:1,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/float":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:1.5,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:1,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/mode/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mode/intfloat":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:7,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/true":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:true,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/false":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:false,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/big":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:9007199254740993n,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/negbig":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:-9007199254740993n,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/arr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:[],ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/arr1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:[7],ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/obj":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:{},ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/mode/obj1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:{a:1},ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/ino/absent":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,dev:65,link:false}]',
-    "stat-entry/ino/null":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:null,dev:65,link:false}]',
-    "stat-entry/ino/str":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:"abc",dev:65,link:false}]',
-    "stat-entry/ino/numstr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:"7",dev:65,link:false}]',
-    "stat-entry/ino/emptystr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:"",dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:7,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/mode/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mode/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/int":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:7,dev:65,link:false}]',
-    "stat-entry/ino/neg":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:-3,dev:65,link:false}]',
+      'ok [{dev:65,ino:7,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/zero":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:0,dev:65,link:false}]',
+      'ok [{dev:65,ino:0,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat-entry/ino/one":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:1,dev:65,link:false}]',
-    "stat-entry/ino/float":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:1.5,dev:65,link:false}]',
+      'ok [{dev:65,ino:1,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/intfloat":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:7,dev:65,link:false}]',
-    "stat-entry/ino/true":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:true,dev:65,link:false}]',
-    "stat-entry/ino/false":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:false,dev:65,link:false}]',
+      'ok [{dev:65,ino:7,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/big":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/ino/negbig":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:-9007199254740993n,dev:65,link:false}]',
-    "stat-entry/ino/arr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:[],dev:65,link:false}]',
-    "stat-entry/ino/arr1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:[7],dev:65,link:false}]',
-    "stat-entry/ino/obj":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:{},dev:65,link:false}]',
-    "stat-entry/ino/obj1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:{a:1},dev:65,link:false}]',
-    "stat-entry/dev/absent":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,link:false}]',
-    "stat-entry/dev/null":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:null,link:false}]',
-    "stat-entry/dev/str":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:"abc",link:false}]',
-    "stat-entry/dev/numstr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:"7",link:false}]',
-    "stat-entry/dev/emptystr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:"",link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/int":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:7,link:false}]',
-    "stat-entry/dev/neg":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:-3,link:false}]',
+      'ok [{dev:7,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/dev/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/zero":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:0,link:false}]',
+      'ok [{dev:0,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat-entry/dev/one":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:1,link:false}]',
-    "stat-entry/dev/float":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:1.5,link:false}]',
+      'ok [{dev:1,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/dev/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/intfloat":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:7,link:false}]',
-    "stat-entry/dev/true":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:true,link:false}]',
-    "stat-entry/dev/false":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:false,link:false}]',
+      'ok [{dev:7,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/dev/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/big":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:9007199254740993n,link:false}]',
-    "stat-entry/dev/negbig":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:-9007199254740993n,link:false}]',
-    "stat-entry/dev/arr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:[],link:false}]',
-    "stat-entry/dev/arr1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:[7],link:false}]',
-    "stat-entry/dev/obj":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:{},link:false}]',
-    "stat-entry/dev/obj1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:{a:1},link:false}]',
-    "stat-entry/link/absent":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65}]',
-    "stat-entry/link/null":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:null}]',
-    "stat-entry/link/str":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:"abc"}]',
-    "stat-entry/link/numstr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:"7"}]',
-    "stat-entry/link/emptystr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:""}]',
-    "stat-entry/link/int":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:7}]',
-    "stat-entry/link/neg":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:-3}]',
-    "stat-entry/link/zero":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:0}]',
-    "stat-entry/link/one":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:1}]',
-    "stat-entry/link/float":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:1.5}]',
-    "stat-entry/link/intfloat":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:7}]',
+      'ok [{dev:9007199254740993n,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/dev/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/dev/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/one": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/link/true":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:true}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:true,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat-entry/link/false":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
-    "stat-entry/link/big":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:9007199254740993n}]',
-    "stat-entry/link/negbig":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:-9007199254740993n}]',
-    "stat-entry/link/arr":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:[]}]',
-    "stat-entry/link/arr1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:[7]}]',
-    "stat-entry/link/obj":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:{}}]',
-    "stat-entry/link/obj1":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:{a:1}}]',
-    "stat/elements-not-objects": 'ok [1,null,"x",[],{}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/link/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/link/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat/elements-not-objects": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat/missing-and-error-entries":
-      'ok [{path:"a",kind:"missing"},{path:"b",kind:"error",error:"denied",message:"m"},{path:"c",link:true,kind:"link",target:"t",outside:true}]',
+      'ok [{kind:"missing",path:"a"},{error:"denied",kind:"error",message:"m",path:"b"},{kind:"link",link:true,outside:true,path:"c",target:"t"}]',
     "stat/own-__proto__":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat/own-constructor":
-      'ok [{path:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420,ino:9007199254740993n,dev:65,link:false}]',
+      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
     "stat/not-an-object/[1]": "AgentError bad_response | objet JSON attendu | 0 | {}",
     'stat/not-an-object/"x"': "AgentError bad_response | objet JSON attendu | 0 | {}",
     "stat/not-an-object/1": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -1463,763 +1353,524 @@ const ATTENDU: Record<string, Record<string, string>> = {
   },
   "write-precondition": {
     "write-precondition/exact":
-      'ok [1764000000123456789n,"path=a&max=1&if_mtime_ns=1764000000123456789",{size:1,sha256:"ab",mtime_ns:1764000000999999999n,created:false,written:1}]',
+      'ok [1764000000123456789n,"path=a&max=1&if_mtime_ns=1764000000123456789",{created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:1}]',
   },
   read: {
     "read-header/normal":
-      'ok {data:buf("hello"),stat:{size:5,mtime_ns:1764000000123456789n,ino:9007199254740993n,dev:65,mode:420}}',
-    "read-header/absent": 'ok {data:buf("hello"),stat:{}}',
-    "read-header/empty": 'ok {data:buf("hello"),stat:{}}',
-    "read-header/array": 'ok {data:buf("hello"),stat:{}}',
-    "read-header/scalar": 'ok {data:buf("hello"),stat:{}}',
-    "read-header/null": 'ok {data:buf("hello"),stat:{}}',
-    "read-header/invalid": 'ok {data:buf("hello"),stat:{}}',
-    "read-header/float-ints": 'ok {data:buf("hello"),stat:{size:5,mtime_ns:1000}}',
-    "read-header/nan": 'ok {data:buf("hello"),stat:{}}',
-    "read-header/own-__proto__": 'ok {data:buf("hello"),stat:{__proto__:{a:1},size:5}}',
-    "read-header/forms": 'ok {data:buf("hello"),stat:{size:"5",mtime_ns:null,ino:true,mode:[1],dev:{a:1}}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+    "read-header/absent": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/empty": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/array": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/scalar": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/null": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/invalid": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/float-ints": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/nan": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/own-__proto__": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/forms": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/refusal-changed":
-      'AgentError changed | x | 412 | {error:"changed",message:"x",stat:{size:5,mtime_ns:1764000000123456789n,ino:9007199254740993n}}',
+      "AgentError changed | x | 412 | {stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}",
   },
   list: {
-    "list-end/done/absent": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-end/done/null": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-end/done/str":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/numstr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/emptystr": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-end/done/int":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/neg":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/zero": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-end/done/one":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/float":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/intfloat":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+    "list-end/done/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/done/true":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/false": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-end/done/big":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/negbig":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/arr": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-end/done/arr1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/done/obj": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-end/done/obj1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/absent":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/null":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/str":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/numstr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/emptystr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/int":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/neg":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/zero":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/one":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/float":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/intfloat":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-end/done/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/done/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/truncated/true":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:true}',
     "list-end/truncated/false":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/big":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/negbig":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/arr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/arr1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/truncated/obj":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/truncated/obj1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:true,errors:0}',
-    "list-end/errors/absent":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/errors/null":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/errors/str": "ErreurPython ValueError | invalid literal for int() with base 10: 'abc'",
-    "list-end/errors/numstr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:7}',
-    "list-end/errors/emptystr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-end/truncated/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/truncated/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/int":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:7}',
-    "list-end/errors/neg":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:-3}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:7,truncated:false}',
+    "list-end/errors/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/zero":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
     "list-end/errors/one":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:1}',
-    "list-end/errors/float":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:1}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:1,truncated:false}',
+    "list-end/errors/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/intfloat":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:7}',
-    "list-end/errors/true":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:1}',
-    "list-end/errors/false":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/errors/big":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:9007199254740992}',
-    "list-end/errors/negbig":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:-9007199254740992}',
-    "list-end/errors/arr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/errors/arr1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'list'",
-    "list-end/errors/obj":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/errors/obj1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'dict'",
-    "list-end/count/absent":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/null":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/str":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/numstr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/emptystr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:7,truncated:false}',
+    "list-end/errors/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/errors/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/int":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/neg":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-end/count/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/zero":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
     "list-end/count/one":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/float":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-end/count/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/intfloat":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/true":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/false":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/big":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/negbig":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/arr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/arr1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/obj":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-end/count/obj1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/path/absent": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/null": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/str": 'ok {entries:[{path:"abc",kind:"file",size:1}],truncated:false,errors:0}',
-    "list-entry/path/numstr": 'ok {entries:[{path:"7",kind:"file",size:1}],truncated:false,errors:0}',
-    "list-entry/path/emptystr": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/int": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/neg": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/zero": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/one": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/float": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/intfloat": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/true": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/false": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/big": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/negbig": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/arr": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/arr1": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/obj": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/path/obj1": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-entry/kind/absent":
-      'ok {entries:[{path:"a",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/null":
-      'ok {entries:[{path:"a",kind:null,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/str":
-      'ok {entries:[{path:"a",kind:"abc",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/numstr":
-      'ok {entries:[{path:"a",kind:"7",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/emptystr":
-      'ok {entries:[{path:"a",kind:"",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/int":
-      'ok {entries:[{path:"a",kind:7,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/neg":
-      'ok {entries:[{path:"a",kind:-3,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/zero":
-      'ok {entries:[{path:"a",kind:0,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/one":
-      'ok {entries:[{path:"a",kind:1,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/float":
-      'ok {entries:[{path:"a",kind:1.5,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/intfloat":
-      'ok {entries:[{path:"a",kind:7,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/true":
-      'ok {entries:[{path:"a",kind:true,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/false":
-      'ok {entries:[{path:"a",kind:false,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/big":
-      'ok {entries:[{path:"a",kind:9007199254740993n,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/negbig":
-      'ok {entries:[{path:"a",kind:-9007199254740993n,size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/arr":
-      'ok {entries:[{path:"a",kind:[],size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/arr1":
-      'ok {entries:[{path:"a",kind:[7],size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/obj":
-      'ok {entries:[{path:"a",kind:{},size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/kind/obj1":
-      'ok {entries:[{path:"a",kind:{a:1},size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/absent":
-      'ok {entries:[{path:"a",kind:"file",mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/null":
-      'ok {entries:[{path:"a",kind:"file",size:null,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/str":
-      'ok {entries:[{path:"a",kind:"file",size:"abc",mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/numstr":
-      'ok {entries:[{path:"a",kind:"file",size:"7",mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/emptystr":
-      'ok {entries:[{path:"a",kind:"file",size:"",mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-end/count/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-end/count/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/path/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/kind/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/int":
-      'ok {entries:[{path:"a",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/neg":
-      'ok {entries:[{path:"a",kind:"file",size:-3,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}],errors:0,truncated:false}',
+    "list-entry/size/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/zero":
-      'ok {entries:[{path:"a",kind:"file",size:0,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:0}],errors:0,truncated:false}',
     "list-entry/size/one":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/float":
-      'ok {entries:[{path:"a",kind:"file",size:1.5,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/size/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/intfloat":
-      'ok {entries:[{path:"a",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/true":
-      'ok {entries:[{path:"a",kind:"file",size:true,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/false":
-      'ok {entries:[{path:"a",kind:"file",size:false,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}],errors:0,truncated:false}',
+    "list-entry/size/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/big":
-      'ok {entries:[{path:"a",kind:"file",size:9007199254740993n,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/negbig":
-      'ok {entries:[{path:"a",kind:"file",size:-9007199254740993n,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/arr":
-      'ok {entries:[{path:"a",kind:"file",size:[],mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/arr1":
-      'ok {entries:[{path:"a",kind:"file",size:[7],mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/obj":
-      'ok {entries:[{path:"a",kind:"file",size:{},mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/size/obj1":
-      'ok {entries:[{path:"a",kind:"file",size:{a:1},mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/absent":
-      'ok {entries:[{path:"a",kind:"file",size:1,mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/null":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:null,mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/str":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:"abc",mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/numstr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:"7",mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/emptystr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:"",mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:9007199254740993n}],errors:0,truncated:false}',
+    "list-entry/size/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/int":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:7,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:7,path:"a",size:1}],errors:0,truncated:false}',
     "list-entry/mtime_ns/neg":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:-3,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:-3,path:"a",size:1}],errors:0,truncated:false}',
     "list-entry/mtime_ns/zero":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:0,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:0,path:"a",size:1}],errors:0,truncated:false}',
     "list-entry/mtime_ns/one":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1,mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/float":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1.5,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:1,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mtime_ns/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/intfloat":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:7,mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/true":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:true,mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/false":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:false,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:7,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mtime_ns/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/big":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:9007199254740993n,mode:420}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:9007199254740993n,path:"a",size:1}],errors:0,truncated:false}',
     "list-entry/mtime_ns/negbig":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:-9007199254740993n,mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/arr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:[],mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/arr1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:[7],mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/obj":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:{},mode:420}],truncated:false,errors:0}',
-    "list-entry/mtime_ns/obj1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:{a:1},mode:420}],truncated:false,errors:0}',
-    "list-entry/mode/absent":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n}],truncated:false,errors:0}',
-    "list-entry/mode/null":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:null}],truncated:false,errors:0}',
-    "list-entry/mode/str":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:"abc"}],truncated:false,errors:0}',
-    "list-entry/mode/numstr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:"7"}],truncated:false,errors:0}',
-    "list-entry/mode/emptystr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:""}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:-9007199254740993n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mtime_ns/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/int":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:7}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:7,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
     "list-entry/mode/neg":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:-3}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:-3,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
     "list-entry/mode/zero":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:0}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:0,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
     "list-entry/mode/one":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:1}],truncated:false,errors:0}',
-    "list-entry/mode/float":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:1.5}],truncated:false,errors:0}',
+      'ok {entries:[{kind:"file",mode:1,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mode/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/intfloat":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:7}],truncated:false,errors:0}',
-    "list-entry/mode/true":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:true}],truncated:false,errors:0}',
-    "list-entry/mode/false":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:false}],truncated:false,errors:0}',
-    "list-entry/mode/big":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:9007199254740993n}],truncated:false,errors:0}',
-    "list-entry/mode/negbig":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:-9007199254740993n}],truncated:false,errors:0}',
-    "list-entry/mode/arr":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:[]}],truncated:false,errors:0}',
-    "list-entry/mode/arr1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:[7]}],truncated:false,errors:0}',
-    "list-entry/mode/obj":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:{}}],truncated:false,errors:0}',
-    "list-entry/mode/obj1":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:{a:1}}],truncated:false,errors:0}',
-    "list-path/a/b": 'ok {entries:[{path:"a/b",kind:"file"}],truncated:false,errors:0}',
-    "list-path//a": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-path/../a": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-path/a/../b": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-path/a//b": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-path/a/./b": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-path/": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list-path/a\\u0000b": 'ok {entries:[{path:"a\\\\u0000b",kind:"file"}],truncated:false,errors:0}',
-    "list-path/\u00e9": 'ok {entries:[{path:"\u00e9",kind:"file"}],truncated:false,errors:0}',
-    "list/under-a-folder": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "list/ticks-and-done-false-forms":
-      "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
+      'ok {entries:[{kind:"file",mode:7,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mode/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mode/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/a/b": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path//a": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/../a": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/a/../b": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/a//b": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/a/./b": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/a\\u0000b": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-path/\u00e9": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list/under-a-folder": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list/ticks-and-done-false-forms": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list/error-line": "AgentError denied | m | 0 | {}",
     "list/no-end": "AgentError bad_response | liste interrompue | 0 | {}",
     "list/too-many-entries": "AgentError bad_response | plus d'entr\u00e9es que demand\u00e9 | 0 | {}",
     "list/line-not-an-object": "AgentError bad_response | ligne NDJSON invalide | 0 | {}",
     "list/line-not-json": "AgentError bad_response | ligne NDJSON invalide | 0 | {}",
-    "list/own-__proto__-entry": 'ok {entries:[{path:"a",__proto__:{done:true}}],truncated:false,errors:0}',
-    "list/own-constructor-entry": 'ok {entries:[{path:"a",constructor:5}],truncated:false,errors:0}',
-    "list/end-with-own-__proto__":
-      'ok {entries:[{path:"a",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}],truncated:false,errors:0}',
+    "list/own-__proto__-entry": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list/own-constructor-entry": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list/end-with-own-__proto__": "AgentError bad_response | ligne de liste invalide | 0 | {}",
   },
   grep: {
-    "grep-end/done/absent": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep-end/done/null": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep-end/done/str":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:"abc",hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/numstr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:"7",hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/emptystr": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep-end/done/int":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:7,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/neg":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:-3,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/zero": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep-end/done/one":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:1,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/float":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:1.5,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/intfloat":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:7,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+    "grep-end/done/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/str": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/numstr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/emptystr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/int": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/zero": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/one": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/intfloat": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-end/done/true":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/false": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep-end/done/big":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:9007199254740993n,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/negbig":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:-9007199254740993n,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/arr": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep-end/done/arr1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:[7],hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/done/obj": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep-end/done/obj1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:{a:1},hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/absent":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/null":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:null,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/str":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:"abc",skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/numstr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:"7",skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/emptystr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:"",skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/int":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:7,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/neg":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:-3,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/zero":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:0,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/one":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:1,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/float":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:1.5,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/intfloat":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:7,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-end/done/false": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/done/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/str": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/numstr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/emptystr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/int": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/zero": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/one": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/intfloat": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-end/hits_truncated/true":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:true,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:true,skipped_binary:0,skipped_large:0}]',
     "grep-end/hits_truncated/false":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/big":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:9007199254740993n,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/negbig":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:-9007199254740993n,skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/arr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:[],skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/arr1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:[7],skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/obj":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:{},skipped_large:0,skipped_binary:0}]',
-    "grep-end/hits_truncated/obj1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:{a:1},skipped_large:0,skipped_binary:0}]',
-    "grep-end/skipped_large/absent":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0}]',
-    "grep-end/skipped_large/null":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:null,skipped_binary:0}]',
-    "grep-end/skipped_large/str":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:"abc",skipped_binary:0}]',
-    "grep-end/skipped_large/numstr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:"7",skipped_binary:0}]',
-    "grep-end/skipped_large/emptystr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:"",skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-end/hits_truncated/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/hits_truncated/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/str": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/numstr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/emptystr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-end/skipped_large/int":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:7,skipped_binary:0}]',
-    "grep-end/skipped_large/neg":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:-3,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:7}]',
+    "grep-end/skipped_large/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-end/skipped_large/zero":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
     "grep-end/skipped_large/one":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:1,skipped_binary:0}]',
-    "grep-end/skipped_large/float":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:1.5,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:1}]',
+    "grep-end/skipped_large/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-end/skipped_large/intfloat":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:7,skipped_binary:0}]',
-    "grep-end/skipped_large/true":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:true,skipped_binary:0}]',
-    "grep-end/skipped_large/false":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:false,skipped_binary:0}]',
-    "grep-end/skipped_large/big":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:9007199254740993n,skipped_binary:0}]',
-    "grep-end/skipped_large/negbig":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:-9007199254740993n,skipped_binary:0}]',
-    "grep-end/skipped_large/arr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:[],skipped_binary:0}]',
-    "grep-end/skipped_large/arr1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:[7],skipped_binary:0}]',
-    "grep-end/skipped_large/obj":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:{},skipped_binary:0}]',
-    "grep-end/skipped_large/obj1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:{a:1},skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:7}]',
+    "grep-end/skipped_large/true": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/false": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/skipped_large/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-end/timed_out/absent":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-end/timed_out/null":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:null}]',
-    "grep-end/timed_out/str":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:"abc"}]',
-    "grep-end/timed_out/numstr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:"7"}]',
-    "grep-end/timed_out/emptystr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:""}]',
-    "grep-end/timed_out/int":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:7}]',
-    "grep-end/timed_out/neg":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:-3}]',
-    "grep-end/timed_out/zero":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:0}]',
-    "grep-end/timed_out/one":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:1}]',
-    "grep-end/timed_out/float":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:1.5}]',
-    "grep-end/timed_out/intfloat":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:7}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-end/timed_out/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/str": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/numstr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/emptystr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/int": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/zero": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/one": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/intfloat": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-end/timed_out/true":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:true}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0,timed_out:true}]',
     "grep-end/timed_out/false":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:false}]',
-    "grep-end/timed_out/big":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:9007199254740993n}]',
-    "grep-end/timed_out/negbig":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:-9007199254740993n}]',
-    "grep-end/timed_out/arr":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:[]}]',
-    "grep-end/timed_out/arr1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:[7]}]',
-    "grep-end/timed_out/obj":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:{}}]',
-    "grep-end/timed_out/obj1":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0,timed_out:{a:1}}]',
-    "grep-hit/file/absent": "ok [[],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]",
-    "grep-hit/file/null": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0,timed_out:false}]',
+    "grep-end/timed_out/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-end/timed_out/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/file/str": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
     "grep-hit/file/numstr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
     "grep-hit/file/emptystr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/int": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/neg": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/zero": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/one": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/float": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/intfloat": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/true": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/false": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/big": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/negbig": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/arr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/arr1": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/obj": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/file/obj1": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "grep-hit/line/absent":
-      'ok [[{file:"a",col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/null":
-      'ok [[{file:"a",line:null,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/str":
-      'ok [[{file:"a",line:"abc",col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/numstr":
-      'ok [[{file:"a",line:"7",col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/emptystr":
-      'ok [[{file:"a",line:"",col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+    "grep-hit/file/int": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/zero": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/one": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/intfloat": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/true": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/false": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/file/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/str": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/numstr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/emptystr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/line/int":
-      'ok [[{file:"a",line:7,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/neg":
-      'ok [[{file:"a",line:-3,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:7,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/line/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/line/zero":
-      'ok [[{file:"a",line:0,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:0,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
     "grep-hit/line/one":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/float":
-      'ok [[{file:"a",line:1.5,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/line/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/line/intfloat":
-      'ok [[{file:"a",line:7,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/true":
-      'ok [[{file:"a",line:true,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/false":
-      'ok [[{file:"a",line:false,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/big":
-      'ok [[{file:"a",line:9007199254740993n,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/negbig":
-      'ok [[{file:"a",line:-9007199254740993n,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/arr":
-      'ok [[{file:"a",line:[],col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/arr1":
-      'ok [[{file:"a",line:[7],col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/obj":
-      'ok [[{file:"a",line:{},col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/line/obj1":
-      'ok [[{file:"a",line:{a:1},col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/absent":
-      'ok [[{file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/null":
-      'ok [[{file:"a",line:1,col:null,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/str":
-      'ok [[{file:"a",line:1,col:"abc",text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/numstr":
-      'ok [[{file:"a",line:1,col:"7",text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/emptystr":
-      'ok [[{file:"a",line:1,col:"",text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:7,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/line/true": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/false": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/line/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/str": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/numstr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/emptystr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/col/int":
-      'ok [[{file:"a",line:1,col:7,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/neg":
-      'ok [[{file:"a",line:1,col:-3,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:7,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/col/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/col/zero":
-      'ok [[{file:"a",line:1,col:0,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:0,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
     "grep-hit/col/one":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/float":
-      'ok [[{file:"a",line:1,col:1.5,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/col/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/col/intfloat":
-      'ok [[{file:"a",line:1,col:7,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/true":
-      'ok [[{file:"a",line:1,col:true,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/false":
-      'ok [[{file:"a",line:1,col:false,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/big":
-      'ok [[{file:"a",line:1,col:9007199254740993n,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/negbig":
-      'ok [[{file:"a",line:1,col:-9007199254740993n,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/arr":
-      'ok [[{file:"a",line:1,col:[],text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/arr1":
-      'ok [[{file:"a",line:1,col:[7],text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/obj":
-      'ok [[{file:"a",line:1,col:{},text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/col/obj1":
-      'ok [[{file:"a",line:1,col:{a:1},text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/absent":
-      'ok [[{file:"a",line:1,col:1}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/null":
-      'ok [[{file:"a",line:1,col:1,text:null}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:7,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/col/true": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/false": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/col/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/text/str":
-      'ok [[{file:"a",line:1,col:1,text:"abc"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"abc"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
     "grep-hit/text/numstr":
-      'ok [[{file:"a",line:1,col:1,text:"7"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"7"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
     "grep-hit/text/emptystr":
-      'ok [[{file:"a",line:1,col:1,text:""}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/int":
-      'ok [[{file:"a",line:1,col:1,text:7}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/neg":
-      'ok [[{file:"a",line:1,col:1,text:-3}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/zero":
-      'ok [[{file:"a",line:1,col:1,text:0}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/one":
-      'ok [[{file:"a",line:1,col:1,text:1}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/float":
-      'ok [[{file:"a",line:1,col:1,text:1.5}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/intfloat":
-      'ok [[{file:"a",line:1,col:1,text:7}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/true":
-      'ok [[{file:"a",line:1,col:1,text:true}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/false":
-      'ok [[{file:"a",line:1,col:1,text:false}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/big":
-      'ok [[{file:"a",line:1,col:1,text:9007199254740993n}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/negbig":
-      'ok [[{file:"a",line:1,col:1,text:-9007199254740993n}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/arr":
-      'ok [[{file:"a",line:1,col:1,text:[]}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/arr1":
-      'ok [[{file:"a",line:1,col:1,text:[7]}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/obj":
-      'ok [[{file:"a",line:1,col:1,text:{}}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/text/obj1":
-      'ok [[{file:"a",line:1,col:1,text:{a:1}}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:""}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/text/int": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/zero": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/one": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/intfloat": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/true": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/false": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/text/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/match_start/absent":
-      'ok [[{file:"a",line:1,col:1,text:"x"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/null":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:null}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/str":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:"abc"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/numstr":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:"7"}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/emptystr":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:""}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/match_start/null": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/str": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/numstr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/emptystr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/match_start/int":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:7}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/neg":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:-3}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,match_start:7,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/match_start/neg": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/match_start/zero":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:0}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,match_start:0,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
     "grep-hit/match_start/one":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:1}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/float":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:1.5}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+      'ok [[{col:1,file:"a",line:1,match_start:1,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/match_start/float": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep-hit/match_start/intfloat":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:7}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/true":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:true}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/false":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:false}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/big":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:9007199254740993n}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/negbig":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:-9007199254740993n}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/arr":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:[]}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/arr1":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:[7]}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/obj":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:{}}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep-hit/match_start/obj1":
-      'ok [[{file:"a",line:1,col:1,text:"x",match_start:{a:1}}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
-    "grep/line-without-file-is-ignored":
-      "ok [[],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]",
+      'ok [[{col:1,file:"a",line:1,match_start:7,text:"x"}],{done:true,hits_truncated:false,skipped_binary:0,skipped_large:0}]',
+    "grep-hit/match_start/true": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/false": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/big": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/negbig": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/arr": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/arr1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/obj": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep-hit/match_start/obj1": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
+    "grep/line-without-file-is-ignored": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
     "grep/too-many-hits": "AgentError bad_response | plus de lignes que demand\u00e9 | 0 | {}",
     "grep/no-end": "AgentError bad_response | recherche interrompue | 0 | {}",
-    "grep/own-__proto__-hit":
-      'ok [[{file:"a",__proto__:{done:true}}],{done:true,hits_truncated:false,skipped_large:0,skipped_binary:0}]',
+    "grep/own-__proto__-hit": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
   },
   readmany: {
-    "readmany-done/done/absent": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-done/done/null": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-done/done/str": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/numstr": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/emptystr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-done/done/int": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/neg": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/zero": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-done/done/one": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/float": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/intfloat": 'ok map("a"=>buf("x"))',
+    "readmany-done/done/absent": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/null": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/str": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/numstr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/emptystr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/int": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/neg": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/zero": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/one": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/float": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/intfloat": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
     "readmany-done/done/true": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/false": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-done/done/big": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/negbig": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/arr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-done/done/arr1": 'ok map("a"=>buf("x"))',
-    "readmany-done/done/obj": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-done/done/obj1": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/absent": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-started/started/null": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-started/started/str": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/numstr": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/emptystr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-started/started/int": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/neg": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/zero": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-started/started/one": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/float": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/intfloat": 'ok map("a"=>buf("x"))',
+    "readmany-done/done/false": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/big": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/negbig": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/arr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/arr1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/obj": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-done/done/obj1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/absent": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/null": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/str": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/numstr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/emptystr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/int": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/neg": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/zero": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/one": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/float": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/intfloat": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
     "readmany-started/started/true": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/false": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-started/started/big": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/negbig": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/arr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-started/started/arr1": 'ok map("a"=>buf("x"))',
-    "readmany-started/started/obj": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-started/started/obj1": 'ok map("a"=>buf("x"))',
-    "readmany-path/path/absent": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/null": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
+    "readmany-started/started/false": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/big": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/negbig": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/arr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/arr1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/obj": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-started/started/obj1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/absent": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/null": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
     "readmany-path/path/str": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
     "readmany-path/path/numstr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
     "readmany-path/path/emptystr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/int": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/neg": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/zero": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/one": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/float": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/intfloat": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/true": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/false": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/big": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/negbig": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/arr": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/arr1": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/obj": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-path/path/obj1": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
-    "readmany-b64/b64/absent": 'ok map("a"=>null)',
-    "readmany-b64/b64/null": 'ok map("a"=>null)',
+    "readmany-path/path/int": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/neg": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/zero": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/one": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/float": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/intfloat": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/true": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/false": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/big": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/negbig": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/arr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/arr1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/obj": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-path/path/obj1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/absent": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/null": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
     "readmany-b64/b64/str": "AgentError bad_response | base64 invalide | 0 | {}",
     "readmany-b64/b64/numstr": "AgentError bad_response | base64 invalide | 0 | {}",
     "readmany-b64/b64/emptystr": 'ok map("a"=>buf(""))',
-    "readmany-b64/b64/int": 'ok map("a"=>null)',
-    "readmany-b64/b64/neg": 'ok map("a"=>null)',
-    "readmany-b64/b64/zero": 'ok map("a"=>null)',
-    "readmany-b64/b64/one": 'ok map("a"=>null)',
-    "readmany-b64/b64/float": 'ok map("a"=>null)',
-    "readmany-b64/b64/intfloat": 'ok map("a"=>null)',
-    "readmany-b64/b64/true": 'ok map("a"=>null)',
-    "readmany-b64/b64/false": 'ok map("a"=>null)',
-    "readmany-b64/b64/big": 'ok map("a"=>null)',
-    "readmany-b64/b64/negbig": 'ok map("a"=>null)',
-    "readmany-b64/b64/arr": 'ok map("a"=>null)',
-    "readmany-b64/b64/arr1": 'ok map("a"=>null)',
-    "readmany-b64/b64/obj": 'ok map("a"=>null)',
-    "readmany-b64/b64/obj1": 'ok map("a"=>null)',
+    "readmany-b64/b64/int": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/neg": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/zero": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/one": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/float": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/intfloat": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/true": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/false": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/big": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/negbig": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/arr": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/arr1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/obj": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
+    "readmany-b64/b64/obj1": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
     "readmany-b64-text/eA": "AgentError bad_response | base64 invalide | 0 | {}",
     "readmany-b64-text/eA=": "AgentError bad_response | base64 invalide | 0 | {}",
     "readmany-b64-text/e": "AgentError bad_response | base64 invalide | 0 | {}",
@@ -2230,133 +1881,79 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "readmany-b64-text/eA==x": "AgentError bad_response | base64 invalide | 0 | {}",
     "readmany-b64-text/%%%%": "AgentError bad_response | base64 invalide | 0 | {}",
     "readmany-b64-text/eHh4eHg=": "AgentError bad_response | fichier plus gros que demand\u00e9 | 0 | {}",
-    "readmany/skip-code": 'ok map("a"=>null,"b"=>null)',
+    "readmany/skip-code": "AgentError bad_response | ligne de lecture invalide | 0 | {}",
     "readmany/duplicate-path": "AgentError bad_response | fichier non demand\u00e9 | 0 | {}",
     "readmany/no-end": "AgentError bad_response | lecture interrompue | 0 | {}",
   },
   refusal: {
     "refusal/error/absent":
-      'AgentError http_412 | modified | 412 | {message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/null":
-      'AgentError http_412 | modified | 412 | {error:null,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/str":
-      'AgentError abc | modified | 412 | {error:"abc",message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/numstr":
-      'AgentError 7 | modified | 412 | {error:"7",message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
+      'AgentError http_412 | modified | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
+    "refusal/error/null": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/str": 'AgentError abc | modified | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
+    "refusal/error/numstr": 'AgentError 7 | modified | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
     "refusal/error/emptystr":
-      'AgentError http_412 | modified | 412 | {error:"",message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/int":
-      'AgentError 7 | modified | 412 | {error:7,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/neg":
-      'AgentError -3 | modified | 412 | {error:-3,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/zero":
-      'AgentError http_412 | modified | 412 | {error:0,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/one":
-      'AgentError 1 | modified | 412 | {error:1,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/float":
-      'AgentError 1.5 | modified | 412 | {error:1.5,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/intfloat":
-      'AgentError 7 | modified | 412 | {error:7,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/true":
-      'AgentError True | modified | 412 | {error:true,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/false":
-      'AgentError http_412 | modified | 412 | {error:false,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/big":
-      'AgentError 9007199254740993 | modified | 412 | {error:9007199254740993n,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/negbig":
-      'AgentError -9007199254740993 | modified | 412 | {error:-9007199254740993n,message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/arr":
-      'AgentError http_412 | modified | 412 | {error:[],message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/arr1":
-      'AgentError [7] | modified | 412 | {error:[7],message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/obj":
-      'AgentError http_412 | modified | 412 | {error:{},message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/error/obj1":
-      'AgentError {\'a\': 1} | modified | 412 | {error:{a:1},message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/absent":
-      'AgentError changed |  | 412 | {error:"changed",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/null":
-      'AgentError changed |  | 412 | {error:"changed",message:null,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/str":
-      'AgentError changed | abc | 412 | {error:"changed",message:"abc",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/numstr":
-      'AgentError changed | 7 | 412 | {error:"changed",message:"7",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/emptystr":
-      'AgentError changed |  | 412 | {error:"changed",message:"",mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/int":
-      'AgentError changed | 7 | 412 | {error:"changed",message:7,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/neg":
-      'AgentError changed | -3 | 412 | {error:"changed",message:-3,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/zero":
-      'AgentError changed |  | 412 | {error:"changed",message:0,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/one":
-      'AgentError changed | 1 | 412 | {error:"changed",message:1,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/float":
-      'AgentError changed | 1.5 | 412 | {error:"changed",message:1.5,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/intfloat":
-      'AgentError changed | 7 | 412 | {error:"changed",message:7,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/true":
-      'AgentError changed | True | 412 | {error:"changed",message:true,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/false":
-      'AgentError changed |  | 412 | {error:"changed",message:false,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/big":
-      'AgentError changed | 9007199254740993 | 412 | {error:"changed",message:9007199254740993n,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/negbig":
-      'AgentError changed | -9007199254740993 | 412 | {error:"changed",message:-9007199254740993n,mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/arr":
-      'AgentError changed |  | 412 | {error:"changed",message:[],mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/arr1":
-      'AgentError changed | [7] | 412 | {error:"changed",message:[7],mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/obj":
-      'AgentError changed |  | 412 | {error:"changed",message:{},mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/message/obj1":
-      'AgentError changed | {\'a\': 1} | 412 | {error:"changed",message:{a:1},mtime_ns:1764000000123456789n,sha256:"ab"}',
-    "refusal/mtime_ns/absent":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",sha256:"ab"}',
-    "refusal/mtime_ns/null":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:null,sha256:"ab"}',
-    "refusal/mtime_ns/str":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:"abc",sha256:"ab"}',
-    "refusal/mtime_ns/numstr":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:"7",sha256:"ab"}',
-    "refusal/mtime_ns/emptystr":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:"",sha256:"ab"}',
-    "refusal/mtime_ns/int":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:7,sha256:"ab"}',
-    "refusal/mtime_ns/neg":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:-3,sha256:"ab"}',
-    "refusal/mtime_ns/zero":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:0,sha256:"ab"}',
-    "refusal/mtime_ns/one":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:1,sha256:"ab"}',
-    "refusal/mtime_ns/float":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:1.5,sha256:"ab"}',
-    "refusal/mtime_ns/intfloat":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:7,sha256:"ab"}',
-    "refusal/mtime_ns/true":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:true,sha256:"ab"}',
-    "refusal/mtime_ns/false":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:false,sha256:"ab"}',
-    "refusal/mtime_ns/big":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:9007199254740993n,sha256:"ab"}',
+      'AgentError http_412 | modified | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
+    "refusal/error/int": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/neg": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/zero": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/one": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/float": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/intfloat": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/true": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/false": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/big": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/negbig": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/arr": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/arr1": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/obj": "AgentError http_412 |  | 412 | {}",
+    "refusal/error/obj1": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/absent": 'AgentError changed |  | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
+    "refusal/message/null": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/str": 'AgentError changed | abc | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
+    "refusal/message/numstr": 'AgentError changed | 7 | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
+    "refusal/message/emptystr": 'AgentError changed |  | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
+    "refusal/message/int": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/neg": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/zero": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/one": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/float": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/intfloat": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/true": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/false": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/big": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/negbig": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/arr": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/arr1": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/obj": "AgentError http_412 |  | 412 | {}",
+    "refusal/message/obj1": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/absent": 'AgentError changed | modified | 412 | {sha256:"ab"}',
+    "refusal/mtime_ns/null": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/str": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/numstr": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/emptystr": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/int": 'AgentError changed | modified | 412 | {mtime_ns:7,sha256:"ab"}',
+    "refusal/mtime_ns/neg": 'AgentError changed | modified | 412 | {mtime_ns:-3,sha256:"ab"}',
+    "refusal/mtime_ns/zero": 'AgentError changed | modified | 412 | {mtime_ns:0,sha256:"ab"}',
+    "refusal/mtime_ns/one": 'AgentError changed | modified | 412 | {mtime_ns:1,sha256:"ab"}',
+    "refusal/mtime_ns/float": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/intfloat": 'AgentError changed | modified | 412 | {mtime_ns:7,sha256:"ab"}',
+    "refusal/mtime_ns/true": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/false": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/big": 'AgentError changed | modified | 412 | {mtime_ns:9007199254740993n,sha256:"ab"}',
     "refusal/mtime_ns/negbig":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:-9007199254740993n,sha256:"ab"}',
-    "refusal/mtime_ns/arr":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:[],sha256:"ab"}',
-    "refusal/mtime_ns/arr1":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:[7],sha256:"ab"}',
-    "refusal/mtime_ns/obj":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:{},sha256:"ab"}',
-    "refusal/mtime_ns/obj1":
-      'AgentError changed | modified | 412 | {error:"changed",message:"modified",mtime_ns:{a:1},sha256:"ab"}',
+      'AgentError changed | modified | 412 | {mtime_ns:-9007199254740993n,sha256:"ab"}',
+    "refusal/mtime_ns/arr": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/arr1": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/obj": "AgentError http_412 |  | 412 | {}",
+    "refusal/mtime_ns/obj1": "AgentError http_412 |  | 412 | {}",
     "refusal/long-error/xxxx100":
-      'AgentError xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | modified | 412 | {error:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
+      'AgentError xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | modified | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
     "refusal/long-error/__pr9":
-      'AgentError __proto__ | modified | 412 | {error:"__proto__",message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
+      'AgentError __proto__ | modified | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
     "refusal/long-error/\u00e9\u00e9\u00e9\u00e970":
-      'AgentError \u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9 | modified | 412 | {error:"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",message:"modified",mtime_ns:1764000000123456789n,sha256:"ab"}',
+      'AgentError \u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9 | modified | 412 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
     "refusal/long-message/600":
-      'AgentError changed | xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | 409 | {error:"changed",message:"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",mtime_ns:1764000000123456789n,sha256:"ab"}',
+      'AgentError changed | xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | 409 | {mtime_ns:1764000000123456789n,sha256:"ab"}',
     "refusal/body/": "AgentError http_500 |  | 500 | {}",
     "refusal/body/nope": "AgentError http_500 |  | 500 | {}",
     "refusal/body/[1]": "AgentError http_500 |  | 500 | {}",
@@ -2364,28 +1961,27 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "refusal/body/1": "AgentError http_500 |  | 500 | {}",
     "refusal/body/null": "AgentError http_500 |  | 500 | {}",
     "refusal/body-over-64k": "AgentError http_500 |  | 500 | {}",
-    "refusal/own-__proto__": 'AgentError e |  | 400 | {error:"e",__proto__:{error:"x"}}',
-    "refusal/status-404-no-error": 'AgentError http_404 | m | 404 | {message:"m"}',
-    "refusal/job-not-running-data":
-      'AgentError job_not_running | fini | 409 | {error:"job_not_running",message:"fini",state:"exited"}',
+    "refusal/own-__proto__": "AgentError e |  | 400 | {}",
+    "refusal/status-404-no-error": "AgentError http_404 | m | 404 | {}",
+    "refusal/job-not-running-data": 'AgentError job_not_running | fini | 409 | {state:"exited"}',
   },
   raw: {
-    "raw/hello/0": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/1": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/2": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/3": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/4": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/5": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/6": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/7": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/8": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/9": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/10": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/hello/11": 'ok {agent:"elpis",version:"v-test"}',
-    "raw/write/0": 'ok {id:"abc",complete:true,files:3,size:1,mtime_ns:1764000000123456789n,x:null}',
-    "raw/write/1": 'ok {size:1,ino:9007199254740993n,neg:-9007199254740993n,f:0.5,s:"7",b:true}',
-    "raw/write/2": "ok {__proto__:{x:1},a:1}",
-    "raw/write/3": "ok {}",
+    "raw/hello/0": 'ok {version:"v-test"}',
+    "raw/hello/1": 'ok {version:"v-test"}',
+    "raw/hello/2": 'ok {version:"v-test"}',
+    "raw/hello/3": 'ok {version:"v-test"}',
+    "raw/hello/4": 'ok {version:"v-test"}',
+    "raw/hello/5": 'ok {version:"v-test"}',
+    "raw/hello/6": 'ok {version:"v-test"}',
+    "raw/hello/7": 'ok {version:"v-test"}',
+    "raw/hello/8": 'ok {version:"v-test"}',
+    "raw/hello/9": 'ok {version:"v-test"}',
+    "raw/hello/10": 'ok {version:"v-test"}',
+    "raw/hello/11": 'ok {version:"v-test"}',
+    "raw/write/0": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "raw/write/1": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "raw/write/2": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "raw/write/3": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "raw/write/4": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/write/5": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/write/6": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -2394,10 +1990,10 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "raw/write/9": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/write/10": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/write/11": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "raw/append/0": 'ok {id:"abc",complete:true,files:3,size:1,mtime_ns:1764000000123456789n,x:null}',
-    "raw/append/1": 'ok {size:1,ino:9007199254740993n,neg:-9007199254740993n,f:0.5,s:"7",b:true}',
-    "raw/append/2": "ok {__proto__:{x:1},a:1}",
-    "raw/append/3": "ok {}",
+    "raw/append/0": "ok {size:1}",
+    "raw/append/1": "ok {size:1}",
+    "raw/append/2": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
+    "raw/append/3": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "raw/append/4": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/append/5": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/append/6": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -2406,10 +2002,10 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "raw/append/9": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/append/10": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/append/11": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "raw/fsop-du/0": 'ok {id:"abc",complete:true,files:3,size:1,mtime_ns:1764000000123456789n,x:null}',
-    "raw/fsop-du/1": 'ok {size:1,ino:9007199254740993n,neg:-9007199254740993n,f:0.5,s:"7",b:true}',
-    "raw/fsop-du/2": "ok {__proto__:{x:1},a:1}",
-    "raw/fsop-du/3": "ok {}",
+    "raw/fsop-du/0": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
+    "raw/fsop-du/1": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
+    "raw/fsop-du/2": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
+    "raw/fsop-du/3": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "raw/fsop-du/4": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/fsop-du/5": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/fsop-du/6": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -2418,10 +2014,10 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "raw/fsop-du/9": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/fsop-du/10": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/fsop-du/11": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "raw/extract/0": 'ok {id:"abc",complete:true,files:3,size:1,mtime_ns:1764000000123456789n,x:null}',
-    "raw/extract/1": 'ok {size:1,ino:9007199254740993n,neg:-9007199254740993n,f:0.5,s:"7",b:true}',
-    "raw/extract/2": "ok {__proto__:{x:1},a:1}",
-    "raw/extract/3": "ok {}",
+    "raw/extract/0": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
+    "raw/extract/1": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
+    "raw/extract/2": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
+    "raw/extract/3": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
     "raw/extract/4": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/extract/5": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/extract/6": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -2430,10 +2026,10 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "raw/extract/9": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/extract/10": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/extract/11": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "raw/changes-begin/0": 'ok {id:"abc",complete:true,files:3,size:1,mtime_ns:1764000000123456789n,x:null}',
-    "raw/changes-begin/1": 'ok {size:1,ino:9007199254740993n,neg:-9007199254740993n,f:0.5,s:"7",b:true}',
-    "raw/changes-begin/2": "ok {__proto__:{x:1},a:1}",
-    "raw/changes-begin/3": "ok {}",
+    "raw/changes-begin/0": 'ok {complete:true,files:3,id:"abc"}',
+    "raw/changes-begin/1": "AgentError bad_response | r\u00e9ponse de relev\u00e9 invalide | 0 | {}",
+    "raw/changes-begin/2": "AgentError bad_response | r\u00e9ponse de relev\u00e9 invalide | 0 | {}",
+    "raw/changes-begin/3": "AgentError bad_response | r\u00e9ponse de relev\u00e9 invalide | 0 | {}",
     "raw/changes-begin/4": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/changes-begin/5": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/changes-begin/6": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -2442,10 +2038,10 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "raw/changes-begin/9": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/changes-begin/10": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/changes-begin/11": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "raw/jobs-start/0": 'ok {id:"abc",complete:true,files:3,size:1,mtime_ns:1764000000123456789n,x:null}',
-    "raw/jobs-start/1": 'ok {size:1,ino:9007199254740993n,neg:-9007199254740993n,f:0.5,s:"7",b:true}',
-    "raw/jobs-start/2": "ok {__proto__:{x:1},a:1}",
-    "raw/jobs-start/3": "ok {}",
+    "raw/jobs-start/0": "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
+    "raw/jobs-start/1": "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
+    "raw/jobs-start/2": "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
+    "raw/jobs-start/3": "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
     "raw/jobs-start/4": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/jobs-start/5": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/jobs-start/6": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -2454,10 +2050,10 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "raw/jobs-start/9": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/jobs-start/10": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/jobs-start/11": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "raw/jobs-kill/0": 'ok {id:"abc",complete:true,files:3,size:1,mtime_ns:1764000000123456789n,x:null}',
-    "raw/jobs-kill/1": 'ok {size:1,ino:9007199254740993n,neg:-9007199254740993n,f:0.5,s:"7",b:true}',
-    "raw/jobs-kill/2": "ok {__proto__:{x:1},a:1}",
-    "raw/jobs-kill/3": "ok {}",
+    "raw/jobs-kill/0": "AgentError bad_response | r\u00e9ponse d'arr\u00eat invalide | 0 | {}",
+    "raw/jobs-kill/1": "AgentError bad_response | r\u00e9ponse d'arr\u00eat invalide | 0 | {}",
+    "raw/jobs-kill/2": "AgentError bad_response | r\u00e9ponse d'arr\u00eat invalide | 0 | {}",
+    "raw/jobs-kill/3": "AgentError bad_response | r\u00e9ponse d'arr\u00eat invalide | 0 | {}",
     "raw/jobs-kill/4": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/jobs-kill/5": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "raw/jobs-kill/6": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -2468,69 +2064,66 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "raw/jobs-kill/11": "AgentError bad_response | objet JSON attendu | 0 | {}",
   },
   append: {
-    "append-size/size/absent": "ok 0",
-    "append-size/size/null": "ok 0",
-    "append-size/size/str": "ErreurPython ValueError | invalid literal for int() with base 10: 'abc'",
-    "append-size/size/numstr": "ok 7",
-    "append-size/size/emptystr": "ok 0",
+    "append-size/size/absent": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/null": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/str": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/numstr": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/emptystr":
+      "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/int": "ok 7",
-    "append-size/size/neg": "ok -3",
+    "append-size/size/neg": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/zero": "ok 0",
     "append-size/size/one": "ok 1",
-    "append-size/size/float": "ok 1",
+    "append-size/size/float": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/intfloat": "ok 7",
-    "append-size/size/true": "ok 1",
-    "append-size/size/false": "ok 0",
+    "append-size/size/true": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/false": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/big": "ok 9007199254740992",
-    "append-size/size/negbig": "ok -9007199254740992",
-    "append-size/size/arr": "ok 0",
-    "append-size/size/arr1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'list'",
-    "append-size/size/obj": "ok 0",
-    "append-size/size/obj1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'dict'",
+    "append-size/size/negbig": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/arr": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/arr1": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/obj": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/obj1": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
   },
   clear: {
-    "clear/removed/absent": "ok 0",
-    "clear/removed/null": "ok 0",
-    "clear/removed/str": "ErreurPython ValueError | invalid literal for int() with base 10: 'abc'",
-    "clear/removed/numstr": "ok 7",
-    "clear/removed/emptystr": "ok 0",
+    "clear/removed/absent": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/null": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/str": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/numstr": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/emptystr": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
     "clear/removed/int": "ok 7",
-    "clear/removed/neg": "ok -3",
+    "clear/removed/neg": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
     "clear/removed/zero": "ok 0",
     "clear/removed/one": "ok 1",
-    "clear/removed/float": "ok 1",
+    "clear/removed/float": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
     "clear/removed/intfloat": "ok 7",
-    "clear/removed/true": "ok 1",
-    "clear/removed/false": "ok 0",
-    "clear/removed/big": "ok 9007199254740992",
-    "clear/removed/negbig": "ok -9007199254740992",
-    "clear/removed/arr": "ok 0",
-    "clear/removed/arr1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'list'",
-    "clear/removed/obj": "ok 0",
-    "clear/removed/obj1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'dict'",
-    "clear/failed/absent": "ok 3",
-    "clear/failed/null": "ok 3",
-    "clear/failed/str": "ok 3",
-    "clear/failed/numstr": "ok 3",
-    "clear/failed/emptystr": "ok 3",
+    "clear/removed/true": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/false": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/big": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/negbig": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/arr": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/arr1": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/obj": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/removed/obj1": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/absent": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/null": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/str": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/numstr": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/emptystr": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
     "clear/failed/int": "ok 3",
-    "clear/failed/neg": "ok 3",
+    "clear/failed/neg": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
     "clear/failed/zero": "ok 3",
     "clear/failed/one": "ok 3",
-    "clear/failed/float": "ok 3",
+    "clear/failed/float": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
     "clear/failed/intfloat": "ok 3",
-    "clear/failed/true": "ok 3",
-    "clear/failed/false": "ok 3",
-    "clear/failed/big": "ok 3",
-    "clear/failed/negbig": "ok 3",
-    "clear/failed/arr": "ok 3",
-    "clear/failed/arr1": "ok 3",
-    "clear/failed/obj": "ok 3",
-    "clear/failed/obj1": "ok 3",
+    "clear/failed/true": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/false": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/big": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/negbig": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/arr": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/arr1": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/obj": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
+    "clear/failed/obj1": "HttpError Vidage sandbox : r\u00e9ponse invalide de l'environnement sandbox",
   },
   "stat-mtime": {
     "stat-mtime/mtime_ns/absent": "ok null",
@@ -2544,8 +2137,8 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "stat-mtime/mtime_ns/one": "ok 1e-9",
     "stat-mtime/mtime_ns/float": "ok null",
     "stat-mtime/mtime_ns/intfloat": "ok 7.000000000000001e-9",
-    "stat-mtime/mtime_ns/true": "ok 1e-9",
-    "stat-mtime/mtime_ns/false": "ok 0",
+    "stat-mtime/mtime_ns/true": "ok null",
+    "stat-mtime/mtime_ns/false": "ok null",
     "stat-mtime/mtime_ns/big": "ok 9007199.254740993",
     "stat-mtime/mtime_ns/negbig": "ok -9007199.254740993",
     "stat-mtime/mtime_ns/arr": "ok null",
@@ -2559,50 +2152,50 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "stat-mtime/value/0": "ok 0",
     "stat-mtime/two-entries": "ok null",
     "stat-mtime/no-entries": "ok null",
-    "stat-mtime/entry-not-object": "ErreurPython AttributeError | 'int' object has no attribute 'get'",
-    "stat-mtime/entry-null": "ErreurPython AttributeError | 'NoneType' object has no attribute 'get'",
+    "stat-mtime/entry-not-object": "ok null",
+    "stat-mtime/entry-null": "ok null",
     "stat-mtime/refusal": "ok null",
   },
   repos: {
-    "repos/path/absent": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/null": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/str": "ok []",
-    "repos/path/numstr": "ok []",
-    "repos/path/emptystr": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/int": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/neg": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/zero": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/one": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/float": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/intfloat": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/true": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/false": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/big": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/negbig": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/arr": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/arr1": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/obj": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/path/obj1": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
-    "repos/kind/absent": "ok []",
-    "repos/kind/null": "ok []",
-    "repos/kind/str": "ok []",
-    "repos/kind/numstr": "ok []",
-    "repos/kind/emptystr": "ok []",
-    "repos/kind/int": "ok []",
-    "repos/kind/neg": "ok []",
-    "repos/kind/zero": "ok []",
-    "repos/kind/one": "ok []",
-    "repos/kind/float": "ok []",
-    "repos/kind/intfloat": "ok []",
-    "repos/kind/true": "ok []",
-    "repos/kind/false": "ok []",
-    "repos/kind/big": "ok []",
-    "repos/kind/negbig": "ok []",
-    "repos/kind/arr": "ok []",
-    "repos/kind/arr1": "ok []",
-    "repos/kind/obj": "ok []",
-    "repos/kind/obj1": "ok []",
-    "repos/mixed": 'ok ["a","b"]',
+    "repos/path/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/path/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/kind/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/mixed": "AgentError bad_response | ligne de liste invalide | 0 | {}",
   },
   git: {
     "git/returncode/absent": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
@@ -2611,112 +2204,74 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "git/returncode/numstr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode/emptystr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode/int":
-      'ok {returncode:7,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:7,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/returncode/neg":
-      'ok {returncode:-3,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:-3,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/returncode/zero":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/returncode/one":
-      'ok {returncode:1,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:1,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/returncode/float": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode/intfloat":
-      'ok {returncode:7,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/returncode/true":
-      'ok {returncode:1,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/returncode/false":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/returncode/big":
-      'ok {returncode:9007199254740992,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/returncode/negbig":
-      'ok {returncode:-9007199254740992,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:7,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+    "git/returncode/true": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/returncode/false": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/returncode/big": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/returncode/negbig": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode/arr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode/arr1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode/obj": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode/obj1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
-    "git/timed_out/absent":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/timed_out/null":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/timed_out/str":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/numstr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/emptystr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/timed_out/int":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/neg":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/zero":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/timed_out/one":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/float":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/intfloat":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
+    "git/timed_out/absent": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/null": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/str": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/numstr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/emptystr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/int": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/neg": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/zero": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/one": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/float": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/intfloat": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/timed_out/true":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ou",timed_out:true,truncated:false}',
     "git/timed_out/false":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/timed_out/big":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/negbig":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/arr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/timed_out/arr1":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/timed_out/obj":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/timed_out/obj1":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:true,duration_ms:12}',
-    "git/truncated/absent":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/truncated/null":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/truncated/str":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/numstr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/emptystr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/truncated/int":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/neg":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/zero":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/truncated/one":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/float":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/intfloat":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+    "git/timed_out/big": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/negbig": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/arr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/arr1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/obj": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/timed_out/obj1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/absent": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/null": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/str": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/numstr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/emptystr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/int": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/neg": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/zero": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/one": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/float": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/intfloat": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/truncated/true":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:true}',
     "git/truncated/false":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/truncated/big":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/negbig":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/arr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/truncated/arr1":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
-    "git/truncated/obj":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/truncated/obj1":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+    "git/truncated/big": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/negbig": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/arr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/arr1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/obj": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/truncated/obj1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stdout/absent": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stdout/null": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stdout/str":
-      'ok {returncode:0,stdout:"ab",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ab",timed_out:false,truncated:false}',
     "git/stdout/numstr":
-      'ok {returncode:0,stdout:"7",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"7",timed_out:false,truncated:false}',
     "git/stdout/emptystr":
-      'ok {returncode:0,stdout:"",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"",timed_out:false,truncated:false}',
     "git/stdout/int": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stdout/neg": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stdout/zero": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
@@ -2734,11 +2289,11 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "git/stderr/absent": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stderr/null": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stderr/str":
-      'ok {returncode:0,stdout:"ou",stderr:"ab",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"ab",stdout:"ou",timed_out:false,truncated:false}',
     "git/stderr/numstr":
-      'ok {returncode:0,stdout:"ou",stderr:"7",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"7",stdout:"ou",timed_out:false,truncated:false}',
     "git/stderr/emptystr":
-      'ok {returncode:0,stdout:"ou",stderr:"",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"",stdout:"ou",timed_out:false,truncated:false}',
     "git/stderr/int": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stderr/neg": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stderr/zero": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
@@ -2753,374 +2308,249 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "git/stderr/arr1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stderr/obj": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/stderr/obj1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
-    "git/duration_ms/absent":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
-    "git/duration_ms/null":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
-    "git/duration_ms/str": "ErreurPython ValueError | invalid literal for int() with base 10: 'abc'",
-    "git/duration_ms/numstr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:7}',
-    "git/duration_ms/emptystr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
+    "git/duration_ms/absent": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/null": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/str": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/numstr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/emptystr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/duration_ms/int":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:7}',
-    "git/duration_ms/neg":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:-3}',
+      'ok {duration_ms:7,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+    "git/duration_ms/neg": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/duration_ms/zero":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
+      'ok {duration_ms:0,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/duration_ms/one":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:1}',
-    "git/duration_ms/float":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:1}',
+      'ok {duration_ms:1,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+    "git/duration_ms/float": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/duration_ms/intfloat":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:7}',
-    "git/duration_ms/true":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:1}',
-    "git/duration_ms/false":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
-    "git/duration_ms/big":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:9007199254740992}',
-    "git/duration_ms/negbig":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:-9007199254740992}',
-    "git/duration_ms/arr":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
-    "git/duration_ms/arr1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'list'",
-    "git/duration_ms/obj":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
-    "git/duration_ms/obj1":
-      "ErreurPython TypeError | int() argument must be a string, a bytes-like object or a real number, not 'dict'",
+      'ok {duration_ms:7,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+    "git/duration_ms/true": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/false": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/big": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/negbig": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/arr": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/arr1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/obj": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration_ms/obj1": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode-value/-1":
-      'ok {returncode:-1,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:-1,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/returncode-value/124":
-      'ok {returncode:124,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:124,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/returncode-value/9007199254740993":
-      'ok {returncode:9007199254740992,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/returncode-value/1e3":
-      'ok {returncode:1000,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:1000,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/returncode-value/2.0":
-      'ok {returncode:2,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    'git/duration-value/"12"':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    'git/duration-value/" 12 "':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    'git/duration-value/"1_0"':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:10}',
-    'git/duration-value/"1.5"': "ErreurPython ValueError | invalid literal for int() with base 10: '1.5'",
-    'git/duration-value/"0x1"': "ErreurPython ValueError | invalid literal for int() with base 10: '0x1'",
-    'git/duration-value/"+5"':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:5}',
+      'ok {duration_ms:12,returncode:2,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+    'git/duration-value/"12"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/duration-value/" 12 "': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/duration-value/"1_0"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/duration-value/"1.5"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/duration-value/"0x1"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/duration-value/"+5"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/duration-value/1e3":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:1000}',
+      'ok {duration_ms:1000,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/duration-value/-0":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:0}',
+      'ok {duration_ms:0,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/duration-value/9007199254740993":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:9007199254740992}',
-    "git/duration-value/1e400": "ErreurPython OverflowError | cannot convert float infinity to integer",
-    'git/flags-value/"false"':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:true,duration_ms:12}',
-    'git/flags-value/"0"':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:true,duration_ms:12}',
-    'git/flags-value/"no"':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:true,duration_ms:12}',
-    "git/flags-value/[0]":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:true,duration_ms:12}',
-    'git/flags-value/{"a":0}':
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:true,timed_out:true,duration_ms:12}',
-    "git/flags-value/0.0":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
-    "git/flags-value/-0":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/duration-value/1e400": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/flags-value/"false"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/flags-value/"0"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/flags-value/"no"': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/flags-value/[0]": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    'git/flags-value/{"a":0}': "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/flags-value/0.0": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
+    "git/flags-value/-0": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/own-__proto__":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/own-constructor":
-      'ok {returncode:0,stdout:"ou",stderr:"er",truncated:false,timed_out:false,duration_ms:12}',
+      'ok {duration_ms:12,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
   },
   "changes-end": {
-    "changes-end/done/absent": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-end/done/null": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-end/done/str":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:"abc",total:1,complete:true}]',
-    "changes-end/done/numstr":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:"7",total:1,complete:true}]',
-    "changes-end/done/emptystr": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-end/done/int":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:7,total:1,complete:true}]',
-    "changes-end/done/neg":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:-3,total:1,complete:true}]',
-    "changes-end/done/zero": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-end/done/one":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:1,total:1,complete:true}]',
-    "changes-end/done/float":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:1.5,total:1,complete:true}]',
-    "changes-end/done/intfloat":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:7,total:1,complete:true}]',
+    "changes-end/done/absent": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/null": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/str": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/numstr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/emptystr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/int": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/neg": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/zero": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/one": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/float": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/intfloat": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
     "changes-end/done/true":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:true}]',
-    "changes-end/done/false": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-end/done/big":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:9007199254740993n,total:1,complete:true}]',
-    "changes-end/done/negbig":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:-9007199254740993n,total:1,complete:true}]',
-    "changes-end/done/arr": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-end/done/arr1":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:[7],total:1,complete:true}]',
-    "changes-end/done/obj": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-end/done/obj1":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:{a:1},total:1,complete:true}]',
-    "changes-end/total/absent":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,complete:true}]',
-    "changes-end/total/null":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:null,complete:true}]',
-    "changes-end/total/str":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:"abc",complete:true}]',
-    "changes-end/total/numstr":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:"7",complete:true}]',
-    "changes-end/total/emptystr":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:"",complete:true}]',
+      'ok [[{after:{state:"absent"},before:{b64:"eA=="},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
+    "changes-end/done/false": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/big": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/negbig": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/arr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/arr1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/obj": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/done/obj1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/absent": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/null": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/str": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/numstr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/emptystr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
     "changes-end/total/int":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:7,complete:true}]',
-    "changes-end/total/neg":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:-3,complete:true}]',
+      'ok [[{after:{state:"absent"},before:{b64:"eA=="},change:"modified",path:"a.txt"}],{complete:true,done:true,total:7}]',
+    "changes-end/total/neg": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
     "changes-end/total/zero":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:0,complete:true}]',
+      'ok [[{after:{state:"absent"},before:{b64:"eA=="},change:"modified",path:"a.txt"}],{complete:true,done:true,total:0}]',
     "changes-end/total/one":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:true}]',
-    "changes-end/total/float":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1.5,complete:true}]',
+      'ok [[{after:{state:"absent"},before:{b64:"eA=="},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
+    "changes-end/total/float": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
     "changes-end/total/intfloat":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:7,complete:true}]',
-    "changes-end/total/true":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:true,complete:true}]',
-    "changes-end/total/false":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:false,complete:true}]',
-    "changes-end/total/big":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:9007199254740993n,complete:true}]',
-    "changes-end/total/negbig":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:-9007199254740993n,complete:true}]',
-    "changes-end/total/arr":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:[],complete:true}]',
-    "changes-end/total/arr1":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:[7],complete:true}]',
-    "changes-end/total/obj":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:{},complete:true}]',
-    "changes-end/total/obj1":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:{a:1},complete:true}]',
-    "changes-end/complete/absent":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1}]',
-    "changes-end/complete/null":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:null}]',
-    "changes-end/complete/str":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:"abc"}]',
-    "changes-end/complete/numstr":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:"7"}]',
-    "changes-end/complete/emptystr":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:""}]',
-    "changes-end/complete/int":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:7}]',
-    "changes-end/complete/neg":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:-3}]',
-    "changes-end/complete/zero":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:0}]',
-    "changes-end/complete/one":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:1}]',
-    "changes-end/complete/float":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:1.5}]',
-    "changes-end/complete/intfloat":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:7}]',
+      'ok [[{after:{state:"absent"},before:{b64:"eA=="},change:"modified",path:"a.txt"}],{complete:true,done:true,total:7}]',
+    "changes-end/total/true": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/false": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/big": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/negbig": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/arr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/arr1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/obj": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/total/obj1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/absent": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/null": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/str": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/numstr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/emptystr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/int": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/neg": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/zero": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/one": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/float": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/intfloat": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
     "changes-end/complete/true":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{state:"absent"},before:{b64:"eA=="},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-end/complete/false":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:false}]',
-    "changes-end/complete/big":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:9007199254740993n}]',
-    "changes-end/complete/negbig":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:-9007199254740993n}]',
-    "changes-end/complete/arr":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:[]}]',
-    "changes-end/complete/arr1":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:[7]}]',
-    "changes-end/complete/obj":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:{}}]',
-    "changes-end/complete/obj1":
-      'ok [[{path:"a.txt",change:"modified",before:{b64:"eA=="},after:{state:"absent"}}],{done:true,total:1,complete:{a:1}}]',
-    "changes-line/path/absent": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/null": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
+      'ok [[{after:{state:"absent"},before:{b64:"eA=="},change:"modified",path:"a.txt"}],{complete:false,done:true,total:1}]',
+    "changes-end/complete/big": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/negbig": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/arr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/arr1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/obj": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-end/complete/obj1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/absent": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/null": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
     "changes-line/path/str":
-      'ok [[{path:"abc",change:"modified",before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"abc"}],{complete:true,done:true,total:1}]',
     "changes-line/path/numstr":
-      'ok [[{path:"7",change:"modified",before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"7"}],{complete:true,done:true,total:1}]',
     "changes-line/path/emptystr": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/int": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/neg": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/zero": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/one": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/float": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/intfloat": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/true": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/false": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/big": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/negbig": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/arr": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/arr1": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/obj": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/path/obj1": "AgentError bad_response | chemin de relev\u00e9 invalide | 0 | {}",
-    "changes-line/change/absent":
-      'ok [[{path:"a.txt",before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/null":
-      'ok [[{path:"a.txt",change:null,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/str":
-      'ok [[{path:"a.txt",change:"abc",before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/numstr":
-      'ok [[{path:"a.txt",change:"7",before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/emptystr":
-      'ok [[{path:"a.txt",change:"",before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/int":
-      'ok [[{path:"a.txt",change:7,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/neg":
-      'ok [[{path:"a.txt",change:-3,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/zero":
-      'ok [[{path:"a.txt",change:0,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/one":
-      'ok [[{path:"a.txt",change:1,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/float":
-      'ok [[{path:"a.txt",change:1.5,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/intfloat":
-      'ok [[{path:"a.txt",change:7,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/true":
-      'ok [[{path:"a.txt",change:true,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/false":
-      'ok [[{path:"a.txt",change:false,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/big":
-      'ok [[{path:"a.txt",change:9007199254740993n,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/negbig":
-      'ok [[{path:"a.txt",change:-9007199254740993n,before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/arr":
-      'ok [[{path:"a.txt",change:[],before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/arr1":
-      'ok [[{path:"a.txt",change:[7],before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/obj":
-      'ok [[{path:"a.txt",change:{},before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/change/obj1":
-      'ok [[{path:"a.txt",change:{a:1},before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/absent":
-      'ok [[{path:"a.txt",change:"modified",after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/null":
-      'ok [[{path:"a.txt",change:"modified",before:null,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/str":
-      'ok [[{path:"a.txt",change:"modified",before:"abc",after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/numstr":
-      'ok [[{path:"a.txt",change:"modified",before:"7",after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/emptystr":
-      'ok [[{path:"a.txt",change:"modified",before:"",after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/int":
-      'ok [[{path:"a.txt",change:"modified",before:7,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/neg":
-      'ok [[{path:"a.txt",change:"modified",before:-3,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/zero":
-      'ok [[{path:"a.txt",change:"modified",before:0,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/one":
-      'ok [[{path:"a.txt",change:"modified",before:1,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/float":
-      'ok [[{path:"a.txt",change:"modified",before:1.5,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/intfloat":
-      'ok [[{path:"a.txt",change:"modified",before:7,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/true":
-      'ok [[{path:"a.txt",change:"modified",before:true,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/false":
-      'ok [[{path:"a.txt",change:"modified",before:false,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/big":
-      'ok [[{path:"a.txt",change:"modified",before:9007199254740993n,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/negbig":
-      'ok [[{path:"a.txt",change:"modified",before:-9007199254740993n,after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/arr":
-      'ok [[{path:"a.txt",change:"modified",before:[],after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/arr1":
-      'ok [[{path:"a.txt",change:"modified",before:[7],after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/obj":
-      'ok [[{path:"a.txt",change:"modified",before:{},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/before/obj1":
-      'ok [[{path:"a.txt",change:"modified",before:{a:1},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
-    "changes-line/after/absent":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"}}],{done:true,total:1,complete:true}]',
-    "changes-line/after/null":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:null}],{done:true,total:1,complete:true}]',
-    "changes-line/after/str":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:"abc"}],{done:true,total:1,complete:true}]',
-    "changes-line/after/numstr":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:"7"}],{done:true,total:1,complete:true}]',
-    "changes-line/after/emptystr":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:""}],{done:true,total:1,complete:true}]',
-    "changes-line/after/int":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:7}],{done:true,total:1,complete:true}]',
-    "changes-line/after/neg":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:-3}],{done:true,total:1,complete:true}]',
-    "changes-line/after/zero":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:0}],{done:true,total:1,complete:true}]',
-    "changes-line/after/one":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:1}],{done:true,total:1,complete:true}]',
-    "changes-line/after/float":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:1.5}],{done:true,total:1,complete:true}]',
-    "changes-line/after/intfloat":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:7}],{done:true,total:1,complete:true}]',
-    "changes-line/after/true":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:true}],{done:true,total:1,complete:true}]',
-    "changes-line/after/false":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:false}],{done:true,total:1,complete:true}]',
-    "changes-line/after/big":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:9007199254740993n}],{done:true,total:1,complete:true}]',
-    "changes-line/after/negbig":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:-9007199254740993n}],{done:true,total:1,complete:true}]',
-    "changes-line/after/arr":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:[]}],{done:true,total:1,complete:true}]',
-    "changes-line/after/arr1":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:[7]}],{done:true,total:1,complete:true}]',
-    "changes-line/after/obj":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{}}],{done:true,total:1,complete:true}]',
-    "changes-line/after/obj1":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{a:1}}],{done:true,total:1,complete:true}]',
+    "changes-line/path/int": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/neg": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/zero": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/one": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/float": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/intfloat": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/true": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/false": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/big": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/negbig": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/arr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/arr1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/obj": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/path/obj1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/absent": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/null": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/str": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/numstr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/emptystr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/int": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/neg": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/zero": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/one": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/float": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/intfloat": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/true": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/false": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/big": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/negbig": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/arr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/arr1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/obj": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/change/obj1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/absent": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/null": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/str": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/numstr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/emptystr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/int": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/neg": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/zero": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/one": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/float": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/intfloat": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/true": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/false": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/big": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/negbig": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/arr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/arr1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/obj": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/before/obj1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/absent": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/null": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/str": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/numstr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/emptystr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/int": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/neg": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/zero": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/one": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/float": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/intfloat": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/true": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/false": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/big": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/negbig": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/arr": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/arr1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/obj": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
+    "changes-line/after/obj1": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
     "changes-line/kind/absent":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="}}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/null":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:null}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/str":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:"abc"}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/numstr":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:"7"}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/emptystr":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:""}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/int":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:7}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/neg":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:-3}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/zero":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:0}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/one":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:1}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/float":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:1.5}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/intfloat":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:7}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/true":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:true}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/false":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:false}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/big":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:9007199254740993n}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/negbig":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:-9007199254740993n}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/arr":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:[]}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/arr1":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:[7]}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/obj":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:{}}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes-line/kind/obj1":
-      'ok [[{path:"a.txt",change:"modified",before:{state:"absent"},after:{b64:"eA=="},kind:{a:1}}],{done:true,total:1,complete:true}]',
+      'ok [[{after:{b64:"eA=="},before:{state:"absent"},change:"modified",path:"a.txt"}],{complete:true,done:true,total:1}]',
     "changes/error-line": "AgentError not_found | expired | 0 | {}",
     "changes/too-many": "AgentError bad_response | plus de fichiers que demand\u00e9 | 0 | {}",
     "changes/no-end": "AgentError bad_response | relev\u00e9 interrompu | 0 | {}",
-    "changes/own-__proto__": 'ok [[{path:"a",__proto__:{done:true}}],{done:true,total:1,complete:true}]',
+    "changes/own-__proto__": "AgentError bad_response | ligne de relev\u00e9 invalide | 0 | {}",
   },
   "jobs-status": {
     "jobs-status/jobs/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
@@ -3139,7 +2569,7 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "jobs-status/jobs/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-status/jobs/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-status/jobs/arr": "ok []",
-    "jobs-status/jobs/arr1": "ok []",
+    "jobs-status/jobs/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-status/jobs/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-status/jobs/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-list/jobs/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
@@ -3158,1359 +2588,940 @@ const ATTENDU: Record<string, Record<string, string>> = {
     "jobs-list/jobs/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-list/jobs/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-list/jobs/arr": "ok []",
-    "jobs-list/jobs/arr1": "ok []",
+    "jobs-list/jobs/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-list/jobs/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
     "jobs-list/jobs/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
-    "jobs-card/id/absent": "ok []",
-    "jobs-card/id/null": "ok []",
-    "jobs-card/id/str": "ok []",
-    "jobs-card/id/numstr": "ok []",
-    "jobs-card/id/emptystr": "ok []",
-    "jobs-card/id/int": "ok []",
-    "jobs-card/id/neg": "ok []",
-    "jobs-card/id/zero": "ok []",
-    "jobs-card/id/one": "ok []",
-    "jobs-card/id/float": "ok []",
-    "jobs-card/id/intfloat": "ok []",
-    "jobs-card/id/true": "ok []",
-    "jobs-card/id/false": "ok []",
-    "jobs-card/id/big": "ok []",
-    "jobs-card/id/negbig": "ok []",
-    "jobs-card/id/arr": "ok []",
-    "jobs-card/id/arr1": "ok []",
-    "jobs-card/id/obj": "ok []",
-    "jobs-card/id/obj1": "ok []",
-    "jobs-card/state/absent": 'ok [{id:"j-0000000a",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/null":
-      'ok [{id:"j-0000000a",state:null,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/str":
-      'ok [{id:"j-0000000a",state:"abc",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/numstr":
-      'ok [{id:"j-0000000a",state:"7",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/emptystr":
-      'ok [{id:"j-0000000a",state:"",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/int": 'ok [{id:"j-0000000a",state:7,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/neg": 'ok [{id:"j-0000000a",state:-3,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/zero": 'ok [{id:"j-0000000a",state:0,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/one": 'ok [{id:"j-0000000a",state:1,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/float":
-      'ok [{id:"j-0000000a",state:1.5,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/intfloat":
-      'ok [{id:"j-0000000a",state:7,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/true":
-      'ok [{id:"j-0000000a",state:true,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/false":
-      'ok [{id:"j-0000000a",state:false,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/big":
-      'ok [{id:"j-0000000a",state:9007199254740993n,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/negbig":
-      'ok [{id:"j-0000000a",state:-9007199254740993n,pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/arr": 'ok [{id:"j-0000000a",state:[],pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/arr1": 'ok [{id:"j-0000000a",state:[7],pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/obj": 'ok [{id:"j-0000000a",state:{},pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/state/obj1":
-      'ok [{id:"j-0000000a",state:{a:1},pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/absent": 'ok [{id:"j-0000000a",state:"running",alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/null":
-      'ok [{id:"j-0000000a",state:"running",pid:null,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/str":
-      'ok [{id:"j-0000000a",state:"running",pid:"abc",alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/numstr":
-      'ok [{id:"j-0000000a",state:"running",pid:"7",alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/emptystr":
-      'ok [{id:"j-0000000a",state:"running",pid:"",alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/int":
-      'ok [{id:"j-0000000a",state:"running",pid:7,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/neg":
-      'ok [{id:"j-0000000a",state:"running",pid:-3,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/zero":
-      'ok [{id:"j-0000000a",state:"running",pid:0,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/one":
-      'ok [{id:"j-0000000a",state:"running",pid:1,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/float":
-      'ok [{id:"j-0000000a",state:"running",pid:1.5,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/intfloat":
-      'ok [{id:"j-0000000a",state:"running",pid:7,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/true":
-      'ok [{id:"j-0000000a",state:"running",pid:true,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/false":
-      'ok [{id:"j-0000000a",state:"running",pid:false,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/big":
-      'ok [{id:"j-0000000a",state:"running",pid:9007199254740993n,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/negbig":
-      'ok [{id:"j-0000000a",state:"running",pid:-9007199254740993n,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/arr":
-      'ok [{id:"j-0000000a",state:"running",pid:[],alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/arr1":
-      'ok [{id:"j-0000000a",state:"running",pid:[7],alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/obj":
-      'ok [{id:"j-0000000a",state:"running",pid:{},alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/pid/obj1":
-      'ok [{id:"j-0000000a",state:"running",pid:{a:1},alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/absent": 'ok [{id:"j-0000000a",state:"running",pid:42,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/null":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:null,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/str":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:"abc",runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/numstr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:"7",runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/emptystr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:"",runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/int":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:7,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/neg":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:-3,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/zero":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:0,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/one":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:1,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/float":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:1.5,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/intfloat":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:7,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/true":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/false":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:false,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/big":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:9007199254740993n,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/negbig":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:-9007199254740993n,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/arr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:[],runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/arr1":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:[7],runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/obj":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:{},runtime_s:1.5,exit_code:null}]',
-    "jobs-card/alive/obj1":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:{a:1},runtime_s:1.5,exit_code:null}]',
-    "jobs-card/runtime_s/absent": 'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,exit_code:null}]',
-    "jobs-card/runtime_s/null":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:null,exit_code:null}]',
-    "jobs-card/runtime_s/str":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:"abc",exit_code:null}]',
-    "jobs-card/runtime_s/numstr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:"7",exit_code:null}]',
-    "jobs-card/runtime_s/emptystr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:"",exit_code:null}]',
-    "jobs-card/runtime_s/int":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:7,exit_code:null}]',
-    "jobs-card/runtime_s/neg":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:-3,exit_code:null}]',
-    "jobs-card/runtime_s/zero":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:0,exit_code:null}]',
-    "jobs-card/runtime_s/one":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1,exit_code:null}]',
-    "jobs-card/runtime_s/float":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/runtime_s/intfloat":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:7,exit_code:null}]',
-    "jobs-card/runtime_s/true":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:true,exit_code:null}]',
-    "jobs-card/runtime_s/false":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:false,exit_code:null}]',
-    "jobs-card/runtime_s/big":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:9007199254740993n,exit_code:null}]',
-    "jobs-card/runtime_s/negbig":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:-9007199254740993n,exit_code:null}]',
-    "jobs-card/runtime_s/arr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:[],exit_code:null}]',
-    "jobs-card/runtime_s/arr1":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:[7],exit_code:null}]',
-    "jobs-card/runtime_s/obj":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:{},exit_code:null}]',
-    "jobs-card/runtime_s/obj1":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:{a:1},exit_code:null}]',
-    "jobs-card/exit_code/absent": 'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5}]',
-    "jobs-card/exit_code/null":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs-card/exit_code/str":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:"abc"}]',
-    "jobs-card/exit_code/numstr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:"7"}]',
-    "jobs-card/exit_code/emptystr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:""}]',
-    "jobs-card/exit_code/int":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:7}]',
-    "jobs-card/exit_code/neg":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:-3}]',
-    "jobs-card/exit_code/zero":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:0}]',
-    "jobs-card/exit_code/one":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:1}]',
-    "jobs-card/exit_code/float":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:1.5}]',
-    "jobs-card/exit_code/intfloat":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:7}]',
-    "jobs-card/exit_code/true":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:true}]',
-    "jobs-card/exit_code/false":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:false}]',
-    "jobs-card/exit_code/big":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:9007199254740993n}]',
-    "jobs-card/exit_code/negbig":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:-9007199254740993n}]',
-    "jobs-card/exit_code/arr":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:[]}]',
-    "jobs-card/exit_code/arr1":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:[7]}]',
-    "jobs-card/exit_code/obj":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:{}}]',
-    "jobs-card/exit_code/obj1":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:{a:1}}]',
-    "jobs-id/j-0000000a": 'ok [{id:"j-0000000a"}]',
-    "jobs-id/j-0000000A": "ok []",
-    "jobs-id/j-0000000": "ok []",
-    "jobs-id/j-00000000a": "ok []",
-    "jobs-id/j-0000000g": "ok []",
-    "jobs-id/ j-0000000a": "ok []",
-    "jobs-id/j-0000000a\\n": "ok []",
-    "jobs-id/J-0000000a": "ok []",
-    "jobs/elements-not-objects":
-      'ok [{id:"j-0000000a",state:"running",pid:42,alive:true,runtime_s:1.5,exit_code:null}]',
-    "jobs/card-own-__proto__": 'ok [{id:"j-0000000a",__proto__:{id:"x"}}]',
+    "jobs-card/id/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/null": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/str": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/numstr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/emptystr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/int": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/neg": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/zero": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/one": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/float": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/intfloat": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/true": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/false": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/arr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/id/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/null": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/str": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/numstr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/emptystr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/int": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/neg": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/zero": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/one": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/float": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/intfloat": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/true": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/false": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/arr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/state/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/null": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/str": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/numstr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/emptystr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/int": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/neg": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/zero": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/one": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/float": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/intfloat": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/true": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/false": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/arr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/pid/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/null": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/str": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/numstr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/emptystr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/int": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/neg": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/zero": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/one": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/float": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/intfloat": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/true": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/false": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/arr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/alive/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/null": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/str": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/numstr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/emptystr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/int": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/neg": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/zero": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/one": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/float": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/intfloat": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/true": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/false": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/arr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/runtime_s/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/absent": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/null": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/str": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/numstr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/emptystr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/int": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/neg": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/zero": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/one": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/float": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/intfloat": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/true": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/false": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/big": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/negbig": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/arr": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/arr1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/obj": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-card/exit_code/obj1": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/j-0000000a": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/j-0000000A": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/j-0000000": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/j-00000000a": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/j-0000000g": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/ j-0000000a": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/j-0000000a\\n": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs-id/J-0000000a": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs/elements-not-objects": "AgentError bad_response | liste de jobs attendue | 0 | {}",
+    "jobs/card-own-__proto__": "AgentError bad_response | liste de jobs attendue | 0 | {}",
   },
   "jobs-watch": {
-    "watch-end/done/absent": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-end/done/null": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-end/done/str":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/numstr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/emptystr": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-end/done/int":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/neg":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/zero": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-end/done/one":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/float":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/intfloat":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/true":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/false": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-end/done/big":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/negbig":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/arr": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-end/done/arr1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/done/obj": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-end/done/obj1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/last_seq/absent": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/null": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/str": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/numstr": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/emptystr": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/int":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:7,running:1,reset:false}}',
-    "watch-end/last_seq/neg": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/zero":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:0,running:1,reset:false}}',
-    "watch-end/last_seq/one":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:1,running:1,reset:false}}',
-    "watch-end/last_seq/float": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/intfloat":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:7,running:1,reset:false}}',
-    "watch-end/last_seq/true": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/false": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/big":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:9007199254740992,running:1,reset:false}}',
-    "watch-end/last_seq/negbig": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/arr": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/arr1": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/obj": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/last_seq/obj1": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/absent": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/null": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/str": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/numstr": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/emptystr": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/int":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:7,reset:false}}',
-    "watch-end/running/neg":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:-3,reset:false}}',
-    "watch-end/running/zero":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:0,reset:false}}',
-    "watch-end/running/one":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/running/float": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/intfloat":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:7,reset:false}}',
-    "watch-end/running/true": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/false": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/big":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:9007199254740992,reset:false}}',
-    "watch-end/running/negbig":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:-9007199254740992,reset:false}}',
-    "watch-end/running/arr": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/arr1": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/obj": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/running/obj1": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-end/reset/absent":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/null":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/str":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/numstr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/emptystr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/int":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/neg":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/zero":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/one":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/float":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/intfloat":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/true":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:true}}',
-    "watch-end/reset/false":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/big":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/negbig":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/arr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/arr1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/obj":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-end/reset/obj1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/seq/absent": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/null": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/str": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/numstr": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/emptystr":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/int":
-      'ok {events:[{seq:7,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/seq/neg": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/zero": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/one":
-      'ok {events:[{seq:1,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/seq/float": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/intfloat":
-      'ok {events:[{seq:7,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/seq/true": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/false": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/big":
-      'ok {events:[{seq:9007199254740992,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/seq/negbig": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/arr": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/arr1": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/obj": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/seq/obj1": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/absent":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/null": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/str": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/numstr":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/emptystr":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/int": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/neg": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/zero": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/one": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/float":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/intfloat":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/true": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/false":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/big": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/negbig":
-      "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/arr": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/arr1": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/obj": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/job_id/obj1": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-event/trigger/absent":
-      'ok {events:[{seq:3,job_id:"j-0000000a",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/null":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:null,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/str":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"abc",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/numstr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"7",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/emptystr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/int":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:7,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/neg":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:-3,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/zero":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:0,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/one":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:1,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/float":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:1.5,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/intfloat":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:7,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/true":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:true,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/false":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:false,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/big":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:9007199254740993n,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/negbig":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:-9007199254740993n,state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/arr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:[],state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/arr1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:[7],state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/obj":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:{},state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/trigger/obj1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:{a:1},state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/absent":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/null":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:null,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/str":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"abc",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/numstr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"7",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/emptystr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/int":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:7,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/neg":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:-3,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/zero":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:0,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/one":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:1,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/float":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:1.5,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/intfloat":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:7,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/true":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:true,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/false":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:false,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/big":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:9007199254740993n,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/negbig":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:-9007199254740993n,exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/arr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:[],exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/arr1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:[7],exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/obj":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:{},exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/state/obj1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:{a:1},exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/absent":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited"}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/null":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:null}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/str":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:"abc"}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/numstr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:"7"}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/emptystr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:""}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/int":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:7}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/neg":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:-3}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/zero":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/one":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:1}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/float":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:1.5}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/intfloat":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:7}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/true":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:true}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/false":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:false}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/big":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:9007199254740993n}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/negbig":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:-9007199254740993n}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/arr":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:[]}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/arr1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:[7]}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/obj":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:{}}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-event/exit_code/obj1":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:{a:1}}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-job-id/j-0000000a":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-job-id/j-zzzzzzzz": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-job-id/j-0000000": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-job-id/J-0000000A": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-seq/0": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-seq/-1": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-seq/9007199254740993":
-      'ok {events:[{seq:9007199254740992,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-seq/3.0":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0}],done:{last_seq:4,running:1,reset:false}}',
-    "watch-seq/3.5": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-seq/true": "AgentError bad_response | \u00e9v\u00e9nement de job mal form\u00e9 | 0 | {}",
-    "watch-last-seq/0": "ok {events:[],done:{last_seq:0,running:1,reset:false}}",
-    "watch-last-seq/-1": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-last-seq/9007199254740993":
-      "ok {events:[],done:{last_seq:9007199254740992,running:1,reset:false}}",
-    "watch-last-seq/4.0": "ok {events:[],done:{last_seq:4,running:1,reset:false}}",
-    "watch-last-seq/4.5": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
-    "watch-last-seq/true": "AgentError bad_response | bilan de veille mal form\u00e9 | 0 | {}",
+    "watch-end/done/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/done/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/last_seq/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/running/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-end/reset/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/seq/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/job_id/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/trigger/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/state/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/absent": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/null": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/str": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/numstr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/emptystr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/int": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/neg": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/zero": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/one": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/float": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/intfloat": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/obj": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-event/exit_code/obj1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-job-id/j-0000000a": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-job-id/j-zzzzzzzz": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-job-id/j-0000000": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-job-id/J-0000000A": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-seq/0": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-seq/-1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-seq/9007199254740993": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-seq/3.0": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-seq/3.5": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-seq/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-last-seq/0": "ok {done:{last_seq:0,reset:false,running:1},events:[]}",
+    "watch-last-seq/-1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-last-seq/9007199254740993": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-last-seq/4.0": "ok {done:{last_seq:4,reset:false,running:1},events:[]}",
+    "watch-last-seq/4.5": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch-last-seq/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch/error-line": "AgentError internal | m | 0 | {}",
-    "watch/no-end": "AgentError bad_response | veille interrompue | 0 | {}",
-    "watch/event-own-__proto__":
-      'ok {events:[{seq:3,job_id:"j-0000000a",trigger:"exit",state:"exited",exit_code:0,x:{__proto__:{seq:9}}}],done:{last_seq:4,running:1,reset:false}}',
+    "watch/no-end": "AgentError bad_response | ligne de veille invalide | 0 | {}",
+    "watch/event-own-__proto__": "AgentError bad_response | ligne de veille invalide | 0 | {}",
   },
   archive: {
     "archive-start/start/absent": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/start/null": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
-    "archive-start/start/str":
-      'ok {debut:{start:"abc",files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-start/start/numstr":
-      'ok {debut:{start:"7",files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+    "archive-start/start/str": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
+    "archive-start/start/numstr": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/start/emptystr": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
-    "archive-start/start/int":
-      'ok {debut:{start:7,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-start/start/neg":
-      'ok {debut:{start:-3,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+    "archive-start/start/int": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
+    "archive-start/start/neg": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/start/zero": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
-    "archive-start/start/one":
-      'ok {debut:{start:1,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-start/start/float":
-      'ok {debut:{start:1.5,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-start/start/intfloat":
-      'ok {debut:{start:7,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-start/start/true":
-      'ok {debut:{start:true,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+    "archive-start/start/one": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
+    "archive-start/start/float": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
+    "archive-start/start/intfloat": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
+    "archive-start/start/true": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/start/false": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
-    "archive-start/start/big":
-      'ok {debut:{start:9007199254740993n,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-start/start/negbig":
-      'ok {debut:{start:-9007199254740993n,files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+    "archive-start/start/big": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
+    "archive-start/start/negbig": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/start/arr": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
-    "archive-start/start/arr1":
-      'ok {debut:{start:[7],files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+    "archive-start/start/arr1": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/start/obj": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
-    "archive-start/start/obj1":
-      'ok {debut:{start:{a:1},files:1},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/entry/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/entry/null": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
+    "archive-start/start/obj1": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
+    "archive-entry/entry/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/entry/str":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"abc",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"abc",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3},buf("abc")]}',
     "archive-entry/entry/numstr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"7",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"7",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3},buf("abc")]}',
     "archive-entry/entry/emptystr": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/int": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/neg": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/zero": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/one": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/float": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/intfloat": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/true": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/false": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/big": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/negbig": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/arr": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/arr1": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/obj": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/entry/obj1": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/absent": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/null": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/str": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/numstr": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/emptystr": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/int": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/neg": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/zero": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/one": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/float": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/intfloat": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/true": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/false": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/big": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/negbig": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/arr": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/arr1": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/obj": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/kind/obj1": "AgentError bad_response | genre d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/absent":
-      "AgentError bad_response | plus d'octets que la taille annonc\u00e9e | 0 | {}",
-    "archive-entry/size/null": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/str": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/numstr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/emptystr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+    "archive-entry/entry/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/entry/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/kind/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/size/neg": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7},buf("abc")]}',
+    "archive-entry/size/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/zero": "AgentError bad_response | plus d'octets que la taille annonc\u00e9e | 0 | {}",
     "archive-entry/size/one": "AgentError bad_response | plus d'octets que la taille annonc\u00e9e | 0 | {}",
-    "archive-entry/size/float": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+    "archive-entry/size/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/size/true": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/false": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7},buf("abc")]}',
+    "archive-entry/size/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/big": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/negbig": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/arr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/arr1": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/obj": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/size/obj1": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:0,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/mtime_ns/null": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/str": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/numstr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/emptystr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+    "archive-entry/size/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:7,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3},buf("abc")]}',
     "archive-entry/mtime_ns/neg":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:-3,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:-3,size:3},buf("abc")]}',
     "archive-entry/mtime_ns/zero":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:0,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:0,size:3},buf("abc")]}',
     "archive-entry/mtime_ns/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:1,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/mtime_ns/float": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:1,size:3},buf("abc")]}',
+    "archive-entry/mtime_ns/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:7,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/mtime_ns/true": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/false": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3},buf("abc")]}',
+    "archive-entry/mtime_ns/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/big":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:9007199254740993n,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:9007199254740993n,size:3},buf("abc")]}',
     "archive-entry/mtime_ns/negbig":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:-9007199254740993n,mode:420},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/mtime_ns/arr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/arr1": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/obj": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mtime_ns/obj1": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:0},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/mode/null": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/str": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/numstr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/emptystr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:-9007199254740993n,size:3},buf("abc")]}',
+    "archive-entry/mtime_ns/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mode/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:7},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3},buf("abc")]}',
     "archive-entry/mode/neg": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
     "archive-entry/mode/zero":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:0},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:0,mtime_ns:1764000000123456789n,size:3},buf("abc")]}',
     "archive-entry/mode/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:1},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/mode/float": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:1,mtime_ns:1764000000123456789n,size:3},buf("abc")]}',
+    "archive-entry/mode/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mode/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:7},buf("abc")],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-entry/mode/true": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/false": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/big": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/negbig": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/arr": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/arr1": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/obj": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-entry/mode/obj1": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
-    "archive-end/done/absent": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-end/done/null": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-end/done/str":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/numstr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/emptystr": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-end/done/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/neg":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/zero": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-end/done/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/float":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3},buf("abc")]}',
+    "archive-entry/mode/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mode/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/done/true":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/false": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-end/done/big":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/negbig":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/arr": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-end/done/arr1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/done/obj": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-end/done/obj1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/null":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/str":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/numstr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/emptystr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/done/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/done/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/files/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:7,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/neg":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:7,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/files/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/files/zero":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:0,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
     "archive-end/files/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/float":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/files/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/files/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:7,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/true":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/false":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/big":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:9007199254740993n,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/negbig":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/arr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/arr1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/obj":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/files/obj1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/null":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/str":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/numstr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/emptystr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:7,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/files/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/files/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/dirs/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:7,bytes:3,omitted:0}}',
-    "archive-end/dirs/neg":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:7,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/dirs/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/dirs/zero":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
     "archive-end/dirs/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:1,bytes:3,omitted:0}}',
-    "archive-end/dirs/float":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:1,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/dirs/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/dirs/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:7,bytes:3,omitted:0}}',
-    "archive-end/dirs/true":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/false":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/big":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:9007199254740993n,bytes:3,omitted:0}}',
-    "archive-end/dirs/negbig":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/arr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/arr1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/obj":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/dirs/obj1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/bytes/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/null":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/str":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/numstr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/emptystr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:7,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/dirs/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/dirs/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:7,omitted:0}}',
-    "archive-end/bytes/neg":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:7,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/bytes/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/zero":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:0,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
     "archive-end/bytes/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:1,omitted:0}}',
-    "archive-end/bytes/float":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:1,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/bytes/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:7,omitted:0}}',
-    "archive-end/bytes/true":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/false":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:7,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/bytes/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/big":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:9007199254740993n,omitted:0}}',
-    "archive-end/bytes/negbig":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/arr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/arr1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/obj":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/bytes/obj1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}}',
-    "archive-end/truncated/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/null":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/str":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/numstr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/emptystr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/neg":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/zero":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/float":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:9007199254740993n,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/bytes/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/bytes/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/truncated/true":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:true,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:true},vus:[]}',
     "archive-end/truncated/false":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/big":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/negbig":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/arr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/arr1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/obj":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/truncated/obj1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/absent":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/null":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/str":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/numstr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/emptystr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/truncated/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/truncated/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/omitted/int":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:7}}',
-    "archive-end/omitted/neg":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:7,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/omitted/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/omitted/zero":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
     "archive-end/omitted/one":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:1}}',
-    "archive-end/omitted/float":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:1,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/omitted/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/omitted/intfloat":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:7}}',
-    "archive-end/omitted/true":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/false":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/big":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:9007199254740993n}}',
-    "archive-end/omitted/negbig":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/arr":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/arr1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/obj":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/omitted/obj1":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
-    "archive-end/skipped/absent":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/null":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/str":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/numstr":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/emptystr":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/int":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/neg":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/zero":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/one":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/float":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/intfloat":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/true":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/false":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/big":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/negbig":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:7,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[]}',
+    "archive-end/omitted/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/omitted/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/skipped/arr":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/arr1":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/obj":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-end/skipped/obj1":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}",
-    "archive-error/error/absent": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive-error/error/null": "AgentError None | m | 0 | {}",
+      "ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[],truncated:false},vus:[]}",
+    "archive-end/skipped/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-end/skipped/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-error/error/str": "AgentError abc | m | 0 | {}",
     "archive-error/error/numstr": "AgentError 7 | m | 0 | {}",
     "archive-error/error/emptystr": "AgentError  | m | 0 | {}",
-    "archive-error/error/int": "AgentError 7 | m | 0 | {}",
-    "archive-error/error/neg": "AgentError -3 | m | 0 | {}",
-    "archive-error/error/zero": "AgentError 0 | m | 0 | {}",
-    "archive-error/error/one": "AgentError 1 | m | 0 | {}",
-    "archive-error/error/float": "AgentError 1.5 | m | 0 | {}",
-    "archive-error/error/intfloat": "AgentError 7 | m | 0 | {}",
-    "archive-error/error/true": "AgentError True | m | 0 | {}",
-    "archive-error/error/false": "AgentError False | m | 0 | {}",
-    "archive-error/error/big": "AgentError 9007199254740993 | m | 0 | {}",
-    "archive-error/error/negbig": "AgentError -9007199254740993 | m | 0 | {}",
-    "archive-error/error/arr": "AgentError [] | m | 0 | {}",
-    "archive-error/error/arr1": "AgentError [7] | m | 0 | {}",
-    "archive-error/error/obj": "AgentError {} | m | 0 | {}",
-    "archive-error/error/obj1": "AgentError {'a': 1} | m | 0 | {}",
-    "archive-error/message/absent": "AgentError too_large |  | 0 | {}",
-    "archive-error/message/null": "AgentError too_large |  | 0 | {}",
+    "archive-error/error/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/error/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-error/message/str": "AgentError too_large | abc | 0 | {}",
     "archive-error/message/numstr": "AgentError too_large | 7 | 0 | {}",
     "archive-error/message/emptystr": "AgentError too_large |  | 0 | {}",
-    "archive-error/message/int": "AgentError too_large | 7 | 0 | {}",
-    "archive-error/message/neg": "AgentError too_large | -3 | 0 | {}",
-    "archive-error/message/zero": "AgentError too_large |  | 0 | {}",
-    "archive-error/message/one": "AgentError too_large | 1 | 0 | {}",
-    "archive-error/message/float": "AgentError too_large | 1.5 | 0 | {}",
-    "archive-error/message/intfloat": "AgentError too_large | 7 | 0 | {}",
-    "archive-error/message/true": "AgentError too_large | True | 0 | {}",
-    "archive-error/message/false": "AgentError too_large |  | 0 | {}",
-    "archive-error/message/big": "AgentError too_large | 9007199254740993 | 0 | {}",
-    "archive-error/message/negbig": "AgentError too_large | -9007199254740993 | 0 | {}",
-    "archive-error/message/arr": "AgentError too_large |  | 0 | {}",
-    "archive-error/message/arr1": "AgentError too_large | [7] | 0 | {}",
-    "archive-error/message/obj": "AgentError too_large |  | 0 | {}",
-    "archive-error/message/obj1": "AgentError too_large | {'a': 1} | 0 | {}",
+    "archive-error/message/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-error/message/obj1": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive/start-missing-frame": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive/more-bytes-than-announced":
       "AgentError bad_response | plus d'octets que la taille annonc\u00e9e | 0 | {}",
     "archive/progress-and-incomplete-frames":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[{progress:true,files:1,dirs:0,bytes:1,current:"a"},{incomplete:"a",code:"changed",bytes:1}],fin:{done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+      'ok {debut:{bytes:3,dirs:0,files:1,start:true,truncated:false},fin:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},vus:[{bytes:1,current:"a",dirs:0,files:1,progress:true},{bytes:1,code:"changed",incomplete:"a"}]}',
     "archive/interrupted": "AgentError bad_response | archive interrompue | 0 | {}",
-    "archive/skipped-items":
-      'ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[{path:"",error:""},{path:"5",error:""},{path:"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",error:"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},{path:"[\'a\']",error:"True"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}}',
+    "archive/skipped-items": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive/bad-trame-kind": "AgentError bad_response | trame invalide | 0 | {}",
-    "archive/own-__proto__-end":
-      "ok {debut:{start:true,files:1,dirs:0,bytes:3,truncated:false},vus:[],fin:{done:true,skipped:[],truncated:false,files:0,dirs:0,bytes:0,omitted:0}}",
+    "archive/own-__proto__-end": "AgentError bad_response | trame JSON invalide | 0 | {}",
   },
   direct: {
-    "entry/entry/absent": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/null": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/str": 'ok {entry:"abc",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420}',
-    "entry/entry/numstr": 'ok {entry:"7",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420}',
+    "entry/entry/absent": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/null": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/str": 'ok {entry:"abc",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+    "entry/entry/numstr": 'ok {entry:"7",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
     "entry/entry/emptystr": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/int": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/neg": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/zero": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/one": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/float": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/intfloat": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/true": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/false": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/big": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/negbig": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/arr": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/arr1": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/obj": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/entry/obj1": "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry/kind/absent": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/null": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/str": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/numstr": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/emptystr": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/int": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/neg": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/zero": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/one": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/float": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/intfloat": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/true": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/false": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/big": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/negbig": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/arr": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/arr1": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/obj": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/kind/obj1": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry/size/absent": 'ok {entry:"a.txt",kind:"file",size:0,mtime_ns:1764000000123456789n,mode:420}',
-    "entry/size/null": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/str": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/numstr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/emptystr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/int": 'ok {entry:"a.txt",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420}',
-    "entry/size/neg": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/zero": 'ok {entry:"a.txt",kind:"file",size:0,mtime_ns:1764000000123456789n,mode:420}',
-    "entry/size/one": 'ok {entry:"a.txt",kind:"file",size:1,mtime_ns:1764000000123456789n,mode:420}',
-    "entry/size/float": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/intfloat": 'ok {entry:"a.txt",kind:"file",size:7,mtime_ns:1764000000123456789n,mode:420}',
-    "entry/size/true": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/false": "AgentError bad_response | valeur d'entr\u00e9e invalide",
+    "entry/entry/int": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/neg": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/zero": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/one": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/float": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/intfloat": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/true": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/false": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/big": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/negbig": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/arr": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/arr1": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/obj": "AgentError bad_response | trame JSON invalide",
+    "entry/entry/obj1": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/absent": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/null": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/str": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/numstr": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/emptystr": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/int": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/neg": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/zero": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/one": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/float": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/intfloat": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/true": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/false": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/big": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/negbig": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/arr": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/arr1": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/obj": "AgentError bad_response | trame JSON invalide",
+    "entry/kind/obj1": "AgentError bad_response | trame JSON invalide",
+    "entry/size/absent": "AgentError bad_response | trame JSON invalide",
+    "entry/size/null": "AgentError bad_response | trame JSON invalide",
+    "entry/size/str": "AgentError bad_response | trame JSON invalide",
+    "entry/size/numstr": "AgentError bad_response | trame JSON invalide",
+    "entry/size/emptystr": "AgentError bad_response | trame JSON invalide",
+    "entry/size/int": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7}',
+    "entry/size/neg": "AgentError bad_response | trame JSON invalide",
+    "entry/size/zero": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:0}',
+    "entry/size/one": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:1}',
+    "entry/size/float": "AgentError bad_response | trame JSON invalide",
+    "entry/size/intfloat": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7}',
+    "entry/size/true": "AgentError bad_response | trame JSON invalide",
+    "entry/size/false": "AgentError bad_response | trame JSON invalide",
     "entry/size/big": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/negbig": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/arr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/arr1": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/obj": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/size/obj1": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/absent": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:0,mode:420}',
-    "entry/mtime_ns/null": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/str": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/numstr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/emptystr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/int": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:7,mode:420}',
-    "entry/mtime_ns/neg": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:-3,mode:420}',
-    "entry/mtime_ns/zero": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:0,mode:420}',
-    "entry/mtime_ns/one": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1,mode:420}',
-    "entry/mtime_ns/float": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/intfloat": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:7,mode:420}',
-    "entry/mtime_ns/true": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/false": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/big": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:9007199254740993n,mode:420}',
-    "entry/mtime_ns/negbig": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:-9007199254740993n,mode:420}',
-    "entry/mtime_ns/arr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/arr1": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/obj": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mtime_ns/obj1": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/absent": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:0}',
-    "entry/mode/null": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/str": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/numstr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/emptystr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/int": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:7}',
+    "entry/size/negbig": "AgentError bad_response | trame JSON invalide",
+    "entry/size/arr": "AgentError bad_response | trame JSON invalide",
+    "entry/size/arr1": "AgentError bad_response | trame JSON invalide",
+    "entry/size/obj": "AgentError bad_response | trame JSON invalide",
+    "entry/size/obj1": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/absent": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/null": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/str": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/numstr": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/emptystr": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/int": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3}',
+    "entry/mtime_ns/neg": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:-3,size:3}',
+    "entry/mtime_ns/zero": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:0,size:3}',
+    "entry/mtime_ns/one": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1,size:3}',
+    "entry/mtime_ns/float": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/intfloat": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3}',
+    "entry/mtime_ns/true": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/false": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/big": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:9007199254740993n,size:3}',
+    "entry/mtime_ns/negbig": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:-9007199254740993n,size:3}',
+    "entry/mtime_ns/arr": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/arr1": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/obj": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/obj1": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/absent": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/null": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/str": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/numstr": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/emptystr": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/int": 'ok {entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3}',
     "entry/mode/neg": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/zero": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:0}',
-    "entry/mode/one": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:1}',
-    "entry/mode/float": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/intfloat": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:7}',
-    "entry/mode/true": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/false": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/big": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/negbig": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/arr": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/arr1": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/obj": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/obj1": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry-name/a1": 'ok {entry:"a",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420}',
-    "entry-name/a/b3": 'ok {entry:"a/b",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420}',
+    "entry/mode/zero": 'ok {entry:"a.txt",kind:"file",mode:0,mtime_ns:1764000000123456789n,size:3}',
+    "entry/mode/one": 'ok {entry:"a.txt",kind:"file",mode:1,mtime_ns:1764000000123456789n,size:3}',
+    "entry/mode/float": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/intfloat": 'ok {entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3}',
+    "entry/mode/true": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/false": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/big": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/negbig": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/arr": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/arr1": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/obj": "AgentError bad_response | trame JSON invalide",
+    "entry/mode/obj1": "AgentError bad_response | trame JSON invalide",
+    "entry-name/a1": 'ok {entry:"a",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+    "entry-name/a/b3": 'ok {entry:"a/b",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
     "entry-name//a2": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/../a4": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/a/../b6": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/a//b4": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/0": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/a\\u0008":
-      'ok {entry:"a\\\\u0000b",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420}',
+      'ok {entry:"a\\\\u0000b",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
     "entry-name/\u00e9\u00e9\u00e9\u00e9\u00e9\u00e92049":
       "AgentError bad_response | nom d'entr\u00e9e invalide",
-    "entry-kind/dir": 'ok {entry:"a.txt",kind:"dir",size:3,mtime_ns:1764000000123456789n,mode:420}',
-    "entry-kind/link": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry-kind/other": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry-kind/File": "AgentError bad_response | genre d'entr\u00e9e invalide",
-    "entry-kind/missing": "AgentError bad_response | genre d'entr\u00e9e invalide",
+    "entry-kind/dir": 'ok {entry:"a.txt",kind:"dir",mode:420,mtime_ns:1764000000123456789n,size:3}',
+    "entry-kind/link": "AgentError bad_response | trame JSON invalide",
+    "entry-kind/other": "AgentError bad_response | trame JSON invalide",
+    "entry-kind/File": "AgentError bad_response | trame JSON invalide",
+    "entry-kind/missing": "AgentError bad_response | trame JSON invalide",
     "entry-limit/size-at-limit":
-      'ok {entry:"a.txt",kind:"file",size:100,mtime_ns:1764000000123456789n,mode:420}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:100}',
     "entry-limit/size-over-limit": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/size-no-limit-big": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/size-no-limit-2^50":
-      'ok {entry:"a.txt",kind:"file",size:1125899906842624,mtime_ns:1764000000123456789n,mode:420}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:1125899906842624}',
     "entry-limit/size-huge": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/size-over-2^100": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry-limit/mode-7777": 'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:4095}',
+    "entry-limit/mode-7777": 'ok {entry:"a.txt",kind:"file",mode:4095,mtime_ns:1764000000123456789n,size:3}',
     "entry-limit/mode-over": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/mode-neg": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/own-__proto__": "AgentError bad_response | nom d'entr\u00e9e invalide",
+    "entry/own-__proto__": "AgentError bad_response | trame JSON invalide",
     "entry/extra-keys-dropped":
-      'ok {entry:"a.txt",kind:"file",size:3,mtime_ns:1764000000123456789n,mode:420}',
-    "bilan/done/absent":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/null":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/str":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/numstr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/emptystr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/int":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/neg":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/zero":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/one":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/float":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/intfloat":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+    "bilan/done/absent": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/null": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/str": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/numstr": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/emptystr": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/int": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/neg": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/zero": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/one": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/float": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/intfloat": "AgentError bad_response | trame JSON invalide",
     "bilan/done/true":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/false":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/big":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/negbig":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/arr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/arr1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/obj":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/done/obj1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/absent":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/null":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/str":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/numstr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/emptystr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/done/false": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/big": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/negbig": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/arr": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/arr1": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/obj": "AgentError bad_response | trame JSON invalide",
+    "bilan/done/obj1": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/absent": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/null": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/str": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/numstr": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/emptystr": "AgentError bad_response | trame JSON invalide",
     "bilan/files/int":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:7,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/neg":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:7,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/files/neg": "AgentError bad_response | trame JSON invalide",
     "bilan/files/zero":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:0,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
     "bilan/files/one":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/float":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/files/float": "AgentError bad_response | trame JSON invalide",
     "bilan/files/intfloat":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:7,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/true":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/false":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/big":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:9007199254740993n,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/negbig":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/arr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/arr1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/obj":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/files/obj1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:0,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/absent":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/null":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/str":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/numstr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/emptystr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:7,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/files/true": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/false": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/big": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/negbig": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/arr": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/arr1": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/obj": "AgentError bad_response | trame JSON invalide",
+    "bilan/files/obj1": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/absent": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/null": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/str": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/numstr": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/emptystr": "AgentError bad_response | trame JSON invalide",
     "bilan/dirs/int":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:7,bytes:3,omitted:0}',
-    "bilan/dirs/neg":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:7,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/dirs/neg": "AgentError bad_response | trame JSON invalide",
     "bilan/dirs/zero":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
     "bilan/dirs/one":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:1,bytes:3,omitted:0}',
-    "bilan/dirs/float":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:1,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/dirs/float": "AgentError bad_response | trame JSON invalide",
     "bilan/dirs/intfloat":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:7,bytes:3,omitted:0}',
-    "bilan/dirs/true":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/false":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/big":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:9007199254740993n,bytes:3,omitted:0}',
-    "bilan/dirs/negbig":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/arr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/arr1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/obj":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/dirs/obj1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/bytes/absent":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/null":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/str":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/numstr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/emptystr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
+      'ok {bytes:3,dirs:7,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/dirs/true": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/false": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/big": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/negbig": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/arr": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/arr1": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/obj": "AgentError bad_response | trame JSON invalide",
+    "bilan/dirs/obj1": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/absent": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/null": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/str": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/numstr": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/emptystr": "AgentError bad_response | trame JSON invalide",
     "bilan/bytes/int":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:7,omitted:0}',
-    "bilan/bytes/neg":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
+      'ok {bytes:7,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/bytes/neg": "AgentError bad_response | trame JSON invalide",
     "bilan/bytes/zero":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
+      'ok {bytes:0,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
     "bilan/bytes/one":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:1,omitted:0}',
-    "bilan/bytes/float":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
+      'ok {bytes:1,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/bytes/float": "AgentError bad_response | trame JSON invalide",
     "bilan/bytes/intfloat":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:7,omitted:0}',
-    "bilan/bytes/true":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/false":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
+      'ok {bytes:7,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/bytes/true": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/false": "AgentError bad_response | trame JSON invalide",
     "bilan/bytes/big":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:9007199254740993n,omitted:0}',
-    "bilan/bytes/negbig":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/arr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/arr1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/obj":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/bytes/obj1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:0,omitted:0}',
-    "bilan/truncated/absent":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/null":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/str":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/numstr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/emptystr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/int":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/neg":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/zero":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/one":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/float":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/intfloat":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:9007199254740993n,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/bytes/negbig": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/arr": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/arr1": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/obj": "AgentError bad_response | trame JSON invalide",
+    "bilan/bytes/obj1": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/absent": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/null": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/str": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/numstr": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/emptystr": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/int": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/neg": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/zero": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/one": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/float": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/intfloat": "AgentError bad_response | trame JSON invalide",
     "bilan/truncated/true":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:true,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:true}',
     "bilan/truncated/false":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/big":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/negbig":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/arr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/arr1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/obj":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/truncated/obj1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/absent":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/null":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/str":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/numstr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/emptystr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/truncated/big": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/negbig": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/arr": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/arr1": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/obj": "AgentError bad_response | trame JSON invalide",
+    "bilan/truncated/obj1": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/absent": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/null": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/str": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/numstr": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/emptystr": "AgentError bad_response | trame JSON invalide",
     "bilan/omitted/int":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:7}',
-    "bilan/omitted/neg":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:7,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/omitted/neg": "AgentError bad_response | trame JSON invalide",
     "bilan/omitted/zero":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
     "bilan/omitted/one":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:1}',
-    "bilan/omitted/float":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:1,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/omitted/float": "AgentError bad_response | trame JSON invalide",
     "bilan/omitted/intfloat":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:7}',
-    "bilan/omitted/true":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/false":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/big":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:9007199254740993n}',
-    "bilan/omitted/negbig":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/arr":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/arr1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/obj":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/omitted/obj1":
-      'ok {done:true,skipped:[{path:"p",error:"changed"}],truncated:false,files:1,dirs:0,bytes:3,omitted:0}',
-    "bilan/skipped/absent": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/null": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/str": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/numstr": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/emptystr": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/int": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/neg": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/zero": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/one": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/float": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/intfloat": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/true": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/false": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/big": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/negbig": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/arr": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/arr1": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/obj": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/skipped/obj1": "ok {done:true,skipped:[],truncated:false,files:1,dirs:0,bytes:3,omitted:0}",
-    "bilan/own-__proto__": "ok {done:true,skipped:[],truncated:false,files:0,dirs:0,bytes:0,omitted:0}",
+      'ok {bytes:3,dirs:0,done:true,files:1,omitted:7,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "bilan/omitted/true": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/false": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/big": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/negbig": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/arr": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/arr1": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/obj": "AgentError bad_response | trame JSON invalide",
+    "bilan/omitted/obj1": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/absent": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/null": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/str": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/numstr": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/emptystr": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/int": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/neg": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/zero": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/one": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/float": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/intfloat": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/true": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/false": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/big": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/negbig": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/arr": "ok {bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[],truncated:false}",
+    "bilan/skipped/arr1": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/obj": "AgentError bad_response | trame JSON invalide",
+    "bilan/skipped/obj1": "AgentError bad_response | trame JSON invalide",
+    "bilan/own-__proto__": "AgentError bad_response | trame JSON invalide",
     "bilan/1001-skipped": "ok 1000",
-    "bilan/skipped-text-bounds":
-      'ok [{path:"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",error:"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},{path:"",error:""},{path:"x",error:"1.5"},{path:"",error:""}]',
+    "bilan/skipped-text-bounds": "AgentError bad_response | trame JSON invalide",
   },
   json: {
     '{"__proto__":{"done":true}}': "{__proto__:{done:true}} own-proto=true plain=true",

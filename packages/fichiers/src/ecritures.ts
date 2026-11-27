@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** packages/fichiers/src/ecritures.ts — écritures de l'éditeur dans le bac, faites par son agent (sandbox/exec_bridge.py : agent_http, sandbox_write_*, mkdir, delete, rename, copy, clear, stat_mtime) ; refus de l'agent traduits en erreurs HTTP de l'éditeur. */
-import { getPy, HttpError, intPy, journalDe, veritePy, trimChars } from "@elpis/common";
+import { HttpError, journalDe, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
 import { stripWorkPrefix } from "@elpis/security";
 
 import type { AgentClient } from "./agent";
+import type { StatEntry } from "./agent-frames-schema";
 
 /** Refus de l'agent → réponse HTTP de l'éditeur (mêmes statuts et messages que les scripts d'avant ; le front s'y fie). */
 const HTTP_AGENT: ReadonlyMap<string, readonly [number, unknown]> = new Map<
@@ -93,8 +94,7 @@ export async function sandboxAppendChunk(
   const r = await parAgent(agent, "Upload (chunk)", (a) =>
     a.append(rp, data, { parents: o.truncate, truncate: o.truncate }),
   );
-  const taille = getPy(r, "size");
-  return intPy(veritePy(taille) ? taille : 0);
+  return Number(r.size);
 }
 
 export async function sandboxMkdir(agent: AgentClient, rel: string): Promise<void> {
@@ -138,20 +138,18 @@ export async function sandboxCopy(agent: AgentClient, srcRel: string, dstRel: st
 
 /** `sandbox_clear` : vide /work (pas /work lui-même), au mieux ; rend le nombre d'entrées retirées. */
 export async function sandboxClear(agent: AgentClient, uid: number): Promise<number> {
-  const r = await parAgent(agent, "Vidage sandbox", (a) => a.fsop("clear"));
-  const echecs = getPy(r, "failed");
-  if (veritePy(echecs))
+  const r = await parAgent(agent, "Vidage sandbox", (a) => a.clear());
+  if (r.failed > 0)
     journalDe("sandbox").warn(
-      `[sandbox] vidage de la sandbox ${uid} : ${String(echecs)} entrée(s) non supprimée(s)`,
+      `[sandbox] vidage de la sandbox ${uid} : ${r.failed} entrée(s) non supprimée(s)`,
     );
-  const retirees = getPy(r, "removed");
-  return intPy(veritePy(retirees) ? retirees : 0);
+  return r.removed;
 }
 
 /** `sandbox_stat_mtime` : mtime (s, comme `st_mtime`) par l'agent ; `null` sur toute erreur. */
 export async function sandboxStatMtime(agent: AgentClient, rel: string): Promise<number | null> {
   const rp = validateRelPath(rel);
-  let entrees: Dict[];
+  let entrees: StatEntry[];
   try {
     entrees = await agent.stat([rp]);
   } catch (e) {
@@ -159,14 +157,9 @@ export async function sandboxStatMtime(agent: AgentClient, rel: string): Promise
     throw e;
   }
   if (entrees.length !== 1) return null;
-  const ns = getPy(entrees[0], "mtime_ns");
-  if (!(
-    (typeof ns === "number" && Number.isInteger(ns)) ||
-    typeof ns === "bigint" ||
-    typeof ns === "boolean"
-  ))
-    return null;
-  const b = BigInt(ns);
+  const e = entrees[0];
+  if (e === undefined || !("mtime_ns" in e)) return null;
+  const b = BigInt(e.mtime_ns);
   const s = b >= 0n ? b / 1_000_000_000n : -((-b + 999_999_999n) / 1_000_000_000n);
   return Number(s) + Number(b - s * 1_000_000_000n) * 1e-9;
 }

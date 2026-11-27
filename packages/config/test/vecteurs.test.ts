@@ -233,11 +233,12 @@ function avecJetonAgent(v: unknown): unknown {
   return Array.isArray(v) ? v.map(cible) : cible(v);
 }
 
-/** Écart voulu : le descripteur du serveur intégré n'a plus le défaut `expose_opencode: true`, retiré avec Remote code (une valeur de la configuration reste recopiée). */
+/** Deliberate difference: the built-in service descriptor keeps its five keys only (`expose_opencode` left with Remote code, foreign configuration keys are not copied). */
+const DESCRIPTOR_KEYS = new Set(["builtin", "transport", "host", "port", "mount"]);
 function sansExposeOpencode(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(sansExposeOpencode);
-  if (typeof v !== "object" || v === null) return v;
-  return Object.fromEntries(Object.entries(v).filter(([k, x]) => k !== "expose_opencode" || x !== true));
+  if (typeof v !== "object" || v === null || !("builtin" in v)) return v;
+  return Object.fromEntries(Object.entries(v).filter(([k]) => DESCRIPTOR_KEYS.has(k)));
 }
 
 /** Valeurs attendues du Python sans les réglages retirés, machines de bureau munies de leur jeton. */
@@ -416,8 +417,8 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
   },
   mcp_local: {
     "boot reads": [["app.db_path", "mcp.local_client_tokens", "mcp.servers_dir"], "env decides"],
-    "LOCAL_MCP_SERVERS_RAW": [{ "local-tools": { transport: " HTTP ", host: null, port: 9000, mount: null, extra: null, expose_opencode: false }, autre: {} }, "local-tools"],
-    "functions.builtin_local_mcp": [{ valeur: { builtin: true, expose_opencode: false, transport: "streamable-http", host: "127.0.0.1", port: 9000, mount: "/mcp" } }, "unset", "local-tools"],
+    "LOCAL_MCP_SERVERS_RAW": [{ "local-tools": { transport: " HTTP ", host: null, port: 9000, mount: null }, autre: {} }, "local-tools"],
+    "functions.builtin_local_mcp": [{ valeur: { builtin: true, transport: "streamable-http", host: "127.0.0.1", port: 9000, mount: "/mcp" } }, "unset", "local-tools"],
   },
   jetons_config: {
     "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],

@@ -62,10 +62,23 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("empty", "", { refused: true, w: ["n : serveur réseau sans url — ignoré"] }),
       r("null", null, { refused: true, w: ["n : serveur réseau sans url — ignoré"] }),
       r("absent", ABSENT, { refused: true, w: ["n : serveur réseau sans url — ignoré"] }),
-      r("integer", 5, { value: "5" }),
-      r("true", true, { value: "True" }),
-      r("list", ["a", 1], { value: "['a', 1]" }),
-      r("object", { a: 1 }, { value: "{'a': 1}" }),
+      r("integer", 5, {
+        refused: true,
+        w: ["n : entry skipped — n/url : Invalid input: expected string, received number"],
+      }),
+      r("true", true, {
+        refused: true,
+        w: ["n : entry skipped — n/url : Invalid input: expected string, received boolean"],
+      }),
+      r("list", ["a", 1], {
+        refused: true,
+        w: ["n : entry skipped — n/url : Invalid input: expected string, received array"],
+      }),
+      r(
+        "object",
+        { a: 1 },
+        { refused: true, w: ["n : entry skipped — n/url : Invalid input: expected string, received object"] },
+      ),
     ],
   },
   {
@@ -79,10 +92,26 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("empty", "", { refused: true, w: ["n : serveur stdio sans command — ignoré"] }),
       r("null", null, { refused: true, w: ["n : serveur stdio sans command — ignoré"] }),
       r("absent", ABSENT, { refused: true, w: ["n : serveur stdio sans command — ignoré"] }),
-      r("integer", 5, { value: "5" }),
-      r("true", true, { value: "True" }),
-      r("list", ["a", 1], { value: "['a', 1]" }),
-      r("object", { a: 1 }, { value: "{'a': 1}" }),
+      r("integer", 5, {
+        refused: true,
+        w: ["n : entry skipped — n/command : Invalid input: expected string, received number"],
+      }),
+      r("true", true, {
+        refused: true,
+        w: ["n : entry skipped — n/command : Invalid input: expected string, received boolean"],
+      }),
+      r("list", ["a", 1], {
+        refused: true,
+        w: ["n : entry skipped — n/command : Invalid input: expected string, received array"],
+      }),
+      r(
+        "object",
+        { a: 1 },
+        {
+          refused: true,
+          w: ["n : entry skipped — n/command : Invalid input: expected string, received object"],
+        },
+      ),
     ],
   },
   {
@@ -93,8 +122,14 @@ export const ENTRY_TABLES: EntryTable[] = [
     rows: [
       r("padded", "  value  ", { value: "value" }),
       r("absent", ABSENT, { value: "" }),
-      r("integer", 5, { value: "5" }),
-      r("list", ["a", 1], { value: "['a', 1]" }),
+      r("integer", 5, {
+        refused: true,
+        w: ["n : entry skipped — n/description : Invalid input: expected string, received number"],
+      }),
+      r("list", ["a", 1], {
+        refused: true,
+        w: ["n : entry skipped — n/description : Invalid input: expected string, received array"],
+      }),
     ],
   },
   {
@@ -105,29 +140,67 @@ export const ENTRY_TABLES: EntryTable[] = [
     rows: [
       r("texts", ["a", "b"], { value: ["a", "b"] }),
       r("integers", ["--port", 8080], { value: ["--port", "8080"] }),
-      r("float", ["a", 1.5], { value: ["a", "1.5"] }),
+      r("float", ["a", 1.5], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
       r("whole float", ["a", 2], { value: ["a", "2"] }),
-      r("tiny float", ["a", 0.00001], { value: ["a", "1e-05"] }),
-      r("large float", ["a", 1e21], { value: ["a", "1000000000000000000000"] }),
+      r("tiny float", ["a", 0.00001], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
+      r("large float", ["a", 1e21], {
+        refused: true,
+        w: ["n : entry skipped — n/args/1 : Too big: expected int to be <=9007199254740991"],
+      }),
       r("negative zero", ["a", -0], { value: ["a", "0"] }),
-      r("NaN", ["a", Number.NaN], { value: ["a", "nan"] }),
-      r("Infinity", ["a", Infinity], { value: ["a", "inf"] }),
-      r("booleans", ["a", true, false], { value: ["a", "True", "False"] }),
-      r("null item", ["a", null, "b"], { value: ["a", "b"] }),
-      r("object item", ["a", { x: 1 }, "b"], { value: ["a", "b"] }),
-      r("nested list", ["a", ["b"], "c"], { value: ["a", "c"] }),
+      r("NaN", ["a", Number.NaN], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
+      r("Infinity", ["a", Infinity], { refused: true, w: ["n : entry skipped — n/args/1 : Invalid input"] }),
+      r("booleans", ["a", true, false], {
+        refused: true,
+        w: ["n : entry skipped — n/args/1 : Invalid input; n/args/2 : Invalid input"],
+      }),
+      r("null item", ["a", null, "b"], {
+        refused: true,
+        w: ["n : entry skipped — n/args/1 : Invalid input"],
+      }),
+      r("object item", ["a", { x: 1 }, "b"], {
+        refused: true,
+        w: ["n : entry skipped — n/args/1 : Invalid input"],
+      }),
+      r("nested list", ["a", ["b"], "c"], {
+        refused: true,
+        w: ["n : entry skipped — n/args/1 : Invalid input"],
+      }),
       r("empty text item", ["a", "", "b"], { value: ["a", "", "b"] }),
       r("text with spaces", ["a b", "c"], { value: ["a b", "c"] }),
       r("empty list", [], { value: [] }),
       r("null", null, { value: [] }),
       r("absent", ABSENT, { value: [] }),
-      r("text", "abc", { value: ["a", "b", "c"] }),
-      r("zero", 0, { value: [] }),
-      r("integer", 5, { thrown: "TypeError: 'int' object is not iterable" }),
-      r("true", true, { thrown: "TypeError: 'bool' object is not iterable" }),
-      r("false", false, { value: [] }),
-      r("object", { k: "v", j: 1 }, { value: ["k", "j"] }),
-      r("empty object", {}, { value: [] }),
+      r("text", "abc", {
+        refused: true,
+        w: ["n : entry skipped — n/args : Invalid input: expected array, received string"],
+      }),
+      r("zero", 0, {
+        refused: true,
+        w: ["n : entry skipped — n/args : Invalid input: expected array, received number"],
+      }),
+      r("integer", 5, {
+        refused: true,
+        w: ["n : entry skipped — n/args : Invalid input: expected array, received number"],
+      }),
+      r("true", true, {
+        refused: true,
+        w: ["n : entry skipped — n/args : Invalid input: expected array, received boolean"],
+      }),
+      r("false", false, {
+        refused: true,
+        w: ["n : entry skipped — n/args : Invalid input: expected array, received boolean"],
+      }),
+      r(
+        "object",
+        { k: "v", j: 1 },
+        { refused: true, w: ["n : entry skipped — n/args : Invalid input: expected array, received object"] },
+      ),
+      r(
+        "empty object",
+        {},
+        { refused: true, w: ["n : entry skipped — n/args : Invalid input: expected array, received object"] },
+      ),
     ],
   },
   {
@@ -142,32 +215,63 @@ export const ENTRY_TABLES: EntryTable[] = [
         { value: { Authorization: "Bearer t", "X-A": "b" } },
       ),
       r("integer value", { "X-A": 5 }, { value: { "X-A": "5" } }),
-      r("float value", { "X-A": 1.5 }, { value: { "X-A": "1.5" } }),
-      r("boolean value", { "X-A": true }, { value: { "X-A": "True" } }),
-      r("null value", { "X-A": null, "X-B": "b" }, { value: { "X-B": "b" } }),
-      r("list value", { "X-A": ["x"] }, { value: { "X-A": "['x']" } }),
-      r("object value", { "X-A": { x: 1 } }, { value: { "X-A": "{'x': 1}" } }),
-      r("empty name", { "": "x", "X-B": "b" }, { value: { "X-B": "b" } }),
       r(
-        "own __proto__ key",
-        { ["__proto__"]: "p", "X-B": "b" },
-        { value: { ["__proto__"]: "p", "X-B": "b" } },
+        "float value",
+        { "X-A": 1.5 },
+        { refused: true, w: ["n : entry skipped — n/headers/X-A : Invalid input"] },
       ),
+      r(
+        "boolean value",
+        { "X-A": true },
+        { refused: true, w: ["n : entry skipped — n/headers/X-A : Invalid input"] },
+      ),
+      r("null value", { "X-A": null, "X-B": "b" }, { value: { "X-B": "b" } }),
+      r(
+        "list value",
+        { "X-A": ["x"] },
+        { refused: true, w: ["n : entry skipped — n/headers/X-A : Invalid input"] },
+      ),
+      r(
+        "object value",
+        { "X-A": { x: 1 } },
+        { refused: true, w: ["n : entry skipped — n/headers/X-A : Invalid input"] },
+      ),
+      r(
+        "empty name",
+        { "": "x", "X-B": "b" },
+        { value: { "X-B": "b" }, w: ["n/headers : entry with an empty name ignored"] },
+      ),
+      r("own __proto__ key", { ["__proto__"]: "p", "X-B": "b" }, { value: { "X-B": "b" } }),
       r(
         "pairs",
         [
           { name: "A", value: "1" },
           { name: "B", value: 2 },
         ],
-        { value: { A: "1", B: "2" } },
+        {
+          refused: true,
+          w: ["n : entry skipped — n/headers : Invalid input: expected record, received array"],
+        },
       ),
-      r("pairs other shapes", [["A", "b"], "x", 5, null], { value: {} }),
-      r("empty list", [], { value: {} }),
+      r("pairs other shapes", [["A", "b"], "x", 5, null], {
+        refused: true,
+        w: ["n : entry skipped — n/headers : Invalid input: expected record, received array"],
+      }),
+      r("empty list", [], {
+        refused: true,
+        w: ["n : entry skipped — n/headers : Invalid input: expected record, received array"],
+      }),
       r("empty object", {}, { value: {} }),
       r("null", null, { value: {} }),
       r("absent", ABSENT, { value: {} }),
-      r("text", "x", { value: {} }),
-      r("integer", 5, { value: {} }),
+      r("text", "x", {
+        refused: true,
+        w: ["n : entry skipped — n/headers : Invalid input: expected record, received string"],
+      }),
+      r("integer", 5, {
+        refused: true,
+        w: ["n : entry skipped — n/headers : Invalid input: expected record, received number"],
+      }),
     ],
   },
   {
@@ -178,13 +282,19 @@ export const ENTRY_TABLES: EntryTable[] = [
     rows: [
       r("texts", { A: "1", B: "two" }, { value: { A: "1", B: "two" } }),
       r("integer value", { A: 5 }, { value: { A: "5" } }),
-      r("boolean value", { A: false }, { value: { A: "False" } }),
+      r("boolean value", { A: false }, { refused: true, w: ["n : entry skipped — n/env/A : Invalid input"] }),
       r("null value", { A: null }, { value: {} }),
-      r("pairs", [{ name: "A", value: "1" }], { value: { A: "1" } }),
-      r("empty name", { "": "x" }, { value: {} }),
+      r("pairs", [{ name: "A", value: "1" }], {
+        refused: true,
+        w: ["n : entry skipped — n/env : Invalid input: expected record, received array"],
+      }),
+      r("empty name", { "": "x" }, { value: {}, w: ["n/env : entry with an empty name ignored"] }),
       r("null", null, { value: {} }),
       r("absent", ABSENT, { value: {} }),
-      r("text", "A=1", { value: {} }),
+      r("text", "A=1", {
+        refused: true,
+        w: ["n : entry skipped — n/env : Invalid input: expected record, received string"],
+      }),
     ],
   },
   {
@@ -197,14 +307,42 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("false", false, { value: false }),
       r("absent", ABSENT, { value: true }),
       r("null", null, { value: true }),
-      r("zero", 0, { value: true }),
-      r("one", 1, { value: true }),
-      r("text false", "false", { value: true }),
-      r("text no", "no", { value: true }),
-      r("text yes", "yes", { value: true }),
-      r("empty text", "", { value: true }),
-      r("empty list", [], { value: true }),
-      r("object", {}, { value: true }),
+      r("zero", 0, {
+        refused: true,
+        w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received number"],
+      }),
+      r("one", 1, {
+        refused: true,
+        w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received number"],
+      }),
+      r("text false", "false", {
+        refused: true,
+        w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received string"],
+      }),
+      r("text no", "no", {
+        refused: true,
+        w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received string"],
+      }),
+      r("text yes", "yes", {
+        refused: true,
+        w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received string"],
+      }),
+      r("empty text", "", {
+        refused: true,
+        w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received string"],
+      }),
+      r("empty list", [], {
+        refused: true,
+        w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received array"],
+      }),
+      r(
+        "object",
+        {},
+        {
+          refused: true,
+          w: ["n : entry skipped — n/enabled : Invalid input: expected boolean, received object"],
+        },
+      ),
     ],
   },
   {
@@ -230,14 +368,48 @@ export const ENTRY_TABLES: EntryTable[] = [
         w: ["n : type inprocess réservé aux entrées intégrées — ignoré"],
       }),
       r("upper case padded", " HTTP ", { value: "http" }),
-      r("unknown text", "magic", { value: "http" }),
-      r("empty", "", { value: "http" }),
+      r("unknown text", "magic", {
+        value: "http",
+        w: [
+          'n/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+        ],
+      }),
+      r("empty", "", {
+        value: "http",
+        w: [
+          'n/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+        ],
+      }),
       r("null", null, { value: "http" }),
       r("absent", ABSENT, { value: "http" }),
-      r("integer", 5, { value: "http" }),
-      r("true", true, { value: "http" }),
-      r("list", ["http"], { value: "http" }),
-      r("object", { type: "http" }, { value: "http" }),
+      r("integer", 5, {
+        value: "http",
+        w: [
+          'n/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+        ],
+      }),
+      r("true", true, {
+        value: "http",
+        w: [
+          'n/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+        ],
+      }),
+      r("list", ["http"], {
+        value: "http",
+        w: [
+          'n/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+        ],
+      }),
+      r(
+        "object",
+        { type: "http" },
+        {
+          value: "http",
+          w: [
+            'n/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+          ],
+        },
+      ),
     ],
   },
   {
@@ -250,10 +422,22 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("empty object", {}, { value: ["external", "token", []] }),
       r("null", null, { value: ["external", "token", []] }),
       r("absent", ABSENT, { value: ["external", "token", []] }),
-      r("list", ["role", "toolhost"], { value: ["external", "token", []] }),
-      r("text", "toolhost", { value: ["external", "token", []] }),
-      r("integer", 5, { value: ["external", "token", []] }),
-      r("true", true, { value: ["external", "token", []] }),
+      r("list", ["role", "toolhost"], {
+        refused: true,
+        w: ["n : entry skipped — n/x-elpis : Invalid input: expected object, received array"],
+      }),
+      r("text", "toolhost", {
+        refused: true,
+        w: ["n : entry skipped — n/x-elpis : Invalid input: expected object, received string"],
+      }),
+      r("integer", 5, {
+        refused: true,
+        w: ["n : entry skipped — n/x-elpis : Invalid input: expected object, received number"],
+      }),
+      r("true", true, {
+        refused: true,
+        w: ["n : entry skipped — n/x-elpis : Invalid input: expected object, received boolean"],
+      }),
     ],
   },
   {
@@ -268,17 +452,29 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("upper case padded", " TOOLHOST ", { value: ["toolhost", "meta", "http"] }),
       r("unknown text", "boss", {
         value: ["external", "token", "http"],
-        w: ["n : rôle inconnu 'boss' → external"],
+        w: ['n/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")'],
       }),
-      r("empty", "", { value: ["external", "token", "http"] }),
+      r("empty", "", {
+        value: ["external", "token", "http"],
+        w: ['n/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")'],
+      }),
       r("null", null, { value: ["external", "token", "http"] }),
       r("absent", ABSENT, { value: ["external", "token", "http"] }),
-      r("integer", 5, { value: ["external", "token", "http"], w: ["n : rôle inconnu '5' → external"] }),
-      r("true", true, { value: ["external", "token", "http"], w: ["n : rôle inconnu 'true' → external"] }),
-      r("false", false, { value: ["external", "token", "http"] }),
+      r("integer", 5, {
+        value: ["external", "token", "http"],
+        w: ['n/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")'],
+      }),
+      r("true", true, {
+        value: ["external", "token", "http"],
+        w: ['n/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")'],
+      }),
+      r("false", false, {
+        value: ["external", "token", "http"],
+        w: ['n/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")'],
+      }),
       r("list", ["toolhost"], {
         value: ["external", "token", "http"],
-        w: ["n : rôle inconnu \"['toolhost']\" → external"],
+        w: ['n/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")'],
       }),
     ],
   },
@@ -291,12 +487,24 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("meta", "meta", { value: "meta" }),
       r("token", "token", { value: "token" }),
       r("upper case padded", " META ", { value: "meta" }),
-      r("unknown text", "x", { value: "meta", w: ["n : identity inconnue 'x'"] }),
-      r("empty", "", { value: "meta" }),
+      r("unknown text", "x", {
+        value: "meta",
+        w: ['n/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")'],
+      }),
+      r("empty", "", {
+        value: "meta",
+        w: ['n/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")'],
+      }),
       r("null", null, { value: "meta" }),
       r("absent", ABSENT, { value: "meta" }),
-      r("integer", 5, { value: "meta", w: ["n : identity inconnue '5'"] }),
-      r("true", true, { value: "meta", w: ["n : identity inconnue 'true'"] }),
+      r("integer", 5, {
+        value: "meta",
+        w: ['n/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")'],
+      }),
+      r("true", true, {
+        value: "meta",
+        w: ['n/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")'],
+      }),
     ],
   },
   {
@@ -307,7 +515,10 @@ export const ENTRY_TABLES: EntryTable[] = [
     rows: [
       r("meta", "meta", { value: "token", w: ["n : identity=meta refusée pour un serveur externe → token"] }),
       r("token", "token", { value: "token" }),
-      r("unknown text", "x", { value: "token", w: ["n : identity inconnue 'x'"] }),
+      r("unknown text", "x", {
+        value: "token",
+        w: ['n/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")'],
+      }),
       r("absent", ABSENT, { value: "token" }),
     ],
   },
@@ -323,7 +534,10 @@ export const ENTRY_TABLES: EntryTable[] = [
         value: ["git"],
         w: ["n : famille d'outils inconnue ignorée : 'nope'"],
       }),
-      r("list non-text items", ["git", 5, null, true, ["fs"]], { value: ["git"] }),
+      r("list non-text items", ["git", 5, null, true, ["fs"]], {
+        value: [],
+        w: ["n/x-elpis/families : ignored (Invalid input)"],
+      }),
       r("empty list", [], { value: [] }),
       r("text list", "git,fs", { value: ["fs", "git"] }),
       r("text all", "all", {
@@ -374,8 +588,8 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("false", false, { value: [] }),
       r("null", null, { value: [] }),
       r("absent", ABSENT, { value: [] }),
-      r("integer", 3, { value: [], w: ["n : liste de familles invalide (int)"] }),
-      r("object", { fs: 1 }, { value: [], w: ["n : liste de familles invalide (dict)"] }),
+      r("integer", 3, { value: [], w: ["n/x-elpis/families : ignored (Invalid input)"] }),
+      r("object", { fs: 1 }, { value: [], w: ["n/x-elpis/families : ignored (Invalid input)"] }),
     ],
   },
   {
@@ -389,11 +603,11 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("text", "all,-git", { value: [["fs"], false] }),
       r("true", true, { value: [["fs", "git"], false] }),
       r("false", false, { value: [[], false] }),
-      r("one", 1, { value: [[], false], w: ["n.default_on : liste de familles invalide (int)"] }),
+      r("one", 1, { value: [[], false], w: ["n/x-elpis/default_on : ignored (Invalid input)"] }),
       r("null", null, { value: [[], false] }),
       r("absent", ABSENT, { value: [[], false] }),
       r("empty list", [], { value: [[], false] }),
-      r("object", { a: 1 }, { value: [[], false], w: ["n.default_on : liste de familles invalide (dict)"] }),
+      r("object", { a: 1 }, { value: [[], false], w: ["n/x-elpis/default_on : ignored (Invalid input)"] }),
     ],
   },
   {
@@ -404,14 +618,14 @@ export const ENTRY_TABLES: EntryTable[] = [
     rows: [
       r("true", true, { value: [[], true] }),
       r("false", false, { value: [[], false] }),
-      r("one", 1, { value: [[], true] }),
-      r("zero", 0, { value: [[], false] }),
+      r("one", 1, { value: [[], false], w: ["n/x-elpis/default_on : ignored (Invalid input)"] }),
+      r("zero", 0, { value: [[], false], w: ["n/x-elpis/default_on : ignored (Invalid input)"] }),
       r("text", "no", { value: [[], true] }),
       r("empty text", "", { value: [[], false] }),
       r("list", ["x"], { value: [[], true] }),
       r("empty list", [], { value: [[], false] }),
-      r("object", { a: 1 }, { value: [[], true] }),
-      r("empty object", {}, { value: [[], false] }),
+      r("object", { a: 1 }, { value: [[], false], w: ["n/x-elpis/default_on : ignored (Invalid input)"] }),
+      r("empty object", {}, { value: [[], false], w: ["n/x-elpis/default_on : ignored (Invalid input)"] }),
       r("null", null, { value: [[], false] }),
       r("absent", ABSENT, { value: [[], false] }),
     ],
@@ -441,22 +655,22 @@ export const ENTRY_TABLES: EntryTable[] = [
       r(
         "boolean arg",
         { command: "py", args: [true] },
-        { value: { type: "stdio", command: "py", args: ["True"], env: {} } },
+        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
       ),
       r(
         "null arg",
         { command: "py", args: [null, "a"] },
-        { value: { type: "stdio", command: "py", args: ["None", "a"], env: {} } },
+        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
       ),
       r(
         "object arg",
         { command: "py", args: [{ a: 1 }] },
-        { value: { type: "stdio", command: "py", args: ["{'a': 1}"], env: {} } },
+        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
       ),
       r(
         "text args",
         { command: "py", args: "abc" },
-        { value: { type: "stdio", command: "py", args: ["a", "b", "c"], env: {} } },
+        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
       ),
       r(
         "integer env value",
@@ -466,18 +680,22 @@ export const ENTRY_TABLES: EntryTable[] = [
       r(
         "env pairs",
         { command: "py", env: [{ name: "A", value: "1" }] },
-        { value: { type: "stdio", command: "py", args: [], env: { A: "1" } } },
+        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
       ),
       r(
         "with type",
         { type: "stdio", command: "py" },
         { value: { type: "stdio", command: "py", args: [], env: {} } },
       ),
-      r("integer command", { command: 5 }, { value: { type: "stdio", command: "5", args: [], env: {} } }),
+      r(
+        "integer command",
+        { command: 5 },
+        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
+      ),
       r(
         "without command",
         { args: [] },
-        { value: null, w: ["n : fallback invalide (command manquante) — ignoré"] },
+        { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] },
       ),
       r(
         "empty command",
@@ -485,11 +703,11 @@ export const ENTRY_TABLES: EntryTable[] = [
         { value: null, w: ["n : fallback invalide (command manquante) — ignoré"] },
       ),
       r("false", false, { value: null }),
-      r("true", true, { value: null, w: ["n : fallback invalide (command manquante) — ignoré"] }),
+      r("true", true, { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] }),
       r("null", null, { value: null }),
       r("absent", ABSENT, { value: null }),
-      r("text", "stdio", { value: null, w: ["n : fallback invalide (command manquante) — ignoré"] }),
-      r("list", ["py"], { value: null, w: ["n : fallback invalide (command manquante) — ignoré"] }),
+      r("text", "stdio", { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] }),
+      r("list", ["py"], { value: null, w: ["n/x-elpis/fallback : ignored (Invalid input)"] }),
     ],
   },
   {
@@ -503,10 +721,33 @@ export const ENTRY_TABLES: EntryTable[] = [
       r("both", { sandbox: "sb", host: "main" }, { value: ["sb", "main"] }),
       r("padded", { sandbox: " sb ", host: " main " }, { value: ["sb", "main"] }),
       r("empty host falls to sandbox", { sandbox: "sb", host: "" }, { value: ["sb", "sb"] }),
-      r("integer", { sandbox: 5, host: 6 }, { value: ["5", "6"] }),
-      r("true", { sandbox: true }, { value: ["True", "True"] }),
+      r(
+        "integer",
+        { sandbox: 5, host: 6 },
+        {
+          refused: true,
+          w: [
+            "n : entry skipped — n/x-elpis/sandbox : Invalid input: expected string, received number; n/x-elpis/host : Invalid input: expected string, received number",
+          ],
+        },
+      ),
+      r(
+        "true",
+        { sandbox: true },
+        {
+          refused: true,
+          w: ["n : entry skipped — n/x-elpis/sandbox : Invalid input: expected string, received boolean"],
+        },
+      ),
       r("null", { sandbox: null, host: null }, { value: ["", ""] }),
-      r("list", { host: ["main"] }, { value: ["", "['main']"] }),
+      r(
+        "list",
+        { host: ["main"] },
+        {
+          refused: true,
+          w: ["n : entry skipped — n/x-elpis/host : Invalid input: expected string, received array"],
+        },
+      ),
       r("absent", ABSENT, { value: ["", ""] }),
     ],
   },
@@ -521,13 +762,22 @@ export const ENTRY_TABLES: EntryTable[] = [
         { host: "127.0.0.1", port: 8765, transports: ["http", "sse"] },
         { value: { host: "127.0.0.1", port: 8765, transports: ["http", "sse"] } },
       ),
-      r("unknown key", { extra: 1 }, { value: { extra: 1 } }),
+      r("unknown key", { extra: 1 }, { value: {}, w: ["n/x-elpis/serve : unknown key ignored (extra)"] }),
       r("empty object", {}, { value: {} }),
       r("null", null, { value: {} }),
       r("absent", ABSENT, { value: {} }),
-      r("list", [1], { value: {} }),
-      r("text", "x", { value: {} }),
-      r("integer", 5, { value: {} }),
+      r("list", [1], {
+        value: {},
+        w: ["n/x-elpis/serve : ignored (Invalid input: expected object, received array)"],
+      }),
+      r("text", "x", {
+        value: {},
+        w: ["n/x-elpis/serve : ignored (Invalid input: expected object, received string)"],
+      }),
+      r("integer", 5, {
+        value: {},
+        w: ["n/x-elpis/serve : ignored (Invalid input: expected object, received number)"],
+      }),
     ],
   },
   {
@@ -537,16 +787,50 @@ export const ENTRY_TABLES: EntryTable[] = [
     fields: ["prompt_fragments"],
     rows: [
       r("texts", { git: "stem", fs: "other" }, { value: { git: "stem", fs: "other" } }),
-      r("integer value", { a: 1 }, { value: { a: "1" } }),
-      r("boolean value", { a: true }, { value: { a: "True" } }),
-      r("null value", { a: null }, { value: { a: "None" } }),
-      r("list value", { a: ["x"] }, { value: { a: "['x']" } }),
+      r(
+        "integer value",
+        { a: 1 },
+        {
+          value: {},
+          w: ["n/x-elpis/prompt_fragments/a : ignored (Invalid input: expected string, received number)"],
+        },
+      ),
+      r(
+        "boolean value",
+        { a: true },
+        {
+          value: {},
+          w: ["n/x-elpis/prompt_fragments/a : ignored (Invalid input: expected string, received boolean)"],
+        },
+      ),
+      r(
+        "null value",
+        { a: null },
+        {
+          value: {},
+          w: ["n/x-elpis/prompt_fragments/a : ignored (Invalid input: expected string, received null)"],
+        },
+      ),
+      r(
+        "list value",
+        { a: ["x"] },
+        {
+          value: {},
+          w: ["n/x-elpis/prompt_fragments/a : ignored (Invalid input: expected string, received array)"],
+        },
+      ),
       r("empty name", { "": "x" }, { value: { "": "x" } }),
       r("empty object", {}, { value: {} }),
       r("null", null, { value: {} }),
       r("absent", ABSENT, { value: {} }),
-      r("list", ["a"], { value: {} }),
-      r("text", "a", { value: {} }),
+      r("list", ["a"], {
+        value: {},
+        w: ["n/x-elpis/prompt_fragments : ignored (Invalid input: expected record, received array)"],
+      }),
+      r("text", "a", {
+        value: {},
+        w: ["n/x-elpis/prompt_fragments : ignored (Invalid input: expected record, received string)"],
+      }),
     ],
   },
 ];

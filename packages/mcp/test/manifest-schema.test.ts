@@ -1,0 +1,411 @@
+// SPDX-License-Identifier: MIT
+/** packages/mcp/test/manifest-schema.test.ts — the manifest schemas: published JSON Schema, item reader, host resolution, origins and the proofs that a reader never throws. */
+import "./environnement";
+
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { invalidateConfigCache } from "@elpis/config";
+
+import {
+  declaredHosts,
+  normalizeEntry,
+  oublierManifeste,
+  originAllowed,
+  allowedOrigins,
+  reglerEnvironnementManifeste,
+  reload,
+} from "../src";
+import {
+  hostSchema,
+  manifestJsonSchema,
+  placementSchema,
+  readItem,
+  serverEntrySchema,
+} from "../src/manifest-schema";
+import { capturerJournal } from "./aides";
+import { DOSSIER_TEST } from "./environnement";
+
+type Dict = Record<string, unknown>;
+
+const journal = capturerJournal();
+
+function loadText(text: string): ReturnType<typeof reload> {
+  const root = mkdtempSync(path.join(tmpdir(), "elpis-schema-mcp-"));
+  mkdirSync(root, { recursive: true });
+  writeFileSync(path.join(root, "mcp.json"), text);
+  process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
+  const restore = reglerEnvironnementManifeste({ racine: root, python: "/py", node: "/node" });
+  oublierManifeste();
+  try {
+    return reload();
+  } finally {
+    restore();
+    delete process.env["APP_MCP_MANIFEST"];
+    oublierManifeste();
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const load = (manifest: unknown): ReturnType<typeof reload> => loadText(JSON.stringify(manifest));
+
+describe("published JSON Schema", () => {
+  it("docs/schemas/mcp.schema.json is the one generated from the schemas", () => {
+    const published = JSON.parse(
+      readFileSync(new URL("../../../docs/schemas/mcp.schema.json", import.meta.url), "utf-8"),
+    );
+    expect(published).toEqual(manifestJsonSchema());
+    expect(published["$id"]).toBe("https://elpis.local/schemas/mcp.schema.json");
+  });
+
+  it("the manifest shipped as the example loads without a single skipped item", () => {
+    const text = readFileSync(new URL("../../../mcp.example.json", import.meta.url), "utf-8");
+    const m = loadText(text);
+    expect(m.errors).toEqual([]);
+    expect(m.warnings.filter((w) => /skipped|ignored/.test(w))).toEqual([]);
+  });
+});
+
+describe("what the file may hold: refused items, tolerated problems", () => {
+  const CASES: [string, unknown, { errors: string[]; warnings: string[]; servers: string[] }][] = [
+    [
+      "wrong url type and truthy text for enabled refuse the entry",
+      { mcpServers: { ok: { type: "magic", url: 5, headers: { A: 1 }, args: ["a", 2], enabled: "oui" } } },
+      {
+        errors: [],
+        warnings: [
+          "ok : entry skipped — ok/url : Invalid input: expected string, received number; ok/enabled : Invalid input: expected boolean, received string",
+        ],
+        servers: [],
+      },
+    ],
+    [
+      "unknown role, unknown keys and an unusual name load with warnings",
+      {
+        mcpServers: {
+          "nom invalide !": { url: "u" },
+          x: { url: "u", "x-elpis": { role: "boss", extra: 1, zzz: 2 } },
+        },
+      },
+      {
+        errors: [],
+        warnings: [
+          "mcpServers/nom invalide ! : name outside the published pattern",
+          'x/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
+          "x/x-elpis : unknown key ignored (extra, zzz)",
+        ],
+        servers: ["nom invalide !", "x"],
+      },
+    ],
+    [
+      "an unreadable fallback is left out whole",
+      { mcpServers: { x: { url: "u", "x-elpis": { fallback: { command: "c", args: [true] } } } } },
+      { errors: [], warnings: ["x/x-elpis/fallback : ignored (Invalid input)"], servers: ["x"] },
+    ],
+    [
+      "serve problems drop the leaf",
+      {
+        toolHosts: { m: { serve: { port: 70000, transports: ["http", "ws"] } } },
+        mcpServers: { x: { url: "u" } },
+      },
+      {
+        errors: [],
+        warnings: [
+          "toolHosts/m/serve/port : ignored (Too big: expected number to be <=65535)",
+          'toolHosts/m/serve/transports/1 : ignored (Invalid option: expected one of "http"|"streamable-http"|"sse")',
+        ],
+        servers: ["x"],
+      },
+    ],
+    [
+      "version and placement strategy fall back with a warning",
+      { version: "1", mcpServers: { x: { url: "u" } }, placement: { strategy: "random" } },
+      {
+        errors: [],
+        warnings: [
+          'placement/strategy : ignored (Invalid option: expected one of "single"|"by_user"|"by_family")',
+          "version : ignored (expected a whole number, 1 or more)",
+        ],
+        servers: ["x"],
+      },
+    ],
+    [
+      "no root key, a root key that is not an object, both keys",
+      { mcpServers: [] },
+      { errors: ["mcpServers doit être un objet nom → serveur"], warnings: [], servers: [] },
+    ],
+    [
+      "both root keys",
+      { mcpServers: {}, servers: {} },
+      {
+        errors: ["(racine) : mcpServers and servers are both present, servers is ignored"],
+        warnings: [],
+        servers: [],
+      },
+    ],
+  ];
+  for (const [label, manifest, expected] of CASES)
+    it(label, () => {
+      const m = load(manifest);
+      expect({
+        errors: m.errors,
+        warnings: m.warnings.filter((w) => !w.startsWith("aucune entrée role=toolhost")),
+        servers: [...m.servers.keys()],
+      }).toEqual(expected);
+    });
+
+  it("a trace names the key and never the value", () => {
+    const secret = "tok-98765-secret";
+    const m = load({
+      mcpServers: {
+        a: {
+          url: "http://h",
+          headers: { Authorization: `Bearer ${secret}` },
+          enabled: secret,
+          args: [secret, true],
+        },
+      },
+      toolHosts: { main: { url: "http://h", token: [secret] } },
+    });
+    expect(JSON.stringify([m.errors, m.warnings])).not.toContain(secret);
+    expect(journal.map((l) => l.message).join("\n")).not.toContain(secret);
+  });
+});
+
+describe("command line words", () => {
+  const entry = (extra: Dict): ReturnType<typeof normalizeEntry> =>
+    normalizeEntry("n", { command: "c", ...extra }, []);
+
+  it("text and whole numbers are kept as text", () => {
+    expect(entry({ args: ["--port", 8080, "x y", ""] })?.args).toEqual(["--port", "8080", "x y", ""]);
+    expect(entry({ env: { A: 1, B: null, C: "t" } })?.env).toEqual({ A: "1", C: "t" });
+  });
+
+  it("no Python spelling reaches a command line", () => {
+    for (const bad of [true, false, 1.5, Number.NaN, Infinity, null, { a: 1 }, ["a"]]) {
+      const warnings: string[] = [];
+      expect(normalizeEntry("n", { command: "c", args: ["a", bad] }, warnings), String(bad)).toBeNull();
+      expect(warnings[0]).toContain("n/args/1");
+    }
+    expect(entry({ args: "abc" })).toBeNull();
+    expect(entry({ args: 5 })).toBeNull();
+  });
+});
+
+describe("hosts: resolution and tombstones", () => {
+  const SERVERS = {
+    "elpis-fs": { url: "http://127.0.0.1:8765/mcp/fs", "x-elpis": { role: "toolhost", families: ["fs"] } },
+  };
+
+  it("a host that cannot be read stops the resolution instead of handing over to another host", () => {
+    const m = load({
+      mcpServers: SERVERS,
+      toolHosts: {
+        main: { url: "http://main", token: 123 },
+        other: { url: "http://other", token: "t-other" },
+      },
+    });
+    expect(m.host()).toEqual({});
+    expect(m.hostBaseUrl()).toBe("");
+    expect(m.hostToken()).toBe("");
+    expect(m.host("other")).toEqual({ url: "http://other", token: "t-other" });
+  });
+
+  it("a placement block that cannot be read chooses no host implicitly", () => {
+    const m = load({ mcpServers: SERVERS, toolHosts: { a: { url: "http://a" } }, placement: { host: 5 } });
+    expect(m.host()).toEqual({});
+    expect(m.host("a")).toEqual({ url: "http://a" });
+  });
+
+  it("a host that is not declared keeps falling to main, then to the first declared", () => {
+    const m = load({
+      mcpServers: SERVERS,
+      toolHosts: { a: { url: "http://a" }, main: { url: "http://m" } },
+      placement: { host: "zzz" },
+    });
+    expect(m.host()).toEqual({ url: "http://m" });
+  });
+
+  it("the typed accessor hands over hosts, tombstones, placement and order", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "elpis-schema-mcp-"));
+    writeFileSync(
+      path.join(root, "mcp.json"),
+      JSON.stringify({
+        mcpServers: SERVERS,
+        toolHosts: { a: { url: "http://a" }, b: { token: 5 } },
+        placement: { host: "a" },
+      }),
+    );
+    process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
+    const restore = reglerEnvironnementManifeste({ racine: root });
+    oublierManifeste();
+    try {
+      const d = declaredHosts();
+      expect([...d.hosts.keys()]).toEqual(["a"]);
+      expect([...d.unreadable]).toEqual(["b"]);
+      expect(d.order).toEqual(["a", "b"]);
+      expect(d.placement).toEqual({ host: "a" });
+      expect(d.placementBlocked).toBe(false);
+    } finally {
+      restore();
+      delete process.env["APP_MCP_MANIFEST"];
+      oublierManifeste();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("allowed origins", () => {
+  afterEach(() => {
+    delete process.env["LOCAL_MCP_ALLOWED_ORIGINS"];
+    writeFileSync(path.join(DOSSIER_TEST, "config.json"), "{}");
+    invalidateConfigCache();
+  });
+  const configure = (mcp: unknown, cors: unknown): void => {
+    writeFileSync(
+      path.join(DOSSIER_TEST, "config.json"),
+      JSON.stringify({ mcp: { allowed_origins: mcp }, app: { cors_origins: cors } }),
+    );
+    invalidateConfigCache();
+  };
+
+  it("an unreadable value allows no origin; the other key still counts", () => {
+    configure(["http://a.test", 5], ["http://c.test"]);
+    expect([...allowedOrigins()]).toEqual(["http://c.test"]);
+    configure({ "http://a.test": true }, "http://c.test, http://d.test");
+    expect([...allowedOrigins()].sort()).toEqual(["http://c.test", "http://d.test"]);
+    expect(originAllowed("http://a.test")).toBe(false);
+  });
+
+  it("a wildcard port accepts ASCII digits only", () => {
+    configure(["http://a.test:*"], []);
+    expect(originAllowed("http://a.test:8080")).toBe(true);
+    expect(originAllowed("http://a.test:٨٠")).toBe(false);
+    expect(originAllowed("http://a.test:80x")).toBe(false);
+  });
+});
+
+// ── Proofs: arbitrary values never make a reader throw or mutate its input ──
+
+function generator(seed: number): () => unknown {
+  let state = seed >>> 0;
+  const next = (): number => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 2 ** 32;
+  };
+  const KEYS = [
+    "url",
+    "token",
+    "type",
+    "args",
+    "env",
+    "headers",
+    "command",
+    "enabled",
+    "x-elpis",
+    "role",
+    "families",
+    "serve",
+    "fallback",
+    "port",
+    "__proto__",
+    "constructor",
+    "host",
+    "relay",
+    "strategy",
+    "default_on",
+    "identity",
+  ];
+  const scalar = (): unknown => {
+    const pool: unknown[] = [
+      null,
+      true,
+      false,
+      0,
+      1,
+      -1,
+      1.5,
+      Number.NaN,
+      Infinity,
+      2 ** 53,
+      "",
+      " ",
+      "http",
+      "toolhost",
+      "all,-git",
+      "x",
+      "meta",
+      70000,
+    ];
+    return pool[Math.floor(next() * pool.length)];
+  };
+  const value = (depth: number): unknown => {
+    const r = next();
+    if (depth <= 0 || r < 0.4) return scalar();
+    if (r < 0.65) return Array.from({ length: Math.floor(next() * 4) }, () => value(depth - 1));
+    const out: Record<string, unknown> = {};
+    for (let i = Math.floor(next() * 5); i > 0; i--)
+      Object.defineProperty(out, KEYS[Math.floor(next() * KEYS.length)] ?? "url", {
+        value: value(depth - 1),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    return out;
+  };
+  return () => value(4);
+}
+
+describe("proofs on arbitrary values", () => {
+  const schemas = [
+    ["server entry", serverEntrySchema],
+    ["host", hostSchema],
+    ["placement", placementSchema],
+  ] as const;
+  for (const [name, schema] of schemas)
+    it(`${name}: 10000 values give a value that satisfies the schema or a refusal, and are never mutated`, () => {
+      const next = generator(name.length * 7919);
+      for (let i = 0; i < 10000; i++) {
+        const v = next();
+        const before = structuredClone(v);
+        const out = readItem(schema, v, ["n"]);
+        expect(v).toEqual(before);
+        if (out.ok) expect(schema.safeParse(out.value).success).toBe(true);
+        else expect(out.reasons.length).toBeGreaterThan(0);
+      }
+    });
+
+  it("normalizeEntry never throws and its result keeps the declared types", () => {
+    const next = generator(4242);
+    for (let i = 0; i < 10000; i++) {
+      const e = normalizeEntry("n", next(), []);
+      if (e === null) continue;
+      expect(typeof e.url).toBe("string");
+      expect(e.args.every((a) => typeof a === "string")).toBe(true);
+      expect(Object.values(e.headers).every((h) => typeof h === "string")).toBe(true);
+    }
+  });
+});
+
+describe("keys the consumers read are in the schemas", () => {
+  it("host keys read by routing and the tool host", () => {
+    for (const key of ["url", "token", "relay", "families", "serve"])
+      expect(Object.keys(hostSchema.shape)).toContain(key);
+  });
+  it("entry keys the entry model is built from", () => {
+    for (const key of [
+      "type",
+      "url",
+      "headers",
+      "command",
+      "args",
+      "env",
+      "description",
+      "enabled",
+      "x-elpis",
+    ])
+      expect(Object.keys(serverEntrySchema.shape)).toContain(key);
+  });
+});

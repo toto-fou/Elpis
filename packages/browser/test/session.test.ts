@@ -57,6 +57,20 @@ const v = JSON.parse(readFileSync(new URL("./vecteurs/navigateur.json", import.m
   constantes: { max: number; ttl: number };
 };
 
+/** Écarts voulus (le service n'envoie qu'un entier positif sûr, sous la forme `3`) : un pas booléen ou hors de la plage sûre n'est plus une capture ; `3.0` se lit `3`. */
+const ECARTS_CAPTURE = new Map<string, unknown>([
+  ['{"screenshot_step": true}', null],
+  ['{"screenshot_step": 12345678901234567890}', null],
+  [
+    '{"screenshot_step": 3.0}',
+    {
+      url: "/api/playwright/screenshot/step_sessAAAA1111_3.jpg?t=1700000000123",
+      step: 3,
+      session_id: "sessAAAA1111",
+    },
+  ],
+]);
+
 const avant = process.env["PW_OWNERS_DIR"];
 afterEach(() => {
   if (avant === undefined) delete process.env["PW_OWNERS_DIR"];
@@ -83,11 +97,9 @@ describe("vecteurs Python de _pw_session", () => {
     for (const c of v.verbes) expect(pwVerbOf(c.outil, c.args), JSON.stringify(c)).toBe(c.valeur);
     for (const c of v.captures) {
       const r = extractPwScreenshotUrl(c.outil, c.args, c.resultat, 1_700_000_000.123);
-      const pas = r?.["step"];
-      expect(
-        r === null ? null : { ...r, step: typeof pas === "bigint" ? Number(pas) : pas },
-        JSON.stringify(c),
-      ).toEqual(c.valeur);
+      expect(r, JSON.stringify(c)).toEqual(
+        ECARTS_CAPTURE.has(c.resultat) ? ECARTS_CAPTURE.get(c.resultat) : c.valeur,
+      );
     }
   });
 
@@ -161,14 +173,22 @@ describe("vecteurs Python de _pw_session", () => {
 
   it("chemins des fichiers compagnons : aucune traversée", () => {
     process.env["PW_OWNERS_DIR"] = "/srv/proprietaires";
-    for (const c of v.chemins) expect(pwOwnerPath(c.sid), String(c.sid)).toBe(c.valeur);
+    // Écart voulu : un identifiant qui n'est pas du texte (`12345678`) n'a pas de compagnon.
+    for (const c of v.chemins)
+      expect(pwOwnerPath(c.sid), String(c.sid)).toBe(typeof c.sid === "number" ? null : c.valeur);
   });
 
   it("suivi start/stop/cleanup : même mémoire, mêmes fichiers, mêmes propriétaires", async () => {
     for (const seq of v.suivis) {
       const dossier = dossierPrive();
       for (const e of seq) {
-        await trackPwSessionOwnership(e.outil, e.args, e.resultat, e.utilisateur);
+        // Écart voulu : le service rend `session_id`, jamais l'ancien synonyme `sid`.
+        await trackPwSessionOwnership(
+          e.outil,
+          e.args,
+          e.resultat.replace(/\{("session_id": "", )?"sid":/u, '{"session_id":'),
+          e.utilisateur,
+        );
         const fichiers = Object.fromEntries(
           readdirSync(dossier)
             .sort()

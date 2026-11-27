@@ -1,1 +1,1 @@
-- Sandbox: the built-in `isolated` network profile, the one every account falls back to, is no longer read from config.json. An entry of `executors.network_profiles` with that id is ignored, the built-in definition is used, and a warning says so.
+- Sandbox: the network of the built-in `isolated` profile, the one every account falls back to, cannot be changed in config.json. Its name, description and Git rule are read as written; any network setting of its entry is not read, and a warning says so.

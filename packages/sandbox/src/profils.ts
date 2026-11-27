@@ -103,7 +103,7 @@ export function oublierSignalements(): void {
   signales.clear();
 }
 
-/** Id of the built-in profile an account falls back to; its definition is the code's, never config.json's. */
+/** Id of the built-in profile an account falls back to; its network is the code's, never config.json's. */
 const FALLBACK_PROFILE_ID = "isolated";
 
 /** `_default_profiles()[0]`. */
@@ -193,18 +193,36 @@ export function gitRuleFrom(
   return { git_access: access, git_servers: servers };
 }
 
-/** The profile an entry describes, its identifier checked and its lists filtered; the built-in fallback profile for its id (warned); `null` (warned) when the entry names no valid profile. */
+/** The fallback profile read from its entry: name, description and Git rule as written, the built-in network whatever the entry asks (warned). */
+function fallbackProfileFrom(entry: NetworkProfileEntry, name: string, warn: Avertir): ProfilReseau {
+  const asked = Object.entries({
+    mode: entry.mode !== "none",
+    ips: entry.ips.length > 0,
+    domains: entry.domains.length > 0,
+    dns: entry.dns.length > 0,
+    ports: entry.ports.length > 0,
+    block_metadata: entry.block_metadata,
+    block_lan: entry.block_lan,
+    block_host: entry.block_host,
+  }).flatMap(([key, set]) => (set ? [key] : []));
+  if (asked.length > 0)
+    warn(
+      `config.json › executors.network_profiles: the network of the built-in profile ${FALLBACK_PROFILE_ID} is fixed (no network), these keys of its entry are not read: ${asked.join(", ")}`,
+    );
+  return {
+    ...profilIsole(),
+    name,
+    description: safeSlice(entry.description, 0, 200),
+    ...gitRuleFrom(entry, FALLBACK_PROFILE_ID, warn),
+  };
+}
+
+/** The profile an entry describes, its identifier checked and its lists filtered (the fallback profile keeps its built-in network); `null` (warned) when the entry names no valid profile. */
 export function networkProfileFrom(
   entry: NetworkProfileEntry,
   warn: Avertir = signalerUneFois,
 ): ProfilReseau | null {
   const id = safeSlice(entry.id.trim(), 0, 32);
-  if (id === FALLBACK_PROFILE_ID) {
-    warn(
-      `config.json › executors.network_profiles: an entry for the built-in profile ${FALLBACK_PROFILE_ID} is ignored, its built-in definition is used`,
-    );
-    return profilIsole();
-  }
   const name = safeSlice(entry.name.trim(), 0, 60);
   if (id === "" || name === "") {
     warn("network profile ignored: no id or no name");
@@ -214,6 +232,7 @@ export function networkProfileFrom(
     warn(`profil réseau ignoré : identifiant de profil invalide : ${reprPy(id)}`);
     return null;
   }
+  if (id === FALLBACK_PROFILE_ID) return fallbackProfileFrom(entry, name, warn);
   let mode: ProfilReseau["mode"] = "none";
   if (isNetworkMode(entry.mode)) mode = entry.mode;
   else warn(`network profile ${reprPy(id)}: unknown mode ${reprPy(entry.mode)}, no network`);

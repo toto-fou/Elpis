@@ -179,8 +179,8 @@ describe("vecteurs Python de firefox_tools", () => {
 
   it("charge du locateur, capture d'écran, nœuds AX", () => {
     for (const c of v.locateurs) expect(buildLocatorPayload(c.kw), JSON.stringify(c.kw)).toEqual(c.valeur);
-    // Écarts voulus : la réponse du service a une forme précise ; une capture qui ne l'a pas donne l'enveloppe `invalid_response`, une inspection sans `interactives` ne donne aucun nœud.
-    const illisible = {
+    // Wanted deviations: a screenshot reply that is not a service reply gives the `invalid_response` envelope (cases 3 to 5 of the vectors), and none of the vector shapes of an inspection is a service reply (it has no `interactives`), so none is readable.
+    const unreadable = {
       ok: false,
       error: "invalid_response",
       message: "The browser service sent a screenshot reply that could not be read.",
@@ -189,11 +189,9 @@ describe("vecteurs Python de firefox_tools", () => {
       expect(
         screenshotResult(c.r, { fullPage: c.kw.full_page, target: c.kw.target }),
         JSON.stringify(c.r),
-      ).toEqual([3, 4, 5].includes(i) ? illisible : c.valeur),
+      ).toEqual([3, 4, 5].includes(i) ? unreadable : c.valeur),
     );
-    v.inspections.forEach((c, i) =>
-      expect(axExtractNodesFromInspect(c.r), JSON.stringify(c.r)).toEqual(i >= 3 && i <= 7 ? [] : c.valeur),
-    );
+    for (const c of v.inspections) expect(axExtractNodesFromInspect(c.r), JSON.stringify(c.r)).toBeNull();
   });
 
   it(`résultats rognés au budget (${v.budget} caractères JSON), enveloppe partielle au-delà du double`, () => {

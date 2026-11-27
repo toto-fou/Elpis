@@ -47,7 +47,7 @@ import { urlCouranteDeSession } from "../src/url-session";
 const ABSENT = Symbol("absent");
 const PROBE = process.env["PROBE_OUT"];
 const recorded: Record<string, string> = {};
-const vus = new Set<string>();
+const seen = new Set<string>();
 
 const show = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) =>
@@ -73,17 +73,17 @@ async function pin(id: string, produce: () => unknown): Promise<void> {
     return;
   }
   const cut = id.lastIndexOf("/");
-  const groupe = EXPECTED[id.slice(0, cut)];
+  const group = EXPECTED[id.slice(0, cut)];
   const label = id.slice(cut + 1);
-  vus.add(id);
-  const attendu =
-    groupe === undefined
+  seen.add(id);
+  const expected =
+    group === undefined
       ? undefined
-      : (Object.entries(groupe[1]).find(([, l]) => l.includes(label))?.[0] ?? groupe[0]);
-  expect(out, id).toBe(attendu);
+      : (Object.entries(group[1]).find(([, l]) => l.includes(label))?.[0] ?? group[0]);
+  expect(out, id).toBe(expected);
 }
 
-const FORMES: [string, unknown][] = [
+const FORMS: [string, unknown][] = [
   ["absent", ABSENT],
   ["null", null],
   ["string", "abc"],
@@ -96,8 +96,8 @@ const FORMES: [string, unknown][] = [
   ["array", ["x"]],
   ["object", { a: 1 }],
 ];
-const forms = (normal: unknown): [string, unknown][] => [["normal", normal], ...FORMES];
-const avec = (base: Record<string, unknown>, key: string, value: unknown): Record<string, unknown> => {
+const forms = (normal: unknown): [string, unknown][] => [["normal", normal], ...FORMS];
+const withField = (base: Record<string, unknown>, key: string, value: unknown): Record<string, unknown> => {
   const o = { ...base };
   if (value === ABSENT) delete o[key];
   else o[key] = value;
@@ -111,7 +111,7 @@ async function grid(
 ): Promise<void> {
   for (const key of Object.keys(base))
     for (const [label, value] of forms(base[key]))
-      await pin(`${group}/${key}/${label}`, () => fn(avec(base, key, value)));
+      await pin(`${group}/${key}/${label}`, () => fn(withField(base, key, value)));
 }
 const PROTO = JSON.parse(
   '{"__proto__": {"error": "inherited", "action": "inherited"}, "constructor": 5}',
@@ -119,31 +119,30 @@ const PROTO = JSON.parse(
 
 // ── Fake browser service ──
 
-let dossier = "";
-let serveur: Server;
+let dir = "";
+let server: Server;
 let socket = "";
-let rep = { statut: 200, texte: "{}" };
+let rep = { status: 200, text: "{}" };
 beforeAll(async () => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-nav-caract-"));
-  socket = join(dossier, "s.sock");
-  serveur = createServer((_req, res) => {
-    res.writeHead(rep.statut, { "content-type": "application/json" });
-    res.end(rep.texte);
+  dir = mkdtempSync(join(tmpdir(), "elpis-nav-caract-"));
+  socket = join(dir, "s.sock");
+  server = createServer((_req, res) => {
+    res.writeHead(rep.status, { "content-type": "application/json" });
+    res.end(rep.text);
   });
-  await new Promise<void>((fin) => serveur.listen(socket, fin));
-  process.env["PW_OWNERS_DIR"] = join(dossier, "owners");
+  await new Promise<void>((fin) => server.listen(socket, fin));
+  process.env["PW_OWNERS_DIR"] = join(dir, "owners");
 });
 afterAll(async () => {
-  serveur.closeAllConnections();
-  await new Promise<void>((fin) => serveur.close(() => fin()));
-  rmSync(dossier, { recursive: true, force: true });
+  server.closeAllConnections();
+  await new Promise<void>((fin) => server.close(() => fin()));
+  rmSync(dir, { recursive: true, force: true });
   delete process.env["PW_OWNERS_DIR"];
 });
-const service = (): { socket: string; jeton: string } => ({ socket, jeton: "" });
-const client = (): ClientNavigateur =>
-  new ClientNavigateur({ owner: "alice", service: service(), delaiS: 5 });
-const reponse = (statut: number, corps: unknown): void => {
-  rep = { statut, texte: typeof corps === "string" ? corps : show(corps) };
+const svc = (): { socket: string; jeton: string } => ({ socket, jeton: "" });
+const client = (): ClientNavigateur => new ClientNavigateur({ owner: "alice", service: svc(), delaiS: 5 });
+const reply = (status: number, body: unknown): void => {
+  rep = { status, text: typeof body === "string" ? body : show(body) };
 };
 let warnings: string[] = [];
 beforeEach(() => {
@@ -155,7 +154,7 @@ afterEach(() => brancherJournal(null));
 // ── 1. Error reply of the service ──
 
 describe("error reply read by req", () => {
-  const corps = {
+  const body = {
     error: "boom",
     code: "my_code",
     fix: "do x",
@@ -165,15 +164,15 @@ describe("error reply read by req", () => {
     suggestions: ["a"],
   };
   it("each field in each form, status 500", async () => {
-    await grid("req500", corps, async (o) => (reponse(500, o), client().req("GET", "/x")));
+    await grid("req500", body, async (o) => (reply(500, o), client().req("GET", "/x")));
   });
   it("error and code on other statuses", async () => {
-    for (const statut of [404, 410, 200])
+    for (const status of [404, 410, 200])
       for (const key of ["error", "code"])
-        for (const [label, value] of forms(corps[key as "error" | "code"]))
+        for (const [label, value] of forms(body[key as "error" | "code"]))
           await pin(
-            `req${statut}/${key}/${label}`,
-            async () => (reponse(statut, avec(corps, key, value)), client().req("GET", "/x")),
+            `req${status}/${key}/${label}`,
+            async () => (reply(status, withField(body, key, value)), client().req("GET", "/x")),
           );
   });
   it("whole bodies", async () => {
@@ -192,12 +191,9 @@ describe("error reply read by req", () => {
         '{"error":"boom","code":"c4","ok":true,"status":"x","owner":"o","message":"m","extra":{"k":1.0}}',
       ],
     ];
-    for (const statut of [500, 200, 404])
-      for (const [label, texte] of bodies)
-        await pin(
-          `reqbody${statut}/${label}`,
-          async () => (reponse(statut, texte), client().req("GET", "/x")),
-        );
+    for (const status of [500, 200, 404])
+      for (const [label, text] of bodies)
+        await pin(`reqbody${status}/${label}`, async () => (reply(status, text), client().req("GET", "/x")));
   });
 });
 
@@ -209,15 +205,15 @@ describe("snapshot and result read by finishAct, axGetCurrentUrl, urlCouranteDeS
       await pin(
         `finishAct-snapshot-error/${label}`,
         async () => (
-          reponse(200, avec({ page: 1 }, "error", value)),
+          reply(200, withField({ page: 1 }, "error", value)),
           client().finishAct({ ok: true }, "s1", true)
         ),
       );
       await pin(
         `finishAct-result-error/${label}`,
         async () => (
-          reponse(200, { page: 1 }),
-          client().finishAct(avec({ ok: true }, "error", value), "s1", true)
+          reply(200, { page: 1 }),
+          client().finishAct(withField({ ok: true }, "error", value), "s1", true)
         ),
       );
     }
@@ -229,7 +225,7 @@ describe("snapshot and result read by finishAct, axGetCurrentUrl, urlCouranteDeS
     ] as const)
       await pin(
         `finishAct-snapshot-body/${label}`,
-        async () => (reponse(200, snap), client().finishAct({ ok: true }, "s1", true)),
+        async () => (reply(200, snap), client().finishAct({ ok: true }, "s1", true)),
       );
     for (const [label, result] of [
       ["array", [1]],
@@ -239,31 +235,31 @@ describe("snapshot and result read by finishAct, axGetCurrentUrl, urlCouranteDeS
     ] as const)
       await pin(
         `finishAct-result-type/${label}`,
-        async () => (reponse(200, { page: 1 }), client().finishAct(result, "s1", true)),
+        async () => (reply(200, { page: 1 }), client().finishAct(result, "s1", true)),
       );
   });
   it("urls", async () => {
     for (const [label, value] of forms("http://a.example/")) {
       await pin(
         `axGetCurrentUrl/${label}`,
-        async () => (reponse(200, avec({ url: "x" }, "url", value)), client().axGetCurrentUrl("s1")),
+        async () => (reply(200, withField({ url: "x" }, "url", value)), client().axGetCurrentUrl("s1")),
       );
       await pin(
         `urlCouranteDeSession-url/${label}`,
         async () => (
-          reponse(200, avec({ current_url: "http://c.example/" }, "url", value)),
-          urlCouranteDeSession(service(), "alice", "abcdefgh1")
+          reply(200, withField({ current_url: "http://c.example/" }, "url", value)),
+          urlCouranteDeSession(svc(), "alice", "abcdefgh1")
         ),
       );
       await pin(
         `urlCouranteDeSession-current_url/${label}`,
         async () => (
-          reponse(200, avec({ url: "" }, "current_url", value)),
-          urlCouranteDeSession(service(), "alice", "abcdefgh1")
+          reply(200, withField({ url: "" }, "current_url", value)),
+          urlCouranteDeSession(svc(), "alice", "abcdefgh1")
         ),
       );
     }
-    for (const [label, texte, statut] of [
+    for (const [label, text, status] of [
       ["array", "[1]", 200],
       ["null", "null", 200],
       ["string", '"http://s.example/"', 200],
@@ -274,11 +270,11 @@ describe("snapshot and result read by finishAct, axGetCurrentUrl, urlCouranteDeS
     ] as const) {
       await pin(
         `urlCouranteDeSession-body/${label}`,
-        async () => (reponse(statut, texte), urlCouranteDeSession(service(), "alice", "abcdefgh1")),
+        async () => (reply(status, text), urlCouranteDeSession(svc(), "alice", "abcdefgh1")),
       );
       await pin(
         `axGetCurrentUrl-body/${label}`,
-        async () => (reponse(statut, texte), client().axGetCurrentUrl("s1")),
+        async () => (reply(status, text), client().axGetCurrentUrl("s1")),
       );
     }
   });
@@ -295,7 +291,7 @@ describe("screenshot and inspection replies", () => {
       error: ABSENT,
     };
     await grid("screenshotResult", base, (o) =>
-      screenshotResult(avec(o, "error", o["error"]), { target: "t" }),
+      screenshotResult(withField(o, "error", o["error"]), { target: "t" }),
     );
     for (const [label, value] of forms({ screenshot: "x.png" }))
       await pin(`screenshotResult-whole/${label}`, () =>
@@ -308,11 +304,11 @@ describe("screenshot and inspection replies", () => {
     for (const key of Object.keys(item))
       for (const [label, value] of forms(item[key as keyof typeof item]))
         await pin(`axExtract-item-${key}/${label}`, () =>
-          axExtractNodesFromInspect({ interactives: [avec(item, key, value)] }),
+          axExtractNodesFromInspect({ interactives: [withField(item, key, value)] }),
         );
     for (const [label, value] of forms([item]))
       await pin(`axExtract-interactives/${label}`, () =>
-        axExtractNodesFromInspect(avec({}, "interactives", value)),
+        axExtractNodesFromInspect(withField({}, "interactives", value)),
       );
     for (const [label, value] of forms({ interactives: [item] }))
       await pin(`axExtract-whole/${label}`, () =>
@@ -331,10 +327,10 @@ describe("session ownership readers", () => {
   const SID_A = "SESSIONAAA1";
   const SID_B = "SESSIONBBB1";
   it("pwVerbOf", async () => {
-    for (const outil of ["pw_session", "pw_act", "pw_page", "unknown_tool", "constructor", "__proto__"])
+    for (const tool of ["pw_session", "pw_act", "pw_page", "unknown_tool", "constructor", "__proto__"])
       for (const key of ["action", "do", "op"])
         for (const [label, value] of forms("go"))
-          await pin(`pwVerbOf-${outil}-${key}/${label}`, () => pwVerbOf(outil, avec({}, key, value)));
+          await pin(`pwVerbOf-${tool}-${key}/${label}`, () => pwVerbOf(tool, withField({}, key, value)));
     for (const [label, value] of forms({ action: "go" }))
       await pin(`pwVerbOf-args/${label}`, () => pwVerbOf("pw_session", value === ABSENT ? undefined : value));
     await pin("pwVerbOf-args/proto", () => pwVerbOf("pw_page", PROTO));
@@ -351,50 +347,51 @@ describe("session ownership readers", () => {
     ];
     for (const [label, value] of ids) {
       const v = value === ABSENT ? undefined : value;
-      await pin(`pwOwnerPath/${label}`, () => pwOwnerPath(v)?.split("/").at(-1) ?? null);
-      await pin(`getPwSessionOwner/${label}`, () => getPwSessionOwner(v));
+      if (typeof v === "string") {
+        await pin(`pwOwnerPath/${label}`, () => pwOwnerPath(v)?.split("/").at(-1) ?? null);
+        await pin(`getPwSessionOwner/${label}`, () => getPwSessionOwner(v));
+      }
       await pin(`refusSessionDAutrui/${label}`, () => refusSessionDAutrui(v, "alice"));
     }
     await registerPwSessionOwner("12345678", "alice");
     await pin("refusSessionDAutrui-registered-text-id/number8", () => refusSessionDAutrui(12345678, "alice"));
-    await pin("getPwSessionOwner-registered-text-id/number8", () => getPwSessionOwner(12345678));
     await unregisterPwSessionOwner("12345678");
   });
   it("trackPwSessionOwnership", async () => {
-    const remise = async (): Promise<void> => {
+    const reset = async (): Promise<void> => {
       await unregisterPwSessionOwner(SID_A);
       await unregisterPwSessionOwner(SID_B);
     };
-    const suivre = async (args: unknown, resultat: unknown, avant = false): Promise<unknown> => {
-      await remise();
-      if (avant) await registerPwSessionOwner(SID_A, "alice");
-      await trackPwSessionOwnership("pw_session", args, resultat, "alice");
+    const follow = async (args: unknown, result: unknown, before = false): Promise<unknown> => {
+      await reset();
+      if (before) await registerPwSessionOwner(SID_A, "alice");
+      await trackPwSessionOwnership("pw_session", args, result, "alice");
       const s = [await getPwSessionOwner(SID_A), await getPwSessionOwner(SID_B)];
-      await remise();
+      await reset();
       return s;
     };
     for (const key of ["session_id", "sid"])
       for (const [label, value] of forms(SID_B))
         await pin(`track-start-${key}/${label}`, () =>
-          suivre(
+          follow(
             { action: "start" },
-            show(avec({ session_id: "x".repeat(9), sid: "y".repeat(9) }, key, value)),
+            show(withField({ session_id: "x".repeat(9), sid: "y".repeat(9) }, key, value)),
           ),
         );
     for (const key of ["ok", "error"])
       for (const [label, value] of forms(key === "ok" ? true : ""))
         await pin(`track-stop-${key}/${label}`, () =>
-          suivre({ action: "stop", session_id: SID_A }, show(avec({}, key, value)), true),
+          follow({ action: "stop", session_id: SID_A }, show(withField({}, key, value)), true),
         );
     for (const [label, value] of forms(SID_A))
       await pin(`track-stop-args-session_id/${label}`, () =>
-        suivre(avec({ action: "stop" }, "session_id", value), show({ ok: true }), true),
+        follow(withField({ action: "stop" }, "session_id", value), show({ ok: true }), true),
       );
     for (const [label, value] of forms({ action: "start" }))
       await pin(`track-args/${label}`, () =>
-        suivre(value === ABSENT ? undefined : value, show({ session_id: SID_B })),
+        follow(value === ABSENT ? undefined : value, show({ session_id: SID_B })),
       );
-    for (const [label, resultat] of [
+    for (const [label, result] of [
       ["undefined", undefined],
       ["null", null],
       ["empty", ""],
@@ -405,13 +402,13 @@ describe("session ownership readers", () => {
       ["broken", "{x"],
       ["proto", `{"__proto__": {"session_id": "${SID_B}"}}`],
     ] as const) {
-      await pin(`track-result-start/${label}`, () => suivre({ action: "start" }, resultat));
+      await pin(`track-result-start/${label}`, () => follow({ action: "start" }, result));
       await pin(`track-result-stop/${label}`, () =>
-        suivre({ action: "stop", session_id: SID_A }, resultat, true),
+        follow({ action: "stop", session_id: SID_A }, result, true),
       );
     }
     await pin("track-cleanup/cleanup", async () => {
-      await remise();
+      await reset();
       await registerPwSessionOwner(SID_A, "alice");
       await trackPwSessionOwnership("pw_session", { action: "cleanup" }, "{}", "alice");
       return getPwSessionOwner(SID_A);
@@ -423,7 +420,7 @@ describe("session ownership readers", () => {
     for (const key of Object.keys(data))
       for (const [label, value] of forms(data[key as keyof typeof data]))
         await pin(`screenshotUrl-${key}/${label}`, () =>
-          extractPwScreenshotUrl("pw_page", { session_id: sid }, show(avec(data, key, value)), 1000),
+          extractPwScreenshotUrl("pw_page", { session_id: sid }, show(withField(data, key, value)), 1000),
         );
     for (const [label, value] of [
       ["bigint", 5n],
@@ -441,12 +438,12 @@ describe("session ownership readers", () => {
     for (const key of ["session_id", "sid"])
       for (const [label, value] of forms(sid)) {
         await pin(`screenshotUrl-args-${key}/${label}`, () =>
-          extractPwScreenshotUrl("pw_page", avec({}, key, value), show(data), 1000),
+          extractPwScreenshotUrl("pw_page", withField({}, key, value), show(data), 1000),
         );
         await pin(`visionCapture-args-${key}/${label}`, () =>
           extractPwVisionCapture(
             "pw_page",
-            avec({ action: "inspect" }, key, value),
+            withField({ action: "inspect" }, key, value),
             show({ vision_screenshot: `vision_${sid}_2.jpg` }),
           ),
         );
@@ -465,14 +462,14 @@ describe("session ownership readers", () => {
         extractPwVisionCapture(
           "pw_page",
           { action: "inspect", session_id: sid },
-          show(avec({}, "vision_screenshot", value)),
+          show(withField({}, "vision_screenshot", value)),
         ),
       );
     for (const [label, value] of forms({ session_id: sid }))
       await pin(`screenshotUrl-args/${label}`, () =>
         extractPwScreenshotUrl("pw_page", value === ABSENT ? undefined : value, show(data), 1000),
       );
-    for (const [label, resultat] of [
+    for (const [label, result] of [
       ["undefined", undefined],
       ["empty", ""],
       ["object", data],
@@ -482,10 +479,10 @@ describe("session ownership readers", () => {
       ["proto", '{"__proto__": {"screenshot_step": 3}}'],
     ] as const) {
       await pin(`screenshotUrl-result/${label}`, () =>
-        extractPwScreenshotUrl("pw_page", { session_id: sid }, resultat, 1000),
+        extractPwScreenshotUrl("pw_page", { session_id: sid }, result, 1000),
       );
       await pin(`visionCapture-result/${label}`, () =>
-        extractPwVisionCapture("pw_page", { action: "inspect", session_id: sid }, resultat),
+        extractPwVisionCapture("pw_page", { action: "inspect", session_id: sid }, result),
       );
     }
   });
@@ -504,7 +501,7 @@ describe("detectSessionUrl and AX rows", () => {
   });
   const SITE = "s.example";
   const URL_PAGE = `https://${SITE}/page`;
-  const etat = async (): Promise<unknown> => ({
+  const state = async (): Promise<unknown> => ({
     nodes: await t.base.all(
       "SELECT n.path, p.node_key AS parent, n.node_type, n.region_tag, n.role, n.name, n.node_key, n.verified_count, n.stale FROM ax_nodes n LEFT JOIN ax_nodes p ON p.id = n.parent_id ORDER BY n.id",
     ),
@@ -512,11 +509,11 @@ describe("detectSessionUrl and AX rows", () => {
       "SELECT strategy, value, success_count, failure_count FROM ax_selectors ORDER BY id",
     ),
   });
-  const vider = async (): Promise<void> => {
+  const clear = async (): Promise<void> => {
     await t.base.run("DELETE FROM ax_selectors");
     await t.base.run("DELETE FROM ax_nodes");
   };
-  const graine = async (stale = 1): Promise<number> => {
+  const seed = async (stale = 1): Promise<number> => {
     const id = await t.base.insertId(
       "INSERT INTO ax_nodes (site, path, parent_id, node_type, region_tag, role, name, node_key, verified_count, last_ok, stale) VALUES (?, '/page', NULL, 'element', 'body', 'button', 'OK', 'button:ok', 5, 1, ?)",
       [SITE, stale],
@@ -528,7 +525,7 @@ describe("detectSessionUrl and AX rows", () => {
     return id;
   };
   it("detectSessionUrl", async () => {
-    const lire = async (): Promise<string | null> => "http://current.example/";
+    const read = async (): Promise<string | null> => "http://current.example/";
     const sid = "abcdef012345";
     const msg = { role: "tool", content: `{"session_id": "${sid}"}` };
     for (const [label, value] of [
@@ -538,11 +535,11 @@ describe("detectSessionUrl and AX rows", () => {
       ["proto", PROTO],
     ] as const)
       await pin(`detectSessionUrl-message/${label}`, () =>
-        detectSessionUrl([value === ABSENT ? undefined : value], "alice", lire),
+        detectSessionUrl([value === ABSENT ? undefined : value], "alice", read),
       );
     for (const [label, value] of forms(msg.content))
       await pin(`detectSessionUrl-content/${label}`, () =>
-        detectSessionUrl([avec(msg, "content", value)], "alice", lire),
+        detectSessionUrl([withField(msg, "content", value)], "alice", read),
       );
     for (const [label, list] of [
       ["null", null],
@@ -551,11 +548,11 @@ describe("detectSessionUrl and AX rows", () => {
       ["null-element", [null, msg]],
       ["older-first", [msg, { role: "user", content: "x" }]],
     ] as const)
-      await pin(`detectSessionUrl-list/${label}`, () => detectSessionUrl(list, "alice", lire));
+      await pin(`detectSessionUrl-list/${label}`, () => detectSessionUrl(list, "alice", read));
   });
   it("recordAction reads the reply of the action and its ancestors", async () => {
     const result = { status: "ok", error: "", url: URL_PAGE };
-    const enregistrer = async (a: Record<string, unknown>): Promise<unknown> => {
+    const record = async (a: Record<string, unknown>): Promise<unknown> => {
       const r = await recordAction(t.base, {
         url: URL_PAGE,
         role: "button",
@@ -564,28 +561,28 @@ describe("detectSessionUrl and AX rows", () => {
         locatorKw: { css: "a.b" },
         ...a,
       } as never);
-      const s = [r, await etat()];
-      await vider();
+      const s = [r, await state()];
+      await clear();
       return s;
     };
     for (const key of ["error", "url"])
       for (const [label, value] of forms(result[key as "error" | "url"]))
         await pin(`recordAction-result-${key}/${label}`, () =>
-          enregistrer({ result: avec(result, key, value) }),
+          record({ result: withField(result, key, value) }),
         );
     for (const [label, value] of forms(result))
       await pin(`recordAction-result/${label}`, () =>
-        enregistrer({ result: value === ABSENT ? undefined : value }),
+        record({ result: value === ABSENT ? undefined : value }),
       );
     const anc = { role: "navigation", tag: "nav", name: "Menu" };
     for (const key of Object.keys(anc))
       for (const [label, value] of forms(anc[key as keyof typeof anc]))
         await pin(`recordAction-ancestor-${key}/${label}`, () =>
-          enregistrer({ ancestors: [avec(anc, key, value)] }),
+          record({ ancestors: [withField(anc, key, value)] }),
         );
     for (const [label, value] of forms([anc]))
       await pin(`recordAction-ancestors/${label}`, () =>
-        enregistrer({ ancestors: value === ABSENT ? undefined : value }),
+        record({ ancestors: value === ABSENT ? undefined : value }),
       );
   });
   it("recordInspection reads the nodes found on the page", async () => {
@@ -593,25 +590,25 @@ describe("detectSessionUrl and AX rows", () => {
     for (const key of Object.keys(item))
       for (const [label, value] of forms(item[key as keyof typeof item]))
         await pin(`recordInspection-item-${key}/${label}`, async () => {
-          await graine();
+          await seed();
           try {
-            const presents = axExtractNodesFromInspect({ interactives: [avec(item, key, value)] });
-            return [await recordInspection(t.base, URL_PAGE, presents as never), await etat()];
+            const presents = axExtractNodesFromInspect({ interactives: [withField(item, key, value)] });
+            return [await recordInspection(t.base, URL_PAGE, presents), await state()];
           } finally {
-            await vider();
+            await clear();
           }
         });
   });
   it("rows: stale flags and counts", async () => {
-    await graine(0);
+    await seed(0);
     for (const stale of [0, 1, 2, null])
       await pin(`rows-stale/${String(stale)}`, async () => {
         await t.base
           .run("UPDATE ax_nodes SET stale = ?", [stale])
           .catch((e: unknown) => (e as Error).message);
-        const arbre = await loadDomTree(t.base, SITE, { includeStale: true });
+        const tree = await loadDomTree(t.base, SITE, { includeStale: true });
         return [
-          [...arbre.values()].map((p) => [...p.byId.values()].map((n) => n.stale)),
+          [...tree.values()].map((p) => [...p.byId.values()].map((n) => n.stale)),
           await searchNodes(t.base, SITE, "ok"),
         ];
       });
@@ -627,7 +624,7 @@ describe("detectSessionUrl and AX rows", () => {
         await t.base.run("DELETE FROM ax_transitions");
         await t.base.run(
           "INSERT INTO ax_transitions (site, from_path, action_node_id, to_path, verified_count, last_ok) VALUES (?, '/a', ?, '/b', 2, 1)",
-          [SITE, id?.["id"]],
+          [SITE, id?.["id"] ?? 0],
         );
         const r = (await findPath(t.base, SITE, "/b", "/a")) as { found?: unknown; steps?: unknown[] };
         return { found: r.found, steps: r.steps?.length };
@@ -638,7 +635,7 @@ describe("detectSessionUrl and AX rows", () => {
 // ── 6. Network policy (security): verdicts per destination, profile mode and allowlist ──
 
 describe("browser destination verdicts", () => {
-  const hote: HoteNavigateur = {
+  const host: HoteNavigateur = {
     adresses: ["192.168.50.5", "2001:db8::5"]
       .map((a) => adresseIpOuNul(a))
       .filter((a): a is AdresseIp => a !== null),
@@ -653,24 +650,24 @@ describe("browser destination verdicts", () => {
     "prive.example": ["10.1.2.3"],
     "double.example": ["93.184.216.34", "2001:db8::50"],
   };
-  const resoudre = async (nom: string): Promise<string[]> => {
-    const a = TABLE[nom];
-    if (a === undefined) throw new Error(`getaddrinfo ENOTFOUND ${nom}`);
+  const resolveHost = async (name: string): Promise<string[]> => {
+    const a = TABLE[name];
+    if (a === undefined) throw new Error(`getaddrinfo ENOTFOUND ${name}`);
     return a;
   };
   const verdict = async (
-    profil: Record<string, unknown>,
-    nom: string,
+    profile: Record<string, unknown>,
+    name: string,
     port = 443,
     allowlist: unknown = [],
   ): Promise<unknown> => {
     const v = await jugeRelaisBac(
-      () => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [], ...profil }) as never,
-      { allowlist, hote, resoudre },
-    )(nom, port);
+      () => ({ id: "web", mode: "bridge", ips: [], domains: [], ports: [], ...profile }) as never,
+      { allowlist, hote: host, resoudre: resolveHost },
+    )(name, port);
     return v.ok ? { ok: true, adresses: v.adresses } : { ok: false, motif: v.motif };
   };
-  const HOTES = [
+  const HOSTS = [
     "127.0.0.1",
     "::1",
     "169.254.169.254",
@@ -697,11 +694,11 @@ describe("browser destination verdicts", () => {
       ["array", ["bridge"]],
     ];
     for (const [label, mode] of modes)
-      for (const h of HOTES)
+      for (const h of HOSTS)
         await pin(`mode-${h}/${label}`, () =>
           verdict({ mode, ips: ["93.184.216.0/24"], domains: ["lan.example"], ports: [443] }, h),
         );
-    const listes: [string, unknown][] = [
+    const lists: [string, unknown][] = [
       ["array", ["intranet.lan"]],
       ["text-comma", "intranet.lan, 10.0.0.0/8"],
       ["star", "*.lan"],
@@ -711,8 +708,8 @@ describe("browser destination verdicts", () => {
       ["network", ["10.0.0.0/24"]],
       ["case", ["LAN.EXAMPLE ", " Intranet.LAN"]],
     ];
-    for (const [label, liste] of listes)
-      for (const h of HOTES) await pin(`allowlist-${h}/${label}`, () => verdict({}, h, 443, liste));
+    for (const [label, list] of lists)
+      for (const h of HOSTS) await pin(`allowlist-${h}/${label}`, () => verdict({}, h, 443, list));
   });
   it("profile protections and ports", async () => {
     const base = {
@@ -732,7 +729,7 @@ describe("browser destination verdicts", () => {
       ] as const)
         for (const h of ["example.org", "lan.example", "prive.example", "meta.example", "127.0.0.1"])
           await pin(`protection-${key}-${h}/${label}`, () =>
-            verdict({ ...base, mode: "bridge", ...avec({}, key, value) }, h),
+            verdict({ ...base, mode: "bridge", ...withField({}, key, value) }, h),
           );
     for (const port of [443, 80, 0, 65535])
       await pin(`port/${port}`, () => verdict(base, "example.org", port));
@@ -962,27 +959,28 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":\"x.png\",\"screenshot_url\":\"/api/playwright/screenshot/x.png\",\"full_page\":false}": ["normal"],
     "{\"ok\":true,\"action\":\"screenshot\",\"screenshot\":null,\"screenshot_url\":null,\"full_page\":false}": ["object","proto"],
   }],
-  "axExtract-item-role": ["[]", {
-    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal","empty"],
-    "[{\"role\":\"abc\",\"name\":\"Go\"}]": ["string"],
+  "axExtract-item-role": ["{\"nodes\":[],\"complete\":false}", {
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","empty"],
+    "{\"nodes\":[{\"role\":\"abc\",\"name\":\"Go\"}],\"complete\":true}": ["string"],
   }],
-  "axExtract-item-type": ["[]", {
-    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal","string","empty"],
+  "axExtract-item-type": ["{\"nodes\":[],\"complete\":false}", {
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","string","empty"],
   }],
-  "axExtract-item-name": ["[]", {
-    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal","empty"],
-    "[{\"role\":\"button\",\"name\":\"abc\"}]": ["string"],
+  "axExtract-item-name": ["{\"nodes\":[],\"complete\":false}", {
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","empty"],
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"abc\"}],\"complete\":true}": ["string"],
   }],
-  "axExtract-item-text": ["[]", {
-    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal","string","empty"],
+  "axExtract-item-text": ["{\"nodes\":[],\"complete\":false}", {
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal","string","empty"],
   }],
-  "axExtract-interactives": ["[]", {
-    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal"],
+  "axExtract-interactives": ["null", {
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal"],
+    "{\"nodes\":[],\"complete\":false}": ["array"],
   }],
-  "axExtract-whole": ["[]", {
-    "[{\"role\":\"button\",\"name\":\"Go\"}]": ["normal"],
+  "axExtract-whole": ["null", {
+    "{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":true}": ["normal"],
   }],
-  "axExtract-items": ["[]", {}],
+  "axExtract-items": ["{\"nodes\":[{\"role\":\"button\",\"name\":\"Go\"}],\"complete\":false}", {}],
   "pwVerbOf-pw_session-action": ["\"\"", {
     "\"go\"": ["normal"],
     "\"abc\"": ["string"],
@@ -1036,7 +1034,6 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
     "null": ["absent","null","empty"],
   }],
   "refusSessionDAutrui-registered-text-id": ["{\"ok\":false,\"error\":\"not_your_session\",\"message\":\"unknown browser session for this account\",\"fix\":\"pw_session(action='start', url=…) opens (or finds) your own\"}", {}],
-  "getPwSessionOwner-registered-text-id": ["null", {}],
   "track-start-session_id": ["[null,null]", {
     "[null,\"alice\"]": ["normal"],
   }],
@@ -1060,7 +1057,7 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "track-cleanup": ["\"alice\"", {}],
   "screenshotUrl-screenshot": ["null", {
     "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
-    "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_7.jpg?t=1000000\",\"step\":7,\"session_id\":\"abcdef012345\"}": ["absent","null","string","empty"],
+    "{\"url\":\"/api/playwright/screenshot/step_abcdef012345_7.jpg?t=1000000\",\"step\":7,\"session_id\":\"abcdef012345\"}": ["absent","null","string","empty","object"],
   }],
   "screenshotUrl-screenshot_step": ["null", {
     "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal","absent","number"],
@@ -1074,15 +1071,9 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "visionCapture-args-session_id": ["null", {
     "\"vision_abcdef012345_2.jpg\"": ["normal"],
   }],
-  "screenshotUrl-args-sid": ["null", {
-    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["normal"],
-  }],
-  "visionCapture-args-sid": ["null", {
-    "\"vision_abcdef012345_2.jpg\"": ["normal"],
-  }],
-  "screenshotUrl-args-both": ["null", {
-    "{\"url\":\"/api/playwright/screenshot/shot_abcdef012345_4.png?t=1000000\",\"step\":4,\"session_id\":\"abcdef012345\"}": ["session_id-empty-sid-valid"],
-  }],
+  "screenshotUrl-args-sid": ["null", {}],
+  "visionCapture-args-sid": ["null", {}],
+  "screenshotUrl-args-both": ["null", {}],
   "visionCapture-name": ["null", {
     "\"vision_abcdef012345_2.jpg\"": ["normal"],
   }],
@@ -1109,33 +1100,34 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
   "recordAction-result": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal","object"],
   }],
-  "recordAction-ancestor-role": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
+  "recordAction-ancestor-role": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"abc\",\"role\":\"abc\",\"name\":\"Menu\",\"node_key\":\"abc:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"abc:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["string"],
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"nav\",\"role\":\"nav\",\"name\":\"Menu\",\"node_key\":\"nav:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"nav:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["empty"],
   }],
-  "recordAction-ancestor-tag": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
+  "recordAction-ancestor-tag": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal","string","empty"],
   }],
-  "recordAction-ancestor-name": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
+  "recordAction-ancestor-name": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"abc\",\"node_key\":\"navigation:abc\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:abc\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["string"],
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"\",\"node_key\":\"region:navigation\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:navigation\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["empty"],
   }],
-  "recordAction-ancestors": ["[null,{\"nodes\":[],\"selectors\":[]}]", {
+  "recordAction-ancestors": ["[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]", {
     "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"navigation\",\"role\":\"navigation\",\"name\":\"Menu\",\"node_key\":\"navigation:menu\",\"verified_count\":1,\"stale\":0},{\"path\":\"/page\",\"parent\":\"navigation:menu\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["normal"],
-    "[\"saved\",{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"region\",\"region_tag\":\"body\",\"role\":\"region\",\"name\":\"body\",\"node_key\":\"region:body\",\"verified_count\":0,\"stale\":0},{\"path\":\"/page\",\"parent\":\"region:body\",\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"Go\",\"node_key\":\"button:go\",\"verified_count\":1,\"stale\":0}],\"selectors\":[{\"strategy\":\"role_name\",\"value\":\"button|Go\",\"success_count\":1,\"failure_count\":0},{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":1,\"failure_count\":0}]}]": ["absent","null"],
   }],
-  "recordInspection-item-role": ["[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]", {
+  "recordInspection-item-role": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
     "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","empty"],
+    "[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]": ["string"],
   }],
-  "recordInspection-item-type": ["[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]", {
+  "recordInspection-item-type": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
     "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","string","empty"],
   }],
-  "recordInspection-item-name": ["[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]", {
+  "recordInspection-item-name": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
     "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","empty"],
+    "[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]": ["string"],
   }],
-  "recordInspection-item-text": ["[{\"revived\":0,\"deleted\":1},{\"nodes\":[],\"selectors\":[]}]", {
+  "recordInspection-item-text": ["[{\"revived\":0,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":1}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]", {
     "[{\"revived\":1,\"deleted\":0},{\"nodes\":[{\"path\":\"/page\",\"parent\":null,\"node_type\":\"element\",\"region_tag\":\"body\",\"role\":\"button\",\"name\":\"OK\",\"node_key\":\"button:ok\",\"verified_count\":5,\"stale\":0}],\"selectors\":[{\"strategy\":\"css\",\"value\":\"a.b\",\"success_count\":3,\"failure_count\":0}]}]": ["normal","string","empty"],
   }],
   "rows-stale": ["[[],[]]", {
@@ -1241,7 +1233,7 @@ const EXPECTED: Record<string, [string, Record<string, string[]>]> = {
 afterAll(() => {
   if (PROBE !== undefined) writeFileSync(PROBE, JSON.stringify(recorded, null, 1));
   else
-    for (const [groupe, e] of Object.entries(EXPECTED))
+    for (const [group, e] of Object.entries(EXPECTED))
       for (const l of Object.values(e[1]).flat())
-        expect(vus.has(`${groupe}/${l}`), `${groupe}/${l} was not run`).toBe(true);
+        expect(seen.has(`${group}/${l}`), `${group}/${l} was not run`).toBe(true);
 });

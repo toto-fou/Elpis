@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/test/service-schemas.test.ts — the schemas of what the package reads from outside: 10,000 seeded arbitrary values per parse function (result agrees with an independent description of the shape, never a throw, input never mutated), plus the forms that stopped being read. */
+/** packages/browser/test/service-schemas.test.ts — the schemas of what the package reads from outside: 10,000 seeded arbitrary values per parse function (result agrees with an independent description of the shape, never a throw, input never mutated), plus the forms that stopped being read and the forms that must survive. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
@@ -11,8 +11,9 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { recordAction } from "../src/ax-actions";
-import { axNodeRowSchema, parseRows } from "../src/ax-rows-schema";
+import { recordAction, recordInspection } from "../src/ax-actions";
+import { axNodeRowSchema } from "../src/ax-rows-schema";
+import { detectSessionUrl } from "../src/ax";
 import { axExtractNodesFromInspect, ClientNavigateur, screenshotResult } from "../src/client";
 import {
   parseAncestors,
@@ -21,19 +22,16 @@ import {
   parseScreenshotReply,
   parseServiceError,
   parseSnapshot,
+  readItems,
 } from "../src/service-reply-schema";
 import {
   extractPwScreenshotUrl,
   getPwSessionOwner,
+  pwVerbOf,
   trackPwSessionOwnership,
   unregisterPwSessionOwner,
 } from "../src/session";
-import {
-  parseChatMessageText,
-  parsePwToolResult,
-  parseSessionArgs,
-  parseVerb,
-} from "../src/tool-call-schema";
+import { parseChatMessageText, parsePwToolResult, parseSessionId, parseVerb } from "../src/tool-call-schema";
 import { jugeRelaisBac } from "../src/url";
 import { urlCouranteDeSession } from "../src/url-session";
 
@@ -50,7 +48,7 @@ function mulberry32(seed: number): () => number {
 }
 type Rng = () => number;
 const pick = <T>(r: Rng, l: readonly T[]): T => l[Math.floor(r() * l.length)] as T;
-const TEXTES = [
+const TEXTS = [
   "",
   "abc",
   " go ",
@@ -61,7 +59,7 @@ const TEXTES = [
   "__proto__",
   "\u0000",
 ];
-const NOMBRES = [0, 1, -1, 7, 1.5, 2 ** 53, Number.NaN, Number.POSITIVE_INFINITY, -0];
+const NUMBERS = [0, 1, -1, 7, 1.5, 2 ** 53, Number.NaN, Number.POSITIVE_INFINITY, -0];
 
 /** An arbitrary JSON-like value (also bigint, undefined, own `__proto__` keys). */
 function arb(r: Rng, depth = 0): unknown {
@@ -69,10 +67,9 @@ function arb(r: Rng, depth = 0): unknown {
   if (k === 0) return null;
   if (k === 1) return undefined;
   if (k === 2) return r() < 0.5;
-  if (k === 3) return pick(r, NOMBRES);
-  if (k === 4) return pick(r, TEXTES);
+  if (k === 3) return pick(r, NUMBERS);
+  if (k === 4 || k === 6) return pick(r, TEXTS);
   if (k === 5) return BigInt(Math.floor(r() * 1e6));
-  if (k === 6) return pick(r, TEXTES);
   if (k === 7) return Array.from({ length: Math.floor(r() * 4) }, () => arb(r, depth + 1));
   const o: Record<string, unknown> = {};
   for (let i = Math.floor(r() * 4); i > 0; i--)
@@ -85,165 +82,168 @@ function arb(r: Rng, depth = 0): unknown {
   return o;
 }
 
-/** An object whose keys take a good value half of the time, an arbitrary one otherwise. */
-function shaped(r: Rng, bons: Record<string, () => unknown>): unknown {
+/** An object whose keys take a good value `p` of the time, an arbitrary one now and then. */
+function shaped(r: Rng, goods: Record<string, () => unknown>, p = 0.45): unknown {
   const o: Record<string, unknown> = {};
-  for (const [k, bon] of Object.entries(bons)) {
+  for (const [k, good] of Object.entries(goods)) {
     const t = r();
-    if (t < 0.45) o[k] = bon();
-    else if (t < 0.6) o[k] = arb(r, 1);
+    if (t < p) o[k] = good();
+    else if (t < p + 0.15) o[k] = arb(r, 1);
   }
   return o;
 }
-const quelconque = (r: Rng, bons: Record<string, () => unknown>): unknown =>
-  r() < 0.15 ? arb(r) : shaped(r, bons);
+const anything = (r: Rng, goods: Record<string, () => unknown>, p = 0.45): unknown =>
+  r() < 0.15 ? arb(r) : shaped(r, goods, p);
 
-const estObjet = (v: unknown): v is Record<string, unknown> =>
+const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const texteOuAbsent = (v: unknown): boolean => v === undefined || typeof v === "string";
-const entierPositif = (v: unknown): boolean => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
-const quatreTextes = (n: unknown): boolean =>
-  estObjet(n) && ["role", "type", "name", "text"].every((k) => typeof n[k] === "string");
+const textOrAbsent = (v: unknown): boolean => v === undefined || typeof v === "string";
+const positiveInteger = (v: unknown): boolean => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
+const fourTexts = (n: unknown): boolean =>
+  isObject(n) && ["role", "type", "name", "text"].every((k) => typeof n[k] === "string");
+const threeTexts = (n: unknown): boolean =>
+  isObject(n) && ["tag", "role", "name"].every((k) => typeof n[k] === "string");
 
-let avertissements: string[] = [];
+let warnings: string[] = [];
 beforeEach(() => {
-  avertissements = [];
-  brancherJournal((d) => ({
-    ...journalStderr(d),
-    warn: (...a: unknown[]) => avertissements.push(a.join(" ")),
-  }));
+  warnings = [];
+  brancherJournal((d) => ({ ...journalStderr(d), warn: (...a: unknown[]) => warnings.push(a.join(" ")) }));
 });
 afterEach(() => brancherJournal(null));
 
 const N = 10_000;
 
-/** Runs `n` seeded values: the parse never throws, leaves its input alone, and agrees with `oracle` about whether it matches. */
-function preuve<T>(
-  nom: string,
-  generer: (r: Rng) => unknown,
-  lire: (v: unknown) => T,
+/** Runs `N` seeded values: the parse never throws, leaves its input alone, and agrees with `oracle` about whether it matches. */
+function prove<T>(
+  name: string,
+  generate: (r: Rng) => unknown,
+  read: (v: unknown) => T,
   oracle: (v: unknown) => boolean,
-  verifier?: (resultat: NonNullable<T>, v: unknown) => void,
+  check?: (result: NonNullable<T>, v: unknown) => void,
 ): void {
-  it(`${nom}: ${N} arbitrary values`, () => {
-    const r = mulberry32(nom.length * 7919);
-    let acceptes = 0;
+  it(`${name}: ${N} arbitrary values`, () => {
+    const r = mulberry32(name.length * 7919);
+    let accepted = 0;
     for (let i = 0; i < N; i++) {
-      const v = generer(r);
-      const avant = structuredClone(v);
-      const sortie = lire(v);
-      expect(v).toEqual(avant);
-      const attendu = oracle(v);
-      expect(sortie !== null && sortie !== undefined, `${nom} #${i}`).toBe(attendu);
-      if (attendu) {
-        acceptes++;
-        verifier?.(sortie as NonNullable<T>, v);
+      const v = generate(r);
+      const before = structuredClone(v);
+      const output = read(v);
+      expect(v).toEqual(before);
+      const expected = oracle(v);
+      expect(output !== null && output !== undefined, `${name} #${i}`).toBe(expected);
+      if (expected) {
+        accepted++;
+        check?.(output as NonNullable<T>, v);
       }
     }
-    expect(acceptes, "the generator reaches the accepted shape").toBeGreaterThan(N / 100);
+    expect(accepted, "the generator reaches the accepted shape").toBeGreaterThan(N / 100);
   });
 }
 
 describe("replies of the browser service", () => {
-  preuve(
+  prove(
     "parseServiceError",
     (r) =>
-      quelconque(r, {
-        error: () => pick(r, TEXTES),
-        code: () => pick(r, TEXTES),
-        fix: () => pick(r, TEXTES),
-        tab_hint: () => pick(r, TEXTES),
+      anything(r, {
+        error: () => pick(r, TEXTS),
+        code: () => pick(r, TEXTS),
+        fix: () => pick(r, TEXTS),
+        tab_hint: () => pick(r, TEXTS),
         active_tab: () => 1,
       }),
     parseServiceError,
     (v) =>
-      estObjet(v) &&
+      isObject(v) &&
       typeof v["error"] === "string" &&
-      texteOuAbsent(v["code"]) &&
-      texteOuAbsent(v["fix"]) &&
-      texteOuAbsent(v["tab_hint"]),
-    (s, v) => expect(s.raw).toBe(v),
+      textOrAbsent(v["code"]) &&
+      textOrAbsent(v["fix"]) &&
+      textOrAbsent(v["tab_hint"]),
   );
-  preuve(
+  prove(
     "parsePageState",
-    (r) =>
-      quelconque(r, { error: () => pick(r, TEXTES), url: () => pick(r, TEXTES), page: () => ({ a: 1 }) }),
+    (r) => anything(r, { error: () => pick(r, TEXTS), url: () => pick(r, TEXTS), page: () => ({ a: 1 }) }),
     parsePageState,
-    (v) => estObjet(v) && texteOuAbsent(v["error"]) && texteOuAbsent(v["url"]),
-    (s, v) => expect(s.raw).toBe(v),
+    (v) => isObject(v) && textOrAbsent(v["error"]) && textOrAbsent(v["url"]),
   );
-  preuve(
+  prove(
     "parseSnapshot",
-    (r) => quelconque(r, { url: () => pick(r, TEXTES), title: () => "t" }),
+    (r) => anything(r, { url: () => pick(r, TEXTS), title: () => "t" }),
     parseSnapshot,
-    (v) => estObjet(v) && typeof v["url"] === "string",
+    (v) => isObject(v) && typeof v["url"] === "string",
   );
-  preuve(
+  prove(
     "parseScreenshotReply",
     (r) =>
-      quelconque(r, {
-        error: () => pick(r, TEXTES),
-        screenshot: () => pick(r, [...TEXTES, null]),
+      anything(r, {
+        screenshot: () => pick(r, [...TEXTS, null]),
         screenshot_step: () => pick(r, [1, 2, 9, 0, -1]),
         elements: () => [{ a: 1 }],
       }),
     parseScreenshotReply,
     (v) =>
-      estObjet(v) &&
-      texteOuAbsent(v["error"]) &&
+      isObject(v) &&
       (v["screenshot"] === undefined || v["screenshot"] === null || typeof v["screenshot"] === "string") &&
-      (v["screenshot_step"] === undefined || entierPositif(v["screenshot_step"])) &&
+      (v["screenshot_step"] === undefined || positiveInteger(v["screenshot_step"])) &&
       (v["elements"] === undefined || Array.isArray(v["elements"])),
+    (reply, v) => {
+      if (isObject(v) && Array.isArray(v["elements"])) expect(reply.raw["elements"]).toBe(v["elements"]);
+    },
   );
-  preuve(
+  prove(
     "parseInspection",
     (r) =>
-      quelconque(r, {
+      anything(r, {
         interactives: () =>
           Array.from({ length: Math.floor(r() * 4) }, () =>
-            quelconque(r, {
-              role: () => pick(r, TEXTES),
-              type: () => "t",
-              name: () => pick(r, TEXTES),
-              text: () => "x",
-            }),
+            anything(
+              r,
+              { role: () => pick(r, TEXTS), type: () => "t", name: () => pick(r, TEXTS), text: () => "x" },
+              0.9,
+            ),
           ),
       }),
     parseInspection,
-    (v) => estObjet(v) && Array.isArray(v["interactives"]) && v["interactives"].every(quatreTextes),
+    (v) => isObject(v) && Array.isArray(v["interactives"]),
+    (parsed, v) => {
+      const list = (v as { interactives: unknown[] }).interactives;
+      expect(parsed.items.length).toBe(list.filter(fourTexts).length);
+      expect(parsed.complete).toBe(parsed.items.length === list.length);
+    },
   );
-  preuve(
-    "parseAncestors",
-    (r) =>
-      r() < 0.2
-        ? arb(r)
-        : Array.from({ length: Math.floor(r() * 4) }, () =>
-            quelconque(r, {
-              tag: () => pick(r, TEXTES),
-              role: () => pick(r, TEXTES),
-              name: () => pick(r, TEXTES),
-            }),
-          ),
-    parseAncestors,
-    (v) =>
-      Array.isArray(v) &&
-      v.every((n) => estObjet(n) && ["tag", "role", "name"].every((k) => typeof n[k] === "string")),
-  );
+  it("parseAncestors: 10,000 arbitrary values, odd items skipped, never a throw", () => {
+    const r = mulberry32(5);
+    for (let i = 0; i < N; i++) {
+      const v =
+        r() < 0.2
+          ? arb(r)
+          : Array.from({ length: Math.floor(r() * 4) }, () =>
+              anything(
+                r,
+                { tag: () => pick(r, TEXTS), role: () => pick(r, TEXTS), name: () => pick(r, TEXTS) },
+                0.9,
+              ),
+            );
+      const before = structuredClone(v);
+      const out = parseAncestors(v);
+      expect(v).toEqual(before);
+      expect(out.length, `#${i}`).toBe(Array.isArray(v) ? v.filter(threeTexts).length : 0);
+    }
+  });
 
   it("readers built on them never throw and give the declared shapes", () => {
     const r = mulberry32(4242);
     for (let i = 0; i < N; i++) {
-      const v = quelconque(r, {
+      const v = anything(r, {
         screenshot: () => "a.png",
         screenshot_step: () => 3,
         error: () => "x",
         elements: () => [1],
         interactives: () => [{ role: "a", type: "b", name: "", text: "t" }],
       });
-      const nom = axExtractNodesFromInspect(v);
-      for (const n of nom) expect(n.role !== "" && typeof n.name === "string").toBe(true);
+      const nodes = axExtractNodesFromInspect(v);
+      for (const n of nodes?.nodes ?? []) expect(n.role !== "" && typeof n.name === "string").toBe(true);
       const s = screenshotResult(v);
-      expect(s === v || (estObjet(s) && (s["ok"] === true || s["error"] === "invalid_response"))).toBe(true);
+      expect(s === v || (isObject(s) && (s["ok"] === true || s["error"] === "invalid_response"))).toBe(true);
     }
   });
 });
@@ -252,36 +252,39 @@ describe("tool calls and results", () => {
   it(`parseVerb: ${N} arbitrary values`, () => {
     const r = mulberry32(17);
     for (let i = 0; i < N; i++) {
-      const v = quelconque(r, { action: () => pick(r, TEXTES), do: () => pick(r, TEXTES), op: () => null });
-      const avant = structuredClone(v);
-      const verbe = parseVerb(["action", "do"], v);
-      expect(v).toEqual(avant);
-      const o = estObjet(v) ? v : null;
-      const conforme =
+      const v = anything(r, { action: () => pick(r, TEXTS), do: () => pick(r, TEXTS), op: () => null });
+      const before = structuredClone(v);
+      const verb = parseVerb(["action", "do"], v);
+      expect(v).toEqual(before);
+      const o = isObject(v) ? v : null;
+      const conforming =
         o !== null &&
         ["action", "do"].every((k) => o[k] === undefined || o[k] === null || typeof o[k] === "string");
-      const premier = conforme
+      const first = conforming
         ? ["action", "do"].map((k) => o[k]).find((x) => typeof x === "string" && x.trim() !== "")
         : undefined;
-      expect(verbe, `#${i}`).toBe(typeof premier === "string" ? premier.trim() : "");
+      expect(verb, `#${i}`).toBe(typeof first === "string" ? first.trim() : "");
     }
   });
-  preuve(
-    "parseSessionArgs",
-    (r) => quelconque(r, { session_id: () => pick(r, TEXTES), sid: () => pick(r, [...TEXTES, null]) }),
-    parseSessionArgs,
-    (v) =>
-      estObjet(v) &&
-      [v["session_id"], v["sid"]].every((x) => x === undefined || x === null || typeof x === "string"),
-  );
-  preuve(
+  it(`parseSessionId: ${N} arbitrary values`, () => {
+    const r = mulberry32(23);
+    for (let i = 0; i < N; i++) {
+      const v = anything(r, { session_id: () => pick(r, [...TEXTS, null]), sid: () => "abcdefgh1" });
+      const before = structuredClone(v);
+      const id = parseSessionId(v);
+      expect(v).toEqual(before);
+      const s = isObject(v) ? v["session_id"] : undefined;
+      expect(id, `#${i}`).toBe(typeof s === "string" && s !== "" ? s : null);
+    }
+  });
+  prove(
     "parsePwToolResult",
     (r) => {
-      const v = quelconque(r, {
-        session_id: () => pick(r, TEXTES),
+      const v = anything(r, {
+        session_id: () => pick(r, TEXTS),
         ok: () => r() < 0.5,
-        error: () => pick(r, TEXTES),
-        screenshot: () => pick(r, [...TEXTES, null]),
+        error: () => pick(r, TEXTS),
+        screenshot: () => pick(r, [...TEXTS, null, { screenshot_path: "/a", screenshot_file: "f.png" }]),
         screenshot_step: () => pick(r, [1, 5, 0, -2]),
         vision_screenshot: () => "v.jpg",
       });
@@ -298,69 +301,100 @@ describe("tool calls and results", () => {
         if (!(e instanceof SyntaxError)) throw e;
         return false;
       }
+      const shot = isObject(d) ? d["screenshot"] : undefined;
+      const failureShot =
+        isObject(shot) && textOrAbsent(shot["screenshot_path"]) && textOrAbsent(shot["screenshot_file"]);
       return (
-        estObjet(d) &&
-        texteOuAbsent(d["session_id"]) &&
+        isObject(d) &&
+        textOrAbsent(d["session_id"]) &&
         (d["ok"] === undefined || typeof d["ok"] === "boolean") &&
-        texteOuAbsent(d["error"]) &&
-        (d["screenshot"] === undefined || d["screenshot"] === null || typeof d["screenshot"] === "string") &&
-        (d["screenshot_step"] === undefined || entierPositif(d["screenshot_step"])) &&
-        texteOuAbsent(d["vision_screenshot"])
+        textOrAbsent(d["error"]) &&
+        (shot === undefined || shot === null || typeof shot === "string" || failureShot) &&
+        (d["screenshot_step"] === undefined || positiveInteger(d["screenshot_step"])) &&
+        textOrAbsent(d["vision_screenshot"])
       );
     },
   );
   it(`parseChatMessageText: ${N} arbitrary values`, () => {
     const r = mulberry32(31);
     for (let i = 0; i < N; i++) {
-      const v = quelconque(r, { role: () => "tool", content: () => pick(r, [...TEXTES, null]) });
-      const avant = structuredClone(v);
+      const v = anything(r, { role: () => "tool", content: () => pick(r, [...TEXTS, null]) });
+      const before = structuredClone(v);
       const t = parseChatMessageText(v);
-      expect(v).toEqual(avant);
-      const message =
-        estObjet(v) &&
-        (v["content"] === undefined ||
-          v["content"] === null ||
-          typeof v["content"] === "string" ||
-          Array.isArray(v["content"]));
-      expect(t === undefined, `#${i}`).toBe(!message);
-      if (estObjet(v) && typeof v["content"] === "string") expect(t).toBe(v["content"]);
+      expect(v).toEqual(before);
+      expect(t === undefined, `#${i}`).toBe(!isObject(v));
+      expect(t).toBe(
+        isObject(v) && typeof v["content"] === "string" ? v["content"] : isObject(v) ? null : undefined,
+      );
     }
   });
-  it("parseChatMessageText: text, parts or nothing; undefined when the value is not a message", () => {
+  it("only own properties are read", () => {
+    const inherited = (o: Record<string, unknown>): unknown => Object.create(o) as unknown;
+    expect(parseSessionId(inherited({ session_id: "abcdef012345" }))).toBeNull();
+    expect(parseVerb(["action"], inherited({ action: "go" }))).toBe("");
+    expect(pwVerbOf("pw_session", inherited({ action: "start" }))).toBe("");
+    expect(parseChatMessageText(inherited({ content: "x" }))).toBeUndefined();
+    expect(parseSessionId({ session_id: "abcdef012345" })).toBe("abcdef012345");
+  });
+  it("a call that names two different valid ids reads session_id; sid is not an argument", () => {
+    const data = '{"screenshot_step": 3}';
+    const r = extractPwScreenshotUrl("pw_page", { session_id: "abcdef012345", sid: "zzzzzzzzzzzz" }, data, 1);
+    expect(r).toMatchObject({ session_id: "abcdef012345" });
+    expect(extractPwScreenshotUrl("pw_page", { sid: "abcdef012345" }, data, 1)).toBeNull();
+    expect(extractPwScreenshotUrl("pw_page", { session_id: 5, sid: "abcdef012345" }, data, 1)).toBeNull();
+    expect(extractPwScreenshotUrl("pw_page", { session_id: "", sid: "abcdef012345" }, data, 1)).toBeNull();
+  });
+  it("chat messages: parts, nothing and non-text content mean no text, a non-object stops", () => {
     expect(parseChatMessageText({ content: "x" })).toBe("x");
-    expect(parseChatMessageText({ content: [{ type: "image" }] })).toBeNull();
-    expect(parseChatMessageText({})).toBeNull();
-    for (const mauvais of [5, null, "x", [1], { content: 5 }])
-      expect(parseChatMessageText(mauvais)).toBeUndefined();
+    for (const c of [[{ type: "image" }], null, 5, { a: 1 }, undefined])
+      expect(parseChatMessageText({ content: c })).toBeNull();
+    for (const bad of [5, null, "x", [1]]) expect(parseChatMessageText(bad)).toBeUndefined();
+  });
+  it("detectSessionUrl keeps scanning past a message whose content is not text", async () => {
+    const read = async (id: string): Promise<string | null> => `http://current.example/${id}`;
+    const withSession = { role: "tool", content: '{"session_id": "abcdef012345"}' };
+    expect(await detectSessionUrl([withSession, { role: "assistant", content: 5 }], "alice", read)).toBe(
+      "http://current.example/abcdef012345",
+    );
+    expect(
+      await detectSessionUrl(
+        [withSession, { role: "assistant", content: [{ type: "text" }] }],
+        "alice",
+        read,
+      ),
+    ).toBe("http://current.example/abcdef012345");
+    expect(await detectSessionUrl([withSession, 5], "alice", read)).toBeNull();
+  });
+  it("a failure result carries its capture paths: read without a warning, never taken for a file name", () => {
+    const text =
+      '{"ok": false, "error": "click_failed", "screenshot": {"screenshot_path": "/a/b.png", "screenshot_file": "b.png"}}';
+    expect(parsePwToolResult(text, "tool result")).not.toBeNull();
+    expect(warnings).toEqual([]);
+    expect(extractPwScreenshotUrl("pw_page", { session_id: "abcdef012345" }, text, 1)).toBeNull();
+    const reply = {
+      error: "click_failed",
+      screenshot: { screenshot_path: "/a/b.png", screenshot_file: "b.png" },
+    };
+    expect(screenshotResult(reply)).toBe(reply);
   });
 });
 
-/** Like `shaped` but each key is good nine times out of ten (a whole valid row is then likely). */
-function bien(r: Rng, bons: Record<string, () => unknown>): unknown {
-  const o: Record<string, unknown> = {};
-  for (const [k, bon] of Object.entries(bons)) if (r() < 0.95) o[k] = r() < 0.9 ? bon() : arb(r, 1);
-  return o;
-}
-
 describe("AX rows", () => {
-  const ligne = (r: Rng): unknown =>
-    (r() < 0.5
-      ? (b: Record<string, () => unknown>) => bien(r, b)
-      : (b: Record<string, () => unknown>) => quelconque(r, b))({
-      id: () => pick(r, [1, 2, 7]),
-      path: () => pick(r, TEXTES),
-      parent_id: () => pick(r, [1, null]),
-      node_type: () => "element",
-      region_tag: () => pick(r, [null, "main"]),
-      role: () => "button",
-      name: () => pick(r, TEXTES),
-      node_key: () => "k",
-      verified_count: () => pick(r, [0, 3]),
-      last_ok: () => pick(r, [1.5, null]),
-      stale: () => pick(r, [0, 1, 2, true]),
-    });
+  const goods = (r: Rng): Record<string, () => unknown> => ({
+    id: () => pick(r, [1, 2, 7]),
+    path: () => pick(r, TEXTS),
+    parent_id: () => pick(r, [1, null]),
+    node_type: () => "element",
+    region_tag: () => pick(r, [null, "main"]),
+    role: () => "button",
+    name: () => pick(r, TEXTS),
+    node_key: () => "k",
+    verified_count: () => pick(r, [0, 3]),
+    last_ok: () => pick(r, [1.5, null]),
+    stale: () => pick(r, [0, 1, 2, true]),
+  });
   const oracle = (l: unknown): boolean =>
-    estObjet(l) &&
+    isObject(l) &&
     Number.isSafeInteger(l["id"]) &&
     typeof l["path"] === "string" &&
     (l["parent_id"] === null || Number.isSafeInteger(l["parent_id"])) &&
@@ -369,67 +403,69 @@ describe("AX rows", () => {
     Number.isSafeInteger(l["verified_count"]) &&
     (l["last_ok"] === null || (typeof l["last_ok"] === "number" && Number.isFinite(l["last_ok"]))) &&
     (l["stale"] === 0 || l["stale"] === 1);
-  it(`parseRows: ${N} arbitrary rows, a row that does not match is skipped and traced`, () => {
+  it(`readItems on rows: ${N} arbitrary rows, a row that does not match is skipped and traced`, () => {
     const r = mulberry32(99);
-    const lignes = Array.from({ length: N }, () => ligne(r));
-    const avant = structuredClone(lignes);
-    const sortie = parseRows(axNodeRowSchema, lignes, "[test] row");
-    expect(lignes).toEqual(avant);
-    expect(sortie.length).toBe(lignes.filter(oracle).length);
-    expect(sortie.length).toBeGreaterThan(N / 100);
-    for (const s of sortie) expect(typeof s.stale).toBe("boolean");
-    expect(avertissements.length).toBeGreaterThan(0);
-    expect(avertissements.join("\n")).not.toContain("__proto__");
+    const rows = Array.from({ length: N }, () =>
+      r() < 0.5 ? anything(r, goods(r), 0.9) : anything(r, goods(r)),
+    );
+    const before = structuredClone(rows);
+    const output = readItems(axNodeRowSchema, rows, "[test] row");
+    expect(rows).toEqual(before);
+    expect(output.length).toBe(rows.filter(oracle).length);
+    expect(output.length).toBeGreaterThan(N / 100);
+    for (const row of output) expect(typeof row.stale).toBe("boolean");
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(warnings.join("\n")).not.toContain("__proto__");
   });
 });
 
-// ── Forms that stopped being read (each is listed in the lot report) ──
+// ── Forms that stopped being read, forms that must survive ──
 
-describe("forms that are no longer read", () => {
-  let dossier = "";
-  let serveur: Server;
+describe("what the readers do with odd input", () => {
+  let dir = "";
+  let server: Server;
   let socket = "";
-  let rep = { statut: 200, texte: "{}" };
+  let reply = { status: 200, text: "{}" };
   beforeAll(async () => {
-    dossier = mkdtempSync(join(tmpdir(), "elpis-nav-schemas-"));
-    socket = join(dossier, "s.sock");
-    serveur = createServer((_req, res) => {
-      res.writeHead(rep.statut, { "content-type": "application/json" });
-      res.end(rep.texte);
+    dir = mkdtempSync(join(tmpdir(), "elpis-nav-schemas-"));
+    socket = join(dir, "s.sock");
+    server = createServer((_req, res) => {
+      res.writeHead(reply.status, { "content-type": "application/json" });
+      res.end(reply.text);
     });
-    await new Promise<void>((fin) => serveur.listen(socket, fin));
-    process.env["PW_OWNERS_DIR"] = join(dossier, "owners");
+    await new Promise<void>((done) => server.listen(socket, done));
+    process.env["PW_OWNERS_DIR"] = join(dir, "owners");
   });
   afterAll(async () => {
-    serveur.closeAllConnections();
-    await new Promise<void>((fin) => serveur.close(() => fin()));
-    rmSync(dossier, { recursive: true, force: true });
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+    rmSync(dir, { recursive: true, force: true });
     delete process.env["PW_OWNERS_DIR"];
   });
   const service = (): { socket: string; jeton: string } => ({ socket, jeton: "" });
 
-  it("an error body that is not JSON gives the generic envelope and a warning that omits the body", async () => {
-    rep = { statut: 500, texte: "{secret-body" };
+  it("an error body that is not JSON gives the generic envelope and one warning that omits the body", async () => {
+    reply = { status: 500, text: "{secret-body" };
     const r = await new ClientNavigateur({ owner: "alice", service: service(), delaiS: 5 }).req("GET", "/x");
     expect(r).toMatchObject({ ok: false, error: "service_error", message: "Playwright error (500)" });
-    expect(avertissements).toHaveLength(1);
-    expect(avertissements.join("\n")).not.toContain("secret-body");
+    expect(warnings).toHaveLength(1);
+    expect(warnings.join("\n")).not.toContain("secret-body");
   });
 
   it("an error body whose fields have another type is malformed: generic envelope, issue path traced, no value", async () => {
-    rep = { statut: 500, texte: '{"error": "boom", "code": 7, "fix": "SECRET-TEXT"}' };
+    reply = { status: 500, text: '{"error": "boom", "code": 7, "fix": "SECRET-TEXT"}' };
     const r = await new ClientNavigateur({ owner: "alice", service: service(), delaiS: 5 }).req("GET", "/x");
     expect(r).toMatchObject({ error: "service_error", message: "Playwright error (500)" });
-    expect(avertissements.join("\n")).toContain("code");
-    expect(avertissements.join("\n")).not.toContain("boom");
+    expect(warnings.join("\n")).toContain("code");
+    expect(warnings.join("\n")).not.toContain("boom");
   });
 
   it("the session URL is the url of the snapshot; a current_url alone is not read", async () => {
-    rep = { statut: 200, texte: '{"url": "http://a.example/"}' };
+    reply = { status: 200, text: '{"url": "http://a.example/"}' };
     expect(await urlCouranteDeSession(service(), "alice", "abcdefgh1")).toBe("http://a.example/");
-    rep = { statut: 200, texte: '{"current_url": "http://c.example/"}' };
+    reply = { status: 200, text: '{"current_url": "http://c.example/"}' };
     expect(await urlCouranteDeSession(service(), "alice", "abcdefgh1")).toBeNull();
-    rep = { statut: 200, texte: '{"url": ""}' };
+    reply = { status: 200, text: '{"url": ""}' };
     expect(await urlCouranteDeSession(service(), "alice", "abcdefgh1")).toBeNull();
   });
 
@@ -447,19 +483,44 @@ describe("forms that are no longer read", () => {
     await unregisterPwSessionOwner("SESSIONBBB1");
   });
 
-  it("a malformed session_id never falls back to sid", () => {
-    const data = '{"screenshot_step": 3}';
-    expect(extractPwScreenshotUrl("pw_page", { session_id: 5, sid: "abcdef012345" }, data, 1)).toBeNull();
-    expect(extractPwScreenshotUrl("pw_page", { session_id: 0, sid: "abcdef012345" }, data, 1)).toBeNull();
-    expect(
-      extractPwScreenshotUrl("pw_page", { session_id: "", sid: "abcdef012345" }, data, 1),
-    ).not.toBeNull();
-    expect(
-      extractPwScreenshotUrl("pw_page", { session_id: null, sid: "abcdef012345" }, data, 1),
-    ).not.toBeNull();
+  it("an inspection that cannot be read is not 'no node': nothing is recorded and no stale node is deleted", async () => {
+    expect(axExtractNodesFromInspect({})).toBeNull();
+    expect(axExtractNodesFromInspect(null)).toBeNull();
+    expect(axExtractNodesFromInspect({ interactives: [] })).toEqual({ nodes: [], complete: true });
+    const t = ouvrirBaseDeTest("sqlite");
+    try {
+      await initialiserBase(t.base);
+      await t.base.run(
+        "INSERT INTO ax_nodes (site, path, parent_id, node_type, region_tag, role, name, node_key, verified_count, last_ok, stale) VALUES ('s.example', '/p', NULL, 'element', 'body', 'button', 'OK', 'button:ok', 5, 1, 1)",
+      );
+      expect(await recordInspection(t.base, "https://s.example/p", null)).toEqual({ revived: 0, deleted: 0 });
+      expect((await t.base.all("SELECT id FROM ax_nodes")).length).toBe(1);
+      expect(
+        await recordInspection(t.base, "https://s.example/p", {
+          nodes: [{ role: "button", name: "OK" }],
+          complete: true,
+        }),
+      ).toEqual({ revived: 1, deleted: 0 });
+      await t.base.run("UPDATE ax_nodes SET stale = 1");
+      const partial = axExtractNodesFromInspect({ interactives: [{ role: 1 }] });
+      expect(partial).toEqual({ nodes: [], complete: false });
+      expect(await recordInspection(t.base, "https://s.example/p", partial)).toEqual({
+        revived: 0,
+        deleted: 0,
+      });
+      expect((await t.base.all("SELECT id FROM ax_nodes")).length).toBe(1);
+    } finally {
+      await t.fermer();
+    }
   });
 
-  it("an action whose ancestors are not a list of objects is not recorded", async () => {
+  it("odd items of the page are skipped one by one, the others are kept", async () => {
+    const good = { role: "button", type: "button", name: "Go", text: "Go" };
+    expect(axExtractNodesFromInspect({ interactives: [5, good, { role: 1 }, null, "x"] })).toEqual({
+      nodes: [{ role: "button", name: "Go" }],
+      complete: false,
+    });
+    expect(warnings.length).toBeGreaterThan(0);
     const t = ouvrirBaseDeTest("sqlite");
     try {
       await initialiserBase(t.base);
@@ -470,26 +531,31 @@ describe("forms that are no longer read", () => {
         result: { ok: true },
         locatorKw: { css: "a" },
       };
-      expect(await recordAction(t.base, { ...a, ancestors: ["x", 5] })).toBeNull();
       expect(
-        await recordAction(t.base, { ...a, ancestors: [{ tag: "nav", role: "navigation", name: "Menu" }] }),
+        await recordAction(t.base, {
+          ...a,
+          ancestors: ["x", { tag: "nav", role: "navigation", name: "Menu" }, 5],
+        }),
       ).toBe("saved");
+      const nodes = await t.base.all<{ node_key: string }>("SELECT node_key FROM ax_nodes ORDER BY id");
+      expect(nodes.map((n) => n.node_key)).toEqual(["navigation:menu", "link:plat"]);
       expect(await recordAction(t.base, { ...a, ancestors: null })).toBe("saved");
+      expect(await recordAction(t.base, { ...a, ancestors: "nope" })).toBe("saved");
     } finally {
       await t.fermer();
     }
   });
 
   it("a network profile whose mode is none of none, bridge, allowlist_ip is refused like none, with the same text", async () => {
-    const juge = (mode: unknown): ReturnType<typeof jugeRelaisBac> =>
+    const judge = (mode: unknown): ReturnType<typeof jugeRelaisBac> =>
       jugeRelaisBac(() => ({ id: "web", mode, ips: [], domains: [], ports: [] }) as never, {
         allowlist: [],
         resoudre: async () => ["93.184.216.34"],
       });
-    const refus = await juge("none")("example.org", 443);
-    expect(refus.ok).toBe(false);
+    const refusal = await judge("none")("example.org", 443);
+    expect(refusal.ok).toBe(false);
     for (const mode of ["BRIDGE", 5, null, undefined, ["bridge"], "open"])
-      expect(await juge(mode)("example.org", 443)).toEqual(refus);
-    expect((await juge("bridge")("example.org", 443)).ok).toBe(true);
+      expect(await judge(mode)("example.org", 443)).toEqual(refusal);
+    expect((await judge("bridge")("example.org", 443)).ok).toBe(true);
   });
 });

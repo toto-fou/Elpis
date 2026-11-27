@@ -57,8 +57,8 @@ const v = JSON.parse(readFileSync(new URL("./vecteurs/navigateur.json", import.m
   constantes: { max: number; ttl: number };
 };
 
-/** Écarts voulus (le service n'envoie qu'un entier positif sûr, sous la forme `3`) : un pas booléen ou hors de la plage sûre n'est plus une capture ; `3.0` se lit `3`. */
-const ECARTS_CAPTURE = new Map<string, unknown>([
+/** Wanted deviations (the service sends a positive safe integer, written `3`): a boolean step or one outside the safe range is no capture; `3.0` reads as `3`. */
+const CAPTURE_DEVIATIONS = new Map<unknown, unknown>([
   ['{"screenshot_step": true}', null],
   ['{"screenshot_step": 12345678901234567890}', null],
   [
@@ -70,6 +70,9 @@ const ECARTS_CAPTURE = new Map<string, unknown>([
     },
   ],
 ]);
+
+/** The old synonym `sid` of a start result: the service sends `session_id` only, so such a result registers nothing. */
+const LEGACY_SID_RESULT = /^\{("session_id": "", )?"sid": "([^"]+)"/u;
 
 const avant = process.env["PW_OWNERS_DIR"];
 afterEach(() => {
@@ -97,9 +100,15 @@ describe("vecteurs Python de _pw_session", () => {
     for (const c of v.verbes) expect(pwVerbOf(c.outil, c.args), JSON.stringify(c)).toBe(c.valeur);
     for (const c of v.captures) {
       const r = extractPwScreenshotUrl(c.outil, c.args, c.resultat, 1_700_000_000.123);
-      expect(r, JSON.stringify(c)).toEqual(
-        ECARTS_CAPTURE.has(c.resultat) ? ECARTS_CAPTURE.get(c.resultat) : c.valeur,
-      );
+      const named =
+        typeof c.args === "object" &&
+        c.args !== null &&
+        "session_id" in c.args &&
+        typeof c.args.session_id === "string" &&
+        c.args.session_id !== "";
+      // Wanted deviation: a call that names its session by `sid` only (`session_id` absent or empty) names none.
+      const expected = CAPTURE_DEVIATIONS.has(c.resultat) ? CAPTURE_DEVIATIONS.get(c.resultat) : c.valeur;
+      expect(r, JSON.stringify(c)).toEqual(named ? expected : null);
     }
   });
 
@@ -109,13 +118,14 @@ describe("vecteurs Python de _pw_session", () => {
     expect(extractPwVisionCapture("pw_page", args, res("vision_sessAAAA1111_4.jpg"))).toBe(
       "vision_sessAAAA1111_4.jpg",
     );
+    // Wanted deviation: `sid` is not an argument of the tools (the argument check rejects it): a call that names its session by `sid` only names none.
     expect(
       extractPwVisionCapture(
         "pw_page",
         { sid: "sessAAAA1111", op: "inspect" },
         res("vision_sessAAAA1111_4.jpg"),
       ),
-    ).toBe("vision_sessAAAA1111_4.jpg");
+    ).toBeNull();
     for (const [outil, a, r] of [
       ["pw_page", args, res("vision_sessBBBB2222_4.jpg")],
       ["pw_page", args, res("vision_sessAAAA1111_4.png")],
@@ -148,9 +158,13 @@ describe("vecteurs Python de _pw_session", () => {
     const lire = (outil: string, a: object, r: string) =>
       extractPwScreenshotUrl(outil, a, r, 1_700_000_000.123);
     expect(lire("pw_page", args, res("shot_sessAAAA1111_7.png"))).toEqual(attendu(7));
-    expect(lire("pw_observe", { sid: "sessAAAA1111", mode: "som" }, res("shot_sessAAAA1111_12.png"))).toEqual(
-      attendu(12),
-    );
+    // Wanted deviation: `sid` is not an argument of the tools: a call that names its session by `sid` only names none.
+    expect(
+      lire("pw_observe", { sid: "sessAAAA1111", mode: "som" }, res("shot_sessAAAA1111_12.png")),
+    ).toBeNull();
+    expect(
+      lire("pw_observe", { session_id: "sessAAAA1111", mode: "som" }, res("shot_sessAAAA1111_12.png")),
+    ).toEqual(attendu(12));
     // Préférée à une capture d'étape du même résultat.
     expect(lire("pw_page", args, res("shot_sessAAAA1111_7.png", { screenshot_step: 7 }))).toEqual(attendu(7));
     for (const nom of [
@@ -173,31 +187,35 @@ describe("vecteurs Python de _pw_session", () => {
 
   it("chemins des fichiers compagnons : aucune traversée", () => {
     process.env["PW_OWNERS_DIR"] = "/srv/proprietaires";
-    // Écart voulu : un identifiant qui n'est pas du texte (`12345678`) n'a pas de compagnon.
+    // A session id is text: the vectors with another type (null, a number) are no longer a call of this function.
     for (const c of v.chemins)
-      expect(pwOwnerPath(c.sid), String(c.sid)).toBe(typeof c.sid === "number" ? null : c.valeur);
+      if (typeof c.sid === "string") expect(pwOwnerPath(c.sid), c.sid).toBe(c.valeur);
   });
 
   it("suivi start/stop/cleanup : même mémoire, mêmes fichiers, mêmes propriétaires", async () => {
     for (const seq of v.suivis) {
       const dossier = dossierPrive();
+      const legacy = new Set<string>();
       for (const e of seq) {
-        // Écart voulu : le service rend `session_id`, jamais l'ancien synonyme `sid`.
-        await trackPwSessionOwnership(
-          e.outil,
-          e.args,
-          e.resultat.replace(/\{("session_id": "", )?"sid":/u, '{"session_id":'),
-          e.utilisateur,
-        );
-        const fichiers = Object.fromEntries(
+        const found = typeof e.resultat === "string" ? LEGACY_SID_RESULT.exec(e.resultat) : null;
+        if (found?.[2] !== undefined) legacy.add(found[2]);
+        await trackPwSessionOwnership(e.outil, e.args, e.resultat, e.utilisateur);
+        const files = Object.fromEntries(
           readdirSync(dossier)
             .sort()
             .map((n) => [n, readFileSync(join(dossier, n), "utf-8")]),
         );
-        expect(fichiers, JSON.stringify(e.args)).toEqual(e.fichiers);
-        const proprios: Record<string, string | null> = {};
-        for (const sid of Object.keys(e.proprietaires)) proprios[sid] = await getPwSessionOwner(sid);
-        expect(proprios, JSON.stringify(e.args)).toEqual(e.proprietaires);
+        // The sessions registered only through the old synonym are not registered any more: their files and owners drop out.
+        const expectedFiles = Object.fromEntries(
+          Object.entries(e.fichiers).filter(([n]) => !legacy.has(n.replace(/\.owner$/u, ""))),
+        );
+        expect(files, JSON.stringify(e.args)).toEqual(expectedFiles);
+        const owners: Record<string, string | null> = {};
+        for (const sid of Object.keys(e.proprietaires)) owners[sid] = await getPwSessionOwner(sid);
+        const expectedOwners = Object.fromEntries(
+          Object.entries(e.proprietaires).map(([sid, owner]) => [sid, legacy.has(sid) ? null : owner]),
+        );
+        expect(owners, JSON.stringify(e.args)).toEqual(expectedOwners);
       }
       for (const e of seq)
         for (const sid of [...e.memoire.map(([s]) => s), ...Object.keys(e.proprietaires)])

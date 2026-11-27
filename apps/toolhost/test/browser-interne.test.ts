@@ -139,7 +139,7 @@ describe("/api/internal/browser/session-url", () => {
     );
   });
 
-  it("champ url lu, current_url non (le service ne l'envoie pas) ; refus du service, service arrêté : url nul", async () => {
+  it("reads url, not current_url (the service never sends it); service refusal and stopped service: null url", async () => {
     await lancerService("hugo", "jeton-h", (_q, res) => json(res, { current_url: "https://b.test/" }));
     expect((await demander({ session_id: "s1" })).json()).toEqual({ url: null });
     for (const s of serveurs.splice(0))

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { findPath, recordAction, recordInspection, searchNodes } from "../src/ax-actions";
 import { echapperDsl, parseTargetDsl } from "../src/client";
+import type { InspectedNodes } from "../src/client";
 
 type Op = [string, ...unknown[]];
 const V = JSON.parse(readFileSync(new URL("./vecteurs/navigateur_ax.json", import.meta.url), "utf-8")) as {
@@ -44,44 +45,50 @@ async function tables(b: Base): Promise<Record<string, Dict[]>> {
   return out;
 }
 
-/** Écart voulu : les vecteurs donnent des nœuds de formes libres ; `recordInspection` reçoit les `{role, name}` que `axExtractNodesFromInspect` tire de la réponse du service. */
-function noeuds(brut: unknown): { role: string; name: string }[] {
-  const texte = (v: unknown): string => (typeof v === "string" ? v : "");
-  return (Array.isArray(brut) ? brut : []).flatMap((n: unknown) => {
+/** Wanted deviation: the vectors give nodes of free forms; `recordInspection` takes the `{role, name}` that `axExtractNodesFromInspect` reads from a service reply. */
+function inspectionNodes(raw: unknown): InspectedNodes {
+  const text = (v: unknown): string => (typeof v === "string" ? v : "");
+  const nodes = (Array.isArray(raw) ? raw : []).flatMap((n: unknown) => {
     const d = typeof n === "object" && n !== null ? (n as Dict) : {};
-    return texte(d["role"])
-      ? [
-          {
-            role: texte(d["role"]),
-            name: texte(d["name"]) || texte(d["accessible_name"]) || texte(d["text"]),
-          },
-        ]
+    return text(d["role"])
+      ? [{ role: text(d["role"]), name: text(d["name"]) || text(d["accessible_name"]) || text(d["text"]) }]
       : [];
   });
+  return { nodes, complete: true };
 }
 
-/** Écart voulu : le service envoie pour chaque ancêtre `tag`, `role` et `name` (textes) ; les vecteurs en donnent des formes libres, ramenées à celle-là. */
-function ancetres(brut: unknown): unknown {
-  if (!Array.isArray(brut)) return brut;
-  const texte = (v: unknown): string => (typeof v === "string" ? v : "");
-  return brut.flatMap((n: unknown) =>
+/** Wanted deviation: the service sends `tag`, `role` and `name` (texts) for every ancestor; the vectors give free forms, brought back to that one. */
+function serviceAncestors(raw: unknown): unknown {
+  if (!Array.isArray(raw)) return raw;
+  const text = (v: unknown): string => (typeof v === "string" ? v : "");
+  return raw.flatMap((n: unknown) =>
     typeof n === "object" && n !== null && !Array.isArray(n)
-      ? [
-          {
-            tag: texte((n as Dict)["tag"]),
-            role: texte((n as Dict)["role"]),
-            name: texte((n as Dict)["name"]),
-          },
-        ]
+      ? [{ tag: text((n as Dict)["tag"]), role: text((n as Dict)["role"]), name: text((n as Dict)["name"]) }]
       : [],
   );
 }
 
-/** Écart voulu : une liste d'ancêtres qui contient autre chose que des objets (`["x", 5]`) n'est pas une réponse du service : l'action n'est pas enregistrée (le scénario du vecteur qui s'y appuie n'est pas rejoué). */
-function ancetresIllisibles(op: Op): boolean {
-  const anc = op[0] === "action" ? (op[1] as Dict)["ancestors"] : null;
-  return Array.isArray(anc) && anc.some((n) => typeof n !== "object" || n === null || Array.isArray(n));
-}
+const TOTAL = 73;
+const SKIPPED = 18;
+
+/** Operations of the vectors that are not replayed, each with its reason (one line each). */
+const NOT_REPLAYED: ((op: Op) => string | null)[] = [
+  // The credential store left the AX memory (secrets vault): `save` and `get` have nothing to do.
+  (op) => (op[0] === "save" || op[0] === "get" ? "credentials left the AX memory" : null),
+  // Odd ancestors (`["x", 5]`) are skipped one by one now; the Python quirk "a node under a null parent is never found again" needs them to count.
+  (op) => {
+    const anc = op[0] === "action" ? (op[1] as Dict)["ancestors"] : null;
+    return Array.isArray(anc) &&
+      anc.length > 0 &&
+      anc.every((n) => typeof n !== "object" || n === null || Array.isArray(n))
+      ? "ancestors without any object"
+      : null;
+  },
+];
+const notReplayed = (op: Op): boolean => NOT_REPLAYED.some((why) => why(op) !== null);
+
+/** Results that change because an operation above was not replayed (`scenario:operation`): the stale node that inspection would delete came from the skipped actions. */
+const CHANGED_RESULTS = new Map<string, unknown>([["1:14", { revived: 0, deleted: 0 }]]);
 
 async function jouer(b: Base, op: Op): Promise<unknown> {
   const [genre, ...a] = op;
@@ -94,10 +101,10 @@ async function jouer(b: Base, op: Op): Promise<unknown> {
       result: x["result"],
       locatorKw: x["locator_kw"] as Dict | null,
       urlBefore: x["url_before"] as string | null,
-      ancestors: ancetres(x["ancestors"]),
+      ancestors: serviceAncestors(x["ancestors"]),
     });
   }
-  if (genre === "inspection") return recordInspection(b, a[0] as string, noeuds(a[1]));
+  if (genre === "inspection") return recordInspection(b, a[0] as string, inspectionNodes(a[1]));
   if (genre === "search") return searchNodes(b, a[0] as string, a[1] as string, a[2]);
   return findPath(b, a[0] as string, a[1] as string, a[2] as string | null, a[3] as number);
 }
@@ -122,14 +129,19 @@ function ecartChemin(op: Op, attendu: unknown): unknown {
   return { ...r, steps };
 }
 
-/** Écart voulu au Python (coffre « Secrets ») : la mémoire AX n'enregistre ni ne relit plus d'identifiants de sites ; les opérations `save`/`get` des vecteurs ne sont plus jouées. */
-const SANS_IDENTIFIANTS = new Set(["save", "get"]);
-
-function ecartIdentifiants(
-  attendues: Record<string, Dict[]> | undefined,
+/** The tables the vectors expect, without the credentials the AX memory no longer keeps. */
+function withoutCredentials(
+  expected: Record<string, Dict[]> | undefined,
 ): Record<string, Dict[]> | undefined {
-  return attendues === undefined ? attendues : { ...attendues, ax_credentials: [] };
+  return expected === undefined ? expected : { ...expected, ax_credentials: [] };
 }
+
+describe("Python vectors of the written AX memory: what is replayed", () => {
+  it("replays every operation except the credential ones and the ancestors without any object", () => {
+    const all = V.scenarios.flat();
+    expect([all.length, all.filter(notReplayed).length]).toEqual([TOTAL, SKIPPED]);
+  });
+});
 
 describe.each(MOTEURS)("vecteurs Python de la mémoire AX écrite (%s)", (moteur) => {
   let t: BaseDeTest;
@@ -143,24 +155,27 @@ describe.each(MOTEURS)("vecteurs Python de la mémoire AX écrite (%s)", (moteur
     await t.fermer();
   });
 
-  it.each(V.scenarios.map((s, k) => [k, s] as const).filter(([, s]) => !s.some(ancetresIllisibles)))(
-    "scénario %i",
-    async (k, scenario) => {
-      const resultats: unknown[] = [];
-      for (const [i, op] of scenario.entries()) {
-        if (SANS_IDENTIFIANTS.has(op[0] as string)) continue;
-        vi.setSystemTime((1_800_000_000 + 1000 * k + 10 * i + 0.25) * 1000);
-        resultats.push(await jouer(t.base, op));
-      }
-      const attendu = V.sorties[k];
-      const resultatsAttendus = attendu?.resultats
-        .map((r, i) => ecartChemin(scenario[i] as Op, r))
-        .filter((_r, i) => !SANS_IDENTIFIANTS.has((scenario[i] as Op)[0] as string));
-      expect(resultats).toEqual(resultatsAttendus);
-      expect(JSON.stringify(resultats)).toBe(JSON.stringify(resultatsAttendus));
-      expect(await tables(t.base)).toEqual(ecartIdentifiants(attendu?.tables));
-    },
-  );
+  it.each(V.scenarios.map((s, k) => [k, s] as const))("scenario %i", async (k, scenario) => {
+    const results: unknown[] = [];
+    const kept: number[] = [];
+    for (const [i, op] of scenario.entries()) {
+      if (notReplayed(op)) continue;
+      vi.setSystemTime((1_800_000_000 + 1000 * k + 10 * i + 0.25) * 1000);
+      results.push(await jouer(t.base, op));
+      kept.push(i);
+    }
+    const expected = V.sorties[k];
+    const expectedResults = kept.map((i) =>
+      CHANGED_RESULTS.has(`${k}:${i}`)
+        ? CHANGED_RESULTS.get(`${k}:${i}`)
+        : ecartChemin(scenario[i] as Op, expected?.resultats[i]),
+    );
+    expect(results).toEqual(expectedResults);
+    expect(JSON.stringify(results)).toBe(JSON.stringify(expectedResults));
+    // The tables only compare when every operation that is not a credential one was replayed.
+    if (scenario.every((op) => !notReplayed(op) || op[0] === "save" || op[0] === "get"))
+      expect(await tables(t.base)).toEqual(withoutCredentials(expected?.tables));
+  });
 });
 
 describe.each(MOTEURS)("find_path propre au TS (%s)", (moteur) => {

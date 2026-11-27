@@ -133,7 +133,7 @@ export class SessionCalcul {
   /** Application à un fichier relu : nouveau texte, raison ou rien ; `DelaiCalcul` au-delà de `delaiMs`. */
   async un(
     spec: SpecRemplacement,
-    entree: { kind: unknown; link?: unknown },
+    entree: { kind: string; link?: boolean },
     brut: Uint8Array | null,
     delaiMs = DELAI_UN_MS,
   ): Promise<ResultatFil> {

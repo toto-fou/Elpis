@@ -3,8 +3,8 @@
 import { statfsSync } from "node:fs";
 
 import { sandboxUsageBytes, seuilsDisque } from "@elpis/sandbox";
-import { getPy, HttpError, intPy, warnThrottled } from "@elpis/common";
-import { configView, sandboxImportMaxPct } from "@elpis/config";
+import { HttpError, warnThrottled } from "@elpis/common";
+import { configFile, sandboxImportMaxPct } from "@elpis/config";
 
 import type { RappelFichiers } from "./commun";
 import { redactedCause } from "../redacted-cause";
@@ -28,17 +28,11 @@ export async function sousVerrouQuota<T>(uid: number, f: () => Promise<T>): Prom
   }
 }
 
-/** `app.sandbox_quota_mb` de config.json (5120 par défaut), `int()` comme le Python. */
-function quotaConfigMb(): number {
-  const app = getPy(configView(), "app", {});
-  return intPy(getPy(app, "sandbox_quota_mb", 5120));
-}
-
 /** `_user_quota_mb` : surcharge du compte, sinon `app.sandbox_quota_mb` ; 0 = illimité ; surcharge inconnue (core injoignable) : 503. */
 export async function quotaMb(rappel: Pick<RappelFichiers, "quotaCompte">, uid: number): Promise<number> {
   const compte = await rappel.quotaCompte(uid);
   if (compte === undefined) throw new HttpError(503, "Quota du compte indisponible (core injoignable)");
-  return compte !== null ? compte : quotaConfigMb();
+  return compte !== null ? compte : configFile().app.sandbox_quota_mb;
 }
 
 /** `_user_quota_bytes` (import de /work) : quota effectif du compte en octets ; illimité ou illisible → 5120 Mo (le Python rend toujours 5120 Mo : `config_view().app` lève, écart). */

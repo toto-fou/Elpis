@@ -4,13 +4,13 @@ import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } fro
 import { comparePointsDeCode, getPy, HttpError, pyJsonLoadsOctets, reprPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, sha256Bytes } from "@elpis/fichiers";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient, GrepFound, GrepSummary, StatEntry, WriteResult } from "@elpis/fichiers";
 import { stripWorkPrefix } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
 import { cheminHote, histEcrire, mtimeF, sousVerrouFichier } from "./aides";
-import { entierDe, parAgent, reponseJson, uidDe, une } from "./commun";
+import { contextHit, parAgent, reponseJson, uidDe, une } from "./commun";
 import type { ContexteFichiers } from "./commun";
 import { quotaMb, sousVerrouQuota } from "./quota";
 import {
@@ -88,11 +88,11 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
       kinds: ["file"],
       nameGlob: motif,
     });
-    const tous = liste.entries.map((e) => String(e["path"]));
+    const tous = liste.entries.map((e) => e.path);
     const t = liste.truncated || tous.length > GREP_MAX_FILES_SCANNED;
     const f = tous.slice(0, GREP_MAX_FILES_SCANNED);
     const reste = GREP_TIMEOUT_S - (performance.now() - debut) / 1000;
-    const [tr, bi] = f.length
+    const [tr, bi]: [GrepFound[], GrepSummary | null] = f.length
       ? await agent.grep(f, query, {
           ignoreCase: !sensible,
           regex,
@@ -102,25 +102,21 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
           maxLine: GREP_MAX_LINE_CHARS,
           deadlineS: Math.max(0.5, reste),
         })
-      : [[], {}];
+      : [[], null];
     return [f, t, tr, bi] as const;
   });
-  const exiger = (h: Dict, k: string): unknown => {
-    if (!Object.hasOwn(h, k)) throw new Error(`KeyError: '${k}'`);
-    return h[k];
-  };
-  const matches = trouves.map((h) => ({
-    path: exiger(h, "file"),
-    line: exiger(h, "line"),
-    col: exiger(h, "col"),
-    snippet: exiger(h, "text"),
-    match_start: exiger(h, "match_start"),
-    match_end: exiger(h, "match_end"),
+  const matches = trouves.map(contextHit).map((h) => ({
+    path: h.file,
+    line: h.line,
+    col: h.col,
+    snippet: h.text,
+    match_start: h.match_start,
+    match_end: h.match_end,
   }));
   return {
     matches,
     total_files_scanned: fichiers.length,
-    truncated: tronque || veritePy(getPy(bilan, "hits_truncated")) || veritePy(getPy(bilan, "timed_out")),
+    truncated: tronque || bilan?.hits_truncated === true || bilan?.timed_out === true,
     elapsed_ms: Math.trunc(performance.now() - debut),
   };
 }
@@ -151,15 +147,12 @@ async function apercu(
     truncated = liste.truncated || liste.entries.length > GREP_MAX_FILES_SCANNED;
     const entrees = liste.entries.slice(0, GREP_MAX_FILES_SCANNED);
     for (const e of entrees)
-      if (e["kind"] !== "file")
-        skipped.push({
-          path: e["path"],
-          reason: e["kind"] === "link" ? "lien symbolique" : "fichier spécial",
-        });
+      if (e.kind !== "file")
+        skipped.push({ path: e.path, reason: e.kind === "link" ? "lien symbolique" : "fichier spécial" });
     const fichiers = entrees
-      .filter((e) => e["kind"] === "file" && entierDe(e, "size") <= GREP_MAX_FILE_BYTES)
-      .map((e) => String(e["path"]));
-    const [trouves, bilan] = fichiers.length
+      .filter((e) => e.kind === "file" && Number(e.size) <= GREP_MAX_FILE_BYTES)
+      .map((e) => e.path);
+    const [trouves, bilan]: [GrepFound[], GrepSummary | null] = fichiers.length
       ? await agent.grep(fichiers, spec.query, {
           ignoreCase: !spec.caseSensitive,
           regex: spec.regex,
@@ -169,9 +162,9 @@ async function apercu(
           maxLine: GREP_MAX_FILE_BYTES,
           deadlineS: Math.max(0.5, REPLACE_SCAN_TIMEOUT_S - (Date.now() - debut) / 1000),
         })
-      : [[], {}];
-    truncated = truncated || veritePy(getPy(bilan, "timed_out"));
-    const candidats = trouves.map((h) => String(h["file"]));
+      : [[], null];
+    truncated = truncated || bilan?.timed_out === true;
+    const candidats = trouves.map((h) => h.file);
     let nLus = 0;
     while (nLus < candidats.length) {
       if (files.length >= REPLACE_MAX_FILES || Date.now() - debut > REPLACE_SCAN_TIMEOUT_S * 1000) {
@@ -256,15 +249,11 @@ async function appliquer(
         continue;
       }
       const issue = await sousVerrouFichier(cheminHote(racine, rel), async () => {
-        let e: Dict;
+        let e: StatEntry;
         let lu: Buffer | null = null;
         try {
           e = une(await agent.stat([rel]));
-          if (
-            getPy(e, "kind") === "file" &&
-            !veritePy(getPy(e, "link")) &&
-            entierDe(e, "size") <= GREP_MAX_FILE_BYTES
-          )
+          if (e.kind === "file" && !e.link && Number(e.size) <= GREP_MAX_FILE_BYTES)
             lu = (await agent.read(rel, { maxBytes: GREP_MAX_FILE_BYTES + 1 })).data;
         } catch (ex) {
           if (!estErreurAgent(ex)) throw ex;
@@ -272,11 +261,10 @@ async function appliquer(
           etat.failed = { path: rel, error: detailTexte(agentHttp(ex, "Remplacement")) };
           return "arret" as const;
         }
-        const kind = getPy(e, "kind");
-        if (kind === "missing" || kind === "error") return "suivant" as const;
+        if (e.kind === "missing" || e.kind === "error") return "suivant" as const;
         let res;
         try {
-          res = await fil.un(spec, { kind, link: getPy(e, "link") }, lu);
+          res = await fil.un(spec, { kind: e.kind, link: e.link }, lu);
         } catch (ex) {
           const message =
             ex instanceof DelaiCalcul ? "délai dépassé" : ex instanceof Error ? ex.message : String(ex);
@@ -295,7 +283,7 @@ async function appliquer(
           etat.failed = { path: rel, error: `Quota sandbox dépassé (${qMb} Mo)` };
           return "arret" as const;
         }
-        let r: Dict;
+        let r: WriteResult;
         try {
           r = await agent.write(rel, nouveau, { ifSha256: sha256Bytes(ancien) });
         } catch (ex) {
@@ -317,7 +305,7 @@ async function appliquer(
       done.push({
         path: rel,
         count: issue.n,
-        mtime: veritePy(getPy(issue.r, "mtime_ns")) ? mtimeF(getPy(issue.r, "mtime_ns")) : null,
+        mtime: mtimeF(issue.r.mtime_ns),
         sha256: sha256Bytes(issue.nouveau),
       });
     }

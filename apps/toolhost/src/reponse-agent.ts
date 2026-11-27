@@ -4,10 +4,9 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/sandbox";
-import { arrondiEntierPy, BLANC_PY, getPy, HttpError, intPy, reprFlottant, strPy } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { arrondiEntierPy, BLANC_PY, HttpError, intPy, reprFlottant, strPy } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "@elpis/fichiers";
-import type { AgentClient } from "@elpis/fichiers";
+import type { AgentClient, StatEntry } from "@elpis/fichiers";
 import { premierEntete } from "@elpis/http";
 import { ErreurCheminBac, lexicalRel } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -25,7 +24,13 @@ const TYPES_ACTIFS = new Set([
 ]);
 export const PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups allow-modals";
 
-type OptionsVersion = { expectSize: number; expectMtimeNs: number | bigint; expectIno?: number | bigint };
+type OptionsVersion = {
+  expectSize: number | bigint;
+  expectMtimeNs: number | bigint;
+  expectIno: number | bigint;
+};
+/** A `stat` entry that exists and was read: a file, a folder or something else (not missing, in error or a link that could not be followed). */
+export type StatPresent = Exclude<StatEntry, { kind: "missing" | "error" | "link" }>;
 const PLAGE = new RegExp(`^${BLANC_PY}*bytes=(\\p{Nd}*)-(\\p{Nd}*)${BLANC_PY}*$`, "u");
 const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MOIS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -109,13 +114,13 @@ export function relEditeur(racine: string, chemin: unknown): string {
 }
 
 /** `(e,) = await agent.stat([rel])` : une entrée exactement, sinon panne (ValueError de Python) ; avec `libelle` (`_stat_un`), refus sous ce libellé, entrée en erreur comprise. */
-export async function statUn(agent: AgentLecture, rel: string, libelle?: string): Promise<Dict> {
+export async function statUn(agent: AgentLecture, rel: string, libelle?: string): Promise<StatEntry> {
   const entrees = await parAgent(agent, libelle ?? "Lecture", (a) => a.stat([rel]));
   const e = entrees[0];
   if (entrees.length !== 1 || e === undefined)
     throw new Error(`stat de l'agent : ${entrees.length} entrée(s) pour une demandée`);
-  if (libelle !== undefined && getPy(e, "kind") === "error")
-    throw agentHttp(new AgentError(strPy(getPy(e, "error") || "io_error"), ""), libelle);
+  if (libelle !== undefined && e.kind === "error")
+    throw agentHttp(new AgentError(e.error || "io_error", ""), libelle);
   return e;
 }
 
@@ -124,7 +129,7 @@ export async function fichierAgent(
   racine: string,
   obtenirAgent: () => Promise<AgentLecture>,
   chemin: string,
-): Promise<[AgentLecture, string, Dict] | null> {
+): Promise<[AgentLecture, string, StatPresent] | null> {
   let rel: string;
   try {
     rel = relEditeur(racine, chemin);
@@ -134,7 +139,7 @@ export async function fichierAgent(
   }
   const agent = await obtenirAgent();
   const e = await statUn(agent, rel);
-  return getPy(e, "kind") === "file" ? [agent, rel, e] : null;
+  return e.kind === "file" ? [agent, rel, e] : null;
 }
 
 /** `_security_headers` : `nosniff` partout, origine opaque pour tout type qu'un navigateur exécute, tout `*+xml` compris (écart : /etc/mime.types en donne des dizaines que le Python laisse actifs). */
@@ -149,10 +154,6 @@ export function typeAvecCharset(mediaType: string): string {
   return mediaType.startsWith("text/") && !mediaType.toLowerCase().includes("charset=")
     ? `${mediaType}; charset=utf-8`
     : mediaType;
-}
-
-function entierPy(v: unknown): number | bigint {
-  return (typeof v === "number" && Number.isInteger(v)) || typeof v === "bigint" ? v : 0;
 }
 
 async function* blocs(
@@ -180,24 +181,16 @@ export async function reponseAgent(
   reponse: FastifyReply,
   agent: AgentLecture,
   rel: string,
-  entree: Dict,
+  entree: StatPresent,
   mediaType: string,
-  completer: (servie: Dict) => Record<string, string> = () => ({}),
+  completer: (servie: StatPresent) => Record<string, string> = () => ({}),
 ): Promise<FastifyReply> {
   let e = entree;
   for (const essai of [1, 2]) {
-    const taille = Number(entierPy(getPy(e, "size", 0)));
-    const ns = entierPy(getPy(e, "mtime_ns", 0));
-    const brutIno = getPy(e, "ino");
-    const ino =
-      (typeof brutIno === "number" && Number.isInteger(brutIno)) || typeof brutIno === "bigint"
-        ? brutIno
-        : null;
-    const version: OptionsVersion = {
-      expectSize: taille,
-      expectMtimeNs: ns,
-      ...(ino !== null ? { expectIno: ino } : {}),
-    };
+    const taille = Number(e.size);
+    const ns = e.mtime_ns;
+    const ino = e.ino;
+    const version: OptionsVersion = { expectSize: e.size, expectMtimeNs: ns, expectIno: ino };
     const etag = etagAgent(taille, ns, ino);
     const entetes: Record<string, string> = {
       etag,
@@ -238,8 +231,9 @@ export async function reponseAgent(
       if (!estErreurAgent(ex)) throw ex;
       if (ex.code !== "changed") throw agentHttp(ex, "Lecture");
       if (essai === 2) break;
-      e = await statUn(agent, rel);
-      if (getPy(e, "kind") !== "file") throw new HttpError(404, "Not found");
+      const relu = await statUn(agent, rel);
+      if (relu.kind !== "file") throw new HttpError(404, "Not found");
+      e = relu;
       continue;
     }
     const flux = Readable.from(blocs(agent, rel, premier, debut + premier.length, fin, version), {

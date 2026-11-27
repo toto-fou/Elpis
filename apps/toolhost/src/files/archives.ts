@@ -4,9 +4,10 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { estErreurAgent, invalidateSandboxUsage } from "@elpis/sandbox";
-import { getPy, HttpError, intPy, pyParent, strPy, veritePy } from "@elpis/common";
+import { getPy, HttpError, pyParent } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp } from "@elpis/fichiers";
+import type { ExtractResult } from "@elpis/fichiers";
 import { lireFormulaire, valeursFormulaire } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 import { invalidateSkillsScanCache } from "@elpis/skills";
@@ -92,7 +93,7 @@ async function importer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict>
       `Import annulé, /work inchangé : instantané préalable impossible : ${e.message}`,
     );
   }
-  let res: Dict;
+  let res: ExtractResult;
   try {
     const agent = await ctx.bac.agent(uid);
     res = await agent.extract(
@@ -111,13 +112,11 @@ async function importer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict>
     throw agentHttp(e, "Import");
   }
   invalidateSandboxUsage(uid);
-  const conflits = getPy(res, "conflict_paths");
-  const liste = veritePy(conflits) && Array.isArray(conflits) ? conflits.slice(0, 50) : [];
   return {
     ok: true,
-    files: intPy(veritePy(getPy(res, "files")) ? getPy(res, "files") : 0),
-    conflicts: intPy(veritePy(getPy(res, "conflicts")) ? getPy(res, "conflicts") : 0),
-    conflict_paths: liste.map((x: unknown) => Array.from(strPy(x)).slice(0, 512).join("")),
+    files: res.files,
+    conflicts: res.conflicts,
+    conflict_paths: res.conflict_paths.slice(0, 50).map((x) => Array.from(x).slice(0, 512).join("")),
     snapshot: { id: getPy(meta, "id"), name: getPy(meta, "name") },
   };
 }

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
 import { bacDuCompte } from "@elpis/sandbox";
-import { comparePointsDeCode, ErreurPython, getPy, intPy } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { comparePointsDeCode, ErreurPython } from "@elpis/common";
+import { envInt } from "@elpis/config";
 import { AgentClient, AgentError, parAgent as parAgentFichiers } from "@elpis/fichiers";
-import type { SourceGit } from "@elpis/fichiers";
+import type { GrepFileHit, GrepHit, ListEntry, SourceGit, StatEntry } from "@elpis/fichiers";
 import type { FastifyReply } from "fastify";
 
 import { BAC_DU_COMPTE } from "../apercu-fichiers";
@@ -13,6 +13,7 @@ import type { Journal } from "../journal";
 
 export { uidDe } from "../sandbox/routes-me";
 export { mtimeS, relEditeur, statUn } from "../reponse-agent";
+export type { StatPresent } from "../reponse-agent";
 export { reponseJson } from "../socle";
 
 /** Bac du compte vu des routes d'écriture : celui de l'aperçu, avec le client complet de l'agent (écritures, git, archives). */
@@ -79,7 +80,7 @@ export function parAgent<T>(libelle: string, op: () => Promise<T>): Promise<T> {
 }
 
 /** `(e,) = await agent.stat([rel], …)` : une entrée exactement (sinon ValueError de Python, panne 500). */
-export function une(entrees: readonly Dict[]): Dict {
+export function une(entrees: readonly StatEntry[]): StatEntry {
   const [e] = entrees;
   if (entrees.length !== 1 || e === undefined)
     throw new ErreurPython(
@@ -91,13 +92,17 @@ export function une(entrees: readonly Dict[]): Dict {
   return e;
 }
 
-/** `TREE_MAX_ENTRIES` (`SANDBOX_TREE_MAX_ENTRIES`, 20 000 par défaut), lu au chargement comme le Python. */
-export const TREE_MAX_ENTRIES = intPy(process.env["SANDBOX_TREE_MAX_ENTRIES"] ?? "20000");
+/** `TREE_MAX_ENTRIES` (`SANDBOX_TREE_MAX_ENTRIES`, 20 000 par défaut), lu au chargement. */
+export const TREE_MAX_ENTRIES = envInt(process.env, "SANDBOX_TREE_MAX_ENTRIES") ?? 20_000;
 
-/** `int(e.get(cle) or 0)` d'une entrée de l'agent. */
-export function entierDe(e: Dict, cle: string): number {
-  const v = getPy(e, cle);
-  return v === null || v === undefined || v === false || v === 0 || v === "" ? 0 : Number(intPy(v));
+/** A grep hit that carries the match positions the request's `context` asks the agent for. */
+export type ContextHit = GrepHit & { match_start: number; match_end: number };
+
+/** The hit with its match positions, or a failure when the agent sent a file name or a hit without them. */
+export function contextHit(h: GrepHit | GrepFileHit): ContextHit {
+  if (!("line" in h) || h.match_start === undefined || h.match_end === undefined)
+    throw new Error("grep hit without match positions");
+  return { ...h, match_start: h.match_start, match_end: h.match_end };
 }
 
 /** `_no_cache` : en-têtes posés sur la réponse. */
@@ -119,16 +124,19 @@ export interface Noeud {
 }
 
 /** `_arbre` : arbre de l'explorateur depuis la liste de l'agent (liens ni listés ni suivis), dossiers d'abord puis noms sans casse. */
-export function arbre(entrees: readonly Dict[]): Noeud[] {
+export function arbre(entrees: readonly ListEntry[]): Noeud[] {
   const noeuds = new Map<string, Noeud>();
   for (const e of entrees) {
-    const kind = getPy(e, "kind");
-    if (kind === "link") continue;
-    const chemin = String(e["path"]);
+    if (e.kind === "link") continue;
+    const chemin = e.path;
     const i = chemin.lastIndexOf("/");
-    const item: Noeud = { name: chemin.slice(i + 1), path: chemin, type: kind === "dir" ? "folder" : "file" };
-    if (kind === "dir") item.children = [];
-    else item.size = entierDe(e, "size");
+    const item: Noeud = {
+      name: chemin.slice(i + 1),
+      path: chemin,
+      type: e.kind === "dir" ? "folder" : "file",
+    };
+    if (e.kind === "dir") item.children = [];
+    else item.size = Number(e.size);
     noeuds.set(chemin, item);
   }
   const racine: Noeud[] = [];

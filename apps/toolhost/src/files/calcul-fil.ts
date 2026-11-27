@@ -36,7 +36,7 @@ export type RequeteFil =
       id: number;
       op: "un";
       spec: SpecRemplacement;
-      entree: { kind: unknown; link?: unknown };
+      entree: { kind: string; link?: boolean };
       brut: Uint8Array | null;
     }
   | { id: number; op: "docx"; donnees: Uint8Array }

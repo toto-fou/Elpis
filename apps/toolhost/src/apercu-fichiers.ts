@@ -2,8 +2,7 @@
 /** apps/toolhost/src/apercu-fichiers.ts — aperçu « Web » des fichiers du bac (routes_files.py `api_preview_sandbox`) : `/api/sandbox/pv/{token}/…`, identité de l'enveloppe, HTML et CSS réécrits, CORS `*`. */
 import { agentFor, estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
-import { getPy, guessTypePy, HttpError } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { guessTypePy, HttpError } from "@elpis/common";
 import { agentHttp, parAgent } from "@elpis/fichiers";
 import { cheminDecode } from "@elpis/http";
 import { stripWorkPrefix, usernameFor } from "@elpis/security";
@@ -19,7 +18,7 @@ import {
   splitResolver,
 } from "./apercu-reecriture";
 import { entetesSecurite, fichierAgent, relEditeur, reponseAgent, typeAvecCharset } from "./reponse-agent";
-import type { AgentLecture } from "./reponse-agent";
+import type { AgentLecture, StatPresent } from "./reponse-agent";
 
 export const CHEMIN_PV = "/api/sandbox/pv/:token/*";
 // `{token}` = `[^/]+`, `{path:path}` = `.*` sans DOTALL, `$` admis avant un saut de ligne final (`re` de Python).
@@ -69,7 +68,7 @@ async function resoudreDepuis(
   uid: number,
   dossier: string,
   voulu: string,
-): Promise<[AgentLecture, string, Dict] | null> {
+): Promise<[AgentLecture, string, StatPresent] | null> {
   const racine = await bac.racine(uid);
   const p = parties(stripWorkPrefix(dossier));
   const candidats: string[] = [];
@@ -84,7 +83,7 @@ async function resoudreDepuis(
   const agent = await bac.agent(uid);
   const entrees = await parAgent(agent, "Lecture", (a) => a.stat(candidats));
   for (const [i, e] of entrees.slice(0, candidats.length).entries())
-    if (getPy(e, "kind") === "file") return [agent, candidats[i] ?? "", e];
+    if (e.kind === "file") return [agent, candidats[i] ?? "", e];
   return null;
 }
 
@@ -97,7 +96,7 @@ async function servirApercu(
   const [jeton, chemin] = [m[1] ?? "", m[2] ?? ""];
   exigerJetonCanonique(jeton);
   const uid = Math.trunc(requete.identite?.user_id ?? 0);
-  let trouve: [AgentLecture, string, Dict] | null = null;
+  let trouve: [AgentLecture, string, StatPresent] | null = null;
   if (chemin.startsWith(`${RESOLVER}/`)) {
     const s = splitResolver(chemin.slice(RESOLVER.length + 1));
     if (s) trouve = await resoudreDepuis(bac, uid, ...s);
@@ -108,8 +107,7 @@ async function servirApercu(
   const [agent, rel, e] = trouve;
   const mt = guessTypePy(rel.slice(rel.lastIndexOf("/") + 1))[0] ?? "text/plain";
   const genre = (mt.split(";")[0] ?? "").trim().toLowerCase();
-  const taille = getPy(e, "size");
-  if ((genre !== "text/html" && genre !== "text/css") || Number(taille || 0) > MAX_REWRITE_BYTES)
+  if ((genre !== "text/html" && genre !== "text/css") || Number(e.size) > MAX_REWRITE_BYTES)
     return reponseAgent(requete, reponse, agent, rel, e, mt, () => CORS);
   let data: Buffer;
   try {

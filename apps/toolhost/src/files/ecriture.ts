@@ -38,7 +38,7 @@ import {
   sandboxRename,
   sha256Bytes,
 } from "@elpis/fichiers";
-import type { AgentClient, ContenuHistorique } from "@elpis/fichiers";
+import type { AgentClient, ContenuHistorique, StatEntry, WriteResult } from "@elpis/fichiers";
 import { entrees, lireFormulaire, py } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 import { resolveUsername } from "@elpis/security";
@@ -57,7 +57,7 @@ import {
   statsLots,
 } from "./aides";
 import type { Etat } from "./aides";
-import { entierDe, parAgent, relEditeur, reponseJson, statUn, uidDe } from "./commun";
+import { parAgent, relEditeur, reponseJson, statUn, uidDe } from "./commun";
 import type { ContexteFichiers } from "./commun";
 import { estNombre, suffixeDe, valeurNombre } from "./lecture";
 import { capaciteImport, quotaMb, sousVerrouQuota } from "./quota";
@@ -135,12 +135,11 @@ export function conflictDetail(
   message: string,
   extra: Dict = {},
 ): Dict {
-  const st = (etat ?? {}) as Partial<Record<string, unknown>>;
   return {
     code: "conflict",
     missing: manquant,
-    mtime: !manquant && st["mtime"] !== undefined ? new FlottantPy(st["mtime"] as number) : null,
-    sha256: !manquant && st["sha256"] !== undefined ? st["sha256"] : null,
+    mtime: !manquant && etat !== null && "mtime" in etat ? new FlottantPy(etat.mtime) : null,
+    sha256: !manquant && etat?.kind === "file" ? etat.sha256 : null,
     message,
     ...extra,
   };
@@ -260,7 +259,7 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
   const valides = [...new Set([...rels.values()].filter((r): r is string => Boolean(r)))].sort(
     comparePointsDeCode,
   );
-  const etats = new Map<string, Dict>();
+  const etats = new Map<string, StatEntry>();
   const lus = await parAgent("Upload", () => statsLots(agent, valides));
   valides.forEach((v, i) => {
     const e = lus[i];
@@ -279,8 +278,8 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
       skipped.push({ path: relPath, reason: "path_escape" });
       continue;
     }
-    const e = etats.get(rel) ?? { kind: "missing" };
-    if (getPy(e, "kind") === "dir") {
+    const e: StatEntry = etats.get(rel) ?? { path: rel, kind: "missing" };
+    if (e.kind === "dir") {
       skipped.push({ path: relPath, reason: "is_directory" });
       continue;
     }
@@ -293,19 +292,16 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
       continue;
     }
     await sousVerrouQuota(uid, async () => {
-      const existant = getPy(e, "kind") === "file" ? entierDe(e, "size") : 0;
+      const existant = e.kind === "file" ? Number(e.size) : 0;
       if (qMb > 0 && enCours + octets.length - existant > qMb * MIO) {
         skipped.push({ path: relPath, reason: "quota_exceeded" });
         return;
       }
       let avant: ContenuHistorique;
-      let r: Dict;
+      let r: WriteResult;
       try {
         [avant, r] = await sousVerrouFichier(cheminHote(racine, rel), async () => {
-          const a = await histAvant(agent, rel, {
-            kind: String(getPy(e, "kind")),
-            size: entierDe(e, "size"),
-          });
+          const a = await histAvant(agent, rel, e);
           return [a, await agent.write(rel, octets, { parents: true })] as const;
         });
       } catch (ex) {
@@ -314,7 +310,7 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
         skipped.push({ path: relPath, reason: `exec_failed: ${texteDetail(detailRefus(refus))}` });
         return;
       }
-      if (veritePy(getPy(r, "mtime_ns"))) poserCle(mtimes, relPath, mtimeF(getPy(r, "mtime_ns")));
+      poserCle(mtimes, relPath, mtimeF(r.mtime_ns));
       poserCle(hashes, relPath, sha256Bytes(octets));
       saved += 1;
       delta += octets.length - existant;
@@ -386,12 +382,14 @@ async function envoyerMorceau(ctx: ContexteFichiers, q: FastifyRequest): Promise
   const agent = await agentDe(ctx, uid, "Upload (chunk)");
   let recu: number;
   if (index === 0) {
-    const [e, eTmp] = (await parAgent("Upload (chunk)", () => statsLots(agent, [rel, tmp]))) as [Dict, Dict];
-    if (getPy(e, "kind") === "dir") throw new HttpError(409, "Un dossier porte déjà ce nom");
+    const [e, eTmp, ...autres] = await parAgent("Upload (chunk)", () => statsLots(agent, [rel, tmp]));
+    if (e === undefined || eTmp === undefined || autres.length > 0)
+      throw new Error("stat of the agent: two entries expected");
+    if (e.kind === "dir") throw new HttpError(409, "Un dossier porte déjà ce nom");
     recu = await sousVerrouQuota(uid, async () => {
       const cap = await capaciteImport(ctx.rappel, uid, racine, false);
-      const net = tailleTotale - (getPy(e, "kind") === "file" ? entierDe(e, "size") : 0);
-      const perime = getPy(eTmp, "kind") === "file" ? entierDe(eTmp, "size") : 0;
+      const net = tailleTotale - (e.kind === "file" ? Number(e.size) : 0);
+      const perime = eTmp.kind === "file" ? Number(eTmp.size) : 0;
       if (cap.limit_bytes !== null && net > cap.limit_bytes)
         throw new HttpError(
           413,
@@ -507,8 +505,8 @@ async function preControle(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   let ecrase = 0;
   if (detaille)
     demandes.forEach(([taille], i) => {
-      const e = etats[i] ?? {};
-      const existant = getPy(e, "kind") === "file" ? entierDe(e, "size") : 0;
+      const e = etats[i];
+      const existant = e?.kind === "file" ? Number(e.size) : 0;
       total += taille;
       ecrase += Math.min(existant, taille);
       besoin += Math.max(0, taille - existant);
@@ -611,7 +609,7 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
         }
         const a = await histAvant(agent, rel, st);
         const t0 = Date.now();
-        let r: Dict;
+        let r: WriteResult;
         try {
           r = await agent.write(rel, charge, { parents: true, ...condition });
         } catch (e) {
@@ -628,7 +626,7 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
         }
         bumpSandboxUsage(uid, netNouveau);
         const d = (Date.now() - t0) / 1000;
-        return [a, veritePy(getPy(r, "mtime_ns")) ? mtimeF(getPy(r, "mtime_ns")) : null, d] as const;
+        return [a, mtimeF(r.mtime_ns), d] as const;
       }),
     );
     await histEcrire(uid, rel, avant, charge, source);
@@ -669,7 +667,7 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
       const tmpRel = uploadTmpRel(p.path, p.upload_id);
       const tmp = relEditeur(racine, tmpRel);
       const agent = await agentDe(ctx, uid, "Annulation");
-      if (getPy(await statUn(agent, tmp, "Annulation"), "kind") === "missing")
+      if ((await statUn(agent, tmp, "Annulation")).kind === "missing")
         return reponseJson(r, { ok: true, removed: false });
       await sandboxDelete(agent, tmpRel);
       invalidateSandboxUsage(uid);
@@ -683,11 +681,9 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
       const rel = relEditeur(await ctx.bac.racine(uid), path);
       const agent = await agentDe(ctx, uid, "Suppression");
       const e = await statUn(agent, rel, "Suppression");
-      if (getPy(e, "kind") === "missing") throw new HttpError(404, "Not found");
-      const estFichier = getPy(e, "kind") === "file" && !veritePy(getPy(e, "link"));
-      const avant = estFichier
-        ? await histAvant(agent, rel, { kind: "file", size: entierDe(e, "size") })
-        : null;
+      if (e.kind === "missing") throw new HttpError(404, "Not found");
+      const estFichier = e.kind === "file" && !e.link;
+      const avant = estFichier ? await histAvant(agent, rel, e) : null;
       return sinon500("Delete", async () => {
         await sandboxDelete(agent, path);
         invalidateSandboxUsage(uid);
@@ -725,9 +721,9 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
       const a = relEditeur(racine, ancien as string);
       const b = relEditeur(racine, nouveau as string);
       const agent = await agentDe(ctx, uid, "Renommage");
-      if (getPy(await statUn(agent, a, "Renommage"), "kind") === "missing")
+      if ((await statUn(agent, a, "Renommage")).kind === "missing")
         throw new HttpError(404, "Source not found");
-      if (b !== a && getPy(await statUn(agent, b, "Renommage"), "kind") !== "missing")
+      if (b !== a && (await statUn(agent, b, "Renommage")).kind !== "missing")
         throw new HttpError(409, "Un élément porte déjà ce nom à cet endroit");
       return sinon500("Rename", async () => {
         await sandboxRename(agent, ancien as string, nouveau as string);
@@ -746,17 +742,18 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
       const dst = relEditeur(racine, dstRel as string);
       const agent = await agentDe(ctx, uid, "Copie");
       const e = await statUn(agent, src, "Copie");
-      if (getPy(e, "kind") === "missing") throw new HttpError(404, "Source introuvable");
-      if (getPy(await statUn(agent, dst, "Copie"), "kind") !== "missing")
+      if (e.kind === "missing") throw new HttpError(404, "Source introuvable");
+      if ((await statUn(agent, dst, "Copie")).kind !== "missing")
         throw new HttpError(409, "Un élément porte déjà ce nom à cet endroit");
       if (!src || dst === src || dst.startsWith(src + "/"))
         throw new HttpError(400, "Impossible de copier un dossier dans lui-même");
       await sousVerrouQuota(uid, async () => {
         const qMb = await quotaMb(ctx.rappel, uid);
         const du = await parAgent("Copie", () => agent.fsop("du", { path: src, deadline_s: 30 }));
-        const taille = entierDe(du, "bytes");
+        if (du.bytes === undefined) throw new Error("du of the agent: no byte count");
+        const taille = Number(du.bytes);
         if (qMb > 0) {
-          if (!veritePy(getPy(du, "complete")))
+          if (du.complete !== true)
             throw new HttpError(413, "Arborescence trop grande pour vérifier le quota");
           const utilise = await sandboxUsageBytes(uid, racine, { quotaBytes: qMb * MIO });
           if (utilise + taille > qMb * MIO) throw new HttpError(413, `Quota sandbox dépassé (${qMb} Mo)`);
@@ -764,8 +761,8 @@ export function routesEcriture(ctx: ContexteFichiers): DefinitionRoute[] {
         await sandboxCopy(agent, srcRel as string, dstRel as string);
         bumpSandboxUsage(uid, taille);
       });
-      if (getPy(e, "kind") === "file" && !veritePy(getPy(e, "link"))) {
-        const apres = await histAvant(agent, dst, { kind: "file", size: entierDe(e, "size") });
+      if (e.kind === "file" && !e.link) {
+        const apres = await histAvant(agent, dst, e);
         if (apres !== null) await histEcrire(uid, dst, null, apres, "editor");
       }
       return reponseJson(r, { ok: true, path: dstRel });

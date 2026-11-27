@@ -107,18 +107,50 @@ describe("portes de validité de session", () => {
 });
 
 describe("require_user_id", () => {
-  it.each(V.require.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
-    const requete = {
-      session: new Session(c.session),
-      url: c.chemin,
-      headers: {},
-    } as unknown as FastifyRequest;
+  // Retired: sessions whose `user_id` is the text "7"; the session payload holds an integer, a text is refused (pinned below).
+  const TEXT_USER_ID = new Set(V.require.flatMap((c, i) => (c.session["user_id"] === "7" ? [i] : [])));
+  it.each(V.require.map((c, i) => [i, c] as const).filter(([i]) => !TEXT_USER_ID.has(i)))(
+    "cas %i",
+    async (_i, c) => {
+      const requete = {
+        session: new Session(c.session),
+        url: c.chemin,
+        headers: {},
+      } as unknown as FastifyRequest;
+      const dep = {
+        base: baseFictive(c.ligne),
+        config: () => ({}),
+        attributsCookie: () => ({
+          cookie_name: "mcpwebui_session",
+          same_site: "lax",
+          https_only: false,
+          max_age: 86400,
+        }),
+        secret: () => "s",
+        jetonService: () => "",
+        maintenant: () => T,
+      };
+      if (c.statut) {
+        const e = await exigerUtilisateur(requete, dep).catch((x: unknown) => x);
+        expect(e).toBeInstanceOf(HttpError);
+        expect([(e as HttpError).statusCode, (e as HttpError).detail]).toEqual([c.statut, c.detail]);
+      } else {
+        expect(await exigerUtilisateur(requete, dep)).toBe(c.uid);
+        expect(requete.utilisateur?.username ?? null).toBe(c.username ?? null);
+      }
+    },
+  );
+});
+
+describe("require_user_id : user_id en texte", () => {
+  it("a session whose user_id is text is refused and cleared", async () => {
+    const session = new Session({ user_id: "7", _login_ts: T - 10 });
     const dep = {
-      base: baseFictive(c.ligne),
+      base: baseFictive({ session_min_ts: 0, must_change_pwd: 0, username: "alice" }),
       config: () => ({}),
       attributsCookie: () => ({
-        cookie_name: "mcpwebui_session",
-        same_site: "lax",
+        cookie_name: "c",
+        same_site: "lax" as const,
         https_only: false,
         max_age: 86400,
       }),
@@ -126,14 +158,9 @@ describe("require_user_id", () => {
       jetonService: () => "",
       maintenant: () => T,
     };
-    if (c.statut) {
-      const e = await exigerUtilisateur(requete, dep).catch((x: unknown) => x);
-      expect(e).toBeInstanceOf(HttpError);
-      expect([(e as HttpError).statusCode, (e as HttpError).detail]).toEqual([c.statut, c.detail]);
-    } else {
-      expect(await exigerUtilisateur(requete, dep)).toBe(c.uid);
-      expect(requete.utilisateur?.username ?? null).toBe(c.username ?? null);
-    }
+    const requete = { session, url: "/api/x", headers: {} } as unknown as FastifyRequest;
+    const e = await exigerUtilisateur(requete, dep).catch((x: unknown) => x);
+    expect([(e as HttpError).statusCode, session.vide]).toEqual([401, true]);
   });
 });
 

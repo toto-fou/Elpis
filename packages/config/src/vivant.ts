@@ -71,7 +71,7 @@ let cacheCle: string | null = null;
 let cacheValeur: Readonly<Dict> = VIDE;
 let cacheA = 0;
 const derniersRechargements = { desktop: 0, compression: 0, memoire: 0 };
-let typedViewOf: Readonly<Dict> | null = null;
+let typedViewOf: unknown = null;
 let typedView: ConfigFile | null = null;
 
 /** Vue partagée et gelée de config.json : relue si mtime, taille ou inode changent, et au plus tard après 1 s. */
@@ -102,9 +102,8 @@ export function invalidateConfigCache(): void {
   typedView = null;
 }
 
-/** config.json typed by its schema, parsed once per read of `configView()` (an unreadable key at its default, warned while it keeps failing). */
-export function configFile(): ConfigFile {
-  const raw = configView();
+/** `raw` (a config.json view) typed by the schema, parsed once per raw object (an unreadable key at its default, warned while it keeps failing). */
+export function configFileOf(raw: unknown): ConfigFile {
   if (typedView === null || raw !== typedViewOf) {
     const { file, fallbacks } = parseConfigFile(raw);
     reportConfigFallbacks(fallbacks);
@@ -112,6 +111,11 @@ export function configFile(): ConfigFile {
     typedViewOf = raw;
   }
   return typedView;
+}
+
+/** config.json typed by its schema: the hot view of `configView()`. */
+export function configFile(): ConfigFile {
+  return configFileOf(configView());
 }
 
 /** Cache vidé et repères de rechargement à zéro, comme après un import neuf du module Python. */

@@ -99,6 +99,28 @@ function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T
   return schema;
 }
 
+/** Guard key read as an integer: only a missing key takes the default; `null` and blank text do not parse, so the key falls back to its restrictive value. */
+function guardInt(fallback: number) {
+  return INTEGER_FORMS.default(fallback);
+}
+
+/** Same as `guardInt` for a decimal. */
+function guardDecimal(fallback: number) {
+  return DECIMAL_FORMS.default(fallback);
+}
+
+/** `null` is an unset key; unlike `isUnset`, blank text stays a value (an empty list of families is no family). */
+const absentWhenNull = (v: unknown): unknown => (v === null ? undefined : v);
+
+const LIST_ERROR = { error: "expected a list of texts or comma-separated text" };
+/** A list of trimmed non-empty texts, written as a JSON list of texts or as comma-separated text. */
+const TEXT_LIST_FORMS = z
+  .union(
+    [z.array(z.string(LIST_ERROR), LIST_ERROR), z.string(LIST_ERROR).transform((s) => s.split(","))],
+    LIST_ERROR,
+  )
+  .transform((items) => items.map((item) => item.trim()).filter((item) => item !== ""));
+
 function flag(fallback: boolean) {
   return z.preprocess(absentWhenUnset, BOOLEAN_FORMS.default(fallback));
 }
@@ -424,7 +446,16 @@ const desktop = section({
   targets: desktopTargets,
 });
 
+/** Personal tool tokens: `null` is unset; a key that does not parse takes the most restrictive value (tokens off, no family, one day, one token). `tools_families: null` means every external family. */
+const mcpTokens = section({
+  tools_enabled: failClosed(z.preprocess(absentWhenNull, BOOLEAN_FORMS.default(true)), false),
+  tools_families: failClosed(z.preprocess(absentWhenNull, TEXT_LIST_FORMS.nullable().default(null)), []),
+  max_days: failClosed(z.preprocess(absentWhenNull, INTEGER_FORMS.default(90)), 1),
+  max_per_user: failClosed(z.preprocess(absentWhenNull, INTEGER_FORMS.default(20)), 1),
+});
+
 const mcp = section({
+  tokens: mcpTokens,
   tools_cache_ttl_sec: decimal(360),
   local_host: text("127.0.0.1"),
   local_port: int(8765),
@@ -499,6 +530,8 @@ const security = section({
     same_site: failClosed(choice(["lax", "strict", "none"], "lax"), "strict"),
     https_only: failClosed(flag(false), true),
     max_age_sec: int(86400),
+    idle_timeout_sec: failClosed(guardInt(0), 1),
+    global_min_ts: failClosed(guardDecimal(0), Number.MAX_SAFE_INTEGER),
   }),
   https: section({
     enabled: failClosed(flag(false), true),

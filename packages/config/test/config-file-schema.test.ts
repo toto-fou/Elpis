@@ -12,7 +12,13 @@ import { brancherJournal } from "@elpis/common";
 
 import { configFileSchema, parseConfigFile, UNREADABLE } from "../src/config-file-schema";
 import { envFlag, envInt } from "../src/env";
-import { calculerReglages, configFile, reinitialiserCaches, surchargerConfig } from "../src/index";
+import {
+  calculerReglages,
+  configFile,
+  configFileOf,
+  reinitialiserCaches,
+  surchargerConfig,
+} from "../src/index";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const warnings: string[] = [];
@@ -600,5 +606,64 @@ describe("executors: the sandbox section", () => {
         `case ${i}: view not read back as is`,
       ).toBe(true);
     }
+
+describe("session settings and token policy keys (read by packages/auth)", () => {
+  const session = (key: string, value: unknown) => read({ security: { session: { [key]: value } } });
+  const tokens = (key: string, value: unknown) => read({ mcp: { tokens: { [key]: value } } });
+
+  it("session guards: a missing key takes the default; null, blank text or an unreadable value take the restrictive value, traced", () => {
+    expect(read({}).file.security.session).toMatchObject({ idle_timeout_sec: 0, global_min_ts: 0 });
+    for (const value of [null, "", " ", "abc", true, [1], 1.5]) {
+      const idle = session("idle_timeout_sec", value);
+      expect(idle.file.security.session.idle_timeout_sec).toBe(1);
+      expect(idle.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([
+        ["security.session.idle_timeout_sec", true],
+      ]);
+    }
+    for (const value of [null, "", "abc", true, "nan", "inf", [1]]) {
+      const floor = session("global_min_ts", value);
+      expect(floor.file.security.session.global_min_ts).toBe(Number.MAX_SAFE_INTEGER);
+      expect(floor.fallbacks.map((f) => f.restrictive)).toEqual([true]);
+    }
+    expect(session("idle_timeout_sec", "600").file.security.session.idle_timeout_sec).toBe(600);
+    expect(session("global_min_ts", 1700000000.5).file.security.session.global_min_ts).toBe(1700000000.5);
+    expect(session("global_min_ts", "1700000000").file.security.session.global_min_ts).toBe(1700000000);
+  });
+
+  it("token policy: defaults, null is unset, unreadable values take the restrictive value", () => {
+    expect(read({}).file.mcp.tokens).toEqual({
+      tools_enabled: true,
+      tools_families: null,
+      max_days: 90,
+      max_per_user: 20,
+    });
+    expect(
+      read({
+        mcp: { tokens: { tools_enabled: null, tools_families: null, max_days: null, max_per_user: null } },
+      }).file.mcp.tokens,
+    ).toEqual(read({}).file.mcp.tokens);
+    for (const value of ["maybe", "", [], 2])
+      expect(tokens("tools_enabled", value).file.mcp.tokens.tools_enabled).toBe(false);
+    for (const value of ["no", "off", "0", false, 0])
+      expect(tokens("tools_enabled", value).fallbacks).toEqual([]);
+    for (const value of [5, true, {}, ["fs", 5]]) {
+      const r = tokens("tools_families", value);
+      expect([r.file.mcp.tokens.tools_families, r.fallbacks.map((f) => f.restrictive)]).toEqual([[], [true]]);
+    }
+    expect(tokens("tools_families", " fs , shell ,").file.mcp.tokens.tools_families).toEqual(["fs", "shell"]);
+    expect(tokens("tools_families", ["fs", " git "]).file.mcp.tokens.tools_families).toEqual(["fs", "git"]);
+    expect(tokens("tools_families", "").file.mcp.tokens.tools_families).toEqual([]);
+    for (const value of [1.5, true, "x", [1], ""]) {
+      expect(tokens("max_days", value).file.mcp.tokens.max_days).toBe(1);
+      expect(tokens("max_per_user", value).file.mcp.tokens.max_per_user).toBe(1);
+    }
+    expect(tokens("max_days", "30").file.mcp.tokens.max_days).toBe(30);
+  });
+
+  it("configFileOf types a given raw object and parses it once", () => {
+    const raw = { security: { session: { idle_timeout_sec: 7 } } };
+    const first = configFileOf(raw);
+    expect(first.security.session.idle_timeout_sec).toBe(7);
+    expect(configFileOf(raw)).toBe(first);
   });
 });

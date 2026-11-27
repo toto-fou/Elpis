@@ -95,10 +95,52 @@ describe("en-têtes forgés, altérés ou exotiques : même verdict que verify()
   // Retired: forged bodies whose `ts` is a numeric string; the verifier now reads only a finite number.
   // `nom_bom` is pinned separately below: its verdict changed on purpose.
   const RETIRED = new Set(["ts_texte", "ts_texte_blancs", "ts_souligne", "ts_texte_nan", "nom_bom"]);
-  for (const cas of vecteurs.identite.verifications.filter((c) => !RETIRED.has(c.nom))) {
+  // Retired too: forged bodies whose fields have a form no sender writes (a number or text for the account id, a flag that is not a boolean, a list that is not a list of texts, a name or a profile that is not text); each is refused (pinned below).
+  const FORMS_NO_SENDER_WRITES = new Set([
+    "uid_texte",
+    "uid_texte_blancs",
+    "uid_flottant",
+    "uid_unicode",
+    "uid_vrai",
+    "uid_infini",
+    "nom_entier",
+    "nom_vrai",
+    "nom_flottant",
+    "nom_liste",
+    "nom_dict",
+    "roles_texte",
+    "roles_dict",
+    "roles_mixtes",
+    "admin_1",
+    "admin_2",
+    "admin_texte",
+    "admin_flottant",
+    "admin_zero",
+    "profil_zero",
+    "profil_entier",
+    "chat_faux",
+    "impose_zero",
+    "impose_faux",
+    "impose_vrai",
+    "impose_entier",
+    "impose_flottant",
+    "impose_liste",
+    "impose_dict",
+  ]);
+  for (const cas of vecteurs.identite.verifications.filter(
+    (c) => !RETIRED.has(c.nom) && !FORMS_NO_SENDER_WRITES.has(c.nom),
+  )) {
     it(cas.nom, () => {
       const voulu = porteAudience(cas.entete) ? { sortie: null } : attendu(cas);
       expect(essai(() => versDict(verify(cas.entete, cas.cle, { now: NOW })))).toEqual(voulu);
+    });
+  }
+
+  for (const nom of FORMS_NO_SENDER_WRITES) {
+    it(`${nom} : refused`, () => {
+      const cas = vecteurs.identite.verifications.find((c) => c.nom === nom);
+      if (cas === undefined) throw new Error(`recorded case ${nom} is missing`);
+      expect(verify(cas.entete, cas.cle, { now: NOW })).toBeNull();
     });
   }
 
@@ -169,7 +211,11 @@ describe("revendications (x-elpis-mcp-client, consentement OAuth)", () => {
 
 describe("Identity.from_dict et from_meta", () => {
   // Retired: case 28, a username padded with U+001C..U+001E (only Python strip() blanks them; accounts are ASCII names).
-  for (const [i, cas] of [...vecteurs.identite.depuis_dict.entries()].filter(([i]) => i !== 28)) {
+  // Retired too: payloads whose fields have a form no sender writes; `identityFromDict` refuses each of them (pinned below).
+  const FROM_DICT_REFUSED = [1, 3, 4, 7, 8, 9, 10, 11, 13, 16, 24, 27, 33, 34, 35, 36];
+  for (const [i, cas] of [...vecteurs.identite.depuis_dict.entries()].filter(
+    ([i]) => i !== 28 && !FROM_DICT_REFUSED.includes(i),
+  )) {
     it(`from_dict ${i} ${JSON.stringify(cas.entree).slice(0, 50)}`, () => {
       const obtenu = essai(() => {
         const r = identityFromDict(cas.entree);
@@ -179,7 +225,25 @@ describe("Identity.from_dict et from_meta", () => {
     });
   }
 
-  for (const [i, cas] of vecteurs.identite.depuis_meta.entries()) {
+  it("from_dict: payloads with a form no sender writes are refused", () => {
+    for (const i of FROM_DICT_REFUSED)
+      expect(identityFromDict(vecteurs.identite.depuis_dict[i]?.entree)).toBeNull();
+  });
+
+  // Retired too: `_meta` fields whose form the core never sends. A name or a profile that is not text is refused; an account id that is not an integer reads 0 (the host asks the core for it by name).
+  const FROM_META_REFUSED = [15, 16, 23];
+  const FROM_META_ID_ZERO = [10, 11, 18];
+  it("from_meta: a name or a profile that is not text is refused", () => {
+    for (const i of FROM_META_REFUSED) expect(fromMeta(vecteurs.identite.depuis_meta[i]?.entree)).toBeNull();
+  });
+  it("from_meta: an account id that is not an integer reads 0", () => {
+    for (const i of FROM_META_ID_ZERO)
+      expect(fromMeta(vecteurs.identite.depuis_meta[i]?.entree)?.user_id).toBe(0);
+  });
+
+  for (const [i, cas] of [...vecteurs.identite.depuis_meta.entries()].filter(
+    ([i]) => !FROM_META_REFUSED.includes(i) && !FROM_META_ID_ZERO.includes(i),
+  )) {
     it(`from_meta ${i} ${JSON.stringify(cas.entree)}`, () => {
       expect(essai(() => versDict(fromMeta(cas.entree)))).toEqual(attendu(cas));
     });
@@ -193,17 +257,28 @@ describe("registre et identité courante (vecteurs)", () => {
       remember(creerIdentite({ user_id: i, username: `u${i}`, network_profile_id: i % 3 === 0 ? "np" : "" }));
     }
     for (const d of r.suite) remember(creerIdentite(d as unknown as ChampsIdentite));
+    // The lookups take a number or a text: the recorded requests with another type are left out, as are fractional ids (no account has one).
+    const idRows = r.ids.flatMap((u, i) =>
+      typeof u === "number" && Number.isInteger(u) ? [[u, i] as const] : [],
+    );
+    const nameRows = r.noms.flatMap((n, i) => (typeof n === "string" ? [[n, i] as const] : []));
     const requetes = (): unknown => ({
-      usernames: r.ids.map((u) => essai(() => resolveUsername(u))),
-      utilisateurs: r.noms.map((n) => essai(() => resolveUser(n)?.user_id ?? null)),
-      profils: r.ids.map((u) => essai(() => resolveNetworkProfileId(u))),
-      imposes: r.ids.map((u) => essai(() => resolveForcedNetworkProfileId(u))),
+      usernames: idRows.map(([u]) => essai(() => resolveUsername(u))),
+      utilisateurs: nameRows.map(([n]) => essai(() => resolveUser(n)?.user_id ?? null)),
+      profils: idRows.map(([u]) => essai(() => resolveNetworkProfileId(u))),
+      imposes: idRows.map(([u]) => essai(() => resolveForcedNetworkProfileId(u))),
     });
-    expect(requetes()).toEqual(r.hors_contexte);
+    const expectedFor = (e: typeof r.hors_contexte): unknown => ({
+      usernames: idRows.map(([, i]) => e.usernames[i]),
+      utilisateurs: nameRows.map(([, i]) => e.utilisateurs[i]),
+      profils: idRows.map(([, i]) => e.profils[i]),
+      imposes: idRows.map(([, i]) => e.imposes[i]),
+    });
+    expect(requetes()).toEqual(expectedFor(r.hors_contexte));
     avecIdentite(creerIdentite(r.courant as unknown as ChampsIdentite), () => {
-      expect(requetes()).toEqual(r.dans_le_contexte);
+      expect(requetes()).toEqual(expectedFor(r.dans_le_contexte));
     });
-    expect(requetes()).toEqual(r.apres_contexte);
+    expect(requetes()).toEqual(expectedFor(r.apres_contexte));
   });
 });
 
@@ -238,7 +313,6 @@ describe("comportement porté des tests pytest", () => {
     });
     expect(current()).toBeNull();
     expect(resolveUsername(42)).toBe("zoe");
-    expect(resolveUsername("x")).toBeNull();
     expect(resolveUser("")).toBeNull();
   });
 
@@ -251,11 +325,12 @@ describe("comportement porté des tests pytest", () => {
     expect(fromMeta({ username: "x", user_id: "abc" })?.user_id).toBe(0);
   });
 
+  it.each([1, 2, 0, "1"])("is_admin=%j (not a boolean) : payload refused", (brut) => {
+    expect(identityFromDict({ user_id: 7, username: "u7", is_admin: brut })).toBeNull();
+  });
+
   it.each([
-    [1, true],
     [true, true],
-    [2, false],
-    [0, false],
     [null, false],
     [false, false],
   ])("modérateur non admin : is_admin=%s → %s (test_identity_from_dict_modo_non_admin)", (brut, admin) => {
@@ -355,7 +430,7 @@ describe("imposition du profil réseau transmise par main (champ facultatif)", (
   it("résolue par le contexte puis le registre ; `null` si non transmise", () => {
     expect(resolveForcedNetworkProfileId(7)).toBeNull();
     avecIdentite(creerIdentite({ user_id: 7, username: "hugo", forced_network_profile_id: "lan" }), () => {
-      expect([7, "7", 8].map(resolveForcedNetworkProfileId)).toEqual(["lan", "lan", null]);
+      expect([7, 8].map(resolveForcedNetworkProfileId)).toEqual(["lan", null]);
       remember(creerIdentite({ user_id: 7, username: "hugo", forced_network_profile_id: "" }));
       expect(resolveForcedNetworkProfileId(7)).toBe("lan");
     });

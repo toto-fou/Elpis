@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/jetons.ts — jetons personnels (accounts/tokens.py) : outils `ept_`, vision `evt_` ; seule l'empreinte est gardée. */
+import { configFileOf } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { tokenDigest, tokenUrlsafe } from "@elpis/security";
 
 import {
-  ErreurPython,
   arrondiEntierPy,
   bestEffort,
   comparePointsDeCode,
@@ -14,7 +14,8 @@ import {
   veritePy,
 } from "@elpis/common";
 
-import { valeur } from "./dict";
+import { ownedTokenRowSchema, readRow, readRows, tokenRowSchema } from "./account-rows-schema";
+import type { TokenRow as Row } from "./account-rows-schema";
 import { accesPerimeDe, COLONNES_IDENTITE, compteSuspendu, JOINTURE_IDENTITE } from "./etat-compte";
 import type { PorteFraicheur } from "./etat-compte";
 
@@ -22,9 +23,6 @@ export const PREFIXES = { tools: "ept_", vision: "evt_" } as const;
 export type TypeJeton = keyof typeof PREFIXES;
 export const TYPES: readonly TypeJeton[] = ["tools", "vision"];
 export const FAMILLES_EXTERNES: readonly string[] = ["fs", "shell", "git", "desktop", "browser", "skill_run"];
-const FAMILLES_PAR_DEFAUT = "fs,shell,git,desktop,browser,skill_run";
-const JOURS_MAX_PAR_DEFAUT = 90;
-const MAX_PAR_COMPTE_PAR_DEFAUT = 20;
 export const VISION_TTL_S = 12 * 3600;
 const VISION_MAX_PAR_COMPTE = 20;
 const TOUCHER_TOUTES_S = 300;
@@ -77,44 +75,15 @@ function maintenant(dep: DependancesJetons): number {
   return dep.maintenant ? dep.maintenant() : Date.now() / 1000;
 }
 
-function entierBorne(v: unknown, defaut: number, bas: number, haut: number): number {
-  let n: number;
-  try {
-    n = intPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython) return defaut;
-    throw e;
-  }
-  return Math.max(bas, Math.min(haut, n));
-}
-
-export function familles(v: unknown): string[] {
-  const items = Array.isArray(v) ? v : strPy(veritePy(v) ? v : "").split(",");
-  const out: string[] = [];
-  for (const brut of items) {
-    const f = strPy(veritePy(brut) ? brut : "").trim();
-    if (f && FAMILLES_EXTERNES.includes(f) && !out.includes(f)) out.push(f);
-  }
-  return out;
-}
-
+/** Personal tool token policy: `mcp.tokens` of the configuration, families reduced to the known external ones, lifetime and quota bounded. */
 export function politique(config: unknown): Politique {
-  const active = valeur(config, "mcp.tokens.tools_enabled", true);
+  const t = configFileOf(config).mcp.tokens;
+  const requested = t.tools_families ?? FAMILLES_EXTERNES;
   return {
-    tools_enabled: active !== false && !["false", "0", "off"].includes(strPy(active).toLowerCase()),
-    tools_families: familles(valeur(config, "mcp.tokens.tools_families", FAMILLES_PAR_DEFAUT)),
-    max_days: entierBorne(
-      valeur(config, "mcp.tokens.max_days", JOURS_MAX_PAR_DEFAUT),
-      JOURS_MAX_PAR_DEFAUT,
-      0,
-      3650,
-    ),
-    max_per_user: entierBorne(
-      valeur(config, "mcp.tokens.max_per_user", MAX_PAR_COMPTE_PAR_DEFAUT),
-      MAX_PAR_COMPTE_PAR_DEFAUT,
-      1,
-      1000,
-    ),
+    tools_enabled: t.tools_enabled,
+    tools_families: [...new Set(requested)].filter((f) => FAMILLES_EXTERNES.includes(f)),
+    max_days: Math.max(0, Math.min(3650, t.max_days)),
+    max_per_user: Math.max(1, Math.min(1000, t.max_per_user)),
   };
 }
 
@@ -124,7 +93,7 @@ function typeActif(type: TypeJeton, pol: Politique): boolean {
 }
 
 export function typeDe(jeton: string): TypeJeton | null {
-  const p = (veritePy(jeton) ? jeton : "").slice(0, 4);
+  const p = jeton.slice(0, 4);
   return (TYPES.find((t) => PREFIXES[t] === p) ?? null) as TypeJeton | null;
 }
 
@@ -185,19 +154,17 @@ export function validerDemandeOutils(
   return [retenues, d ? t + d * 86400 : null];
 }
 
-function ligne(r: Record<string, unknown>): Jeton {
+function toToken(r: Row): Jeton {
   return {
-    id: Number(r.id),
-    user_id: Number(r.user_id),
-    kind: String(r.kind),
-    name: String(r.name ?? ""),
-    hint: String(r.hint ?? ""),
-    families: String(r.families ?? "")
-      .split(",")
-      .filter(Boolean),
-    created_at: Number(r.created_at ?? 0),
-    expires_at: r.expires_at === null || r.expires_at === undefined ? null : Number(r.expires_at),
-    last_used_at: r.last_used_at === null || r.last_used_at === undefined ? null : Number(r.last_used_at),
+    id: r.id,
+    user_id: r.user_id,
+    kind: r.kind,
+    name: r.name,
+    hint: r.hint,
+    families: r.families,
+    created_at: r.created_at,
+    expires_at: r.expires_at,
+    last_used_at: r.last_used_at,
   };
 }
 
@@ -312,9 +279,11 @@ export async function resoudreJeton(
     dep.avertir?.("[tokens] vérification impossible", e);
     return null;
   }
-  if (!r || String(r.kind) !== type || !veritePy(r.username) || compteSuspendu(r)) return null;
+  if (!r) return null;
+  const lue = readRow(ownedTokenRowSchema, r, "personal token");
+  if (lue === null || lue.kind !== type || compteSuspendu(r)) return null;
   if (await accesPerimeDe(dep, r, maintenant(dep))) return null;
-  const l = ligne(r);
+  const l = toToken(lue);
   if (l.expires_at !== null && l.expires_at <= maintenant(dep)) return null;
   let fams = l.families;
   if (type === "tools") {
@@ -325,7 +294,7 @@ export async function resoudreJeton(
   return {
     id: l.id,
     user_id: l.user_id,
-    username: String(r.username),
+    username: lue.username,
     kind: type,
     name: l.name,
     families: fams,
@@ -335,7 +304,11 @@ export async function resoudreJeton(
 
 export async function listerJetons(x: Executeur, userId: number, avecMasques = false): Promise<Jeton[]> {
   const sql = `SELECT ${COLONNES} FROM tool_tokens WHERE user_id=?${avecMasques ? "" : " AND kind<>'vision'"}`;
-  return (await x.all(`${sql} ORDER BY created_at DESC, id DESC`, [userId])).map(ligne);
+  return readRows(
+    tokenRowSchema,
+    await x.all(`${sql} ORDER BY created_at DESC, id DESC`, [userId]),
+    "personal token",
+  ).map(toToken);
 }
 
 export async function lireJeton(x: Executeur, userId: number, id: number): Promise<Jeton | null> {
@@ -343,7 +316,8 @@ export async function lireJeton(x: Executeur, userId: number, id: number): Promi
     id,
     userId,
   ]);
-  return r ? ligne(r) : null;
+  const lue = r ? readRow(tokenRowSchema, r, "personal token") : null;
+  return lue === null ? null : toToken(lue);
 }
 
 export async function revoquerJeton(x: Executeur, userId: number, id: number): Promise<boolean> {

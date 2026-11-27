@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/ouverture.ts — l'unique écriture de l'identité d'un compte dans une session. */
-import { veritePy } from "@elpis/common";
 import { tokenUrlsafe } from "@elpis/security";
 
 import { ECRIRE_IDENTITE } from "./session";
+import { sessionUserIdSchema } from "./session-schema";
 import type { Session } from "./session";
 
 const FORME_METHODE = /^(password|oidc:[a-z0-9][a-z0-9-]{0,30})$/u;
@@ -31,6 +31,7 @@ export function ouvrirSession(
 
 /** Remet `_login_ts` d'une session déjà ouverte (changement de mot de passe par l'intéressé) ; lève sans `user_id`. */
 export function renouvelerSession(session: Session, maintenant: number): void {
-  if (!veritePy(session.get("user_id"))) throw new Error("no open session to renew");
+  if (!sessionUserIdSchema.safeParse(session.get("user_id")).success)
+    throw new Error("no open session to renew");
   session[ECRIRE_IDENTITE]("_login_ts", maintenant);
 }

@@ -2,7 +2,8 @@
 /** packages/security/src/mots-de-passe.ts — PBKDF2 des mots de passe, empreintes de jetons, compare_digest. */
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { encoderUtf8Py, ErreurPython, estErreurPython, intPy, ouPy } from "@elpis/common";
+import { encoderUtf8Py, ErreurPython } from "@elpis/common";
+import { envInt } from "@elpis/config";
 
 import { estAscii } from "./outils";
 
@@ -94,13 +95,7 @@ function taillePoolLibuv(env: Readonly<Record<string, string | undefined>>): num
 
 /** `APP_PWHASH_THREADS` (1..16, un par défaut), sous le pool libuv moins un : Node garde un fil libre. */
 export function maxWorkers(env: Readonly<Record<string, string | undefined>> = process.env): number {
-  let n: number;
-  try {
-    n = intPy(ouPy(env["APP_PWHASH_THREADS"] ?? "", DEFAULT_THREADS));
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    n = DEFAULT_THREADS;
-  }
+  const n = envInt(env, "APP_PWHASH_THREADS") ?? DEFAULT_THREADS;
   return Math.max(1, Math.min(n, 16, taillePoolLibuv(env) - 1));
 }
 

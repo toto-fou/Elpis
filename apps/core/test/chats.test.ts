@@ -197,11 +197,12 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
         expect(r.statusCode, `étape ${i} (postgres) : ${methode} ${chemin}`).toBe(statutPg);
         continue;
       }
-      // Chart configurations embedded from the cache are read as plain JSON: bodies are compared as JSON values.
+      // Chart configurations embedded from the cache are read as plain JSON: a body holding charts is compared as a JSON value.
+      const chartsAsJson = (t: string): string => (t.includes('"charts":') ? asJson(t) : t);
       expect(
-        { statut: r.statusCode, corps: asJson(versPython(r.body)), entetes: vus },
+        { statut: r.statusCode, corps: chartsAsJson(versPython(r.body)), entetes: vus },
         `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(attendu === undefined ? attendu : { ...attendu, corps: asJson(attendu.corps) });
+      ).toEqual(attendu === undefined ? attendu : { ...attendu, corps: chartsAsJson(attendu.corps) });
     }
     expect(crees).toHaveLength(V.crees.length);
   });

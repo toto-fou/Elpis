@@ -56,8 +56,27 @@ export const MANIFEST_VERSION = 1;
 
 const SUBST_RE = /\$\{(env|file|python|root)(?::([^}]*))?\}/g;
 
-/** Config de pool d'un serveur MCP (forme Python : clés libres, valeurs JSON). */
-export type ConfigMcp = Dict;
+/** Connection configuration of an MCP server, as the personal entries, the shared rows, the manifest entries and the built-in references produce it and the pool and the tools client consume it. Every field is optional: a producer sets what its kind of server has. */
+export interface ConfigMcp {
+  id?: string | number;
+  name?: string;
+  type?: string;
+  url?: string;
+  command?: string;
+  /** Name of the manifest entry the configuration was built from. */
+  manifest?: string;
+  identity?: string;
+  role?: string;
+  families?: string[];
+  /** The categories of a built-in service a chat allows (a list of names; absent means all), as given by the chat request: only `allowedCategories` and the pool key read it, and a value that is no list is unreadable there. */
+  filter_categories?: unknown;
+  headers?: Record<string, string>;
+  env?: Record<string, string>;
+  auth_mode?: string;
+  auth_user?: string;
+  authorization?: string;
+  basic_auth?: { username: string; token: string };
+}
 
 // ── Environnement (racine du dépôt, interpréteurs Python et Node) ────────────
 
@@ -278,7 +297,7 @@ export class ServerEntry {
   }
 
   /** Config telle que le pool la consomme : une entrée intégrée garde la forme sentinelle, une entrée app sans URL la forme en processus. */
-  clientCfg(filterCategories: unknown[] | null = null): ConfigMcp {
+  clientCfg(filterCategories: readonly unknown[] | null = null): ConfigMcp {
     let cfg: ConfigMcp;
     if (this.role === ROLE_APP && !this.isNetwork) {
       cfg = {
@@ -308,14 +327,14 @@ export class ServerEntry {
         role: this.role,
       };
       if (NETWORK_TYPES.includes(this.type)) {
-        cfg["url"] = this.url;
-        if (Object.keys(this.headers).length > 0) cfg["headers"] = { ...this.headers };
+        cfg.url = this.url;
+        if (Object.keys(this.headers).length > 0) cfg.headers = { ...this.headers };
       } else if (this.type === TYPE_STDIO) {
-        cfg["command"] = [this.command, ...this.args].join(" ").trim();
-        if (Object.keys(this.env).length > 0) cfg["env"] = { ...this.env };
+        cfg.command = [this.command, ...this.args].join(" ").trim();
+        if (Object.keys(this.env).length > 0) cfg.env = { ...this.env };
       }
     }
-    if (filterCategories !== null) cfg["filter_categories"] = [...filterCategories];
+    if (filterCategories !== null) cfg.filter_categories = [...filterCategories];
     return marquerConfiance(cfg);
   }
 
@@ -1127,7 +1146,7 @@ export function toolhostEntry(): ServerEntry | null {
 
 /** Config sentinelle du service intégré, telle que la route de chat, les sous-agents et le pré-chauffage l'envoient au pool. */
 export function builtinClientCfg(
-  filterCategories: unknown[] | null = null,
+  filterCategories: readonly unknown[] | null = null,
   name: string | null = null,
 ): ConfigMcp {
   const th = toolhostEntry();
@@ -1138,16 +1157,16 @@ export function builtinClientCfg(
       command: BUILTIN_SENTINEL,
       identity: IDENTITY_META,
     };
-    if (filterCategories !== null) cfg["filter_categories"] = [...filterCategories];
+    if (filterCategories !== null) cfg.filter_categories = [...filterCategories];
     return cfg;
   }
   const cfg = th.clientCfg(filterCategories);
-  if (name) cfg["name"] = name;
+  if (name) cfg.name = name;
   return cfg;
 }
 
 /** Configs de pool de toutes les entrées intégrées activées, une par entrée ; sentinelle nue si le manifeste n'en a aucune. */
-export function builtinClientCfgs(filterCategories: unknown[] | null = null): ConfigMcp[] {
+export function builtinClientCfgs(filterCategories: readonly unknown[] | null = null): ConfigMcp[] {
   const out = load()
     .builtins()
     .map((e) => e.clientCfg(filterCategories));

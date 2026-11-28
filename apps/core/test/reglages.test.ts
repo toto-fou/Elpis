@@ -126,7 +126,14 @@ function normaliser(texte: unknown): unknown {
 }
 
 /** Étapes où le Python répond 500 (réglages ou configuration d'instance mal formés) et le core 200 : défauts Python corrigés en TS. */
-const CORRIGES_EN_TS = new Set([127, 155, 156, 159]);
+// 131: the stored mcp_servers document of that account is not a list; Python raised on it, the typed reader reads it as no server.
+const CORRIGES_EN_TS = new Set([127, 131, 155, 156, 159]);
+// Retired row: the id "shared:\u0663" (a non-ASCII digit) was read as 3 through Python's int(); it is no shared id.
+const CHIFFRE_NON_ASCII = new Set([58]);
+// Retired rows: a stored mcp_servers that is not a list was returned as stored; the typed view of it is no server.
+const MCP_NON_LISTE = new Set([8, 29, 130, 146]);
+// Retired row: a received server whose id is a list was stored and hidden; it is now refused (400) before anything is written.
+const MCP_ID_REFUSE = new Set([118]);
 
 /** Step whose session holds a text `user_id`: no longer a session (retired row: Python read the id with int()). */
 const SESSION_TEXT_ID = new Set([182]);
@@ -382,6 +389,10 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         if (r.body !== '{"logged_in":false}') ecarts.push(`${i} ${e.m} ${e.p} : ${r.body.slice(0, 80)}`);
         continue;
       }
+      if (MCP_ID_REFUSE.has(i)) {
+        if (obtenu.statut !== 400) ecarts.push(`${i} ${e.m} ${e.p} : ${obtenu.statut} au lieu de 400`);
+        continue;
+      }
       if (CORRIGES_EN_TS.has(i)) {
         if (obtenu.statut !== 200) ecarts.push(`${i} ${e.m} ${e.p} : ${obtenu.statut} au lieu de 200`);
         continue;
@@ -401,6 +412,12 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
       // Écart voulu : Parchemin fondu dans Elpis, réglage `skin_palette` ajouté (ecart-fusion-skins.ts).
       obtenu.corps = corpsSansFusion(obtenu.corps) as typeof obtenu.corps;
       voulu.corps = corpsSansFusion(voulu.corps) as typeof voulu.corps;
+      if (MCP_NON_LISTE.has(i) && typeof voulu.corps === "string")
+        voulu.corps = voulu.corps
+          .replace('"mcp_servers":"pas-une-liste"', '"mcp_servers":[]')
+          .replace('"mcp_servers":5,', '"mcp_servers":[],') as typeof voulu.corps;
+      if (CHIFFRE_NON_ASCII.has(i) && typeof voulu.corps === "string")
+        voulu.corps = voulu.corps.replace(`,"shared:\u0663"`, "") as typeof voulu.corps;
       if (MCP_NON_MIGRES.has(i)) voulu.corps = corpsMcpNonMigre(voulu.corps) as typeof voulu.corps;
       if (HUGE_NUMBER_TEXT_PREFS.has(i))
         voulu.corps = withDefaultImagePrefs(voulu.corps) as typeof voulu.corps;

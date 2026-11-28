@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "MCP côté client : pool unique de connexions, manifeste mcp.json, familles d'outils, serveurs des comptes, origines et délégation (port de llm_core/_mcp_pool.py et shared_infra/mcp/)",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/personal-aides.ts"
   },
   "dependencies": {
     "@elpis/common": "*",

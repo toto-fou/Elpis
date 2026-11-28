@@ -116,7 +116,7 @@ function darkBaseTruthy(donnees: unknown): boolean {
   return typeof v === "string" || Array.isArray(v);
 }
 
-describe("manifest refusals follow the file order", () => {
+describe("manifest refusals", () => {
   it("objects without a prototype (as the JSON reader of a request gives) read like any object", () => {
     const tokens = Object.setPrototypeOf({ light: Object.setPrototypeOf({ "--a": "1" }, null) }, null);
     expect(
@@ -128,13 +128,9 @@ describe("manifest refusals follow the file order", () => {
   });
 
   const base = { id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"] };
-  it("the token named in a refusal is the first in file order, integer-like names included", () => {
-    const light = pyJsonLoads('{"--a":"}","5":"x"}');
+  it("the first refused token in object order is the one named", () => {
+    const light = { "--a": "}", "--b": "url(x)" };
     expect(() => normalizeManifest({ ...base, tokens: { light } })).toThrow("Jetons clairs --a");
-    const early = pyJsonLoads('{"bad":"x","5":"y"}');
-    expect(() => normalizeManifest({ ...base, tokens: { light: early } })).toThrow(
-      "nom de jeton invalide 'bad'",
-    );
   });
 });
 

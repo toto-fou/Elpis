@@ -6,7 +6,6 @@ import type { Stats } from "node:fs";
 
 import {
   BLANC_PY,
-  clesOrdonnees,
   comparePointsDeCode,
   copieProfondePy,
   decoderUtf8,
@@ -305,7 +304,7 @@ function checkedToken(name: string, value: unknown, where: string): string {
 function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
   if (raw === null || raw === undefined) return {};
   if (!estDict(raw)) throw new SkinError(`${where} : objet {"--jeton": "valeur"} attendu.`);
-  const names = clesOrdonnees(raw);
+  const names = Object.keys(raw);
   if (names.length > MAX_TOKENS_PER_MODE)
     throw new SkinError(`${where} : ${MAX_TOKENS_PER_MODE} jetons au plus.`);
   const out: Record<string, string> = {};

@@ -35,7 +35,7 @@ export const NOMS_COMPRESSION: Readonly<Record<number, string>> = {
   98: "ppmd",
 };
 
-export type TypeErreurZip =
+type TypeErreurZip =
   "BadZipFile" | "NotImplementedError" | "RuntimeError" | "UnicodeDecodeError" | "EOFError" | "KeyError";
 
 /** Exception de zipfile ; `type` = classe Python. */
@@ -84,7 +84,7 @@ export function decoderNom(octets: Uint8Array, utf8: boolean): string {
   }
 }
 
-export function assainir(nom: string): string {
+function assainir(nom: string): string {
   const i = nom.indexOf("\0");
   return i >= 0 ? nom.slice(0, i) : nom;
 }
@@ -122,7 +122,7 @@ export function finArchive(
 }
 
 /** `_decodeExtra` : tailles et décalage zip64, nom Unicode (0x7075) au CRC du nom brut. */
-export function decoderExtra(m: MembreZip, extra: Buffer, crcNom: number): void {
+function decoderExtra(m: MembreZip, extra: Buffer, crcNom: number): void {
   let reste = extra;
   while (reste.length >= 4) {
     const type = reste.readUInt16LE(0);

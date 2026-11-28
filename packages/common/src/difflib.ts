@@ -3,7 +3,7 @@
 import { comparePointsDeCode } from "./json";
 
 /** `Match(a, b, size)` : `a[i:i+taille] == b[j:j+taille]`. */
-export type Bloc = readonly [number, number, number];
+type Bloc = readonly [number, number, number];
 
 /** `find_longest_match` : la plus longue, la plus à gauche dans `a` puis dans `b`. */
 function plusLongue(

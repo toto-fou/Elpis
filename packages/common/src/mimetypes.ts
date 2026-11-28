@@ -13,7 +13,7 @@ const TYPES = new Map(Object.entries({ ".js": "text/javascript", ".mjs": "text/j
 const TYPES_COURANTS = new Map(Object.entries({ ".rtf": "application/rtf", ".midi": "audio/midi", ".mid": "audio/midi", ".jpg": "image/jpg", ".pict": "image/pict", ".pct": "image/pict", ".pic": "image/pict", ".xul": "text/xul" })); // prettier-ignore
 
 /** `mimetypes.knownfiles` (hors Windows). */
-export const FICHIERS_CONNUS: readonly string[] = [
+const FICHIERS_CONNUS: readonly string[] = [
   "/etc/mime.types",
   "/etc/httpd/mime.types",
   "/etc/httpd/conf/mime.types",

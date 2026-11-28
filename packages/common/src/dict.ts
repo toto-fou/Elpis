@@ -58,10 +58,6 @@ export function ouPy(v: unknown, defaut: unknown): unknown {
   return veritePy(v) ? v : defaut;
 }
 
-export function dictOuVide(v: unknown): Dict {
-  return estDict(v) ? v : {};
-}
-
 /** Une méthode de dict appelée sur autre chose lève, comme en Python (AttributeError). */
 export function exigerDict(v: unknown): Dict {
   if (estDict(v)) return v;
@@ -93,21 +89,6 @@ export function inPy(cle: string, conteneur: unknown): boolean {
   throw new ErreurPython("TypeError", `argument of type '${nomTypePy(conteneur)}' is not iterable`);
 }
 
-/** `x in conteneur` toléré : élément d'une liste, sous-chaîne d'un texte, clé d'un dict ; faux sinon. */
-export function contientPy(conteneur: unknown, x: string): boolean {
-  if (Array.isArray(conteneur) || typeof conteneur === "string") return conteneur.includes(x);
-  return estDict(conteneur) && Object.hasOwn(conteneur, x);
-}
-
-/** `conteneur[cle]` : KeyError sur une clé absente, TypeError hors dict. */
-export function itemPy(conteneur: unknown, cle: string): unknown {
-  if (estDict(conteneur)) {
-    if (!Object.hasOwn(conteneur, cle)) throw new ErreurCle(`'${cle}'`);
-    return conteneur[cle];
-  }
-  throw new ErreurPython("TypeError", `'${nomTypePy(conteneur)}' object is not subscriptable`);
-}
-
 /** Éléments d'un itérable Python (texte = points de code, dict, Set et Map = clés) ; `null` s'il ne s'itère pas. */
 export function iterPy(v: unknown): unknown[] | null {
   if (Array.isArray(v)) return v;
@@ -121,43 +102,6 @@ export function iterExige(v: unknown): unknown[] {
   const elements = iterPy(v);
   if (elements === null) throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object is not iterable`);
   return elements;
-}
-
-function pairesPy(elements: readonly unknown[]): [string, unknown][] {
-  return elements.map((e, i) => {
-    const paire = Array.isArray(e) ? e : typeof e === "string" ? Array.from(e) : null;
-    if (paire === null)
-      throw new ErreurPython(
-        "TypeError",
-        `cannot convert dictionary update sequence element #${i} to a sequence`,
-      );
-    if (paire.length !== 2)
-      throw new ErreurPython(
-        "ValueError",
-        `dictionary update sequence element #${i} has length ${paire.length}; 2 is required`,
-      );
-    return [strPy(paire[0]), paire[1]];
-  });
-}
-
-/** `dict(x)` : copie d'un dict ou d'une Map, sinon paires d'un itérable (TypeError, ValueError comme Python). */
-export function dictPy(x: unknown): Dict {
-  if (estDict(x)) return { ...x };
-  if (x instanceof Map) return Object.fromEntries([...x].map(([k, v]) => [strPy(k), v]));
-  const elements = Array.isArray(x) ? x : typeof x === "string" ? Array.from(x) : null;
-  if (elements === null) throw new ErreurPython("TypeError", "object is not iterable");
-  const out: Dict = {};
-  for (const [k, v] of pairesPy(elements)) poserCle(out, k, v);
-  return out;
-}
-
-/** `d.update(autre)` : un dict, ou des paires ; autre chose lève comme Python. */
-export function mettreAJourPy(d: Dict, autre: unknown): void {
-  if (estDict(autre)) {
-    for (const [k, v] of Object.entries(autre)) poserCle(d, k, v);
-    return;
-  }
-  for (const [k, v] of pairesPy(iterExige(autre))) poserCle(d, k, v);
 }
 
 /** Objet sans prototype : `__proto__`, `constructor` ou `valueOf` venus d'un corps y restent des clés ordinaires. */

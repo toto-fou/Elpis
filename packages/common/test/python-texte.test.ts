@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/python-texte.test.ts — tranches et recherches en points de code, isinstance(int) et « non vide » rejoués contre Python. */
+/** packages/common/test/python-texte.test.ts — code-point lengths and prefixes, isinstance(int) and the non-empty test replayed against Python. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -11,33 +11,15 @@ import {
   ErreurPython,
   estAlnumPy,
   estEntierPy,
-  findPy,
   longueurPy,
   nonVidePy,
   prefixePy,
-  rfindPy,
   splitPy,
-  suffixePy,
 } from "../src/python";
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
-  textes: {
-    texte: string;
-    suffixes: Record<string, string>;
-    find: Record<string, number>;
-    rfind: Record<string, number>;
-  }[];
   valeurs: { valeur: unknown; flottant: boolean; entier: boolean; non_vide: boolean }[];
 };
-
-describe("s[-n:], find et rfind en points de code (vecteurs)", () => {
-  it.each(V.textes.map((c) => [JSON.stringify(c.texte), c] as const))("%s", (_n, c) => {
-    for (const [n, attendu] of Object.entries(c.suffixes))
-      expect(suffixePy(c.texte, Number(n)), n).toBe(attendu);
-    for (const [sous, attendu] of Object.entries(c.find)) expect(findPy(c.texte, sous), sous).toBe(attendu);
-    for (const [sous, attendu] of Object.entries(c.rfind)) expect(rfindPy(c.texte, sous), sous).toBe(attendu);
-  });
-});
 
 describe("isinstance(v, int) et v not in (None, '', [], {}) (vecteurs)", () => {
   it.each(V.valeurs.map((c) => [JSON.stringify(c.valeur), c] as const))("%s", (_n, c) => {
@@ -56,7 +38,7 @@ describe("isinstance(v, int) et v not in (None, '', [], {}) (vecteurs)", () => {
 });
 
 describe("points de code : chemins rapides", () => {
-  it("longueurPy, prefixePy et suffixePy comme Array.from, demi-paires isolées comprises", () => {
+  it("longueurPy and prefixePy count like Array.from, lone surrogates included", () => {
     const textes = [
       "",
       "abc",
@@ -69,10 +51,8 @@ describe("points de code : chemins rapides", () => {
     for (const t of textes) {
       const points = Array.from(t);
       expect(longueurPy(t), t).toBe(points.length);
-      for (const n of [-3, -1, 0, 1, 2, 3, 10]) {
-        expect(suffixePy(t, n), `${t} ${n}`).toBe(n === 0 ? t : points.slice(-n).join(""));
-        if (n >= 0) expect(prefixePy(t, n), `${t} ${n}`).toBe(points.slice(0, n).join(""));
-      }
+      for (const n of [0, 1, 2, 3, 10])
+        expect(prefixePy(t, n), `${t} ${n}`).toBe(points.slice(0, n).join(""));
     }
   });
 });

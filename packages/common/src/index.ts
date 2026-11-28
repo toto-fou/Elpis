@@ -14,7 +14,6 @@ export {
   pyJsonLoadsOctets,
   texteJsonPy,
 } from "./json-lecture";
-export type { ModeJsonLoads } from "./json-lecture";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement, ErreurPydantic } from "./erreurs-http";
 export {
@@ -27,7 +26,6 @@ export {
   estChiffresPy,
   estEntierPy,
   estErreurPython,
-  findPy,
   floatPy,
   intPy,
   longueurPy,
@@ -38,18 +36,15 @@ export {
   nonVidePy,
   prefixePy,
   reprPy,
-  rfindPy,
   rstripPy,
   splitlinesPy,
   splitPy,
   stripPy,
   strPy,
-  suffixePy,
   texteUtf8,
   utf8Remplace,
   veritePy,
 } from "./python";
-export type { TypeErreurPython } from "./python";
 export {
   hostname,
   percentDecode,
@@ -63,25 +58,20 @@ export {
   urlunsplit,
 } from "./url";
 export type { UrlDecoupee, UrlParsee } from "./url";
-export { arrondiEntierPy, arrondiPy, entierExactPy, fixePy, flottantStrictPy } from "./nombres";
+export { arrondiEntierPy, arrondiPy, fixePy } from "./nombres";
 export {
   cleHashPy,
-  contientPy,
   copieProfondePy,
   copieDict,
-  dictOuVide,
-  dictPy,
   ErreurCle,
   estDict,
   exigerDict,
   getOu,
   getPy,
   inPy,
-  itemPy,
   iterExige,
   iterPy,
   lire,
-  mettreAJourPy,
   nomTypePy,
   objetNu,
   ouPy,
@@ -105,7 +95,6 @@ export { formatGabarit } from "./format";
 export { casefoldPy, nfcPy, sansAccentsPy } from "./unicode";
 export {
   decoderUtf8,
-  decoderUtf8IgnorePy,
   decoderUtf8Py,
   ErreurDecodage,
   estDossierPy,
@@ -135,10 +124,10 @@ export {
   groupeDonnees,
   modePartage,
 } from "./droits";
-export { egalPy, inferieurPy, trierPy } from "./comparaisons";
+export { egalPy } from "./comparaisons";
 export { JSONDecodeError, jsonLoads, rawDecodePy } from "./json-brut";
 export { motifPy } from "./motifs";
-export { FICHIERS_CONNUS, guessTypePy, TypesMime } from "./mimetypes";
+export { guessTypePy, TypesMime } from "./mimetypes";
 export {
   chercher,
   chercherRe,
@@ -152,7 +141,6 @@ export {
 } from "./regex-py";
 export type { MotifPy } from "./regex-py";
 export { blocsCorrespondants, getCloseMatches, ratio, unifiedDiff } from "./difflib";
-export type { Bloc } from "./difflib";
 export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";
 export {
   ArchiveZip,
@@ -164,7 +152,7 @@ export {
   membresDuRepertoire,
   NOMS_COMPRESSION,
 } from "./zip";
-export type { DateHeureZip, EntreeZipEcrite, MembreZip, TypeErreurZip } from "./zip";
+export type { DateHeureZip, EntreeZipEcrite, MembreZip } from "./zip";
 export {
   adresseIpOuNul,
   dansReseau,

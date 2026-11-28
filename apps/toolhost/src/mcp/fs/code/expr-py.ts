@@ -651,5 +651,3 @@ function vue(elts: readonly Noeud[]): string {
   if (elts.length === 1) return `${unparse(elts[0] as Noeud)},`;
   return elts.map((e) => unparse(e)).join(", ");
 }
-
-export type { Noeud as NoeudExpr };

@@ -2,7 +2,6 @@
 /** apps/core/test/python.test.ts — aides texte et dict du moteur : Unicode de Python 3.13 vérifié point de code par point de code (vecteurs Python). */
 import { describe, expect, it } from "vitest";
 import {
-  dictPy,
   estChiffresPy,
   estDict,
   longueurPy,
@@ -101,14 +100,5 @@ describe("dicts à la Python", () => {
     expect(estDict(new Map())).toBe(false);
     expect(estDict([])).toBe(false);
     expect(estDict(new FlottantPy(1))).toBe(false);
-  });
-
-  it("dict(x) : copie, Map, paires, erreurs de Python", () => {
-    expect(dictPy({ a: 1 })).toEqual({ a: 1 });
-    expect(dictPy(new Map([["k", 1]]))).toEqual({ k: 1 });
-    expect(dictPy([["a", 1], "bc"])).toEqual({ a: 1, b: "c" });
-    expect(() => dictPy([1])).toThrow(expect.objectContaining({ type: "TypeError" }));
-    expect(() => dictPy(["abc"])).toThrow(expect.objectContaining({ type: "ValueError" }));
-    expect(() => dictPy(new FlottantPy(1))).toThrow(expect.objectContaining({ type: "TypeError" }));
   });
 });

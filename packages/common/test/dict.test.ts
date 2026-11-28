@@ -1,18 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/dict.test.ts — dict à la Python : objet simple, get, [], in, itération, update et erreurs de Python. */
+/** packages/common/test/dict.test.ts — Python-style dict helpers: plain object, get, in, iteration, keys set as own properties, and Python's errors. */
 import { describe, expect, it } from "vitest";
 
 import {
-  dictPy,
-  ErreurCle,
   estDict,
   getOu,
   getPy,
   inPy,
-  itemPy,
   iterExige,
   iterPy,
-  mettreAJourPy,
   nomTypePy,
   poserCle,
   texteNet,
@@ -53,22 +49,13 @@ describe("dict à la Python", () => {
     ]).toEqual(["d", 1, 0]);
   });
 
-  it("[], in, itération, update, dict()", () => {
-    expect(() => itemPy({}, "x")).toThrow(ErreurCle);
-    expect(() => itemPy([], "x")).toThrow(erreur("TypeError"));
+  it("in, iteration, and a key set on a plain object", () => {
     expect(() => inPy("a", 1)).toThrow(erreur("TypeError"));
     expect([inPy("a", "bab"), inPy("a", ["a"]), inPy("a", { a: 1 })]).toEqual([true, true, true]);
     expect(iterPy(new Set([1, 2]))).toEqual([1, 2]);
     expect(iterExige("é😀")).toEqual(["é", "😀"]);
     expect(() => iterExige(1)).toThrow("'int' object is not iterable");
     const d: Record<string, unknown> = {};
-    mettreAJourPy(d, [
-      ["__proto__", 1],
-      ["b", 2],
-    ]);
-    expect(Object.keys(d)).toEqual(["__proto__", "b"]);
-    expect(() => mettreAJourPy(d, [["a"]])).toThrow(erreur("ValueError"));
-    expect(dictPy([[true, 1]])).toEqual({ True: 1 });
     poserCle(d, "constructor", 3);
     expect(Object.hasOwn(d, "constructor")).toBe(true);
   });

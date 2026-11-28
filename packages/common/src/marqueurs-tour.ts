@@ -4,7 +4,7 @@
 import { clesOrdonnees, noterOrdreDesCles } from "./ordre";
 
 /** Joint de mots (U+2060) : sans largeur, absent de tout jeton spécial, conservé par les tokenizers. */
-export const GLUON = "\u2060";
+const GLUON = "\u2060";
 
 /** Jetons de rôle entre crochets quelconques (`[INST]`, `[/INST]`, `[SYSTEM_PROMPT]`, `[TOOL_CALLS]`…) : texte de documents et de passages (RAG), où un nom en majuscules entre crochets n'a pas de raison d'être. */
 const JETON_CROCHETS = /\[(?=\/?[A-Z][A-Z0-9_]{1,31}\])/gu;

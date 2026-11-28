@@ -651,7 +651,7 @@ function lireNatif(texte: string): unknown {
   }
 }
 
-export type ModeJsonLoads = "valeurs" | "corps" | "natif";
+type ModeJsonLoads = "valeurs" | "corps" | "natif";
 
 const LECTEURS: Readonly<Record<ModeJsonLoads, (texte: string) => unknown>> = {
   valeurs: lireValeurs,

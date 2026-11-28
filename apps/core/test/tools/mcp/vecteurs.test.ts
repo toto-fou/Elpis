@@ -5,7 +5,8 @@ import "../../moteur-environnement";
 import { describe, expect, it } from "vitest";
 
 import { ErreurPython } from "@elpis/common";
-import type { SurJournal } from "@elpis/mcp";
+import { toolCallResultSchema } from "@elpis/mcp";
+import type { SurJournal, ToolCallResult } from "@elpis/mcp";
 
 import {
   buildAuthHeaders,
@@ -19,6 +20,7 @@ import {
   sanitizeSchemaForGrammar,
   toolTimeoutJson,
 } from "../../../src/tools/mcp/clients";
+import { readToolDescriptors } from "../../../src/tools/tool-descriptor-schema";
 import { delaiEnAnglais } from "../../ecart-delai-outil";
 import { decoder, lireVecteurs } from "../../vecteurs-moteur";
 
@@ -27,11 +29,32 @@ type Issue = { valeur: unknown } | { erreur: string; message: string };
 
 const V = lireVecteurs<Record<string, unknown>>("outils-mcp");
 
+const RETIRED_NAMELESS = new Set(
+  [
+    { description: "sans nom", inputSchema: { type: "object" } },
+    { name: null, inputSchema: {} },
+    { name: "", inputSchema: {} },
+  ].map((d) => JSON.stringify(d)),
+);
+
 /** Erreur de la classe Python nommée (`RuntimeError` : le nom sert de repli quand le message est vide). */
 function erreurPy(message: string, nom = "RuntimeError"): Error {
   const e = new Error(message);
   e.name = nom;
   return e;
+}
+
+/** The result as the wire schema reads it; a recorded result the schema refuses (a base64 text that is not base64) is handed over as recorded, its text being the point. */
+function readResult(brut: unknown): ToolCallResult {
+  const lu = toolCallResultSchema.safeParse(brut);
+  return lu.success ? lu.data : (brut as ToolCallResult);
+}
+
+/** A recorded content block, as `pickToolPayload` would hand it over. */
+function nonTextBlock(bloc: unknown): Parameters<typeof contentBlockText>[0] {
+  const lu = readResult({ content: [bloc] }).content[0];
+  if (lu === undefined || lu.type === "text") throw new Error("not a non-text block");
+  return lu;
 }
 
 function exception(spec: Dict): Error {
@@ -58,11 +81,18 @@ describe("schémas d'outils pour le LLM", () => {
   it("mcp_tool_to_openai : nom, description, schéma par défaut", () => {
     const cas = V["openai"] as Dict[];
     expect(cas.length).toBe(12);
-    for (const c of cas)
+    for (const c of cas) {
+      const [d] = readToolDescriptors([c["outil"]], "vectors");
+      // Retired: a descriptor without a readable name (absent, null, empty) is not a tool: it is skipped, never given the name "unknown".
+      if (d === undefined) {
+        expect(RETIRED_NAMELESS.has(JSON.stringify(c["outil"])), JSON.stringify(c["outil"])).toBe(true);
+        continue;
+      }
       expect(
-        appel(() => mcpToolToOpenai(c["outil"])),
+        appel(() => mcpToolToOpenai(d)),
         JSON.stringify(c["outil"]),
       ).toEqual(c["out"]);
+    }
   });
 });
 
@@ -77,7 +107,7 @@ describe("en-têtes et routage", () => {
 
   it("_log_call_token : log_token, call_id, sinon anonyme", () => {
     for (const c of V["jetons"] as Dict[]) {
-      const j = logCallToken(c["meta"]);
+      const j = logCallToken(c["meta"] as Dict | null);
       const attendu = c["jeton"];
       if (typeof attendu === "string") expect(j, JSON.stringify(c["meta"])).toBe(attendu);
       else {
@@ -122,11 +152,13 @@ describe("messages et charge utile", () => {
     const payloads = V["payloads"] as Dict[];
     expect(payloads.length).toBe(22);
     for (const c of payloads)
-      expect(pickToolPayload(c["resultat"]), JSON.stringify(c["resultat"]).slice(0, 120)).toEqual(
+      expect(pickToolPayload(readResult(c["resultat"])), JSON.stringify(c["resultat"]).slice(0, 120)).toEqual(
         decoder(c["out"]),
       );
     for (const c of V["blocs"] as Dict[])
-      expect(contentBlockText(c["bloc"]), JSON.stringify(c["bloc"]).slice(0, 120)).toBe(c["out"]);
+      expect(contentBlockText(nonTextBlock(c["bloc"])), JSON.stringify(c["bloc"]).slice(0, 120)).toBe(
+        c["out"],
+      );
   });
 
   it("_tool_timeout_json et flatten_exception_message", () => {

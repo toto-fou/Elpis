@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/task-events-characterization.test.ts — pins what the events of a sub-agent run do to its record and to the interface. */
+/** apps/core/test/tools/task-events-characterization.test.ts — pins what the events of a sub-agent run do to its record and to the interface. A `*_CHANGED` table holds the rows the typed readers read differently from the recorded form, each under the reason. */
 import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
@@ -80,6 +80,12 @@ function snapshot(r: Dict): Dict {
   };
 }
 
+/** Each row of a `*_CHANGED` table names a row of its table. */
+function checkChanged(now: Record<string, unknown>, rows: Row[]): void {
+  const labels = new Set(rows.map(([label]) => label));
+  expect(Object.keys(now).filter((label) => !labels.has(label))).toEqual([]);
+}
+
 // events of a child run, in order: label, events, error, record and relayed events
 // prettier-ignore
 const EVENTS: Row[] = [
@@ -132,6 +138,18 @@ const EVENTS: Row[] = [
   ["type missing", [{"text": "x"}], {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []}],
   ["many calls", [{"type": "tool_call", "name": "t0", "args": {"i": 0}, "call_id": "c0"}, {"type": "tool_call", "name": "t1", "args": {"i": 1}, "call_id": "c1"}, {"type": "tool_call", "name": "t2", "args": {"i": 2}, "call_id": "c2"}, {"type": "tool_call", "name": "t3", "args": {"i": 3}, "call_id": "c3"}, {"type": "tool_call", "name": "t4", "args": {"i": 4}, "call_id": "c4"}, {"type": "tool_call", "name": "t5", "args": {"i": 5}, "call_id": "c5"}, {"type": "tool_call", "name": "t6", "args": {"i": 6}, "call_id": "c6"}], {"err": null, "state": {"pas": 7, "appelsVus": 7, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [{"tool": "t0", "call_id": "c0", "args_preview": "{\"i\":0}", "status": "running"}, {"tool": "t1", "call_id": "c1", "args_preview": "{\"i\":1}", "status": "running"}, {"tool": "t2", "call_id": "c2", "args_preview": "{\"i\":2}", "status": "running"}, {"tool": "t3", "call_id": "c3", "args_preview": "{\"i\":3}", "status": "running"}, {"tool": "t4", "call_id": "c4", "args_preview": "{\"i\":4}", "status": "running"}, {"tool": "t5", "call_id": "c5", "args_preview": "{\"i\":5}", "status": "running"}, {"tool": "t6", "call_id": "c6", "args_preview": "{\"i\":6}", "status": "running"}], "recents": [{"tool": "t2", "call_id": "c2", "args": "{\"i\":2}", "status": "running"}, {"tool": "t3", "call_id": "c3", "args": "{\"i\":3}", "status": "running"}, {"tool": "t4", "call_id": "c4", "args": "{\"i\":4}", "status": "running"}, {"tool": "t5", "call_id": "c5", "args": "{\"i\":5}", "status": "running"}, {"tool": "t6", "call_id": "c6", "args": "{\"i\":6}", "status": "running"}], "chat": [{"tool": "t0", "call_id": "c0", "args_preview": "{\"i\":0}", "status": "running", "result_preview": ""}, {"tool": "t1", "call_id": "c1", "args_preview": "{\"i\":1}", "status": "running", "result_preview": ""}, {"tool": "t2", "call_id": "c2", "args_preview": "{\"i\":2}", "status": "running", "result_preview": ""}, {"tool": "t3", "call_id": "c3", "args_preview": "{\"i\":3}", "status": "running", "result_preview": ""}, {"tool": "t4", "call_id": "c4", "args_preview": "{\"i\":4}", "status": "running", "result_preview": ""}, {"tool": "t5", "call_id": "c5", "args_preview": "{\"i\":5}", "status": "running", "result_preview": ""}, {"tool": "t6", "call_id": "c6", "args_preview": "{\"i\":6}", "status": "running", "result_preview": ""}], "debuts": [["c0", "t0"], ["c1", "t1"], ["c2", "t2"], ["c3", "t3"], ["c4", "t4"], ["c5", "t5"], ["c6", "t6"]], "pw": false, "enCours": [], "suiviAppels": 7, "suiviErreurs": 0}, "sent": [{"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 1, "tool": "t0", "args_preview": "{\"i\":0}", "tokens": 0, "status": "running"}, {"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 2, "tool": "t1", "args_preview": "{\"i\":1}", "tokens": 0, "status": "running"}, {"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 3, "tool": "t2", "args_preview": "{\"i\":2}", "tokens": 0, "status": "running"}, {"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 4, "tool": "t3", "args_preview": "{\"i\":3}", "tokens": 0, "status": "running"}, {"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 5, "tool": "t4", "args_preview": "{\"i\":4}", "tokens": 0, "status": "running"}, {"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 6, "tool": "t5", "args_preview": "{\"i\":5}", "tokens": 0, "status": "running"}, {"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 7, "tool": "t6", "args_preview": "{\"i\":6}", "tokens": 0, "status": "running"}]}],
 ];
+// prettier-ignore
+const EVENTS_CHANGED: Record<string, unknown> = {
+  // a count or a text of an event that is not a number or a text counts for nothing
+  ["kv_cache used text"]: {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []},
+  ["kv_cache used true"]: {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []},
+  ["kv_cache used junk text"]: {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []},
+  ["iteration text numbers"]: {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []},
+  ["iteration junk text"]: {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 5}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []},
+  ["content token number"]: {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []},
+  ["content token list"]: {"err": null, "state": {"pas": 0, "appelsVus": 0, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [], "recents": [], "chat": [], "debuts": [], "pw": false, "enCours": [], "suiviAppels": 0, "suiviErreurs": 0}, "sent": []},
+  ["call name number"]: {"err": null, "state": {"pas": 1, "appelsVus": 1, "iters": {"n": 0, "max": 9}, "tok": {"v": 0, "reel": false}, "conso": {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0, "aJour": false}, "tampon": "", "transcript": [{"tool": 5, "call_id": "q", "args_preview": "{}", "status": "running"}], "recents": [{"tool": 5, "call_id": "q", "args": "{}", "status": "running"}], "chat": [{"tool": 5, "call_id": "q", "args_preview": "{}", "status": "running", "result_preview": ""}], "debuts": [["q", ""]], "pw": false, "enCours": [], "suiviAppels": 1, "suiviErreurs": 0}, "sent": [{"type": "task_step", "child_id": "c1", "agent": "general", "call_id": "k1", "step": 1, "max_steps": 9, "calls": 1, "tool": 5, "args_preview": "{}", "tokens": 0, "status": "running"}]},
+};
 
 // final consumption: label, [metrics, usage], outcome
 // prettier-ignore
@@ -148,6 +166,14 @@ const CONSO: Row[] = [
   ["negative", [{"input_tokens": -5}, {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0}], {"v": {"input_tokens": 0, "output_tokens": 0, "cache_tokens": 0, "think_tokens": 0}}],
   ["empty", [{}, {"entree": 0, "sortie": 0, "cache": 0, "reflexion": 0}], {"v": {"input_tokens": 0, "output_tokens": 0, "cache_tokens": 0, "think_tokens": 0}}],
 ];
+// prettier-ignore
+const CONSO_CHANGED: Record<string, unknown> = {
+  // a count that is not a number counts for nothing, and only a JSON true marks the thinking count as estimated
+  ["thinking estimated text"]: {"v": {"input_tokens": 0, "output_tokens": 0, "cache_tokens": 0, "think_tokens": 9}},
+  ["text numbers"]: {"v": {"input_tokens": 0, "output_tokens": 0, "cache_tokens": 0, "think_tokens": 0}},
+  ["booleans"]: {"v": {"input_tokens": 0, "output_tokens": 0, "cache_tokens": 0, "think_tokens": 0}},
+  ["junk text"]: {"v": {"input_tokens": 0, "output_tokens": 0, "cache_tokens": 0, "think_tokens": 0}},
+};
 
 // preview of arguments or a result: label, value, outcome
 // prettier-ignore
@@ -163,6 +189,7 @@ const PREVIEW: Row[] = [
 
 describe("events of a sub-agent run", () => {
   it("record and relayed events after each sequence", async () => {
+    checkChanged(EVENTS_CHANGED, EVENTS);
     for (const [label, events, expected] of EVENTS) {
       const { r, sent } = stubRun(label.endsWith("(read-only)"));
       let err: unknown = null;
@@ -171,14 +198,17 @@ describe("events of a sub-agent run", () => {
       } catch (e) {
         err = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 80) : String(e);
       }
-      expect(jsonable({ err, state: snapshot(r), sent }), label).toEqual(expected);
+      expect(jsonable({ err, state: snapshot(r), sent }), label).toEqual(EVENTS_CHANGED[label] ?? expected);
     }
   });
 
   it("final consumption", () => {
+    checkChanged(CONSO_CHANGED, CONSO);
     for (const [label, input, expected] of CONSO) {
       const [metrics, usage] = input as [Dict, Parameters<typeof consoFinale>[1]];
-      expect(jsonable(outcome(() => consoFinale(metrics, usage))), label).toEqual(expected);
+      expect(jsonable(outcome(() => consoFinale(metrics, usage))), label).toEqual(
+        CONSO_CHANGED[label] ?? expected,
+      );
     }
   });
 

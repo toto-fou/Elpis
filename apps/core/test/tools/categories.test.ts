@@ -30,6 +30,8 @@ import {
   toolsDeniedFor,
 } from "../../src/tools/categories";
 import { installerManifesteMcp } from "../../src/tools/ports";
+import { readToolDescriptors } from "../../src/tools/tool-descriptor-schema";
+import type { ToolDescriptor } from "../../src/tools/tool-descriptor-schema";
 import { toolTraits } from "../../src/tools/traits";
 import { decoder, lireVecteurs, rejouer } from "../vecteurs-moteur";
 import type { Attendu } from "../vecteurs-moteur";
@@ -70,6 +72,67 @@ interface Vecteurs {
 
 const v = lireVecteurs<Vecteurs>("outils-categories");
 
+/** Recorded rows of canonical descriptors that pin Python's `str()` of a non-text label or colour and the truthiness of text for `hidden`; the outcome that replaces each recorded one is written here. */
+const RETIRED_DESCRIPTORS = new Map<string, unknown>([
+  [
+    JSON.stringify({ label: 0, icon: "ph-x", color: ["rouge"], hidden: "oui" }),
+    { name: "inconnue", label: "inconnue", icon: "ph-x", color: "slate", hidden: false, tools: [] },
+  ],
+]);
+
+/** Recorded rows that pin a side effect of Python's coercion on a malformed value (text of a number, `str()` of a list, truthiness of text, `float("nan")`): the outcome that replaces each recorded one is written here. */
+const RETIRED_EXTRACTIONS = new Map<string, { category?: unknown; annotations?: unknown; policy?: unknown }>(
+  [
+    // a category name that is a number was read as its text
+    [{ name: "x", meta: { category: { name: 5 } } }, { category: [null, null] }],
+    // `tags` that is text or an object was iterated as characters or keys
+    [{ name: "x", tags: "fs" }, { category: [null, null] }],
+    [{ name: "x", tags: { git: 1, fs: 2 } }, { category: [null, null] }],
+    // a tag that is not text was read as its Python spelling
+    [{ name: "x", tags: [null, " ", "Zeta", "alpha", 3] }, { category: ["alpha", null] }],
+    // a title that is a list was read as its Python spelling, and a read-only hint written as text was true
+    [
+      { name: "x", annotations: { title: ["a", "b"], readOnlyHint: "non" } },
+      { annotations: { read_only: false } },
+    ],
+    // U+001C is white space for Python's `str.split` only
+    [
+      { name: "x", annotations: { title: "a\u0085b\u001cc\ufeffd" } },
+      { annotations: { title: "a b\u001cc\ufeffd" } },
+    ],
+    // a null role was read as "none", a number prune as its text, `nan` and `1e400` as a timeout, `true` as 1, `1_5.5` as a number, `{}` as no policy, a role object as its repr, a list as true
+    [
+      {
+        name: "x",
+        meta: {
+          policy: {
+            timeout_s: "42",
+            serial: 1,
+            prune: " Head_Tail ",
+            deny_for: ["Routine", "subagent", "routine", " ", null],
+            junk: 1,
+          },
+        },
+      },
+      { policy: { timeout_s: 42, serial: true, prune: "head_tail", deny_for: ["routine", "subagent"] } },
+    ],
+    [
+      {
+        name: "x",
+        meta: { policy: { timeout_s: 0, serial: 0, replay_safe: "", prune: 5, deny_for: "SubAgent" } },
+      },
+      { policy: { serial: false, replay_safe: false, deny_for: ["subagent"] } },
+    ],
+    [{ name: "x", meta: { policy: { timeout_s: "nan" } } }, { policy: {} }],
+    [{ name: "x", meta: { policy: { timeout_s: "1e400" } } }, { policy: {} }],
+    [{ name: "x", meta: { policy: { timeout_s: true } } }, { policy: {} }],
+    [{ name: "x", meta: { policy: { timeout_s: " 1_5.5 " } } }, { policy: {} }],
+    [{ name: "x", meta: { policy: {}, _fastmcp: { policy: { serial: true } } } }, { policy: {} }],
+    [{ name: "x", meta: { policy: { deny_for: { a: 1 } } } }, { policy: { deny_for: [] } }],
+    [{ name: "x", meta: { policy: { replay_safe: [0], prune: null } } }, { policy: { replay_safe: false } }],
+  ].map(([row, replacement]) => [JSON.stringify(row), replacement as never]),
+);
+
 afterEach(() => {
   installerManifesteMcp(null);
   vi.restoreAllMocks();
@@ -79,8 +142,18 @@ function trie(ensemble: Set<string>): string[] {
   return [...ensemble].sort(comparePointsDeCode);
 }
 
-function traits(nom: string | null, outil: unknown = null): Dict {
-  const t = toolTraits(nom, outil);
+/** The descriptor a vector row stands for (the row holds no name when the tool is only known by the name beside it). */
+function descriptor(row: unknown, name = "x"): ToolDescriptor {
+  const d = readToolDescriptors(
+    [typeof row === "object" && row !== null && "name" in row ? row : { name, ...(row as Dict) }],
+    "vectors",
+  )[0];
+  if (d === undefined) throw new Error(`descriptor does not read: ${JSON.stringify(row)}`);
+  return d;
+}
+
+function traits(nom: string | null, outil: Dict | null = null): Dict {
+  const t = toolTraits(nom, outil === null ? null : descriptor(outil, nom || "x"));
   return { serial: t.serial, replay_safe: t.replaySafe, read_only: t.readOnly, mutates: t.mutates };
 }
 
@@ -97,6 +170,77 @@ function lireFichier(chemin: string): unknown {
     if (!(e instanceof SyntaxError)) throw e;
     return "illisible";
   }
+}
+
+/** Scenarios whose recorded cache file holds a value only Python's coercion read (a policy that is no object, a NaN timeout): replaced by the explicit tests below. */
+const RETIRED_SCENARIOS = new Map([
+  [
+    "cache_politique_illisible",
+    "a policy table that is no object, an entry that is no object, an annotation entry that is no object raised AttributeError",
+  ],
+  ["cache_nan", "a NaN timeout in the file was kept as read"],
+]);
+
+/** What a scenario's recorded outcome becomes where the descriptor reading differs: a tool named by a number is no tool, a NaN or infinite timeout is no policy. */
+function adapt(scenario: string, value: unknown): unknown {
+  if (scenario === "noms_pieges") return withoutTool(value, "7");
+  if (scenario === "politiques_extremes") return withoutPolicy(value, ["lent", "infini"]);
+  return value;
+}
+
+function withoutTool(v: unknown, tool: string): unknown {
+  if (Array.isArray(v)) return v.filter((x) => x !== tool).map((x) => withoutTool(x, tool));
+  if (typeof v !== "object" || v === null) return v;
+  return Object.fromEntries(
+    Object.entries(v)
+      .filter(([k]) => k !== tool)
+      .map(([k, x]) => [k, withoutTool(x, tool)]),
+  );
+}
+
+function withoutPolicy(v: unknown, tools: string[]): unknown {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return v;
+  const o = v as Dict;
+  const policies = o["tool_policy"];
+  const rest =
+    typeof policies === "object" && policies !== null
+      ? { tool_policy: Object.fromEntries(Object.entries(policies).filter(([k]) => !tools.includes(k))) }
+      : {};
+  return { ...o, ...rest };
+}
+
+function adaptStep(scenario: string, etat: Etat): Etat {
+  if (scenario === "noms_pieges") {
+    const without = (a: unknown): unknown => withoutTool(a, "7");
+    return {
+      ...etat,
+      registre: without(etat.registre) as Attendu,
+      categories: without(etat.categories) as Attendu,
+      categories_toutes: without(etat.categories_toutes) as Attendu,
+      dict: without(etat.dict) as Attendu,
+      dict_visibles: without(etat.dict_visibles) as Attendu,
+      noms: without(etat.noms) as Attendu,
+      noms_visibles: without(etat.noms_visibles) as Attendu,
+      categorize: etat.categorize.map(([n, a]): Paire<string | null> => [
+        n,
+        n === "7" ? { valeur: "other" } : a,
+      ]),
+      fichier: etat.fichier === "= registre" ? etat.fichier : without(etat.fichier),
+    };
+  }
+  if (scenario === "politiques_extremes") {
+    const without = (a: unknown): unknown => withoutPolicy(a, ["lent", "infini"]);
+    return {
+      ...etat,
+      registre: { valeur: without((etat.registre as { valeur: unknown }).valeur) } as Attendu,
+      policy: etat.policy.map(([n, a]): Paire<string | null> => [
+        n,
+        n === "lent" || n === "infini" ? { valeur: {} } : a,
+      ]),
+      fichier: etat.fichier === "= registre" ? etat.fichier : without(etat.fichier),
+    };
+  }
+  return etat;
 }
 
 function verifier(etat: Etat, fichier: string, contexte: string): void {
@@ -130,25 +274,36 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
   it("extraction de catégorie, d'annotations et de politique", () => {
     for (const e of v.extractions) {
       const contexte = JSON.stringify(e.outil);
-      expect(extractCategory(e.outil), contexte).toEqual(decoder(e.categorie));
+      const outil = descriptor(e.outil);
+      const retired = RETIRED_EXTRACTIONS.get(contexte);
+      expect(extractCategory(outil), contexte).toEqual(retired?.category ?? decoder(e.categorie));
       // Retired: a title cut at 80 code points in the vector is cut at 80 UTF-16 units now.
       const titre = (e.annotations as { title?: unknown } | null)?.title;
       if (!(typeof titre === "string" && titre.length > 80))
-        expect(extractAnnotations(e.outil), contexte).toEqual(decoder(e.annotations));
-      expect(extractPolicy(e.outil), contexte).toEqual(decoder(e.politique));
+        expect(extractAnnotations(outil), contexte).toEqual(retired?.annotations ?? decoder(e.annotations));
+      expect(extractPolicy(outil), contexte).toEqual(retired?.policy ?? decoder(e.politique));
     }
+    expect(RETIRED_EXTRACTIONS.size).toBe(
+      v.extractions.filter((e) => RETIRED_EXTRACTIONS.has(JSON.stringify(e.outil))).length,
+    );
   });
 
   it("descripteurs canoniques", () => {
-    for (const d of v.descripteurs) expect(normalizeDescriptor(d.nom, d.expedie)).toEqual(d.descripteur);
+    for (const d of v.descripteurs) {
+      const retired = RETIRED_DESCRIPTORS.get(JSON.stringify(d.expedie));
+      expect(normalizeDescriptor(d.nom, d.expedie), JSON.stringify(d.expedie)).toEqual(
+        retired ?? d.descripteur,
+      );
+    }
   });
 
   it("traits d'un objet de list_tools()", () => {
     reinitialiserRegistre({ cheminCache: path.join(DOSSIER_MOTEUR, "traits", "cache.json") });
-    for (const t of v.traits_objets) rejouer(() => traits(t.nom, t.outil), t, JSON.stringify(t.outil));
+    for (const t of v.traits_objets)
+      rejouer(() => traits(t.nom, t.outil as Dict | null), t, JSON.stringify(t.outil));
   });
 
-  for (const scenario of v.scenarios) {
+  for (const scenario of v.scenarios.filter((x) => !RETIRED_SCENARIOS.has(x.nom))) {
     it(`scénario ${scenario.nom}`, () => {
       const fichier = path.join(DOSSIER_MOTEUR, scenario.nom, "user_db", ".tool_categories_cache.json");
       reinitialiserRegistre({ cheminCache: fichier });
@@ -158,7 +313,7 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
         if (etape !== "initial" && etape[0] === "ingest") {
           const retour = ingestTools(etape[1], etape[2]);
           expect(retour, `${scenario.nom} › retour`).toEqual(
-            decoder((etat.retour as { valeur: unknown }).valeur),
+            decoder(adapt(scenario.nom, (etat.retour as { valeur: unknown }).valeur)),
           );
         } else if (etape !== "initial" && etape[0] === "cache") {
           mkdirSync(path.dirname(fichier), { recursive: true });
@@ -173,7 +328,11 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
             },
           });
         }
-        verifier(etat, fichier, `${scenario.nom} › ${JSON.stringify(etape).slice(0, 60)}`);
+        verifier(
+          adaptStep(scenario.nom, etat),
+          fichier,
+          `${scenario.nom} › ${JSON.stringify(etape).slice(0, 60)}`,
+        );
       }
     });
   }
@@ -243,5 +402,60 @@ describe("catégorie servie par deux services intégrés (écart au Python)", ()
     ingestTools([outil("skill_run_script", "skill")], "elpis-skill-run");
     ingestTools([outil("skill_save", "skill")], "elpis-skill");
     expect(getToolCategoriesDict()["skill"]).toEqual(["skill_save", "skill_run_script"]);
+  });
+});
+
+describe("cache file with values nothing writes", () => {
+  const entry = (nom: string): Dict => ({
+    name: nom,
+    label: nom,
+    icon: "ph-x",
+    color: "slate",
+    hidden: false,
+    tools: [`${nom}_a`],
+  });
+  const base = { descriptors: { git: entry("git") }, tool_to_category: { git_a: "git" } };
+
+  function readCache(content: unknown): ReturnType<typeof getRegistry> {
+    const fichier = path.join(DOSSIER_MOTEUR, `illisible-${++counter}`, "cache.json");
+    mkdirSync(path.dirname(fichier), { recursive: true });
+    writeFileSync(fichier, typeof content === "string" ? content : JSON.stringify(content));
+    reinitialiserRegistre({ cheminCache: fichier });
+    return getRegistry();
+  }
+  let counter = 0;
+
+  it("a key that does not read is absent: its default, the rest of the file stays", () => {
+    for (const key of ["tool_policy", "tool_descriptions", "tool_annotations"]) {
+      for (const bad of [["pas un dict"], "x", 5, { git_a: [1] }, { git_a: { serial: "false" } }]) {
+        const reg = readCache({ ...base, tool_policy: { git_a: { serial: true } }, [key]: bad });
+        expect(reg.tool_to_category, `${key} ${JSON.stringify(bad)}`).toEqual({ git_a: "git" });
+        expect(reg.source).toBe("live");
+        if (key === "tool_policy") expect(reg.tool_policy).toEqual({});
+        else expect(reg.tool_policy).toEqual({ git_a: { serial: true } });
+      }
+    }
+  });
+
+  it("a timeout that is not a finite number empties the policy table", () => {
+    expect(
+      readCache(
+        '{"descriptors": {}, "tool_to_category": {"a": "fs"}, "tool_policy": {"a": {"timeout_s": NaN}}}',
+      ).tool_policy,
+    ).toEqual({});
+  });
+
+  it("a file without readable descriptors or tool table is no registry", () => {
+    for (const content of [
+      "{pas du json",
+      { descriptors: [] },
+      { descriptors: {} },
+      [1, 2],
+      "",
+      { ...base, descriptors: { git: { name: "git" } } },
+    ]) {
+      readCache(content);
+      expect(registrySource(), JSON.stringify(content)).toBe("empty");
+    }
   });
 });

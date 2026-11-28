@@ -250,7 +250,14 @@ describe("typage des arguments", () => {
 
   it("une catégorie sans aucun outil (restée dans le cache disque) n'est pas offerte", () => {
     const cache = join(racine, "perime.json");
-    const d = (nom: string, tools: string[]): Dict => ({ name: nom, label: nom, tools });
+    const d = (nom: string, tools: string[]): Dict => ({
+      name: nom,
+      label: nom,
+      icon: "ph-x",
+      color: "slate",
+      hidden: false,
+      tools,
+    });
     writeFileSync(
       cache,
       JSON.stringify({

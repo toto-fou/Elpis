@@ -8,7 +8,6 @@ import { brancherJournal } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { serviceJoignable, urlSansSecret } from "../../src/tools/mcp/clients";
-import { toolTraits } from "../../src/tools/traits";
 import { peekTs } from "../../src/tools/builtin/task/magasin-reprise";
 import { chargerPrecedente } from "../../src/tools/todo/ecriture";
 import type { DependancesTodo } from "../../src/tools/todo/ecriture";
@@ -52,19 +51,5 @@ describe("malformed inputs", () => {
     expect(urlSansSecret("http://[bad")).toBe("(url illisible)");
     expect(urlSansSecret(undefined as never)).toBe("(url illisible)");
     await expect(serviceJoignable("http://[::1")).resolves.toBe(false);
-  });
-
-  it("unreadable tool policy gives non-read-only traits and a trace", () => {
-    const outil = new Proxy(
-      {},
-      {
-        get(): never {
-          throw new Error("boom");
-        },
-      },
-    );
-    const t = toolTraits("some_tool", outil);
-    expect(t.readOnly).toBe(false);
-    expect(messages().some((m) => m.includes("[tools] tool policy unreadable"))).toBe(true);
   });
 });

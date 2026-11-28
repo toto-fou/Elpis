@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/tool-descriptors-characterization.test.ts — pins how tool descriptors listed by MCP servers are read: categories, annotations, policy, the model-facing schema, the catalogue verdicts and the OpenAPI view. */
+/** apps/core/test/tools/tool-descriptors-characterization.test.ts — pins how tool descriptors listed by MCP servers are read: categories, annotations, policy, the model-facing schema, the catalogue verdicts and the OpenAPI view. A `*_CHANGED` table holds the rows the typed reader reads differently from the recorded form, each under the reason. */
 import "../moteur-environnement";
 import { DOSSIER_MOTEUR } from "../moteur-environnement";
 
@@ -7,6 +7,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { toolCallResultSchema } from "@elpis/mcp";
 import type { PoolMcp } from "@elpis/mcp";
 
 import { collectMcpTools } from "../../src/tools/catalogue";
@@ -24,6 +25,7 @@ import {
 import { mcpToolToOpenai } from "../../src/tools/mcp/clients";
 import { buildSpec, clearCache, familyTools, responseValue, validationErrors } from "../../src/tools/openapi";
 import { installerManifesteMcp } from "../../src/tools/ports";
+import { readToolDescriptors } from "../../src/tools/tool-descriptor-schema";
 import { toolTraits } from "../../src/tools/traits";
 
 type Dict = Record<string, unknown>;
@@ -49,6 +51,15 @@ function jsonable(v: unknown): unknown {
       typeof x === "number" && !Number.isFinite(x) ? { $num: String(x) } : x,
     ),
   );
+}
+
+/** The outcome of `f` on the descriptor `raw` stands for; `"SKIPPED"` when it does not read as a tool. */
+function onTool(
+  raw: unknown,
+  f: (tool: NonNullable<ReturnType<typeof readToolDescriptors>[number]>) => unknown,
+): unknown {
+  const [tool] = readToolDescriptors([raw], "characterization");
+  return tool === undefined ? "SKIPPED" : f(tool);
 }
 
 installerManifesteMcp({ defaultOnCategories: () => [] });
@@ -158,6 +169,40 @@ const EXTRACT: Row[] = [
   ["policy null, _fastmcp.policy", {"name": "x", "_meta": {"policy": null, "_fastmcp": {"policy": {"serial": true}}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"serial": true}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["policy empty object, _fastmcp.policy", {"name": "x", "_meta": {"policy": {}, "_fastmcp": {"policy": {"serial": true}}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"serial": true}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
 ];
+// prettier-ignore
+const EXTRACT_CHANGED: Record<string, unknown> = {
+  // a category name that is not text is no name
+  ["_meta category object, name number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // tags that are not a list of text are ignored, and a tag that is not text is skipped
+  ["tags list with null and number"]: {"category": {"v": ["b", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["tags text"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["tags object"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // a title that is not text is ignored
+  ["annotations title number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["annotations title list"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // only the characters of the Unicode White_Space property collapse in a title
+  ["annotations title FS control"]: {"category": {"v": [null, null]}, "annotations": {"v": {"title": "a\u001cb c"}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // a read-only hint that is not a boolean (or 0/1) does not make the tool read-only
+  ["readOnlyHint text false"]: {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": false}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": true}}},
+  ["readOnlyHint text yes"]: {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": false}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": true}}},
+  // a timeout that is not a finite number or decimal text is ignored
+  ["policy timeout true"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["policy timeout 1e400 text"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["policy timeout nan text"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // a serial flag that is no boolean (or 0/1) serialises the tool
+  ["policy serial empty text"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"serial": true}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // a replay flag that is no boolean (or 0/1) forbids replay
+  ["policy replay_safe text false"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"replay_safe": false}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // a prune mode that is not text is ignored
+  ["policy prune number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["policy prune list"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // a denied role that is not text is skipped
+  ["policy deny_for list with null and number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"deny_for": ["a"]}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["policy deny_for object"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"deny_for": []}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["policy deny_for number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"deny_for": []}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // an empty policy object is a policy: the nested one is not used
+  ["policy empty object, _fastmcp.policy"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+};
 
 // canonical display descriptor of a category: label, [name, shipped], outcome
 // prettier-ignore
@@ -184,6 +229,18 @@ const NORMALIZE: Row[] = [
   ["shipped color zero", ["x", {"color": 0}], {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}}],
   ["shipped empty object", ["git", {}], {"v": {"name": "git", "label": "Git", "icon": "ph-git-branch", "color": "slate", "hidden": false, "tools": []}}],
 ];
+// prettier-ignore
+const NORMALIZE_CHANGED: Record<string, unknown> = {
+  // only a JSON true hides a category
+  ["shipped hidden text no"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+  ["shipped hidden text false"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+  ["shipped hidden 1"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+  ["shipped hidden list"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+  // a label, icon or colour that is not text is the default
+  ["shipped label number"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+  ["shipped icon list"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+  ["shipped color true"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+};
 
 // registry built from a descriptor list: label, list, registry and what is read back from it
 // prettier-ignore
@@ -197,6 +254,17 @@ const INGEST: Row[] = [
   ["hidden forms", [{"name": "h1", "_meta": {"category": {"name": "g1", "hidden": true}}}, {"name": "h2", "_meta": {"category": {"name": "g2", "hidden": "no"}}}, {"name": "h3", "_meta": {"category": {"name": "g3", "hidden": 1}}}, {"name": "h4", "_meta": {"category": {"name": "g4", "hidden": null}}}, {"name": "h5", "_meta": {"category": {"name": "task", "hidden": null}}}, {"name": "h6", "_meta": {"category": {"name": "g6"}}}], {"ingest": {"v": {"descriptors": {"g1": {"name": "g1", "label": "g1", "icon": "ph-package", "color": "slate", "hidden": true, "tools": ["h1"]}, "g2": {"name": "g2", "label": "g2", "icon": "ph-package", "color": "slate", "hidden": true, "tools": ["h2"]}, "g3": {"name": "g3", "label": "g3", "icon": "ph-package", "color": "slate", "hidden": true, "tools": ["h3"]}, "g4": {"name": "g4", "label": "g4", "icon": "ph-package", "color": "slate", "hidden": false, "tools": ["h4"]}, "task": {"name": "task", "label": "Tâches", "icon": "ph-list-checks", "color": "emerald", "hidden": false, "tools": ["h5"]}, "g6": {"name": "g6", "label": "g6", "icon": "ph-package", "color": "slate", "hidden": false, "tools": ["h6"]}}, "tool_to_category": {"h1": "g1", "h2": "g2", "h3": "g3", "h4": "g4", "h5": "task", "h6": "g6"}, "tool_descriptions": {}, "tool_policy": {}, "tool_annotations": {}, "source": "live"}}, "hidden": {"v": ["g1", "g2", "g3"]}, "denied": {"v": ["fb"]}, "traits": {"v": [["h1", false, true, false, false], ["h2", false, true, false, false], ["h3", false, true, false, false], ["h4", false, true, false, false], ["h5", false, true, false, false], ["h6", false, true, false, false]]}, "info": {"v": [{"name": "h1"}, {"name": "h2"}, {"name": "h3"}, {"name": "h4"}, {"name": "h5"}, {"name": "h6"}]}}],
   ["policy and annotations", [{"name": "p1", "_meta": {"category": "fs", "policy": {"serial": true, "deny_for": ["Subagent"]}}, "annotations": {"title": "T", "readOnlyHint": true}}, {"name": "p2", "_meta": {"category": "fs", "policy": {"serial": "false"}}, "annotations": {"readOnlyHint": "false"}}], {"ingest": {"v": {"descriptors": {"fs": {"name": "fs", "label": "Fichiers", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": ["p1", "p2"]}}, "tool_to_category": {"p1": "fs", "p2": "fs"}, "tool_descriptions": {}, "tool_policy": {"p1": {"serial": true, "deny_for": ["subagent"]}, "p2": {"serial": true}}, "tool_annotations": {"p1": {"title": "T", "read_only": true}, "p2": {"read_only": true}}, "source": "live"}}, "hidden": {"v": []}, "denied": {"v": ["p1"]}, "traits": {"v": [["p1", true, false, true, false], ["p2", true, false, true, false]]}, "info": {"v": [{"name": "p1", "title": "T", "read_only": true}, {"name": "p2", "read_only": true}]}}],
 ];
+// prettier-ignore
+const INGEST_CHANGED: Record<string, unknown> = {
+  // a descriptor whose description is not text is skipped; white space collapses as in Unicode White_Space only
+  ["description forms"]: {"ingest": {"v": {"descriptors": {"fs": {"name": "fs", "label": "Fichiers", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": ["d1", "d2", "d4", "d5", "d6", "d8"]}}, "tool_to_category": {"d1": "fs", "d2": "fs", "d4": "fs", "d5": "fs", "d6": "fs", "d8": "fs"}, "tool_descriptions": {"d4": "", "d5": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é ", "d6": "a\u001cb c\ufeffd e"}, "tool_policy": {}, "tool_annotations": {}, "source": "live"}}, "hidden": {"v": []}, "denied": {"v": ["fb"]}, "traits": {"v": [["d1", false, true, false, false], ["d2", false, true, false, false], ["d3", false, true, false, false], ["d4", false, true, false, false], ["d5", false, true, false, false], ["d6", false, true, false, false], ["d7", false, true, false, false], ["d8", false, true, false, false]]}, "info": {"v": [{"name": "d1"}, {"name": "d2"}, {"name": "d3"}, {"name": "d4"}, {"name": "d5", "description": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é "}, {"name": "d6", "description": "a\u001cb c\ufeffd e"}, {"name": "d7"}, {"name": "d8"}]}},
+  // a descriptor whose name is not a non-empty text is skipped
+  ["name forms"]: {"ingest": {"v": {"descriptors": {"fs": {"name": "fs", "label": "Fichiers", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": [" sp ", "ok"]}}, "tool_to_category": {" sp ": "fs", "ok": "fs"}, "tool_descriptions": {}, "tool_policy": {}, "tool_annotations": {}, "source": "live"}}, "hidden": {"v": []}, "denied": {"v": ["fb"]}, "traits": {"v": [["", false, false, false, false], [null, false, false, false, false], [null, false, false, false, false], [5, false, false, false, false], [" sp ", false, true, false, false], ["ok", false, true, false, false]]}, "info": {"v": [{"name": ""}, {"name": ""}, {"name": ""}, {"name": "5"}, {"name": " sp "}, {"name": "ok"}]}},
+  // only a JSON true hides a category
+  ["hidden forms"]: {"ingest": {"v": {"descriptors": {"g1": {"name": "g1", "label": "g1", "icon": "ph-package", "color": "slate", "hidden": true, "tools": ["h1"]}, "g2": {"name": "g2", "label": "g2", "icon": "ph-package", "color": "slate", "hidden": false, "tools": ["h2"]}, "g3": {"name": "g3", "label": "g3", "icon": "ph-package", "color": "slate", "hidden": false, "tools": ["h3"]}, "g4": {"name": "g4", "label": "g4", "icon": "ph-package", "color": "slate", "hidden": false, "tools": ["h4"]}, "task": {"name": "task", "label": "Tâches", "icon": "ph-list-checks", "color": "emerald", "hidden": false, "tools": ["h5"]}, "g6": {"name": "g6", "label": "g6", "icon": "ph-package", "color": "slate", "hidden": false, "tools": ["h6"]}}, "tool_to_category": {"h1": "g1", "h2": "g2", "h3": "g3", "h4": "g4", "h5": "task", "h6": "g6"}, "tool_descriptions": {}, "tool_policy": {}, "tool_annotations": {}, "source": "live"}}, "hidden": {"v": ["g1"]}, "denied": {"v": ["fb"]}, "traits": {"v": [["h1", false, true, false, false], ["h2", false, true, false, false], ["h3", false, true, false, false], ["h4", false, true, false, false], ["h5", false, true, false, false], ["h6", false, true, false, false]]}, "info": {"v": [{"name": "h1"}, {"name": "h2"}, {"name": "h3"}, {"name": "h4"}, {"name": "h5"}, {"name": "h6"}]}},
+  // a read-only hint that is not a boolean does not make the tool read-only
+  ["policy and annotations"]: {"ingest": {"v": {"descriptors": {"fs": {"name": "fs", "label": "Fichiers", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": ["p1", "p2"]}}, "tool_to_category": {"p1": "fs", "p2": "fs"}, "tool_descriptions": {}, "tool_policy": {"p1": {"serial": true, "deny_for": ["subagent"]}, "p2": {"serial": true}}, "tool_annotations": {"p1": {"title": "T", "read_only": true}, "p2": {"read_only": false}}, "source": "live"}}, "hidden": {"v": []}, "denied": {"v": ["p1"]}, "traits": {"v": [["p1", true, false, true, false], ["p2", true, false, false, true]]}, "info": {"v": [{"name": "p1", "title": "T", "read_only": true}, {"name": "p2", "read_only": false}]}},
+};
 
 // what the model is shown for one descriptor: label, descriptor, outcome
 // prettier-ignore
@@ -228,6 +296,22 @@ const OPENAI: Row[] = [
   ["list", [1], {"v": {"type": "function", "function": {"name": "unknown", "description": "", "parameters": {"type": "object", "properties": {}}}}}],
   ["text", "x", {"v": {"type": "function", "function": {"name": "unknown", "description": "", "parameters": {"type": "object", "properties": {}}}}}],
 ];
+// prettier-ignore
+const OPENAI_CHANGED: Record<string, unknown> = {
+  // a descriptor whose description is not text is skipped
+  ["description number"]: {"v": "SKIPPED"},
+  ["description list"]: {"v": "SKIPPED"},
+  // an empty inputSchema object is a schema: the snake-case alias is not read
+  ["schema empty and snake"]: {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {}}}}},
+  // a descriptor without a readable name is skipped, never named "unknown"
+  ["name absent"]: {"v": "SKIPPED"},
+  ["name null"]: {"v": "SKIPPED"},
+  ["name empty"]: {"v": "SKIPPED"},
+  ["name number"]: {"v": "SKIPPED"},
+  ["not an object"]: {"v": "SKIPPED"},
+  ["list"]: {"v": "SKIPPED"},
+  ["text"]: {"v": "SKIPPED"},
+};
 
 // catalogue of one server: label, filter and options, outcome (names offered in order, server line, warnings)
 // prettier-ignore
@@ -299,6 +383,59 @@ const COLLECT: Row[] = [
   ["blank text item | deny", {"filter": [""], "opts": {"denyToolNames": ["read_a", "mem_tool"]}}, {"r": {"v": {"names": ["mem_text", "hid_true", "hid_text", "hid_one"], "connected": ["srv ()"]}}, "events": []}],
   ["blank text item | sub-agent", {"filter": [""], "opts": {"sousAgent": {"id": "sa", "deadline_ms": 0, "read_only": false}}}, {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true", "hid_text", "hid_one"], "connected": ["srv ()"]}}, "events": []}],
 ];
+// prettier-ignore
+const COLLECT_CHANGED: Record<string, unknown> = {
+  // verdicts: `readOnlyHint` written as text is not read-only; a category is hidden only when it ships JSON true (hidden categories pass every filter); a server filter that is no list offers nothing and warns; a filter list with an item that is not text stays connected
+  ["no filter | readOnly"]: {"r": {"v": {"names": ["read_a", "one", "git_log"], "connected": ["srv"]}}, "events": []},
+  ["no filter | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "git_log", "hid_true"], "connected": ["srv"]}}, "events": []},
+  ["null | readOnly"]: {"r": {"v": {"names": ["read_a", "one", "git_log"], "connected": ["srv"]}}, "events": []},
+  ["null | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "git_log", "hid_true"], "connected": ["srv"]}}, "events": []},
+  ["fs | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | readOnly"]: {"r": {"v": {"names": ["read_a", "one"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs git | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | readOnly"]: {"r": {"v": {"names": ["read_a", "one", "git_log"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "git_log", "hid_true"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["empty list | default"]: {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true"], "connected": ["srv"]}}, "events": []},
+  ["empty list | memory off"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv"]}}, "events": []},
+  ["empty list | allowed fs tools"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv"]}}, "events": []},
+  ["empty list | deny"]: {"r": {"v": {"names": ["mem_text", "hid_true"], "connected": ["srv"]}}, "events": []},
+  ["empty list | sub-agent"]: {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true"], "connected": ["srv"]}}, "events": []},
+  ["unknown category | default"]: {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true"], "connected": ["srv (nope)"]}}, "events": []},
+  ["unknown category | memory off"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv (nope)"]}}, "events": []},
+  ["unknown category | allowed fs tools"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv (nope)"]}}, "events": []},
+  ["unknown category | deny"]: {"r": {"v": {"names": ["mem_text", "hid_true"], "connected": ["srv (nope)"]}}, "events": []},
+  ["unknown category | sub-agent"]: {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true"], "connected": ["srv (nope)"]}}, "events": []},
+  ["text fs | default"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["text fs | readOnly"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["text fs | memory off"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["text fs | allowed fs tools"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["text fs | deny"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["text fs | sub-agent"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["list with number | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | readOnly"]: {"r": {"v": {"names": ["read_a", "one"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["object | default"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["object | readOnly"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["object | memory off"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["object | allowed fs tools"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["object | deny"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["object | sub-agent"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
+  ["blank text item | default"]: {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true"], "connected": ["srv ()"]}}, "events": []},
+  ["blank text item | memory off"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv ()"]}}, "events": []},
+  ["blank text item | allowed fs tools"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv ()"]}}, "events": []},
+  ["blank text item | deny"]: {"r": {"v": {"names": ["mem_text", "hid_true"], "connected": ["srv ()"]}}, "events": []},
+  ["blank text item | sub-agent"]: {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true"], "connected": ["srv ()"]}}, "events": []},
+};
 
 // every descriptor of the catalogue list, and what the model is shown for it, byte for byte
 // prettier-ignore
@@ -329,6 +466,12 @@ const SPEC: Row[] = [
   ["output list", {"name": "ol", "outputSchema": [1]}, {"v": {"paths": {"/ol": {"post": {"operationId": "ol", "summary": "ol", "description": "ol", "tags": ["fs"], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ol.input"}}}}, "responses": {"200": {"description": "Tool result. A TOOL failure also returns 200, with \"ok: false\" (see ToolError).", "content": {"application/json": {"schema": {"description": "Tool result (JSON; plain text under \"text\")."}}}}, "401": {"$ref": "#/components/responses/E401"}, "404": {"$ref": "#/components/responses/E404"}, "422": {"$ref": "#/components/responses/E422"}, "429": {"$ref": "#/components/responses/E429"}, "502": {"$ref": "#/components/responses/E502"}}}}}, "schemas": {"ol.input": {"type": "object", "properties": {}}}}}],
   ["name with space", {"name": "a b/c", "inputSchema": {"type": "object", "$defs": {"x y": {}}}}, {"v": {"paths": {"/a b/c": {"post": {"operationId": "a b/c", "summary": "a b/c", "description": "a b/c", "tags": ["fs"], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/a_b_c.input"}}}}, "responses": {"200": {"description": "Tool result. A TOOL failure also returns 200, with \"ok: false\" (see ToolError).", "content": {"application/json": {"schema": {"description": "Tool result (JSON; plain text under \"text\")."}}}}, "401": {"$ref": "#/components/responses/E401"}, "404": {"$ref": "#/components/responses/E404"}, "422": {"$ref": "#/components/responses/E422"}, "429": {"$ref": "#/components/responses/E429"}, "502": {"$ref": "#/components/responses/E502"}}}}}, "schemas": {"a_b_c.x_y": {}, "a_b_c.input": {"type": "object", "properties": {}}}}}],
 ];
+// prettier-ignore
+const SPEC_CHANGED: Record<string, unknown> = {
+  // a `$defs` or `annotations` that is no object is ignored
+  ["defs list"]: {"v": {"paths": {"/dl": {"post": {"operationId": "dl", "summary": "dl", "description": "dl", "tags": ["fs"], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/dl.input"}}}}, "responses": {"200": {"description": "Tool result. A TOOL failure also returns 200, with \"ok: false\" (see ToolError).", "content": {"application/json": {"schema": {"description": "Tool result (JSON; plain text under \"text\")."}}}}, "401": {"$ref": "#/components/responses/E401"}, "404": {"$ref": "#/components/responses/E404"}, "422": {"$ref": "#/components/responses/E422"}, "429": {"$ref": "#/components/responses/E429"}, "502": {"$ref": "#/components/responses/E502"}}}}}, "schemas": {"dl.input": {"type": "object", "properties": {}}}}},
+  ["annotations list"]: {"v": {"paths": {"/al": {"post": {"operationId": "al", "summary": "al", "description": "al", "tags": ["fs"], "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/al.input"}}}}, "responses": {"200": {"description": "Tool result. A TOOL failure also returns 200, with \"ok: false\" (see ToolError).", "content": {"application/json": {"schema": {"description": "Tool result (JSON; plain text under \"text\")."}}}}, "401": {"$ref": "#/components/responses/E401"}, "404": {"$ref": "#/components/responses/E404"}, "422": {"$ref": "#/components/responses/E422"}, "429": {"$ref": "#/components/responses/E429"}, "502": {"$ref": "#/components/responses/E502"}}}}}, "schemas": {"al.input": {"type": "object", "properties": {}}}}},
+};
 
 // body of the 200 reply for one tool result: label, [result, descriptor], outcome
 // prettier-ignore
@@ -348,6 +491,12 @@ const RESPONSE_VALUE: Row[] = [
   ["null", [null, {}], {"v": {"text": "null"}}],
   ["isError text", [{"content": [{"type": "text", "text": "x"}], "isError": "false"}, {}], {"v": {"ok": false, "error": "x"}}],
 ];
+// prettier-ignore
+const RESPONSE_VALUE_CHANGED: Record<string, unknown> = {
+  // refused by the SDK result schema before the payload is picked
+  ["null"]: {"v": "WIRE-REFUSED"},
+  ["isError text"]: {"v": "WIRE-REFUSED"},
+};
 
 // arguments checked against the input schema: label, [descriptor, arguments], outcome
 // prettier-ignore
@@ -368,6 +517,13 @@ const FAMILY_TOOLS: Row[] = [
   ["skill_run", [{"name": "zeta", "_meta": {"category": "fs"}}, {"name": "alpha", "_meta": {"category": "fs"}}, {"name": "git_x", "_meta": {"category": "git"}}, {"name": "skill_run_a", "_meta": {"category": "skill"}}, {"name": "skill_save", "_meta": {"category": "skill"}}, {"name": "", "_meta": {"category": "fs"}}, {"name": "nocat"}, {"name": "tag_fs", "tags": ["fs"]}, {"name": "meta_alias", "meta": {"category": "fs"}}], {"v": [{"name": "skill_run_a", "meta": {"category": "skill"}}]}],
   ["git", [{"name": "zeta", "_meta": {"category": "fs"}}, {"name": "alpha", "_meta": {"category": "fs"}}, {"name": "git_x", "_meta": {"category": "git"}}, {"name": "skill_run_a", "_meta": {"category": "skill"}}, {"name": "skill_save", "_meta": {"category": "skill"}}, {"name": "", "_meta": {"category": "fs"}}, {"name": "nocat"}, {"name": "tag_fs", "tags": ["fs"]}, {"name": "meta_alias", "meta": {"category": "fs"}}], {"v": [{"name": "git_x", "meta": {"category": "git"}}]}],
 ];
+// prettier-ignore
+const FAMILY_TOOLS_CHANGED: Record<string, unknown> = {
+  // the descriptors are returned as the server sent them (`_meta` keeps its name)
+  ["fs"]: {"v": [{"name": "alpha", "_meta": {"category": "fs"}}, {"name": "meta_alias", "meta": {"category": "fs"}}, {"name": "tag_fs", "tags": ["fs"]}, {"name": "zeta", "_meta": {"category": "fs"}}]},
+  ["skill_run"]: {"v": [{"name": "skill_run_a", "_meta": {"category": "skill"}}]},
+  ["git"]: {"v": [{"name": "git_x", "_meta": {"category": "git"}}]},
+};
 
 const FS_CLIENT_CONFIG = { name: "srv", type: "http", url: "u" };
 
@@ -375,31 +531,44 @@ function fakePool(tools: Dict[]): PoolMcp {
   return { getOrConnect: async () => [{}, tools.map((t) => ({ ...t }))] } as unknown as PoolMcp;
 }
 
+/** Each row of a `*_CHANGED` table names a row of its table. */
+function checkChanged(now: Record<string, unknown>, rows: Row[]): void {
+  const labels = new Set(rows.map(([label]) => label));
+  expect(Object.keys(now).filter((label) => !labels.has(label))).toEqual([]);
+}
+
 describe("descriptors listed by MCP servers: how they are read", () => {
   it("category, annotations, policy and traits", () => {
+    checkChanged(EXTRACT_CHANGED, EXTRACT);
     for (const [label, d, expected] of EXTRACT) {
       const got = jsonable({
-        category: outcome(() => extractCategory(d)),
-        annotations: outcome(() => extractAnnotations(d)),
-        policy: outcome(() => extractPolicy(d)),
+        category: outcome(() => onTool(d, (t) => extractCategory(t))),
+        annotations: outcome(() => onTool(d, (t) => extractAnnotations(t))),
+        policy: outcome(() => onTool(d, (t) => extractPolicy(t))),
         traits: outcome(() => {
           freshRegistry();
-          const t = toolTraits("x", d);
-          return { s: t.serial, r: t.replaySafe, ro: t.readOnly, m: t.mutates };
+          return onTool(d, (td) => {
+            const t = toolTraits("x", td);
+            return { s: t.serial, r: t.replaySafe, ro: t.readOnly, m: t.mutates };
+          });
         }),
       });
-      expect(got, label).toEqual(expected);
+      expect(got, label).toEqual(EXTRACT_CHANGED[label] ?? expected);
     }
   });
 
   it("display descriptor of a category", () => {
+    checkChanged(NORMALIZE_CHANGED, NORMALIZE);
     for (const [label, input, expected] of NORMALIZE) {
       const [name, shipped] = input as [string, Dict | null];
-      expect(jsonable(outcome(() => normalizeDescriptor(name, shipped))), label).toEqual(expected);
+      expect(jsonable(outcome(() => normalizeDescriptor(name, shipped))), label).toEqual(
+        NORMALIZE_CHANGED[label] ?? expected,
+      );
     }
   });
 
   it("registry built from a list", () => {
+    checkChanged(INGEST_CHANGED, INGEST);
     for (const [label, list, expected] of INGEST) {
       freshRegistry();
       const ingest = outcome(() => ingestTools(list as unknown[], "s"));
@@ -418,18 +587,22 @@ describe("descriptors listed by MCP servers: how they are read", () => {
         ),
         info: outcome(() => items.map((x) => toolInfo(String(nameOf(x) ?? "")))),
       });
-      expect(got, label).toEqual(expected);
+      expect(got, label).toEqual(INGEST_CHANGED[label] ?? expected);
     }
   });
 
   it("what the model is shown for a descriptor", () => {
+    checkChanged(OPENAI_CHANGED, OPENAI);
     for (const [label, d, expected] of OPENAI)
-      expect(jsonable(outcome(() => mcpToolToOpenai(d))), label).toEqual(expected);
+      expect(jsonable(outcome(() => onTool(d, (t) => mcpToolToOpenai(t)))), label).toEqual(
+        OPENAI_CHANGED[label] ?? expected,
+      );
   });
 });
 
 describe("catalogue verdicts", () => {
   it("tools offered for a server filter and the turn options", async () => {
+    checkChanged(COLLECT_CHANGED, COLLECT);
     for (const [label, input, expected] of COLLECT) {
       const { filter, opts } = input as { filter: unknown; opts: Dict };
       freshRegistry();
@@ -453,7 +626,7 @@ describe("catalogue verdicts", () => {
         r = { e: e instanceof Error ? e.message.slice(0, 100) : String(e) };
       }
       const got = jsonable({ r, events: events.map((e) => String((e as Dict)["text"]).slice(0, 70)) });
-      expect(got, label).toEqual(expected);
+      expect(got, label).toEqual(COLLECT_CHANGED[label] ?? expected);
     }
   });
 
@@ -474,31 +647,42 @@ describe("catalogue verdicts", () => {
 
 describe("OpenAPI view of the tools", () => {
   it("spec of one descriptor", () => {
+    checkChanged(SPEC_CHANGED, SPEC);
     for (const [label, d, expected] of SPEC) {
-      const got = outcome(() => {
-        const doc = buildSpec("fs", [d as Dict], "http://h");
-        const { ToolError: _a, HTTPError: _b, ...schemas } = (doc["components"] as Dict)["schemas"] as Dict;
-        return { paths: doc["paths"], schemas };
-      });
-      expect(jsonable(got), label).toEqual(expected);
+      const got = outcome(() =>
+        onTool(d, (t) => {
+          const doc = buildSpec("fs", [t], "http://h");
+          const { ToolError: _a, HTTPError: _b, ...schemas } = (doc["components"] as Dict)["schemas"] as Dict;
+          return { paths: doc["paths"], schemas };
+        }),
+      );
+      expect(jsonable(got), label).toEqual(SPEC_CHANGED[label] ?? expected);
     }
   });
 
   it("body of the 200 reply", () => {
+    checkChanged(RESPONSE_VALUE_CHANGED, RESPONSE_VALUE);
     for (const [label, input, expected] of RESPONSE_VALUE) {
       const [result, tool] = input as [unknown, Dict];
-      expect(jsonable(outcome(() => responseValue(result, tool))), label).toEqual(expected);
+      const read = toolCallResultSchema.safeParse(result);
+      const got = outcome(() =>
+        read.success ? onTool({ name: "t", ...tool }, (t) => responseValue(read.data, t)) : "WIRE-REFUSED",
+      );
+      expect(jsonable(got), label).toEqual(RESPONSE_VALUE_CHANGED[label] ?? expected);
     }
   });
 
   it("arguments checked against the input schema", () => {
     for (const [label, input, expected] of VALIDATION) {
       const [tool, args] = input as [Dict, unknown];
-      expect(jsonable(outcome(() => validationErrors(tool, args))), label).toEqual(expected);
+      expect(jsonable(outcome(() => onTool(tool, (t) => validationErrors(t, args)))), label).toEqual(
+        expected,
+      );
     }
   });
 
   it("tools of a family, filtered and sorted", async () => {
+    checkChanged(FAMILY_TOOLS_CHANGED, FAMILY_TOOLS);
     for (const [family, listed, expected] of FAMILY_TOOLS) {
       clearCache();
       const pool = fakePool(listed as Dict[]) as unknown as Parameters<typeof familyTools>[1];
@@ -508,7 +692,7 @@ describe("OpenAPI view of the tools", () => {
       } catch (e) {
         r = { e: e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 80) : String(e) };
       }
-      expect(jsonable(r), family).toEqual(expected);
+      expect(jsonable(r), family).toEqual(FAMILY_TOOLS_CHANGED[family] ?? expected);
     }
   });
 });

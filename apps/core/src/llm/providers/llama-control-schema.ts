@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llama-control-schema.ts — llama-server control replies: the live streams of a lookup, row by row, and the acknowledgement of a control call. */
-import { warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 import { journal } from "../../journal";
 import { ProviderEventError } from "../reprises";
-import { isJsonObject } from "./openai-chunk-schema";
 
 const log = journal("llama_stream");
 
@@ -27,7 +26,7 @@ export function readLiveStreams(body: unknown): Map<string, Row> {
   const rows: readonly unknown[] = body;
   rows.forEach((row, i) => {
     const parsed = liveStreamRowSchema.safeParse(row);
-    if (parsed.success && isJsonObject(row)) live.set(parsed.data.conversation_id, row);
+    if (parsed.success && estDict(row)) live.set(parsed.data.conversation_id, row);
     else
       warnThrottled(
         "[llm] stream lookup row skipped",

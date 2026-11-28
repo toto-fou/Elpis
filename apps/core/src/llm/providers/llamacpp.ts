@@ -37,6 +37,7 @@ import {
   parseOpenAiChunk,
   readOpenAiUsage,
   readStreamError,
+  reasoningOf,
   readTimings,
   reportOf,
 } from "./openai-chunk-schema";
@@ -450,7 +451,7 @@ async function readChunk(r: SseStreamResult, chunk: OpenAiChunk, s: StreamState)
   }
   if (choice === undefined) return;
   if (choice.finish_reason) r.finishReason = choice.finish_reason;
-  const thinking = choice.delta?.reasoning_content || choice.delta?.reasoning || "";
+  const thinking = choice.delta ? reasoningOf(choice.delta) : "";
   const fragments = choice.delta?.tool_calls ?? [];
   const content = choice.delta?.content ?? "";
   if (r.premierMs === null && (thinking || fragments.length > 0 || content)) r.premierMs = performance.now();

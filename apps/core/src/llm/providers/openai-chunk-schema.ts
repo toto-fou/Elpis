@@ -1,73 +1,60 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/openai-chunk-schema.ts — OpenAI-compatible stream chunks (llama-server, vLLM, SGLang, OpenAI, any connector's server): the fields the reader uses, parsed once per decoded line; usage, timings, prompt progress and error events read on their own. */
-import { warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import { z } from "zod";
 
 import { journal } from "../../journal";
+import { CHAMPS_REFLEXION } from "../profils";
 import { ProviderEventError } from "../reprises";
 import type { Usage } from "../usage";
-import { issuePath } from "./issue-path";
+import { issuePath, nullishCount, nullishText } from "./schema-parts";
 
 const log = journal("llama_payload");
 
 type Fields = Readonly<Record<string, unknown>>;
 
-/** A decoded JSON object: not null, not an array. */
-export function isJsonObject(v: unknown): v is Fields {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
 /** The values the stream has always read as "not set": absent, null, false, 0, "", [] and {}. */
 function isUnset(v: unknown): boolean {
   if (v === undefined || v === null || v === false || v === 0 || v === "") return true;
   if (Array.isArray(v)) return v.length === 0;
-  return isJsonObject(v) && Object.keys(v).length === 0;
+  return estDict(v) && Object.keys(v).length === 0;
 }
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 
-const text = z.string().nullish();
 /** Read for a log line only: anything but an integer is as if absent. */
 const loggedInteger = z
   .unknown()
   .transform((v) => (typeof v === "number" && Number.isSafeInteger(v) ? v : undefined))
   .optional();
-/** Reasoning is text; a reasoning field that is not text is ignored. */
-const reasoningText = z
-  .unknown()
-  .transform((v) => (typeof v === "string" ? v : undefined))
-  .optional();
 
 const toolCallFragmentSchema = z.object({
   /** Absent or `null`: slot 0, for servers that send each call whole. */
   index: z.int().nonnegative().nullish(),
-  id: text,
+  id: nullishText,
   function: z
     .object({
-      name: text,
+      name: nullishText,
       /** Text, or the object some servers send whole, kept as decoded so that its text keeps the sent key order. */
-      arguments: z.union([z.string(), z.custom<Fields>(isJsonObject)]).nullish(),
+      arguments: z.union([z.string(), z.custom<Fields>(estDict)]).nullish(),
     })
     .nullish(),
 });
 export type ToolCallFragment = z.infer<typeof toolCallFragmentSchema>;
 
 const choiceSchema = z.object({
-  finish_reason: text,
+  finish_reason: nullishText,
   id_slot: loggedInteger,
+  /** Kept with its other fields: the reasoning channels are read by `reasoningOf`. */
   delta: z
-    .object({
-      content: text,
-      reasoning_content: reasoningText,
-      reasoning: reasoningText,
-      tool_calls: z.array(toolCallFragmentSchema).nullish(),
-    })
+    .object({ content: nullishText, tool_calls: z.array(toolCallFragmentSchema).nullish() })
+    .loose()
     .nullish(),
 });
 
 /** The fields every chunk may carry; usage and timings stay opaque here, their readers below never failing the turn. */
 const chunkHeadSchema = z.object({
-  id: text,
+  id: nullishText,
   usage: z.unknown().optional(),
   timings: z.unknown().optional(),
 });
@@ -95,7 +82,7 @@ function refusedUnlessParsed<T>(schema: z.ZodType<T>, raw: Fields): T {
 
 /** One decoded line; `null` for a value that is not an object (skipped). An error with no choices is never refused; another malformed chunk throws, naming the path, never a value. */
 export function parseOpenAiChunk(raw: unknown): StreamLine | null {
-  if (!isJsonObject(raw)) return null;
+  if (!estDict(raw)) return null;
   if (!isUnset(raw["error"]) && isUnset(raw["choices"])) return { kind: "error", error: raw["error"] };
   const progress = reportOf(raw["prompt_progress"], "prompt_progress");
   if (progress !== undefined)
@@ -103,10 +90,26 @@ export function parseOpenAiChunk(raw: unknown): StreamLine | null {
   return { kind: "chunk", chunk: refusedUnlessParsed(chunkSchema, raw) };
 }
 
+/** The first reasoning channel of `CHAMPS_REFLEXION` holding text; a channel set to something else is ignored with a warning naming its path. */
+export function reasoningOf(delta: Fields): string {
+  for (const field of CHAMPS_REFLEXION) {
+    const value = delta[field];
+    if (typeof value === "string") {
+      if (value) return value;
+    } else if (value !== undefined && value !== null)
+      warnThrottled(
+        "[llm] stream reasoning that is not text ignored",
+        new ProviderEventError(`choices.0.delta.${field} is not text`),
+        log,
+      );
+  }
+  return "";
+}
+
 /** The usage, timings or progress object of one chunk; an unset value reports nothing, another non-object is ignored with a warning. */
 export function reportOf(value: unknown, field: string): Fields | undefined {
   if (isUnset(value)) return undefined;
-  if (isJsonObject(value)) return value;
+  if (estDict(value)) return value;
   warnThrottled(
     `[llm] stream ${field} that is not an object ignored`,
     new ProviderEventError(`${field} is not an object`),
@@ -128,14 +131,12 @@ function accepted<T>(schema: z.ZodType<T>, value: Fields, field: string): T | un
   return undefined;
 }
 
-const count = z.int().nonnegative().nullish();
-
 /** The counts the loop reads; other keys travel with the report as the engine sent them. */
 const usageReportSchema = z.object({
-  prompt_tokens: count,
-  completion_tokens: count,
-  cache_read_input_tokens: count,
-  cache_creation_input_tokens: count,
+  prompt_tokens: nullishCount,
+  completion_tokens: nullishCount,
+  cache_read_input_tokens: nullishCount,
+  cache_creation_input_tokens: nullishCount,
   /** Not an object: no cache from it, and the report stands. */
   prompt_tokens_details: z.unknown().optional(),
 });
@@ -150,7 +151,7 @@ interface UsageReading {
 
 /** Cache read when the report does not give it: `cached_tokens` of the details when sent, else llama-server's `cache_n`; a value that is not a count is none. */
 function derivedCache(details: unknown, timings: Fields): number {
-  const sent = isJsonObject(details) ? details["cached_tokens"] : undefined;
+  const sent = estDict(details) ? details["cached_tokens"] : undefined;
   const value = sent === undefined || sent === null ? timings["cache_n"] : sent;
   return isCount(value) ? value : 0;
 }
@@ -173,16 +174,16 @@ export function readOpenAiUsage(report: Fields, timings: Fields): UsageReading |
         : derivedCache(u.prompt_tokens_details, timings),
       cache_creation_input_tokens: u.cache_creation_input_tokens ?? 0,
     },
-    cacheReported: isJsonObject(u.prompt_tokens_details),
+    cacheReported: estDict(u.prompt_tokens_details),
     cacheDerived: !sentCache,
   };
 }
 
 /** The llama-server timings fields the loop reads as numbers. */
 const timingsSchema = z.object({
-  cache_n: count,
-  prompt_n: count,
-  predicted_n: count,
+  cache_n: nullishCount,
+  prompt_n: nullishCount,
+  predicted_n: nullishCount,
   prompt_ms: z.number().nullish(),
   predicted_ms: z.number().nullish(),
   prompt_per_token_ms: z.number().nullish(),
@@ -196,9 +197,9 @@ export function readTimings(timings: Fields): Fields {
 }
 
 const promptProgressSchema = z.object({
-  total: count,
-  cache: count,
-  processed: count,
+  total: nullishCount,
+  cache: nullishCount,
+  processed: nullishCount,
   time_ms: z.number().nullish(),
 });
 
@@ -243,7 +244,7 @@ function shownAsText(v: unknown): string {
 
 /** The error of an `error:` line: its own `error` field when it has one (even null), else the whole value. */
 export function errorOfLine(value: unknown): unknown {
-  return isJsonObject(value) && Object.hasOwn(value, "error") ? value["error"] : value;
+  return estDict(value) && Object.hasOwn(value, "error") ? value["error"] : value;
 }
 
 interface StreamErrorReading {
@@ -255,7 +256,7 @@ interface StreamErrorReading {
 
 /** Status, text and body of an error event, whatever it holds: code, type and message are read on their own, so an error is never refused. */
 export function readStreamError(event: unknown): StreamErrorReading {
-  const fields: Fields = isJsonObject(event)
+  const fields: Fields = estDict(event)
     ? event
     : { message: isUnset(event) ? UNNAMED_ERROR : shownAsText(event) };
   const status =

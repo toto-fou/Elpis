@@ -52,7 +52,10 @@ const REPLY_REASONS: Record<string, string> = {
   endpoint_contenu_nombre: "the content is not text",
   endpoint_choix_dict: "the choices are not a list",
 };
+/** A content made of parts counts the text of its parts, no longer the Python spelling of the list: this scenario's figures. */
+const PART_FIGURES: Record<string, Dict> = { ancre_multimodale: { chars_before: 2004, ratio: 0.314 } };
 for (const sc of V.scenarios) {
+  Object.assign(sc.sortie.stats, PART_FIGURES[sc.nom] ?? {});
   const reason = REPLY_REASONS[sc.nom];
   if (reason !== undefined) sc.sortie.stats["reason"] = `llm_error: summariser reply: ${reason}`;
 }

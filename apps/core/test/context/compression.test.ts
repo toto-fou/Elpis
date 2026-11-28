@@ -2,6 +2,7 @@
 /** apps/core/test/context/compression.test.ts — sérialiseur du résumeur, registre des fichiers et état de compression, rejoués sur les vecteurs Python. */
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import * as S from "../../src/context/compression/serialiseur";
@@ -52,6 +53,36 @@ const NON_ASCII_META = 2;
 /** Retired: a state whose covered-turn count is text (`"4"` read by `int()`); callers build the state with integers. */
 const textCount = (state: Dict | null): boolean => typeof state?.["covered_turns"] === "string";
 
+/** Object arguments (older histories) of a conversation: the recorded rows wrote them in their Python spelling, the summariser now reads JSON text. */
+function objectArguments(conversation: readonly Dict[]): [string, string, string][] {
+  const out: [string, string, string][] = [];
+  for (const m of conversation)
+    for (const tc of Array.isArray(m["tool_calls"]) ? m["tool_calls"] : []) {
+      const fn: unknown = estDict(tc) ? tc["function"] : undefined;
+      const args: unknown = estDict(fn) ? fn["arguments"] : undefined;
+      if (!estDict(args)) continue;
+      const entries = Object.entries(args);
+      if (!entries.every(([, v]) => typeof v === "string")) throw new Error("only text values are respelled");
+      const python = `{${entries.map(([k, v]) => `'${k}': '${String(v)}'`).join(", ")}}`;
+      out.push([String(args["path"]), python, JSON.stringify(args)]);
+    }
+  return out;
+}
+
+/** Retired: conversation 3 under a total budget, which is spread over a text whose object arguments are shorter in JSON, so the cut moves. */
+const SPREAD_OVER_OBJECT_ARGUMENTS = 3;
+
+/** A recorded output with each object argument respelled as JSON text, and its ledger size with it. */
+function respelled(text: string, conversation: readonly Dict[]): string {
+  let out = text;
+  for (const [path, python, json] of objectArguments(conversation)) {
+    out = out
+      .replaceAll(python, json)
+      .replaceAll(` ${path} (${python.length} chars`, ` ${path} (${json.length} chars`);
+  }
+  return out;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -101,7 +132,10 @@ describe("sérialiseur du résumeur", () => {
   it("registre des fichiers touchés : extraction, rendu, lecture, cumul", () => {
     for (const [k, attendu] of V.serialiseur.registres) {
       if (k === TRUE_EQUALS_ONE) continue;
-      expect(S.extractArtifactLedger(V.serialiseur.conversations[k]!).map(S.renderEntry)).toEqual(attendu);
+      const conversation = V.serialiseur.conversations[k]!;
+      expect(S.extractArtifactLedger(conversation).map(S.renderEntry)).toEqual(
+        attendu.map((l) => respelled(l, conversation)),
+      );
     }
     const lignes = V.serialiseur.lignes;
     for (const [n, cap, rendu] of V.serialiseur.rendus)
@@ -128,14 +162,14 @@ describe("sérialiseur du résumeur", () => {
 
   it("sérialisation (plafond par message, plafond total)", () => {
     for (const [k, parMsg, total, attendu] of V.serialiseur.serialisations) {
-      if (k === TRUE_EQUALS_ONE) continue;
+      if (k === TRUE_EQUALS_ONE || (k === SPREAD_OVER_OBJECT_ARGUMENTS && total !== null)) continue;
       const corps = V.serialiseur.conversations[k]!.filter((m) => m["role"] !== "system");
       const options = parMsg === null ? {} : { maxCharsPerMsg: parMsg, maxTotalChars: total };
       expect([k, parMsg, total, S.serializeForCompression(corps, options)]).toEqual([
         k,
         parMsg,
         total,
-        attendu,
+        respelled(attendu, V.serialiseur.conversations[k]!),
       ]);
     }
   });

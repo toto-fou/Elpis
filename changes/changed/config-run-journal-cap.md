@@ -1,1 +1,1 @@
-- Configuration: `llm.run_journal_max_mb` is read with the other typed settings (default 64 MB, 1 MB at least). A value that is not a number (a boolean, `nan`, `inf`, other text) now takes the default and is reported, and 0 gives the 1 MB floor where it used to give the default.
+- Configuration: `llm.run_journal_max_mb` is read with the other typed settings (default 64 MB, 1 MB at least). A value that is not a number (a boolean, `nan`, `inf`, other text) now takes the default and is reported; 0 still means the default.

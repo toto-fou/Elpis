@@ -149,7 +149,7 @@ export async function essayerFormat(
 
 /** Message d'`encoding_mismatch` : position de l'octet ou du caractère fautif quand Python la connaît. */
 function position(e: ErreurCodec): number | null {
-  return e.name === "LookupError" ? null : e.start;
+  return e.kind === "lookup" ? null : e.start;
 }
 
 /** `write_file` : écriture atomique (write, append, b64), conventions gardées, verrou optimiste. */

@@ -64,7 +64,7 @@ export function estValueError(e: unknown): e is Error {
     e instanceof ToolRefusal ||
     (e instanceof ErreurPython && e.type === "ValueError") ||
     (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
-    (e instanceof ErreurCodec && e.name !== "LookupError") ||
+    (e instanceof ErreurCodec && e.kind !== "lookup") ||
     e instanceof ErreurCheminBac
   );
 }

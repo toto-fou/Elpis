@@ -50,6 +50,13 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/fs-edition.json", import.m
   regex_sure: { motif: string; erreur: string | null }[];
 };
 
+/** Test-only: the Python class name the recorded vectors give each codec failure. */
+const RECORDED_NAME = {
+  decode: "UnicodeDecodeError",
+  encode: "UnicodeEncodeError",
+  lookup: "LookupError",
+} as const;
+
 const fil = new SessionCalcul();
 afterAll(() => fil.fermer());
 
@@ -58,7 +65,8 @@ async function sortieTs(texte: string, edit: Dict): Promise<Sortie> {
     return { ok: await appliquerEdition(texte, edit, fil) };
   } catch (e) {
     if (estValueError(e)) return { valueerror: e.message, err: errEdition(e) };
-    if (e instanceof ErreurPyRe || e instanceof ErreurCodec) return { erreur: e.name, message: e.message };
+    if (e instanceof ErreurCodec) return { erreur: RECORDED_NAME[e.kind], message: e.message };
+    if (e instanceof ErreurPyRe) return { erreur: e.name, message: e.message };
     if (e instanceof Error) return { erreur: e.name, message: e.message };
     throw e;
   }

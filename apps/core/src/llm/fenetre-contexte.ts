@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
-import { integerForms, parseByField } from "./engine-replies-schema";
+import { count, parseByField } from "./engine-replies-schema";
 import { monotonic } from "./llama-http";
 import { getModelContextSize } from "./modeles";
 import { engineForTarget, useEngine } from "./moteurs";
@@ -86,18 +86,17 @@ export function fromKnownFamily(modelId: string | null | undefined): number {
     for (const [prefixe, fenetre] of KNOWN_WINDOWS) if (cand.startsWith(prefixe)) return fenetre;
   }
   const mm = RE_TAILLE.exec(m);
-  const taille = mm === null ? 0 : Number(mm[1]) * (mm[2] === "k" ? 1000 : 1_000_000);
-  return Number.isSafeInteger(taille) ? taille : 0;
+  const size = mm === null ? 0 : Number(mm[1]) * (mm[2] === "k" ? 1000 : 1_000_000);
+  return Number.isSafeInteger(size) ? size : 0;
 }
 
-const windowCount = z.preprocess((v) => (v === null || v === "" ? undefined : v), integerForms.optional());
-const windowFields = { context_window: windowCount, n_ctx: windowCount, ctx_size: windowCount };
+const windowFields = { context_window: count, n_ctx: count, ctx_size: count };
 const connectorWindowSchema = z.object({
   ...windowFields,
   meta: z.preprocess((v) => (v === null ? undefined : v), z.object(windowFields).optional()),
 });
 
-/** `context_window` déclaré sur le connecteur (ou `n_ctx` / `ctx_size`, à la racine puis dans `meta`). */
+/** The `context_window` declared on the connector (or `n_ctx` / `ctx_size`, at the root then in `meta`). */
 export async function fromConnector(connectorId: number | null | undefined): Promise<number> {
   if (!connectorId) return 0;
   let ligne: unknown;

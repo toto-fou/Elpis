@@ -104,11 +104,12 @@ describe("vecteurs Python : formes pures", () => {
   });
 
   it("chemin /metrics d'un routeur d'après /v1/models", () => {
-    for (const c of V.routeur)
+    // Retired rows: a model id that is a number (no engine writes one).
+    for (const c of V.routeur.filter((r) => !/"id":\d/.test(JSON.stringify(r.modeles))))
       expect(m.sante.routerMetricsPath(c.modeles), JSON.stringify(c.modeles)).toBe(c.chemin);
     expect(
       m.sante.analyserModelesDistants({ data: [{ id: "a", status: { value: "unloaded", failed: {} } }] }),
-    ).toEqual([{ id: "a", status: "unloaded", vision: false }]);
+    ).toEqual([{ id: "a", status: "failed", vision: false }]);
   });
 
   it("vision d'une entrée /v1/models, métadonnées, drapeau sans rétrogradation (cache partagé, ordre gardé)", () => {
@@ -146,8 +147,12 @@ describe("vecteurs Python : formes pures", () => {
 
 describe("vecteurs Python rejoués sur le faux serveur", () => {
   it("fenêtre par slot et nombre de slots d'après /props", async () => {
-    // Retired: a boolean counted as 1.
-    for (const c of V.fenetres_slots.filter((r) => !JSON.stringify(r.props).match(/:true/))) {
+    // Retired: a boolean or text counted as a number (no llama.cpp writes them).
+    const readsAsText = (v: unknown): boolean =>
+      typeof v === "boolean" ||
+      (typeof v === "object" && v !== null && Object.values(v).some(readsAsText)) ||
+      (typeof v === "string" && /^\s*\d/.test(v));
+    for (const c of V.fenetres_slots.filter((r) => !readsAsText(r.props))) {
       m.modeles.invalidateContextSizeCache();
       m.modeles.invalidateTotalSlotsCache();
       servirJson("GET /props", c.props);
@@ -160,10 +165,18 @@ describe("vecteurs Python rejoués sur le faux serveur", () => {
   it("slots occupés d'après /slots (is_processing, sinon state)", async () => {
     for (const c of V.occupations) {
       m.modeles.poserSlotsOccupes(null, 0);
-      // Retired: `is_processing` as text ("oui" read as busy through Python truthiness).
-      const texte = (e: unknown): boolean => typeof (e as Dict | null)?.["is_processing"] === "string";
+      // Retired entries: `is_processing` as text, `state` as a boolean or text, an id that is not a number (no llama.cpp writes them).
+      const texte = (e: unknown): boolean => {
+        const slot = e as Dict | null;
+        return (
+          typeof slot?.["is_processing"] === "string" ||
+          typeof slot?.["state"] === "string" ||
+          typeof slot?.["state"] === "boolean" ||
+          (slot !== null && typeof slot === "object" && "id" in slot && typeof slot["id"] === "string")
+        );
+      };
       const ecartes = Array.isArray(c.slots)
-        ? c.slots.filter(texte).map((e) => Number((e as Dict)["id"]))
+        ? c.slots.filter(texte).map((e) => Math.trunc(Number((e as Dict)["id"])))
         : [];
       if (Array.isArray(c.slots)) c.slots = c.slots.filter((e) => !texte(e));
       c.occupes = c.occupes.filter((n) => !ecartes.includes(n));
@@ -305,6 +318,15 @@ describe("santé du serveur", () => {
       props: { n_ctx: 8192, total_slots: 2 },
       moteur: { type: "llamacpp", libelle: "llama.cpp", chargement: true, file: true, contexte: true },
     });
+  });
+
+  it("a non-finite llamacpp:n_ctx_total (NaN, +Inf) is no usable context size", async () => {
+    for (const value of ["NaN", "+Inf", "-Inf"]) {
+      sain();
+      s.texte("GET /metrics", `llamacpp:kv_cache_tokens 1024\nllamacpp:n_ctx_total ${value}\n`);
+      const health = await m.sante.getLlmHealth();
+      expect(health["props"], value).toEqual({ total_slots: 2 });
+    }
   });
 
   it("sans /health : la racine décide (< 500 joignable) ; injoignable = état vide", async () => {

@@ -22,7 +22,7 @@ import { images } from "./ports";
 
 const log = journal("vision");
 
-/** Vision déclarée par une entrée `/v1/models` (les formes successives de llama.cpp). */
+/** Vision declared by a `/v1/models` entry (the successive forms of llama.cpp). */
 export function entryHasVision(entry: ModelEntry): boolean {
   return (
     entry.multimodal === true ||

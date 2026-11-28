@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/infill.ts — complétion de code FIM (`/infill`) de l'éditeur ; un serveur muet est signalé au disjoncteur (la route l'enveloppe de `withLLM`). */
+/** apps/core/src/llm/infill.ts — the editor's fill-in-the-middle completion (`/infill`); a silent server is reported to the breaker (the route wraps it in `withLLM`). */
 import { z } from "zod";
 import type { Dict } from "@elpis/common";
 
@@ -38,7 +38,7 @@ function signalerServeurMuet(r: Dict, model: string | null): void {
   }
 }
 
-/** `/infill` : sampling du modèle (profil `infill`), arrêts propres au FIM ; `{ok, content, model}` ou `{ok:false, error, hint}`. */
+/** `/infill` with the model's sampling (profile `infill`) and the FIM stops: `{ok, content, model}` or `{ok:false, error, hint}`. */
 export async function llmInfill(
   inputPrefix: string,
   inputSuffix: string,
@@ -64,10 +64,10 @@ export async function llmInfill(
   if (r["_status"] === 0) signalerServeurMuet(r, model);
   if (r["_status"] === 200) {
     const reply = parseByField("/infill", infillSchema, r).value;
-    const premier = reply?.choices?.[0];
+    const first = reply?.choices?.[0];
     return {
       ok: true,
-      content: reply?.content || premier?.text || premier?.content || "",
+      content: reply?.content || first?.text || first?.content || "",
       model: reply?.model ?? (model || ""),
     };
   }

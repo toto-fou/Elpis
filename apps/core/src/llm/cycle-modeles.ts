@@ -25,7 +25,7 @@ function statutDans(r: Dict, codes: readonly number[]): boolean {
   return typeof st === "number" && codes.includes(st);
 }
 
-/** `POST /models/load` ; succès → caches de modèle vidés (n_ctx, slots, paramètres, tokenisation). */
+/** `POST /models/load`; on success the model caches are emptied (n_ctx, slots, parameters, tokenisation). */
 export async function loadLlmModel(modelPath: string): Promise<Dict> {
   if (!modelPath.trim()) return { ok: false, error: "Chemin requis." };
   const r = await llamaPost("/models/load", { model: modelPath.trim() }, 180.0);

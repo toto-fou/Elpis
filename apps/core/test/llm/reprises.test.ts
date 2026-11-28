@@ -288,8 +288,26 @@ describe("vecteurs Python", () => {
       ).toBe(c.max);
   });
 
-  it("erreur du fournisseur remise en forme HTTP (statut texte ou absent, URL par défaut)", () => {
-    for (const c of V.fournisseur) {
+  it("provider message: a null field is absent, a list or an object is shown as compact JSON", () => {
+    const shown = (body: unknown): string =>
+      m.reprises.providerMessage(erreurHttp(422, JSON.stringify(body)));
+    expect(shown({ error: { message: "bad tool schema", detail: null } })).toBe("bad tool schema");
+    expect(shown({ error: { message: null, detail: "from detail" } })).toBe("from detail");
+    expect(shown({ message: { detail: [{ loc: ["body"], msg: "field required" }] } })).toBe(
+      '{"detail":[{"loc":["body"],"msg":"field required"}]}',
+    );
+    expect(shown({ detail: [{ loc: ["body"], msg: "field required" }] })).toBe(
+      '[{"loc":["body"],"msg":"field required"}]',
+    );
+    expect(shown({ error: 42, message: "top level" })).toBe("top level");
+    expect(shown({ error: null })).toBe("");
+  });
+
+  it("erreur du fournisseur remise en forme HTTP (URL par défaut)", () => {
+    // Retired rows: a status that is text or absent, a body that is not text (the callers pass a number and a string).
+    for (const c of V.fournisseur.filter(
+      (r) => typeof r.statut === "number" && r.statut > 0 && typeof r.corps === "string",
+    )) {
       const e = m.reprises.providerHttpError(c.statut, c.corps, {
         message: c.message_demande,
         ...(c.url !== null ? { url: c.url } : {}),

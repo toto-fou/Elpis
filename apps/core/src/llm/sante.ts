@@ -96,13 +96,13 @@ export function setLoadedModelCache(modelId: string | null): void {
   loadedModelCache.ts = monotonic();
 }
 
-/** Statut d'une entrée `/v1/models` : `status.value`, sinon `loaded` pour un moteur qui sert tout ce qu'il annonce, sinon `unknown`. */
+/** Status of a `/v1/models` entry: `status.value`, else `loaded` for an engine that serves all it lists, else `unknown`. */
 function statutEntree(m: ModelEntry, servisCharges: boolean): string {
   const value = m.status?.fromText === false ? m.status.value : undefined;
   return value ?? (servisCharges ? "loaded" : "unknown");
 }
 
-/** `(modèles, joignable)` d'un corps `/v1/models` : réponse sans liste = joignable mais vide ; corps qui n'est pas un objet = injoignable. */
+/** `(models, reachable)` of a `/v1/models` body: a reply without a list is reachable but empty; a body that is not an object is unreachable. */
 export function analyserSondeModeles(data: unknown, servisCharges = false): [Dict[], boolean] {
   if (!estDict(data)) return [[], false];
   const result = (parseModelList(data) ?? []).map((m) => ({
@@ -134,15 +134,15 @@ export async function remoteModelsProbe(): Promise<[Dict[], boolean]> {
   }
 }
 
-/** Liste `{id, status, vision}` d'un corps `/v1/models` (`failed` si le dernier chargement a échoué) ; `null` sans liste. */
+/** The `{id, status, vision}` list of a `/v1/models` body (`failed` when the last load failed); `null` without a list. */
 export function analyserModelesDistants(data: unknown, servisCharges = false): Dict[] | null {
   const entries = parseModelList(data);
   if (entries === null) return null;
   return entries.map((m) => {
-    const valeur = statutEntree(m, servisCharges);
+    const status = statutEntree(m, servisCharges);
     return {
       id: m.id,
-      status: valeur === "unloaded" && m.status?.failed === true ? "failed" : valeur,
+      status: status === "unloaded" && m.status?.failed === true ? "failed" : status,
       vision: visionFlagFromEntry(m),
     };
   });
@@ -173,7 +173,7 @@ function prometheusValue(text: string): number | undefined {
   return undefined;
 }
 
-/** Texte `/metrics` → `{nom: valeur}` ; noms normalisés (`:` → `_`, étiquettes retirées). */
+/** `/metrics` text → `{name: value}`, names normalised (`:` → `_`, labels removed). */
 export function parsePrometheusMetrics(text: string | null | undefined): Record<string, number> {
   const result: Record<string, number> = {};
   if (!text) return result;
@@ -191,12 +191,12 @@ export function parsePrometheusMetrics(text: string | null | undefined): Record<
   return result;
 }
 
-/** Chemin `/metrics` d'après `/v1/models` : routeur → le modèle chargé (`autoload=false`), aucun → `null`. */
+/** `/metrics` path from `/v1/models`: a router gives the loaded model (`autoload=false`), none loaded gives `null`. */
 export function routerMetricsPath(models: unknown): string | null {
   const entries = parseModelList(models);
   if (entries === null || !entries.some((m) => m.status !== undefined)) return "/metrics";
-  const charge = entries.find((m) => m.status?.value === "loaded");
-  return charge === undefined ? null : `/metrics?model=${quotePy(charge.id, "")}&autoload=false`;
+  const loaded = entries.find((m) => m.status?.value === "loaded");
+  return loaded === undefined ? null : `/metrics?model=${quotePy(loaded.id, "")}&autoload=false`;
 }
 
 /** Fenêtre annoncée par `/v1/models` (`max_model_len` de vLLM et SGLang) pour `modele`, sinon la première connue. */

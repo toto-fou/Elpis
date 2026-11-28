@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
 import { estDict, warnThrottled, safeSlice } from "@elpis/common";
-import { config, parseJsonPy } from "@elpis/config";
+import { config } from "@elpis/config";
 import { z } from "zod";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
-import { parseByField } from "./engine-replies-schema";
 import type { EntetesInit } from "./client-http";
 import {
   CancelledError,
@@ -128,37 +127,50 @@ export function errorBodyText(e: unknown, limit = 2000): string {
   }
 }
 
-/** Message fields of a provider error body: `error` as text or as an object, then the top level. */
+/** Text of a message field: text as is, `null` as absent, any other value (a list, an object) as compact JSON. */
+const messageText = z
+  .unknown()
+  .optional()
+  .transform((v): string | undefined => {
+    if (v === null || v === undefined) return undefined;
+    return typeof v === "string" ? v : JSON.stringify(v);
+  });
+
+/** Message fields of a provider error body: `error` as text or as an object, then the top level; any other form of `error` carries no message. */
 const providerBodySchema = z.object({
   error: z
-    .union([z.string(), z.object({ message: z.string().optional(), detail: z.string().optional() })])
+    .union([
+      z.string(),
+      z.object({ message: messageText, detail: messageText }),
+      z.unknown().transform((): undefined => undefined),
+    ])
     .optional(),
-  message: z.string().optional(),
-  detail: z.string().optional(),
+  message: messageText,
+  detail: messageText,
 });
 
-/** Message LISIBLE du fournisseur (`{"error": {"message": …}}`, texte court d'une ligne), ou `""`. */
+/** The provider's own explanation in the body of a failed call (`{"error": {"message": …}}`, or a short one-line text), or `""`. */
 export function providerMessage(e: unknown, limit = 220): string {
-  const brut = errorBodyText(e, 4000).trim();
-  if (!brut || brut.slice(0, 1) === "<") return "";
+  const body = errorBodyText(e, 4000).trim();
+  if (!body || body.slice(0, 1) === "<") return "";
   let message = "";
-  let donnees: unknown;
+  let decoded: unknown = null;
   try {
-    donnees = parseJsonPy(brut);
-  } catch {
-    donnees = null;
+    decoded = JSON.parse(body);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
   }
-  if (estDict(donnees)) {
-    const body = parseByField("provider error body", providerBodySchema, donnees).value;
-    const err = body?.error;
+  if (estDict(decoded)) {
+    const fields = providerBodySchema.parse(decoded);
+    const err = fields.error;
     message = typeof err === "string" ? err : err?.message || err?.detail || "";
-    if (!message) message = body?.message || body?.detail || "";
-  } else if (donnees === null && [...brut].length <= limit && !brut.includes("\n")) message = brut;
-  const propre = message
+    if (!message) message = fields.message || fields.detail || "";
+  } else if (decoded === null && [...body].length <= limit && !body.includes("\n")) message = body;
+  const clean = message
     .split(/\s+/)
-    .filter((mot) => mot !== "")
+    .filter((word) => word !== "")
     .join(" ");
-  return propre ? safeSlice(propre, 0, limit) : "";
+  return clean ? safeSlice(clean, 0, limit) : "";
 }
 
 /** Famille de panne, pour choisir le message montré à l'utilisateur. */
@@ -241,37 +253,17 @@ export class ProviderEventError extends Error {
   override name = "ProviderEventError";
 }
 
-/** HTTP status an error event carries: a number or its digits; 500 when it names none. */
-function statusCode(status: unknown): number {
-  const n =
-    typeof status === "number"
-      ? Math.trunc(status)
-      : typeof status === "string" && /^\s*\d+\s*$/.test(status)
-        ? Number(status)
-        : 0;
-  return Number.isFinite(n) && n > 0 ? n : 500;
-}
-
-/** Text of an error body: a string as is, an object as JSON, nothing as `""`. */
-function bodyText(body: unknown): string {
-  if (typeof body === "string") return body;
-  if (body === null || body === undefined || body === false || body === 0) return "";
-  return typeof body === "object" ? JSON.stringify(body) : String(body);
-}
-
-/** Erreur reçue hors du code HTTP (événement SSE, adaptateur Anthropic) remise dans la forme que la taxonomie lit. */
+/** A provider error that arrived outside the HTTP status line (stream event, Anthropic adapter), in the shape the failure taxonomy reads. */
 export function providerHttpError(
-  status: unknown,
-  body: unknown,
+  status: number,
+  body: string,
   options: { url?: string; message?: string; headers?: EntetesInit | null } = {},
 ): ProviderError {
   const requete = { method: "POST", url: options.url || "http://llm.invalid/" };
-  const code = statusCode(status);
-  const texte = bodyText(body);
   const entetes = new Headers(options.headers ?? undefined);
   if (!entetes.has("content-type")) entetes.set("content-type", "text/plain; charset=utf-8");
-  const reponse = new ReponseHttp({ statusCode: code, request: requete, text: texte, headers: entetes });
-  return new ProviderError(options.message || `${code}: ${safeSlice(texte, 0, 300)}`, {
+  const reponse = new ReponseHttp({ statusCode: status, request: requete, text: body, headers: entetes });
+  return new ProviderError(options.message || `${status}: ${safeSlice(body, 0, 300)}`, {
     request: requete,
     response: reponse,
   });
@@ -347,8 +339,8 @@ export function retryAfterSeconds(
   const ms = headerNumber(e.response.headers.get("retry-after-ms") ?? "");
   if (ms !== null) return capped(ms / 1000.0);
   const brut = (e.response.headers.get("retry-after") ?? "").trim();
-  const secondes = headerNumber(brut);
-  if (secondes !== null) return capped(secondes);
+  const delay = headerNumber(brut);
+  if (delay !== null) return capped(delay);
   if (!brut) return null;
   const now = maintenant();
   const quand = parseHttpDate(brut, now);

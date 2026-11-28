@@ -5,20 +5,19 @@ import { z } from "zod";
 
 import { journal } from "../../journal";
 import { ProviderEventError } from "../reprises";
+import { issuePath, nullishCount, nullishText } from "./schema-parts";
 
 const log = journal("anthropic");
 
-const text = z.string().nullish();
 /** Absent: block 0, a stream without block indexes being a single block; present, a safe integer ≥ 0. */
 const index = z.int().nonnegative().default(0);
-const count = z.int().nonnegative().nullish();
 
 /** Token counts of one event; a count left out or `null` is not reported by that event. */
 const anthropicUsageSchema = z.object({
-  input_tokens: count,
-  output_tokens: count,
-  cache_read_input_tokens: count,
-  cache_creation_input_tokens: count,
+  input_tokens: nullishCount,
+  output_tokens: nullishCount,
+  cache_read_input_tokens: nullishCount,
+  cache_creation_input_tokens: nullishCount,
 });
 export type AnthropicUsage = z.infer<typeof anthropicUsageSchema>;
 
@@ -38,8 +37,8 @@ function typesOf(union: {
 
 const knownBlocks = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text") }),
-  z.object({ type: z.literal("tool_use"), id: text, name: text }),
-  z.object({ type: z.literal("thinking"), thinking: text, signature: text }),
+  z.object({ type: z.literal("tool_use"), id: nullishText, name: nullishText }),
+  z.object({ type: z.literal("thinking"), thinking: nullishText, signature: nullishText }),
 ]);
 
 /** Sent back to the API as received: the decoded object itself, never a parsed copy. */
@@ -65,10 +64,10 @@ const contentBlock = z.union([
 ]);
 
 const knownDeltas = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("text_delta"), text }),
-  z.object({ type: z.literal("thinking_delta"), thinking: text }),
-  z.object({ type: z.literal("signature_delta"), signature: text }),
-  z.object({ type: z.literal("input_json_delta"), partial_json: text }),
+  z.object({ type: z.literal("text_delta"), text: nullishText }),
+  z.object({ type: z.literal("thinking_delta"), thinking: nullishText }),
+  z.object({ type: z.literal("signature_delta"), signature: nullishText }),
+  z.object({ type: z.literal("input_json_delta"), partial_json: nullishText }),
 ]);
 
 /** Status name and text of an error event, whatever its `error` holds: the event always ends the turn as the provider said. */
@@ -83,7 +82,7 @@ function streamErrorDetail(error: unknown): { readonly type: string; readonly me
 const knownEvents = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("message_start"),
-    message: z.object({ model: text, usage: z.unknown().optional() }).nullish(),
+    message: z.object({ model: nullishText, usage: z.unknown().optional() }).nullish(),
   }),
   z.object({ type: z.literal("content_block_start"), index, content_block: contentBlock.nullish() }),
   z.object({
@@ -94,7 +93,7 @@ const knownEvents = z.discriminatedUnion("type", [
   z.object({ type: z.literal("content_block_stop"), index }),
   z.object({
     type: z.literal("message_delta"),
-    delta: z.object({ stop_reason: text }).nullish(),
+    delta: z.object({ stop_reason: nullishText }).nullish(),
     usage: z.unknown().optional(),
   }),
   z.object({ type: z.literal("message_stop") }),
@@ -107,16 +106,6 @@ const KNOWN_EVENTS = typesOf(knownEvents);
 /** Every event the reader meets; `usage` stays opaque here and is read by `readAnthropicUsage`. */
 const anthropicEventSchema = z.union([knownEvents, otherType(KNOWN_EVENTS)]);
 export type AnthropicEvent = z.infer<typeof anthropicEventSchema>;
-
-/** Dotted path of the first issue, following the first branch of each union (the known types). */
-function issuePath(issues: readonly z.core.$ZodIssue[]): string {
-  const issue = issues[0];
-  if (issue === undefined) return "";
-  const here = issue.path.map(String);
-  const nested = issue.code === "invalid_union" ? issue.errors[0] : undefined;
-  const below = nested === undefined ? "" : issuePath(nested);
-  return [...here, ...(below ? [below] : [])].join(".");
-}
 
 /** One decoded `data:` value as an event; a malformed one throws, naming its type and the path, never a value. */
 export function parseAnthropicEvent(raw: unknown): AnthropicEvent {

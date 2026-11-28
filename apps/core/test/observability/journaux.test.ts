@@ -117,7 +117,8 @@ describe("journal commun rejoué contre le Python", () => {
         categories,
         sinceTs: depuis,
       });
-      expect(pyJsonDumps(obtenu, { ensureAscii: false }), `lecture ${i}`).toBe(S.lectures[i]);
+      // Python wrote a whole float `1.0`: the lines read back are compared as JSON values.
+      expect(JSON.stringify(obtenu), `lecture ${i}`).toBe(JSON.stringify(JSON.parse(S.lectures[i] ?? "")));
     }
   });
 });

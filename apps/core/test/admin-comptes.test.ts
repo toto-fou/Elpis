@@ -57,6 +57,25 @@ interface Sortie {
   config: string | null;
 }
 
+/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0`), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
+/** The JSON texts of a step (body and config.json) compared as values. */
+function asValues(s: Sortie): Sortie {
+  return {
+    ...s,
+    corps: s.corps === undefined ? undefined : asJson(s.corps),
+    config: s.config === null ? null : asJson(s.config),
+  };
+}
+
 const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-comptes.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
   t0: number;
@@ -263,7 +282,11 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
       res.revoques = [...revoques];
       res.bac = appels.map((a) => [...a]);
       const texte = existsSync(configJson) ? readFileSync(configJson, "utf-8") : null;
-      res.config = texte !== configAvant && e.config === undefined ? texte : null;
+      const changed =
+        texte === null || configAvant === null
+          ? texte !== configAvant
+          : asJson(texte) !== asJson(configAvant);
+      res.config = changed && e.config === undefined ? texte : null;
       configAvant = texte;
       const vecteur = V.sorties[i] as Sortie;
       const attendu = ecartMiseDeCote(
@@ -293,7 +316,7 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
               corps: body.replace("12345678901234567890123", "12345678901234567741440"),
             }
           : attenduNormalise;
-      expect(res, `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(expected);
+      expect(asValues(res), `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(asValues(expected));
     }
   });
 });

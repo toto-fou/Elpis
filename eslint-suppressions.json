@@ -1372,7 +1372,7 @@
   },
   "apps/core/test/admin-vue.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/admin/admin-executeurs.test.ts": {

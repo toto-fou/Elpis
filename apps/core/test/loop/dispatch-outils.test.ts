@@ -106,7 +106,8 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
       try {
         const j: unknown = JSON.parse(String(r));
         return !(typeof j === "object" && j !== null && "sig" in j && j.sig && typeof j.sig !== "string");
-      } catch {
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
         return true;
       }
     };

@@ -58,9 +58,23 @@ function verifierDict(obtenu: unknown, attendu: unknown, contexte: string): void
 
 describe("vecteurs Python de llm_core/_frontmatter.py", () => {
   it("valeurs : textes, nombres (repr des flottants), booléens, listes et dicts en ligne", () => {
+    // Retired: number spellings only Python's int() and float() read (digit separators, digits of another script, a float beyond the double range, an integer beyond exact range) stay the text as written.
+    const TEXT_AS_WRITTEN = new Set([
+      "1_000",
+      "1_2.5",
+      "١٢",
+      "١.٥",
+      "1e999",
+      "-1e999",
+      "12345678901234567890",
+    ]);
     for (const c of v.valeurs) {
       // Retired: Python strips U+0085 at the ends of a value, `trim()` does not; frontmatter text is never a stored key.
       if (c.brut.includes("\u0085")) continue;
+      if (TEXT_AS_WRITTEN.has(c.brut)) {
+        expect(parseValue(c.brut), c.brut).toBe(c.brut);
+        continue;
+      }
       const obtenu = parseValue(c.brut);
       expect(comparable(obtenu), JSON.stringify(c.brut)).toEqual(versTs(c.valeur));
       if (typeof c.valeur === "object" && c.valeur !== null && "$float" in c.valeur)

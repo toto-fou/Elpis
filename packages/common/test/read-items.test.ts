@@ -83,8 +83,29 @@ describe("readOne", () => {
     expect(readOne(numbers, { token: "secret-text" }, "[test] reply")).toBeNull();
     expect(readOne(numbers, undefined, "[test] value")).toBeNull();
     expect(lines()).toEqual([
-      "[test] reply: Error: unreadable at row.token",
-      "[test] value: Error: unreadable at (root)",
+      "[test] reply: Error: skipped, unreadable at row.token",
+      "[test] value: Error: skipped, unreadable at (root)",
     ]);
+  });
+});
+
+describe("the journal of a call site", () => {
+  it("both readers warn to the logger they are given, not to the best-effort journal", () => {
+    const own = vi.fn();
+    expect(readEach(numbers, [1, "x"], "[test] own row", { warn: own })).toEqual([1]);
+    expect(readOne(numbers, "x", "[test] own value", { warn: own })).toBeNull();
+    expect(own.mock.calls.map((c) => String(c[0]))).toEqual([
+      "[test] own row: Error: item 1 skipped, unreadable at (root)",
+      "[test] own value: Error: skipped, unreadable at (root)",
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("what readEach accepts", () => {
+  it("a list or any iterable object, never a text (it would be read character by character)", () => {
+    // @ts-expect-error a text is iterable but is not a list of items
+    readEach(numbers, "12", "[test] text");
+    expect(readEach(numbers, new Set([1, 2]), "[test] set")).toEqual([1, 2]);
   });
 });

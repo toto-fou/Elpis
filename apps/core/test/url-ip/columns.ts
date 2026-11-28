@@ -27,7 +27,7 @@ import { reecrireUrlLocale } from "../../src/web/urls-publiques";
 const PUBLIC = "93.184.216.34";
 
 /** Fixed resolver: numeric names as getaddrinfo reads them, a few named answers, the rest public. */
-export async function resolve(host: string): Promise<string[]> {
+async function resolve(host: string): Promise<string[]> {
   const h = host.toLowerCase();
   if (h.startsWith("nx") || h.includes("nxdomain"))
     throw Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND" });
@@ -57,8 +57,8 @@ function address(s: string): AdresseIp {
 function network(s: string, prefix: number): Reseau {
   const a = address(s);
   const bits = a.version === 4 ? 32n : 128n;
-  const masque = ((1n << bits) - 1n) ^ ((1n << (bits - BigInt(prefix))) - 1n);
-  return { version: a.version, adresse: a.valeur & masque, masque };
+  const mask = ((1n << bits) - 1n) ^ ((1n << (bits - BigInt(prefix))) - 1n);
+  return { version: a.version, adresse: a.valeur & mask, masque: mask };
 }
 
 /** Machine hosting Elpis: a LAN address, a container bridge, loopback and a ULA; three container networks. */

@@ -4001,7 +4001,7 @@
   },
   "packages/mcp-tools/src/arguments.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/mcp-tools/src/boite.ts": {

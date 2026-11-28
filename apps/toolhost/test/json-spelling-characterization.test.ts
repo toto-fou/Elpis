@@ -135,6 +135,7 @@ describe("file routes of the editor", () => {
   const NOT_A_LIST = '400 "files doit être une liste"';
   const EMPTY_QUERY = '400 "Query vide"';
   const NO_URL = '400 "URL requise"';
+  const BAD_BODY = '400 "Corps JSON invalide"';
   const NO_PATHS = `400 "Missing 'paths' (non-empty list expected)"`;
   const UNSUPPORTED = '415 {"code":"unsupported","message":"Format non pris en charge"}';
   const INVALID = '400 {"code":"invalid","message":"Requête invalide"}';
@@ -167,6 +168,12 @@ describe("file routes of the editor", () => {
       ["POST", "/api/sandbox/lint"],
       ["POST", "/api/sandbox/git/clone"],
       ["POST", "/api/sandbox/office/prepare"],
+      ["POST", "/api/sandbox/format"],
+      ["POST", "/api/sandbox/mkdir"],
+      ["POST", "/api/sandbox/rename"],
+      ["POST", "/api/sandbox/copy"],
+      ["POST", "/api/sandbox/git/init"],
+      ["POST", "/api/sandbox/me"],
     ] as const;
     const got: Record<string, string[]> = {};
     for (const [method, url] of routes) {
@@ -180,9 +187,22 @@ describe("file routes of the editor", () => {
     }
     expect(forms.map(([label]) => label)).toEqual(FORM_LABELS);
     const E500 = "500 Internal Server Error";
+    // A route that lets a body that is not JSON fail keeps that 500; a form only json.loads read is a 400.
+    const unread = (valid: string, last: string) => [
+      valid,
+      valid,
+      BAD_BODY,
+      E500,
+      E500,
+      E500,
+      BAD_BODY,
+      last,
+    ];
+    const SAVE_NAN =
+      '412 {"code":"conflict","missing":false,"mtime":1764000001,"sha256":null,"message":"Le fichier a changé sur le disque"}';
     // One row per route: the outcome of each form, in the order of FORM_LABELS.
     expect(got).toEqual({
-      "/api/sandbox/save": ["200 null", "200 null", E500, E500, E500, E500, E500, OBJECT_REQUIRED],
+      "/api/sandbox/save": ["200 null", "200 null", BAD_BODY, E500, E500, E500, SAVE_NAN, OBJECT_REQUIRED],
       "/api/sandbox/check-mtimes": [
         NOT_A_LIST,
         NOT_A_LIST,
@@ -202,9 +222,15 @@ describe("file routes of the editor", () => {
         '400 "Corps invalide"',
       ],
       "/api/sandbox/grep": [EMPTY_QUERY, EMPTY_QUERY, ...Array(5).fill('400 "Body JSON requis"'), E500],
-      "/api/sandbox/lint": ["200 null", "200 null", ...Array(6).fill(E500)],
-      "/api/sandbox/git/clone": [NO_URL, NO_URL, ...Array(6).fill(E500)],
+      "/api/sandbox/lint": unread("200 null", E500),
+      "/api/sandbox/git/clone": unread(NO_URL, E500),
       "/api/sandbox/office/prepare": [UNSUPPORTED, UNSUPPORTED, ...Array(6).fill(INVALID)],
+      "/api/sandbox/format": unread("200 null", E500),
+      "/api/sandbox/mkdir": unread("200 null", E500),
+      "/api/sandbox/rename": unread('400 "Old and new paths required"', E500),
+      "/api/sandbox/copy": unread('400 "Source et destination requises"', E500),
+      "/api/sandbox/git/init": unread(E500, E500),
+      "/api/sandbox/me": unread("200 null", E500),
     });
   });
 
@@ -499,7 +525,7 @@ describe("terminal sessions", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("the name a creation reads, and a rename whose body does not read", async () => {
+  it("the name a creation reads, and the bodies of rename, resize and input that do not read", async () => {
     const got: Record<string, unknown> = {};
     for (const [label, payload] of [
       ["a float written 1.0", '{"name": 1.0}'],
@@ -528,19 +554,41 @@ describe("terminal sessions", () => {
         )["sessions"] as Dict[]
       )[0]?.["sid"],
     );
-    const rename = await h.app.inject({
-      method: "PATCH",
-      url: `/api/terminal/sessions/${sid}`,
-      headers: { ...entetes(7, "u18"), "content-type": "application/json" },
-      payload: "{pas du json",
-    });
-    got["rename, not JSON"] = [rename.statusCode, rename.body];
+    const unreadable: [string, string | Buffer][] = [
+      ["not JSON", "{pas du json"],
+      ["UTF-16", utf16('{"rows": 5}')],
+      ["NaN", '{"rows": NaN, "data": "x", "name": "n"}'],
+    ];
+    for (const [method, url] of [
+      ["PATCH", `/api/terminal/sessions/${sid}`],
+      ["POST", "/api/terminal/resize"],
+      ["POST", "/api/terminal/input"],
+    ] as const)
+      for (const [label, payload] of unreadable) {
+        const r = await h.app.inject({
+          method,
+          url,
+          headers: { ...entetes(7, "u18"), "content-type": "application/json" },
+          payload,
+        });
+        got[`${url.split("/").at(-1) ?? ""}, ${label}`] = [r.statusCode, r.body];
+      }
+    const E500 = [500, "Internal Server Error"];
+    const BAD = [400, '{"detail":"Corps JSON invalide"}'];
     expect(got).toEqual({
       "a float written 1.0": [200, "1"],
       "a non-ASCII name": [200, "été"],
       "not JSON": [200, "Terminal 1"],
       "UTF-16": [200, "Terminal 2"],
-      "rename, not JSON": [500, "Internal Server Error"],
+      [`${sid}, not JSON`]: E500,
+      [`${sid}, UTF-16`]: BAD,
+      [`${sid}, NaN`]: BAD,
+      "resize, not JSON": E500,
+      "resize, UTF-16": BAD,
+      "resize, NaN": BAD,
+      "input, not JSON": E500,
+      "input, UTF-16": BAD,
+      "input, NaN": BAD,
     });
   });
 });

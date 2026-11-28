@@ -4,21 +4,11 @@ import { randomBytes } from "node:crypto";
 
 import { estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
-import {
-  clesOrdonnees,
-  estChiffresPy,
-  intPy,
-  safeSlice,
-  splitlinesPy,
-  strPy,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { estChiffresPy, intPy, safeSlice, splitlinesPy, strPy, veritePy, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "@elpis/fichiers";
-import { py } from "@elpis/http";
-import { err, getUsername, outilDuGolden, readMetaField } from "@elpis/mcp-tools";
-import type { ContexteAppel, DefinitionOutil, Golden } from "@elpis/mcp-tools";
+import { err, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import goldenShell from "./shell.golden.json" with { type: "json" };
 import {
   envShellSousAgent,
@@ -38,8 +28,10 @@ import { plancherDebord } from "./budget";
 import { strErreurAnglais } from "../anglais";
 import { executerDetache } from "./jobs/detache";
 import { MAX_COMMANDE, shellJob } from "./jobs/outil";
-import type { AppuisJobs, ArgsJob, PortRappelJobs } from "./jobs/outil";
+import type { AppuisJobs, PortRappelJobs } from "./jobs/outil";
 import { veilleurJobs } from "./jobs/veilleur";
+import { executeShellArgumentsSchema, shellJobArgumentsSchema } from "./shell-arguments-schema";
+import type { ExecuteShellArguments } from "./shell-arguments-schema";
 import { enveloppeAnnulee, PontExec, reglagesPont } from "./pont";
 import type { OptionsShell } from "./pont";
 import { ATTENTE_DISQUE_MS, auPlus, rappelQuota, refusDisque, sousGardeDisque } from "../disque";
@@ -78,20 +70,6 @@ export function b64Valide(s: string): Buffer | null {
   const remplissage = (m[2] ?? "").length;
   if (remplissage === 0 ? reste !== 0 : reste < 2 || reste + remplissage !== 4) return null;
   return Buffer.from(s, "base64");
-}
-
-/** Arguments validés de `execute_shell` (signature du golden). */
-export interface ArgsShell {
-  readonly command: string;
-  readonly cwd: string | null;
-  readonly timeout_sec: number | null;
-  readonly stdin: string;
-  readonly stdin_b64: string;
-  readonly env: Readonly<Record<string, string>>;
-  readonly save_stdout: string;
-  readonly background: boolean;
-  readonly strict?: boolean;
-  readonly on_timeout?: "kill" | "detach_and_wake";
 }
 
 /** Points d'appui de l'outil : bac, agent, identité, relevé et pont (doublés par les tests comme les `monkeypatch` du Python). */
@@ -213,7 +191,11 @@ function horodatage(): string {
 }
 
 /** `execute_shell` : commande passée telle quelle à `bash -c` dans le conteneur du compte ; erreurs rendues en enveloppe, jamais levées. */
-export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: AppuisShell): Promise<Dict> {
+export async function executeShell(
+  args: ExecuteShellArguments,
+  ctx: ContexteAppel,
+  a: AppuisShell,
+): Promise<Dict> {
   const username = getUsername(ctx);
   const sousAgent = lireSousAgent(ctx.meta?.["subagent"]);
   if (sousAgent !== null && args.background)
@@ -254,15 +236,14 @@ export async function executeShell(args: ArgsShell, ctx: ContexteAppel, a: Appui
     } else if (args.stdin) stdin = encoderStdin(args.stdin);
     const envExtra = Object.create(null) as Record<string, string>;
     envExtra["GIT_TERMINAL_PROMPT"] = "0";
-    for (const k of clesOrdonnees(args.env)) {
-      const v = strPy(args.env[k]);
+    for (const [k, v] of Object.entries(args.env)) {
       if (k.length > 64 || v.length > 4000) return errShell("env_invalid", "Key<64 chars, value<4000 chars.");
       if (!CLE_ENV.test(k)) return errShell("env_key_invalid", `Key '${k}' must match [A-Z_][A-Z0-9_]*`);
       envExtra[k] = v;
     }
     for (const [k, v] of Object.entries(envShellSousAgent(sousAgent))) if (!(k in envExtra)) envExtra[k] = v;
     const plafond = sousAgent ? SHELL_SOUS_AGENT_DELAI_MAX_S : MAX_TIMEOUT_S;
-    const timeout = Math.max(1, Math.min(intPy(args.timeout_sec || DEFAULT_TIMEOUT_S), plafond));
+    const timeout = Math.max(1, Math.min(args.timeout_sec || DEFAULT_TIMEOUT_S, plafond));
     let tokens: string[];
     let delai: number;
     let journalFond = "";
@@ -516,34 +497,6 @@ export function appuisParDefaut(
   };
 }
 
-const SIGNATURE: DefinitionOutil["signature"] = {
-  command: py.str(),
-  cwd: py.optional(py.str()).defaut(null),
-  timeout_sec: py.optional(py.int()).defaut(null),
-  stdin: py.str().defaut(""),
-  stdin_b64: py.str().defaut(""),
-  env: py.dict(py.str(), py.str()).fabrique(() => ({})),
-  save_stdout: py.str().defaut(""),
-  background: py.bool().defaut(false),
-  strict: py.bool().defaut(false),
-  on_timeout: py.literal("kill", "detach_and_wake").defaut("kill"),
-};
-
-const SIGNATURE_JOB: DefinitionOutil["signature"] = {
-  action: py.literal("start", "status", "logs", "kill", "list"),
-  command: py.str().defaut(""),
-  cwd: py.optional(py.str()).defaut(null),
-  env: py.dict(py.str(), py.str()).fabrique(() => ({})),
-  label: py.str().defaut(""),
-  wake_on: py.list(py.str()).fabrique(() => ["exit"]),
-  resume_note: py.str().defaut(""),
-  wake: py.bool().defaut(true),
-  job_id: py.str().defaut(""),
-  tail: py.int().defaut(40),
-  grep: py.str().defaut(""),
-  signal: py.literal("TERM", "KILL", "INT").defaut("TERM"),
-};
-
 /** `shell_job` sans rappel au core (hôte sans `app_url` ni jeton) : refus stable, sans rien lancer. */
 async function shellJobIndisponible(): Promise<Dict> {
   return err("not_available_here", "shell_job is not available on this server (no job registry).", {
@@ -562,17 +515,16 @@ function gardeJobs(a: AppuisShell, j: AppuisJobs): GardeDisque | null {
 }
 
 /** Outils de la famille `shell` sur leurs points d'appui. */
-export function outilsShell(a: AppuisShell): DefinitionOutil[] {
+export function outilsShell(a: AppuisShell): ToolDefinition[] {
   const garde = a.jobs ? gardeJobs(a, a.jobs) : null;
   return [
-    outilDuGolden(goldenShell as Golden, "execute_shell", {
-      signature: SIGNATURE,
-      traiter: (valeurs, ctx) => executeShell(valeurs as unknown as ArgsShell, ctx, a),
+    typedToolFromGolden(goldenShell as Golden, "execute_shell", {
+      arguments: executeShellArgumentsSchema,
+      traiter: (v, ctx) => executeShell(v, ctx, a),
     }),
-    outilDuGolden(goldenShell as Golden, "shell_job", {
-      signature: SIGNATURE_JOB,
-      traiter: (valeurs, ctx) => {
-        const v = valeurs as unknown as ArgsJob;
+    typedToolFromGolden(goldenShell as Golden, "shell_job", {
+      arguments: shellJobArgumentsSchema,
+      traiter: (v, ctx) => {
         const j = a.jobs;
         if (!j) return shellJobIndisponible();
         return sousGardeDisque(garde, ctx, v.action === "start" ? true : null, () => shellJob(v, ctx, j));
@@ -585,7 +537,7 @@ export function outilsShell(a: AppuisShell): DefinitionOutil[] {
 export function familleShell(o: {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
-}): { famille: string; outils: readonly DefinitionOutil[] } {
+}): { famille: string; outils: readonly ToolDefinition[] } {
   if (o.rappel) brancherRappelProfil(o.rappel);
   const pont = new PontExec({ rappel: o.rappel ?? null, journal: o.journal ?? null });
   return { famille: "shell", outils: outilsShell(appuisParDefaut(pont, racineTravail, o.rappel ?? null)) };

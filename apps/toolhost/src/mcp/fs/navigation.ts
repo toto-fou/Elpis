@@ -3,7 +3,7 @@
 import { estErreurAgent } from "@elpis/sandbox";
 import { intPy, poserCle, strPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { asList, getUsername, globMatch, ok } from "@elpis/mcp-tools";
+import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
@@ -20,24 +20,11 @@ import {
 } from "./code";
 import { decoderPy } from "./codecs";
 import { errFs, estValueError } from "./edition";
+import type { CodeArguments } from "./fs-arguments-schema";
 import { MAX_EDIT_BYTES } from "./ecriture";
 import { MAX_BATCH_PATHS } from "./lecture";
 import { DEFAULT_DEP_EXCLUDES, MAX_WALK } from "./liste";
 import { cleParcours, comparerCles } from "./texte";
-
-/** Arguments validés de `code`. */
-export interface ArgsCode {
-  readonly action: string;
-  readonly path: string;
-  readonly paths: unknown;
-  readonly symbol: string;
-  readonly scope: string;
-  readonly include_glob: string;
-  readonly exclude: unknown;
-  readonly max_depth: number;
-  readonly max_results: number;
-  readonly recursive: boolean;
-}
 
 const SEPARATEURS = /[^\p{L}\p{N}]+/gu;
 
@@ -56,7 +43,7 @@ export function plusLongFragment(s: string): string {
 }
 
 /** `_outline_one` : plan d'un fichier ; refus du chemin, de l'agent ou de la taille en enveloppe d'erreur. */
-async function planDe(chemin: string, a: ArgsCode, esp: Espace): Promise<Dict> {
+async function planDe(chemin: string, a: CodeArguments, esp: Espace): Promise<Dict> {
   let rel: string;
   try {
     rel = relDe(esp.racine, chemin);
@@ -96,16 +83,14 @@ async function planDe(chemin: string, a: ArgsCode, esp: Espace): Promise<Dict> {
 }
 
 /** Outil `code` : outline, symbols, definition, references. */
-export async function codeOutil(a: ArgsCode, ctx: ContexteAppel): Promise<Dict> {
+export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let lieu = "";
   try {
     const esp = await Espace.pour(username);
     const act = (a.action || "").trim().toLowerCase();
-    const chemins = asList(a.paths);
-    const exclus = asList(a.exclude)
-      .filter((e) => veritePy(e))
-      .map((e) => strPy(e));
+    const chemins = a.paths;
+    const exclus = a.exclude.filter((e) => e !== "");
 
     if (act === "outline") {
       if (chemins.length) {

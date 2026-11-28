@@ -2566,17 +2566,12 @@
   },
   "apps/toolhost/src/mcp/fs/ecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/src/mcp/fs/edition.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/fs/famille.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/mcp/fs/gestion.ts": {
@@ -2586,7 +2581,7 @@
   },
   "apps/toolhost/src/mcp/fs/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/toolhost/src/mcp/fs/liste.ts": {
@@ -2681,7 +2676,7 @@
   },
   "apps/toolhost/src/mcp/shell/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/toolhost/src/mcp/shell/pont.ts": {

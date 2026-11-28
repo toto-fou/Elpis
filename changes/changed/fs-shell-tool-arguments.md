@@ -1,0 +1,1 @@
+- Tools: `fs` and `shell` read their arguments through one schema per tool. A call with wrong arguments gets the `invalid_argument` envelope (each argument, what was expected, the value received) instead of the Pydantic text; `"1_000"`, `true`/`false` and integers beyond 2^53 are no longer read as integers. Every other form reaches the tool as before.

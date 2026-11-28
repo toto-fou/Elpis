@@ -3,10 +3,10 @@
 import { spawn } from "node:child_process";
 
 import { estErreurAgent, which } from "@elpis/sandbox";
-import { estDict, ErreurPython, nomTypePy, strPy } from "@elpis/common";
+import { estDict, ErreurPython, nomTypePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { TOO_BIG } from "@elpis/fichiers";
-import { asList, err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
+import { err, estContenuElide, getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
@@ -35,6 +35,7 @@ import {
   normEditionCrlf,
   ordonnerMulti,
 } from "./edition";
+import type { EditFileArguments, WriteFileArguments } from "./fs-arguments-schema";
 import { MAX_FILE_BIN, porteLigneCoupee } from "./lecture";
 import { b64Strict, crlfDominant, ErreurB64, faireDiff, nombreLignes, statsDiff } from "./texte";
 
@@ -70,44 +71,6 @@ function refusContenuElide(p: string, args: object, edits: readonly unknown[] = 
       );
   }
   return null;
-}
-
-/** Arguments validés de `write_file`. */
-export interface ArgsEcriture {
-  readonly path: string;
-  readonly content: string;
-  readonly mode: string;
-  readonly b64: string;
-  readonly encoding: string;
-  readonly expected_sha256: string;
-  readonly backup: boolean;
-  readonly dry_run: boolean;
-}
-
-/** Arguments validés de `edit_file`. */
-export interface ArgsEdition {
-  readonly path: string;
-  readonly action: string;
-  readonly old_str: string;
-  readonly new_str: string;
-  readonly start_line: number;
-  readonly end_line: number;
-  readonly content: string;
-  readonly count: number | null;
-  readonly pattern: string;
-  readonly replacement: string;
-  readonly flags: string;
-  readonly edits: unknown;
-  readonly dry_run: boolean;
-  readonly expected_sha256: string;
-  readonly anchor_str: string;
-  readonly anchor_re: string;
-  readonly position: string;
-  readonly occurrence: number;
-  readonly indent_delta: number;
-  readonly auto_format: boolean;
-  readonly before_context: unknown;
-  readonly after_context: unknown;
 }
 
 /** Formateur lancé sur l'entrée standard ; sortie brute, `null` : échec, délai ou absence. */
@@ -190,7 +153,7 @@ function position(e: ErreurCodec): number | null {
 }
 
 /** `write_file` : écriture atomique (write, append, b64), conventions gardées, verrou optimiste. */
-export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Dict> {
+export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   let rel = "";
   try {
@@ -403,11 +366,6 @@ export async function writeFile(a: ArgsEcriture, ctx: ContexteAppel): Promise<Di
   }
 }
 
-/** `str(x)` des lignes de contexte. */
-function textes(v: unknown): string[] {
-  return asList(v).map((x) => strPy(x));
-}
-
 /** `_apply_one_edit` sur un élément de lot : un non-dict lève l'AttributeError de `edit.get`. */
 async function appliquer(texte: string, ed: unknown, fil: SessionCalcul): Promise<[string, Dict]> {
   if (!estDict(ed))
@@ -427,7 +385,7 @@ const UNITAIRES = [
 ];
 
 /** `edit_file` : édition chirurgicale (une action ou un lot `multi`), conventions CRLF/BOM restaurées, écriture stricte. */
-export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict> {
+export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promise<Dict> {
   const username = getUsername(ctx);
   const fil = new SessionCalcul();
   let rel = "";
@@ -439,7 +397,7 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
     if (gitRefus !== null) return gitRefus;
     const shaRefus = refusShaMalForme(a.expected_sha256);
     if (shaRefus !== null) return shaRefus;
-    const elide = refusContenuElide(p, a, asList(a.edits));
+    const elide = refusContenuElide(p, a, a.edits);
     if (elide !== null) return elide;
     const st = await esp.stat(rel);
     if (st["kind"] === "missing") return errFs("not_found", "Create with write_file first.", { path: p });
@@ -472,9 +430,9 @@ export async function editFile(a: ArgsEdition, ctx: ContexteAppel): Promise<Dict
     const fichierCrlf = crlf && lfSeuls === 0;
     const ancien = crlf ? brutTexte.replaceAll("\r\n", "\n") : brutTexte;
     const act = (a.action || "").trim().toLowerCase();
-    let edits = asList(a.edits);
-    let avant = textes(a.before_context);
-    let apres = textes(a.after_context);
+    let edits: unknown[] = a.edits;
+    let avant = a.before_context;
+    let apres = a.after_context;
     let { old_str: oldStr, new_str: newStr, content, replacement, anchor_str: ancre } = a;
     if (crlf) {
       const lf = (s: string): string => s.replaceAll("\r\n", "\n");

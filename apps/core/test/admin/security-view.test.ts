@@ -93,9 +93,9 @@ const SESSION_ROWS: Record<string, [unknown, unknown][]> = {
     [3600, 3600],
     ["3600", 3600],
     [3600.5, 3600],
-    [null, "TypeError"],
-    ["x", "ValueError"],
-    [true, 1],
+    [null, 86400],
+    ["x", 86400],
+    [true, 86400],
     [0, 0],
     [-5, -5],
   ],
@@ -104,58 +104,58 @@ const SESSION_ROWS: Record<string, [unknown, unknown][]> = {
     [600, 600],
     ["600", 600],
     [5.5, 5],
-    [null, "TypeError"],
-    ["x", "ValueError"],
+    [null, 1],
+    ["x", 1],
     [true, 1],
   ],
   cookie_name: [
     ["c", "c"],
     ["", "mcpwebui_session"],
-    [5, "5"],
+    [5, "mcpwebui_session"],
     [null, "mcpwebui_session"],
   ],
   same_site: [
     ["lax", "lax"],
-    ["STRICT", "STRICT"],
+    ["STRICT", "strict"],
     ["none", "none"],
-    [" lax ", " lax "],
-    [5, "5"],
+    [" lax ", "lax"],
+    [5, "strict"],
     [null, "lax"],
     ["", "lax"],
   ],
   https_only: [
     [true, true],
     [false, false],
-    ["false", true],
-    ["0", true],
+    ["false", false],
+    ["0", false],
     [1, true],
     [null, false],
     ["yes", true],
-    [[], false],
+    [[], true],
   ],
   global_min_ts: [
     [0, 0],
     [1.5, 1.5],
     ["2.5", 2.5],
-    [null, "TypeError"],
-    ["x", "ValueError"],
-    [true, 1],
+    [null, 9007199254740991],
+    ["x", 9007199254740991],
+    [true, 9007199254740991],
   ],
 };
 
 const ENABLED_ROWS: [unknown, unknown][] = [
   [true, true],
   [false, false],
-  ["false", true],
-  ["off", true],
-  ["0", true],
+  ["false", false],
+  ["off", false],
+  ["0", false],
   ["yes", true],
   [1, true],
   [0, false],
   [null, false],
   ["x", true],
-  [[], false],
-  [{}, false],
+  [[], true],
+  [{}, true],
 ];
 
 const PORT_ROWS: [unknown, unknown][] = [
@@ -197,7 +197,7 @@ const PORT_ROWS: [unknown, unknown][] = [
   [
     { main_port: true },
     {
-      ports: { main: 1, admin: 8443 },
+      ports: { main: 443, admin: 8443 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
@@ -211,7 +211,7 @@ const PORT_ROWS: [unknown, unknown][] = [
   [
     { main_port: "x", admin_port: 9000 },
     {
-      ports: { main: 443, admin: 8443 },
+      ports: { main: 443, admin: 9000 },
       urls: { main: "http://127.0.0.1:8001/", admin: "http://127.0.0.1:8002/admin" },
     },
   ],
@@ -295,8 +295,8 @@ const POLICY_ROWS: [unknown, unknown][] = [
   [{}, true],
   [{ min_length: 8 }, false],
   [{ min_length: "8" }, false],
-  [{ min_length: null }, true],
-  [{ min_length: "x" }, "ValueError"],
+  [{ min_length: null }, false],
+  [{ min_length: "x" }, false],
   [{ min_length: 8.5 }, false],
   [{ min_length: 0 }, true],
   [{ require_uppercase: "false" }, false],
@@ -304,18 +304,18 @@ const POLICY_ROWS: [unknown, unknown][] = [
   [{ require_special: 1 }, false],
   [{ require_numbers: [] }, true],
   [{ require_lowercase: "" }, true],
-  [null, true],
-  [[], true],
-  ["x", "AttributeError"],
+  [null, false],
+  [[], false],
+  ["x", false],
 ];
 /** Stored `app_info` → the `instance_named` fact. */
 const NAME_ROWS: [unknown, unknown][] = [
   [{ name: "A" }, true],
   [{ name: " " }, false],
-  [{ name: 5 }, true],
+  [{ name: 5 }, false],
   [{ name: null }, false],
   [{}, false],
-  ["x", "AttributeError"],
+  ["x", false],
   [null, false],
   [[], false],
   [{ name: "  B  " }, true],
@@ -328,16 +328,19 @@ const REMOTE_ROWS: [unknown, unknown][] = [
   [{ enabled: null }, { at: null, remote_enabled: false, remote_failed: false, remote_error: "" }],
   [
     { enabled: true, timeout_sec: "x" },
-    { at: null, remote_enabled: false, remote_failed: false, remote_error: "" },
+    { at: null, remote_enabled: true, remote_failed: false, remote_error: "" },
   ],
   [
     { enabled: true, last_send: { ok: false, error: "boom", ok_at: 5 } },
     { at: 5, remote_enabled: true, remote_failed: true, remote_error: "boom" },
   ],
-  [{ enabled: true, last_send: { ok: false, error: 5 } }, "TypeError"],
+  [
+    { enabled: true, last_send: { ok: false, error: 5 } },
+    { at: null, remote_enabled: true, remote_failed: true, remote_error: "" },
+  ],
   [
     { enabled: true, last_send: { ok: false, error: ["a", "b"] } },
-    { at: null, remote_enabled: true, remote_failed: true, remote_error: ["a", "b"] },
+    { at: null, remote_enabled: true, remote_failed: true, remote_error: "" },
   ],
   [
     { enabled: true, last_send: { ok: true, ok_at: 1799000000 } },
@@ -345,7 +348,7 @@ const REMOTE_ROWS: [unknown, unknown][] = [
   ],
   [
     { enabled: true, last_send: { ok_at: "1799000000" } },
-    { at: 1799000000, remote_enabled: true, remote_failed: false, remote_error: "" },
+    { at: null, remote_enabled: true, remote_failed: false, remote_error: "" },
   ],
   [
     { enabled: true, schedule_enabled: true, last_send: { at: "x" } },
@@ -374,15 +377,15 @@ const REMOTE_ROWS: [unknown, unknown][] = [
 ];
 
 describe("overview facts: what each stored form gives", () => {
-  it("password policy empty", async () => {
+  it("password policy empty (an unreadable policy is not reported as empty)", async () => {
     const shown: unknown[] = [];
     for (const [form] of POLICY_ROWS) {
       const r = await fact("securite", { security: { password_policy: form } });
       shown.push(typeof r === "string" ? r : (r as Dict)["policy_empty"]);
     }
     expect(shown).toEqual(POLICY_ROWS.map(([, e]) => e));
-    for (const file of [{}, { security: null }])
-      expect(((await fact("securite", file)) as Dict)["policy_empty"]).toBe(true);
+    expect(((await fact("securite", {})) as Dict)["policy_empty"]).toBe(true);
+    expect(((await fact("securite", { security: null })) as Dict)["policy_empty"]).toBe(false);
   });
 
   it("instance named", async () => {

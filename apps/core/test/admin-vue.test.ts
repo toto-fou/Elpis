@@ -62,6 +62,43 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-vue.json", import.me
   routes: ({ statut: number; corps: string; cache: string | null; sondes: number } | null)[];
 };
 
+/** Recorded fact steps read differently now (the facts read the typed settings and the remote backup's own reader): the facts that differ, and why. */
+const FACT_DIFFERENCES: Readonly<Record<number, readonly [Record<string, unknown>, string]>> = {
+  16: [
+    {
+      sauvegarde: '{"at": 1800000000.0, "remote_enabled": true, "remote_failed": false, "remote_error": ""}',
+    },
+    "backup.remote.timeout_sec that is not a number no longer hides the remote backup settings: they are read as the remote backup reads them",
+  ],
+  20: [
+    {
+      sauvegarde: '{"at": 1799999999.0, "remote_enabled": false, "remote_failed": true, "remote_error": ""}',
+      securite: '{"https": false, "policy_empty": true, "admin_must_change": 1, "instance_named": false}',
+    },
+    "an error text that is a list reads as no error text, and an app_info.name that is not text is no name",
+  ],
+  22: [
+    {
+      sauvegarde: '{"at": 1799996000.0, "remote_enabled": false, "remote_failed": true, "remote_error": ""}',
+    },
+    "an error text that is not text reads as no error text instead of failing",
+  ],
+  24: [
+    {
+      sauvegarde: '{"at": 1799996000.0, "remote_enabled": false, "remote_failed": false, "remote_error": ""}',
+    },
+    "a last_send.at that is not a number no longer fails the fact: the remote backup reads its settings",
+  ],
+  26: [
+    { securite: '{"https": false, "policy_empty": false, "admin_must_change": 1, "instance_named": false}' },
+    "a password policy the sandbox of accounts cannot read is not reported as empty",
+  ],
+  28: [
+    { securite: '{"https": false, "policy_empty": false, "admin_must_change": 1, "instance_named": false}' },
+    "a password policy the sandbox of accounts cannot read is not reported as empty",
+  ],
+};
+
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 function sondesDe(sc: Scenario, compteur?: { n: number }): Sondes {
@@ -246,7 +283,8 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
             obtenu[cle] = { erreur: x.type };
           }
         }
-        expect(obtenu, `étape ${i}`).toEqual(V.faits[i]);
+        const sur = FACT_DIFFERENCES[i]?.[0];
+        expect(obtenu, `étape ${i}`).toEqual(sur === undefined ? V.faits[i] : { ...V.faits[i], ...sur });
       }
     }
   });

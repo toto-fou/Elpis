@@ -70,14 +70,18 @@ const ECARTS: Readonly<Record<string, { raison: string } & Reponse>> = {
   },
   "segment-20000": { raison: "tête de requête de plus de 16 Ko : 431 de Node", ...TETE_TROP_LONGUE },
   "joker-20000": { raison: "tête de requête de plus de 16 Ko : 431 de Node", ...TETE_TROP_LONGUE },
-  "reponse-nan": { raison: "D7 of step 4.8: NaN in a reply is written null", statut: 200, json: { x: null } },
+  "reponse-nan": {
+    raison: "NaN in a reply is written null (JSON.stringify)",
+    statut: 200,
+    json: { x: null },
+  },
   "reponse-inf": {
-    raison: "D7 of step 4.8: ±Infinity in a reply is written null",
+    raison: "±Infinity in a reply is written null (JSON.stringify)",
     statut: 200,
     json: { x: [1, { y: null }] },
   },
   "reponse-demi-paire": {
-    raison: "D7 of step 4.8: a lone surrogate in a reply is escaped",
+    raison: "a lone surrogate in a reply is escaped (JSON.stringify)",
     statut: 200,
     json: { x: "a\ud800" },
   },

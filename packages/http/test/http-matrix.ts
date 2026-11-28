@@ -15,7 +15,7 @@ export interface BodyForm {
 
 const utf8 = (text: string): Buffer => Buffer.from(text, "utf8");
 
-/** Whole-body forms (study 4.8, sections 2.2 and 3); the base object is `{"n":1}`. */
+/** Whole-body forms; the base object is `{"n":1}`. */
 export const BODY_FORMS: readonly BodyForm[] = [
   { name: "object", bytes: utf8('{"n":1}') },
   { name: "empty", bytes: Buffer.alloc(0) },

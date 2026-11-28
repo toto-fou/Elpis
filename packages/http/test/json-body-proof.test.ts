@@ -35,8 +35,8 @@ const ALPHABET = [
   "é",
   "€",
   "\u{1f600}",
-  " ",
-  "﻿",
+  "\u2028",
+  "\ufeff",
 ];
 
 type Random = () => number;
@@ -127,7 +127,7 @@ function oracle(bytes: Buffer): Expected {
   if (bytes.length === 0) return { kind: "absent" };
   const decoded = bytes.toString("utf8");
   if (!Buffer.from(decoded, "utf8").equals(bytes)) return { kind: "refused" };
-  const text = decoded.startsWith("﻿") ? decoded.slice(1) : decoded;
+  const text = decoded.startsWith("\ufeff") ? decoded.slice(1) : decoded;
   let value: unknown;
   try {
     value = JSON.parse(text);

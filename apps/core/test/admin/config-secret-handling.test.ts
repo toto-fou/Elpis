@@ -493,7 +493,7 @@ describe("secrets of config.json through the configuration routes", () => {
       const r = await saveFile(shown);
       expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
         400,
-        "Secret masqué à saisir de nouveau : app.note.",
+        "Valeur masquée refusée à app.note : saisissez la valeur réelle.",
       ]);
       const p = await patch([{ path: "app.note", to: MASQUE_SECRET }]);
       expect([p.statusCode, (p.json() as { paths: string[] }).paths]).toEqual([400, ["app.note"]]);
@@ -502,8 +502,25 @@ describe("secrets of config.json through the configuration routes", () => {
       const inner = await saveFile(shown);
       expect([inner.statusCode, (inner.json() as { detail: string }).detail]).toEqual([
         400,
-        "Secret masqué à saisir de nouveau : mcp.local_client_tokens.",
+        "Valeur masquée refusée à mcp.local_client_tokens : saisissez la valeur réelle.",
       ]);
+      expect(disk()).toBe(before);
+    });
+
+    it("a token typed for a machine without a unique name is refused at its first save", async () => {
+      write(withMachines(machine("win-01", 1)));
+      const before = disk();
+      const shown = targetsOf((await view()).cfg);
+      for (const added of [
+        { ...machine("", 2), agent_token: "typed" },
+        { ...machine("win-01", 3), agent_token: "typed" },
+      ]) {
+        const r = await patch([{ path: "desktop.targets", from: shown, to: [...shown, added] }]);
+        expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
+          400,
+          expect.stringContaining("Donnez un nom unique à chaque machine avant d'enregistrer son jeton."),
+        ]);
+      }
       expect(disk()).toBe(before);
     });
 
@@ -525,7 +542,13 @@ describe("secrets of config.json through the configuration routes", () => {
       rag: { embed: { url: `https://svc:${MARK}url@emb.test:8443/v1`, model: "m1" } },
       mcp: {
         local_servers: {
-          x: { env: { A: `${MARK}env-a`, B: "" }, headers: { Authorization: `${MARK}hdr` }, url: "http://x" },
+          x: {
+            env: { A: `${MARK}env-a`, B: "" },
+            headers: { Authorization: `${MARK}hdr` },
+            url: `https://${MARK}user@mcp.test/sse?token=${MARK}q&page=2&api_key=${MARK}k`,
+            args: ["srv", "--token", `${MARK}arg`, `--password=${MARK}pw`],
+            command: `srv --token ${MARK}cmd`,
+          },
         },
       },
       extra: { client_secret: `${MARK}free`, nested: { secret_key: `${MARK}nested` }, budget_tokens: 5 },
@@ -536,13 +559,16 @@ describe("secrets of config.json through the configuration routes", () => {
       write(rich());
       const { body, cfg } = await view();
       expect(body).not.toContain(MARK);
-      expect(dig(cfg, ["rag", "embed", "url"])).toEqual([
-        true,
-        `https://svc:${MASQUE_SECRET}@emb.test:8443/v1`,
-      ]);
+      expect(dig(cfg, ["rag", "embed", "url"])).toEqual([true, "https://***@emb.test:8443/v1"]);
       expect(dig(cfg, ["mcp", "local_servers", "x"])).toEqual([
         true,
-        { env: { A: MASQUE_SECRET, B: "" }, headers: { Authorization: MASQUE_SECRET }, url: "http://x" },
+        {
+          env: { A: MASQUE_SECRET, B: "" },
+          headers: { Authorization: MASQUE_SECRET },
+          url: "https://***@mcp.test/sse?token=***&page=2&api_key=***",
+          args: ["srv", "--token", "****", "--password=****"],
+          command: "srv --token ****",
+        },
       ]);
       expect(cfg["extra"]).toEqual({
         client_secret: MASQUE_SECRET,
@@ -566,24 +592,50 @@ describe("secrets of config.json through the configuration routes", () => {
       expect(JSON.stringify(diffConfig(rich(), {}))).not.toContain(MARK);
     });
 
-    it("a URL password goes back only to the same user and host", async () => {
+    it("an address or a command line with a masked part is given back only unchanged", async () => {
       write(rich());
-      const path = { path: "rag.embed.url", from: `https://svc:${MASQUE_SECRET}@emb.test:8443/v1` };
-      const kept = await patch([{ ...path, to: `https://svc:${MASQUE_SECRET}@emb.test:8443/v2` }]);
+      const written = JSON.parse(disk()) as Dict;
+      const kept = await patch([
+        { path: "rag.embed.url", from: "https://***@emb.test:8443/v1", to: "https://***@emb.test:8443/v1" },
+        { path: "mcp.local_servers.x.command", to: "srv --token ****" },
+      ]);
       expect(kept.statusCode, kept.body).toBe(200);
-      expect(dig(stored(), ["rag", "embed", "url"])).toEqual([
-        true,
-        `https://svc:${MARK}url@emb.test:8443/v2`,
-      ]);
+      expect(stored()).toEqual(written);
       const before = disk();
-      const moved = await patch([
-        { path: "rag.embed.url", to: `https://svc:${MASQUE_SECRET}@elsewhere.test/v2` },
+      const changed = await patch([
+        { path: "rag.embed.url", to: "https://***@emb.test:8443/v2" },
+        { path: "mcp.local_servers.x.args", to: ["srv", "--token", "****", "--verbose"] },
       ]);
-      expect([moved.statusCode, (moved.json() as { paths: string[] }).paths]).toEqual([
+      expect([changed.statusCode, (changed.json() as { detail: string }).detail]).toEqual([
         400,
-        ["rag.embed.url"],
+        "Le secret de l'adresse rag.embed.url doit être saisi de nouveau : l'adresse a changé. Le secret masqué dans mcp.local_servers.x.args doit être saisi de nouveau : la valeur a changé.",
       ]);
       expect(disk()).toBe(before);
+      const typed = await patch([{ path: "rag.embed.url", to: "https://svc:typed@emb.test:8443/v2" }]);
+      expect(typed.statusCode, typed.body).toBe(200);
+      expect(dig(stored(), ["rag", "embed", "url"])).toEqual([true, "https://svc:typed@emb.test:8443/v2"]);
+    });
+
+    it("a URL password is masked whole, whatever it holds, and given back unchanged", async () => {
+      for (const password of ["p@ss", "pa:ss", "p%40ss", "pa/ss", "pa#ss", ""]) {
+        const url = `https://svc:${password === "" ? "" : MARK + password}@emb.test:8443/v1`;
+        write({ rag: { embed: { url } } });
+        const { body, cfg } = await view();
+        expect(body, password).not.toContain(MARK);
+        expect((await saveFile(cfg)).statusCode, password).toBe(200);
+        expect(dig(stored(), ["rag", "embed", "url"]), password).toEqual([true, url]);
+        write(`{"rag": {"embed": {"url": "${url}"}}, "x": `);
+        const page = await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" });
+        expect(page.body, `${password} (does not parse)`).not.toContain(MARK);
+      }
+    });
+
+    it("an identity provider's token algorithm is a setting, shown", async () => {
+      write({ auth: { providers: [{ id: "p", id_token_alg: "RS256" }] } });
+      expect(dig((await view()).cfg, ["auth", "providers"])).toEqual([
+        true,
+        [{ id: "p", id_token_alg: "RS256" }],
+      ]);
     });
   });
 
@@ -627,6 +679,7 @@ describe("secrets of config.json through the configuration routes", () => {
         `{'desktop': {'targets': [{'agent_token': '${MARK}c d'}]}, "x": `,
         `{"mcp": {"local_servers": {"x": {"env": {"A": "${MARK}d"}}}}, "u": "http://u:${MARK}e@h/", "x": `,
         `[{"agent_token": "${MARK}f"}]`,
+        `{"x": {"tokens": {"${MARK}h": "u"}, "password_policy": {"note": "${MARK}i"}}, "y": `,
         `{"llama": {"api_key": "${MARK}g", "api_key": ""}}`,
       ])
         expect(await page(text), text).not.toContain(MARK);

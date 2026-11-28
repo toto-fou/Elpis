@@ -9,6 +9,7 @@ import {
   NOT_SECRET_SETTINGS,
   secretLevel,
 } from "../../src/admin/config-secrets";
+import { defautsFournisseur } from "../../src/identity/reglages";
 
 /** Secrets the schema reads, a list position written `*`. */
 const SCHEMA_SECRETS = [
@@ -24,6 +25,9 @@ const SCHEMA_SECRETS = [
   "voice.tts.token",
 ];
 
+/** An identity provider as the console stores it under `auth.providers` (its reader has its own schema). */
+const PROVIDER = { ...defautsFournisseur(), id: "p", label: "l", issuer: "https://idp.test", client_id: "c" };
+
 /** Every key path of `value`, a list position written `*`. */
 function keyPaths(value: unknown, path: readonly string[]): string[][] {
   if (Array.isArray(value)) return value.flatMap((x) => keyPaths(x, [...path, "*"]));
@@ -32,16 +36,19 @@ function keyPaths(value: unknown, path: readonly string[]): string[][] {
 }
 
 describe("secret names of config.json", () => {
-  const paths = keyPaths(
-    parseConfigFile({
-      desktop: { targets: [{ name: "m", agent_url: "u" }] },
-      executors: { network_profiles: [{ id: "p", name: "n" }] },
-      mcp: { local_servers: { "local-tools": {} }, local_client_tokens: { t: "u" } },
-    }).file,
-    [],
-  );
+  const paths = [
+    ...keyPaths(
+      parseConfigFile({
+        desktop: { targets: [{ name: "m", agent_url: "u" }] },
+        executors: { network_profiles: [{ id: "p", name: "n" }] },
+        mcp: { local_servers: { "local-tools": {} }, local_client_tokens: { t: "u" } },
+      }).file,
+      [],
+    ),
+    ...keyPaths({ auth: { public_url: "", local: { mode: "all" }, providers: [PROVIDER] } }, []),
+  ];
 
-  it("every schema key the rule hits is a secret or a setting listed as holding none", () => {
+  it("every key the readers of config.json read that the rule hits is a secret or a setting listed as holding none", () => {
     const hits = paths
       .filter((p) => {
         const key = p.at(-1) ?? "";
@@ -54,6 +61,7 @@ describe("secret names of config.json", () => {
 
   it("the rule masks each secret and none of the listed settings", () => {
     for (const p of SCHEMA_SECRETS) expect(secretLevel(p.replace("*", "0").split("."), false), p).toBe(2);
-    for (const p of NOT_SECRET_SETTINGS) expect(secretLevel(p.split("."), false), p).toBe(0);
+    for (const p of NOT_SECRET_SETTINGS)
+      expect(secretLevel(p.replace("*", "0").split("."), false), p).toBe(0);
   });
 });

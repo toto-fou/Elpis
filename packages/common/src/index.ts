@@ -14,7 +14,6 @@ export {
   pyJsonLoadsOctets,
   texteJsonPy,
 } from "./json-lecture";
-export type { ModeJsonLoads } from "./json-lecture";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement, ErreurPydantic } from "./erreurs-http";
 export {
@@ -46,7 +45,6 @@ export {
   utf8Remplace,
   veritePy,
 } from "./python";
-export type { TypeErreurPython } from "./python";
 export {
   hostname,
   port,
@@ -128,7 +126,7 @@ export {
 export { egalPy } from "./comparaisons";
 export { JSONDecodeError, jsonLoads, rawDecodePy } from "./json-brut";
 export { motifPy } from "./motifs";
-export { FICHIERS_CONNUS, guessTypePy, TypesMime } from "./mimetypes";
+export { guessTypePy, TypesMime } from "./mimetypes";
 export {
   chercher,
   chercherRe,
@@ -153,7 +151,6 @@ export {
 } from "./regex-py";
 export type { Correspondance, MotifPy, ReCompile } from "./regex-py";
 export { blocsCorrespondants, getCloseMatches, ratio, unifiedDiff } from "./difflib";
-export type { Bloc } from "./difflib";
 export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";
 export {
   ArchiveZip,
@@ -165,7 +162,7 @@ export {
   membresDuRepertoire,
   NOMS_COMPRESSION,
 } from "./zip";
-export type { DateHeureZip, EntreeZipEcrite, MembreZip, TypeErreurZip } from "./zip";
+export type { DateHeureZip, EntreeZipEcrite, MembreZip } from "./zip";
 export {
   adresseIpOuNul,
   adresseIpPy,

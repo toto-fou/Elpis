@@ -3,7 +3,7 @@
 import { FlottantPy, pyJsonDumps, reprFlottant } from "./json";
 import { clesOrdonnees } from "./ordre";
 
-export type TypeErreurPython = "TypeError" | "ValueError" | "OverflowError" | "AttributeError" | "IndexError";
+type TypeErreurPython = "TypeError" | "ValueError" | "OverflowError" | "AttributeError" | "IndexError";
 
 /** Exception levée là où Python lève : `type` porte le nom de la classe Python. */
 export class ErreurPython extends Error {

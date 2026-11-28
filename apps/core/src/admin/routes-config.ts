@@ -241,11 +241,11 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
           "endpoint_timeout_sec",
           "max_per_chat",
         ])
-          poserCle(comp, cle, champs[cle]);
+          comp[cle] = champs[cle];
         for (const morte of MORTES) delete comp[morte];
         const compaction = sectionDict(llm, "compaction");
         for (const cle of ["buffer_tokens", "partial_target_ratio", "threshold_pct", "threshold_tokens"])
-          poserCle(compaction, cle, champs[cle]);
+          compaction[cle] = champs[cle];
         writeConfigJson(cfg);
       });
       marquerCompressionAJour();

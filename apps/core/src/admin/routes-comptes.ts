@@ -37,7 +37,6 @@ import {
   estDict,
   getPy,
   HttpError,
-  intPy,
   iterExige,
   nomTypePy,
   reprPy,
@@ -47,7 +46,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { readConfigJson } from "@elpis/config";
+import { configFile } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -56,7 +55,7 @@ import { mettreBacDeCoteDuCompte, sandboxUsageBytes, travailBac } from "./bac";
 import type { BacMisDeCote, PortBac } from "./bac";
 import { purgerCompteSurHotes } from "./pilote-bac";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
-import { validerMotDePasse } from "../accounts/aides";
+import { passwordPolicy, validerMotDePasse } from "../accounts/aides";
 import { reactiver, suspendre } from "../accounts/etat";
 import { bacDuNomMisDeCote, deleteUserFull } from "../accounts/suppression";
 import { estPlusHaut, roleDuNiveau } from "../identity/correspondance";
@@ -116,13 +115,16 @@ function longueurNonTexte(v: unknown): number {
 /** `validate_password` sur une valeur reçue : la longueur et les motifs n'acceptent qu'un texte (TypeError, 500), comme `len()` et `re.search`. */
 function validerMotDePasseRecu(v: unknown, config: unknown): void {
   if (typeof v === "string") return validerMotDePasse(v, config);
-  const politique = getPy(getPy(config, "security", {}), "password_policy", {});
-  const longueur = intPy(getPy(politique, "min_length", 0));
-  if (longueur > 0 && longueurNonTexte(v) < longueur)
-    throw new HttpError(400, `Le mot de passe doit faire au moins ${longueur} caractères.`);
-  for (const cle of ["require_uppercase", "require_lowercase", "require_numbers", "require_special"])
-    if (veritePy(getPy(politique, cle, false)))
-      throw new ErreurPython("TypeError", "expected string or bytes-like object, got '" + nomTypePy(v) + "'");
+  const politique = passwordPolicy(config);
+  if (politique.minLength > 0 && longueurNonTexte(v) < politique.minLength)
+    throw new HttpError(400, `Le mot de passe doit faire au moins ${politique.minLength} caractères.`);
+  if (
+    politique.requireUppercase ||
+    politique.requireLowercase ||
+    politique.requireNumbers ||
+    politique.requireSpecial
+  )
+    throw new ErreurPython("TypeError", "expected string or bytes-like object, got '" + nomTypePy(v) + "'");
 }
 
 export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille {
@@ -325,8 +327,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   }
 
   async function comptesEtGroupes(_req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    const cfg = readConfigJson();
-    const quotaGlobal = entierPy(getPy(getPy(cfg, "app", {}), "sandbox_quota_mb", 5120));
+    const quotaGlobal = configFile().app.sandbox_quota_mb;
     const profils = chargerConfigBac().network_profiles.map((p) => ({
       id: p.id,
       name: p.name,

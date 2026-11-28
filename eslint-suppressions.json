@@ -46,7 +46,7 @@
   },
   "apps/core/src/admin/comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 2
     }
   },
   "apps/core/src/admin/config-sous-verrou.ts": {
@@ -71,7 +71,7 @@
   },
   "apps/core/src/admin/journaux.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/admin/prompts-systeme.ts": {
@@ -81,7 +81,7 @@
   },
   "apps/core/src/admin/routes-agents.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/admin/routes-audit.ts": {
@@ -96,7 +96,7 @@
   },
   "apps/core/src/admin/routes-comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 13
     }
   },
   "apps/core/src/admin/routes-config.ts": {
@@ -121,12 +121,12 @@
   },
   "apps/core/src/admin/routes-integrations.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 14
     }
   },
   "apps/core/src/admin/routes-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/admin/routes-rattachement.ts": {
@@ -141,7 +141,7 @@
   },
   "apps/core/src/admin/routes-sauvegarde.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/admin/routes-securite.ts": {
@@ -166,7 +166,7 @@
   },
   "apps/core/src/admin/trafic-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/admin/voix.ts": {

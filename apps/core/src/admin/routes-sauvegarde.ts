@@ -3,7 +3,8 @@
 import { rmSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { egalPy, ErreurZip, getPy, HttpError, intPy, ouPy, veritePy } from "@elpis/common";
+import { egalPy, ErreurZip, getPy, HttpError, ouPy, veritePy } from "@elpis/common";
+import { envInt } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { send } from "@fastify/send";
@@ -87,20 +88,14 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
 
   /** `file: UploadFile = File(...)`, `scope: str = Form("full")` ; fichier borné par `APP_MAX_RESTORE_MB`, restauration hors archive illisible. */
   const restaurer = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
-    let provisoire: number;
-    try {
-      provisoire = intPy(env()["APP_MAX_RESTORE_MB"] ?? "500") * MO;
-    } catch {
-      provisoire = 500 * MO;
-    }
-    const formulaire = await lireFormulaire(req, { limiteFichier: Math.max(0, provisoire) + 1 });
+    const max = (envInt(env(), "APP_MAX_RESTORE_MB") ?? 500) * MO;
+    const formulaire = await lireFormulaire(req, { limiteFichier: Math.max(0, max) + 1 });
     const { file, scope } = valeursFormulaire(formulaire, {
       file: { type: "fichier", requis: true },
       scope: { type: "texte", requis: false },
     });
     const portee = scope ?? "full";
     if (!estPortee(portee)) throw new HttpError(400, "scope invalide");
-    const max = intPy(env()["APP_MAX_RESTORE_MB"] ?? "500") * MO;
     if (file.taille > max)
       throw new HttpError(413, `Fichier trop volumineux (plafond : ${Math.floor(max / MO)} Mo).`);
     if (file.taille === 0) throw new HttpError(400, "Fichier vide");

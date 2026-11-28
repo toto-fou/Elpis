@@ -9,8 +9,6 @@ import {
   HttpError,
   inPy,
   nomTypePy,
-  ouPy,
-  poserCle,
   veritePy,
   safeSlice,
 } from "@elpis/common";
@@ -95,7 +93,7 @@ function cleApi(data: unknown): string {
 
 /** `cfg.setdefault(cle, {})` suivi d'une affectation dedans : TypeError (500) si la section n'est pas un dict. */
 function sectionModifiable(cfg: Dict, cle: string): Dict {
-  if (!Object.hasOwn(cfg, cle)) poserCle(cfg, cle, {});
+  if (!Object.hasOwn(cfg, cle)) cfg[cle] = {};
   const s = cfg[cle];
   if (!estDict(s))
     throw new ErreurPython("TypeError", `'${nomTypePy(s)}' object does not support item assignment`);
@@ -114,7 +112,7 @@ function vueAdmin(c: Dict): Dict {
 
 /** Liste blanche relue sur la config (`_allowed_provider_types`). */
 function autorises(): string[] {
-  return allowedProviderTypes(ouPy(readConfigJson(), {}));
+  return allowedProviderTypes(readConfigJson());
 }
 
 /** `_forget_engine` : ordonnanceur du serveur, capacités sondées et inventaire des modèles oubliés dans CE process. */
@@ -227,7 +225,7 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
     return typeof p === "string" && nuage.has(p);
   });
   await modifierConfigJson((cfg) => {
-    poserCle(sectionModifiable(cfg, "llm"), "allowed_provider_types", permis);
+    sectionModifiable(cfg, "llm")["allowed_provider_types"] = permis;
   });
   auditer(req, "llm.allowed_providers.set", { allowed: permis });
   return { ok: true, allowed: permis };
@@ -292,7 +290,7 @@ async function changerMode(dep: DependancesAdminLlm, req: FastifyRequest): Promi
   config.LLM_SCHEDULING_MODE = mode;
   try {
     await modifierConfigJson((cfg) => {
-      poserCle(sectionModifiable(cfg, "llm"), "scheduling_mode", mode);
+      sectionModifiable(cfg, "llm")["scheduling_mode"] = mode;
     });
   } catch (e) {
     dep.journal.warn(

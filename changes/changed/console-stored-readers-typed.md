@@ -1,0 +1,1 @@
+- The console reads the saved database target, the desktop machines of an account and the log listing through the settings schema and item by item: a malformed value no longer fails a whole screen, and a log line that cannot be filtered is skipped.

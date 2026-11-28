@@ -20,7 +20,7 @@ export function textePy(v: unknown): string {
 }
 
 /** `security.password_policy` of a configuration, read as `validerMotDePasse` applies it: minimum length (0: none) and the four required character classes. */
-export interface PasswordPolicy {
+interface PasswordPolicy {
   readonly minLength: number;
   readonly requireUppercase: boolean;
   readonly requireLowercase: boolean;

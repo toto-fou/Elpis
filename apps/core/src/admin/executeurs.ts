@@ -106,7 +106,7 @@ function profileForConsole(entry: NetworkProfileEntry): Dict {
   };
 }
 
-/** `GET /api/admin/executors` : réglages des exécuteurs tels que la sandbox les lit (`section`, `jobs` : les lectures typées de config.json), image effective. */
+/** `GET /api/admin/executors`: the executors settings as the sandbox reads them (`section` and `jobs` are the typed readings of config.json), and the effective image. */
 export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Dict {
   const applied = configBacDepuis(section, SILENT);
   const profils = section.network_profiles.map(profileForConsole);

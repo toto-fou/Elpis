@@ -97,14 +97,14 @@ const placementRowSchema = z.tuple([
   z.number(),
 ]);
 
-export interface PlacementRow {
+interface PlacementRow {
   readonly user_id: number;
   readonly host_id: string;
   readonly created_at: FlottantPy;
   readonly updated_at: FlottantPy;
 }
 
-/** `list_placements` : affectations triées par compte, dates en float Python ; une ligne illisible est sautée et signalée, base illisible : `[]`. */
+/** Placements sorted by account, dates as Python floats; a row that cannot be read is skipped and warned, an unreadable table gives `[]`. */
 export async function listPlacements(base: Executeur): Promise<PlacementRow[]> {
   try {
     const lignes = await base.valeurs(

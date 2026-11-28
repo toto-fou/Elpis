@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/comptes.ts — machines desktop d'un compte et accès aux serveurs d'inférence vus de la console (admin/users.py, groups.py). */
 import { getUserGroups, ligneUtilisateur } from "@elpis/auth";
-import {
-  cleHashPy,
-  comparePointsDeCode,
-  copieProfondePy,
-  estDict,
-  getPy,
-  HttpError,
-  iterExige,
-  poserCle,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { comparePointsDeCode, copieProfondePy, estDict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
+  configFileOf,
   getDesktopTargets,
   lireConfigDisque,
   reloadDesktopConfigFromDisk,
@@ -46,31 +36,34 @@ export function vueCiblesBureau(): Dict[] {
   }));
 }
 
-/** `_set_desktop_membership` : `username` ajouté aux machines `noms` en accès `list`, retiré des autres ; rend les machines modifiées. */
-export async function definirAccesBureau(username: string, noms: ReadonlySet<string>): Promise<unknown[]> {
+/** Adds `username` to the machines named in `noms` whose access is the list, removes it from the other list-access machines, and returns the names of the machines changed; each machine is read through the config schema, the write touches only `allowed_users` of the raw file. */
+export async function definirAccesBureau(username: string, noms: ReadonlySet<string>): Promise<string[]> {
   const modifiees = await sousVerrouConfigJson(() => {
     const cfg = copieProfondePy(lireConfigDisque() ?? {});
-    const bureau = getPy(cfg, "desktop", null);
-    const cibles = getPy(veritePy(bureau) ? bureau : {}, "targets", null);
+    const bureau = Object.hasOwn(cfg, "desktop") ? cfg["desktop"] : null;
+    const cibles = estDict(bureau) && Object.hasOwn(bureau, "targets") ? bureau["targets"] : null;
     if (!Array.isArray(cibles)) return [];
-    const changees: unknown[] = [];
+    const changees: string[] = [];
     for (const t of cibles) {
       if (!estDict(t)) continue;
-      const acces = getPy(t, "access", null);
-      if (strPy(veritePy(acces) ? acces : "all") !== "list") continue;
-      const autorises = getPy(t, "allowed_users", null);
-      const actuels = new Set(
-        iterExige(veritePy(autorises) ? autorises : [])
-          .map((u) => strPy(u))
-          .filter((u) => u.trim()),
-      );
-      const nom = getPy(t, "name", null);
+      const lue = configFileOf({ desktop: { targets: [t] } }).desktop.targets[0];
+      if (lue === undefined || lue.access !== "list") continue;
+      const stored = Object.hasOwn(t, "allowed_users") ? t["allowed_users"] : null;
+      if (stored !== null && !Array.isArray(stored)) {
+        warnThrottled(
+          "[admin] desktop machine access list not edited",
+          new Error("allowed_users is not a list"),
+        );
+        continue;
+      }
+      const actuels = new Set(lue.allowed_users);
       const voulus = new Set(actuels);
-      if (noms.has(cleHashPy(nom) as string)) voulus.add(username);
+      if (noms.has(lue.name)) voulus.add(username);
       else voulus.delete(username);
       if (voulus.size !== actuels.size || [...voulus].some((u) => !actuels.has(u))) {
-        poserCle(t, "allowed_users", [...voulus].sort(comparePointsDeCode));
-        changees.push(nom);
+        const unreadable = (stored ?? []).filter((u) => typeof u !== "string");
+        t["allowed_users"] = [...[...voulus].sort(comparePointsDeCode), ...unreadable];
+        changees.push(lue.name);
       }
     }
     if (changees.length) writeConfigJson(cfg);

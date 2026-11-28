@@ -2,15 +2,7 @@
 /** apps/core/src/admin/journaux.ts — fin du journal JSONL commun, filtrée (access_logging.read_recent_events). */
 import { readFile } from "node:fs/promises";
 
-import {
-  ErreurPython,
-  FlottantPy,
-  getPy,
-  isErrno,
-  nomTypePy,
-  pyJsonLoads,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, isErrno, pyJsonLoads, warnThrottled } from "@elpis/common";
 
 export interface FiltresJournal {
   readonly limit: number;
@@ -37,24 +29,22 @@ function lignes(octets: Buffer): Buffer[] {
   return out;
 }
 
-/** `rec.get(cle, "").lower()` : AttributeError hors dict ou hors texte, comme en Python. */
-function champ(rec: unknown, cle: string): string {
-  const v = getPy(rec, cle, "");
-  if (typeof v !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'lower'`);
-  return v;
+/** A text field of a log line: "" when absent, `null` when the line is not an object or the field is not text. */
+function textField(rec: unknown, key: string): string | null {
+  if (!estDict(rec)) return null;
+  if (!Object.hasOwn(rec, key)) return "";
+  const v = rec[key];
+  return typeof v === "string" ? v : null;
 }
 
-/** `rec.get("ts", 0) < since_ts` : TypeError si l'horodatage n'est pas un nombre. */
-function avant(rec: unknown, depuis: number): boolean {
-  const ts = getPy(rec, "ts", 0);
-  if (typeof ts === "number" || typeof ts === "boolean") return Number(ts) < depuis;
-  if (ts instanceof FlottantPy) return ts.valeur < depuis;
-  if (typeof ts === "bigint") return Number(ts) < depuis;
-  throw new ErreurPython(
-    "TypeError",
-    `'<' not supported between instances of '${nomTypePy(ts)}' and 'float'`,
-  );
+/** The timestamp of a log line: 0 when absent, `null` when the line is not an object or the field is not a number (an integer past 2^53 and a float read from JSON count). */
+function timestampField(rec: unknown): number | null {
+  if (!estDict(rec)) return null;
+  if (!Object.hasOwn(rec, "ts")) return 0;
+  const v = rec["ts"];
+  const n = typeof v === "object" && v !== null ? v.valueOf() : v;
+  if (typeof n === "bigint") return Number(n);
+  return typeof n === "number" ? n : null;
 }
 
 /** `read_recent_events` : journal courant puis `.1`, du plus récent au plus ancien, rendu dans l'ordre chronologique. */
@@ -79,10 +69,21 @@ export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): 
       } catch {
         continue;
       }
-      if (services && !services.has(champ(rec, "service").toLowerCase())) continue;
-      if (niveaux && !niveaux.has(champ(rec, "level").toUpperCase())) continue;
-      if (categories && !categories.has(champ(rec, "category").toLowerCase())) continue;
-      if (f.sinceTs !== null && avant(rec, f.sinceTs)) continue;
+      const service = services ? textField(rec, "service") : "";
+      const level = niveaux ? textField(rec, "level") : "";
+      const category = categories ? textField(rec, "category") : "";
+      const ts = f.sinceTs !== null ? timestampField(rec) : 0;
+      if (service === null || level === null || category === null || ts === null) {
+        warnThrottled(
+          "[admin] log line skipped by the filters",
+          new Error("a filtered field is not readable"),
+        );
+        continue;
+      }
+      if (services && !services.has(service.toLowerCase())) continue;
+      if (niveaux && !niveaux.has(level.toUpperCase())) continue;
+      if (categories && !categories.has(category.toLowerCase())) continue;
+      if (f.sinceTs !== null && ts < f.sinceTs) continue;
       out.push(rec);
       if (out.length >= f.limit) break;
     }

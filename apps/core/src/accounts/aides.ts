@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/aides.ts — aides des routes de comptes : politique de mot de passe, garde cross-site, images, cookie effacé, URL de base. */
 import { enteteEffacement, netlocUrl } from "@elpis/auth";
-import { getPy, HttpError, intPy, veritePy, trimEndChars } from "@elpis/common";
+import { getPy, HttpError, veritePy, trimEndChars } from "@elpis/common";
+import { configFileOf } from "@elpis/config";
 import type { AttributsCookie } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 import { entete } from "@elpis/http";
@@ -29,14 +30,13 @@ export interface PasswordPolicy {
 }
 
 export function passwordPolicy(config: unknown): PasswordPolicy {
-  const politique = getPy(getPy(config, "security", {}), "password_policy", {});
-  const exige = (cle: string): boolean => veritePy(getPy(politique, cle, false));
+  const policy = configFileOf(config).security.password_policy;
   return {
-    minLength: intPy(getPy(politique, "min_length", 0)),
-    requireUppercase: exige("require_uppercase"),
-    requireLowercase: exige("require_lowercase"),
-    requireNumbers: exige("require_numbers"),
-    requireSpecial: exige("require_special"),
+    minLength: policy.min_length,
+    requireUppercase: policy.require_uppercase,
+    requireLowercase: policy.require_lowercase,
+    requireNumbers: policy.require_numbers,
+    requireSpecial: policy.require_special,
   };
 }
 

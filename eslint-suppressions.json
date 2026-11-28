@@ -6,7 +6,7 @@
   },
   "apps/core/src/accounts/aides.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/accounts/http-routes.ts": {

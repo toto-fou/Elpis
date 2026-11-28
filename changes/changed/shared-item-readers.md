@@ -1,0 +1,1 @@
+- **Common: `readEach` and `readOne`.** Rows of the database and items of relayed replies that do not read are skipped through one shared reader instead of a dozen local copies; the warning names the call site, the item position and the field paths, never a value, and is throttled per call site (job cards and events of the files agent included).

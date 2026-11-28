@@ -87,6 +87,7 @@ const SHARED_NAMES: Readonly<Record<string, readonly string[]>> = {
     "assainirSeuilsDisque",
     "chargerConfigBac",
     "configuredImage",
+    "executorsSection",
     "domainesEpingles",
     "domainesPerimes",
     "ipv4Canonique",

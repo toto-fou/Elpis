@@ -229,7 +229,7 @@ export class SdcppProvider implements ImageProvider {
       else {
         p["init_image"] = dataUrl(req.initImage);
         p["strength"] = new FlottantPy(
-          arrondiPy(Math.min(Math.max(veritePy(req.strength) ? req.strength : 0.75, 0.05), 1.0), 2),
+          arrondiPy(Math.min(Math.max(req.strength !== 0 ? req.strength : 0.75, 0.05), 1.0), 2),
         );
       }
     }

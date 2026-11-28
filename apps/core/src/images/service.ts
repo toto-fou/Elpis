@@ -307,7 +307,7 @@ export async function runGeneration(
     return await provider.generate(req, onProgress, signal);
   } catch (e) {
     if (e instanceof ImageError && e.code === "cancelled") {
-      const reste = (veritePy(options.etaS) ? (options.etaS as number) : 30.0) - (sec() - t0);
+      const reste = ((options.etaS ?? 0) !== 0 ? (options.etaS as number) : 30.0) - (sec() - t0);
       const plafond = floatPy(veritePy(cfg["timeout_sec"]) ? cfg["timeout_sec"] : 180);
       creneau.rendreApres(Math.min(Math.max(0.0, reste), plafond));
     }

@@ -7,12 +7,10 @@ import {
   arrondiPy,
   ErreurPython,
   estDict,
-  FlottantPy,
   getPy,
   intPy,
   HttpError,
   nomTypePy,
-  pyJsonDumps,
   quotePy,
   strPy,
   veritePy,
@@ -171,11 +169,11 @@ export function instantaneFile(stats: Dict, maintenant: number): Dict {
       in_flight: enCours,
       waiting: enAttente,
       capacity: capacite,
-      saturation_ratio: new FlottantPy(saturation),
+      saturation_ratio: saturation,
       models: modeles,
     },
     chat: { active_estimate: enCours },
-    ts: new FlottantPy(maintenant),
+    ts: maintenant,
   };
 }
 
@@ -898,7 +896,7 @@ async function progressionChargement(
         "",
         (stage, pct, stages) => {
           file.deposer({
-            pct: pct === null ? null : new FlottantPy(pct),
+            pct,
             stage: stage || "",
             stages: stages || [],
           });
@@ -927,10 +925,10 @@ async function progressionChargement(
         continue;
       }
       if (element === null) break;
-      await sortie.ecrire(`data: ${pyJsonDumps(element)}\n\n`);
+      await sortie.ecrire(`data: ${JSON.stringify(element)}\n\n`);
       if (sortie.signal.aborted) return;
     }
-    await sortie.ecrire(`data: ${pyJsonDumps({ done: true, loaded: charge })}\n\n`);
+    await sortie.ecrire(`data: ${JSON.stringify({ done: true, loaded: charge })}\n\n`);
   } finally {
     fin.abort();
     sortie.fermer();
@@ -1010,7 +1008,7 @@ async function fluxFile(
         await sortie.ecrire(": keep-alive\n\n");
         continue;
       }
-      await sortie.ecrire(`data: ${pyJsonDumps(element, { separators: [",", ":"] })}\n\n`);
+      await sortie.ecrire(`data: ${JSON.stringify(element)}\n\n`);
     }
   } finally {
     diffuseur.desabonner(file);

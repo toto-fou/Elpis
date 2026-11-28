@@ -527,16 +527,6 @@
       "count": 1
     }
   },
-  "apps/core/src/llm/acces-moteurs.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/llm/cache-modeles.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/llm/capacites.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -544,7 +534,7 @@
   },
   "apps/core/src/llm/client-http.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/llm/connecteurs.ts": {
@@ -554,7 +544,7 @@
   },
   "apps/core/src/llm/llama-http.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/llm/metriques-moteur.ts": {
@@ -574,7 +564,7 @@
   },
   "apps/core/src/llm/providers/anthropic.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/core/src/llm/providers/llama-flux.ts": {
@@ -582,24 +572,19 @@
       "count": 3
     }
   },
-  "apps/core/src/llm/providers/llama-modeles.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/llm/providers/llamacpp.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/llm/providers/openai-compat.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/llm/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/core/src/llm/sante.ts": {
@@ -1737,11 +1722,6 @@
     }
   },
   "apps/core/test/llm/constantes.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/llm/file-process.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

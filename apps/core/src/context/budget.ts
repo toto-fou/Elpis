@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/budget.ts — ratios et planchers de la fenêtre de contexte (`context_config.json › budgets`). */
-import { estErreurPython, floatPy, intPy } from "@elpis/common";
-
 import { effectiveGenerationCap } from "../llm/constantes";
 import { CTX } from "./config-contexte";
 
@@ -29,19 +27,6 @@ export const BUDGET_DEFAUTS: ValeursBudget = Object.freeze({
   headSplit: 0.7,
 });
 
-/** Champs dans l'ordre Python : (nom TS, clé de `budgets`, type du défaut). */
-const CHAMPS: readonly (readonly [keyof ValeursBudget, string, "int" | "float"])[] = [
-  ["outputReserveRatio", "output_reserve_ratio", "float"],
-  ["outputReserveMin", "output_reserve_min", "int"],
-  ["reserveCeilingRatio", "reserve_ceiling_ratio", "float"],
-  ["keepRecentMsgs", "keep_recent_msgs", "int"],
-  ["emitCapMinTokens", "emit_cap_min_tokens", "int"],
-  ["emitCapRatio", "emit_cap_ratio", "float"],
-  ["emitCapMaxTokens", "emit_cap_max_tokens", "int"],
-  ["sanitizeToolMaxTokens", "sanitize_tool_max_tokens", "int"],
-  ["headSplit", "head_split", "float"],
-];
-
 /** `ContextBudget` Python : objet gelé, chargé une fois au démarrage. */
 export class ContextBudget implements ValeursBudget {
   readonly outputReserveRatio: number;
@@ -68,38 +53,26 @@ export class ContextBudget implements ValeursBudget {
     Object.freeze(this);
   }
 
-  /** Défauts surchargés champ par champ par `budgets.<nom>` (converti au type du défaut ; illisible → défaut). */
-  static depuis(brut: (cle: string) => unknown): ContextBudget {
-    const valeurs: Partial<Record<keyof ValeursBudget, number>> = {};
-    for (const [nom, cle, type] of CHAMPS) {
-      const raw = brut(cle);
-      if (raw === null || raw === undefined) continue;
-      try {
-        valeurs[nom] = type === "int" ? intPy(raw) : floatPy(raw);
-      } catch (e) {
-        if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-      }
-    }
-    return new ContextBudget(valeurs);
-  }
-
+  /** The defaults, overridden by the values `budgets` of context_config.json sets. */
   static load(): ContextBudget {
-    return ContextBudget.depuis((cle) => CTX.budgetRaw(cle));
+    return new ContextBudget(CTX.view.budget);
   }
 
   /** Réserve de sortie : max(plancher, ratio·n_ctx, cap de génération), plafonnée à `reserveCeilingRatio`·n_ctx. */
   reserveTokens(ctxSize: number, genCapTokens: number | null | undefined): number {
     const reserve = Math.max(
       this.outputReserveMin,
-      intPy(ctxSize * this.outputReserveRatio),
-      intPy(genCapTokens || 0),
+      Math.trunc(ctxSize * this.outputReserveRatio),
+      Math.trunc(genCapTokens || 0),
     );
-    return Math.min(reserve, intPy(ctxSize * this.reserveCeilingRatio));
+    return Math.min(reserve, Math.trunc(ctxSize * this.reserveCeilingRatio));
   }
 
   /** Tokens disponibles pour les messages : n_ctx − réserve − surcoût fixe (peut être ≤ 0). */
   promptBudget(ctxSize: number, genCapTokens: number | null | undefined, fixedOverheadTokens = 0): number {
-    return ctxSize - this.reserveTokens(ctxSize, genCapTokens) - Math.max(0, intPy(fixedOverheadTokens || 0));
+    return (
+      ctxSize - this.reserveTokens(ctxSize, genCapTokens) - Math.max(0, Math.trunc(fixedOverheadTokens || 0))
+    );
   }
 
   generationCap(thinkingMode: boolean, ctxSize: number | null | undefined): number {

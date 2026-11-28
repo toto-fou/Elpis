@@ -8,6 +8,7 @@ import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { CTX } from "../context/config-contexte";
+import type { TextPath } from "../context/context-config-schema";
 import { journal } from "../journal";
 import { lireTextePy } from "../memory/magasin";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
@@ -79,7 +80,7 @@ export function reglerSystemePourTests(remplacement: Partial<typeof reglages>): 
 }
 
 /** `CTX.override(chemin, défaut)`, défaut en cas d'erreur. */
-function surcharge(chemin: string, defaut: string): string {
+function surcharge(chemin: TextPath, defaut: string): string {
   return bestEffort("[prompts] context override", () => CTX.override(chemin, defaut)) ?? defaut;
 }
 

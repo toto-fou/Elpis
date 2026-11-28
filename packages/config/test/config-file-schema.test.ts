@@ -858,3 +858,51 @@ describe("session settings and token policy keys (read by packages/auth)", () =>
     expect(configFileOf(raw).security.session.idle_timeout_sec).toBe(8);
   });
 });
+
+describe("keys read by the observability and operations folders of the core", () => {
+  it("take their defaults when absent, null or blank", () => {
+    for (const raw of [
+      {},
+      { maintenance: null, metrics: null, app: null },
+      { metrics: { scrape_token: " " } },
+    ]) {
+      const { file, fallbacks } = read(raw);
+      expect(file.metrics.scrape_token).toBe("");
+      expect(file.maintenance.daily_digest_enabled).toBe(true);
+      expect(file.app.upload_dir).toBe("user_db/uploads");
+      expect(fallbacks).toEqual([]);
+    }
+  });
+
+  it("read the digest flag as a boolean, 0/1 or a word, and fall back to enabled with a trace otherwise", () => {
+    const digest = (value: unknown) => read({ maintenance: { daily_digest_enabled: value } });
+    for (const [value, expected] of [
+      [false, false],
+      [0, false],
+      ["off", false],
+      [" No ", false],
+      [1, true],
+      ["yes", true],
+    ] as const)
+      expect(digest(value).file.maintenance.daily_digest_enabled).toBe(expected);
+    const bad = digest([1]);
+    expect(bad.file.maintenance.daily_digest_enabled).toBe(true);
+    expect(bad.fallbacks).toEqual([
+      { path: "maintenance.daily_digest_enabled", reason: "expected a boolean", restrictive: false },
+    ]);
+  });
+
+  it("keep the scrape token as written and fall back to no token (scraping off) when it is not text", () => {
+    expect(read({ metrics: { scrape_token: " tok " } }).file.metrics.scrape_token).toBe(" tok ");
+    const bad = read({ metrics: { scrape_token: 12 } });
+    expect(bad.file.metrics.scrape_token).toBe("");
+    expect(bad.fallbacks).toEqual([
+      { path: "metrics.scrape_token", reason: "expected text", restrictive: false },
+    ]);
+  });
+
+  it("fall back to the default uploads folder when upload_dir is not text", () => {
+    expect(read({ app: { upload_dir: "data/up" } }).file.app.upload_dir).toBe("data/up");
+    expect(read({ app: { upload_dir: ["x"] } }).file.app.upload_dir).toBe("user_db/uploads");
+  });
+});

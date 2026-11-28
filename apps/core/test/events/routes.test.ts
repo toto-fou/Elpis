@@ -495,12 +495,14 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     expect(b.evt.canal?.dernierSeq).toBe(seq);
     expect((await poster('{"type": "model_cache_refresh"}')).json()).toEqual({ ok: true });
     expect(rafraichis).toEqual(["x"]);
-    expect((await poster(`{"type": "session_revoked", "uid": "${ALICE}"}`)).json()).toEqual({ ok: true });
+    expect((await poster(`{"type": "session_revoked", "uid": ${ALICE}}`)).json()).toEqual({ ok: true });
     await un.fini;
     expect(un.texte()).toMatch(/data: \{"type":"session_expired"\}\r\n\r\n$/u);
     expect(b.evt.systemEvents.nombreClients).toBe(1);
     expect(deux.texte()).not.toContain("session_expired");
-    expect((await poster('{"type": "session_revoked", "uid": [1]}')).json()).toEqual({ ok: true });
+    expect((await poster('{"type": "session_revoked", "uid": [1]}')).json()).toEqual({
+      detail: "Événement invalide : champ « uid » entier attendu.",
+    });
     expect(b.evt.systemEvents.nombreClients).toBe(1);
   });
 

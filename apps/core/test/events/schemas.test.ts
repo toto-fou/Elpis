@@ -62,7 +62,7 @@ describe("revoked account id", () => {
     (await applySessionRevocation({ type: "session_revoked", uid }, { systemEvents: evenements }))?.uid;
   it.each([
     [7, 7],
-    ["7", 7],
+    ["7", undefined],
     [null, null],
     [7.5, undefined],
     [true, undefined],

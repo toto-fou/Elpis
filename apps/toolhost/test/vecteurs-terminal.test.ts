@@ -82,7 +82,16 @@ describe("vecteurs du terminal (Python)", () => {
   });
 
   it("noms par défaut", () => {
-    expect(V.noms.map((c) => nomParDefaut(c.noms))).toEqual(V.noms.map((c) => c.attendu));
+    // Retired rows: a name that is not text (a database column holds text) and "Terminal" followed by digits of another script read as numbers only through Python's `int()`.
+    const kept = V.noms.flatMap((c) => {
+      const names = c.noms.filter((n): n is string => typeof n === "string");
+      const retired =
+        names.length !== c.noms.length ||
+        names.some((n) => /^Terminal \p{Nd}/u.test(n) && !/^Terminal [0-9]/u.test(n));
+      return retired ? [] : [[names, c.attendu] as const];
+    });
+    expect(kept.length).toBeGreaterThan(5);
+    expect(kept.map(([names]) => nomParDefaut(names))).toEqual(kept.map(([, attendu]) => attendu));
   });
 
   it("nom retenu à la création (vide : premier libre après « Terminal 1 »)", () => {

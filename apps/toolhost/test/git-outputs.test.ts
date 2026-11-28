@@ -23,11 +23,11 @@ describe("git output readers", () => {
     expect(outputLines("a\nb\n")).toEqual(["a", "b"]);
     expect(outputLines("a\r\nb\rc")).toEqual(["a", "b", "c"]);
     expect(outputLines("a\n\nb")).toEqual(["a", "", "b"]);
-    expect(outputLines("a b\u0085c\u000bd\u001ce")).toEqual(["a b\u0085c\u000bd\u001ce"]);
+    expect(outputLines("a\u2028b\u0085c\u000bd\u001ce")).toEqual(["a\u2028b\u0085c\u000bd\u001ce"]);
   });
 
   it("splitWords splits on white space", () => {
-    expect(splitWords(" a\tb \n c d ")).toEqual(["a", "b", "c", "d"]);
+    expect(splitWords(" a\tb \n c\u2028d ")).toEqual(["a", "b", "c", "d"]);
     expect(splitWords("")).toEqual([]);
   });
 
@@ -114,7 +114,7 @@ describe("git output readers", () => {
       "A",
       "M",
       "?",
-      " ",
+      "\u2028",
       "٣",
       "é",
       ".",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/introuvable-natif.test.ts — what the router keeps: unknown path 404 `{"detail":"Not Found"}` before any body read, empty parameter 404, origin-form 404, WS 403. */
+/** apps/core/test/introuvable-natif.test.ts — native router (D5): unknown method or path 404 `{"detail":"Not Found"}` before any body read (no 405, no 307, no trailing-slash alias), empty parameter 404, origin-form 404, WS 403, CORS preflight kept. */
 import { connect } from "node:net";
 import type { AddressInfo } from "node:net";
 
@@ -19,7 +19,7 @@ const route = (methode: DefinitionRoute["methode"], chemin: string): DefinitionR
 
 const FAMILLE: Famille = {
   nom: "natif",
-  routes: [route("GET", "/x"), route("GET", "/q/:id"), route("GET", "/s/*"), route("POST", "/w")],
+  routes: [route(["GET", "HEAD"], "/x"), route("GET", "/q/:id"), route("GET", "/s/*"), route("POST", "/w")],
 };
 
 let app: FastifyInstance | undefined;
@@ -90,5 +90,59 @@ describe("router: behaviours kept under the native matcher", () => {
       "GET /inconnu HTTP/1.1\r\nHost: t\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13",
     );
     expect(r.split("\r\n")[0]).toBe("HTTP/1.1 403 Forbidden");
+  });
+  it("known path, other method or trailing slash: 404 JSON, no Allow, no Location, even with a big body", async () => {
+    app = await appTest({ familles: [FAMILLE], limiteCorps: 16, corsOrigines: ["http://a"] });
+    const gros = "x".repeat(4096);
+    const cas: [string, string][] = [
+      ["DELETE", "/x"],
+      ["POST", "/x"],
+      ["GET", "/x/"],
+      ["POST", "/x/"],
+      ["GET", "/w"],
+      ["PUT", "/w"],
+      ["OPTIONS", "/x"],
+      ["GET", "/q/1/"],
+    ];
+    for (const [method, url] of cas) {
+      const r = await app.inject({ method: method as "GET", url, payload: gros, headers: { host: "h" } });
+      expect([method, url, r.statusCode, r.json(), r.headers.allow, r.headers.location]).toEqual([
+        method,
+        url,
+        404,
+        { detail: "Not Found" },
+        undefined,
+        undefined,
+      ]);
+    }
+    const h = await app.inject({ method: "HEAD", url: "/x/" });
+    expect([h.statusCode, h.headers["content-length"], h.body]).toEqual([404, "22", ""]);
+    const preflight = await app.inject({
+      method: "OPTIONS",
+      url: "/x",
+      headers: { origin: "http://a", "access-control-request-method": "GET" },
+    });
+    expect([preflight.statusCode, preflight.headers["access-control-allow-origin"]]).toEqual([
+      200,
+      "http://a",
+    ]);
+  });
+
+  it("absolute-form target with a trailing slash: 404, never a redirect", async () => {
+    app = await appTest({ familles: [FAMILLE] });
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    const r = await brute(
+      (app.server.address() as AddressInfo).port,
+      "GET http://autre/x/ HTTP/1.1\r\nHost: t",
+    );
+    expect([r.split("\r\n")[0], r.toLowerCase().includes("location:")]).toEqual([
+      "HTTP/1.1 404 Not Found",
+      false,
+    ]);
+  });
+
+  it("an optional parameter pattern now mounts (native router)", async () => {
+    app = await appTest({ familles: [{ nom: "f", routes: [route("GET", "/o/:x?")] }] });
+    expect((await app.inject({ method: "GET", url: "/o" })).statusCode).toBe(200);
   });
 });

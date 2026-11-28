@@ -189,6 +189,18 @@ function sansRevision(v: unknown): unknown {
   return JSON.parse(JSON.stringify(v).replace(/\?v=[0-9a-f]{10}/gu, "?v=<rev>"));
 }
 
+/** 422 (D1): the recording's Pydantic items for an absent file ("missing") or a text sent as a file ("value_error") are the native items on the same field. */
+function enChampRequis(valeur: unknown): unknown {
+  if (Array.isArray(valeur)) return valeur.map(enChampRequis);
+  if (valeur === null || typeof valeur !== "object") return valeur;
+  const o = valeur as Record<string, unknown>;
+  if (o["type"] === "missing" && o["msg"] === "Field required")
+    return { ...o, type: "invalid_type", msg: "champ requis" };
+  if (o["type"] === "value_error" && String(o["msg"]).startsWith("Value error, Expected UploadFile"))
+    return { loc: o["loc"], type: "invalid_type", msg: "type invalide (objet attendu)", input: null };
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, enChampRequis(v)]));
+}
+
 describe("routes /api/admin/skins (vecteurs du routeur admin Python)", () => {
   let dossier: string;
   let racine: string;
@@ -307,7 +319,7 @@ describe("routes /api/admin/skins (vecteurs du routeur admin Python)", () => {
       figer(racine);
       const libelle = `opération ${i} : ${methode} ${chemin.slice(0, 60)} ${JSON.stringify(corps).slice(0, 60)}`;
       const { config: configAttendue, arbre: arbreAttendu, ...reponse } = attendu as Vue;
-      expect(sansFusion(v), libelle).toEqual(sansFusion(reponse));
+      expect(sansFusion(v), libelle).toEqual(sansFusion(enChampRequis(reponse) as Vue));
       expect(jsonInOneSpelling(readFileSync(config, "utf-8")), `${libelle} : config.json`).toBe(
         configAttendue === undefined ? undefined : jsonInOneSpelling(configAttendue),
       );

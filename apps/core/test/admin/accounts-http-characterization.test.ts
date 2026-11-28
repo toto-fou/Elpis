@@ -754,16 +754,16 @@ const EXPECTED: Readonly<Record<string, [number, unknown]>> = {
       "invalid_type body.tokens champ requis",
     ],
   ],
-  "skin import: overwrite yes": [422, ["missing body.file Field required"]],
+  "skin import: overwrite yes": [422, ["invalid_type body.file champ requis"]],
   "skin import: overwrite maybe": [
     422,
-    ["missing body.file Field required", "invalid_type body.overwrite type invalide (booléen attendu)"],
+    ["invalid_type body.file champ requis", "invalid_type body.overwrite type invalide (booléen attendu)"],
   ],
   "skin import: overwrite with spaces": [
     422,
-    ["missing body.file Field required", "invalid_type body.overwrite type invalide (booléen attendu)"],
+    ["invalid_type body.file champ requis", "invalid_type body.overwrite type invalide (booléen attendu)"],
   ],
-  "skin import: overwrite empty": [422, ["missing body.file Field required"]],
+  "skin import: overwrite empty": [422, ["invalid_type body.file champ requis"]],
 };
 
 /** The saved database target as the console shows it after each `database:` case that answered 200. */

@@ -77,13 +77,11 @@ describe("corps des routes publiques en écriture", () => {
           await app.listen({ port: 0, host: "127.0.0.1" });
           const port = (app.server.address() as AddressInfo).port;
           for (const r of app.elpis.routes) {
-            if (r.acces !== "public" || r.intercepteur) continue;
+            if (r.acces !== "public" || r.famille === "relais") continue;
             for (const m of r.methodes.filter((x) => ECRITURE.has(x))) {
               const cle = `${m} ${r.chemin}`;
               vues.add(cle);
-              // Sans motif Starlette : 404/405 dès onRequest, corps jamais lu.
-              const jamaisLu = r.motifsStarlette?.length === 0;
-              if (!jamaisLu && r.corps === undefined && !(cle in BORNEES_AILLEURS))
+              if (r.corps === undefined && !(cle in BORNEES_AILLEURS))
                 ecarts.push(`${mode} ${cle} (${r.famille}) : corps lu jusqu'au plafond global`);
               if (r.corps !== undefined && r.corps >= 100 * 1024 * 1024)
                 ecarts.push(`${mode} ${cle} : limite propre au moins égale au plafond global`);
@@ -131,7 +129,7 @@ describe("corps des routes publiques en écriture", () => {
       expect(
         await enTetesSeules(port, "POST", "/api/desktop/locate", "Authorization: Bearer evt_inconnu\r\n"),
       ).toBe("HTTP/1.1 401 Unauthorized");
-      expect(await statut("POST", "/api/sandbox/preview-token")).toBe("HTTP/1.1 405 Method Not Allowed");
+      expect(await statut("POST", "/api/sandbox/preview-token")).toBe("HTTP/1.1 404 Not Found");
     } finally {
       await app.close();
       c.evenements.systemEvents.fermer({ type: "fin" });

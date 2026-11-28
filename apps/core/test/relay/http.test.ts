@@ -609,7 +609,7 @@ describe("jeton d'aperçu signé par main", () => {
         methode: "HEAD",
         entetes: { cookie },
       });
-      expect([tete.statut, tete.entetes["allow"], tete.corps.length]).toEqual([405, "GET", 0]);
+      expect([tete.statut, tete.entetes["allow"], tete.corps.length]).toEqual([404, undefined, 0]);
       expect(hote.requetes).toHaveLength(0);
     } finally {
       restaurer();
@@ -624,7 +624,7 @@ describe("jeton d'aperçu signé par main", () => {
     expect(hote.requetes.map((v) => v.url)).toEqual([`/api/sandbox/pvs/${token}/3000/index.html`]);
   });
 
-  it("refus de la garde de session tels quels (pas ceux du relais) ; autres méthodes : 405 de Starlette, rien vers l'hôte", async () => {
+  it("refus de la garde de session tels quels (pas ceux du relais) ; autres méthodes : 404 JSON (D5), rien vers l'hôte", async () => {
     let r = await brut(banc.url, "/api/sandbox/preview-token");
     expect([r.statut, r.corps.toString()]).toEqual([401, '{"detail":"not logged in"}']);
     r = await brut(banc.url, "/api/sandbox/preview-token", { entetes: { cookie: await banc.connecter(4) } });
@@ -634,9 +634,9 @@ describe("jeton d'aperçu signé par main", () => {
         r = await brut(banc.url, "/api/sandbox/preview-token", { methode, entetes, corps: Buffer.from("x") });
         expect([methode, r.statut, r.entetes["allow"], r.corps.toString()]).toEqual([
           methode,
-          405,
-          "GET",
-          '{"detail":"Method Not Allowed"}',
+          404,
+          undefined,
+          '{"detail":"Not Found"}',
         ]);
       }
     }

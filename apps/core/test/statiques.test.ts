@@ -55,7 +55,6 @@ beforeAll(async () => {
             chemin: "/static/*",
             processus: ["main"],
             acces: "public",
-            montage: true,
             traiter: servirStatique(frontend),
           },
         ],
@@ -187,7 +186,7 @@ describe("service des fichiers", () => {
     expect(r.body).toBe("1");
   });
 
-  it("HEAD sans corps ; autre méthode : 405 sans Allow, comme StaticFiles", async () => {
+  it("HEAD sans corps ; autre méthode : 404 JSON (D5), sans Allow", async () => {
     const r = await app.inject({ method: "HEAD", url: "/static/logo.png" });
     expect(r.statusCode).toBe(200);
     expect(r.headers["content-type"]).toBe("image/png");
@@ -200,9 +199,9 @@ describe("service des fichiers", () => {
       });
       expect([method, p.statusCode, p.headers["allow"], p.json()]).toEqual([
         method,
-        405,
+        404,
         undefined,
-        { detail: "Method Not Allowed" },
+        { detail: "Not Found" },
       ]);
     }
   });

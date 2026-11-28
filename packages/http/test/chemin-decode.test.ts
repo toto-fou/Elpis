@@ -6,18 +6,75 @@ import { percentDecode } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 import { describe, expect, it } from "vitest";
 
-import { cheminDecode } from "../src/routeur-starlette";
-import { decouperCible } from "../src/url";
+import { cheminDecode, decouperCible } from "../src/url";
 
 const requete = (originalUrl: string): FastifyRequest => ({ originalUrl }) as unknown as FastifyRequest;
 
 const FRAGMENTS = [
-  "a", "b", "..", ".", "%2e", "%2E", "%2e%2e", "%252e", "%252e%252e", "%2f", "%2F", "%5c", "%00", "%0a", "%0A",
-  "", "é", "%C3%A9", "%c3%a9", "%E2%82%AC", "%ff", "%c3", "%", "%4", "%zz", "%25", "%2525", "+", " ", "x?y",
-  "a#b", "%3F", "%23", "日本", "😀", "%F0%9F%98%80", "%ED%A0%80", "%C0%AF", "api", "terminal", "preview", "pv",
-  "8080", "tok-en", "a%2fb", "a%2Fb%2e%2e", "\u0000", "~", "%7e", ";x=1", "a b",
+  "a",
+  "b",
+  "..",
+  ".",
+  "%2e",
+  "%2E",
+  "%2e%2e",
+  "%252e",
+  "%252e%252e",
+  "%2f",
+  "%2F",
+  "%5c",
+  "%00",
+  "%0a",
+  "%0A",
+  "",
+  "é",
+  "%C3%A9",
+  "%c3%a9",
+  "%E2%82%AC",
+  "%ff",
+  "%c3",
+  "%",
+  "%4",
+  "%zz",
+  "%25",
+  "%2525",
+  "+",
+  " ",
+  "x?y",
+  "a#b",
+  "%3F",
+  "%23",
+  "日本",
+  "😀",
+  "%F0%9F%98%80",
+  "%ED%A0%80",
+  "%C0%AF",
+  "api",
+  "terminal",
+  "preview",
+  "pv",
+  "8080",
+  "tok-en",
+  "a%2fb",
+  "a%2Fb%2e%2e",
+  "\u0000",
+  "~",
+  "%7e",
+  ";x=1",
+  "a b",
 ];
-const PREFIXES = ["/", "/api/", "/api/sandbox/pv/", "/api/terminal/", "/preview/", "//", "/a/../", "http://h/", "https://h:8/x/", "x"];
+const PREFIXES = [
+  "/",
+  "/api/",
+  "/api/sandbox/pv/",
+  "/api/terminal/",
+  "/preview/",
+  "//",
+  "/a/../",
+  "http://h/",
+  "https://h:8/x/",
+  "x",
+];
 const SUFFIXES = ["", "?q=1", "?%2e%2e", "#frag", "?a#b", "/", "//", "/?x=%2f"];
 
 function corpus(): string[] {

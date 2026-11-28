@@ -76,7 +76,12 @@ describe("POST /api/tools/extract-text", () => {
       });
       const attendu = V.reponses[i];
       expect(r.statusCode, `étape ${i}`).toBe(attendu?.statut);
-      if (attendu?.corps !== undefined)
+      if (attendu?.statut === 422) {
+        // 422 (D1): the native layer words the items its own way; the failing field stays the same.
+        const locs = (corps: string): unknown[] =>
+          (JSON.parse(corps) as { detail: { loc: unknown }[] }).detail.map((d) => d.loc);
+        expect(locs(r.body), `étape ${i}`).toEqual(locs(attendu.corps ?? ""));
+      } else if (attendu?.corps !== undefined)
         expect(tailleEnPointsDeCode(r.body), `étape ${i}`).toBe(attendu.corps);
       else {
         const octets = Buffer.from(tailleEnPointsDeCode(r.rawPayload.toString("utf-8")), "utf-8");

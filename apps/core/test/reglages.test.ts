@@ -538,6 +538,20 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
         }
         continue;
       }
+      // Retired rows (D5): the recorded 307 (trailing slash) and 405 (other method) are a 404 JSON on the native router, whatever the method.
+      if (voulu.statut === 307 || voulu.statut === 405) {
+        if (obtenu.statut !== 404 || obtenu.location != null)
+          ecarts.push(`${i} ${e.m} ${e.p} : ${obtenu.statut} au lieu de 404`);
+        else if (e.m !== "HEAD" && obtenu.corps !== '{"detail":"Not Found"}')
+          ecarts.push(`${i} ${e.m} ${e.p} : corps ${String(obtenu.corps).slice(0, 80)}`);
+        continue;
+      }
+      // Retired row (D1): the avatar form's missing file is the native 422 item, on the same field.
+      if (e.m === "POST" && e.p === "/api/settings/avatar" && voulu.statut === 422) {
+        if (obtenu.statut !== 422 || !String(obtenu.corps).includes('"loc":["body","file"]'))
+          ecarts.push(`${i} ${e.m} ${e.p} : ${String(obtenu.corps).slice(0, 120)}`);
+        continue;
+      }
       if (SESSION_TEXT_ID.has(i)) {
         if (r.body !== '{"logged_in":false}') ecarts.push(`${i} ${e.m} ${e.p} : ${r.body.slice(0, 80)}`);
         continue;
@@ -732,7 +746,7 @@ describe("réglages : chiffrement absent, nom hérité, invalidation, document i
       expect(lignes.join("\n")).toContain("settings_json corrompu pour uid=2");
       expect((await requete(2, "PUT", { system_prompt: "Ana" })).json()).toEqual({ ok: true });
       expect(await t.base.valeurs("SELECT settings_json FROM users WHERE id=2")).toEqual([
-        ['{"system_prompt": "Ana"}'],
+        ['{"system_prompt":"Ana"}'],
       ]);
     } finally {
       installerCrochetJournal(null);

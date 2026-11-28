@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routage.test.ts — apps main et admin composées contre les vraies apps Python (vecteurs http_routage.py) : barres finales (307), 405 + Allow, HEAD. */
+/** apps/core/test/routage.test.ts — apps main et admin composées contre les vraies apps Python (vecteurs http_routage.py) ; D5 : les lignes à 307 ou 405 (barre finale, autre méthode) sont retirées, la réponse native est un 404. */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import type { AddressInfo } from "node:net";
@@ -11,14 +11,12 @@ import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import Fastify from "fastify";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { composer } from "../src/composition";
 import type { ModeApp } from "../src/mode";
 import { appTest, journalMuet } from "./aides";
-import { motifVersRegex, urlCommeUvicorn } from "@elpis/http";
 
 interface Reponse {
   statut: number;
@@ -56,20 +54,27 @@ const SAUT_DE_LIGNE_FINAL = {
   statut: 404,
   json: { detail: "Not Found" },
 };
+const GARDE_AVANT_404 = {
+  raison:
+    "a /api/llm/models/ path no route serves: the native router no longer narrows the wildcard before the session guard, an unauthenticated caller meets the guard (401); signed in, the route answers its 404",
+  statut: 401,
+  json: { detail: "not logged in" },
+};
 const ECARTS: Readonly<Record<string, { raison: string } & Reponse>> = {
+  "main:llm-modeles-barre": GARDE_AVANT_404,
+  "main:llm-charger-get": GARDE_AVANT_404,
+  "main:llm-modele-get": GARDE_AVANT_404,
+  "main:llm-props-barre": GARDE_AVANT_404,
   "main:statique-fichier-barre": STATIQUE_BARRE,
   "admin:statique-fichier-barre": STATIQUE_BARRE,
   "main:cible-absolue-sans-chemin": ABSOLUE_SANS_CHEMIN,
   "admin:cible-absolue-sans-chemin": ABSOLUE_SANS_CHEMIN,
   "main:sante-saut-de-ligne": SAUT_DE_LIGNE_FINAL,
   "admin:sante-saut-de-ligne": SAUT_DE_LIGNE_FINAL,
-  "main:pont-mcp-head": {
-    raison:
-      "Allow d'une route à plusieurs méthodes : ordre déclaré (Python : ordre d'un set, aléatoire par process)",
-    statut: 405,
-    allow: "GET, POST, DELETE",
-  },
 };
+
+/** D5 (decisions-4.8): Starlette's 307 (trailing-slash alias) and 405 (+ Allow) have no native form; the vector rows are retired, the route answers the 404 JSON. */
+const RETIRE_D5 = new Set([307, 405]);
 
 /** Ligne de requête envoyée octet pour octet ; mêmes champs relevés que le générateur Python. */
 function requeteBrute(port: number, m: Mesure): Promise<Reponse> {
@@ -152,6 +157,7 @@ describe("routage comme Starlette : apps main et admin contre les vraies apps Py
     async (mode) => {
       const ecarts: unknown[] = [];
       const vus = new Set<string>();
+      let retirees = 0;
       const { port } = apps[mode] as { port: number };
       for (const m of V[mode]) {
         const { id, methode: _m, cible: _c, entetes: _e, ...python } = m;
@@ -164,10 +170,14 @@ describe("routage comme Starlette : apps main et admin contre les vraies apps Py
           const { raison: _r, ...reponse } = admis;
           expect(python, `${cle} : l'écart admis existe encore`).not.toEqual(reponse);
           attendu = reponse;
+        } else if (RETIRE_D5.has(python.statut)) {
+          retirees++;
+          attendu = m.methode === "HEAD" ? { statut: 404 } : { statut: 404, json: { detail: "Not Found" } };
         }
         if (!isDeepStrictEqual(obtenu, attendu)) ecarts.push({ cle, attendu, obtenu });
       }
       expect(ecarts).toEqual([]);
+      expect(retirees).toBeGreaterThan(0);
       expect([...vus].sort()).toEqual(
         Object.keys(ECARTS)
           .filter((c) => c.startsWith(`${mode}:`))
@@ -175,72 +185,4 @@ describe("routage comme Starlette : apps main et admin contre les vraies apps Py
       );
     },
   );
-});
-
-describe("motifs Fastify traduits pour le routeur Starlette", () => {
-  const MOTIFS = [
-    "/a",
-    "/a/:x",
-    "/a/:x/b",
-    "/c/:id([0-9]+)",
-    "/r/:n([a-z\\-]+)",
-    "/p/*",
-    "/d/:a-:b",
-    "/e::f",
-    "/g/:file.:ext",
-    "/h.json",
-    "/k/:id(^\\d+$)",
-    "/l/:n(^[a-z]+)/:m([0-9]+$)",
-  ];
-  const CHEMINS = [
-    "/a",
-    "/a/",
-    "/a/x",
-    "/a/x/",
-    "/a/x/b",
-    "/a//b",
-    "/c/12",
-    "/c/1a",
-    "/c/",
-    "/r/a-b",
-    "/r/A",
-    "/p",
-    "/p/",
-    "/p/a/b",
-    "/d/x-y",
-    "/d/x",
-    "/e:f",
-    "/e::f",
-    "/g/a.b",
-    "/g/ab",
-    "/h.json",
-    "/hxjson",
-    "/a/%C3%A9",
-    "/a/%0A",
-    "/k/12",
-    "/k/1a",
-    "/k/",
-    "/l/ab/12",
-    "/l/AB/12",
-    "/l/ab/1x",
-  ];
-
-  it("même verdict que find-my-way (paramètre nommé vide exclu, comme `[^/]+`)", async () => {
-    const app = Fastify();
-    for (const url of MOTIFS) app.get(url, () => null);
-    await app.ready();
-    const ecarts: string[] = [];
-    for (const brut of CHEMINS) {
-      const trouvee = app.findRoute({ method: "GET", url: urlCommeUvicorn(brut) });
-      const vide =
-        trouvee !== null &&
-        Object.entries(trouvee.params as Record<string, string>).some(([nom, v]) => nom !== "*" && v === "");
-      const fastify = trouvee !== null && !vide;
-      const decode = decodeURIComponent(brut);
-      const regex = MOTIFS.some((m) => motifVersRegex(m).test(decode));
-      if (fastify !== regex) ecarts.push(`${brut} : find-my-way ${fastify}, regex ${regex}`);
-    }
-    await app.close();
-    expect(ecarts).toEqual([]);
-  });
 });

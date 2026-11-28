@@ -76,8 +76,9 @@ it.each(Object.entries(V.noms.canon))("_canon_username(%j)", (nom, canon) => {
   expect(nomCanonique(nom)).toBe(canon);
 });
 
+// The Python spelling (", " and ": " separators) is retired: JSON.stringify writes the compact text, the values are the vector's.
 it.each(V.reglages.ecritures.map((e, i) => [i, e] as const))("json.dumps des réglages %i", (_i, e) => {
-  expect(reglagesEnJson(e.doc)).toBe(e.json);
+  expect(reglagesEnJson(e.doc)).toBe(JSON.stringify(JSON.parse(e.json)));
 });
 
 it("reglagesEnJson: a native document reads back identical (text spelling is not pinned)", () => {
@@ -141,17 +142,18 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
     expect(avis[0]).toMatch(/^\[users\] settings_json corrompu pour uid=\d+ — retour aux défauts/u);
   });
 
-  it("deeply nested settings are read and merged; an integer of 4,301 digits reads as Infinity, written back as such", async () => {
+  it("deeply nested settings are read; one deeper than JSON.stringify writes is refused loudly and left as stored; an integer of 4,301 digits reads as Infinity, written back null", async () => {
     const profond = `{"a": ${"[".repeat(10_000)}${"]".repeat(10_000)}}`;
     const uid = await insererBrut(t, "profond", profond);
     const avis: string[] = [];
     expect(Object.keys(await getUserSettings(t.base, uid, (m) => avis.push(m)))).toEqual(["a"]);
-    expect(Object.keys(await mergeUserSettings(t.base, uid, (s) => void (s.x = 1)))).toEqual(["a", "x"]);
+    await expect(mergeUserSettings(t.base, uid, (s) => void (s.x = 1))).rejects.toThrow(RangeError);
+    expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe(profond);
     const geant = await insererBrut(t, "geant", `{"n": ${"9".repeat(4301)}}`);
     expect(await getUserSettings(t.base, geant, (m) => avis.push(m))).toEqual({ n: Infinity });
     expect(await mergeUserSettings(t.base, geant, (s) => void (s.x = 1))).toEqual({ n: Infinity, x: 1 });
     expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [geant]))?.s).toBe(
-      '{"n": Infinity, "x": 1}',
+      '{"n":null,"x":1}',
     );
     expect(avis).toEqual([]);
   });
@@ -169,7 +171,7 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
     const uid = await insererBrut(t, "spellings", '{"a": 1.0, "e": "é", "h": 9007199254740993, "r": NaN}');
     await mergeUserSettings(t.base, uid, (s) => void (s.x = 1));
     expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe(
-      '{"a": 1, "e": "é", "h": 9007199254740992, "r": null, "x": 1}',
+      '{"a":1,"e":"é","h":9007199254740992,"r":null,"x":1}',
     );
   });
 
@@ -247,9 +249,7 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
     expect(await mergeUserSettings(t.base, uid + 1, (s) => void (s.x = 1))).toEqual({});
     await t.base.run("UPDATE users SET settings_json='pas du json' WHERE id=?", [uid]);
     expect(await mergeUserSettings(t.base, uid, (s) => void (s.é = "ü"))).toEqual({ é: "ü" });
-    expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe(
-      '{"é": "ü"}',
-    );
+    expect((await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s).toBe('{"é":"ü"}');
   });
 
   it("révocation OAuth du compte : autorisations valables comptées par grant, jetons et codes supprimés", async () => {

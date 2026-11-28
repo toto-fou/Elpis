@@ -393,7 +393,7 @@ export async function* runTurn(
   let nouvelEtatCompression: Dict = {};
   let nouvellesClesElaguees: string[] = [];
   const suffixeTour = suffixeDeQuestion(plan.ragSuffix, plan.secretsSuffix, plan.jobSuffix);
-  const nouveauSuffixe: Dict = suffixeTour ? { text: suffixeTour } : {};
+  const nouveauSuffixe: { text?: string } = suffixeTour ? { text: suffixeTour } : {};
   const issueJobs = { message: false, reponse: false, suffixe: false };
   const drapeaux = { detache: false, lecteurParti: false, outils: false, finalEnvoye: false };
   let { updatedAt: baselineUpdatedAt, messages: baselineMessages, title: baselineTitle } = base;
@@ -481,7 +481,7 @@ export async function* runTurn(
           const relu = await getChat(db, uid, chatId);
           if (relu)
             comprPrevState = extractCompressionState(
-              Array.isArray(relu["messages"]) ? relu["messages"] : [],
+              Array.isArray(relu.messages) ? relu.messages : [],
             ) as Dict | null;
         } catch (e) {
           log.warn(
@@ -513,12 +513,10 @@ export async function* runTurn(
     try {
       const tot = await avecEtatCompression([...plan.msgs]);
       const ts = Date.now() / 1000;
-      const attendu =
-        baselineUpdatedAt === null || baselineUpdatedAt === undefined ? null : floatPy(baselineUpdatedAt);
-      const ok = await res.persistChat(uid, chatId, plan.title, tot, ts, attendu);
+      const ok = await res.persistChat(uid, chatId, plan.title, tot, ts, baselineUpdatedAt);
       if (ok !== false) {
         issueJobs.message = true;
-        baselineUpdatedAt = versFlottantPy(ts);
+        baselineUpdatedAt = ts;
         baselineMessages = tot;
         baselineTitle = plan.title;
       }

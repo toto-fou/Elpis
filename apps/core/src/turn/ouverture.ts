@@ -76,10 +76,10 @@ export async function ouvrirTour(
     if (passation.length && !plan.ephemeral && !plan.chatReadFailed) {
       try {
         const frais = await getChat(dep.base, uid, plan.chatId);
-        if (frais && handoverRebaselineOk(base.messages, frais["messages"])) {
-          base.updatedAt = frais["updated_at"];
-          base.messages = frais["messages"];
-          base.title = strPy(veritePy(frais["title"]) ? frais["title"] : "");
+        if (frais && handoverRebaselineOk(base.messages, frais.messages)) {
+          base.updatedAt = frais.updated_at;
+          base.messages = frais.messages;
+          base.title = frais.title;
         }
       } catch (e) {
         log.debug(`[chat.handover_rebaseline] ${String(e)}`);

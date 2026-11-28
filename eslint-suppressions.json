@@ -1437,11 +1437,6 @@
   },
   "apps/core/src/turn/enfants-interrompus.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/turn/etat.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
@@ -1462,7 +1457,7 @@
   },
   "apps/core/src/turn/historique.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 3
     }
   },
   "apps/core/src/turn/image.ts": {
@@ -1492,7 +1487,7 @@
   },
   "apps/core/src/turn/persistance.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 4
     }
   },
   "apps/core/src/turn/preparation.ts": {

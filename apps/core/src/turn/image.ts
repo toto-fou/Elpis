@@ -20,6 +20,7 @@ import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
 
 import { enforceRecentChatsCap, getChat, setTitleIfDefault, upsertChat } from "../chat/stockage";
+import type { StoredChat } from "../chat/stockage";
 import {
   buildStateSystemMessage,
   extractCompressionState,
@@ -91,12 +92,10 @@ export function sourceFromMessage(content: unknown): Uint8Array | null {
 }
 
 /** Message system d'état de compaction à re-préfixer (le client ne renvoie jamais les system) : sans lui, ce tour effacerait le résumé. */
-function compressionCarry(existing: Dict | null): Dict[] {
+function compressionCarry(existing: StoredChat | null): Dict[] {
   if (!existing) return [];
   try {
-    const st = extractCompressionState(
-      (veritePy(existing["messages"]) ? existing["messages"] : []) as unknown[],
-    );
+    const st = extractCompressionState(Array.isArray(existing.messages) ? existing.messages : []);
     if (!st || !st.summary_xml) return [];
     return [
       buildStateSystemMessage(
@@ -179,7 +178,7 @@ export interface DependancesTourImage {
 }
 
 interface BaseTour {
-  updatedAt: unknown;
+  updatedAt: number | null;
   messages: unknown;
   title: string;
 }
@@ -255,7 +254,7 @@ export async function imageTurn(
     ? async () => null
     : (u, c, titre, m, ts, attendu) => upsertChat(dep.base, u, c, titre, m, ts, attendu);
   const chatId = chatIdDemande || randomBytes(12).toString("hex");
-  let existing: Dict | null = null;
+  let existing: StoredChat | null = null;
   let readFailed = false;
   try {
     existing = await getChat(dep.base, uid, chatId);
@@ -266,16 +265,15 @@ export async function imageTurn(
   if (readFailed && !ephemeral) throw new HttpError(503, "Conversation momentanément illisible : réessayez.");
   if (existing)
     try {
-      graftStoppedTurnState(messages, msgs, existing["messages"]);
+      graftStoppedTurnState(messages, msgs, existing.messages);
     } catch (e) {
       log.debug(`[image.graft_stopped_turn_state] ${String(e)}`);
     }
 
-  const titreLu = existing?.["title"];
   const base: BaseTour = {
-    updatedAt: existing?.["updated_at"] ?? null,
-    messages: existing?.["messages"] ?? null,
-    title: strPy(veritePy(titreLu) ? titreLu : "").trim(),
+    updatedAt: existing?.updated_at ?? null,
+    messages: existing?.messages ?? null,
+    title: (existing?.title ?? "").trim(),
   };
   const titleGenerated = !base.title || base.title === "Nouveau chat";
   const title = titleGenerated ? safeSlice(splitPy(prompt).join(" "), 0, 28) || "Images" : base.title;
@@ -299,11 +297,11 @@ export async function imageTurn(
   if (passation.length && !ephemeral)
     try {
       const frais = await getChat(dep.base, uid, chatId);
-      if (frais && handoverRebaselineOk(base.messages, frais["messages"]))
+      if (frais && handoverRebaselineOk(base.messages, frais.messages))
         Object.assign(base, {
-          updatedAt: frais["updated_at"] ?? null,
-          messages: frais["messages"] ?? null,
-          title: strPy(veritePy(frais["title"]) ? frais["title"] : "").trim(),
+          updatedAt: frais.updated_at,
+          messages: frais.messages,
+          title: frais.title.trim(),
         });
     } catch (e) {
       log.debug(`[image.handover_rebaseline] ${String(e)}`);
@@ -394,8 +392,8 @@ class TourImage {
       if (ok !== false) {
         const frais = await getChat(this.c.db, this.c.uid, this.c.chatId);
         Object.assign(this.c.base, {
-          updatedAt: frais?.["updated_at"] ?? null,
-          messages: frais?.["messages"] ?? null,
+          updatedAt: frais?.updated_at ?? null,
+          messages: frais?.messages ?? null,
           title: this.c.title,
         });
       }

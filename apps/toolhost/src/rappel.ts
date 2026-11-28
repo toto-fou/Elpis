@@ -21,6 +21,7 @@ import type { Dispatcher } from "undici";
 import type { Journal } from "./journal";
 import type { IssuePr } from "./mcp/git/travail";
 import { decrire } from "./decrire";
+import { quotaReplySchema } from "./rappel-schema";
 import { redactedCause } from "./redacted-cause";
 
 export const TTL_MS = 15_000;
@@ -278,8 +279,9 @@ export class ClientRappel {
     let q: number | null;
     try {
       if (d === null) throw new Error("core muet");
-      const brut = getPy(d, "quota_mb");
-      q = brut === null ? null : intPy(brut);
+      const r = quotaReplySchema.safeParse(d);
+      if (!r.success) throw new Error(r.error.issues[0]?.path.join(".") || "(reply)");
+      q = r.data.quota_mb === null || r.data.quota_mb === undefined ? null : Math.trunc(r.data.quota_mb);
     } catch (e) {
       // a silent core was already logged by the call
       if (d !== null) warnThrottled("callback: reading the quota response", redactedCause(e));

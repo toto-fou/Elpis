@@ -26,7 +26,6 @@ export {
 export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
 export type {
   ExtractResult,
-  FsopResult,
   GrepFileHit,
   GrepHit,
   GrepSummary,

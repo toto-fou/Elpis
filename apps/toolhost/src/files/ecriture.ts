@@ -188,7 +188,7 @@ export function saveConflict(
 /** `detail` d'un refus d'envoi : message (ou code) d'un détail structuré. */
 function detailRefus(e: HttpError): unknown {
   const d = e.detail;
-  if (estDict(d)) return veritePy(getPy(d, "message")) ? getPy(d, "message") : getPy(d, "code");
+  if (estDict(d)) return d["message"] || d["code"];
   return d;
 }
 
@@ -383,9 +383,13 @@ async function envoyerMorceau(ctx: ContexteFichiers, q: FastifyRequest): Promise
   const agent = await agentDe(ctx, uid, "Upload (chunk)");
   let recu: number;
   if (index === 0) {
-    const [e, eTmp, ...autres] = await parAgent("Upload (chunk)", () => statsLots(agent, [rel, tmp]));
-    if (e === undefined || eTmp === undefined || autres.length > 0)
-      throw new Error("stat of the agent: two entries expected");
+    const [e, eTmp] = await parAgent("Upload (chunk)", async () => {
+      const lus = await statsLots(agent, [rel, tmp]);
+      const [premier, second] = lus;
+      if (premier === undefined || second === undefined || lus.length !== 2)
+        throw new AgentError("bad_response", "stat without exactly two entries");
+      return [premier, second] as const;
+    });
     if (e.kind === "dir") throw new HttpError(409, "Un dossier porte déjà ce nom");
     recu = await sousVerrouQuota(uid, async () => {
       const cap = await capaciteImport(ctx.rappel, uid, racine, false);

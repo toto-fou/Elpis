@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { estErreurAgent, invalidateSandboxUsage } from "@elpis/sandbox";
-import { getPy, HttpError, pyParent } from "@elpis/common";
+import { HttpError, pyParent } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp } from "@elpis/fichiers";
 import type { ExtractResult } from "@elpis/fichiers";
@@ -117,7 +117,7 @@ async function importer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict>
     files: res.files,
     conflicts: res.conflicts,
     conflict_paths: res.conflict_paths.slice(0, 50).map((x) => Array.from(x).slice(0, 512).join("")),
-    snapshot: { id: getPy(meta, "id"), name: getPy(meta, "name") },
+    snapshot: { id: meta["id"] ?? null, name: meta["name"] ?? null },
   };
 }
 

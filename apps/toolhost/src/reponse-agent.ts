@@ -222,9 +222,9 @@ export async function reponseAgent(
       if (!estErreurAgent(ex)) throw ex;
       if (ex.code !== "changed") throw agentHttp(ex, "Lecture");
       if (essai === 2) break;
-      const relu = await statUn(agent, rel);
-      if (relu.kind !== "file") throw new HttpError(404, "Not found");
-      e = relu;
+      const reread = await statUn(agent, rel);
+      if (reread.kind !== "file") throw new HttpError(404, "Not found");
+      e = reread;
       continue;
     }
     const flux = Readable.from(blocs(agent, rel, premier, debut + premier.length, fin, version), {

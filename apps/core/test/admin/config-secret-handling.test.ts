@@ -685,6 +685,28 @@ describe("secrets of config.json through the configuration routes", () => {
         expect(await page(text), text).not.toContain(MARK);
     });
 
+    it("command options are masked in a file that does not parse, string and list forms, whatever breaks it", async () => {
+      const servers = (q: string): string =>
+        `{${q}mcp${q}: {${q}x${q}: {${q}command${q}: ${q}srv --token ${MARK}c1 --password=${MARK}c2${q}, ${q}args${q}: [${q}--token${q}, ${q}${MARK}a1${q}, ${q}--password=${MARK}a2${q}]`;
+      for (const text of [
+        `${servers('"')}}}, }`,
+        `${servers('"')}}}, "note": "unterminated`,
+        `// it's the configuration\n${servers('"')}}}}`,
+        `${servers("'")}}}}`,
+      ]) {
+        write(text);
+        const r = await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" });
+        expect(r.body, text).not.toContain(MARK);
+      }
+      write(`${servers('"')}}}, }`);
+      const page = (
+        (await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" })).json() as {
+          content: string;
+        }
+      ).content;
+      expect(page).toContain('"args": ["--token","****","--password=****"]');
+    });
+
     it("a save of the file page with every value typed replaces a file that does not parse", async () => {
       write(`{"llama": {"api_key": "${MARK}k"}, "x": `);
       const r = await saveFile(JSON.stringify({ llama: { api_key: "typed" }, x: 1 }));

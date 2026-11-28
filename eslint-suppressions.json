@@ -1711,7 +1711,7 @@
   },
   "apps/core/test/mcp/routes-mcp.test.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/test/memory/outil.test.ts": {
@@ -1801,7 +1801,7 @@
   },
   "apps/core/test/python.test.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/test/reglages.test.ts": {
@@ -2996,7 +2996,7 @@
   },
   "packages/common/test/dict.test.ts": {
     "elpis/no-python-shim": {
-      "count": 16
+      "count": 12
     }
   },
   "packages/common/test/failure-paths.test.ts": {
@@ -3031,7 +3031,7 @@
   },
   "packages/common/test/python-texte.test.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 10
     }
   },
   "packages/common/test/python.test.ts": {

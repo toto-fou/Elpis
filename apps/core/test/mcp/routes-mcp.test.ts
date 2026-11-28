@@ -19,7 +19,6 @@ import path from "node:path";
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import {
-  decoderUtf8IgnorePy,
   ErreurCle,
   ErreurPython,
   HttpError,
@@ -58,7 +57,6 @@ const V = lireVecteurs<{
   noms: { nom: string; assaini: string }[];
   chemins: { chemin: string; parties: string[]; absolu: boolean }[];
   corps: ({ corps: Dict } & Issue)[];
-  decodages: { hex: string; texte: string }[];
   erreurs_os: { code: string; message: string }[];
 }>("mcp-panneau");
 
@@ -124,10 +122,6 @@ describe("panneau rejoué contre le Python", () => {
           ? { http: c.http }
           : { erreur: c.erreur };
     expect(issue(() => champsPartage(c.corps))).toEqual(attendu);
-  });
-
-  it.each(V.decodages.map((c) => [c.hex, c] as const))("decode(errors='ignore') %s", (_h, c) => {
-    expect(decoderUtf8IgnorePy(Buffer.from(c.hex, "hex"))).toBe(c.texte);
   });
 
   it.each(V.erreurs_os.map((c) => [c.code, c] as const))("str(OSError) %s", (_c, c) => {

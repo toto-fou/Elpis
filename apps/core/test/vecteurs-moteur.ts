@@ -67,6 +67,34 @@ export function astral(valeur: unknown): boolean {
   return /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(valeur));
 }
 
+const NUMBER = /-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?/y;
+
+/** The numbers of a JSON text written as `JSON.stringify` writes them, without parsing it (for a text nested too deep to write back). */
+function respelledNumbers(s: string): string {
+  let out = "";
+  let i = 0;
+  while (i < s.length) {
+    const c = s.charAt(i);
+    if (c === '"') {
+      let j = i + 1;
+      while (j < s.length && s.charAt(j) !== '"') j += s.charAt(j) === "\\" ? 2 : 1;
+      out += s.slice(i, j + 1);
+      i = j + 1;
+      continue;
+    }
+    NUMBER.lastIndex = i;
+    const m = c === "-" || (c >= "0" && c <= "9") ? NUMBER.exec(s) : null;
+    if (m === null) {
+      out += c;
+      i++;
+      continue;
+    }
+    out += JSON.stringify(Number(m[0]));
+    i = NUMBER.lastIndex;
+  }
+  return out;
+}
+
 /** A JSON object or array text written as `JSON.stringify` writes it, `null` for any other text. */
 function respelled(s: string): string | null {
   const t = s.trimStart();
@@ -74,6 +102,7 @@ function respelled(s: string): string | null {
   try {
     return JSON.stringify(JSON.parse(s));
   } catch (e) {
+    if (e instanceof RangeError) return respelledNumbers(s);
     if (!(e instanceof SyntaxError)) throw e;
     return null;
   }

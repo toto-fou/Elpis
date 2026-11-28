@@ -160,6 +160,7 @@ function list(v: unknown): unknown[] {
 }
 
 /** The forms a stored field may hold, as JSON text; `absent` drops the key. */
+// Changed: stored rows are read as native JSON: `1.0` is 1, `0.0` is 0, 2^64 the nearest double (no longer an id), NaN is null.
 const FORMS: readonly [string, string][] = [
   ["absent", ""],
   ["null", "null"],
@@ -767,7 +768,7 @@ describe("invariants on a long history", () => {
 // An id that is neither text nor a non-zero integer reads as no id: the call is renamed and paired by position, its keys carry no id.
 const EXPECTED_IDS: Groups = [
   [
-    ["absent", "null", '""', "0", "1.0", "0.0", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
+    ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"hist_1_0","type":"function","function":FN}]},{"role":"tool","tool_call_id":"hist_1_0","content":"{\\"ok\\": true}"}] ¦ |12|{"ok": true}|{"ok": true} ¦ null ¦ [[0],[1,2]] ¦ [cleared: tool ok, 12 chars]',
   ],
   [
@@ -775,30 +776,26 @@ const EXPECTED_IDS: Groups = [
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":FN}]},{"role":"tool","tool_call_id":"c1","content":"{\\"ok\\": true}"}] ¦ c1|12|{"ok": true}|{"ok": true} ¦ @args|c1|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
   ],
   [
-    ["1"],
+    ["1", "1.0"],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":FN}]},{"role":"tool","tool_call_id":1,"content":"{\\"ok\\": true}"}] ¦ 1|12|{"ok": true}|{"ok": true} ¦ @args|1|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
   ],
   [
     ["7"],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":7,"type":"function","function":FN}]},{"role":"tool","tool_call_id":7,"content":"{\\"ok\\": true}"}] ¦ 7|12|{"ok": true}|{"ok": true} ¦ @args|7|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
   ],
-  [
-    ["2^64"],
-    '[{"role":"assistant","content":null,"tool_calls":[{"id":18446744073709551616,"type":"function","function":FN}]},{"role":"tool","tool_call_id":18446744073709551616,"content":"{\\"ok\\": true}"}] ¦ 18446744073709551616|12|{"ok": true}|{"ok": true} ¦ @args|18446744073709551616|2132 ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 12 chars]',
-  ],
 ];
 
 // A result id that is neither text nor a non-zero integer reads as no id: the result joins the group of the call before it.
 const EXPECTED_RESULT_IDS: Groups = [
   [
-    ["absent", "null", '""', "0", "1.0", "0.0", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
+    ["absent", "null", '""', "0", "0.0", "2^64", "NaN", "true", "false", "[]", '["c1"]', "{}", '{"a": 1}'],
     '[{"role":"assistant","content":""}] ¦ [[0],[1,2]] ¦ [cleared: tool ok, 1 chars]',
   ],
   [
     ['"c1"'],
     '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":FN}]},{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ [[0],[1,2]] ¦ [cleared: write_file ok, path=a.txt, 1 chars]',
   ],
-  [["1", "7", "2^64"], '[{"role":"assistant","content":""}] ¦ [[0],[1],[2]] ¦ [cleared: tool ok, 1 chars]'],
+  [["1", "7", "1.0"], '[{"role":"assistant","content":""}] ¦ [[0],[1],[2]] ¦ [cleared: tool ok, 1 chars]'],
 ];
 
 // A `tool_calls` value that is not a list, `null` or absent is a malformed round: repaired, and counted as a round.
@@ -808,11 +805,11 @@ const EXPECTED_TOOL_CALLS: Groups = [
     '[{"role":"assistant","content":"a1"}] ¦ [[0],[1,2],[3],[4],[5],[6],[7]] ¦ ["c0|4|out0|out0"] ¦ [-1,-1,-1,3,4,5,6,7] ¦ {"drop_floor":1,"over_budget":true,"over_reason":"tail_too_heavy","estimated":92,"budget":50,"ctx_size":200,"dropped":1}',
   ],
   [
-    ["null"],
+    ["null", "NaN"],
     '[{"role":"assistant","tool_calls":null,"content":"a1"}] ¦ [[0],[1,2],[3],[4],[5],[6],[7]] ¦ ["c0|4|out0|out0"] ¦ [-1,-1,-1,3,4,5,6,7] ¦ {"drop_floor":1,"over_budget":true,"over_reason":"tail_too_heavy","estimated":92,"budget":50,"ctx_size":200,"dropped":1}',
   ],
   [
-    ['""', '"c1"', "0", "1", "7", "1.0", "0.0", "2^64", "NaN", "true", "false", '["c1"]', "{}", '{"a": 1}'],
+    ['""', '"c1"', "0", "1", "7", "1.0", "0.0", "2^64", "true", "false", '["c1"]', "{}", '{"a": 1}'],
     '[{"role":"assistant","content":"a1"}] ¦ [[0],[1,2],[3],[4],[5],[6],[7]] ¦ ["c0|4|out0|out0"] ¦ [-1,-1,-1,-1,4,5,6,7] ¦ {"drop_floor":1,"over_budget":true,"over_reason":"tail_too_heavy","estimated":92,"budget":50,"ctx_size":200,"dropped":1}',
   ],
   [
@@ -857,7 +854,7 @@ const EXPECTED_CONTENT: Groups = [
     '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":null} ¦ null ¦ "S" ¦ throw:TypeError ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
-    ["null"],
+    ["null", "NaN"],
     '{"role":"assistant","content":""} ¦ {"role":"tool","tool_call_id":"c1","content":null} ¦ null ¦ "S" ¦ "2:2be88ca4242c76e8" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
@@ -869,11 +866,11 @@ const EXPECTED_CONTENT: Groups = [
     '{"role":"assistant","content":"c1"} ¦ {"role":"tool","tool_call_id":"c1","content":"c1"} ¦ c1|2|c1|c1 ¦ "c1\\n\\nS" ¦ "2:2f22765d04931a07" ¦ [{"role":"system","content":"c1\\n\\n---\\n\\nOP"},USER]',
   ],
   [
-    ["0"],
+    ["0", "0.0"],
     '{"role":"assistant","content":0} ¦ {"role":"tool","tool_call_id":"c1","content":0} ¦ null ¦ "S" ¦ "2:b6589fc6ab0dc82c" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
-    ["1"],
+    ["1", "1.0"],
     '{"role":"assistant","content":1} ¦ {"role":"tool","tool_call_id":"c1","content":1} ¦ null ¦ "S" ¦ "2:356a192b7913b04c" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
@@ -881,20 +878,8 @@ const EXPECTED_CONTENT: Groups = [
     '{"role":"assistant","content":7} ¦ {"role":"tool","tool_call_id":"c1","content":7} ¦ null ¦ "S" ¦ "2:902ba3cda1883801" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
-    ["1.0"],
-    '{"role":"assistant","content":1.0} ¦ {"role":"tool","tool_call_id":"c1","content":1.0} ¦ null ¦ "S" ¦ "2:e8dc057d3346e56a" ¦ [{"role":"system","content":"OP"},USER]',
-  ],
-  [
-    ["0.0"],
-    '{"role":"assistant","content":0.0} ¦ {"role":"tool","tool_call_id":"c1","content":0.0} ¦ null ¦ "S" ¦ "2:38f6d7875e3195bd" ¦ [{"role":"system","content":"OP"},USER]',
-  ],
-  [
     ["2^64"],
-    '{"role":"assistant","content":18446744073709551616} ¦ {"role":"tool","tool_call_id":"c1","content":18446744073709551616} ¦ null ¦ "S" ¦ "2:08144de84ac9d3f7" ¦ [{"role":"system","content":"OP"},USER]',
-  ],
-  [
-    ["NaN"],
-    '<RangeError> ¦ <RangeError> ¦ null ¦ "S" ¦ "2:f7fd9c68f804acda" ¦ [{"role":"system","content":"OP"},USER]',
+    '{"role":"assistant","content":18446744073709552000} ¦ {"role":"tool","tool_call_id":"c1","content":18446744073709552000} ¦ null ¦ "S" ¦ "2:08144de84ac9d3f7" ¦ [{"role":"system","content":"OP"},USER]',
   ],
   [
     ["true"],
@@ -981,7 +966,7 @@ const EXPECTED_PARTS: Groups = [
   ],
   [
     ["1.0"],
-    '[true,true,true,true,true,true] ¦ [{"type":"text","text":"q"},1.0] ¦ [{"role":"system","content":"q\\n\\n---\\n\\nOP"}] ¦ 0:09c624bb904a311d ¦ [{"type":"text","text":"q"},1.0,{"type":"text","text":"S"}]',
+    '[true,true,true,true,true,true] ¦ [{"type":"text","text":"q"},1] ¦ [{"role":"system","content":"q\\n\\n---\\n\\nOP"}] ¦ 0:2e89b7f009467837 ¦ [{"type":"text","text":"q"},1,{"type":"text","text":"S"}]',
   ],
 ];
 
@@ -1013,7 +998,7 @@ const EXPECTED_FLAGS: Groups = [
 
 const EXPECTED_MESSAGES: Groups = [
   [
-    ["null"],
+    ["null", "NaN"],
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ null ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
@@ -1025,11 +1010,11 @@ const EXPECTED_MESSAGES: Groups = [
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ c1 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
-    ["0"],
+    ["0", "0.0"],
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 0 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
-    ["1"],
+    ["1", "1.0"],
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 1 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
@@ -1037,20 +1022,8 @@ const EXPECTED_MESSAGES: Groups = [
     '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 7 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
-    ["1.0"],
-    '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 1.0 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
-  ],
-  [
-    ["0.0"],
-    '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 0.0 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
-  ],
-  [
     ["2^64"],
-    '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 18446744073709551616 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
-  ],
-  [
-    ["NaN"],
-    '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ <RangeError> ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
+    '[{"role":"tool","tool_call_id":"c1","content":"r"}] ¦ 18446744073709552000 ¦ 3 ¦ [true,true,true,false] ¦ [[0],[1,3]]',
   ],
   [
     ["true"],
@@ -1260,12 +1233,12 @@ const EXPECTED_CALL_MEMBERS: Record<string, Groups> = {
 
 const EXPECTED_REAL_SHAPES = {
   sanitized:
-    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"reasoning_content":"Je lis d\'abord.","role":"assistant","content":null,"tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"{\\"ok\\": true, \\"total_lines\\": 120, \\"content\\": \\"ligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\n\\"}"},{"_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"role":"assistant","content":"","tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"é×2100\\", \\"10\\": 1.0, \\"2\\": 18446744073709551616}"}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1.0,"n":12345678901234567890,"e":1e-07}},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"contenu lu 😀"},{"role":"user","content":"Suite"}]',
+    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"reasoning_content":"Je lis d\'abord.","role":"assistant","content":null,"tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"{\\"ok\\": true, \\"total_lines\\": 120, \\"content\\": \\"ligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\n\\"}"},{"_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"role":"assistant","content":"","tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":"{\\"2\\": 18446744073709551616, \\"10\\": 1, \\"path\\": \\"a.txt\\", \\"content\\": \\"é×2100\\"}"}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1,"n":12345678901234567000,"e":1e-7}},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"contenu lu 😀"},{"role":"user","content":"Suite"}]',
   sanitizedSame: [true, true, false, false, false, false, false, true, true, true, false, false, false, true],
   marked:
-    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"role":"assistant","content":null,"reasoning_content":"Je lis d\'abord.","tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"[Old tool output cleared: read_file ok, path=src/é.py, 407 chars, lines=120 — use session_search to retrieve it]"},{"role":"assistant","content":"","_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":{"path":"a.txt","content":"é×2100","10":1.0,"2":18446744073709551616}}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1.0,"n":12345678901234567890,"e":1e-07}},{"role":"tool","tool_call_id":"orphan","content":"orphelin"},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"[Old tool output cleared: read_file ok, path=a, 13 chars — use session_search to retrieve it]"},{"role":"user","content":"Suite"}]',
+    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"role":"assistant","content":null,"reasoning_content":"Je lis d\'abord.","tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"[Old tool output cleared: read_file ok, path=src/é.py, 407 chars, lines=120 — use session_search to retrieve it]"},{"role":"assistant","content":"","_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":{"2":18446744073709552000,"10":1,"path":"a.txt","content":"é×2100"}}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1,"n":12345678901234567000,"e":1e-7}},{"role":"tool","tool_call_id":"orphan","content":"orphelin"},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"[Old tool output cleared: read_file ok, path=a, 13 chars — use session_search to retrieve it]"},{"role":"user","content":"Suite"}]',
   markedSame: [true, true, true, false, false, true, true, true, true, true, true, false, true, false, true],
-  fitted: "71a265ecba464ac8",
+  fitted: "77f1477c423451fd",
   fittedSame: [true, true, true, false, false, true, true, true, true, true, true, false, true, false, true],
   stats: {
     fastpath: false,
@@ -1312,9 +1285,9 @@ const EXPECTED_REAL_SHAPES = {
     "12:9463df0cbfa20eb1",
     "13:e98c7564c263a9b0",
     "14:6463c49f51ec289a",
-    "15:6ae6f9e4c640a632",
-    "16:9e4a27c435d4f1b8",
-    "17:577e255e1068ef97",
+    "15:aa50b113a65ff381",
+    "16:6005ba5aa9a55f9e",
+    "17:6820e52b29d2674d",
   ],
   merged:
     '[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}},{"type":"text","text":"<todo_status>x</todo_status>"}]',
@@ -1322,7 +1295,7 @@ const EXPECTED_REAL_SHAPES = {
 };
 
 const EXPECTED_ASSEMBLY = {
-  bytes: "df5c12052b82e19f",
+  bytes: "dfbbd443484f8107",
   head: '{"role":"system","content":"You are Elpis.\\n\\n---\\n\\n# Active tools (this session)\\n\\nThe tools callable this session are EXACTLY the ones below — a tool absent',
   same: [false, true, false, false, false, false, false, true, true, true, false, false, false, true],
   ax: "",
@@ -1333,7 +1306,7 @@ const EXPECTED_LONG = {
   keys: [361, 22, "d01f35960bd96a07"],
   fitted: [
     132,
-    "30fa4ab14d5329e6",
+    "377916782783654c",
     {
       fastpath: false,
       dropped: 701,
@@ -1342,14 +1315,14 @@ const EXPECTED_LONG = {
   ],
   budget: [
     31,
-    "49d3f3f9c608ecfc",
+    "0107b83b8d22f0b1",
     {
       drop_floor: 460,
       dropped: 802,
     },
   ],
-  sanitized: "4df7d0ded002c285",
-  working: "f1af2d5953693a12",
+  sanitized: "10d210147edd85ff",
+  working: "b2661e9c672e024c",
   signatures: "4ad05593cb8d72f6",
   unchanged: true,
 };

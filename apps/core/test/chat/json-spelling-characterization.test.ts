@@ -26,9 +26,9 @@ describe("turn body", () => {
     const utf8 = (s: string): Buffer => Buffer.from(s, "utf8");
     const lu = corpsDuTour(utf8('{"message": "é", "t": 1.0, "n": 12345678901234567890}'));
     expect(JSON.stringify(lu, (_k, v: unknown) => (typeof v === "bigint" ? `${v}n` : v))).toBe(
-      '{"message":"é","t":1.0,"n":"12345678901234567890n"}',
+      '{"message":"é","t":1,"n":12345678901234567000}',
     );
-    expect(String(outcome(() => corpsDuTour(utf8('{"t": NaN}'))["t"]))).toBe("nan");
+    expect(outcome(() => corpsDuTour(utf8('{"t": NaN}')))).toBe("HttpError 400 invalid_json");
     expect(outcome(() => corpsDuTour(utf8('﻿{"a": 1}')))).toStrictEqual({ a: 1 });
     expect(outcome(() => corpsDuTour(utf8("{")))).toBe("HttpError 400 invalid_json");
     expect(outcome(() => corpsDuTour(utf8("[1]")))).toBe("HttpError 400 invalid_json");
@@ -39,8 +39,8 @@ describe("turn body", () => {
 
 describe("stored meta_json read as an object", () => {
   it("a float, NaN, invalid text", () => {
-    expect(String(metaDe('{"f": 1.0}')["f"])).toBe("1.0");
-    expect(String(metaDe('{"z": NaN}')["z"])).toBe("nan");
+    expect(metaDe('{"f": 1.0}')["f"]).toBe(1);
+    expect(metaDe('{"z": NaN}')["z"]).toBeNull();
     expect(metaDe("{")).toStrictEqual({});
   });
 });
@@ -84,29 +84,27 @@ describe("chat rows (sqlite)", () => {
   it("stored messages: a float, a long integer, NaN; text that is not JSON", async () => {
     const c = await getChat(t.base, uid, "c1");
     const m = (c?.messages as Record<string, unknown>[])[0] ?? {};
-    expect([String(m["x"]), typeof m["n"], String(m["n"]), String(m["z"])]).toStrictEqual([
-      "1.0",
-      "bigint",
-      "12345678901234567890",
-      "nan",
-    ]);
+    expect([m["x"], typeof m["n"], m["n"], m["z"]]).toStrictEqual([1, "number", 12345678901234567000, null]);
     await expect(getChat(t.base, uid, "c2")).rejects.toThrow(SyntaxError);
   });
 
   it("a chat as the interface reads it; a stored NaN", async () => {
     const r = await app.inject({ method: "GET", url: "/api/saved/chats/c3" });
     expect(r.body).toBe(
-      '{"id":"c3","title":"T","updated_at":1700000000.0,"archived":false,' +
-        '"messages":[{"role":"user","content":"é","x":1.0,"n":12345678901234567890}],' +
+      '{"id":"c3","title":"T","updated_at":1700000000,"archived":false,' +
+        '"messages":[{"role":"user","content":"é","x":1,"n":12345678901234567168}],' +
         '"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}',
     );
     const withNan = await app.inject({ method: "GET", url: "/api/saved/chats/c1" });
-    expect([withNan.statusCode, withNan.body]).toStrictEqual([500, "Internal Server Error"]);
+    expect([withNan.statusCode, JSON.parse(withNan.body).messages]).toStrictEqual([
+      200,
+      [{ role: "user", content: "é", x: 1, n: 12345678901234567000, z: null }],
+    ]);
   });
 
   it("meta column written back after a change", async () => {
     expect(await setChatPlanMode(t.base, uid, "c1", true)).toBe(true);
     const r = await t.base.get<{ meta_json: string }>("SELECT meta_json FROM chats WHERE id=?", ["c1"]);
-    expect(r?.meta_json).toBe('{"keep": "é", "f": 1.0, "plan_mode": true}');
+    expect(r?.meta_json).toBe('{"keep":"é","f":1,"plan_mode":true}');
   });
 });

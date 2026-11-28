@@ -42,7 +42,7 @@ const dump = (v: unknown): string =>
   JSON.stringify(v ?? null, (_k, x: unknown) =>
     typeof x === "bigint" ? `${x}n` : x instanceof Uint8Array ? `bytes:${x.length}` : x,
   ) ?? "undefined";
-/** A value as the store decodes it from stored text (a whole float comes as its wrapper). */
+/** A value as the store decodes it from stored text (native JSON: `4.0` is 4, NaN is null). */
 const decoded = (json: string): unknown => metaDe(`{"v": ${json}}`)["v"];
 const outcome = (f: () => unknown): string => {
   try {
@@ -635,7 +635,7 @@ describe("run journal", () => {
           "{"s":"3","e":{"type":"x","i":2}}",
           "{"s":true,"e":{"type":"x","i":3}}",
           "{"s":null,"e":{"type":"x","i":4}}",
-          "{"s":4.0,"e":{"type":"x","i":5}}",
+          "{"s":4,"e":{"type":"x","i":5}}",
           "{"s":-1,"e":{"type":"x","i":6}}",
           "{"s":1e+300,"e":{"type":"x","i":7}}",
           "{"s":"x","e":{"type":"x","i":8}}",
@@ -643,6 +643,7 @@ describe("run journal", () => {
         ],
         "replay": [
           "{"type":"x","i":1,"_s":2}",
+          "{"type":"x","i":5,"_s":4}",
           "{"type":"run_end","status":"done","_s":10}",
         ],
       }

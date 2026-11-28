@@ -214,15 +214,16 @@ describe("history readers", () => {
       "{}",
     ];
     const values = await decoded(forms.map((f) => `{"id": ${f}, "tool_call_id": ${f}}`));
+    // Changed: stored rows are read as native JSON: `1.0` is the id 1, 2^64 the nearest double (no id).
     expect(values.map(callId)).toStrictEqual([
       "c1",
       null,
       "7",
       "-3",
       null,
+      "1",
       null,
       null,
-      "18446744073709551616",
       null,
       null,
       null,

@@ -227,7 +227,7 @@ function valueEnd(text: string, start: number): number {
   return text.length;
 }
 
-/** Text of a `config.json` that is not valid JSON, with the non-empty value masked, whatever its form, of every key a masked secret ends with and, inside a list, of every secret-named key. */
+/** Text of a `config.json` that is not valid JSON, the non-empty value of a key masked whatever its form when the key is the last key of a masked secret or, inside a list, a secret name. */
 export function masquerSecretsTexte(contenu: string): string {
   let out = "";
   let from = 0;
@@ -317,6 +317,13 @@ function restoreIn(
       else unmatched.push([...path, key]);
     }
   }
+}
+
+/** True when the mask stands as a value anywhere in `value`. */
+export function carriesMask(value: unknown): boolean {
+  if (value === MASQUE_SECRET) return true;
+  if (Array.isArray(value)) return value.some(carriesMask);
+  return estDict(value) && Object.values(value).some(carriesMask);
 }
 
 /** Stored item a list item stands for: the one of the same `name` when that name is unique in both lists, else the one at the same place when both lists have the same length and it shows the same. */

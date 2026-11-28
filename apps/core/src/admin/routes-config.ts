@@ -45,6 +45,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { auditer, entierPy, exigerTexte, lireConfigPourEcrire } from "./aides";
 import {
   applySectionOwnership,
+  carriesMask,
   cheminsGeresChanges,
   dig,
   estSecretMasque,
@@ -81,6 +82,8 @@ export interface DependancesAdminConfig {
 }
 
 const MESSAGE_TROP_PROFOND = "Le contenu est trop imbriqué.";
+const UNREADABLE_FILE_MASK_REFUSAL =
+  "config.json est illisible : corrigez-le avant d'enregistrer, ou saisissez chaque secret masqué.";
 const MORTES = ["trigger_after_turns", "compress_every", "pct_of_ctx", "cooldown_iters", "min_growth_tokens"];
 
 function route(
@@ -323,11 +326,18 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
           disque = pyJsonLoads(lireTextePy(chemin));
         } catch (e) {
           if (!(e instanceof ErreurJsonPy)) throw e;
-          warnThrottled("[admin] config.json is not valid JSON, replaced by the saved content", e);
+          warnThrottled("[admin] save config-file: config.json is not valid JSON", e);
           disque = null;
         }
       }
       const disqueLu = estDict(disque);
+      // A mask keeps the stored value; over a file that cannot be read there is none to keep.
+      if (!disqueLu && carriesMask(entrant)) {
+        dep.journal.warn(
+          "[admin] save config-file: config.json cannot be read, a save carrying masked values is refused",
+        );
+        throw new HttpError(409, UNREADABLE_FILE_MASK_REFUSAL);
+      }
       if (!disqueLu) disque = {};
       avantDisque = disque as Dict;
       const unmatched = restoreListSecrets(entrant, disque, []).map(cheminLisible);

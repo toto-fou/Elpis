@@ -1,0 +1,1 @@
+- **Console: configuration secrets.** Every reply of the configuration routes masks every secret of `config.json`, including inside lists; a save keeps every secret and every installation-managed setting, or is refused with a message saying what to retype or repair.

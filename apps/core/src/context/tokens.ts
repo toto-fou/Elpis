@@ -63,7 +63,7 @@ export function noteRealUsage(
 ): void {
   bestEffort("[context] measured ratio", () => {
     if (!promptTokens || promptTokens <= 0 || promptChars <= 0) return;
-    if (veritePy(nImages) && intPy(nImages) > 0) return;
+    if (nImages !== 0 && intPy(nImages) > 0) return;
     const r = promptChars / promptTokens;
     if (!(r >= RATIO_MIN && r <= RATIO_MAX)) {
       log.debug(

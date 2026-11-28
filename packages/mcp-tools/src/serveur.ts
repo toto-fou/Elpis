@@ -7,7 +7,6 @@ import {
   clesOrdonnees,
   estDict,
   FlottantPy,
-  intPy,
   isErrno,
   journalDe,
   messageErreurOs,
@@ -15,13 +14,11 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   reprPy,
-  strPy,
-  veritePy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { racineDepot } from "@elpis/config";
-import { compilerSchema, FAMILY_NAMES, meilleureErreur } from "@elpis/mcp";
+import { envInt, racineDepot } from "@elpis/config";
+import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
 import { avecIdentite, creerIdentite, fromMeta, restaurerArgsOutil } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import { Protocol } from "@modelcontextprotocol/sdk/shared/protocol.js";
@@ -40,6 +37,7 @@ import type { ToolArgumentsSchema } from "./tool-arguments-schema";
 import { avecJeton, NIVEAUX_JOURNAL } from "./contexte";
 import type { ContexteAppel, JetonAcces, NiveauJournal, OptionsJournal } from "./contexte";
 import { tokenIdentity } from "./boite";
+import { parseTokenClaims } from "./token-claims-schema";
 import { ErreurOutil, LimiteConcurrence, LimiteDebit } from "./limites";
 import { estEnveloppeErreur } from "./modeles";
 import { famillesCachees } from "./portee";
@@ -220,13 +218,9 @@ export function versionElpis(): string {
   }
 }
 
+/** `LOCAL_MCP_LIST_PAGE_SIZE`: entries per list page (at least 1; unset or unreadable: 100, with a warning when unreadable). */
 function taillePageEnv(): number {
-  try {
-    return Math.max(1, intPy(process.env["LOCAL_MCP_LIST_PAGE_SIZE"] || 100));
-  } catch (e) {
-    warnThrottled("[mcp] LOCAL_MCP_LIST_PAGE_SIZE unreadable, 100 used", e);
-    return 100;
-  }
+  return Math.max(1, envInt(process.env, "LOCAL_MCP_LIST_PAGE_SIZE") ?? 100);
 }
 
 /** Curseur opaque de FastMCP : base64 URL (avec `=`) de `{"o": <décalage>}`. */
@@ -346,7 +340,7 @@ function resultatAppel(
     return estDict(structure)
       ? { content: blocs, structuredContent: structure, isError: false }
       : { content: blocs, isError: false };
-  if (veritePy(schema["x-fastmcp-wrap-result"]))
+  if (schema["x-fastmcp-wrap-result"] === true)
     return {
       _meta: { fastmcp: { wrap_result: true } },
       content: blocs,
@@ -373,7 +367,7 @@ async function runHandler(name: string, handler: () => unknown): Promise<unknown
 
 function messageErreur(e: unknown): string {
   if (e instanceof Error) return e.message;
-  return strPy(e);
+  return String(e);
 }
 
 const ScUniversel = (methode: string): z.ZodType => z.looseObject({ method: z.literal(methode) });
@@ -537,7 +531,7 @@ export class ServeurOutils {
         if (!d && (await this.rappel.compteRefuse?.(ident.username)) === true) throw new CompteRefuse();
         if (d)
           ident = creerIdentite({
-            user_id: intPy(d.user_id),
+            user_id: d.user_id,
             username: ident.username,
             network_profile_id: ident.network_profile_id || d.network_profile_id || "",
             chat_id: ident.chat_id,
@@ -807,11 +801,13 @@ function apparierModele(chemin: string, modele: string): Record<string, string> 
   return params;
 }
 
+const isTitle = (v: unknown): boolean => typeof v === "string" && v !== "";
+
 /** Titre d'affichage rempli (TitleFiller) sans écraser `title` ni `annotations.title`, clés dans l'ordre du `Tool` pydantic. */
 function avecTitre(definition: Dict): Dict {
   const ann = definition["annotations"];
-  if (veritePy(definition["title"]) || (estDict(ann) && veritePy(ann["title"]))) return definition;
-  const nom = strPy(definition["name"] ?? "");
+  if (isTitle(definition["title"]) || (estDict(ann) && isTitle(ann["title"]))) return definition;
+  const nom = typeof definition["name"] === "string" ? definition["name"] : "";
   const titre = titlePy(nom.replaceAll("_", " ").trim()) || nom;
   const sortie: Dict = { name: definition["name"], title: titre };
   for (const k of clesOrdonnees(definition)) if (k !== "name" && k !== "title") sortie[k] = definition[k];
@@ -822,15 +818,14 @@ function avecTitre(definition: Dict): Dict {
 function compteAppel(meta: Dict | null): string | null {
   const tid = tokenIdentity();
   if (tid) return tid;
-  const u = meta?.["username"];
-  return veritePy(u) ? strPy(u) : null;
+  return metaText(meta, "username");
 }
 
 /** Jeton porté par `authInfo` du transport HTTP (revendications dans `extra.claims`). */
 function jetonDeExtra(extra: RequestHandlerExtra<ServerRequest, ServerNotification>): JetonAcces | null {
   const a = extra.authInfo;
   if (!a) return null;
-  const claims = estDict(a.extra?.["claims"]) ? (a.extra["claims"] as Dict) : {};
+  const claims = parseTokenClaims(a.extra?.["claims"] ?? {});
   return { token: a.token, client_id: a.clientId, scopes: a.scopes, expires_at: a.expiresAt ?? null, claims };
 }
 

@@ -19,8 +19,8 @@ import type { FauxDocker } from "@elpis/sandbox/test";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { oublierManifeste } from "@elpis/mcp";
 
-import { oublierHotes } from "../../src/relay/hotes";
 import { FauxToolhost, JETON } from "../relay/aides";
 import { demarrerHoteReel, MOTEURS, ouvrirConsole } from "./aides-bac";
 import type { ConsoleDeTest, HoteReel } from "./aides-bac";
@@ -64,7 +64,7 @@ function declarerHote(url: string): void {
     }),
   );
   process.env["APP_MCP_MANIFEST"] = manifeste;
-  oublierHotes();
+  oublierManifeste();
 }
 
 /** Faux hôte d'outils déclaré dans mcp.json : distant (127.0.0.2) ou en boucle locale. */
@@ -105,7 +105,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
     invalidateConfigCache();
     reglagesBac.attenteCreationMs = 0;
     process.env["APP_MCP_MANIFEST"] = join(tmp, "absent.json");
-    oublierHotes();
+    oublierManifeste();
     c = await ouvrirConsole(["pbacfaux"], moteur);
     compte = c.ids.get("pbacfaux") ?? 0;
   });
@@ -123,7 +123,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
     vi.unstubAllEnvs();
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierHotes();
+    oublierManifeste();
     const refuse = join(tmp, "sb", "pbacfaux", WORK_SUBDIR, "d");
     if (existsSync(refuse)) chmodSync(refuse, 0o700);
     rmSync(tmp, { recursive: true, force: true });
@@ -218,7 +218,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
           placement: { strategy: "by_user" },
         }),
       );
-      oublierHotes();
+      oublierManifeste();
       await c.t.base.run(
         "INSERT INTO sandbox_placements(user_id, host_id, created_at, updated_at) VALUES (?, 'loin', 1, 1)",
         [compte],
@@ -298,7 +298,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
           sandboxHosts: { loin: { url: hote.url, token: JETON }, nu: { url: "http://127.0.0.1:9" } },
         }),
       );
-      oublierHotes();
+      oublierManifeste();
       mkdirSync(join(tmp, "sb", "pbacfaux", "work"), { recursive: true });
       writeFileSync(join(tmp, "sb", "pbacfaux", "work", "secret.txt"), "ancien");
       const r = await supprimer();
@@ -317,7 +317,7 @@ describe.each(MOTEURS)("suppression d'un compte avec son bac (%s)", (moteur) => 
           sandboxHosts: { nu: { url: "http://127.0.0.1:9" }, vide: {} },
         }),
       );
-      oublierHotes();
+      oublierManifeste();
       const r = await c.app.inject({
         method: "DELETE",
         url: `/api/admin/users/${compte}`,

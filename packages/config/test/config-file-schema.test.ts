@@ -1362,3 +1362,99 @@ describe("backup keys read by the operations folder of the core", () => {
     expect(read({ database: { pending: null } }).file.database.pending.backend).toBe("");
   });
 });
+
+describe("keys read by the browser package", () => {
+  const allowlist = (value: unknown) => read({ browser: { url_allowlist: value } });
+
+  it("read the local-network allowlist as a list of texts or as text split on commas and white space", () => {
+    for (const [value, expected] of [
+      [undefined, []],
+      [null, []],
+      ["  ", []],
+      [[], []],
+      [
+        ["a.lan", " B.lan "],
+        ["a.lan", "B.lan"],
+      ],
+      [["a.lan", null, " "], ["a.lan"]],
+      ["a.lan,b.lan", ["a.lan", "b.lan"]],
+      ["a.lan b.lan", ["a.lan", "b.lan"]],
+      [" a.lan ,\tb.lan\n", ["a.lan", "b.lan"]],
+    ] as const) {
+      const { file, fallbacks } = allowlist(value);
+      expect(file.browser.url_allowlist, JSON.stringify(value)).toEqual(expected);
+      expect(fallbacks).toEqual([]);
+    }
+  });
+
+  it("make an allowlist of another form unreadable (its reader refuses the local network), with a trace", () => {
+    for (const value of [false, 0, 5, true, {}, { "a.lan": 1 }, ["a.lan", 5], [["a.lan"]]]) {
+      const { file, fallbacks } = allowlist(value);
+      expect(file.browser.url_allowlist, JSON.stringify(value)).toBe(UNREADABLE);
+      expect(fallbacks).toEqual([
+        { path: "browser.url_allowlist", reason: "expected a list of texts or text", restrictive: true },
+      ]);
+    }
+  });
+
+  it("read the AX site aliases by port and drop the entries that are not text or an integer", () => {
+    const aliases = (value: unknown) => read({ app: { ax_site_aliases: value } });
+    expect(aliases(undefined).file.app.ax_site_aliases).toEqual({});
+    expect(aliases({ "8443": "portal", "9000": 5 }).file.app.ax_site_aliases).toEqual({
+      "8443": "portal",
+      "9000": "5",
+    });
+    for (const entry of [null, "", true, 1.5, ["x"]]) {
+      const { file } = aliases({ "8443": entry, "9000": "ok" });
+      expect(file.app.ax_site_aliases, JSON.stringify(entry)).toEqual({ "9000": "ok" });
+    }
+    const bad = aliases(["x"]);
+    expect(bad.file.app.ax_site_aliases).toEqual({});
+    expect(bad.fallbacks).toEqual([
+      { path: "app.ax_site_aliases", reason: "expected an object", restrictive: false },
+    ]);
+  });
+
+  it("read the AX dedup flag as a boolean, 0/1 or a word, and fall back to off with a trace otherwise", () => {
+    const dedup = (value: unknown) => read({ app: { ax_dedup_any_ip: value } });
+    for (const [value, expected] of [
+      [undefined, false],
+      [null, false],
+      [true, true],
+      [1, true],
+      ["oui", true],
+      ["false", false],
+      [0, false],
+    ] as const)
+      expect(dedup(value).file.app.ax_dedup_any_ip, JSON.stringify(value)).toBe(expected);
+    const bad = dedup([1]);
+    expect(bad.file.app.ax_dedup_any_ip).toBe(false);
+    expect(bad.fallbacks).toEqual([
+      { path: "app.ax_dedup_any_ip", reason: "expected a boolean", restrictive: false },
+    ]);
+  });
+});
+
+describe("database.generation (read by the database start)", () => {
+  const generation = (value: unknown) => read({ database: { generation: value } });
+
+  it("reads a whole number, its digits or a fraction's integer part, and defaults to 0 when absent or blank", () => {
+    for (const [value, expected] of [
+      [undefined, 0],
+      [null, 0],
+      [" ", 0],
+      [3, 3],
+      [" 4 ", 4],
+      [3.7, 3],
+    ] as const)
+      expect(generation(value).file.database.generation, JSON.stringify(value)).toBe(expected);
+  });
+
+  it("falls back to 0 with a trace for any other form", () => {
+    for (const value of ["x", true, [3], { a: 1 }, "1_0"]) {
+      const { file, fallbacks } = generation(value);
+      expect(file.database.generation, JSON.stringify(value)).toBe(0);
+      expect(fallbacks.map((f) => f.path)).toEqual(["database.generation"]);
+    }
+  });
+});

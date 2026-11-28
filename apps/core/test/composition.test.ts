@@ -15,6 +15,7 @@ import { join } from "node:path";
 
 import { invalidateConfigCache, racineDepot, surchargerConfig } from "@elpis/config";
 import { auditEvent, jetonInterne, oublierConfigurationAudit } from "@elpis/security";
+import { oublierManifeste } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 
 import { composer, configurerAuditDuCore, serviceDuProcess } from "../src/composition";
@@ -32,7 +33,6 @@ import { traitementImages } from "../src/images/ports";
 import { installerRelaisModeles } from "../src/llm/cache-modeles";
 import { annulerRechargement } from "../src/ops/redemarrage";
 import { AUCUN_HOTE, PREVIEW_PREFIXES, RELAY_PREFIXES } from "../src/relay";
-import { oublierHotes } from "../src/relay/hotes";
 import { FileAttente } from "../src/events/file";
 import type { ElementSysteme } from "../src/events/systeme";
 import { installerPublicationNotifications, pousserNotification } from "../src/notifications/envoi";
@@ -605,7 +605,7 @@ describe("composition du core", () => {
       join(dossier, "mcp.json"),
       JSON.stringify({ mcpServers: {}, sandboxHosts: { main: { url: hote.url, token: JETON } } }),
     );
-    oublierHotes();
+    oublierManifeste();
     remplacerBase(t.base);
     await createUser(t.base, "zoe", "mdp-de-zoe", { maintenant: T });
     let statut = 200;
@@ -643,7 +643,7 @@ describe("composition du core", () => {
       remplacerBase(undefined);
       if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-      oublierHotes();
+      oublierManifeste();
       await hote.arreter();
       rmSync(dossier, { recursive: true, force: true });
     }

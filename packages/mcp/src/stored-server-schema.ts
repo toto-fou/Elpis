@@ -56,7 +56,7 @@ const THROTTLE_MS = 3_600_000;
 const warnedAt = new Map<string, number>();
 
 /** One warning per distinct message and hour: an unreadable entry is met again on every turn. */
-function warnOnce(message: string): void {
+export function warnOnce(message: string): void {
   const now = Date.now();
   const seen = warnedAt.get(message);
   if (seen !== undefined && now - seen < THROTTLE_MS) return;

@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { oublierManifeste } from "@elpis/mcp";
 
 import {
   CONTRATS_REST,
@@ -15,7 +16,6 @@ import {
   schemaReponseHotesOutils,
   schemaReponseSanteDocker,
 } from "@elpis/contracts";
-import { oublierHotes } from "../../src/relay/hotes";
 import { journalMuet } from "../aides";
 import { creerAppToolhost } from "../../../toolhost/src/app";
 import { routesConsole } from "../../../toolhost/src/sandbox/console";
@@ -62,7 +62,7 @@ afterAll(async () => {
   rmSync(dossierHote, { recursive: true, force: true });
   if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
   else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-  oublierHotes();
+  oublierManifeste();
   if (dockerHostAvant === undefined) delete process.env["DOCKER_HOST"];
   else process.env["DOCKER_HOST"] = dockerHostAvant;
 });
@@ -125,13 +125,13 @@ describe("contrats REST : exécuteurs de la console (core réel)", () => {
 
   it("Docker absent : santé en échec, conteneurs en 502 ; arrêt, destruction et nettoyage répondent ok", async () => {
     process.env["APP_MCP_MANIFEST"] = manifesteHote;
-    oublierHotes();
+    oublierManifeste();
     try {
       await dockerAbsent();
     } finally {
       if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
       else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-      oublierHotes();
+      oublierManifeste();
     }
   });
 

@@ -12,10 +12,10 @@ import {
   texteJsonPy,
   trimEndChars,
 } from "@elpis/common";
-import type { Dict } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "../journal";
+import type { ToolDescriptor } from "./tool-descriptor-schema";
 import {
   buildSpec,
   callTool,
@@ -64,7 +64,7 @@ function urlServeur(requete: FastifyRequest, family: string): string {
 
 export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
   const enVol = new Map<number, number>();
-  const appels = new WeakMap<FastifyRequest, { info: JetonResolu; outil: Dict }>();
+  const appels = new WeakMap<FastifyRequest, { info: JetonResolu; outil: ToolDescriptor }>();
 
   /** Jeton d'outils résolu ; façade coupée ou famille hors portée : 404, comme une famille inconnue (aucun oracle). */
   async function autoriser(requete: FastifyRequest, family: string): Promise<JetonResolu> {
@@ -165,7 +165,7 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
         traiter: async (req: FastifyRequest, rep: FastifyReply) => {
           const { family } = req.params as { family: string };
           if (!appels.has(req)) await preparerAppel(req);
-          const { info, outil } = appels.get(req) as { info: JetonResolu; outil: Dict };
+          const { info, outil } = appels.get(req) as { info: JetonResolu; outil: ToolDescriptor };
           const args = argumentsDe(req);
           const erreurs = validationErrors(outil, args);
           if (erreurs.length > 0)

@@ -1,0 +1,1 @@
+- Database start: `database.generation` of config.json is read through the typed config (text digits and whole numbers, a fraction cut to its integer part; any other form is 0 with one warning), and the lock file reader names its whole-number test without the Python suffix.

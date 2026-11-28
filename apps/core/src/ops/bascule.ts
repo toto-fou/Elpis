@@ -26,6 +26,8 @@ import {
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
+import { parseMaintenanceFlag } from "@elpis/db";
+import type { MaintenanceFlag } from "@elpis/db";
 import type { FastifyInstance } from "fastify";
 
 import { lireConfigPourEcrire } from "../admin/aides";
@@ -59,15 +61,6 @@ function estDict(v: unknown): v is Dict {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
-function get(d: unknown, cle: string): unknown {
-  return estDict(d) && Object.hasOwn(d, cle) ? d[cle] : undefined;
-}
-
-/** An integer of the maintenance flag or the job card: a finite number's integer part, 0 for anything else. */
-function entier(v: unknown): number {
-  return typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0;
-}
-
 /** `database.generation` of the raw config.json before it is incremented: absent or null is 0, an integer or integer text is itself, anything else raises (a lower generation must never be published). */
 function storedGeneration(v: unknown): number {
   if (v === undefined || v === null) return 0;
@@ -85,28 +78,28 @@ export function currentGeneration(): number {
   return configFile().database.generation;
 }
 
-/** Drapeau de maintenance : `null` absent, `{}` présent mais illisible. */
-export function lireDrapeau(): Dict | null {
+/** Maintenance flag: `null` when absent; a flag that cannot be read has generation 0 and is not published. */
+export function lireDrapeau(): MaintenanceFlag | null {
   let brut: string;
   try {
     brut = readFileSync(cheminDrapeau(), "utf-8");
   } catch (e) {
     if (isErrno(e, "ENOENT")) return null;
     warnThrottled("[db-switch] maintenance flag unreadable", e);
-    return {};
+    return parseMaintenanceFlag(null);
   }
   const d = bestEffort("[db-switch] parse maintenance flag", () => pyJsonLoads(brut, { mode: "natif" }));
-  return estDict(d) ? d : {};
+  return parseMaintenanceFlag(d);
 }
 
 /** Vrai pour un process d'une génération antérieure à une bascule en cours (tâche vivante) ou publiée ; un drapeau orphelin n'est plus écouté. */
 export function maintenanceActive(): boolean {
   const d = lireDrapeau();
   if (d === null) return false;
-  const cible = entier(get(d, "generation"));
+  const cible = d.generation;
   if (!cible) return enCours();
   if (processGeneration() >= cible) return false;
-  return get(d, "published") === true || currentGeneration() >= cible || enCours();
+  return d.published || currentGeneration() >= cible || enCours();
 }
 
 /** `MaintenanceASGI` : 503 sur les requêtes qui écrivent pendant une bascule (hors base, authentification et canal interne), état relu au plus une fois par seconde. */

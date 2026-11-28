@@ -22,6 +22,7 @@ import {
   TransportNonPrisEnCharge,
   urlSansSecret,
 } from "../../../src/tools/mcp/clients";
+import { readToolDescriptors } from "../../../src/tools/tool-descriptor-schema";
 import { installerCrochetJournal } from "../../../src/journal";
 import { portFerme } from "../../llm/faux-serveur";
 import { demarrerFauxServeur } from "./faux-serveur";
@@ -90,7 +91,9 @@ describe("HTTP streamable", () => {
     ]);
     const bool = outils.find((o) => o["name"] === "bool") as OutilMcp;
     expect((bool["inputSchema"] as Dict)["properties"]).toEqual({ a: true, b: false, c: { type: "string" } });
-    expect(mcpToolToOpenai(bool)["function"]).toMatchObject({
+    const [lu] = readToolDescriptors([bool], "test");
+    if (lu === undefined) throw new Error("the listed descriptor does not read");
+    expect(mcpToolToOpenai(lu)["function"]).toMatchObject({
       name: "bool",
       parameters: {
         type: "object",
@@ -510,7 +513,11 @@ describe("identifiants dans l'URL et en-têtes invalides", () => {
 });
 
 describe("tolérance du protocole (comme pydantic)", () => {
-  it("nextCursor: null et structuredContent: null acceptés", async () => {
+  /** Serveur HTTP brut : répond à `initialize`, `tools/list` (les outils donnés tels quels) et `tools/call`. */
+  async function rawServer(
+    tools: unknown[],
+    nextCursor: string | null,
+  ): Promise<{ client: ClientMcpHttp; close: () => Promise<void> }> {
     const http = createServer((req, res) => {
       void (async () => {
         const morceaux: Buffer[] = [];
@@ -533,7 +540,7 @@ describe("tolérance du protocole (comme pydantic)", () => {
                 serverInfo: { name: "brut", version: "1" },
               }
             : msg["method"] === "tools/list"
-              ? { tools: [{ name: "t", inputSchema: { type: "object" } }], nextCursor: null }
+              ? { tools, nextCursor }
               : { content: [{ type: "text", text: "ok" }], structuredContent: null };
         res
           .writeHead(200, { "content-type": "application/json", "mcp-session-id": "s1" })
@@ -543,14 +550,53 @@ describe("tolérance du protocole (comme pydantic)", () => {
     await new Promise<void>((r) => http.listen(0, "127.0.0.1", () => r()));
     const c = http.address() as AddressInfo;
     const client = new ClientMcpHttp(`http://127.0.0.1:${c.port}/mcp`);
+    await client.connecter(signalLibre());
+    return {
+      client,
+      close: async () => {
+        await client.fermer();
+        http.closeAllConnections();
+        await new Promise<void>((r) => http.close(() => r()));
+      },
+    };
+  }
+
+  it("nextCursor: null et structuredContent: null acceptés", async () => {
+    const { client, close } = await rawServer([{ name: "t", inputSchema: { type: "object" } }], null);
     try {
-      await client.connecter(signalLibre());
       expect((await client.listerOutils(signalLibre())).map((o) => o["name"])).toEqual(["t"]);
       expect(texte(await client.appelerOutil("t", {}, { signal: signalLibre() }))).toBe("ok");
     } finally {
-      await client.fermer();
-      http.closeAllConnections();
-      await new Promise<void>((r) => http.close(() => r()));
+      await close();
+    }
+  });
+
+  it("un descripteur illisible est écarté, les autres du serveur restent, transmis tels que reçus", async () => {
+    const schema = JSON.parse(
+      '{"type":"object","__proto__":{"x":1},"properties":{"__proto__":{"type":"string"}}}',
+    ) as Dict;
+    const { client, close } = await rawServer(
+      [
+        { name: "a", inputSchema: { type: "object" } },
+        { name: "sans_schema" },
+        { name: 5, inputSchema: { type: "object" } },
+        "texte",
+        { name: "c", inputSchema: schema, annotations: { readOnlyHint: true } },
+      ],
+      null,
+    );
+    try {
+      const outils = await client.listerOutils(signalLibre());
+      expect(outils.map((o) => o["name"])).toEqual(["a", "c"]);
+      const [tool] = readToolDescriptors([outils[1]], "test");
+      if (tool === undefined) throw new Error("the listed descriptor does not read");
+      const parametres = (mcpToolToOpenai(tool)["function"] as { parameters: Dict }).parameters;
+      expect(Object.hasOwn(outils[1]?.["inputSchema"] as Dict, "__proto__")).toBe(true);
+      expect(JSON.stringify(parametres)).toBe(
+        '{"type":"object","__proto__":{"x":1},"properties":{"__proto__":{"type":"string"}}}',
+      );
+    } finally {
+      await close();
     }
   });
 });

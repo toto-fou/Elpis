@@ -2,6 +2,8 @@
 /** packages/db/src/index.ts — point d'entrée : ouverture d'une base SQLite ou PostgreSQL, dialectes, erreurs. */
 export * from "./ouvrir";
 export * from "./demarrage";
+export { parseMaintenanceFlag } from "./maintenance-flag-schema";
+export type { MaintenanceFlag } from "./maintenance-flag-schema";
 
 export { apresValidation } from "./base";
 export type { Base, Executeur, Ligne, Parametres, Resultat, StatsPool, Valeur } from "./base";

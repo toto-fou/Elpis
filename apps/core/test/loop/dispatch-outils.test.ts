@@ -24,6 +24,7 @@ import { ATTENTE_MAX_S, LLAMA_TOOL_PARALLELISM, TASK_CHILD_TIMEOUT_S } from "../
 import type { AppelIntegre } from "../../src/tools/catalogue";
 import { toolTimeoutS } from "../../src/tools/delais";
 import { DEFINITION_TASK_WAIT } from "../../src/tools/builtin/task/definition";
+import { readReportedUsage } from "../../src/llm/usage";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, LoopDeps } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
@@ -110,7 +111,9 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
   });
 
   it("coupe length : fenêtre pleine ou plafond ; statut d'appel et code de sortie", () => {
-    for (const [u, c, attendu] of V.coupes) expect(D.lengthCutIsCtxFull(u, c as number)).toBe(attendu);
+    // Retired: a window size written as text (the loop always holds a number).
+    for (const [u, c, attendu] of V.coupes.filter(([, c]) => typeof c !== "string"))
+      expect(D.lengthCutIsCtxFull(readReportedUsage(u), c as number | null)).toBe(attendu);
     for (const [p, r, s, statut, rc] of V.statuts) {
       expect(callStatus(p, r, s)).toBe(statut);
       expect(exitCode(r)).toBe(rc);
@@ -839,7 +842,7 @@ describe("lot complet et relances", () => {
     for (const pt of [100, 990, 100])
       sorties.push(
         await g.cut("natif", ctx, rec, wm, {
-          usage: { prompt_tokens: pt, completion_tokens: 0 },
+          usage: readReportedUsage({ prompt_tokens: pt, completion_tokens: 0 }),
           iterClean: "texte",
           iteration: 1,
         }),

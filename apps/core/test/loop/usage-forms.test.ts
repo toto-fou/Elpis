@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { nativeReasoningTokens } from "../../src/llm/jetons-raisonnement";
+import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
 import { lengthCutIsCtxFull } from "../../src/loop/dispatch-outils";
 import { durationMsFromTimings } from "../../src/loop/journal-llm";
 import { calculateMetrics } from "../../src/loop/metriques";
@@ -689,15 +689,15 @@ function runContext(): RunContext {
 
 describe.each(REPORTS)("report: %s", (_name, usage, timings, expected) => {
   it("length cut: window full, output cap, or unknown", () => {
-    expect(CTX_SIZES.map((n) => lengthCutIsCtxFull(usage, n))).toEqual(expected.cut);
+    expect(CTX_SIZES.map((n) => lengthCutIsCtxFull(readReportedUsage(usage), n))).toEqual(expected.cut);
   });
 
   it("declared reasoning tokens, cache flags, duration", () => {
-    expect(nativeReasoningTokens(usage)).toBe(expected.reasoning);
+    expect(readReportedUsage(usage).reasoning).toBe(expected.reasoning);
     expect(cacheRapporte(usage, timings)).toBe(expected.cacheReported);
     expect(durationMsFromTimings(timings)).toBe(expected.duration);
     const rec = new RunRecord();
-    rec.compterRequete(usage ?? {}, timings);
+    rec.compterRequete(readReportedUsage(usage), readReportedTimings(timings));
     expect([rec.cumulCacheReported, rec.cumulCacheHits]).toEqual(expected.count);
   });
 
@@ -717,7 +717,7 @@ describe.each(REPORTS)("report: %s", (_name, usage, timings, expected) => {
           cache_creation_input_tokens: Number(usage?.["cache_creation_input_tokens"] ?? 0),
           tool_input_tokens: 40,
         },
-        timings: timings ?? {},
+        timings: readReportedTimings(timings),
         model: "m",
         thinking: "t",
         thinking_tokens: 5,
@@ -743,7 +743,8 @@ describe.each(REPORTS)("report: %s", (_name, usage, timings, expected) => {
           iterThinking: "reasoning",
           iterClean: "",
           rawContentExact: "",
-          rawResponse: { usage: usage ?? {}, partial: false, reasoning_channel_native: true },
+          rawResponse: { partial: false, reasoning_channel_native: true },
+          usage: readReportedUsage(usage),
           gaugeCtxTotal: ctxSize,
           iteration: 1,
         });

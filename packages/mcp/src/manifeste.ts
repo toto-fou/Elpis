@@ -4,7 +4,15 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { comparePointsDeCode, urlsplit, urlunsplit, estDict, reprPy, trimEndChars } from "@elpis/common";
+import {
+  comparePointsDeCode,
+  urlsplit,
+  urlunsplit,
+  estDict,
+  parseJsonNonFinite,
+  reprPy,
+  trimEndChars,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -1087,7 +1095,7 @@ export function load(force = false): Manifest {
     let text = "";
     try {
       text = lireTexteUtf8(p);
-      raw = JSON.parse(text);
+      raw = parseJsonNonFinite(text);
     } catch (e) {
       errors.push(`${path.basename(p)} illisible : ${e instanceof Error ? e.message : String(e)}`);
       raw = null;

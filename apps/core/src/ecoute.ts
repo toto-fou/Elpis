@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { strPy, veritePy } from "@elpis/common";
-import { configFileOf, parseJsonPy } from "@elpis/config";
+import { configFileOf } from "@elpis/config";
 
 import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
@@ -31,7 +31,7 @@ export function hotePourConfig(cfg: Record<string, unknown>): string {
 export function hoteParDefaut(cheminConfig: string, journal?: Journal): string {
   if (!existsSync(cheminConfig)) return "127.0.0.1";
   try {
-    const cfg = parseJsonPy(readFileSync(cheminConfig, "utf-8"));
+    const cfg: unknown = JSON.parse(readFileSync(cheminConfig, "utf-8"));
     if (cfg === null || typeof cfg !== "object" || Array.isArray(cfg))
       throw new TypeError("config.json n'est pas un objet");
     return hotePourConfig(cfg as Record<string, unknown>);

@@ -8,7 +8,7 @@ import Database from "better-sqlite3";
 import {
   bestEffort,
   comparePointsDeCode,
-  formatValeur,
+  generalText,
   hostname,
   port,
   reprPy,
@@ -263,7 +263,7 @@ export function norm(v: unknown): string {
   if (v === null || v === undefined) return "∅";
   if (typeof v === "number") {
     if (Number.isInteger(v)) return BigInt(v).toString();
-    return formatValeur(v, ".9g");
+    return generalText(v, 9);
   }
   if (v instanceof Uint8Array) return Buffer.from(v).toString("utf8");
   if (typeof v === "boolean") return v ? "True" : "False";

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/statistiques.ts — nuages, matrices, calendrier, boîtes, histogramme et chandeliers (port de _chart/compile_echarts.py). */
-import { arrondiPy, comparePointsDeCode, fixePy, formatValeur, versFlottantPy } from "@elpis/common";
+import {
+  arrondiPy,
+  comparePointsDeCode,
+  fixePy,
+  fixedText,
+  generalText,
+  versFlottantPy,
+} from "@elpis/common";
 
 import { ChartDataError } from "../errors";
 import {
@@ -145,9 +152,7 @@ export function cScatter(spec: Spec): [Opt, string] {
         tooltip: { show: false },
         silent: true,
       });
-      spec.notes.fix(
-        `trend: y = ${formatValeur(versFlottantPy(a), ".3g")}*x + ${formatValeur(versFlottantPy(b), ".3g")} (R² = ${fixePy(r2, 2)})`,
-      );
+      spec.notes.fix(`trend: y = ${generalText(a, 3)}*x + ${generalText(b, 3)} (R² = ${fixePy(r2, 2)})`);
     }
   }
   if (spec.opts.trend && !xIsDate && !series.some((x) => String(x["name"]).startsWith("Tendance")))
@@ -776,7 +781,7 @@ export function cCandlestick(spec: Spec): [Opt, string] {
   const last = bougies.at(-1);
   const variation =
     first !== undefined && last !== undefined && first[0]
-      ? `${formatValeur(versFlottantPy((100 * (last[1] - first[0])) / first[0]), "+.1f")} %`
+      ? `${fixedText((100 * (last[1] - first[0])) / first[0], 1, { sign: true })} %`
       : "—";
   return [o, `candlestick · ${cats.length} periods · change ${variation}`];
 }

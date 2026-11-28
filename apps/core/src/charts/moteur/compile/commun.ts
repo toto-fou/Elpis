@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/commun.ts — briques communes des compilateurs ECharts : mise en forme française, catégories × séries, options de base (port de _chart/compile_echarts.py, début). */
-import { comparePointsDeCode, FlottantPy, formatValeur, versFlottantPy, trimEndChars } from "@elpis/common";
+import { comparePointsDeCode, FlottantPy, fixedText, versFlottantPy, trimEndChars } from "@elpis/common";
 
 import { ChartDataError } from "../errors";
 import {
@@ -76,8 +76,8 @@ export function fr(v: number | null, unit = "", digits = 2): string {
   else if (a >= 1e6) [s, suf] = [v / 1e6, " M"];
   else if (a >= 1e4) [s, suf] = [v / 1e3, " k"];
   let txt = digits
-    ? trimEndChars(trimEndChars(formatValeur(versFlottantPy(s), `,.${digits}f`), "0"), ".")
-    : formatValeur(versFlottantPy(s), ",.0f");
+    ? trimEndChars(trimEndChars(fixedText(s, digits, { grouping: true }), "0"), ".")
+    : fixedText(s, 0, { grouping: true });
   txt = txt.replaceAll(",", ESPACE_FINE).replaceAll(".", ",").replaceAll("-", "−");
   const sep = unit ? ESPACE_FINE : "";
   return !suf || !unit ? `${txt}${suf}${sep}${unit}` : `${txt}${suf}${unit}`;

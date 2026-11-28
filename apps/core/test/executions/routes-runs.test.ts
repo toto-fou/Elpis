@@ -57,7 +57,9 @@ describe("masquage des secrets et argument principal (vecteurs Python)", () => {
   });
 
   it("argument qui résume l'appel, tronqué ; repli sur le texte brut", () => {
-    expect(V.arguments.map(argumentPrincipal)).toEqual(V.arguments_principaux);
+    // Retired spelling: the vector shows a call with no arguments (`null`) as Python's "None"; it is shown empty.
+    const attendus = V.arguments_principaux.map((v, i) => (V.arguments[i] === null ? "" : v));
+    expect(V.arguments.map(argumentPrincipal)).toEqual(attendus);
   });
 });
 

@@ -46,14 +46,14 @@ afterEach(async () => {
 });
 
 describe("mesures d'une exécution", () => {
-  it("jetons, timings et attentes tolérants (illisible ou négatif ignoré), familles d'outils en JSON ASCII trié", () => {
+  it("jetons, timings et attentes (négatif ou rapport illisible ignoré), familles d'outils en JSON ASCII trié", () => {
     const e = new Execution({ id: "chat-x", kind: "chat" });
-    e.addUsage({ source: "chat", status: " ", input_tokens: "12", output_tokens: "1.5", tool_tokens: -3 });
-    e.addLlmCall({ prompt_ms: "12.7", predicted_ms: -5 });
+    e.addUsage({ source: "chat", status: " ", input_tokens: 12, output_tokens: 1.5, tool_tokens: -3 });
+    e.addLlmCall({ prompt_ms: 12.7, predicted_ms: -5 });
+    // Retired rows: timings given as text or as a boolean ("12.7", true) are a report that does not read: the call counts, no duration.
     e.addLlmCall({ prompt_ms: "abc", predicted_ms: true });
     e.addLlmCall([1]);
-    e.addWait([]);
-    e.addWait("40");
+    e.addWait(40);
     e.addToolCall("é", "error");
     e.addToolCall("", "success");
     e.addFiles([{ path: "a" }, "a", 3, { path: "" }, "b"]);
@@ -61,12 +61,12 @@ describe("mesures d'une exécution", () => {
     const ligne = e.row();
     expect([ligne["input_tokens"], ligne["output_tokens"], ligne["tool_tokens"], ligne["status"]]).toEqual([
       12,
-      0,
+      1,
       0,
       "ok",
     ]);
     expect([ligne["llm_calls"], ligne["prefill_ms"], ligne["decode_ms"], ligne["wait_ms"]]).toEqual([
-      3, 12, 1, 40,
+      3, 12, 0, 40,
     ]);
     expect([ligne["tool_families"], ligne["tool_errors"], ligne["files_changed"]]).toEqual([
       '{"other": 1, "\\u00e9": 1}',
@@ -101,7 +101,7 @@ describe("portée d'exécution", () => {
     installerEchantillonneurBac(async (uid) => (vus.push(uid), { cpu_pct: vus.length * 10, mem_mb: 64 }));
     reglerExecutionsPourTests({ dormir: () => new Promise((ok) => setImmediate(ok)) });
     let fille: Execution | null = null;
-    const e = await runScope("chat", { userId: "7" }, async (ex) => {
+    const e = await runScope("chat", { userId: 7 }, async (ex) => {
       await runScope("subagent", { userId: 7 }, async (f) => {
         fille = f;
         await new Promise((ok) => setTimeout(ok, 20));

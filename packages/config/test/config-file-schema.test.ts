@@ -858,3 +858,110 @@ describe("session settings and token policy keys (read by packages/auth)", () =>
     expect(configFileOf(raw).security.session.idle_timeout_sec).toBe(8);
   });
 });
+
+describe("skins: the personal-skin gates and the per-skin choices", () => {
+  const skins = (section: unknown) => read({ skins: section });
+
+  it("absent section: the defaults", () => {
+    for (const section of [undefined, null, {}, "x", 5, [1]])
+      expect(skins(section).file.skins).toEqual({
+        dir: null,
+        enabled: {},
+        default: null,
+        user_custom: true,
+        user_max: 10,
+      });
+  });
+
+  it("user_custom fails closed: only an absent key is on by default", () => {
+    for (const value of [true, 1, "yes", " On "])
+      expect(skins({ user_custom: value }).file.skins.user_custom).toBe(true);
+    for (const value of [false, 0, "off", null]) {
+      const r = skins({ user_custom: value });
+      expect([r.file.skins.user_custom, r.fallbacks]).toEqual([false, []]);
+    }
+    for (const value of ["", " ", "maybe", [], {}, 2]) {
+      const r = skins({ user_custom: value });
+      expect([r.file.skins.user_custom, r.fallbacks]).toEqual([
+        false,
+        [{ path: "skins.user_custom", reason: "expected a boolean", restrictive: true }],
+      ]);
+    }
+  });
+
+  it("user_max fails closed: an unreadable value allows no personal skin", () => {
+    for (const [value, expected] of [
+      [0, 0],
+      [7, 7],
+      ["12", 12],
+      [-3, -3],
+    ] as const)
+      expect(skins({ user_max: value }).file.skins.user_max).toBe(expected);
+    expect(skins({ user_max: 2.5 }).file.skins.user_max).toBe(2);
+    for (const value of [null, "", "abc", true, [], {}]) {
+      const r = skins({ user_max: value });
+      expect([r.file.skins.user_max, r.fallbacks.map((f) => [f.path, f.restrictive])]).toEqual([
+        0,
+        [["skins.user_max", true]],
+      ]);
+    }
+  });
+
+  it("default: text as written, blank included (the slate skin has the empty id); any other form is unset", () => {
+    for (const value of ["kiki", "", " ", " kiki "])
+      expect(skins({ default: value }).file.skins.default).toBe(value);
+    expect(skins({ default: null }).file.skins.default).toBeNull();
+    for (const value of [5, true, ["kiki"], {}]) {
+      const r = skins({ default: value });
+      expect([r.file.skins.default, r.fallbacks.map((f) => f.path)]).toEqual([null, ["skins.default"]]);
+    }
+  });
+
+  it("enabled: every declared entry is read, and one that does not read is off, traced", () => {
+    const r = skins({
+      enabled: {
+        a: true,
+        b: false,
+        c: "off",
+        d: "Yes",
+        e: 1,
+        f: 0,
+        g: null,
+        h: "",
+        i: "maybe",
+        j: [],
+        k: { x: 1 },
+      },
+    });
+    expect(r.file.skins.enabled).toEqual({
+      a: true,
+      b: false,
+      c: false,
+      d: true,
+      e: true,
+      f: false,
+      g: false,
+      h: false,
+      i: false,
+      j: false,
+      k: false,
+    });
+    expect(r.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([
+      ["skins.enabled", false],
+      ["skins.enabled", false],
+      ["skins.enabled", false],
+    ]);
+    for (const value of [5, "x", [true], true]) {
+      const t = skins({ enabled: value });
+      expect([t.file.skins.enabled, t.fallbacks.map((f) => f.path)]).toEqual([{}, ["skins.enabled"]]);
+    }
+    expect(skins({ enabled: null }).file.skins.enabled).toEqual({});
+  });
+
+  it("enabled: an own __proto__ entry is dropped and listed, and the view reads back as is", () => {
+    const raw = JSON.parse('{"skins": {"enabled": {"__proto__": true, "kiki": false}}}') as unknown;
+    const { file, fallbacks } = read(raw);
+    expect(file.skins.enabled).toEqual({ kiki: false });
+    expect(fallbacks.map((f) => f.path)).toEqual(["skins.enabled"]);
+  });
+});

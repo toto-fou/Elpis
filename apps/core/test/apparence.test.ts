@@ -109,6 +109,13 @@ async function capturer(f: () => unknown): Promise<Resultat> {
   }
 }
 
+/** A manifest whose `darkBase` is text or a list: the form only Python truthiness accepted. */
+function darkBaseTruthy(donnees: unknown): boolean {
+  if (typeof donnees !== "object" || donnees === null || !("darkBase" in donnees)) return false;
+  const v = donnees.darkBase;
+  return typeof v === "string" || Array.isArray(v);
+}
+
 describe("validations pures (vecteurs)", () => {
   it("noms d'images : ASCII seulement, extension et type", () => {
     for (const c of V.noms_images) {
@@ -145,6 +152,13 @@ describe("validations pures (vecteurs)", () => {
     for (const c of V.manifestes) {
       // Retired here, covered by the stored-skin test below: 40 emoji are 80 UTF-16 units, over the editor's cap.
       if (astral(c.donnees) && !("erreur" in c)) continue;
+      // Retired: a text or list `darkBase` was read by Python truthiness; it is refused ("darkBase : booléen attendu.").
+      if (darkBaseTruthy(c.donnees)) {
+        expect(() => validateManifest(c.donnees, { hasCss: c.has_css })).toThrow(
+          "darkBase : booléen attendu.",
+        );
+        continue;
+      }
       const { donnees, has_css, ...attendu } = c;
       expect(
         await capturer(() => validateManifest(donnees, { hasCss: has_css })),

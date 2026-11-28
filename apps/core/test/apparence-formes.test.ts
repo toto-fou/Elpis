@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/apparence-formes.test.ts — formes lues par les skins : clés `skins.*` de config.json, registres intégrés, manifestes stockés, écritures de l'état. */
+/** apps/core/test/apparence-formes.test.ts — forms the skins read and write: the `skins.*` keys of config.json, the built-in registries, stored manifests, the state writes. */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { brancherJournal } from "@elpis/common";
 import { config, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { persoActif, persoMax } from "../src/appearance/comptes-perso";
+import { parseAliasTable, parseBuiltinRegistry, parseMascotRegistry } from "../src/appearance/skin-schema";
 import { setState } from "../src/appearance/ecritures";
 import {
   aliasDe,
@@ -16,55 +18,59 @@ import {
   isEnabled,
   listSkins,
   mascotsCatalogue,
+  normalizeManifest,
   paletteAdmise,
   pluginSkins,
   resolveUserSkin,
+  SkinError,
   viderCachesSkins,
 } from "../src/appearance/skins";
 
-let dossier = "";
-let restaurer: (() => void) | null = null;
+let workDir = "";
+let restore: (() => void) | null = null;
 
 beforeEach(() => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-formes-skins-"));
-  mkdirSync(join(dossier, "user_skins"));
-  writeFileSync(join(dossier, "config.json"), "{}");
-  restaurer = surchargerConfig({
-    CONFIG_JSON_PATH: join(dossier, "config.json"),
-    SKINS_DIR: join(dossier, "user_skins"),
+  workDir = mkdtempSync(join(tmpdir(), "elpis-formes-skins-"));
+  mkdirSync(join(workDir, "user_skins"));
+  writeFileSync(join(workDir, "config.json"), "{}");
+  restore = surchargerConfig({
+    CONFIG_JSON_PATH: join(workDir, "config.json"),
+    SKINS_DIR: join(workDir, "user_skins"),
   });
   viderCachesSkins();
   invalidateConfigCache();
 });
 
 afterEach(() => {
-  restaurer?.();
+  restore?.();
   viderCachesSkins();
   invalidateConfigCache();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(workDir, { recursive: true, force: true });
 });
 
-function ecrireConfig(skins: unknown): void {
+function writeConfig(skins: unknown): void {
   writeFileSync(config.CONFIG_JSON_PATH, JSON.stringify({ skins }));
   invalidateConfigCache();
 }
 
-describe("skins.user_custom et skins.user_max", () => {
+describe("skins.user_custom and skins.user_max", () => {
   const custom: [string, unknown, boolean][] = [
     ["absent", undefined, true],
     ["true", true, true],
     ["false", false, false],
-    ["null", null, true],
-    ["0", 0, true],
+    ["null", null, false],
+    ["0", 0, false],
     ["1", 1, true],
-    ["text false", "false", true],
-    ["text off", "off", true],
-    ["empty text", "", true],
-    ["list", [], true],
+    ["text false", "false", false],
+    ["text off", "off", false],
+    ["text yes", "yes", true],
+    ["empty text", "", false],
+    ["list", [], false],
+    ["object", {}, false],
   ];
-  it.each(custom)("user_custom %s", (_nom, valeur, attendu) => {
-    ecrireConfig(valeur === undefined ? {} : { user_custom: valeur });
-    expect(persoActif()).toBe(attendu);
+  it.each(custom)("user_custom %s", (_name, value, expected) => {
+    writeConfig(value === undefined ? {} : { user_custom: value });
+    expect(persoActif()).toBe(expected);
   });
 
   const max: [string, unknown, number][] = [
@@ -72,22 +78,22 @@ describe("skins.user_custom et skins.user_max", () => {
     ["0", 0, 0],
     ["5", 5, 5],
     ["1000", 1000, 1000],
-    ["negative", -1, 10],
-    ["fraction", 2.5, 10],
+    ["negative", -1, 0],
+    ["fraction", 2.5, 2],
     ["integral float", 3.0, 3],
-    ["text", "5", 10],
-    ["null", null, 10],
-    ["true", true, 10],
-    ["word", "abc", 10],
+    ["text", "5", 5],
+    ["null", null, 0],
+    ["true", true, 0],
+    ["word", "abc", 0],
   ];
-  it.each(max)("user_max %s", (_nom, valeur, attendu) => {
-    ecrireConfig(valeur === undefined ? {} : { user_max: valeur });
-    expect(persoMax()).toBe(attendu);
+  it.each(max)("user_max %s", (_name, value, expected) => {
+    writeConfig(value === undefined ? {} : { user_max: value });
+    expect(persoMax()).toBe(expected);
   });
 });
 
 describe("skins.default", () => {
-  const defauts: [string, unknown, string][] = [
+  const defaults: [string, unknown, string][] = [
     ["absent", undefined, "elpis"],
     ["elpis", "elpis", "elpis"],
     ["built-in", "kiki", "kiki"],
@@ -99,45 +105,45 @@ describe("skins.default", () => {
     ["list", ["kiki"], "elpis"],
     ["merged alias", "parchemin", "elpis"],
   ];
-  it.each(defauts)("default %s", (_nom, valeur, attendu) => {
-    ecrireConfig(valeur === undefined ? {} : { default: valeur });
-    expect(defaultSkin()).toBe(attendu);
+  it.each(defaults)("default %s", (_name, value, expected) => {
+    writeConfig(value === undefined ? {} : { default: value });
+    expect(defaultSkin()).toBe(expected);
   });
 });
 
 describe("skins.enabled", () => {
   // kiki is off by default, llamacpp is on by default.
-  const choix: [string, unknown, boolean, boolean][] = [
+  const choices: [string, unknown, boolean, boolean][] = [
     ["true", true, true, true],
     ["false", false, false, false],
     ["null", null, false, false],
     ["1", 1, true, true],
     ["0", 0, false, false],
     ["text true", "true", true, true],
-    ["text false", "false", true, true],
-    ["text off", "off", true, true],
+    ["text false", "false", false, false],
+    ["text off", "off", false, false],
     ["empty text", "", false, false],
-    ["word", "x", true, true],
+    ["word", "x", false, false],
     ["empty list", [], false, false],
-    ["list", [1], true, true],
+    ["list", [1], false, false],
     ["empty object", {}, false, false],
-    ["object", { a: 1 }, true, true],
+    ["object", { a: 1 }, false, false],
   ];
-  it.each(choix)("entry %s", (_nom, valeur, kiki, llama) => {
-    ecrireConfig({ enabled: { kiki: valeur, llamacpp: valeur } });
+  it.each(choices)("entry %s", (_name, value, kiki, llama) => {
+    writeConfig({ enabled: { kiki: value, llamacpp: value } });
     expect([isEnabled("kiki"), isEnabled("llamacpp")]).toEqual([kiki, llama]);
   });
 
   it("absent entries: built-in defaults; a non-object `enabled` is ignored", () => {
     for (const enabled of [undefined, null, 5, "x", [], ["kiki"]]) {
-      ecrireConfig(enabled === undefined ? {} : { enabled });
+      writeConfig(enabled === undefined ? {} : { enabled });
       expect([isEnabled("kiki"), isEnabled("llamacpp"), isEnabled("")]).toEqual([false, true, true]);
     }
   });
 
   it("a non-object skins section reads as empty", () => {
     for (const section of [5, "x", [], null, true]) {
-      ecrireConfig(section);
+      writeConfig(section);
       expect([persoActif(), persoMax(), defaultSkin(), isEnabled("kiki")]).toEqual([
         true,
         10,
@@ -148,13 +154,13 @@ describe("skins.enabled", () => {
   });
 
   it("a merged old skin that was enabled turns on its target; the default and slate stay on", () => {
-    ecrireConfig({ enabled: { parchemin: true, elpis: false, "": false } });
+    writeConfig({ enabled: { parchemin: true, elpis: false, "": false } });
     expect([isEnabled("elpis"), isEnabled("")]).toEqual([true, true]);
     expect(isEnabled("parchemin")).toBe(false);
   });
 
   it("a stored value other than text for an id of the file is not an unknown skin", () => {
-    ecrireConfig({ enabled: { "unknown-skin": true, __proto__x: 1 } });
+    writeConfig({ enabled: { "unknown-skin": true, __proto__x: 1 } });
     expect(listSkins(true).map((s) => s["id"])).toEqual([
       "elpis",
       "",
@@ -169,7 +175,7 @@ describe("skins.enabled", () => {
   });
 
   it("resolveUserSkin follows the choices", () => {
-    ecrireConfig({ enabled: { kiki: true, llamacpp: false } });
+    writeConfig({ enabled: { kiki: true, llamacpp: false } });
     expect([
       resolveUserSkin("kiki"),
       resolveUserSkin("llamacpp"),
@@ -181,50 +187,50 @@ describe("skins.enabled", () => {
   });
 });
 
-/** Racine d'un projet factice dont les registres intégrés sont donnés. */
-function projetAvec(skins: unknown, mascottes?: unknown): () => void {
-  const racine = join(dossier, "projet");
-  mkdirSync(join(racine, "frontend/css/skins"), { recursive: true });
-  mkdirSync(join(racine, "frontend/assets/mascotte"), { recursive: true });
-  writeFileSync(join(racine, "frontend/css/skins/skins.json"), JSON.stringify(skins));
+/** A fake project root holding the given built-in registries. */
+function projectWith(skins: unknown, mascottes?: unknown): () => void {
+  const root = join(workDir, "projet");
+  mkdirSync(join(root, "frontend/css/skins"), { recursive: true });
+  mkdirSync(join(root, "frontend/assets/mascotte"), { recursive: true });
+  writeFileSync(join(root, "frontend/css/skins/skins.json"), JSON.stringify(skins));
   if (mascottes !== undefined)
-    writeFileSync(join(racine, "frontend/assets/mascotte/mascottes.json"), JSON.stringify(mascottes));
+    writeFileSync(join(root, "frontend/assets/mascotte/mascottes.json"), JSON.stringify(mascottes));
   viderCachesSkins();
-  return surchargerConfig({ PROJECT_ROOT: racine });
+  return surchargerConfig({ PROJECT_ROOT: root });
 }
 
-describe("registre des skins intégrés", () => {
+describe("built-in skin registry", () => {
   it("an entry is read as written; the others are skipped", () => {
-    const r = projetAvec({
+    const r = projectWith({
       skins: [
         { id: "", label: "Ardoise", desc: "d", sw: ["a", "b", "c"], enabled_by_default: false },
-        { id: "un", label: "", sw: ["a"], brand: { name: "Un" }, mascot: "m", palettes: [{ id: "x" }] },
+        { id: "one", label: "", sw: ["a"], brand: { name: "Un" }, mascot: "m", palettes: [{ id: "x" }] },
         { id: 5, label: "Bad id" },
         "text",
         null,
         ["list"],
         { label: "No id" },
-        { id: "deux", enabled_by_default: null },
-        { id: "trois", enabled_by_default: "false" },
-        { id: "quatre", enabled_by_default: 0 },
+        { id: "two", enabled_by_default: null },
+        { id: "three", enabled_by_default: "false" },
+        { id: "four", enabled_by_default: 0 },
       ],
     });
     try {
       expect(builtinSkins().map((s) => [s["id"], s["enabled_by_default"], s["builtin"]])).toEqual([
         ["", false, true],
-        ["un", true, true],
-        ["deux", false, true],
-        ["trois", true, true],
-        ["quatre", false, true],
+        ["one", true, true],
+        ["two", false, true],
+        ["three", false, true],
+        ["four", false, true],
       ]);
       expect(
         listSkins(true).map((s) => [s["id"], s["label"], s["desc"], s["darkBase"], s["sw"], s["enabled"]]),
       ).toEqual([
         ["", "Ardoise", "d", false, ["a", "b", "c"], true],
-        ["un", "un", "", false, ["a"], true],
-        ["deux", "deux", "", false, [], false],
-        ["trois", "trois", "", false, [], true],
-        ["quatre", "quatre", "", false, [], false],
+        ["one", "one", "", false, ["a"], true],
+        ["two", "two", "", false, [], false],
+        ["three", "three", "", false, [], false],
+        ["four", "four", "", false, [], false],
       ]);
       expect(listSkins(true)[1]).toMatchObject({
         brand: { name: "Un" },
@@ -245,7 +251,7 @@ describe("registre des skins intégrés", () => {
       [],
       { skins: [{ id: "x" }] },
     ]) {
-      const r = projetAvec(skins);
+      const r = projectWith(skins);
       try {
         expect(builtinSkins().map((s) => s["id"])).toEqual(["elpis", ""]);
       } finally {
@@ -255,7 +261,7 @@ describe("registre des skins intégrés", () => {
   });
 
   it("aliases: a valid pair is kept, the others are dropped", () => {
-    const r = projetAvec({
+    const r = projectWith({
       skins: [{ id: "", label: "A" }],
       alias: {
         ok: { skin: "elpis", palette: "p" },
@@ -277,7 +283,7 @@ describe("registre des skins intégrés", () => {
   });
 
   it("palettes: an id is admitted only if the skin lists it", () => {
-    const r = projetAvec({
+    const r = projectWith({
       skins: [
         { id: "", label: "A" },
         { id: "p", label: "P", palettes: [{ id: "" }, { id: "x" }, "y", null, { id: 5 }] },
@@ -293,14 +299,14 @@ describe("registre des skins intégrés", () => {
         paletteAdmise("p", null),
         paletteAdmise("q", "x"),
         paletteAdmise("nope", "x"),
-      ]).toEqual(["x", "", "", 5, null, "", ""]);
+      ]).toEqual(["x", "", "", "", "", "", ""]);
     } finally {
       r();
     }
   });
 
   it("mascots: id and label; an unreadable label gives the id; only `apercu: false` hides", () => {
-    const r = projetAvec(
+    const r = projectWith(
       { skins: [{ id: "", label: "A" }] },
       {
         mascottes: [
@@ -321,7 +327,7 @@ describe("registre des skins intégrés", () => {
         { id: "a", label: "A" },
         { id: "b", label: "b" },
         { id: "c", label: "c", apercu: false },
-        { id: "d", label: "5" },
+        { id: "d", label: "d" },
         { id: "e", label: "e" },
       ]);
     } finally {
@@ -331,7 +337,7 @@ describe("registre des skins intégrés", () => {
 
   it("mascots: a registry with nothing usable gives the five originals", () => {
     for (const m of [{ mascottes: [] }, { mascottes: {} }, { mascottes: [{ label: "x" }] }, {}]) {
-      const r = projetAvec({ skins: [{ id: "", label: "A" }] }, m);
+      const r = projectWith({ skins: [{ id: "", label: "A" }] }, m);
       try {
         expect(mascotsCatalogue().map((x) => x["id"])).toEqual([
           "boite_or",
@@ -349,20 +355,20 @@ describe("registre des skins intégrés", () => {
 
 const BASE = { id: "brume", label: "Brume", swatch: ["#111111", "#eeeeee", "#3366ff"] };
 
-/** Skin importé posé tel quel sur disque : ce que `pluginSkins` en lit. */
-function lireStocke(manifeste: unknown, css?: string): Record<string, unknown> | null {
-  const d = join(dossier, "user_skins", "brume");
+/** An imported skin put on disk as given: what `pluginSkins` reads of it. */
+function readStored(manifest: unknown, css?: string): Record<string, unknown> | null {
+  const d = join(workDir, "user_skins", "brume");
   rmSync(d, { recursive: true, force: true });
   mkdirSync(d, { recursive: true });
-  writeFileSync(join(d, "skin.json"), typeof manifeste === "string" ? manifeste : JSON.stringify(manifeste));
+  writeFileSync(join(d, "skin.json"), typeof manifest === "string" ? manifest : JSON.stringify(manifest));
   if (css !== undefined) writeFileSync(join(d, "skin.css"), css);
   viderCachesSkins();
   return pluginSkins()[0] ?? null;
 }
 
-describe("manifeste d'un skin importé relu sur disque", () => {
+describe("manifest of an imported skin read back from disk", () => {
   it("a complete manifest", () => {
-    const e = lireStocke(
+    const e = readStored(
       {
         ...BASE,
         description: " Gris ",
@@ -394,15 +400,13 @@ describe("manifeste d'un skin importé relu sur disque", () => {
     });
   });
 
-  const lisibles: [string, Record<string, unknown>, Record<string, unknown>][] = [
+  const readable: [string, Record<string, unknown>, Record<string, unknown>][] = [
     ["minimal", {}, { desc: "", version: "1.0.0", author: "", license: "", darkBase: false, has_css: false }],
     ["alias desc", { desc: "d" }, { desc: "d" }],
     ["description null beats desc", { description: null, desc: "d" }, { desc: "" }],
     ["alias sw", { swatch: undefined, sw: ["#1", "#2", "#3"] }, { sw: ["#1", "#2", "#3"] }],
     ["darkBase 1", { darkBase: 1 }, { darkBase: true }],
     ["darkBase 0", { darkBase: 0 }, { darkBase: false }],
-    ["darkBase text", { darkBase: "x" }, { darkBase: true }],
-    ["darkBase list", { darkBase: [] }, { darkBase: false }],
     ["tokens empty list", { tokens: [] }, { tokens: { light: {}, dark: {} } }],
     [
       "tokens null mode",
@@ -416,34 +420,78 @@ describe("manifeste d'un skin importé relu sur disque", () => {
     ["css empty", { css: "" }, { has_css: false }],
     ["unknown fields", { extra: 5, mascot: "x" }, {}],
   ];
-  it.each(lisibles)("%s", (_nom, ajout, attendu) => {
-    const m: Record<string, unknown> = { ...BASE, ...ajout };
+  it.each(readable)("%s", (_name, extra, expected) => {
+    const m: Record<string, unknown> = { ...BASE, ...extra };
     for (const k of Object.keys(m)) if (m[k] === undefined) delete m[k];
-    expect(lireStocke(m)).toMatchObject(attendu);
+    expect(readStored(m)).toMatchObject(expected);
   });
 
-  const ignores: [string, Record<string, unknown>][] = [
-    ["description number", { description: 5 }],
-    ["author number", { author: 5 }],
-    ["author control char", { author: "a\u0001" }],
-    ["license bad", { license: "MIT!" }],
-    ["license too long", { license: "M".repeat(41) }],
-    ["version bad", { version: "1 0" }],
-    ["version too long", { version: "v".repeat(21) }],
-    ["tokens text", { tokens: "x" }],
-    ["tokens extra key", { tokens: { light: {}, dark: {}, extra: {} } }],
-    ["tokens mode text", { tokens: { light: "x" } }],
-    ["token name", { tokens: { light: { accent: "#fff" } } }],
-    ["token value number", { tokens: { light: { "--a": 5 } } }],
-    ["token value url", { tokens: { light: { "--a": "url(x)" } } }],
-    [
-      "too many tokens",
-      { tokens: { light: Object.fromEntries(Array.from({ length: 301 }, (_, i) => [`--t${i}`, "x"])) } },
-    ],
-    ["brand list", { brand: [] }],
-    ["brand text", { brand: "x" }],
-    ["brand name number", { brand: { name: 5 } }],
+  const absentFields: [string, Record<string, unknown>, Record<string, unknown>][] = [
+    ["description number", { description: 5 }, { desc: "" }],
+    ["author number", { author: 5 }, { author: "" }],
+    ["author control char", { author: "a\u0001" }, { author: "" }],
+    ["license bad", { license: "MIT!" }, { license: "" }],
+    ["license too long", { license: "M".repeat(41) }, { license: "" }],
+    ["version bad", { version: "1 0" }, { version: "1.0.0" }],
+    ["version too long", { version: "v".repeat(21) }, { version: "1.0.0" }],
+    ["darkBase text", { darkBase: "x" }, { darkBase: false }],
+    ["darkBase list", { darkBase: [1] }, { darkBase: false }],
+    ["brand list", { brand: [] }, {}],
+    ["brand text", { brand: "x" }, {}],
+    ["brand name number", { brand: { name: 5 } }, {}],
+  ];
+  it.each(absentFields)("a skin whose %s is listed with that field absent", (_name, extra, expected) => {
+    const e = readStored({ ...BASE, ...extra });
+    expect(e).toMatchObject(expected);
+    expect(e).not.toHaveProperty("brand");
+  });
+
+  it("a field that does not read is traced with the skin and the field, never the value", () => {
+    const warnings: string[] = [];
+    brancherJournal(() => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (...a: unknown[]) => void warnings.push(a.join(" ")),
+      error: () => undefined,
+    }));
+    try {
+      const d = join(workDir, "user_skins", "trace-skin");
+      mkdirSync(d);
+      writeFileSync(
+        join(d, "skin.json"),
+        JSON.stringify({
+          ...BASE,
+          id: "trace-skin",
+          author: 987654321,
+          tokens: { light: { "--a": "url(secret)" } },
+        }),
+      );
+      viderCachesSkins();
+      expect(pluginSkins().map((e) => e.id)).toEqual(["trace-skin"]);
+      expect(warnings.filter((w) => w.includes("trace-skin"))).toHaveLength(2);
+      expect(warnings.join("\n")).toContain("[skins] skin trace-skin: field author unreadable");
+      expect(warnings.join("\n")).toContain("[skins] skin trace-skin: a token of Jetons clairs unreadable");
+      expect(warnings.join("\n")).not.toMatch(/987654321|secret/u);
+    } finally {
+      brancherJournal(null);
+    }
+  });
+
+  it("tokens: what does not read is left out, the rest is kept", () => {
+    const tokensOf = (tokens: unknown): unknown => readStored({ ...BASE, tokens })?.["tokens"];
+    expect(tokensOf("x")).toEqual({ light: {}, dark: {} });
+    expect(tokensOf({ light: {}, dark: {}, extra: { "--a": "1" } })).toEqual({ light: {}, dark: {} });
+    expect(tokensOf({ light: "x", dark: { "--d": "4" } })).toEqual({ light: {}, dark: { "--d": "4" } });
+    expect(
+      tokensOf({ light: { "--a": "1", bad: "x", "--b": "url(x)", "--n": 5, "--c": "3" }, dark: [] }),
+    ).toEqual({ light: { "--a": "1", "--c": "3" }, dark: {} });
+    const nombreux = Object.fromEntries(Array.from({ length: 301 }, (_, i) => [`--t${i}`, "x"]));
+    expect(Object.keys((tokensOf({ light: nombreux }) as { light: object }).light)).toHaveLength(301);
+  });
+
+  const notListed: [string, Record<string, unknown>][] = [
     ["css other", { css: "other.css" }],
+    ["css number", { css: 5 }],
     ["css announced but absent", { css: "skin.css" }],
     ["swatch two", { swatch: ["#1", "#2"] }],
     ["swatch value", { swatch: ["#1", "url(x)", "#3"] }],
@@ -452,23 +500,24 @@ describe("manifeste d'un skin importé relu sur disque", () => {
     ["label missing", { label: undefined }],
     ["label blank", { label: "  " }],
     ["label number", { label: 5 }],
+    ["label control char", { label: "a\tb" }],
     ["id other", { id: "autre" }],
     ["id number", { id: 5 }],
     ["id reserved", { id: "self" }],
   ];
-  it.each(ignores)("a skin whose %s is not listed", (_nom, ajout) => {
-    const m: Record<string, unknown> = { ...BASE, ...ajout };
+  it.each(notListed)("a skin whose %s is not listed", (_name, extra) => {
+    const m: Record<string, unknown> = { ...BASE, ...extra };
     for (const k of Object.keys(m)) if (m[k] === undefined) delete m[k];
-    expect(lireStocke(m)).toBeNull();
+    expect(readStored(m)).toBeNull();
   });
 
   it("not an object, not JSON, or too big: not listed", () => {
-    for (const m of ["[]", '"x"', "null", "5", "{ pas du json", "{}"]) expect(lireStocke(m), m).toBeNull();
-    expect(lireStocke(JSON.stringify({ ...BASE, description: "x".repeat(300 * 1024) }))).toBeNull();
+    for (const m of ["[]", '"x"', "null", "5", "{ pas du json", "{}"]) expect(readStored(m), m).toBeNull();
+    expect(readStored(JSON.stringify({ ...BASE, description: "x".repeat(300 * 1024) }))).toBeNull();
   });
 
   it("limits of the editor do not apply to a stored skin", () => {
-    const e = lireStocke({
+    const e = readStored({
       ...BASE,
       label: "L".repeat(60),
       description: "D".repeat(300),
@@ -482,16 +531,16 @@ describe("manifeste d'un skin importé relu sur disque", () => {
   });
 });
 
-describe("écriture de l'état dans config.json", () => {
-  const lire = (): unknown => JSON.parse(readFileSync(config.CONFIG_JSON_PATH, "utf-8"));
+describe("writing the state into config.json", () => {
+  const fileContent = (): unknown => JSON.parse(readFileSync(config.CONFIG_JSON_PATH, "utf-8"));
 
   it("an entry that cannot be read is left as it is, the others are changed", async () => {
-    const entrees = { kiki: [1, { a: null }], llamacpp: "maybe", emeraude: null, __odd: { x: 1 } };
-    ecrireConfig({ enabled: entrees, user_max: "7", user_custom: "no", dir: "autre", futur: { a: 1 } });
+    const entries = { kiki: [1, { a: null }], llamacpp: "maybe", emeraude: null, __odd: { x: 1 } };
+    writeConfig({ enabled: entries, user_max: "7", user_custom: "no", dir: "autre", futur: { a: 1 } });
     await setState({ alize: false });
-    expect(lire()).toEqual({
+    expect(fileContent()).toEqual({
       skins: {
-        enabled: { ...entrees, alize: false },
+        enabled: { ...entries, alize: false },
         user_max: "7",
         user_custom: "no",
         dir: "autre",
@@ -501,26 +550,189 @@ describe("écriture de l'état dans config.json", () => {
   });
 
   it("the default is set and enabled; an unreadable current default is only read to decide", async () => {
-    ecrireConfig({ enabled: { kiki: "weird" }, default: 5 });
+    writeConfig({ enabled: { kiki: "weird" }, default: 5 });
     await setState({ llamacpp: false });
-    expect(lire()).toEqual({ skins: { enabled: { kiki: "weird", llamacpp: false }, default: 5 } });
+    expect(fileContent()).toEqual({ skins: { enabled: { kiki: "weird", llamacpp: false }, default: 5 } });
     await setState(null, "kiki");
-    expect(lire()).toEqual({ skins: { enabled: { kiki: true, llamacpp: false }, default: "kiki" } });
+    expect(fileContent()).toEqual({ skins: { enabled: { kiki: true, llamacpp: false }, default: "kiki" } });
   });
 
   it("disabling the default is refused and writes nothing", async () => {
-    ecrireConfig({ enabled: { kiki: "weird" }, default: "kiki" });
-    const avant = readFileSync(config.CONFIG_JSON_PATH, "utf-8");
+    writeConfig({ enabled: { kiki: "weird" }, default: "kiki" });
+    const before = readFileSync(config.CONFIG_JSON_PATH, "utf-8");
     await expect(setState({ kiki: false })).rejects.toThrow("Le skin par défaut ne peut pas être désactivé.");
-    expect(readFileSync(config.CONFIG_JSON_PATH, "utf-8")).toBe(avant);
+    expect(readFileSync(config.CONFIG_JSON_PATH, "utf-8")).toBe(before);
   });
 
   it("a section that is not an object, or an `enabled` that is not, is replaced", async () => {
-    ecrireConfig(5);
+    writeConfig(5);
     await setState({ alize: true });
-    expect(lire()).toEqual({ skins: { enabled: { alize: true } } });
-    ecrireConfig({ enabled: [1], default: "kiki" });
+    expect(fileContent()).toEqual({ skins: { enabled: { alize: true } } });
+    writeConfig({ enabled: [1], default: "kiki" });
     await setState({ alize: true });
-    expect(lire()).toEqual({ skins: { enabled: { alize: true }, default: "kiki" } });
+    expect(fileContent()).toEqual({ skins: { enabled: { alize: true }, default: "kiki" } });
+  });
+});
+
+/** Seeded generator (mulberry32). */
+function generator(seed: number): () => number {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** An arbitrary JSON value; `keys` are the names the readers look at, so that arbitrary values land on them. */
+function arbitrary(next: () => number, keys: readonly string[], depth: number): unknown {
+  const pick = <T>(xs: readonly T[]): T => xs[Math.floor(next() * xs.length)] as T;
+  const r = next();
+  if (r < 0.3 || depth >= 3)
+    return pick<unknown>([
+      "",
+      "x",
+      " a ",
+      "MIT",
+      "skin.css",
+      "--a",
+      "url(x)",
+      0,
+      1,
+      2.5,
+      -1,
+      true,
+      false,
+      null,
+    ]);
+  if (r < 0.5) return Array.from({ length: Math.floor(next() * 4) }, () => arbitrary(next, keys, depth + 1));
+  const o: Record<string, unknown> = {};
+  for (const k of [...keys, "constructor", "__proto__x", "1"])
+    if (next() < 0.5) o[k] = arbitrary(next, keys, depth + 1);
+  return o;
+}
+
+function deepFreeze(v: unknown): unknown {
+  if (typeof v === "object" && v !== null) {
+    Object.freeze(v);
+    for (const x of Object.values(v)) deepFreeze(x);
+  }
+  return v;
+}
+
+const READ_KEYS = [
+  "skins",
+  "alias",
+  "mascottes",
+  "id",
+  "label",
+  "desc",
+  "darkBase",
+  "sw",
+  "enabled_by_default",
+  "brand",
+  "mascot",
+  "palettes",
+  "version",
+  "author",
+  "license",
+  "skin",
+  "palette",
+  "apercu",
+  "name",
+];
+
+describe("arbitrary values", () => {
+  it("the registry readers return a value or the declared TypeError, and leave their input untouched", () => {
+    const next = generator(0x51c1);
+    let read = 0;
+    for (let i = 0; i < 10_000; i++) {
+      const doc = deepFreeze(arbitrary(next, READ_KEYS, 0));
+      for (const parse of [parseBuiltinRegistry, parseAliasTable, parseMascotRegistry]) {
+        try {
+          expect(parse(doc)).toBeDefined();
+          read++;
+        } catch (e) {
+          expect(e, `case ${i}`).toBeInstanceOf(TypeError);
+        }
+      }
+    }
+    expect(read).toBeGreaterThan(2000);
+  });
+
+  it("a manifest being created gives a manifest or a SkinError, and its input is untouched", () => {
+    const next = generator(0x77a1);
+    const keys = [
+      "id",
+      "label",
+      "swatch",
+      "sw",
+      "description",
+      "desc",
+      "version",
+      "author",
+      "license",
+      "darkBase",
+      "tokens",
+      "css",
+      "brand",
+      "light",
+      "dark",
+      "name",
+    ];
+    let accepted = 0;
+    for (let i = 0; i < 10_000; i++) {
+      const base: Record<string, unknown> = { id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"] };
+      const m = deepFreeze({ ...base, ...(arbitrary(next, keys, 1) as object) });
+      try {
+        normalizeManifest(m, { hasCss: next() < 0.5 });
+        accepted++;
+      } catch (e) {
+        expect(e, `case ${i}`).toBeInstanceOf(SkinError);
+      }
+    }
+    expect(accepted).toBeGreaterThan(500);
+  });
+
+  it("stored manifests: every skin that lists has typed fields, and none makes the listing throw", () => {
+    const next = generator(0x9e37);
+    const keys = [
+      "description",
+      "desc",
+      "version",
+      "author",
+      "license",
+      "darkBase",
+      "tokens",
+      "css",
+      "brand",
+      "light",
+      "dark",
+      "name",
+      "--a",
+    ];
+    for (let i = 0; i < 300; i++) {
+      const id = `s${i}`;
+      const m = { id, label: "Nom", swatch: ["#1", "#2", "#3"], ...(arbitrary(next, keys, 1) as object) };
+      mkdirSync(join(workDir, "user_skins", id), { recursive: true });
+      writeFileSync(join(workDir, "user_skins", id, "skin.json"), JSON.stringify({ ...m, id }));
+    }
+    viderCachesSkins();
+    const listed = pluginSkins();
+    expect(listed.length).toBeGreaterThan(30);
+    for (const e of listed) {
+      expect([
+        typeof e.label,
+        typeof e.desc,
+        typeof e.darkBase,
+        typeof e.version,
+        typeof e.author,
+        typeof e.license,
+      ]).toEqual(["string", "string", "boolean", "string", "string", "string"]);
+      for (const mode of [e.tokens?.light ?? {}, e.tokens?.dark ?? {}])
+        for (const [k, v] of Object.entries(mode))
+          expect([/^--[a-z0-9-]{1,48}$/.test(k), typeof v]).toEqual([true, "string"]);
+    }
   });
 });

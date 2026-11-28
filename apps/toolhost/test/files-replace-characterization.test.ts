@@ -8,7 +8,10 @@ import { BacTest, PYTHON } from "@elpis/fichiers/test";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { arreterFilsCalcul } from "../src/files/calcul-execution";
+import { refusalMessage } from "../src/files/pattern-refusals";
 import { preparerRemplaceur, remplacerDansTexte } from "../src/files/remplacement";
+import { verifierRegexSure } from "../src/mcp/fs/edition";
+import { PatternError } from "../src/mcp/fs/pattern";
 import { configTest, dossierTemporaire, entetes, hoteTest } from "./aides";
 import type { HoteTest } from "./aides";
 
@@ -62,17 +65,40 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     true,
     "axb",
-    { error: "Remplacement invalide : \\0 is not supported at position 0; use \\g<0> for the whole match" },
+    {
+      error:
+        "Remplacement invalide : « \\0 » n'est pas accepté ; écrivez \\g<0> ou $& pour tout le texte trouvé.",
+    },
   ],
-  ["x", "\\a", true, true, "axb", { error: "Remplacement invalide : bad escape \\a at position 0" }],
-  ["x", "\\$", true, true, "axb", { error: "Remplacement invalide : bad escape \\$ at position 0" }],
+  [
+    "x",
+    "\\a",
+    true,
+    true,
+    "axb",
+    {
+      error:
+        "Remplacement invalide : « \\a » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
+    },
+  ],
+  [
+    "x",
+    "\\$",
+    true,
+    true,
+    "axb",
+    {
+      error:
+        "Remplacement invalide : « \\$ » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
+    },
+  ],
   [
     "(x)",
     "\\101",
     true,
     true,
     "axb",
-    { error: "Remplacement invalide : invalid group reference 10 at position 1" },
+    { error: "Remplacement invalide : le groupe 10 n'existe pas dans l'expression." },
   ],
   [
     "x",
@@ -80,18 +106,36 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
     true,
     true,
     "axb",
-    { error: "Remplacement invalide : invalid group reference 1 at position 3" },
+    { error: "Remplacement invalide : le groupe 1 n'existe pas dans l'expression." },
   ],
-  ["(x)", "\\g<name>", true, true, "axb", { error: "Remplacement invalide : unknown group name 'name'" }],
+  [
+    "(x)",
+    "\\g<name>",
+    true,
+    true,
+    "axb",
+    { error: "Remplacement invalide : le groupe « name » n'existe pas dans l'expression." },
+  ],
   [
     "x",
     "end\\",
     true,
     true,
     "axb",
-    { error: "Remplacement invalide : bad escape (end of pattern) at position 3" },
+    { error: "Remplacement invalide : barre oblique inverse seule en fin de texte ; doublez-la : \\\\." },
   ],
-  ["x", "\\q", true, true, "axb", { error: "Remplacement invalide : bad escape \\q at position 0" }],
+  [
+    "x",
+    "\\q",
+    true,
+    true,
+    "axb",
+    {
+      error:
+        "Remplacement invalide : « \\q » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
+    },
+  ],
+  ["(x)", "\\g", true, true, "axb", { error: "Remplacement invalide : un groupe nommé s'écrit \\g<nom>." }],
 ];
 
 const ANCHORS_AND_CLASSES: readonly Row[] = [
@@ -113,7 +157,7 @@ const ANCHORS_AND_CLASSES: readonly Row[] = [
     "abc123déf",
     {
       error:
-        'Regex invalide : unsupported construct: \\W inside a character class "\\W" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\W » n'y existe pas entre crochets : écrivez [^\\p{L}\\p{N}_] hors des crochets.",
     },
   ],
   ["\\W+", "-", true, true, "a, b; c", ["a-b-c", 2]],
@@ -147,7 +191,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab a b",
     {
       error:
-        'Regex invalide : unsupported construct: inline flag "(?x)" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?x) » n'y existe pas : écrivez l'expression sans le mode verbeux.",
     },
   ],
   [
@@ -158,7 +202,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "café",
     {
       error:
-        'Regex invalide : unsupported construct: inline flag "(?a)" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?a) » n'y existe pas : seules (?i), (?m) et (?s) sont acceptées, en tête d'expression.",
     },
   ],
   [
@@ -169,7 +213,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "abc ac",
     {
       error:
-        'Regex invalide : unsupported construct: atomic group "(?>" at position 0. This tool takes a JavaScript regular expression; use a lookahead with a backreference or a simpler pattern.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?> » n'y existe pas : utilisez un groupe ordinaire.",
     },
   ],
   [
@@ -180,7 +224,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "aaa",
     {
       error:
-        'Regex invalide : unsupported construct: possessive quantifier "++" at position 1. This tool takes a JavaScript regular expression; use a plain quantifier.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « ++ » n'y existe pas : utilisez un quantificateur ordinaire.",
     },
   ],
   [
@@ -191,7 +235,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab c",
     {
       error:
-        'Regex invalide : unsupported construct: conditional group "(?(" at position 4. This tool takes a JavaScript regular expression; split it into two alternatives.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?( » n'y existe pas : écrivez deux alternatives séparées par |.",
     },
   ],
   [
@@ -202,7 +246,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "a\u2014b",
     {
       error:
-        'Regex invalide : unsupported construct: named character escape "\\N{\u2026}" at position 0. This tool takes a JavaScript regular expression; write the character itself or a \\u{\u2026} escape.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « \\N{\u2026} » n'y existe pas : écrivez le caractère lui-même ou \\u{\u2026}.",
     },
   ],
   [
@@ -213,7 +257,7 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab",
     {
       error:
-        'Regex invalide : unsupported construct: comment group "(?#" at position 1. This tool takes a JavaScript regular expression; remove the comment.',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?# » n'y existe pas : retirez le commentaire.",
     },
   ],
   [
@@ -224,39 +268,46 @@ const PYTHON_ONLY: readonly Row[] = [
     "ab",
     {
       error:
-        'Regex invalide : unsupported construct: inline flags "(?i)" at position 1. This tool takes a JavaScript regular expression; they are only accepted at the very start of the pattern, or scoped as (?i:\u2026).',
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?i) » n'y est acceptée qu'en tête d'expression, ou limitée à un groupe : (?i:\u2026).",
+    },
+  ],
+  [
+    "(?P>x)",
+    "X",
+    true,
+    true,
+    "x",
+    {
+      error:
+        "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?P> » n'y existe pas : nommez un groupe avec (?<nom>\u2026).",
     },
   ],
 ];
 
 const INVALID: readonly Row[] = [
-  ["(", "x", true, true, "a", { error: "Regex invalide : Invalid regular expression: Unterminated group" }],
+  ["(", "x", true, true, "a", { error: "Regex invalide : parenthèse ouvrante sans parenthèse fermante." }],
+  ["[a-", "x", true, true, "a", { error: "Regex invalide : crochet ouvrant sans crochet fermant." }],
+  ["a{2,1}", "x", true, true, "a", { error: "Regex invalide : bornes inversées dans {\u2026}." }],
   [
-    "[a-",
+    "*a",
     "x",
     true,
     true,
     "a",
-    { error: "Regex invalide : Invalid regular expression: Unterminated character class" },
+    { error: "Regex invalide : répétition (*, +, ? ou {\u2026}) sans rien à répéter." },
   ],
-  [
-    "a{2,1}",
-    "x",
-    true,
-    true,
-    "a",
-    { error: "Regex invalide : Invalid regular expression: numbers out of order in {} quantifier" },
-  ],
-  ["*a", "x", true, true, "a", { error: "Regex invalide : Invalid regular expression: Nothing to repeat" }],
-  [
-    "(?P<1a>x)",
-    "x",
-    true,
-    true,
-    "x",
-    { error: "Regex invalide : Invalid regular expression: Invalid capture group name" },
-  ],
+  ["(?P<1a>x)", "x", true, true, "x", { error: "Regex invalide : nom de groupe invalide." }],
   ["\\p{L}+", "L", true, true, "abc", ["L", 1]],
+  [")", "x", true, true, "a", { error: "Regex invalide : parenthèse fermante sans parenthèse ouvrante." }],
+  [
+    "\\p{Foo}",
+    "x",
+    true,
+    true,
+    "a",
+    { error: "Regex invalide : propriété Unicode inconnue dans \\p{\u2026}." },
+  ],
+  ["(?ii:a)", "x", true, true, "a", { error: "Regex invalide : expression mal formée." }],
 ];
 
 /** Accepted by the engine: the replace route's guard refuses the first, the calculation thread's deadline stops a long run of the second. */
@@ -264,6 +315,17 @@ const CATASTROPHIC: readonly Row[] = [
   ["(a+)+$", "x", true, true, "aaa", ["x", 1]],
   ["(a|a)*$", "x", true, true, "aaa", ["xx", 2]],
 ];
+
+/** The guard's refusal as the file browser words it. */
+function guardRefusal(query: string): string {
+  try {
+    verifierRegexSure(query);
+  } catch (e) {
+    if (e instanceof PatternError) return refusalMessage(e);
+    throw e;
+  }
+  throw new Error(`guard accepted: ${query.length} characters`);
+}
 
 function outcome([query, replacement, regex, caseSensitive, text]: Row): Outcome {
   const r = preparerRemplaceur({ query, replacement, regex, caseSensitive });
@@ -285,6 +347,14 @@ describe("replacement engine: what a person types, line by line", () => {
     ].map((r) => [JSON.stringify(r.slice(0, 4)), r] as const),
   )("%s", (_title, row) => {
     expect(outcome(row)).toEqual(row[5]);
+  });
+});
+
+describe("guard wording", () => {
+  it("a pattern over the guard's length is worded in French", () => {
+    expect(guardRefusal("a".repeat(2001))).toBe(
+      "Regex invalide : expression trop longue (2 000 caractères au plus).",
+    );
   });
 });
 
@@ -311,6 +381,7 @@ describe.skipIf(!PYTHON)("POST /api/sandbox/replace preview (sandbox agent witho
     await bac.startAgent(false);
     agent = new AgentClient(bac);
     writeFileSync(path.join(bac.sandboxPath, "a.txt"), "aaa\nabc ac\nyear 2024\n");
+    writeFileSync(path.join(bac.sandboxPath, "bom.txt"), "\uFEFFtitle\n");
   }, 60_000);
 
   afterAll(async () => {
@@ -336,23 +407,70 @@ describe.skipIf(!PYTHON)("POST /api/sandbox/replace preview (sandbox agent witho
   it("a nested quantifier is refused before it runs, as the model's tools refuse it", async () => {
     expect(await preview("(a+)+$", "x")).toEqual({
       status: 400,
-      body: { detail: "Regex invalide : pattern at risk of catastrophic backtracking (nested quantifier)" },
+      body: {
+        detail:
+          "Regex invalide : cette expression risque de tourner sans fin (répétition imbriquée, comme (a+)+) ; simplifiez-la.",
+      },
     });
   });
 
-  it("a JavaScript-only named group is refused by the sandbox agent's preselection", async () => {
+  it("a JavaScript-only named group previews: the thread reads every listed file", async () => {
     expect(await preview("(?<y>\\d+)", "<\\g<y>>")).toEqual({
-      status: 400,
-      body: { detail: "Expression régulière invalide" },
+      status: 200,
+      body: {
+        files: [
+          { path: "a.txt", count: 1, samples: [{ line: 3, before: "year 2024", after: "year <2024>" }] },
+        ],
+        total: 1,
+        truncated: false,
+        skipped: [],
+      },
     });
   });
 
-  it("an atomic group is refused by name", async () => {
+  it("a Unicode property previews, in whatever order the agent lists the files", async () => {
+    expect(await preview("\\p{L}+", "L")).toEqual({
+      status: 200,
+      body: {
+        files: expect.arrayContaining([
+          {
+            path: "a.txt",
+            count: 4,
+            samples: [
+              { line: 1, before: "aaa", after: "L" },
+              { line: 2, before: "abc ac", after: "L L" },
+              { line: 3, before: "year 2024", after: "L 2024" },
+            ],
+          },
+          { path: "bom.txt", count: 1, samples: [{ line: 1, before: "\uFEFFtitle", after: "\uFEFFL" }] },
+        ]),
+        total: 5,
+        truncated: false,
+        skipped: [],
+      },
+    });
+  });
+
+  it("a file whose only match is a byte order mark is in the preview", async () => {
+    expect(await preview("^\\s", "_")).toEqual({
+      status: 200,
+      body: {
+        files: [
+          { path: "bom.txt", count: 1, samples: [{ line: 1, before: "\uFEFFtitle", after: "_title" }] },
+        ],
+        total: 1,
+        truncated: false,
+        skipped: [],
+      },
+    });
+  });
+
+  it("an atomic group is refused by name, in French", async () => {
     expect(await preview("(?>ab|a)c", "X")).toEqual({
       status: 400,
       body: {
         detail:
-          'Regex invalide : unsupported construct: atomic group "(?>" at position 0. This tool takes a JavaScript regular expression; use a lookahead with a backreference or a simpler pattern.',
+          "Regex invalide : cette recherche attend une expression régulière JavaScript ; la tournure « (?> » n'y existe pas : utilisez un groupe ordinaire.",
       },
     });
   });

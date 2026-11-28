@@ -638,7 +638,8 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         })
       ).json(),
     ).toEqual({
-      detail: "Remplacement invalide : bad escape \\q at position 0",
+      detail:
+        "Remplacement invalide : « \\q » n'est pas accepté ; les échappements sont \\n, \\t, \\r et \\\\, les groupes \\1, \\g<nom> ou $1.",
     });
     expect((await appel("POST", "/api/sandbox/replace", { query: "x", replacement: "y" })).json()).toEqual({
       detail: "paths requis pour appliquer",

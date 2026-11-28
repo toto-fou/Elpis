@@ -56,19 +56,7 @@ const RETIRED: ReadonlyMap<string, string> = new Map([
   [rowKey("(?m)^", ">", SEPARATORS), "a multiline ^ also follows U+2028 and U+2029"],
 ]);
 
-/** Recorded refusals that stay refusals, worded after the colon by the JavaScript engine or the template parser. */
-const REWORDED: ReadonlySet<string> = new Set([
-  rowKey("(", "x"),
-  rowKey("[a-", "x"),
-  rowKey("a{2,1}", "x"),
-  rowKey("*a", "x"),
-  rowKey("(?P<1a>x)", "x"),
-  rowKey("(x)", "\\g<1a>"),
-  rowKey("x", "ab\ncd\\2"),
-  rowKey("x", "\\777"),
-  rowKey("(\\w)", "$\u0663"),
-]);
-
+/** A recorded refusal stays a refusal of the same kind; the text after the colon is a French sentence for the person. */
 const refusalKind = (message: string): string => message.slice(0, message.indexOf(" : "));
 
 const json = (x: unknown): unknown => JSON.parse(pyJsonDumps(x));
@@ -97,7 +85,7 @@ describe("remplacement : re.subn de Python", () => {
           continue;
         }
         const recorded = String(c["erreur"]);
-        if (REWORDED.has(k) ? refusalKind(r.erreur) !== refusalKind(recorded) : r.erreur !== recorded)
+        if (refusalKind(r.erreur) !== refusalKind(recorded))
           ecarts.push(`${ctx} : ${r.erreur} ≠ ${recorded}`);
         continue;
       }
@@ -118,14 +106,14 @@ describe("remplacement : re.subn de Python", () => {
     expect(ecarts).toEqual([]);
   });
 
-  it("every retired or reworded row names recorded rows", () => {
+  it("every retired row names recorded rows", () => {
     const keys = new Set(
       V["remplacements"]!.flatMap((c) => [
         rowKey(c["query"] as string, c["replacement"] as string),
         rowKey(c["query"] as string, c["replacement"] as string, c["texte"] as string),
       ]),
     );
-    expect([...RETIRED.keys(), ...REWORDED].filter((k) => !keys.has(k))).toEqual([]);
+    expect([...RETIRED.keys()].filter((k) => !keys.has(k))).toEqual([]);
   });
 
   it("_remplacement : binaire, UTF-8 invalide, BOM, liens et fichiers spéciaux", () => {

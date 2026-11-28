@@ -23,11 +23,11 @@ describe("legacy encryption of the core", () => {
       configurerSecuriteDuCore({});
       expect(cleFernetPresente()).toBe(false);
       expect(existsSync(join(dossier, "user_db", ".encryption_key"))).toBe(false);
-      const cle = Fernet.generateKey();
+      const key = Fernet.generateKey();
       mkdirSync(join(dossier, "user_db"));
-      writeFileSync(join(dossier, "user_db", ".encryption_key"), `${cle}\n`);
+      writeFileSync(join(dossier, "user_db", ".encryption_key"), `${key}\n`);
       configurerSecuriteDuCore({});
-      expect(decryptStrict(tokenOf(cle, "secret é"))).toBe("secret é");
+      expect(decryptStrict(tokenOf(key, "secret é"))).toBe("secret é");
     } finally {
       restaurer();
     }

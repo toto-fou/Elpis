@@ -23,23 +23,26 @@ afterAll(() => {
 describe("legacy key: explicit file", () => {
   it("reads the explicit file and creates nothing, even next to the database", () => {
     const d = dossier();
-    const cle = Fernet.generateKey();
-    const explicite = join(d, "encryption.key");
-    writeFileSync(explicite, `${cle}\n`);
-    configurerChiffrement({ fichierCle: join(d, "user_db", ".encryption_key"), fichierExplicite: explicite });
-    expect(decryptStrict(new Fernet(cle).encrypt(Buffer.from("probe")))).toBe("probe");
+    const key = Fernet.generateKey();
+    const explicitFile = join(d, "encryption.key");
+    writeFileSync(explicitFile, `${key}\n`);
+    configurerChiffrement({
+      fichierCle: join(d, "user_db", ".encryption_key"),
+      fichierExplicite: explicitFile,
+    });
+    expect(decryptStrict(new Fernet(key).encrypt(Buffer.from("probe")))).toBe("probe");
     expect(existsSync(join(d, "user_db"))).toBe(false);
     expect(readdirSync(d)).toEqual(["encryption.key"]);
   });
 
   it("a missing, blank or relative explicit file gives no key and leaves the folder as it is", () => {
     const d = dossier();
-    const vide = join(d, "vide.key");
-    writeFileSync(vide, "  \n");
-    for (const explicite of [join(d, "absente", "encryption.key"), vide, "relatif.key"]) {
-      configurerChiffrement({ fichierCle: join(d, ".encryption_key"), fichierExplicite: explicite });
+    const blank = join(d, "blank.key");
+    writeFileSync(blank, "  \n");
+    for (const explicitFile of [join(d, "absente", "encryption.key"), blank, "relatif.key"]) {
+      configurerChiffrement({ fichierCle: join(d, ".encryption_key"), fichierExplicite: explicitFile });
       expect(cleFernetPresente()).toBe(false);
     }
-    expect(readdirSync(d)).toEqual(["vide.key"]);
+    expect(readdirSync(d)).toEqual(["blank.key"]);
   });
 });

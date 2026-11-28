@@ -73,6 +73,18 @@ describe("IP parsing golden", () => {
     expect(differences.slice(0, 20)).toEqual([]);
   });
 
+  it("a prefix is read as its digits, however many, within the family's bounds", () => {
+    const padded = (n: string): string => `${"0".repeat(5000)}${n}`;
+    expect(parseNetwork(`10.1.2.3/${padded("8")}`)).toEqual({
+      version: 4,
+      adresse: 0x0a000000n,
+      masque: 0xff000000n,
+    });
+    expect(parseNetwork(`fe80::1/${padded("64")}`)?.masque).toBe(((1n << 64n) - 1n) << 64n);
+    expect(parseNetwork(`10.1.2.3/${padded("33")}`)).toBeNull();
+    expect(parseNetwork(`10.1.2.3/${"9".repeat(5000)}`)).toBeNull();
+  });
+
   it("the corpus holds accepted and refused forms of both families and networks", () => {
     expect(ROWS.length).toBeGreaterThanOrEqual(6000);
     const versions = ROWS.map((r) => r[1]?.[0] ?? 0);

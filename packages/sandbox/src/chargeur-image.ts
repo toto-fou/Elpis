@@ -59,10 +59,8 @@ export function imageStateDict(s: ImageLoadState): Dict {
     progress_msg: s.progress_msg,
   };
   if (s.error) d["error"] = s.error;
-  if (s.started_at && s.status === "loading")
-    d["elapsed_s"] = arrondiPy(maintenant() - s.started_at, 1);
-  if (s.started_at && s.finished_at)
-    d["duration_s"] = arrondiPy(s.finished_at - s.started_at, 1);
+  if (s.started_at && s.status === "loading") d["elapsed_s"] = arrondiPy(maintenant() - s.started_at, 1);
+  if (s.started_at && s.finished_at) d["duration_s"] = arrondiPy(s.finished_at - s.started_at, 1);
   return d;
 }
 

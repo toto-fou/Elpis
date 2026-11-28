@@ -30,7 +30,9 @@ describe("engine request body", () => {
   it("a non-finite number and a lone surrogate", () => {
     expect(corpsJsonSortant({ t: Number.NaN }).toString("utf8")).toBe('{"t":null}');
     expect(corpsJsonSortant({ t: Infinity }).toString("utf8")).toBe('{"t":null}');
-    expect(corpsJsonSortant({ s: "a\ud800b" }).toString("utf8")).toBe('{"s":"a\\ud800b"}');
+    expect(thrown(() => corpsJsonSortant({ s: "a\ud800b" }))).toBe("UnicodeEncodeError");
+    expect(thrown(() => corpsJsonSortant({ "k\udc00": 1 }))).toBe("UnicodeEncodeError");
+    expect(corpsJsonSortant({ s: "a\\ud800b 😀" }).toString("utf8")).toBe('{"s":"a\\\\ud800b 😀"}');
   });
 });
 

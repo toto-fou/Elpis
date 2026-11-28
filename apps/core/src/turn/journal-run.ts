@@ -35,7 +35,7 @@ import { configFile } from "@elpis/config";
 import { journal } from "../journal";
 import { cheminExecution } from "../llm/acces-moteurs";
 import { verrousChat } from "./etat";
-import { countOf, textOf } from "./fields";
+import { countOf, textOf, wholeNumber } from "./fields";
 
 const log = journal("uvicorn.error");
 
@@ -396,7 +396,7 @@ function lireCourant(d: string): unknown {
 }
 
 /** The latest run of a chat as `current.json` points to it: the fields read to attach to it, the forwarded ones as stored. */
-export interface CurrentRun {
+interface CurrentRun {
   readonly run_id: string;
   readonly ended: boolean;
   readonly is_continue: boolean;
@@ -477,8 +477,7 @@ export type JournalLine = Dict & { readonly e: Dict };
 
 /** Number of a journal line: its whole number, 0 when it holds none. */
 export function lineNumber(line: JournalLine): number {
-  const s = line["s"];
-  return typeof s === "number" && Number.isFinite(s) ? Math.trunc(s) + 0 : 0;
+  return wholeNumber(line["s"]) ?? 0;
 }
 
 /** Lignes ENTIÈRES à partir de `offset` (octets) → `[entrées, nouvel offset]` ; une ligne partielle attend la lecture suivante. */

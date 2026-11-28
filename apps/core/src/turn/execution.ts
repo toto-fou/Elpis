@@ -69,7 +69,7 @@ import {
   startLoadWatch,
   stopLoadWatch,
 } from "./evenements";
-import { countOf, nonEmptyList } from "./fields";
+import { countOf, nonEmptyList, wholeNumber } from "./fields";
 import { CANCEL_PLACEHOLDER, compactionPourMessage, fcMerge } from "./historique";
 import { erreurPourMessage, JournalEtapes } from "./journal-etapes";
 import { marquerAnnonce, RunJournal } from "./journal-run";
@@ -216,18 +216,13 @@ export function shouldDetachRun(o: {
   return o.detachEnabled || Boolean(o.toolsRan);
 }
 
-/** Token count a turn's metrics report: a finite number, cut to its integer part; anything else reports none. */
-function tokenCount(v: unknown): number | null {
-  return typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) + 0 : null;
-}
-
 /** Occupation du contexte à pousser dans la jauge : le dernier prompt envoyé, sinon l'entrée d'un appel unique ; 0 = rien de fiable. */
 export function kvGaugeUsedTokens(metrics: unknown): number {
   if (!estDict(metrics)) return 0;
-  const last = tokenCount(metrics["last_prompt_tokens"]);
+  const last = wholeNumber(metrics["last_prompt_tokens"]);
   if (last !== null && last > 0) return last;
   if ("submitted_input_tokens" in metrics || metrics["tool_limit_reached"] === true) return 0;
-  return Math.max(0, tokenCount(metrics["input_tokens"]) ?? 0);
+  return Math.max(0, wholeNumber(metrics["input_tokens"]) ?? 0);
 }
 
 /** Occupation RÉELLE du contexte en fin de tour (`{used, total, pct, model, ts}`), sur un moteur qui annonce sa fenêtre ; seul `pct` est borné. */
@@ -314,7 +309,7 @@ function stateMessage(st: Readonly<Dict>): Dict | null {
   return buildStateSystemMessage(
     summary,
     countOf(round),
-    typeof covered === "number" ? Math.trunc(covered) + 0 : 0,
+    wholeNumber(covered) ?? 0,
     typeof turns === "number" ? turns : null,
     typeof ledger === "string" ? ledger : "",
   );

@@ -6,7 +6,6 @@ import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
 export { bootRaw, config, racineDepot } from "./instance";
 export {
-  booleanFromText,
   decimalFromText,
   integerFromText,
   parseConfigFile,

@@ -302,7 +302,7 @@ afterAll(async () => {
   rmSync(racine, { recursive: true, force: true });
 });
 
-const RETIRED_NORMALISATIONS = new Set([5, 6, 7]);
+const RETIRED_NORMALISATIONS = new Set([5, 6]);
 
 describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () => {
   it("archives des quatre périmètres : mêmes membres, dates, droits, avertissements, base, nom et traces", async () => {
@@ -561,7 +561,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
 
   it("configuration distante : normalisation, validation, échéances, messages ssh et commandes", () => {
     V.entree.normalisations.forEach((brut, i) => {
-      // Retired: a setting written with another type than its own (a number for a path or an address, a boolean for a user: Python str()) and 0 standing for the default (Python `or`).
+      // Retired: a setting written with another type than its own (a number for a path or an address, a boolean for a user: Python str()).
       if (RETIRED_NORMALISATIONS.has(i)) return;
       let vu: Dict;
       try {

@@ -160,6 +160,12 @@ export type RemoteConfig = {
   last_send: Pick<LastSend, "at" | "ok" | "ok_at" | "trigger" | "filename" | "error">;
 };
 
+type UnreadableKey = "connector" | "scope" | "known_hosts" | "key_path";
+const UNREADABLE_KEYS: readonly UnreadableKey[] = ["connector", "scope", "known_hosts", "key_path"];
+
+/** Text keys that were present and not text, per normalized configuration: the configuration is invalid while any is listed (never a guessed default). Kept off the object so it is neither stored nor shown. */
+const unreadableOf = new WeakMap<RemoteConfig, readonly UnreadableKey[]>();
+
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 
 /** `normalize_remote_config` : `backup.remote` (config.json or an incoming form) through the config schema, then trimmed and clamped. */
@@ -167,22 +173,25 @@ export function normalizeRemoteConfig(raw: unknown): RemoteConfig {
   const r = configFileOf({ backup: { remote: raw } }).backup.remote;
   const last = readLastSend(estDict(raw) ? raw["last_send"] : undefined);
   const unit = trimWhiteSpace(r.schedule_unit) || "days";
-  return {
+  const unreadable = UNREADABLE_KEYS.filter(
+    (k) => estDict(raw) && raw[k] !== null && raw[k] !== undefined && typeof raw[k] !== "string",
+  );
+  const normalized: RemoteConfig = {
     enabled: r.enabled,
     connector: trimWhiteSpace(r.connector) || "sftp",
     scope: trimWhiteSpace(r.scope) || "full",
     host: trimWhiteSpace(r.host),
-    port: clamp(r.port, 1, 65535),
+    port: r.port === 0 ? 22 : clamp(r.port, 1, 65535),
     user: trimWhiteSpace(r.user),
     remote_path: trimWhiteSpace(r.remote_path),
     dest_path: trimWhiteSpace(r.dest_path),
     strict_host_key_checking: r.strict_host_key_checking,
     schedule_enabled: r.schedule_enabled,
-    schedule_every: clamp(r.schedule_every, 1, 999),
+    schedule_every: r.schedule_every === 0 ? 1 : clamp(r.schedule_every, 1, 999),
     schedule_unit: Object.hasOwn(SCHEDULE_UNITS, unit) ? unit : "days",
     key_path: trimWhiteSpace(r.key_path) || defaultKeyPath(),
     known_hosts: trimWhiteSpace(r.known_hosts) || defaultKnownHosts(),
-    timeout_sec: clamp(r.timeout_sec, 10, 3600),
+    timeout_sec: r.timeout_sec === 0 ? 300 : clamp(r.timeout_sec, 10, 3600),
     last_send: {
       at: last.at,
       ok: last.ok,
@@ -192,6 +201,8 @@ export function normalizeRemoteConfig(raw: unknown): RemoteConfig {
       error: last.error,
     },
   };
+  unreadableOf.set(normalized, unreadable);
+  return normalized;
 }
 
 /** `next_run_at` : prochain envoi automatique (secondes), `null` hors planification. */
@@ -226,8 +237,14 @@ export function getRemoteConfig(): Dict {
 export function validateRemoteConfig(cfg: RemoteConfig): [boolean, string] {
   const v = (k: "host" | "user" | "remote_path" | "known_hosts" | "dest_path"): string => cfg[k];
   const connecteur = cfg.connector;
+  const unreadable = unreadableOf.get(cfg) ?? [];
   if (!(CONNECTORS as readonly string[]).includes(connecteur)) return [false, "Connecteur invalide"];
   if (!(SCOPES as readonly string[]).includes(cfg.scope)) return [false, "Scope invalide"];
+  if (unreadable.includes("connector")) return [false, "Connecteur invalide"];
+  if (unreadable.includes("scope")) return [false, "Scope invalide"];
+  if (connecteur !== "mounted" && unreadable.includes("known_hosts"))
+    return [false, "Chemin known_hosts invalide"];
+  if (connecteur === "sftp" && unreadable.includes("key_path")) return [false, "Chemin de clé invalide"];
   if (connecteur === "rsync") {
     if (!v("host") || !HOST_RE.test(v("host")))
       return [false, "Adresse invalide (caractères autorisés : lettres, chiffres, . _ -)"];
@@ -250,11 +267,13 @@ export function validateRemoteConfig(cfg: RemoteConfig): [boolean, string] {
 /** `save_remote_config` : champs entrants fusionnés sous `backup.remote`, `last_send` existant préservé ; la réponse porte le dernier envoi du fichier d'état. */
 export async function saveRemoteConfig(entrant: unknown): Promise<Dict> {
   const cfg = normalizeRemoteConfig(entrant);
+  const unreadable = unreadableOf.get(cfg) ?? [];
   await sousVerrouConfigJson(() => {
     const complet = lireConfigPourEcrire();
     const backup: Dict = estDict(complet["backup"]) ? complet["backup"] : {};
     const prec: Dict = estDict(backup["remote"]) ? backup["remote"] : {};
     const written: Dict = { ...cfg };
+    if (estDict(entrant)) for (const k of unreadable) written[k] = entrant[k];
     if (estDict(prec["last_send"])) written["last_send"] = prec["last_send"];
     backup["remote"] = written;
     complet["backup"] = backup;

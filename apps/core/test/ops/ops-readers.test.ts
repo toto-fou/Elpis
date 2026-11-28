@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readLastSend } from "../../src/ops/last-send-schema";
-import { normalizeRemoteConfig } from "../../src/ops/sauvegarde-distante";
+import { normalizeRemoteConfig, validateRemoteConfig } from "../../src/ops/sauvegarde-distante";
 import { readUploadReply, readWorkEntry, readWorkSummary } from "../../src/ops/work-reply-schema";
 
 describe("/work entries and summaries", () => {
@@ -35,13 +35,14 @@ describe("/work entries and summaries", () => {
         omitted: 5,
         truncated: true,
       }),
-    ).toEqual({ skipped: [{ path: "p", error: "e" }], omitted: 5, truncated: true });
+    ).toEqual({ skipped: [{ path: "p", error: "e" }], omitted: 5, truncated: true, unreadableNotes: 2 });
     expect(readWorkSummary({ omitted: "9", truncated: "yes" })).toEqual({
       skipped: [],
       omitted: 0,
       truncated: false,
+      unreadableNotes: 0,
     });
-    expect(readWorkSummary(null)).toEqual({ skipped: [], omitted: 0, truncated: false });
+    expect(readWorkSummary(null)).toEqual({ skipped: [], omitted: 0, truncated: false, unreadableNotes: 0 });
   });
 
   it("an upload verdict is ok only when the host says true", () => {
@@ -120,5 +121,23 @@ describe("the protections of the remote backup read from an unreadable value", (
   it("a text setting that is not text takes its default, a padded one is trimmed", () => {
     const c = normalizeRemoteConfig({ host: 5, user: " u ", connector: [] });
     expect([c.host, c.user, c.connector]).toEqual(["", "u", "sftp"]);
+  });
+});
+
+describe("an unreadable text key makes the remote configuration invalid, never a default", () => {
+  const ok = { connector: "sftp", host: "h", user: "u", remote_path: "/r" };
+  it.each([
+    ["connector", 5, "Connecteur invalide"],
+    ["scope", 1, "Scope invalide"],
+    ["known_hosts", ["a"], "Chemin known_hosts invalide"],
+    ["key_path", { a: 1 }, "Chemin de clé invalide"],
+  ])("%s", (key, value, message) => {
+    expect(validateRemoteConfig(normalizeRemoteConfig({ ...ok, [key]: value }))).toEqual([false, message]);
+    expect(validateRemoteConfig(normalizeRemoteConfig(ok))).toEqual([true, ""]);
+  });
+
+  it("0 stands for the default port, timeout and interval", () => {
+    const c = normalizeRemoteConfig({ port: 0, timeout_sec: 0, schedule_every: 0 });
+    expect([c.port, c.timeout_sec, c.schedule_every]).toEqual([22, 300, 1]);
   });
 });

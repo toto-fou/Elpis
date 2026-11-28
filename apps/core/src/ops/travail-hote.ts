@@ -180,10 +180,11 @@ async function copierFlux(
   arcroot: string,
   zip: EcrivainZip,
   incomplets: string[],
-): Promise<Dict> {
+): Promise<{ fin: Dict; unreadable: number }> {
   const it = flux[Symbol.asyncIterator]();
   let courant = await it.next();
   let discarded = false;
+  let unreadable = 0;
   while (!courant.done) {
     const x = courant.value;
     if (Buffer.isBuffer(x)) {
@@ -198,6 +199,7 @@ async function copierFlux(
     const announced = readWorkEntry(x);
     discarded = announced === null;
     if (announced === null) {
+      unreadable++;
       incomplets.push("une entrée illisible de l'hôte — non sauvegardée");
       courant = await it.next();
       continue;
@@ -234,7 +236,7 @@ async function copierFlux(
       }
     }
   }
-  return flux.fin ?? {};
+  return { fin: flux.fin ?? {}, unreadable };
 }
 
 /** Un fichier envoyé sous /work par l'hôte (formulaire `path` + `data`) ; rend sa réponse, ou l'échec du transport en `agent_unavailable`. */
@@ -282,11 +284,12 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
     async sauvegarder(userId, arcroot, zip, skipped) {
       const incomplets: string[] = [];
       let fin: Dict;
+      let unreadable = 0;
       let flux: FluxHote | null = null;
       try {
         const [hote, nom] = await hoteDuCompte(x, userId);
         flux = await ouvrirFlux(hote, userId, nom);
-        fin = await copierFlux(flux, arcroot, zip, incomplets);
+        ({ fin, unreadable } = await copierFlux(flux, arcroot, zip, incomplets));
       } catch (e) {
         if (e instanceof ErreurTravail) {
           skipped.push(`${arcroot} — ${raison(e)} : /work non sauvegardé`);
@@ -308,6 +311,8 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
       if (reste > 0) skipped.push(`${arcroot} — ${reste} autre(s) entrée(s) omise(s)`);
       if (summary.truncated)
         skipped.push(`${arcroot} — sauvegarde tronquée (${BACKUP_WORK_MAX_ENTREES} entrées au plus)`);
+      // An entry or a note the host sent that does not read leaves the account's /work unverified: the archive is marked incomplete.
+      if (unreadable > 0 || summary.unreadableNotes > 0) return false;
       return true;
     },
 

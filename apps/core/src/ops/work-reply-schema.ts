@@ -14,7 +14,7 @@ const workEntrySchema = z.object({
   mode: finite,
 });
 
-export type WorkEntry = z.output<typeof workEntrySchema>;
+type WorkEntry = z.output<typeof workEntrySchema>;
 
 /** The entry a frame announces, `null` (traced once a minute, without the path) when it does not read. */
 export function readWorkEntry(frame: unknown): WorkEntry | null {
@@ -30,12 +30,14 @@ const count = z
 
 const skippedNote = z.object({ path: z.string(), error: z.string() });
 
-export interface WorkSummary {
+interface WorkSummary {
   /** `path — error` of each file the host could not read. */
   readonly skipped: readonly { readonly path: string; readonly error: string }[];
   /** Entries the host left out in total, notes included. */
   readonly omitted: number;
   readonly truncated: boolean;
+  /** Notes that did not read (left out of `skipped`). */
+  readonly unreadableNotes: number;
 }
 
 /** The host's summary frame; a note that does not read is left out (traced), the other fields default to nothing omitted. */
@@ -43,20 +45,28 @@ export function readWorkSummary(fin: unknown): WorkSummary {
   const raw = estDict(fin) ? fin : {};
   const notes = Array.isArray(raw["skipped"]) ? raw["skipped"] : [];
   const skipped: { path: string; error: string }[] = [];
+  let unreadableNotes = 0;
   for (const note of notes) {
     const parsed = skippedNote.safeParse(note);
     if (parsed.success) skipped.push(parsed.data);
-    else
+    else {
+      unreadableNotes++;
       warnThrottled(
         "[backup] unreadable /work skipped note left out",
         new Error("skipped note does not read"),
       );
+    }
   }
-  return { skipped, omitted: count.parse(raw["omitted"]), truncated: raw["truncated"] === true };
+  return {
+    skipped,
+    omitted: count.parse(raw["omitted"]),
+    truncated: raw["truncated"] === true,
+    unreadableNotes,
+  };
 }
 
 /** The verdict of the host on one uploaded file: `ok` only when it says so, `code` and `status` otherwise. */
-export interface UploadReply {
+interface UploadReply {
   readonly ok: boolean;
   readonly code: string;
   readonly status: number;

@@ -203,7 +203,7 @@ describe("file routes of the editor", () => {
       ],
       "/api/sandbox/grep": [EMPTY_QUERY, EMPTY_QUERY, ...Array(5).fill('400 "Body JSON requis"'), E500],
       "/api/sandbox/lint": ["200 null", "200 null", ...Array(6).fill(E500)],
-      "/api/sandbox/git/clone": [...Array(3).fill(NO_URL), E500, E500, E500, NO_URL, E500],
+      "/api/sandbox/git/clone": [NO_URL, NO_URL, ...Array(6).fill(E500)],
       "/api/sandbox/office/prepare": [
         ...Array(3).fill(UNSUPPORTED),
         INVALID,

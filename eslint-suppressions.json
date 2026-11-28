@@ -897,11 +897,6 @@
       "count": 2
     }
   },
-  "apps/core/src/notifications/envoi.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/notifications/routes.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -909,7 +904,7 @@
   },
   "apps/core/src/notifications/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/observability/echantillonneur.ts": {

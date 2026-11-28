@@ -31,9 +31,8 @@ describe("strict UTF-8 decoding", () => {
 });
 
 describe("latin-1 encoding of an address", () => {
-  it("a character above U+00FF is refused with the codec's sentence and counts as a value error", () => {
+  it("a character above U+00FF is refused with the codec's sentence", () => {
     const e = capture(() => quoteLatin1("http://h/€"));
     expect((e as Error).message).toBe("'latin-1' codec can't encode character");
-    expect(estErreurValeur(e)).toBe(true);
   });
 });

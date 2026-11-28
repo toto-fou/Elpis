@@ -391,17 +391,12 @@
   },
   "apps/core/src/executions/chronologie.ts": {
     "elpis/no-python-shim": {
-      "count": 6
-    }
-  },
-  "apps/core/src/executions/registre.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/executions/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/familles/bureau.ts": {

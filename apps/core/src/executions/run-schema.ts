@@ -11,8 +11,6 @@ export const timingsSchema = z.object({
 
 /** An integer column: a JS number, or a bigint on PostgreSQL beyond the safe range. */
 const whole = z.union([z.number(), z.bigint()]).transform(Number);
-/** A REAL column of a run as `getRun` serves it (whole values come wrapped as `{ valeur }` by `lignePy`) or as the database returns it. */
-const real = z.union([z.number(), z.object({ valeur: z.number() }).transform((f) => f.valeur)]);
 
 /** The columns of a `runs` row that the ownership check and the timeline read. */
 export const runViewSchema = z.object({
@@ -24,8 +22,8 @@ export const runViewSchema = z.object({
   chat_id: z.string().nullable(),
   kind: z.string(),
   status: z.string(),
-  started_at: real,
-  ended_at: real.nullable(),
+  started_at: z.number(),
+  ended_at: z.number().nullable(),
 });
 export type RunView = z.infer<typeof runViewSchema>;
 

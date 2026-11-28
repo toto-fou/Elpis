@@ -7,14 +7,11 @@ import {
   bestEffort,
   dormirMs,
   estErreurAnnulation,
-  pyJsonDumps,
-  pyJsonLoads,
+  parseStoredJson,
   readOne,
-  versFlottantPy,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { TABLES } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
@@ -184,7 +181,9 @@ export class Execution {
   }
 
   row(): Record<string, Valeur> {
-    const familles = Object.fromEntries(this.tool_families);
+    const familles = Object.fromEntries(
+      [...this.tool_families].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
     return {
       id: this.id,
       kind: this.kind,
@@ -212,7 +211,7 @@ export class Execution {
       wait_ms: this.wait_ms,
       tool_calls: this.tool_calls,
       tool_errors: this.tool_errors,
-      tool_families: pyJsonDumps(familles, { sortKeys: true }),
+      tool_families: JSON.stringify(familles),
       files_changed: this.fichiers.size,
       sandbox_cpu_peak: this.sandbox_cpu_peak,
       sandbox_mem_peak_mb: this.sandbox_mem_peak_mb,
@@ -243,22 +242,6 @@ export function currentRun(): Execution | null {
   return courante.getStore() ?? null;
 }
 
-/** Colonnes REAL d'une table du schéma : rendues en flottants Python (`1.0`). */
-function colonnesReelles(table: string): ReadonlySet<string> {
-  return new Set(
-    (TABLES.find((t) => t.name === table)?.cols ?? []).filter((c) => c.type === "real").map((c) => c.name),
-  );
-}
-
-/** Ligne lue telle que sqlite3 la rend à Python : REAL en flottants. */
-export function lignePy(table: string, ligne: Dict): Dict {
-  const reels = colonnesReelles(table);
-  const out: Dict = {};
-  for (const [k, v] of Object.entries(ligne))
-    out[k] = reels.has(k) && typeof v === "number" ? versFlottantPy(v) : v;
-  return out;
-}
-
 /** Écrit la ligne (création ou mise à jour) ; best-effort. */
 export async function upsertRun(row: Record<string, Valeur>, x: Executeur | null = base): Promise<boolean> {
   if (x === null) return false;
@@ -282,10 +265,10 @@ export async function upsertRun(row: Record<string, Valeur>, x: Executeur | null
 export async function getRun(x: Executeur, runId: string): Promise<Dict | null> {
   const r = await x.get("SELECT * FROM runs WHERE id = ?", [runId]);
   if (r === undefined) return null;
-  const d = lignePy("runs", r);
+  const d: Dict = { ...r };
   const brut = d["tool_families"];
   const familles = bestEffort("[executions] parse run tool families", () => ({
-    valeur: pyJsonLoads(typeof brut === "string" && brut ? brut : "{}"),
+    valeur: parseStoredJson(typeof brut === "string" && brut ? brut : "{}"),
   }));
   d["tool_families"] = familles === undefined ? {} : familles.valeur;
   return d;

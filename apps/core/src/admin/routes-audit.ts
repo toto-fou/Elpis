@@ -4,9 +4,10 @@ import { randomBytes } from "node:crypto";
 import { finished, Readable } from "node:stream";
 
 import { estInterSite } from "@elpis/auth";
-import { bestEffort, estDict, FlottantPy, HttpError, poserCle } from "@elpis/common";
+import { bestEffort, estDict, HttpError } from "@elpis/common";
+import { schemaCorpsReglagesJournal, schemaCorpsVerificationJournal } from "@elpis/contracts";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
-import { corpsJsonValeurs, entrees, py } from "@elpis/http";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import { cleAuditCourante, etatEcritureAudit, JOUR_AUDIT, verifierJournalAudit } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -77,20 +78,23 @@ function controlerPeriode(du: string | null, au: string | null, max: number): vo
   if (ecartJours(du, au) >= max) throw new HttpError(400, `Période de ${max} jours au plus.`);
 }
 
+/** Query parameters of the journal filters, each empty when absent. */
+const FILTER_PARAMS = {
+  from: textParam().default(""),
+  to: textParam().default(""),
+  action: textParam().default(""),
+  user: textParam().default(""),
+  outcome: textParam().default(""),
+  ip: textParam().default(""),
+  service: textParam().default(""),
+  q: textParam().default(""),
+};
+
 /** Filtres lus dans la query : période (7 derniers jours par défaut), action, compte, résultat, IP, service, texte ; 400 sur une date invalide. */
-function lireFiltres(req: FastifyRequest, maxJours: number): FiltresJournal {
-  const { query } = entrees(req, {
-    query: {
-      from: py.str().defaut(""),
-      to: py.str().defaut(""),
-      action: py.str().defaut(""),
-      user: py.str().defaut(""),
-      outcome: py.str().defaut(""),
-      ip: py.str().defaut(""),
-      service: py.str().defaut(""),
-      q: py.str().defaut(""),
-    },
-  });
+function lireFiltres(
+  query: Readonly<Record<keyof typeof FILTER_PARAMS, string>>,
+  maxJours: number,
+): FiltresJournal {
   const au = query.to || jourUtc(Date.now());
   const du = query.from || (jourValide(au) ? jourUtc(Date.parse(au) - 6 * 86_400_000) : "");
   controlerPeriode(du, au, maxJours);
@@ -139,10 +143,15 @@ export async function rechercheSousPlafond<T>(lire: () => Promise<T>): Promise<T
 
 async function rechercher(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
   exigerLectureConsole(req);
-  const filtres = lireFiltres(req, PERIODE_MAX_JOURS);
-  const { query } = entrees(req, {
-    query: { limit: py.int().defaut(100), cursor: py.str().defaut(""), exclude_markers: py.str().defaut("") },
+  const { query } = parseParams(req, {
+    query: {
+      ...FILTER_PARAMS,
+      limit: intParam().default(100),
+      cursor: textParam().default(""),
+      exclude_markers: textParam().default(""),
+    },
   });
+  const filtres = lireFiltres(query, PERIODE_MAX_JOURS);
   if (query.exclude_markers === "1") filtres.sansMarqueurs = true;
   const page = await rechercheSousPlafond(() =>
     chercherJournal({
@@ -166,8 +175,8 @@ async function rechercher(req: FastifyRequest, rep: FastifyReply): Promise<unkno
 /** Export en flux (POST, sous la garde CSRF ; deux à la fois) : refusé sans trace écrite ; arrêté à la coupure du client ou après 60 s d'inactivité. */
 async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal): Promise<FastifyReply> {
   if (estInterSite(req.headers)) throw new HttpError(403, "Export refusé : requête venue d'un autre site.");
-  const filtres = lireFiltres(req, EXPORT_MAX_JOURS);
-  const { query } = entrees(req, { query: { format: py.str().defaut("csv") } });
+  const { query } = parseParams(req, { query: { ...FILTER_PARAMS, format: textParam().default("csv") } });
+  const filtres = lireFiltres(query, EXPORT_MAX_JOURS);
   if (query.format !== "csv" && query.format !== "jsonl") throw new HttpError(400, "Format csv ou jsonl.");
   const format: FormatExport = query.format;
   if (exportsEnCours >= EXPORTS_MAX)
@@ -229,15 +238,9 @@ async function exporter(req: FastifyRequest, rep: FastifyReply, journal: Journal
 
 /** Vérification des signatures et de la continuité sur la période (une à la fois), listes d'anomalies bornées à 100. */
 async function verifier(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
-  let corps: unknown;
-  try {
-    corps = corpsJsonValeurs(req);
-  } catch {
-    corps = null;
-  }
-  const lu = estDict(corps) ? corps : {};
-  const du = typeof lu["from"] === "string" && lu["from"] ? lu["from"] : null;
-  const au = typeof lu["to"] === "string" && lu["to"] ? lu["to"] : null;
+  const corps = parseBody(req, schemaCorpsVerificationJournal.optional()) ?? {};
+  const du = corps.from || null;
+  const au = corps.to || null;
   controlerPeriode(du, au, PERIODE_MAX_JOURS);
   if (verification) throw new HttpError(429, "Une vérification est déjà en cours.", { "Retry-After": "2" });
   verification = true;
@@ -352,7 +355,7 @@ async function ecrireTest(req: FastifyRequest): Promise<unknown> {
 export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
   /** Réglages relus et réécrits sous le verrou de config.json ; chaque changement est audité (avant, après). */
   async function ecrire(req: FastifyRequest): Promise<Record<string, unknown>> {
-    const corps = corpsJsonValeurs(req);
+    const corps = parseBody(req, schemaCorpsReglagesJournal);
     const dossier = etatEcritureAudit().dossier;
     const [avant, apres, brut] = await sousVerrouConfigJson(
       (): [ReglagesJournal, ReglagesJournal, unknown] => {
@@ -361,16 +364,16 @@ export function creerFamilleAdminAudit(dep: DependancesAdminAudit): Famille {
         const section = securite["audit"];
         const lus = reglagesAvecTemoin(section, dossier);
         // Durée illisible sur disque : un PUT d'un autre champ ne la remplace pas en silence par la valeur par défaut.
-        if (lus.invalide && !(estDict(corps) && Object.hasOwn(corps, "retention_days")))
+        if (lus.invalide && corps.retention_days === undefined)
           throw new HttpError(
             400,
             "La durée de conservation écrite dans config.json est illisible : fixez-la dans ce même enregistrement.",
           );
         const nouveaux = validerReglagesJournal(corps, lus);
-        poserCle(securite, "audit", { ...nouveaux });
+        securite["audit"] = { ...nouveaux };
         writeConfigJson(cfg);
         const valeur = estDict(section) ? section["retention_days"] : undefined;
-        return [lus, nouveaux, valeur instanceof FlottantPy ? valeur.valeur : valeur];
+        return [lus, nouveaux, valeur];
       },
     );
     if (!ecrireTemoinGel(dossier, apres.hold ? apres.hold_reason : null))

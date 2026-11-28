@@ -202,13 +202,13 @@ describe("pool et exécution sur un vrai transport", () => {
       ["en_erreur", cfg()],
     ]);
     expect(await executerOutilMcp(carte, "echo", { x: "é" }, { timeoutS: 5, pool: p })).toBe(
-      '{"args": {"x": "é"}, "meta": null}',
+      '{"args":{"x":"é"},"meta":null}',
     );
     expect(await executerOutilMcp(carte, "erreur", {}, { timeoutS: 5, pool: p })).toBe(
-      '{"error": "Invalid params: x manquant"}',
+      '{"error":"Invalid params: x manquant"}',
     );
     expect(await executerOutilMcp(carte, "en_erreur", {}, { timeoutS: 5, pool: p })).toBe(
-      '{"ok": false, "error": "refus"}',
+      '{"ok":false,"error":"refus"}',
     );
     expect(srv.initialisations).toBeGreaterThan(0);
     expect(p.entree(cfg())?.healthy).toBe(true);

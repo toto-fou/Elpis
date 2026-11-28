@@ -93,7 +93,8 @@ const RESULTS: Row[] = [
   ["result text", "plain", {"v": "plain"}],
   ["result list", [1], {"v": [1]}],
   ["result number", 5, {"v": 5}],
-  ["text json nan", {"content": [{"type": "text", "text": "NaN"}]}, {"v": {"$num": "NaN"}}],
+  // Changed: a bare NaN is no JSON: the text is kept as it is.
+  ["text json nan", {"content": [{"type": "text", "text": "NaN"}]}, {"v": "NaN"}],
   ["text json big int", {"content": [{"type": "text", "text": "12345678901234567890"}]}, {"v": 12345678901234567000}],
   ["text json float", {"content": [{"type": "text", "text": "{\"a\": 1.0}"}]}, {"v": {"a": 1}}],
   ["text json nested", {"content": [{"type": "text", "text": "{\"a\": {\"b\": [1, 2, {\"c\": null}]}}"}]}, {"v": {"a": {"b": [1, 2, {"c": null}]}}}],

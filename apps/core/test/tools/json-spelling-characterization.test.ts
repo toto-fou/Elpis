@@ -20,11 +20,11 @@ const texte = (text: string): Parameters<typeof pickToolPayload>[0] => ({
 describe("envelopes the model reads", () => {
   it("timeout and unknown tool", async () => {
     expect(toolTimeoutJson("t", 5)).toBe(
-      '{"ok": false, "error": "timeout", "message": "Tool \'t\' did not answer within 5 s: the wait was abandoned and it may still be running on the server.", ' +
-        '"fix": "Check the state (files, repository, processes) before retrying, then retry a narrower or faster action, or split the work into smaller steps."}',
+      '{"ok":false,"error":"timeout","message":"Tool \'t\' did not answer within 5 s: the wait was abandoned and it may still be running on the server.",' +
+        '"fix":"Check the state (files, repository, processes) before retrying, then retry a narrower or faster action, or split the work into smaller steps."}',
     );
     expect(await executerOutilMcp(new Map(), "zz", {}, { timeoutS: 1 })).toMatch(
-      /^\{"ok": false, "error": "tool_not_available", "message": "zz is not available/u,
+      /^\{"ok":false,"error":"tool_not_available","message":"zz is not available/u,
     );
   });
 });
@@ -36,7 +36,7 @@ describe("MCP text result read as JSON", () => {
       s: "é",
       n: 12345678901234567000,
     });
-    expect(pickToolPayload(texte('{"z": NaN}'))).toStrictEqual({ z: Number.NaN });
+    expect(pickToolPayload(texte('{"z": NaN}'))).toBe('{"z": NaN}');
     expect(pickToolPayload(texte("{"))).toBe("{");
   });
 });
@@ -59,9 +59,9 @@ describe("task summary block", () => {
     };
     expect(rendreTache("c1", "done", bilan, "ok")).toBe(
       '<task id="c1" state="done">\n' +
-        '<task_meta>{"status": "done", "tool_calls": 1, "tool_calls_total": 1, "iterations": 2, "resumed": false, ' +
-        '"duration_s": 1.5, "files_changed": [], "git": {"commits": []}, "errors": 0, "read_only": false, ' +
-        '"remaining_work": "é \\u003cb\\u003e", "report_chars": 3}</task_meta>\n' +
+        '<task_meta>{"status":"done","tool_calls":1,"tool_calls_total":1,"iterations":2,"resumed":false,' +
+        '"duration_s":1.5,"files_changed":[],"git":{"commits":[]},"errors":0,"read_only":false,' +
+        '"remaining_work":"é \\u003cb\\u003e","report_chars":3}</task_meta>\n' +
         "<task_result>\nok\n</task_result>\n</task>",
     );
   });
@@ -82,16 +82,14 @@ describe("resume records on disk", () => {
     const ts = Math.floor(Date.now() / 1000);
     expect(put("alice", "c1", { ts, messages: [{ role: "user", content: "é" }], f: 1.5 })).toBe(true);
     const p = cheminEnregistrement("alice", "c1");
-    expect(readFileSync(p, "utf8")).toBe(
-      `{"ts": ${ts}, "messages": [{"role": "user", "content": "é"}], "f": 1.5}`,
-    );
+    expect(readFileSync(p, "utf8")).toBe(`{"ts":${ts},"messages":[{"role":"user","content":"é"}],"f":1.5}`);
     expect(get("alice", "c1", 3600)).toStrictEqual({
       ts,
       messages: [{ role: "user", content: "é" }],
       f: 1.5,
     });
     writeFileSync(p, `{"ts": ${ts}, "z": NaN}`);
-    expect(get("alice", "c1", 3600)).toStrictEqual({ ts, z: Number.NaN });
+    expect(get("alice", "c1", 3600)).toBeNull();
     writeFileSync(p, "{");
     expect(get("alice", "c1", 3600)).toBeNull();
   });

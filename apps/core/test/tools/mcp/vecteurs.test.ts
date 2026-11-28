@@ -22,7 +22,7 @@ import {
 } from "../../../src/tools/mcp/clients";
 import { readToolDescriptors } from "../../../src/tools/tool-descriptor-schema";
 import { delaiEnAnglais } from "../../ecart-delai-outil";
-import { decoder, lireVecteurs } from "../../vecteurs-moteur";
+import { decoder, lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 type Issue = { valeur: unknown } | { erreur: string; message: string };
@@ -177,9 +177,13 @@ describe("messages et charge utile", () => {
   it("pick_tool_payload et _content_block_text (jamais la charge base64)", () => {
     const payloads = V["payloads"] as Dict[];
     expect(payloads.length).toBe(22);
+    // Retired: a text result `NaN` (a number for Python's json.loads) is no JSON: it is kept as text.
+    const bareNaN = (c: Dict): boolean =>
+      JSON.stringify(c["resultat"]) === '{"content":[{"type":"text","text":"NaN"}]}';
+    expect(payloads.filter(bareNaN)).toHaveLength(1);
     for (const c of payloads)
       expect(pickToolPayload(readResult(c["resultat"])), JSON.stringify(c["resultat"]).slice(0, 120)).toEqual(
-        decoder(c["out"]),
+        bareNaN(c) ? "NaN" : decoder(c["out"]),
       );
     for (const c of V["blocs"] as Dict[])
       expect(contentBlockText(nonTextBlock(c["bloc"])), JSON.stringify(c["bloc"]).slice(0, 120)).toBe(
@@ -190,7 +194,7 @@ describe("messages et charge utile", () => {
   it("_tool_timeout_json et flatten_exception_message", () => {
     for (const c of V["timeouts"] as Dict[])
       expect(toolTimeoutJson(c["outil"] as string, c["delai"] as number)).toBe(
-        delaiEnAnglais(c["json"] as string),
+        nativeJsonSpelling(delaiEnAnglais(c["json"] as string)),
       );
     expect(JSON.parse(toolTimeoutJson("task_wait", 1860))).toMatchObject({
       error: "timeout",

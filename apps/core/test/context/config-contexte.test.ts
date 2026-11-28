@@ -99,7 +99,7 @@ function preparerRegistre(categories: string[], nom: string): void {
   rmSync(fichier, { force: true });
   reinitialiserRegistre({ cheminCache: fichier });
   if (categories.length > 0)
-    ingestTools(categories.map((c) => ({ name: `outil_${c}`, meta: { category: c } })));
+    ingestTools(categories.map((c) => ({ name: `outil_${c}`, _meta: { category: c } })));
 }
 
 const ASTRAL = /[\u{10000}-\u{10ffff}]/u;

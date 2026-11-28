@@ -15,7 +15,7 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
-import { DelaiDepasse, McpFileSaturee, oublierManifeste } from "@elpis/mcp";
+import { DelaiDepasse, McpFileSaturee, oublierManifeste, toolCallResultSchema } from "@elpis/mcp";
 import type { ConfigMcp, ToolCallResult } from "@elpis/mcp";
 import { tokenDigest } from "@elpis/security";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -28,6 +28,7 @@ import { creerFamilleJetons } from "../src/accounts/routes-jetons";
 import { creerFamilleOpenapi } from "../src/tools/routes-openapi";
 import { toolTimeoutS } from "../src/tools/delais";
 import { buildSpec, clearCache, responseValue, validationErrors } from "../src/tools/openapi";
+import { readToolDescriptors } from "../src/tools/tool-descriptor-schema";
 import type { PoolOutils } from "../src/tools/openapi";
 import { appTest, journalMuet } from "./aides";
 import { delaiEnAnglais } from "./ecart-delai-outil";
@@ -126,17 +127,32 @@ function poolSimule(retenir?: Promise<void>): PoolOutils & { appels: { nom: stri
   } as PoolOutils & { appels: { nom: string; options: Dict }[] };
 }
 
+/** The descriptors a vector holds, as the listing hands them over. */
+function lus(outils: Dict[]): ReturnType<typeof readToolDescriptors> {
+  const read = readToolDescriptors(outils, "vecteurs");
+  expect(read).toHaveLength(outils.length);
+  return read;
+}
+
+function lu(outil: Dict): ReturnType<typeof readToolDescriptors>[number] {
+  const [tool] = lus([outil]);
+  if (tool === undefined) throw new Error("the descriptor does not read");
+  return tool;
+}
+
 describe("façade OpenAPI : parties pures (vecteurs)", () => {
   it("spec, validation des arguments, rendu des résultats, délais", () => {
     expect(
       V.specs.map(([f, o]) =>
-        pyJsonDumps(buildSpec(f, o, `http://h/api/tools/${f}`), { ensureAscii: false }),
+        pyJsonDumps(buildSpec(f, lus(o), `http://h/api/tools/${f}`), { ensureAscii: false }),
       ),
     ).toEqual(V.pur.specs);
-    expect(V.validations.map(([o, a]) => validationErrors(o, a))).toEqual(V.pur.validations);
-    expect(V.resultats.map(([r, o]) => pyJsonDumps(responseValue(r, o), { ensureAscii: false }))).toEqual(
-      V.pur.resultats,
-    );
+    expect(V.validations.map(([o, a]) => validationErrors(lu(o), a))).toEqual(V.pur.validations);
+    expect(
+      V.resultats.map(([r, o]) =>
+        pyJsonDumps(responseValue(toolCallResultSchema.parse(r), lu(o)), { ensureAscii: false }),
+      ),
+    ).toEqual(V.pur.resultats);
     expect(Object.fromEntries(V.delais.map((n) => [n, toolTimeoutS(n)]))).toEqual(V.pur.delais);
   });
 });

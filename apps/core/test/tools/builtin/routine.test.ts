@@ -62,9 +62,9 @@ beforeEach(async () => {
   reinitialiserRegistre({ cheminCache: join(racine, "cache.json") });
   const meta = (cat: string): Dict => ({ category: { name: cat } });
   ingestTools([
-    { name: "read_file", meta: meta("fs") },
-    { name: "web_search", meta: meta("browser") },
-    { name: "secret_tool", meta: { category: { name: "shell", hidden: true } } },
+    { name: "read_file", _meta: meta("fs") },
+    { name: "web_search", _meta: meta("browser") },
+    { name: "secret_tool", _meta: { category: { name: "shell", hidden: true } } },
   ]);
 });
 
@@ -250,7 +250,14 @@ describe("typage des arguments", () => {
 
   it("une catégorie sans aucun outil (restée dans le cache disque) n'est pas offerte", () => {
     const cache = join(racine, "perime.json");
-    const d = (nom: string, tools: string[]): Dict => ({ name: nom, label: nom, tools });
+    const d = (nom: string, tools: string[]): Dict => ({
+      name: nom,
+      label: nom,
+      icon: "ph-x",
+      color: "slate",
+      hidden: false,
+      tools,
+    });
     writeFileSync(
       cache,
       JSON.stringify({
@@ -287,7 +294,7 @@ describe("seconde barrière : corps forcé", () => {
 describe("refus en dur, registre alimenté de politiques (production)", () => {
   it("routine et sous-agent refusent ask_user et routine_save même sans politique qui les cite", () => {
     ingestTools([
-      { name: "todowrite", meta: { category: { name: "todo" }, policy: { deny_for: ["routine"] } } },
+      { name: "todowrite", _meta: { category: { name: "todo" }, policy: { deny_for: ["routine"] } } },
     ]);
     const routine = deniedForRoutine();
     expect(routine.has("todowrite")).toBe(true);

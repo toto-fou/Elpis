@@ -372,13 +372,13 @@ export async function listImages(base: Executeur, userId: number, o: OptionsGale
     ou.push("created_at < ?");
     params.push(o.before);
   }
-  const lues = await base.all(
+  const fetched = await base.all(
     `SELECT ${COLONNES} FROM generated_images WHERE ${ou.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
     [...params, limite + 1],
   );
   const total = await countForUser(base, userId);
-  const encore = lues.length > limite;
-  const page = lues.slice(0, limite);
+  const encore = fetched.length > limite;
+  const page = fetched.slice(0, limite);
   const items = readImageRows(page).map((r): Dict => {
     const ref: Dict = refFor(r);
     ref["chat_id"] = r.chat_id;
@@ -390,8 +390,8 @@ export async function listImages(base: Executeur, userId: number, o: OptionsGale
     return ref;
   });
   const derniere = page[page.length - 1];
-  const curseur = encore && derniere !== undefined ? readCursor(derniere) : null;
-  return [items, curseur === null ? null : new FlottantPy(curseur), total];
+  const cursor = encore && derniere !== undefined ? readCursor(derniere) : null;
+  return [items, cursor === null ? null : new FlottantPy(cursor), total];
 }
 
 export async function countForUser(base: Executeur, userId: number): Promise<number> {

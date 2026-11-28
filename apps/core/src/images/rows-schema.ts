@@ -47,12 +47,12 @@ const timingRowSchema = z.object({ duration_s: count, megapixels: count });
 
 export type TimingRow = z.output<typeof timingRowSchema>;
 
-const pathsRowSchema = z.object({ rel_path: z.string().nullish(), thumb_rel_path: z.string().nullish() });
+const pathsRowSchema = z.object({ rel_path: z.unknown().optional(), thumb_rel_path: z.unknown().optional() });
 
-/** The file paths the rows hold, whatever else in a row cannot be read: a file that a row names is never taken for an orphan. */
+/** The file paths the rows hold, each column read on its own: a file that a row names is never taken for an orphan, whatever else in the row cannot be read. */
 export function readKnownPaths(rows: readonly unknown[]): string[] {
   return readRows(pathsRowSchema, rows, "generated_images path row").flatMap((r) =>
-    [r.rel_path, r.thumb_rel_path].filter((p): p is string => p !== undefined && p !== null && p !== ""),
+    [r.rel_path, r.thumb_rel_path].filter((p): p is string => typeof p === "string" && p !== ""),
   );
 }
 
@@ -77,8 +77,8 @@ export const readStaleRows = (rows: readonly unknown[]): StaleRow[] =>
   readRows(staleRowSchema, rows, "generated_images stale row");
 export const readTimingRows = (rows: readonly unknown[]): TimingRow[] =>
   readRows(timingRowSchema, rows, "generated_images timing row");
-export const readIdRows = (rows: readonly unknown[]): number[] =>
-  readRows(idRowSchema, rows, "users id row").map((r) => r.id);
+/** The ids of the rows; a row without a readable id throws, since an account folder would otherwise be taken for a deleted account's. */
+export const readIdRows = (rows: readonly unknown[]): number[] => rows.map((r) => idRowSchema.parse(r).id);
 export const readUserIdRows = (rows: readonly unknown[]): number[] =>
   readRows(userIdRowSchema, rows, "generated_images user row").map((r) => r.user_id);
 

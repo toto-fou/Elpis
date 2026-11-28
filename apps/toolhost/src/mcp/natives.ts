@@ -2,7 +2,13 @@
 /** apps/toolhost/src/mcp/natives.ts — familles servies par l'hôte lui-même (@elpis/mcp-tools) derrière la façade : serveur, jetons et portée, routage des requêtes MCP, agrégats de /health et /manifest. */
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { cheminContextConfig, deepGet, outilsEteints, readJsonFile } from "@elpis/config";
+import {
+  cheminContextConfig,
+  errorLabelOf,
+  parseContextConfig,
+  readJsonFile,
+  toolsSwitchedOff,
+} from "@elpis/config";
 import { FAMILY_NAMES } from "@elpis/mcp";
 import {
   brancherSurchargesErreurs,
@@ -126,9 +132,10 @@ export function creerServeurNatif(
   o: OptionsNatives,
   noms: readonly string[],
 ): { familles: FamilleNative[]; serveur: ServeurOutils } {
-  const contexte = readJsonFile(cheminContextConfig());
-  brancherSurchargesErreurs((code) => deepGet(contexte, `errors.${code}`, null));
-  const serveur = new ServeurOutils({ rappel: o.rappel, outilsEteints: () => outilsEteints(contexte) });
+  const { file, fallbacks } = parseContextConfig(readJsonFile(cheminContextConfig()));
+  for (const f of fallbacks) o.journal.warn(`context_config.json key ${f.path || "(file)"}: ${f.reason}`);
+  brancherSurchargesErreurs((code) => errorLabelOf(file, code));
+  const serveur = new ServeurOutils({ rappel: o.rappel, outilsEteints: () => toolsSwitchedOff(file) });
   const familles = noms.map((f) =>
     (o.fabriques[f] as FabriqueNative)({ tc: o.tc, rappel: o.rappel, journal: o.journal }),
   );

@@ -359,11 +359,6 @@
       "count": 2
     }
   },
-  "apps/core/src/context/budget.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/src/context/compresseur.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -372,11 +367,6 @@
   "apps/core/src/context/compression/serialiseur.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/core/src/context/config-contexte.ts": {
-    "elpis/no-python-shim": {
-      "count": 10
     }
   },
   "apps/core/src/context/elagage.ts": {
@@ -2539,11 +2529,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/src/mcp/shell/budget.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -3401,17 +3386,12 @@
   },
   "packages/config/src/brut.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "packages/config/src/config-json.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "packages/config/src/contexte.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "packages/config/src/index.ts": {

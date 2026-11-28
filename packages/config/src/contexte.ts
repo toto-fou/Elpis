@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/contexte.ts — `context_config.json` partagé par le core et l'hôte d'outils : chemin résolu, outils éteints (`tools.<nom>.enabled=false`) et ratio chars/token du repli. */
-import { estDict, exigerDict, lire, ouPy } from "@elpis/common";
-import type { Dict } from "@elpis/common";
-
-import { deepGet, resolveRel } from "./brut";
+/** packages/config/src/contexte.ts — where context_config.json is, and the fallback chars-per-token ratio, shared by the core and the tool host (the file's schema: context-config-schema.ts). */
+import { resolveRel } from "./brut";
 import { envText } from "./env";
 import { bootConfigFile, config } from "./instance";
 
@@ -15,15 +12,5 @@ export function cheminContextConfig(env: NodeJS.ProcessEnv = process.env): strin
   return resolveRel(
     envText(env, "APP_CONTEXT_CONFIG") ?? bootConfigFile().app.context_config_path,
     config.PROJECT_ROOT,
-  );
-}
-
-/** `disabled_tools` : noms marqués `tools.<nom>.enabled: false` ; `tools` non dict : TypeError comme Python. */
-export function outilsEteints(raw: Dict): Set<string> {
-  const outils = exigerDict(ouPy(deepGet(raw, "tools", {}), {}));
-  return new Set(
-    Object.entries(outils)
-      .filter(([, v]) => estDict(v) && lire(v, "enabled") === false)
-      .map(([nom]) => nom),
   );
 }

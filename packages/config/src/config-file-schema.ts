@@ -52,7 +52,7 @@ export function booleanFromText(text: string): boolean | undefined {
 const KEY_ROLES = z.registry<{ restrictive?: unknown; section?: true; table?: true }>();
 
 /** Marks an object whose keys are data (feature names, tokens, server names): a key named `__proto__` there is dropped and listed. */
-function tableRole<T extends z.core.$ZodType>(schema: T): T {
+export function tableRole<T extends z.core.$ZodType>(schema: T): T {
   KEY_ROLES.add(schema, { table: true });
   return schema;
 }
@@ -72,7 +72,7 @@ function textAs<T>(parse: (text: string) => T | undefined, error: string) {
 
 /** Accepted forms of each kind; every branch carries the message a trace gives (never the value). */
 const BOOLEAN_ERROR = { error: "expected a boolean" };
-const BOOLEAN_FORMS = z.union(
+export const BOOLEAN_FORMS = z.union(
   [
     z.boolean(BOOLEAN_ERROR),
     z.literal([0, 1], BOOLEAN_ERROR).transform((n) => n === 1),
@@ -108,7 +108,7 @@ const DECIMAL_FORMS = z.union(
   [z.number(DECIMAL_ERROR), textAs(decimalFromText, DECIMAL_ERROR.error)],
   DECIMAL_ERROR,
 );
-const TEXT_FORM = z.string({ error: "expected text" });
+export const TEXT_FORM = z.string({ error: "expected text" });
 
 /** `schema` gives `restrictive` for an unreadable value (still traced) instead of its default: keys that relax a protection fail closed. */
 function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T {
@@ -125,7 +125,7 @@ function guardFlag(fallback: boolean, restrictive: boolean) {
 }
 
 /** `null` is an unset key; unlike `isUnset`, blank text stays a value (an empty list of families is no family). */
-const absentWhenNull = (v: unknown): unknown => (v === null ? undefined : v);
+export const absentWhenNull = (v: unknown): unknown => (v === null ? undefined : v);
 
 const LIST_ERROR = { error: "expected a list of texts or comma-separated text" };
 /** A list of trimmed non-empty texts, written as a JSON list of texts or as comma-separated text. */
@@ -136,11 +136,11 @@ const TEXT_LIST_FORMS = z
   )
   .transform((items) => items.map(trimWhiteSpace).filter((item) => item !== ""));
 
-function flag(fallback: boolean) {
+export function flag(fallback: boolean) {
   return z.preprocess(absentWhenUnset, BOOLEAN_FORMS.default(fallback));
 }
 
-function int(fallback: number) {
+export function int(fallback: number) {
   return z.preprocess(absentWhenUnset, INTEGER_FORMS.default(fallback));
 }
 
@@ -149,7 +149,7 @@ function intOrUnset() {
   return z.preprocess(absentWhenUnset, INTEGER_FORMS.nullable().default(null));
 }
 
-function decimal(fallback: number) {
+export function decimal(fallback: number) {
   return z.preprocess(absentWhenUnset, DECIMAL_FORMS.default(fallback));
 }
 
@@ -174,19 +174,25 @@ function choice<const V extends readonly [string, ...string[]]>(values: V, fallb
 }
 
 /** Object of keys; unset or absent, every key takes its default. */
-function section<S extends z.ZodRawShape>(shape: S) {
+export function section<S extends z.ZodRawShape>(shape: S) {
   const schema = z.preprocess(emptyWhenUnset, z.object(shape, { error: "expected an object" }));
   KEY_ROLES.add(schema, { section: true });
   return schema;
 }
 
-/** Object whose keys the file chooses (feature names, tokens): an unset entry is skipped, an unreadable one is left out. */
-function table<T extends z.ZodType>(value: T, options: { keepUnsetEntries?: true } = {}) {
+/** Object whose keys the file chooses (feature names, tokens): an unset entry is skipped, an unreadable one is left out; with `commentKeys`, a key starting with `_` whose value is not an object is a comment, skipped. */
+export function table<T extends z.ZodType>(
+  value: T,
+  options: { keepUnsetEntries?: true; commentKeys?: true } = {},
+) {
+  const kept = ([k, x]: [string, unknown]): boolean =>
+    (options.keepUnsetEntries !== undefined || !isUnset(x)) &&
+    !(options.commentKeys !== undefined && k.startsWith("_") && !isPlainObject(x));
   const withoutUnset = (v: unknown): unknown =>
     isUnset(v)
       ? undefined
-      : isPlainObject(v) && options.keepUnsetEntries === undefined
-        ? Object.fromEntries(Object.entries(v).filter(([, x]) => !isUnset(x)))
+      : isPlainObject(v) && (options.keepUnsetEntries === undefined || options.commentKeys !== undefined)
+        ? Object.fromEntries(Object.entries(v).filter(kept))
         : v;
   return z.preprocess(
     withoutUnset,
@@ -195,7 +201,7 @@ function table<T extends z.ZodType>(value: T, options: { keepUnsetEntries?: true
 }
 
 /** A per-entry on/off choice: a boolean form as written; null or blank text is off; any other form is off too, traced, so that an entry the file declares never falls back to a default that is on. */
-function offUnlessReadable(v: unknown, ctx: z.RefinementCtx): unknown {
+export function offUnlessReadable(v: unknown, ctx: z.RefinementCtx): unknown {
   if (isUnset(v)) return false;
   if (BOOLEAN_FORMS.safeParse(v).success) return v;
   ctx.addIssue({ code: "custom", message: BOOLEAN_ERROR.error, input: v, params: { replacement: false } });
@@ -212,7 +218,7 @@ function list<T extends z.ZodType>(element: T, error: string) {
   return z.preprocess(absentWhenUnset, elements.default([]));
 }
 
-function isPlainObject(v: unknown): v is Record<string, unknown> {
+export function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
@@ -220,7 +226,7 @@ const isText = (v: unknown): v is string => typeof v === "string";
 
 /** A value JSON cannot hold: what an isolation setting or a profile name takes when the file's value cannot be read, so that its reader decides (refuses, names the profile otherwise) instead of a default. */
 export const UNREADABLE = Symbol("unreadable config value");
-const UNREADABLE_FORM = z.custom<typeof UNREADABLE>((v) => v === UNREADABLE);
+export const UNREADABLE_FORM = z.custom<typeof UNREADABLE>((v) => v === UNREADABLE);
 
 /** `schema`, or `UNREADABLE` (traced) when what the file holds is not one of its forms: no default stands in for it. */
 function unreadableMarked<T extends z.ZodType>(schema: T, error: string) {
@@ -228,9 +234,9 @@ function unreadableMarked<T extends z.ZodType>(schema: T, error: string) {
 }
 
 /** Text kept as written, blank included; absent or null: `fallback`. */
-function textAsWritten(fallback: string): z.ZodType<string, unknown>;
-function textAsWritten(fallback: null): z.ZodType<string | null, unknown>;
-function textAsWritten(fallback: string | null): z.ZodType<string | null, unknown> {
+export function textAsWritten(fallback: string): z.ZodType<string, unknown>;
+export function textAsWritten(fallback: null): z.ZodType<string | null, unknown>;
+export function textAsWritten(fallback: string | null): z.ZodType<string | null, unknown> {
   return z.preprocess(absentWhenNull, TEXT_FORM.nullable().default(fallback));
 }
 
@@ -836,10 +842,10 @@ function child(schema: AnySchema, segment: Segment): AnySchema | undefined {
   return undefined;
 }
 
-/** Path of an issue down to its last declared key: a table key or a list index is data, not a name. */
-function declaredPath(path: readonly Segment[]): string {
+/** Path of an issue down to its last declared key of `root`: a table key or a list index is data, not a name. */
+function declaredPath(root: AnySchema, path: readonly Segment[]): string {
   const names: string[] = [];
-  let schema: AnySchema | undefined = configFileSchema;
+  let schema: AnySchema | undefined = root;
   for (const segment of path) {
     if (typeof segment !== "string" || schema === undefined || !(core(schema) instanceof z.ZodObject)) break;
     schema = child(schema, segment);
@@ -849,8 +855,8 @@ function declaredPath(path: readonly Segment[]): string {
   return names.join(".");
 }
 
-function restrictiveValue(path: readonly Segment[]): { value: unknown } | undefined {
-  let schema: AnySchema | undefined = configFileSchema;
+function restrictiveValue(root: AnySchema, path: readonly Segment[]): { value: unknown } | undefined {
+  let schema: AnySchema | undefined = root;
   for (const segment of path) schema = schema === undefined ? undefined : child(schema, segment);
   const role = schema === undefined ? undefined : KEY_ROLES.get(schema);
   return role !== undefined && "restrictive" in role ? { value: role.restrictive } : undefined;
@@ -912,33 +918,42 @@ function replacementOf(issue: z.core.$ZodIssue): { value: unknown } | undefined 
     : undefined;
 }
 
-/** The only config.json parser: a typed, deep-frozen view; an unreadable key takes its default (its restrictive value on a protection), an unreadable list or table entry is left out, and each is listed in `fallbacks`. */
-export function parseConfigFile(raw: unknown): ParsedConfigFile {
+/** A JSON file read through `schema`: a typed, deep-frozen view; an unreadable key takes its default (its restrictive value on a protection, or the value its issue gives), an unreadable list or table entry is left out, and each is listed in `fallbacks`. */
+export function parseJsonFile<S extends z.ZodObject>(
+  raw: unknown,
+  schema: S,
+  name: string,
+): { readonly file: z.output<S>; readonly fallbacks: readonly ConfigFallback[] } {
   const fallbacks: ConfigFallback[] = [];
   let input: unknown = copyJson(raw);
   if (!isPlainObject(input)) {
     fallbacks.push({ path: "", reason: "expected an object", restrictive: false });
     input = {};
   }
-  fallbacks.push(...prototypeKeys(input, configFileSchema, []));
-  const first = configFileSchema.safeParse(input);
+  fallbacks.push(...prototypeKeys(input, schema, []));
+  const first = schema.safeParse(input);
   if (first.success) return { file: gelerProfond(first.data), fallbacks };
   const copy = isPlainObject(input) ? input : {};
   for (const issue of first.error.issues) {
     const replacement = replacementOf(issue);
-    const restrictive = replacement === undefined ? restrictiveValue(issue.path) : undefined;
+    const restrictive = replacement === undefined ? restrictiveValue(schema, issue.path) : undefined;
     fallbacks.push({
-      path: declaredPath(issue.path),
+      path: declaredPath(schema, issue.path),
       reason: issue.message,
       restrictive: restrictive !== undefined,
     });
     replaceAt(copy, issue.path, (replacement ?? restrictive)?.value ?? null);
   }
-  const second = configFileSchema.safeParse(copy);
+  const second = schema.safeParse(copy);
   if (second.success) return { file: gelerProfond(second.data), fallbacks };
   throw new Error(
-    `[config] config.json schema: ${declaredPath(second.error.issues[0]?.path ?? [])} still fails after its fallback`,
+    `[config] ${name} schema: ${declaredPath(schema, second.error.issues[0]?.path ?? [])} still fails after its fallback`,
   );
+}
+
+/** The only config.json parser (see `parseJsonFile`). */
+export function parseConfigFile(raw: unknown): ParsedConfigFile {
+  return parseJsonFile(raw, configFileSchema, "config.json");
 }
 
 /** View of `file` that adds the dotted path of each key read to `reads` (sections are walked, not recorded): `BOOT_READ_PATHS`. */

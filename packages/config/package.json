@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "Configuration d'instance : env > config.json > défaut, relecture à chaud, secret de session (port de shared_infra/config.py)",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/context-config-agreement.ts"
   },
   "dependencies": {
     "@elpis/common": "*",

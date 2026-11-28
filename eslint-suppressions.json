@@ -594,7 +594,7 @@
   },
   "apps/core/src/llm/providers/anthropic.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/llm/providers/llama-flux.ts": {
@@ -609,7 +609,7 @@
   },
   "apps/core/src/llm/providers/llamacpp.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/llm/providers/openai-compat.ts": {

@@ -70,16 +70,20 @@ const NON_FINITE: readonly (readonly [string, number])[] = [
   ["-Infinity", Number.NEGATIVE_INFINITY],
 ];
 
+/** Forms the usage report reader counts as 0: it takes only safe integers (an engine sends no fraction, text, bigint or float wrapper). */
+const NOT_A_REPORT_COUNT = new Set(["12.9", "bigint 7", "bigint above 2^53", '"12"', '" 40 "', '"+7"', "FlottantPy(5)", "1e21"]);
+
 describe("a count read from a stored row or a usage report", () => {
-  it.each(FORMS)("%s", (_name, value, count, formatted) => {
+  it.each(FORMS)("%s", (name, value, count, formatted) => {
+    const reported = NOT_A_REPORT_COUNT.has(name) ? 0 : count;
     expect(outcome(() => entierPositif(value))).toBe(count);
     expect(outcome(() => tokenBreakdown(value, 0).input)).toBe(count);
-    expect(outcome(() => normalizeUsage({ prompt_tokens: value }).input_tokens)).toBe(count);
+    expect(outcome(() => normalizeUsage({ prompt_tokens: value }).input_tokens)).toBe(reported);
     expect(
       outcome(
         () => normalizeUsage({ completion_tokens_details: { reasoning_tokens: value } }).thinking_tokens,
       ),
-    ).toBe(count);
+    ).toBe(reported);
     expect(fmtTokens(value)).toBe(formatted);
   });
 

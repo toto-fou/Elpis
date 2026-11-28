@@ -41,9 +41,9 @@ export function storedAmount(v: unknown, what = "amount"): number {
   return storedFigure(v, what) ?? 0;
 }
 
-/** A label: non-empty text as it is, a number as its digits, `fallback` for anything else. */
+/** A label: non-empty text as it is, a finite number as its digits, `fallback` for anything else. */
 export function storedLabel(v: unknown, fallback: string): string {
   if (typeof v === "string") return v === "" ? fallback : v;
-  if (typeof v === "number" || typeof v === "bigint") return String(v);
+  if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "bigint") return String(v);
   return fallback;
 }

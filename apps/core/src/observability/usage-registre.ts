@@ -5,7 +5,7 @@ import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
-import { storedCount } from "./figures-schema";
+import { storedCount, storedFigure } from "./figures-schema";
 
 const log = journal("usage");
 
@@ -123,7 +123,8 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
     : entierPositif(l.thinkingTokens ?? 0);
   const st = (l.status || "ok").trim() || "ok";
   if (inT === 0 && outT === 0 && st === "ok") return false;
-  const uid = l.userId ?? null;
+  const id = storedFigure(l.userId, "user id");
+  const uid = id === undefined ? null : Math.trunc(id);
   try {
     await x.run(
       "INSERT INTO usage_events(ts, user_id, source, origin_id, parent_id, model, connector, path, " +
@@ -134,11 +135,11 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
         l.ts ?? Date.now() / 1000,
         uid,
         (l.source || "unknown").trim() || "unknown",
-        l.originId ?? "",
-        l.parentId ?? "",
-        l.model ?? "",
-        l.connector ?? "",
-        l.path ?? "",
+        l.originId || "",
+        l.parentId || "",
+        l.model || "",
+        l.connector || "",
+        l.path || "",
         inT,
         outT,
         entierPositif(l.submittedTokens ?? 0),

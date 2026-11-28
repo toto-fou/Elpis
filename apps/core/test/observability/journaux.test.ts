@@ -180,7 +180,7 @@ async function appJournalisee(
         app.decorateRequest("session", null as unknown as Session);
         app.addHook("onRequest", async (requete) => {
           const uid = requete.headers["x-uid"];
-          requete.session = new Session(typeof uid === "string" ? { user_id: uid } : {});
+          requete.session = new Session(typeof uid === "string" ? { user_id: Number(uid) } : {});
         });
       },
     ],

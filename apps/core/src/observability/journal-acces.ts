@@ -166,7 +166,7 @@ function compteDeSession(requete: FastifyRequest): number | null {
     bestEffort("[observability] access log session account", () => {
       const s = (requete as { session?: Session | null }).session;
       const sid = s?.contenu()["user_id"];
-      return typeof sid === "number" && Number.isSafeInteger(sid) ? sid : null;
+      return typeof sid === "number" && Number.isSafeInteger(sid) && sid > 0 ? sid : null;
     }) ?? null
   );
 }

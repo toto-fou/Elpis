@@ -685,7 +685,9 @@ export function fournisseursUsage(): Fournisseur[] {
         const libelles = new Map<unknown, string>(plan.keys.map((k, i) => [k, humain(plan.labels[i] ?? "")]));
         const lignes = totaux.map((r) => {
           const uid = r["user_id"];
-          const serie = pics.get(uid) ?? pics.get(storedLabel(uid, "")) ?? new Map<unknown, number>();
+          const serie =
+            (uid === null || uid === undefined ? undefined : (pics.get(uid) ?? pics.get(String(uid)))) ??
+            new Map<unknown, number>();
           let [cle, valeurPic, vu]: [unknown, number, boolean] = ["", 0.0, false];
           for (const [k, v] of serie) if (!vu || v > valeurPic) [cle, valeurPic, vu] = [k, v, true];
           const tokens = storedAmount(r["tokens"], "token total");

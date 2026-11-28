@@ -50,6 +50,11 @@ describe("categories of the capability block", () => {
     expect(await buildCapabilityBlock(categories)).toBe(block);
   });
 
+  it("a category that is not text is refused with a TypeError, not spelled as text", async () => {
+    await expect(buildCapabilityBlock([5] as unknown as string[])).rejects.toThrow(TypeError);
+    expect(() => capabilityWantsRuntimeContext([null] as unknown as string[])).toThrow(TypeError);
+  });
+
   it("the runtime context follows the file, shell and git categories", () => {
     expect(capabilityWantsRuntimeContext([" Shell "])).toBe(true);
     expect(capabilityWantsRuntimeContext(["chart"])).toBe(false);

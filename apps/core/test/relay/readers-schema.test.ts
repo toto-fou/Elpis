@@ -5,11 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sandboxHostFor } from "../../src/relay/hotes";
 import { appliedNetworkProfile, historySessionId } from "../../src/relay/host-replies-schema";
 import { placementOf } from "../../src/relay/placement";
-import {
-  parseHostCountRow,
-  parsePlacementRow,
-  PlacementUnreadable,
-} from "../../src/relay/placement-row-schema";
+import { parseHostCountRow, parsePlacementRow } from "../../src/relay/placement-row-schema";
 import { monterBanc } from "./aides";
 import type { Banc } from "./aides";
 
@@ -18,7 +14,7 @@ describe("placement rows", () => {
     expect(parsePlacementRow({ host_id: "a" })).toBe("a");
     expect(parsePlacementRow({ host_id: "" })).toBe("");
     for (const bad of [{ host_id: 7 }, { host_id: null }, { host_id: Buffer.from("a") }, {}, null, "a"])
-      expect(() => parsePlacementRow(bad)).toThrow(PlacementUnreadable);
+      expect(() => parsePlacementRow(bad)).toThrow("sandbox_placements.host_id cannot be read");
   });
 
   it("a count row reads, an unreadable one is skipped", () => {
@@ -52,7 +48,7 @@ describe("a placement that does not read refuses the host", () => {
     await banc.base.base.run(
       "INSERT INTO sandbox_placements(user_id, host_id, created_at, updated_at) VALUES (40, X'6162', 0, 0)",
     );
-    await expect(placementOf(40)).rejects.toThrow(PlacementUnreadable);
+    await expect(placementOf(40)).rejects.toThrow("sandbox_placements.host_id cannot be read");
     expect(await sandboxHostFor(40)).toBeNull();
     expect(await sandboxHostFor(40, false)).toBeNull();
     const rows = await banc.base.base.all<{ n: number }>(
@@ -142,7 +138,7 @@ describe("proof over 10,000 seeded values", () => {
       try {
         expect(typeof parsePlacementRow(value)).toBe("string");
       } catch (e) {
-        expect(e).toBeInstanceOf(PlacementUnreadable);
+        expect((e as Error).message).toBe("[relay] sandbox_placements.host_id cannot be read");
       }
       const count = parseHostCountRow(value);
       if (count !== null) expect([typeof count[0], Number.isInteger(count[1])]).toEqual(["string", true]);

@@ -232,6 +232,21 @@ describe("`_session_uid_any` sur une vraie session", () => {
     expect(await sessionUidAny(requete({ user_id: uid, _login_ts: maintenant }, "PUT"), auth)).toBeNull();
   });
 
+  it("a must_change_pwd that is neither 0 nor 1 forces the change like the guard says (null and 0 do not)", async () => {
+    const maintenant = Date.now() / 1000;
+    const put = (): Promise<number | null> =>
+      sessionUidAny(requete({ user_id: uid, _login_ts: maintenant }, "PUT"), auth);
+    for (const [value, expected] of [
+      [2, null],
+      ["yes", null],
+      [0, uid],
+    ] as const) {
+      await t.base.run("UPDATE users SET must_change_pwd=? WHERE id=?", [value, uid]);
+      expect(await put(), String(value)).toBe(expected);
+    }
+    await t.base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);
+  });
+
   it("a failed account read on a write is a 503 (never let through, never a sign-out)", async () => {
     const maintenant = Date.now() / 1000;
     await t.base.run("UPDATE users SET must_change_pwd=0 WHERE id=?", [uid]);

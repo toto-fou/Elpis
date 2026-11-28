@@ -259,7 +259,7 @@ describe("hôtes d'outils", () => {
       }
     };
     for (const l of V.loopback) expect(isLoopback(l.url), l.url).toBe(illisible(l.url) ? false : l.loopback);
-    // Retired rows: a url or token that is not text, and a relay that is not a boolean, were read through Python's str() and truthiness; the manifest reader refuses such a host.
+    // Retired rows (4): a url or token that is not text, and a relay that is not a boolean, were read through Python's str() and truthiness; the manifest reader refuses such a host.
     const readable = (s: { spec: Record<string, unknown> }): boolean =>
       ["url", "token"].every(
         (k) => s.spec[k] === undefined || s.spec[k] === null || typeof s.spec[k] === "string",

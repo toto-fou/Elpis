@@ -202,7 +202,7 @@ describe("fenêtre de la cible (locale, connecteur llama.cpp, distante)", () => 
     try {
       autre.json("GET /props", { n_ctx: 16384 });
       const appels: number[] = [];
-      connecteurs({ 7: { context_window: 32768 }, 8: { meta: { ctx_size: 4096 } } }, appels);
+      connecteurs({ 7: { context_window: 32768 }, 8: { context_window: 4096 } }, appels);
       const cible = (id: number) =>
         new m.cible.LlmTarget({
           isDefault: false,

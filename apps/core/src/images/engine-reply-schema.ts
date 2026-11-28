@@ -2,8 +2,10 @@
 /** apps/core/src/images/engine-reply-schema.ts — what the image services answer (MESSAGE readers): the job id, the images and the error text decide what happens and are read strictly; the progress, the position in the queue, the model names and the limits only feed a display or a bound the engine enforces too, so an unreadable one is read as absent with one throttled warning that never holds a value. */
 import { z } from "zod";
 
+import { readEach, readOne, warnThrottled } from "@elpis/common";
+
+import { lenient } from "../llm/providers/schema-parts";
 import type { InfoProgres } from "./base";
-import { lenient, traceUnreadable as trace } from "./lenient-schema";
 
 const record = z.record(z.string(), z.unknown());
 type Rec = z.infer<typeof record>;
@@ -17,17 +19,17 @@ type SdcppCapabilities = { model: string; mode: string; limits: Rec; defaults: R
 const capabilitiesSchema = z.object({
   model: lenient(
     z.object({
-      stem: lenient(z.string(), "capabilities model stem"),
-      name: lenient(z.string(), "capabilities model name"),
+      stem: lenient(z.string(), "[images] capabilities model stem"),
+      name: lenient(z.string(), "[images] capabilities model name"),
     }),
-    "capabilities model",
+    "[images] capabilities model",
   ),
-  model_name: lenient(z.string(), "capabilities model_name"),
-  current_mode: lenient(z.string(), "capabilities current_mode"),
-  limits: lenient(record, "capabilities limits"),
+  model_name: lenient(z.string(), "[images] capabilities model_name"),
+  current_mode: lenient(z.string(), "[images] capabilities current_mode"),
+  limits: lenient(record, "[images] capabilities limits"),
   defaults_by_mode: lenient(
-    z.object({ img_gen: lenient(record, "capabilities img_gen defaults") }),
-    "capabilities defaults_by_mode",
+    z.object({ img_gen: lenient(record, "[images] capabilities img_gen defaults") }),
+    "[images] capabilities defaults_by_mode",
   ),
 });
 
@@ -55,18 +57,16 @@ type EngineLimits = {
 };
 
 const limitsSchema = z.object({
-  min_width: lenient(wholeLimit, "limits min_width"),
-  max_width: lenient(wholeLimit, "limits max_width"),
-  min_height: lenient(wholeLimit, "limits min_height"),
-  max_height: lenient(wholeLimit, "limits max_height"),
-  max_batch_count: lenient(wholeLimit, "limits max_batch_count"),
+  min_width: lenient(wholeLimit, "[images] limits min_width"),
+  max_width: lenient(wholeLimit, "[images] limits max_width"),
+  min_height: lenient(wholeLimit, "[images] limits min_height"),
+  max_height: lenient(wholeLimit, "[images] limits max_height"),
+  max_batch_count: lenient(wholeLimit, "[images] limits max_batch_count"),
 });
 
 /** The limits of the capabilities a call carries (`caps.limits`); anything but an object of numbers is no limit. */
 export function readEngineLimits(caps: Readonly<Rec> | null): EngineLimits {
-  const parsed = limitsSchema.safeParse(caps?.["limits"] ?? {});
-  const l = parsed.success ? parsed.data : undefined;
-  if (!parsed.success) trace("capabilities limits", parsed.error);
+  const l = readOne(limitsSchema, caps?.["limits"] ?? {}, "[images] capabilities limits");
   return {
     min_width: l?.min_width ?? 0,
     max_width: l?.max_width ?? 0,
@@ -94,11 +94,11 @@ type JobState = {
 };
 
 const jobStateSchema = z.object({
-  status: lenient(z.string(), "job status"),
-  queue_position: lenient(z.int(), "job queue_position"),
+  status: lenient(z.string(), "[images] job status"),
+  queue_position: lenient(z.int(), "[images] job queue_position"),
   error: lenient(
-    z.union([z.string(), z.object({ message: lenient(z.string(), "job error message") })]),
-    "job error",
+    z.union([z.string(), z.object({ message: lenient(z.string(), "[images] job error message") })]),
+    "[images] job error",
   ),
   result: z.unknown().optional(),
 });
@@ -193,7 +193,7 @@ export function parseJobProgress(job: Rec): JobProgress {
     if (done !== undefined && total !== undefined && total > 0) pct = (100 * done) / total;
   }
   if (pct !== undefined) out.pct = Math.max(0, Math.min(100, pct));
-  if (unreadable) trace("job progress");
+  if (unreadable) warnThrottled("[images] job progress is unreadable", new Error("schema"));
   let preview: unknown = job["preview"] ?? null;
   if (preview === null && dict !== undefined) preview = dict["preview"] ?? null;
   const previewRecord = record.safeParse(preview);
@@ -225,7 +225,7 @@ type ImageEntry = { b64: string; url: string; revisedPrompt: string };
 const imageEntrySchema = z.object({
   b64_json: z.string().nullish(),
   url: z.string().nullish(),
-  revised_prompt: lenient(z.string(), "image revised_prompt"),
+  revised_prompt: lenient(z.string(), "[images] image revised_prompt"),
 });
 
 /** `null` for an entry that is not an object (skipped); `"unreadable"` when its image or its address is not text. */
@@ -244,11 +244,5 @@ const modelEntrySchema = z.object({ id: z.string().min(1) });
 export function parseModelIds(decoded: unknown): string[] | null {
   const parsed = modelsReplySchema.safeParse(decoded);
   if (!parsed.success) return null;
-  const ids = new Set<string>();
-  for (const entry of parsed.data.data) {
-    const one = modelEntrySchema.safeParse(entry);
-    if (one.success) ids.add(one.data.id);
-    else trace("models entry", one.error);
-  }
-  return [...ids];
+  return [...new Set(readEach(modelEntrySchema, parsed.data.data, "[images] models entry").map((e) => e.id))];
 }

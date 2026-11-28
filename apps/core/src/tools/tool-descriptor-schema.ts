@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/tool-descriptor-schema.ts — a tool descriptor as an MCP server lists it (RELAYED: servers can be third-party): the fields that make a tool, read item by item. */
-import { estDict, warnThrottled } from "@elpis/common";
+import { estDict, readEach, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 
@@ -18,19 +18,7 @@ export type ToolDescriptor = z.output<typeof toolDescriptorSchema>;
 
 /** The descriptors of one server that read, in order; each other one is skipped, the warning (one per server per minute) names the server and the position, never a descriptor's content. */
 export function readToolDescriptors(raw: Iterable<unknown>, server: string): ToolDescriptor[] {
-  const out: ToolDescriptor[] = [];
-  let position = 0;
-  for (const item of raw) {
-    const r = toolDescriptorSchema.safeParse(item);
-    if (r.success) out.push(r.data);
-    else
-      warnThrottled(
-        `[tools] tool descriptor of '${server}' skipped`,
-        new Error(`position ${position}, unreadable at ${r.error.issues[0]?.path.join(".") || "(root)"}`),
-      );
-    position++;
-  }
-  return out;
+  return readEach(toolDescriptorSchema, raw, `[tools] tool descriptor of '${server}' skipped`);
 }
 
 /** `_meta` of a descriptor; null when it is no object. */

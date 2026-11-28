@@ -8,8 +8,9 @@ import {
   motifPy,
   pyJsonDumps,
   pyJsonLoads,
+  readEach,
+  readOne,
   versFlottantPy,
-  warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -19,7 +20,6 @@ import { getChat } from "../chat/stockage";
 import { getRun, lignePy } from "./registre";
 import {
   historyEntrySchema,
-  readItems,
   readToolCalls,
   runViewSchema,
   toolTimesSchema,
@@ -49,13 +49,7 @@ const CLES_PRINCIPALES = [
 
 /** The columns of a run row the code reads; `null` (traced) when the row does not read. */
 function viewOf(run: Dict): RunView | null {
-  const r = runViewSchema.safeParse(run);
-  if (r.success) return r.data;
-  warnThrottled(
-    "[executions] run row",
-    new Error(`row unreadable at ${r.error.issues[0]?.path.join(".") ?? "?"}`),
-  );
-  return null;
+  return readOne(runViewSchema, run, "[executions] run row");
 }
 
 /** The run exists and belongs to the account (or the caller is an admin): the identifier alone never suffices. */
@@ -129,7 +123,7 @@ async function appelsDuMessage(
     const runIds = m["run_ids"];
     if (!(Array.isArray(runIds) ? runIds : []).includes(runId)) continue;
     const history: unknown[] = Array.isArray(m["tool_history"]) ? m["tool_history"] : [];
-    for (const h of readItems(historyEntrySchema, history, "[executions] timeline history entry")) {
+    for (const h of readEach(historyEntrySchema, history, "[executions] timeline history entry")) {
       if (h.role === "assistant") {
         for (const tc of readToolCalls(h.tool_calls ?? [])) {
           if (!tc.id) continue;
@@ -156,15 +150,9 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
   const llmSql =
     "SELECT ts, source, model, connector, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, thinking_tokens, tool_tokens, duration_ms, iterations, status, error_kind FROM usage_events WHERE run_id = ? ORDER BY ts LIMIT ?";
   for (const u of await x.all(llmSql, [rid, EVENEMENTS_MAX])) {
-    const t = usageTimesSchema.safeParse(u);
-    if (!t.success) {
-      warnThrottled(
-        "[executions] usage row",
-        new Error(`row skipped, unreadable at ${t.error.issues[0]?.path.join(".") ?? "?"}`),
-      );
-      continue;
-    }
-    const debut = t.data.ts - Math.trunc(t.data.duration_ms) / 1000.0;
+    const t = readOne(usageTimesSchema, u, "[executions] usage row");
+    if (t === null) continue;
+    const debut = t.ts - Math.trunc(t.duration_ms) / 1000.0;
     evenements.push({
       at: debut,
       event: { type: "llm", at: versFlottantPy(debut), ...lignePy("usage_events", u) },
@@ -177,16 +165,10 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
   const toolSql =
     "SELECT call_id, started_at, ts, tool_name, category, status, duration_ms, exit_code, args_bytes, result_bytes, error_short FROM tool_call_metrics WHERE run_id = ? ORDER BY ts LIMIT ?";
   for (const r of await x.all(toolSql, [rid, EVENEMENTS_MAX])) {
-    const t = toolTimesSchema.safeParse(r);
-    if (!t.success) {
-      warnThrottled(
-        "[executions] tool call row",
-        new Error(`row skipped, unreadable at ${t.error.issues[0]?.path.join(".") ?? "?"}`),
-      );
-      continue;
-    }
-    const debut = t.data.started_at || t.data.ts - Math.trunc(t.data.duration_ms) / 1000.0;
-    const detail = appels.get(t.data.call_id || "") ?? {};
+    const t = readOne(toolTimesSchema, r, "[executions] tool call row");
+    if (t === null) continue;
+    const debut = t.started_at || t.ts - Math.trunc(t.duration_ms) / 1000.0;
+    const detail = appels.get(t.call_id || "") ?? {};
     evenements.push({
       at: debut,
       event: {

@@ -28,7 +28,7 @@ import {
 } from "../secrets/stockage";
 import type { Acteur, LigneSecret } from "../secrets/stockage";
 import { lireSecretPourUsage, permisPourContexte } from "../secrets/usage";
-import { parseConnectorRow } from "./connector-row-schema";
+import { parseConnectorRow, parseConnectorRows } from "./connector-row-schema";
 import type { ConnectorRow } from "./connector-row-schema";
 import { detectProvider } from "./detection";
 import { getProvider, hostIsPrivate } from "./fournisseurs";
@@ -146,10 +146,7 @@ function maintenant(): number {
 
 /** The accounts of the rows that can be read, and how many rows were skipped (traced). */
 function readRows(lignes: readonly unknown[]): { accounts: LigneConnecteur[]; unreadable: number } {
-  const accounts = lignes.flatMap((r) => {
-    const l = parseConnectorRow(r);
-    return l === null ? [] : [l];
-  });
+  const accounts = parseConnectorRows(lignes);
   return { accounts, unreadable: lignes.length - accounts.length };
 }
 

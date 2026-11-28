@@ -9,8 +9,8 @@ import {
   estErreurAnnulation,
   pyJsonDumps,
   pyJsonLoads,
+  readOne,
   versFlottantPy,
-  warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -146,16 +146,10 @@ export class Execution {
   addLlmCall(timings: unknown): void {
     this.llm_calls += 1;
     if (timings === null || timings === undefined) return;
-    const t = timingsSchema.safeParse(timings);
-    if (!t.success) {
-      warnThrottled(
-        "[executions] engine timings",
-        new Error(`report ignored, unreadable at ${t.error.issues[0]?.path.join(".") || "(root)"}`),
-      );
-      return;
-    }
-    this.prefill_ms += counter(t.data.prompt_ms ?? 0);
-    this.decode_ms += counter(t.data.predicted_ms ?? 0);
+    const t = readOne(timingsSchema, timings, "[executions] engine timings");
+    if (t === null) return;
+    this.prefill_ms += counter(t.prompt_ms ?? 0);
+    this.decode_ms += counter(t.predicted_ms ?? 0);
   }
 
   addWait(ms: number): void {

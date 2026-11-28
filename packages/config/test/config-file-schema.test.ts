@@ -100,11 +100,16 @@ describe("accepted forms", () => {
     expect(file.llm.task.max_iters.custom).toBeNull();
   });
 
-  it("integers: safe integers as JSON numbers or ASCII decimal text; anything else falls back", () => {
+  it("integers: safe integers as JSON numbers or ASCII decimal text within white space; anything else falls back", () => {
     for (const [value, expected] of [
       [42, 42],
       [" 42 ", 42],
       ["\t42\r\n", 42],
+      ["42\u00a0", 42],
+      ["\u200042", 42],
+      ["\u000b42", 42],
+      ["\u008542\u0085", 42],
+      ["\u3000 7", 7],
       ["+7", 7],
       ["-3", -3],
       [30.0, 30],
@@ -115,9 +120,9 @@ describe("accepted forms", () => {
     for (const value of [
       2 ** 53,
       "\ufeff42",
-      "42\u00a0",
-      "\u200042",
-      "\u000b42",
+      "42\ufeff",
+      "\u001c42",
+      "\ufeff",
       1e20,
       "1_000",
       "١٢",
@@ -171,10 +176,19 @@ describe("accepted forms", () => {
       "1_0.5",
       false,
       "9".repeat(400),
-      "\u00a02.5",
+      "\ufeff2.5",
     ]) {
       expect(read({ database: { timeout: value } }).file.database.timeout).toBe(60);
     }
+    expect(read({ database: { timeout: "\u00a02.5\u2028" } }).file.database.timeout).toBe(2.5);
+  });
+
+  it("blank is white space only: a text made only of U+FEFF is a value, not unset", () => {
+    expect(read({ llama: { model: "\u00a0\u3000" } }).file.llama.model).toBe("local-model");
+    expect(read({ llama: { model: "\ufeff" } }).file.llama.model).toBe("\ufeff");
+    expect(read({ llama: { timeout_sec: "\ufeff" } }).fallbacks).toEqual([
+      { path: "llama.timeout_sec", reason: "expected an integer", restrictive: false },
+    ]);
   });
 
   it("text keys hold text; the port is an integer", () => {
@@ -277,6 +291,13 @@ describe("keys that guard a protection fail closed", () => {
       (v) => ({ mcp: { tokens: { tools_enabled: v } } }),
       (f) => f.mcp.tokens.tools_enabled,
     ],
+    [
+      "desktop.frame_strict_owner",
+      true,
+      true,
+      (v) => ({ desktop: { frame_strict_owner: v } }),
+      (f) => f.desktop.frame_strict_owner,
+    ],
   ];
 
   it.each(GUARD_FLAGS)(
@@ -289,13 +310,14 @@ describe("keys that guard a protection fail closed", () => {
         [true, true],
         ["oui", true],
         [" YES ", true],
+        ["\u00a0on\u0085", true],
         [1, true],
         [false, false],
         ["off", false],
         [0, false],
       ] as const)
         expect([v, value(read(file(v)).file), read(file(v)).fallbacks]).toEqual([v, expected, []]);
-      for (const v of ["", " ", "maybe", 2, [], {}]) {
+      for (const v of ["", " ", "maybe", 2, [], {}, "\ufefffalse", "\ufefftrue"]) {
         const { file: f, fallbacks } = read(file(v));
         expect([v, value(f), fallbacks.map((x) => [x.path, x.restrictive])]).toEqual([
           v,
@@ -539,13 +561,13 @@ describe("executors: the sandbox section", () => {
   const executors = (section: unknown) => read({ executors: section });
   const profile = (entry: unknown) => executors({ network_profiles: [entry] });
 
-  it("a profile id is text or a non-zero integer, trimmed of ASCII whitespace only", () => {
+  it("a profile id is text or a non-zero integer, trimmed of its white space (U+FEFF stays)", () => {
     const id = (v: unknown) => profile({ id: v, name: "N" }).file.executors.network_profiles[0]?.id;
-    expect([" web\t\n", 7, -3, "\u00a0web", "\ufeffweb", 0, 1.5, true, null].map(id)).toEqual([
+    expect([" web\t\n", 7, -3, "\u00a0web\u2028", "\ufeffweb", 0, 1.5, true, null].map(id)).toEqual([
       "web",
       "7",
       "-3",
-      "\u00a0web",
+      "web",
       "\ufeffweb",
       "",
       "",

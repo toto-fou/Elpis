@@ -406,8 +406,6 @@ const SECTION_RULES = {
   entries: "an entry without an id or a name, and an unknown mode, are warned",
   "named by id":
     "an entry whose id reads stays a profile when its name is a value other than text, named by its id; an integer id reads as its digits",
-  "ASCII space":
-    "only ASCII space, tab, CR and LF are trimmed around an id: an id edged with another space is not a valid id",
   "built-in isolated":
     "the network of the built-in profile isolated is fixed (no network): the network settings of its entry are not read, with a warning",
 } as const;
@@ -468,7 +466,7 @@ const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
   // {"network_profiles": [{"id": "a", "name": "A", "domains": 7}]}
   26: { rules: ["lists"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
   // {"network_profiles": [{"id": "Lan", "name": "L"}, {"id": " lan ", "name": " Le LAN ", "mode": "BRIDG
-  27: { rules: ["D-5","entries","named by id","ASCII space"], warningsRemoved: ["[sandbox] profil réseau ignoré : identifiant de profil invalide : 'True'"], warningsAdded: ["[sandbox] network profile 'lan': unknown mode 'BRIDGE', no network","[sandbox] network profile ignored: no id or no name","[sandbox] network profile ignored: invalid profile id 'a\\u2028'"], ids: ["isolated","lan","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","5","lan","web"], profiles: {"5":{"name":"5"}}, lookups: [["a","isolated"]] },
+  27: { rules: ["D-5","entries","named by id"], warningsRemoved: ["[sandbox] profil réseau ignoré : identifiant de profil invalide : 'True'"], warningsAdded: ["[sandbox] network profile 'lan': unknown mode 'BRIDGE', no network","[sandbox] network profile ignored: no id or no name"], ids: ["isolated","lan","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","5","lan","a","web"], profiles: {"5":{"name":"5"}} },
   // {"network_profiles": [{"id": "isolated", "name": "Isol\u00e9 maison", "mode": "bridge"}, {"id": "z", "name": "Z"}]}
   28: { rules: ["built-in isolated"], warningsAdded: ["[sandbox] config.json › executors.network_profiles: the network of the built-in profile isolated is fixed (no network), these keys of its entry are not read: mode"], profiles: {"isolated":{"mode":"none"}} },
   // {"network_profiles": 4}

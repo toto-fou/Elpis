@@ -75,7 +75,7 @@ describe("lecture et protections appliquées", () => {
     expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([false, false, false]);
   });
 
-  it.each([[[]], [{}], [2], ["vrai"], [""], [" "]])(
+  it.each([[[]], [{}], [2], ["vrai"], [""], [" "], ["\ufefffalse"]])(
     "not a boolean (%j): checked, the restrictive value",
     (v) => {
       const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });

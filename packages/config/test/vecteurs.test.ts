@@ -258,7 +258,7 @@ const RULES = {
     "a config.json boolean is a JSON boolean, 0/1 or a boolean word (as_bool and its opposites); anything else takes the default",
   "D-2d": "an env boolean word decides on its own, on or off; other text does not override config.json",
   "D-4":
-    "a number is a finite JSON number (an integer key reads a fraction as its integer part) or plain decimal text with ASCII digits and only ASCII spaces around; nan, inf, an unsafe integer, 1_000, other digits or spaces, a fraction written as text on an integer key and booleans take the default",
+    "a number is a finite JSON number (an integer key reads a fraction as its integer part) or plain decimal text with ASCII digits within Unicode white space (U+FEFF and U+001C to U+001F are not white space); nan, inf, an unsafe integer, 1_000, other digits or spaces, a fraction written as text on an integer key and booleans take the default",
   "D-5": "a text key holds text: a number, a boolean, a list or an object takes the default",
   unset: "null or blank text means unset: the default, without a trace",
   shape: "a section that is not an object takes its defaults",
@@ -300,8 +300,6 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
   },
   entiers_en_texte: {
     "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
-    "LLAMA_MAX_TOKENS_CHAT": [16384, "D-4"],
-    "LLAMA_REASONING_SOFT_BUDGET_TOKENS": [0, "D-4"],
     "LLAMA_RETRIES": [3, "D-4"],
     "LLAMA_THINKING_BUDGET_TOKENS": [8192, "D-4"],
     "LLAMA_TOOL_TIMEOUT_S": [300, "D-4"],

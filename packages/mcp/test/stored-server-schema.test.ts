@@ -67,7 +67,6 @@ describe("an unreadable stored entry survives a save", () => {
       const saved = await save(
         [stored],
         [{ id: "p1", name: "A", type: "http", url: "https://a/mcp", auth_mode: "bearer" }],
-        sim,
       );
       expect(saved[0]?.["secret_id"], JSON.stringify(odd)).toBe(id);
       expect(sim.secrets.get(id)?.v.auth, JSON.stringify(odd)).toBe("tok");

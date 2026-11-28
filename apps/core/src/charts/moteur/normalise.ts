@@ -36,7 +36,7 @@ export function paires(d: Dict | Ligne): [string, unknown][] {
 }
 
 /** A JSON number as decoded: an integer, a decimal, a decimal written with a point (`5.0`) or a long integer; booleans and text are not numbers. */
-export function numberOf(v: unknown): number | null {
+function numberOf(v: unknown): number | null {
   if (typeof v === "number") return v;
   if (v instanceof FlottantPy) return v.valeur;
   if (typeof v === "bigint") return Number(v);
@@ -98,11 +98,11 @@ export function flag(v: unknown): boolean {
 
 /** Text of an option (title, subtitle, unit), trimmed: text, or a number as its digits; anything else is empty. */
 export function optionText(v: unknown): string {
-  return scalarText(v).trim();
+  return typeof v === "string" || numberOf(v) !== null ? scalarText(v).trim() : "";
 }
 
 /** A name given by the model, or the fallback when it gave none (`null`, "", a list or an object). */
-export function nameOr(v: unknown, fallback: string): string {
+function nameOr(v: unknown, fallback: string): string {
   const t = scalarText(v);
   return t !== "" ? t : fallback;
 }
@@ -110,7 +110,7 @@ export function nameOr(v: unknown, fallback: string): string {
 const DECIMAL = /^-?(?:\d+\.?\d*|\.\d+)$/;
 
 /** Decimal text of ASCII digits (`12`, `-1.5`, `.5`, `5.`) to its number; null for any other text. */
-export function decimalNumber(text: string): number | null {
+function decimalNumber(text: string): number | null {
   return DECIMAL.test(text) ? Number(text) : null;
 }
 
@@ -235,7 +235,7 @@ export const KINDS: Readonly<Record<string, readonly string[]>> = {
   table: ["table", "tableau", "grid", "grille", "datatable"],
 };
 
-/** Un alias de type qui porte une ou plusieurs options en plus du type. */
+/** A type alias that carries options besides the type. */
 interface AliasOptions {
   _kind: string;
   [option: string]: string | boolean;

@@ -5,7 +5,7 @@ import { estDict, HttpError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChat } from "../chat/stockage";
-import { configDuCache, idGraphiqueSur, lireCacheGraphique } from "./incrustation";
+import { chartConfigFromCache, idGraphiqueSur, lireCacheGraphique } from "./incrustation";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
@@ -41,7 +41,7 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
           let enCache: { config: unknown } | null = null;
           try {
             const octets = lireCacheGraphique(nom, id);
-            if (octets !== null) enCache = { config: configDuCache(octets) };
+            if (octets !== null) enCache = { config: chartConfigFromCache(octets) };
           } catch (e) {
             log.warn(
               `[charts] cache illisible ${id}.json : ${e instanceof Error ? e.message : String(e)} — repli copie durable`,

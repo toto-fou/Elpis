@@ -232,13 +232,13 @@ export function lireCacheGraphique(nom: string, id: string): Buffer | null {
   }
 }
 
-const DECODEUR_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** La config de graphique que contient un fichier du cache (UTF-8 strict puis JSON). */
-export function configDuCache(octets: Uint8Array): unknown {
+/** The chart configuration a cache file holds (strict UTF-8, then JSON). */
+export function chartConfigFromCache(octets: Uint8Array): unknown {
   let texte: string;
   try {
-    texte = DECODEUR_STRICT.decode(octets);
+    texte = STRICT_UTF8.decode(octets);
   } catch (e) {
     throw new Error("'utf-8' codec can't decode bytes", { cause: e });
   }
@@ -276,7 +276,7 @@ export async function embedChartConfigs(
       try {
         const octets = lireCacheGraphique(nom, cid);
         if (octets === null) continue;
-        resolues.set(cid, configDuCache(octets));
+        resolues.set(cid, chartConfigFromCache(octets));
       } catch (e) {
         log.warn(
           `[charts] cache illisible ${idGraphiqueSur(cid)}.json : ${e instanceof Error ? e.message : String(e)}`,

@@ -1781,7 +1781,7 @@
   },
   "apps/core/test/relay/vecteurs.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/test/reponses-py.test.ts": {

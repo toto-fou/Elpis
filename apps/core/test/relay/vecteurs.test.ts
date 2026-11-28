@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ErreurPython, safeSlice, urlsplit } from "@elpis/common";
+import { ErreurPython, percentDecode, safeSlice, urlsplit } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import type { HostDescriptor } from "@elpis/mcp";
 import { identityToDict } from "@elpis/security";
@@ -28,7 +28,6 @@ import {
   raisonFermeture,
   RELAY_PREFIXES,
   SERVIS_PAR_MAIN,
-  unquotePy,
   upstreamPath,
   urlAmont,
   wsUrl,
@@ -143,7 +142,7 @@ describe("constantes du relais", () => {
 
 describe("chemins : décodage, refus et URL amont", () => {
   it.each(V.chemins.map((c) => [`${c.brut} ?${c.requete}`, c] as const))("%s", (_nom, c) => {
-    expect(unquotePy(c.brut)).toBe(c.decode);
+    expect(percentDecode(c.brut)).toBe(c.decode);
     expect(isRelayedPath(c.decode)).toBe(c.relaye);
     expect(isPreviewPath(c.decode)).toBe(c.apercu);
     expect(upstreamPath(c.brut)).toBe(c.upstream_path);
@@ -154,14 +153,14 @@ describe("chemins : décodage, refus et URL amont", () => {
       expect(url).toBeNull();
     } else {
       expect(url).not.toBeNull();
-      expect(unquotePy(url?.pathname ?? "")).toBe(attendu.chemin);
-      expect(unquotePy((url?.search ?? "").slice(1))).toBe(attendu.requete);
+      expect(percentDecode(url?.pathname ?? "")).toBe(attendu.chemin);
+      expect(percentDecode((url?.search ?? "").slice(1))).toBe(attendu.requete);
       expect(`${url?.origin}`).toBe("http://127.0.0.1:8765");
     }
   });
 
   it.each(V.unquote.map((u) => [JSON.stringify(u.entree), u] as const))("unquote %s", (_nom, u) => {
-    expect(unquotePy(u.entree)).toBe(u.sortie);
+    expect(percentDecode(u.entree)).toBe(u.sortie);
   });
 
   it.each(V.cibles.map((c) => [c.cible, c] as const))("cible %s (httptools.parse_url)", (_nom, c) => {

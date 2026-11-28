@@ -209,6 +209,25 @@ describe("replacement templates", () => {
     expect(sub("(?<![x])(?![x])", ".", "x\u{1F600}y")).toEqual(["x\u{1F600}.y.", 2]);
   });
 
+  it("an empty match inside a surrogate pair is no match, in place and for the thread's lines and presence", () => {
+    const p = compilePattern("\\B");
+    expect([matcher(p)("x\u{1F600}y"), matcher(p)("\u{1F600}")]).toEqual([false, true]);
+    expect(
+      traiter({ id: 1, op: "regex", motif: p, action: { quoi: "present", texte: "x\u{1F600}y" } }),
+    ).toEqual({
+      id: 1,
+      regex: false,
+    });
+    expect(
+      traiter({
+        id: 2,
+        op: "regex",
+        motif: p,
+        action: { quoi: "lignes", texte: "x\u{1F600}y\u{1F600}", longueurs: Uint32Array.from([4, 2]) },
+      }),
+    ).toEqual({ id: 2, regex: Uint32Array.from([1]) });
+  });
+
   it("match positions never fall inside a surrogate pair, in place and as the thread reports them", () => {
     const p = compilePattern("\\B");
     const text = "x\u{1F600}y \u{1F600}";

@@ -11,6 +11,7 @@ import type { Golden } from "../src/goldens";
 import { ResultatBrut, ServeurOutils } from "../src/serveur";
 import type { ContexteAppel } from "../src/contexte";
 import {
+  argumentNamesDisagreements,
   boolean,
   choice,
   forwarded,
@@ -120,7 +121,7 @@ describe("constructors: form → value, or what was expected", () => {
       [[1], no],
       [NaN, no],
       [Infinity, no],
-      [10n, no],
+      [10n, 10],
     ]);
   });
 
@@ -177,7 +178,7 @@ describe("constructors: form → value, or what was expected", () => {
     ]);
   });
 
-  it("forwarded: any value as decoded (number objects read as numbers, long integers kept)", () => {
+  it("forwarded: any value as decoded (number objects read as numbers, long integers as their nearest number)", () => {
     expectTable(forwarded(), [
       [5, 5],
       ["x", "x"],
@@ -187,7 +188,8 @@ describe("constructors: form → value, or what was expected", () => {
         [1, 2],
       ],
       [{ a: 1 }, { a: 1 }],
-      [10n, 10n],
+      [10n, 10],
+      [[{ end_line: 12345678901234567890n }], [{ end_line: Number(12345678901234567890n) }]],
     ]);
   });
 
@@ -296,13 +298,12 @@ describe("parseToolArguments and the correction envelope", () => {
         refusal(
           "read_file",
           "path: expected text, got 5; max_chars: expected an integer, got true; " +
-            "foo: unknown argument (accepted: path, max_chars, line_ranges); " +
-            "bar: unknown argument (accepted: path, max_chars, line_ranges)",
+            "foo: unknown argument; bar: unknown argument (accepted: path, max_chars, line_ranges)",
         ),
       ],
       [
         { max_chars: 12345678901234567890n },
-        refusal("read_file", "max_chars: expected an integer, got 12345678901234567890"),
+        refusal("read_file", "max_chars: expected an integer, got 12345678901234567000"),
       ],
       [{ max_chars: NaN }, refusal("read_file", "max_chars: expected an integer, got NaN")],
       [
@@ -509,11 +510,19 @@ describe("agreement of a schema with the JSON Schema published to the model", ()
       ],
       [
         { ...AGREEING, max_chars: text().default("") },
-        ['max_chars: absent gives "", published default 20000', "max_chars: published value 20000 refused"],
+        [
+          'max_chars: absent gives "", published default 20000',
+          "max_chars: published value 20000 refused",
+          'max_chars: "__probe__" accepted, not published',
+        ],
       ],
       [
         { ...AGREEING, format: choice("json", "yaml").default("json") },
-        ['format: absent gives "json", published default ""', 'format: published value "" refused'],
+        [
+          'format: absent gives "json", published default ""',
+          'format: published value "" refused',
+          'format: schema values ["json","yaml"], published ["","json","yaml"]',
+        ],
       ],
       [{ ...AGREEING, path: text().default("") }, ["path: published as required, accepted when absent"]],
       [
@@ -580,5 +589,166 @@ describe("tool server: a tool with an argument schema", () => {
     );
     expect(seen).toHaveLength(1);
     expect(argumentsDisagreements(tool.definition["inputSchema"], tool.arguments)).toStrictEqual([]);
+  });
+});
+
+describe("bounds of one correction", () => {
+  const strict = (shape: z.ZodRawShape): z.ZodObject<z.ZodRawShape, z.core.$strict> => z.strictObject(shape);
+  const message = (r: ReturnType<typeof parseToolArguments>): string =>
+    r.ok ? "accepted" : String(r.refusal["message"]);
+  /** `run()` and how long it took (ms). */
+  const timed = <T>(run: () => T): [T, number] => {
+    const t0 = performance.now();
+    const out = run();
+    return [out, performance.now() - t0];
+  };
+
+  it("a list of a million refused items: three named, the rest not read", () => {
+    const paths = Array.from({ length: 1_000_000 }, (_, i) => i);
+    const [r, ms] = timed(() => parseToolArguments("read_file", strict({ paths: list(text()) }), { paths }));
+    expect(message(r)).toBe(
+      "read_file: paths.0: expected text, got 0; paths.1: expected text, got 1; paths.2: expected text, got 2; " +
+        "paths: the items after these were not read",
+    );
+    expect(ms).toBeLessThan(1500);
+  });
+
+  it("a map stops after three refused values; nested unknown keys are named", () => {
+    const env = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`K${i}`, i]));
+    expect(message(parseToolArguments("t", strict({ env: map(text()) }), { env }))).toBe(
+      "t: env.K0: expected text, got 0; env.K1: expected text, got 1; env.K2: expected text, got 2; " +
+        "env: the items after these were not read",
+    );
+    const items = list(z.strictObject({ a: text() }));
+    expect(message(parseToolArguments("t", strict({ l: items }), { l: [{ a: "x", b: 1 }] }))).toBe(
+      "t: l.0.b: unknown argument",
+    );
+  });
+
+  it("a hundred thousand unknown arguments: twenty named, the accepted names once, the others counted", () => {
+    const decoded = Object.fromEntries(Array.from({ length: 100_000 }, (_, i) => [`k${i}`, i]));
+    const [r, ms] = timed(() => parseToolArguments("t", strict({ a: text().default("") }), decoded));
+    const named = Array.from({ length: 20 }, (_, i) => `k${i}: unknown argument`);
+    expect(message(r)).toBe(`t: ${named.join("; ")} (accepted: a); … and 99980 more`);
+    expect(ms).toBeLessThan(1500);
+    const issues = Array.from({ length: 25 }, (_, i) => ({ path: [`p${i}`], problem: "required" as const }));
+    expect(String(invalidArguments("t", issues)["message"])).toMatch(/; p19: required; … and 5 more$/u);
+  });
+
+  it("a very large text or list is cut before it is written: the echo reads no more than it shows", () => {
+    const big = "é".repeat(20_000_000);
+    const [r, ms] = timed(() => parseToolArguments("t", strict({ n: integer() }), { n: big }));
+    expect(message(r)).toBe(`t: n: expected an integer, got "${"é".repeat(48)}…`);
+    expect(ms).toBeLessThan(500);
+    const many = Array.from({ length: 1_000_000 }, () => "abc");
+    const [l, msList] = timed(() => parseToolArguments("t", strict({ n: integer() }), { n: many }));
+    expect(message(l)).toBe(
+      `t: n: expected an integer, got ${JSON.stringify(many.slice(0, 9)).slice(0, 49)}…`,
+    );
+    expect(msList).toBeLessThan(1500);
+    const deep = { a: { b: [1, { c: "x".repeat(100) }] } };
+    expect(message(parseToolArguments("t", strict({ n: integer() }), { n: deep }))).toBe(
+      `t: n: expected an integer, got ${JSON.stringify(deep).slice(0, 49)}…`,
+    );
+  });
+
+  it("an item of a list written as text is echoed as read from the text", () => {
+    const q = list(text(), { fromText: true });
+    expect(message(parseToolArguments("t", strict({ q }), { q: '["a", 5]' }))).toBe(
+      "t: q.1: expected text, got 5",
+    );
+  });
+});
+
+describe("argument names and required ones, checked when a tool is built", () => {
+  const golden = (inputSchema: Dict): Golden => ({
+    source: "test",
+    famille: "todo",
+    outils: [{ name: "read_notes", description: "d", inputSchema }],
+    fonctions: {},
+  });
+  const build = (inputSchema: Dict, shape: z.ZodRawShape): unknown =>
+    typedToolFromGolden(golden(inputSchema), "read_notes", {
+      arguments: z.strictObject(shape),
+      traiter: () => new ResultatBrut([]),
+    });
+
+  it("the same names and required ones build; any other set throws, naming each difference", () => {
+    expect(() => build(PUBLISHED, AGREEING)).not.toThrow();
+    const { cwd: _cwd, ...withoutCwd } = AGREEING;
+    expect(() => build(PUBLISHED, { ...withoutCwd, foo: text() })).toThrow(
+      "read_notes: argument schema differs from its published definition: cwd: published, not in the schema; " +
+        "foo: in the schema, not published",
+    );
+    expect(() => build(PUBLISHED, { ...AGREEING, path: text().default("") })).toThrow(
+      "path: optional in the schema, published required",
+    );
+    expect(() => build(PUBLISHED, { ...AGREEING, max_chars: integer() })).toThrow(
+      "max_chars: required in the schema, published optional",
+    );
+  });
+
+  it("an argument published as required may be declared as read when absent", () => {
+    const schema = z.strictObject({ ...AGREEING, path: text().default("") });
+    expect(argumentNamesDisagreements(PUBLISHED, schema, ["path"])).toStrictEqual([]);
+    expect(argumentNamesDisagreements(PUBLISHED, z.strictObject(AGREEING), ["path"])).toStrictEqual([
+      "path: required in the schema, published optional",
+    ]);
+  });
+});
+
+describe("agreement: what the published schema does not allow is refused", () => {
+  const caseFolding = z
+    .preprocess((v) => (typeof v === "string" ? v.toLowerCase() : v), choice("", "json", "yaml"))
+    .default("");
+  const table: readonly (readonly [z.ZodRawShape, readonly string[]])[] = [
+    [
+      { ...AGREEING, ignore_case: boolean().nullable().default(true) },
+      ["ignore_case: null accepted, not published"],
+    ],
+    [
+      { ...AGREEING, format: choice("", "json", "yaml", "xml").default("") },
+      ['format: schema values ["","json","yaml","xml"], published ["","json","yaml"]'],
+    ],
+    [
+      { ...AGREEING, path: forwarded() },
+      [
+        "path: null accepted, not published",
+        "path: 7 accepted, not published",
+        "path: 1.5 accepted, not published",
+        "path: true accepted, not published",
+        "path: [] accepted, not published",
+        "path: {} accepted, not published",
+      ],
+    ],
+    [
+      { ...AGREEING, max_chars: z.union([integer(), z.boolean()]).default(20_000) },
+      ["max_chars: true accepted, not published"],
+    ],
+    [
+      { ...AGREEING, format: caseFolding },
+      ['format: "JSON" accepted, not published', 'format: "YAML" accepted, not published'],
+    ],
+    [
+      { ...AGREEING, max_chars: z.number().int().default(20_000) },
+      [
+        'max_chars: lax form "20000" refused',
+        'max_chars: lax form " 20000 " refused',
+        'max_chars: lax form "20000.0" refused',
+      ],
+    ],
+    [
+      { ...AGREEING, paths: list(forwarded()).default(() => []) },
+      [
+        "paths: [7] accepted, not published",
+        "paths: [1.5] accepted, not published",
+        "paths: [true] accepted, not published",
+        "paths: [[]] accepted, not published",
+        "paths: [{}] accepted, not published",
+      ],
+    ],
+  ];
+  it.each(table)("%#", (shape, expected) => {
+    expect(argumentsDisagreements(PUBLISHED, z.strictObject(shape))).toStrictEqual(expected);
   });
 });

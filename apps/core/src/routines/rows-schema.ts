@@ -108,22 +108,24 @@ const keepCount = z.preprocess(
     .default(0),
 );
 
-/** JSON text of a column in plain values; a blank column is unset, text that is not JSON does not parse. */
+/** JSON text in plain values; text that is not JSON does not parse. */
+const jsonText = z.string({ error: "expected JSON text" }).transform((source, ctx): unknown => {
+  const read = bestEffort(
+    "[routines] parse stored json",
+    () => ({ value: parseStoredJson(source) }),
+    (e) => e instanceof SyntaxError,
+  );
+  if (read === undefined) {
+    ctx.addIssue({ code: "custom", message: "expected JSON" });
+    return z.NEVER;
+  }
+  return read.value;
+});
+
+/** A JSON column in plain values; a blank column is unset, text that is not JSON does not parse. */
 function jsonColumn<T extends z.ZodType>(shape: T, fallback: () => z.output<T>) {
-  const decoded = z.string({ error: "expected JSON text" }).transform((source, ctx): unknown => {
-    const read = bestEffort(
-      "[routines] parse stored json",
-      () => ({ value: parseStoredJson(source) }),
-      (e) => e instanceof SyntaxError,
-    );
-    if (read === undefined) {
-      ctx.addIssue({ code: "custom", message: "expected JSON" });
-      return z.NEVER;
-    }
-    return read.value;
-  });
   return z
-    .preprocess(unsetWhenBlank, decoded.pipe(shape).optional())
+    .preprocess(unsetWhenBlank, jsonText.pipe(shape).optional())
     .transform((value): z.output<T> => value ?? fallback());
 }
 
@@ -155,10 +157,6 @@ const routineColumns = z.object({
   notify_keep: keepCount,
   webhook_enabled: flag,
   webhook_secret_enc: textOrNull,
-  webhook_filter: jsonColumn(
-    z.custom<Dict>((v) => estDict(v), { error: "expected an object" }),
-    () => ({}),
-  ),
   trigger_after_id: z.preprocess(
     (v) => (v === null || v === 0 ? undefined : v),
     wholeNumber.nullable().default(null),
@@ -190,7 +188,8 @@ export interface Routine {
   notify_on: string;
   notify_keep: number;
   webhook_enabled: boolean;
-  webhook_filter: Dict;
+  /** `null` when the stored filter cannot be read: it lets no delivery through. */
+  webhook_filter: Dict | null;
   trigger_after_id: number | null;
   trigger_after_on: "ok" | "error" | "always";
   agents_enabled: false;
@@ -258,6 +257,17 @@ function parseColumns<S extends z.ZodObject>(schema: S, table: string, row: Lign
   throw new StoredRowUnreadable(table, String(second.error.issues[0]?.path[0] ?? ""));
 }
 
+const filterObject = jsonText.pipe(z.custom<Dict>((v) => estDict(v), { error: "expected an object" }));
+
+/** The stored filter: a blank or absent column is no filter (`{}`), a column that is not a JSON object is unreadable (`null`). */
+function readFilterColumn(raw: unknown): Dict | null {
+  if (raw === undefined || raw === null || raw === "") return {};
+  const read = filterObject.safeParse(raw);
+  if (read.success) return read.data;
+  warnThrottled("[routines] editor_routines.webhook_filter unreadable", "nothing is let through");
+  return null;
+}
+
 /** One `editor_routines` row; an unreadable wholeNumber or connector throws. The legacy plaintext secret and mode columns are not read. */
 export function readRoutine(row: Ligne): Routine {
   const c = parseColumns(routineColumns, "editor_routines", row);
@@ -280,7 +290,7 @@ export function readRoutine(row: Ligne): Routine {
     notify_on: c.notify_on,
     notify_keep: c.notify_keep,
     webhook_enabled: c.webhook_enabled,
-    webhook_filter: c.webhook_filter,
+    webhook_filter: readFilterColumn(row["webhook_filter"]),
     trigger_after_id: c.trigger_after_id,
     trigger_after_on: c.trigger_after_on,
     agents_enabled: false,
@@ -320,7 +330,8 @@ const filterText = z.preprocess(
 );
 
 /** The `webhook_filter` of a routine, key by key; a key of another form is reported once a minute (never its value). */
-export function readWebhookFilter(filter: Dict): WebhookFilter {
+export function readWebhookFilter(filter: Dict | null): WebhookFilter {
+  if (filter === null) return { events: [], eventsDeclared: true, branch: undefined, repo: undefined };
   const own = (key: string): unknown => (Object.hasOwn(filter, key) ? filter[key] : undefined);
   const unreadable = (key: string): void =>
     warnThrottled(`[routines] editor_routines.webhook_filter.${key} unreadable`, "nothing is let through");

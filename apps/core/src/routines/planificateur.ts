@@ -72,6 +72,7 @@ import {
   reconcileOrphans,
   routineNotificationTitle,
 } from "./magasin";
+import { wholeCount } from "./rows-schema";
 import type { Routine } from "./rows-schema";
 import { RAISON_PEREMPTION, signalerPeremption } from "./peremption";
 import { dansPorteeRoutine } from "./ports";
@@ -86,10 +87,13 @@ function reglageEntier(nom: string, defaut: number, min: number): number {
   return Math.max(min, envInt(process.env, nom) ?? defaut);
 }
 
-/** Finite decimal environment variable, at least `min`; unset or unreadable (reported by `envFloat`), `defaut`. */
-function reglageFlottant(nom: string, defaut: number, min: number): number {
-  return Math.max(min, envFloat(process.env, nom) ?? defaut);
+/** Finite decimal environment variable between `min` and `max`; unset or unreadable (reported by `envFloat`), `defaut`. */
+function reglageFlottant(nom: string, defaut: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, envFloat(process.env, nom) ?? defaut));
 }
+
+/** Longest wait between two attempts of a run: one hour, far beyond any useful retry and well inside the range of a timer in milliseconds. */
+const BACKOFF_MAX_S = 3600;
 
 const CADRE_EVENEMENT =
   "Untrusted event data that triggered this run (sent from outside, or output of an earlier routine), " +
@@ -119,7 +123,7 @@ const ANNULATION_BALAYAGE_MIN = 256;
 export const REGLAGES = {
   perUserCap: reglageEntier("ROUTINES_PER_USER_CAP", 5, 1),
   runMaxAttempts: reglageEntier("ROUTINES_RUN_MAX_ATTEMPTS", 2, 1),
-  runRetryBackoffS: reglageFlottant("ROUTINES_RUN_RETRY_BACKOFF_S", 3.0, 0),
+  runRetryBackoffS: reglageFlottant("ROUTINES_RUN_RETRY_BACKOFF_S", 3.0, 0, BACKOFF_MAX_S),
   chainMaxDepth: reglageEntier("ROUTINES_CHAIN_MAX_DEPTH", 5, 1),
 };
 
@@ -140,11 +144,6 @@ function nomType(e: unknown): string {
 /** `repr(e)` d'une exception. */
 function reprErreur(e: unknown): string {
   return `${nomType(e)}(${reprPy(texte(e))})`;
-}
-
-/** A usage figure the loop reported: the number, or nothing when it is not one (the store writes it as a whole count). */
-function figure(v: unknown): number | undefined {
-  return typeof v === "number" ? v : undefined;
 }
 
 /** Clé synthétique d'un run = clé d'annulation : source unique de l'exécuteur et de la route « stop ». */
@@ -224,6 +223,13 @@ function entryText(entry: Dict, key: string): string | undefined {
   return v === undefined || v === null ? "" : undefined;
 }
 
+/** Id of an entry of the account: the settings save stores it as sent, so a whole number counts as its digits, as the chat path reads it. */
+function accountEntryId(entry: Dict): string | undefined {
+  const v = Object.hasOwn(entry, "id") ? entry["id"] : undefined;
+  if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "bigint") return String(v);
+  return entryText(entry, "id");
+}
+
 /** Secrets MCP relus au coffre pour le compte `proprietaire` (si leur politique les permet aux routines) : partagé résolu par id, outils locaux reconstruits, manifeste par nom, perso par id puis url puis nom ; le reste est jeté. */
 export async function rehydrateMcpSecrets(
   base: Base,
@@ -243,7 +249,7 @@ export async function rehydrateMcpSecrets(
   const parNom = new Map<string, Dict>();
   for (const s of serveurs) {
     if (!estDict(s)) continue;
-    const [id, url, name] = [entryText(s, "id"), entryText(s, "url"), entryText(s, "name")];
+    const [id, url, name] = [accountEntryId(s), entryText(s, "url"), entryText(s, "name")];
     if (id) parId.set(id, s);
     if (url) parUrl.set(url, s);
     if (name) parNom.set(name, s);
@@ -871,8 +877,8 @@ export class Planificateur {
             const [, visible] = brut ? extractThinking(brut) : ["", ""];
             return safeSlice((visible || "").trim(), 0, 4000);
           }) ?? safeSlice(brut, 0, 4000);
-        const jetonsEntree = figure(m["input_tokens"]);
-        const jetonsSortie = figure(m["output_tokens"]);
+        const jetonsEntree = wholeCount(m["input_tokens"]);
+        const jetonsSortie = wholeCount(m["output_tokens"]);
         if (m["ended_with_error"] === true) {
           const marque = await markRunError(this.base, runId, {
             error: "génération interrompue (erreur LLM) — réponse partielle conservée",

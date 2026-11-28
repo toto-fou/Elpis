@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/enfants-interrompus.ts — sous-agents d'un run coupé net (redémarrage brutal du core) : lus dans les journaux du chat restés sans fin, gardés s'ils ont encore un enregistrement de reprise, annoncés une fois au tour suivant pour que « reprends » ait un `task_id`. */
-import { estDict, splitPy, safeSlice } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { idText } from "../context/history-message";
@@ -83,7 +83,7 @@ export function preparerAnnonceEnfants(
   const liste = enfantsInterrompus(uid, chatId, username, exclure);
   if (!liste.length) return null;
   const cites = liste.slice(0, ANNONCES_MAX).map((c) => {
-    const libelle = neutraliserMarqueursTour(splitPy(c.label).join(" "));
+    const libelle = neutraliserMarqueursTour(c.label.trim().split(/\s+/).join(" "));
     const court = libelle.length > 80 ? safeSlice(libelle, 0, 79) + "…" : libelle;
     return `${c.id} (${c.agent}${court ? `: ${court}` : ""})`;
   });

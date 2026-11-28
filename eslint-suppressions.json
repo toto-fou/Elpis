@@ -196,12 +196,12 @@
   },
   "apps/core/src/chat/gabarits.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/chat/stockage.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/src/cli/base.ts": {
@@ -234,11 +234,6 @@
       "count": 2
     }
   },
-  "apps/core/src/context/compresseur.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/context/compression/serialiseur.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -246,7 +241,7 @@
   },
   "apps/core/src/context/elagage.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/src/context/porte-compaction.ts": {
@@ -359,17 +354,12 @@
   },
   "apps/core/src/llm/connecteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/src/llm/metriques-moteur.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 4
     }
   },
   "apps/core/src/llm/providers/anthropic.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/llm/providers/llama-flux.ts": {
@@ -379,7 +369,7 @@
   },
   "apps/core/src/llm/providers/llamacpp.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "apps/core/src/llm/providers/openai-compat.ts": {
@@ -409,7 +399,7 @@
   },
   "apps/core/src/loop/dispatch-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/loop/execution-outils.ts": {
@@ -427,11 +417,6 @@
       "count": 1
     }
   },
-  "apps/core/src/loop/metriques.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/loop/orchestrateur.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -442,14 +427,9 @@
       "count": 1
     }
   },
-  "apps/core/src/loop/sortie.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/loop/surveillance.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/loop/texte-direct.ts": {
@@ -930,14 +910,9 @@
       "count": 1
     }
   },
-  "apps/core/src/turn/enfants-interrompus.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/turn/evenements.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/turn/execution.ts": {
@@ -957,7 +932,7 @@
   },
   "apps/core/src/turn/image.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/turn/journal-run.ts": {
@@ -977,7 +952,7 @@
   },
   "apps/core/src/turn/persistance.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/turn/preparation.ts": {

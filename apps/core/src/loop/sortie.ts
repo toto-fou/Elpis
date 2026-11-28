@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/sortie.ts — les trois sorties d'un run : réponse finale, limite atteinte (tour de synthèse sans outils), erreur ; métriques et registre d'usage. */
 import { config } from "@elpis/config";
-import { estErreurAnnulation, splitPy } from "@elpis/common";
+import { estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { contentText, reasoningContent } from "../context/history-message";
@@ -71,7 +71,7 @@ export type SortieRun = [string, Dict[], Dict];
 
 /** Forme de comparaison d'un raisonnement : blancs repliés. */
 export function normThinking(text: string): string {
-  return splitPy(text).join(" ");
+  return text.trim().split(/\s+/).join(" ");
 }
 
 function modeleDe(ctx: RunContext): string {

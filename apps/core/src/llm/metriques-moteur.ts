@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/metriques-moteur.ts — métriques Prometheus d'un moteur lues d'après son profil : cache KV, requêtes en cours et en attente, débit, cache de préfixe. */
-import { arrondiPy } from "@elpis/common";
+import { fixedText } from "@elpis/common";
 
 import type { ProfilMoteur } from "./profils";
 
@@ -175,7 +175,7 @@ export function oublierDebits(): void {
 }
 
 function arrondi1(v: number | null): number | null {
-  return v === null || !Number.isFinite(v) ? null : arrondiPy(v, 1);
+  return v === null || !Number.isFinite(v) ? null : Number(fixedText(v, 1));
 }
 
 /** Jauge KV d'après le profil : fraction du moteur si exposée, sinon utilisés ÷ capacité ; capacité lue sur les métriques ou donnée par l'appelant. */
@@ -194,7 +194,7 @@ export function jaugeKv(
   if (!(total > 0)) return null;
   utilises ??= ratio !== null ? Math.round(ratio * total) : 0;
   const pct = ratio !== null ? ratio * 100 : (utilises / total) * 100;
-  return { used: Math.trunc(utilises), total: Math.trunc(total), pct: arrondiPy(pct, 1) };
+  return { used: Math.trunc(utilises), total: Math.trunc(total), pct: Number(fixedText(pct, 1)) };
 }
 
 /** État de charge d'un moteur ; `cle` distingue les serveurs pour le débit calculé entre deux lectures. */
@@ -233,7 +233,7 @@ export function etatCharge(
     en_attente: enAttente === null ? null : Math.trunc(enAttente),
     debit_tps: arrondi1(debit),
     cache_prefixe_pct: cache === null ? null : arrondi1(cache * 100),
-    ttft_s: ttft === null || !Number.isFinite(ttft) ? null : arrondiPy(ttft, 2),
+    ttft_s: ttft === null || !Number.isFinite(ttft) ? null : Number(fixedText(ttft, 2)),
     prefill_tps: arrondi1(prefill),
   };
 }

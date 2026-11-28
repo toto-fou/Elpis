@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/gabarits.ts — templates de prompt d'un compte (shared_infra/chat/prompt_templates_store.py), appelés par « /template <nom> ». */
-import { estDict, getOu, splitPy, strPy, veritePy, safeSlice } from "@elpis/common";
+import { estDict, getOu, strPy, veritePy, safeSlice } from "@elpis/common";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
@@ -48,7 +48,7 @@ export function normaliser(data: unknown): Gabarit {
   if (!content.trim()) throw new ErreurGabarit("Contenu requis.");
   if (content.length > CONTENU_MAX)
     throw new ErreurGabarit(`Contenu trop long (${CONTENU_MAX} caractères au plus).`);
-  const title = safeSlice(splitPy(champ(d, "title")).join(" "), 0, TITRE_MAX) || name;
+  const title = safeSlice(champ(d, "title").trim().split(/\s+/).join(" "), 0, TITRE_MAX) || name;
   return { name, title, content };
 }
 

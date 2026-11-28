@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
-import {
-  intPy,
-  strPy,
-  veritePy,
-  estDict,
-  getPy,
-  iterExige,
-  warnThrottled,
-  trimEndChars,
-} from "@elpis/common";
+import { strPy, veritePy, estDict, getPy, iterExige, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
@@ -260,20 +251,20 @@ function resolveMaxTokens(samplingOverride: unknown, thinkingMode: boolean): num
     for (const k of ["max_tokens", "max_completion_tokens"]) {
       const v = getPy(samplingOverride, k);
       if ((typeof v === "number" || typeof v === "boolean") && Number(v) > 0)
-        return Math.min(intPy(v), MAX_TOKENS_CEILING);
+        return Math.min(Math.trunc(Number(v)), MAX_TOKENS_CEILING);
     }
   }
   return Math.min(thinkingMode ? DEFAULT_MAX_TOKENS_THINKING : DEFAULT_MAX_TOKENS_CHAT, MAX_TOKENS_CEILING);
 }
 
-const CLAUDE_VERSION_RE = /claude-(?:opus|sonnet|haiku)-(\p{Nd}+)(?:-(\p{Nd}{1,2}))?(?!\p{Nd})/u;
-const CLAUDE_LEGACY_RE = /claude-(\p{Nd}+)(?:-(\p{Nd}))?-(?:opus|sonnet|haiku)/u;
+const CLAUDE_VERSION_RE = /claude-(?:opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?!\d)/u;
+const CLAUDE_LEGACY_RE = /claude-(\d+)(?:-(\d))?-(?:opus|sonnet|haiku)/u;
 
 /** `[majeur, mineur]` d'un identifiant Claude, `null` si inconnu (alias maison). */
 export function claudeVersion(model: string | null | undefined): [number, number] | null {
   const m = CLAUDE_VERSION_RE.exec(model || "") ?? CLAUDE_LEGACY_RE.exec(model || "");
   if (m === null) return null;
-  return [intPy(m[1]), intPy(m[2] || 0)];
+  return [Number(m[1]), Number(m[2] ?? 0)];
 }
 
 /** Niveaux d'`output_config.effort` de Claude, du plus bas au plus haut. */
@@ -295,7 +286,7 @@ export function thinkingConfig(model: string, maxTokens: number): Dict | null {
   const v = claudeVersion(model);
   if (v === null || v[0] > 4 || (v[0] === 4 && v[1] >= 6)) return { type: "adaptive", display: "summarized" };
   if (v[0] < 3 || (v[0] === 3 && v[1] < 7)) return null;
-  const budget = Math.min(DEFAULT_THINKING_BUDGET, intPy(maxTokens) - 1024);
+  const budget = Math.min(DEFAULT_THINKING_BUDGET, Math.trunc(maxTokens) - 1024);
   if (budget < 1024) return null;
   return { type: "enabled", budget_tokens: budget };
 }

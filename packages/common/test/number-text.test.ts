@@ -9,7 +9,7 @@ describe("integerFromText", () => {
   it.each<[string, number | undefined]>([
     ["12", 12],
     [" 12 ", 12],
-    [" 12　", 12],
+    ["\u00a012\u3000", 12],
     ["\u008512", 12],
     ["+5", 5],
     ["-3", -3],
@@ -19,10 +19,10 @@ describe("integerFromText", () => {
     ["-9007199254740991", -9007199254740991],
     ["9007199254740992", undefined],
     [HUGE, undefined],
-    ["﻿12", undefined],
+    ["\ufeff12", undefined],
     ["\u001c12", undefined],
     ["1_000", undefined],
-    ["١٢", undefined],
+    ["\u0661\u0662", undefined],
     ["12.0", undefined],
     ["1e3", undefined],
     ["0x10", undefined],
@@ -96,8 +96,8 @@ describe("decimalFromText", () => {
     ["e3", undefined],
     ["1e", undefined],
     ["", undefined],
-    ["١٢", undefined],
-    ["﻿7", undefined],
+    ["\u0661\u0662", undefined],
+    ["\ufeff7", undefined],
   ])("%j reads as %j", (text, expected) => {
     expect(decimalFromText(text)).toBe(expected);
   });
@@ -119,10 +119,10 @@ describe("decimalFromText", () => {
 describe("trimWhiteSpace", () => {
   it.each<[string, string]>([
     [" \t\n a b \r\v\f", "a b"],
-    ["        　\u0085x\u0085", "x"],
-    ["﻿x﻿", "﻿x﻿"],
+    ["\u00a0\u1680\u2000\u200a\u2028\u2029\u202f\u205f\u3000\u0085x\u0085", "x"],
+    ["\ufeffx\ufeff", "\ufeffx\ufeff"],
     ["\u001cx\u001f", "\u001cx\u001f"],
-    ["​x", "​x"],
+    ["\u200bx", "\u200bx"],
     ["", ""],
   ])("%j trims to %j", (text, expected) => {
     expect(trimWhiteSpace(text)).toBe(expected);
@@ -141,11 +141,11 @@ function generatedTexts(count: number, seed: number): string[] {
     "_",
     " ",
     "\t",
-    " ",
-    "﻿",
+    "\u00a0",
+    "\ufeff",
     "\u0085",
     "\u001c",
-    "١",
+    "\u0661",
     "x",
     "0x",
     "Infinity",

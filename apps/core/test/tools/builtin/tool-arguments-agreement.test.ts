@@ -15,6 +15,7 @@ import { definitionOutilQuestion } from "../../../src/tools/builtin/question";
 import { askUserArgumentsSchema } from "../../../src/tools/builtin/question-arguments-schema";
 import { definitionOutilRoutine } from "../../../src/tools/builtin/routine";
 import { routineSaveArgumentsSchema } from "../../../src/tools/builtin/routine-arguments-schema";
+import { ATTENTE_MAX_S } from "../../../src/llm/constantes";
 import { AGENTS } from "../../../src/tools/builtin/task/roster";
 import {
   buildDefinition,
@@ -40,14 +41,24 @@ describe("built-in tools: argument schemas agree with their published definition
       "generate_image",
       definitionOutilImage(4),
       generateImageArgumentsSchema,
-      nullAsAbsent("aspect_ratio", "n", "ref_image_id"),
+      [
+        ...nullAsAbsent("aspect_ratio", "n"),
+        // Published 1..maxN, read unbounded and clamped by the handler to the turn's remaining images.
+        "n: 0 accepted, not published",
+        "n: 5 accepted, not published",
+        ...nullAsAbsent("ref_image_id"),
+      ],
     ],
     [
       "ask_user",
       definitionOutilQuestion(),
       askUserArgumentsSchema,
       // A list written as text or a single question reads as a list (decision 9); the questions are then read by the tool.
-      ['"__probe__"', "7", "1.5", "true", "{}"].map((v) => `questions: ${v} accepted, not published`),
+      [
+        ...['"__probe__"', "7", "1.5", "true", "{}"].map((v) => `questions: ${v} accepted, not published`),
+        // Unknown arguments ignored: the interface shows the questionnaire from the call's arguments whatever the result.
+        "unknown arguments: published as refused, accepted",
+      ],
     ],
     [
       "routine_save",
@@ -79,7 +90,17 @@ describe("built-in tools: argument schemas agree with their published definition
       ],
     ],
     ["task_status", DEFINITION_TASK_STATUS, taskStatusArgumentsSchema, []],
-    ["task_wait", DEFINITION_TASK_WAIT, taskWaitArgumentsSchema, nullAsAbsent("timeout_s")],
+    [
+      "task_wait",
+      DEFINITION_TASK_WAIT,
+      taskWaitArgumentsSchema,
+      // Published 1..ATTENTE_MAX_S, read unbounded and clamped by the handler.
+      [
+        ...nullAsAbsent("timeout_s"),
+        "timeout_s: 0 accepted, not published",
+        `timeout_s: ${ATTENTE_MAX_S + 1} accepted, not published`,
+      ],
+    ],
     ["task_send", DEFINITION_TASK_SEND, taskSendArgumentsSchema, nullAsAbsent("wrap_up")],
   ];
 

@@ -316,7 +316,7 @@ describe("ask_user", () => {
   const ask = (args: unknown): Promise<unknown> =>
     dispatch(buildQuestionBuiltinTool(), "ask_user", JSON.stringify(args));
 
-  // Changed: an unknown argument and a null list are refused by the schema (published: no other argument, a list).
+  // Changed: a null or absent list gets the schema's correction; unknown arguments stay ignored (the interface shows the call's questions).
   it("questions: a list, a JSON list written as text or a single object; options likewise; q or question", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"questions": [{"q": "A?", "options": ["x", "y"], "multi": true}]}', shown(1)],
@@ -333,10 +333,7 @@ describe("ask_user", () => {
       ['{"questions": [{"q": "A?", "options": null}]}', shown(1)],
       ['{"questions": [{"q": "A?", "multi": "false"}]}', shown(1)],
       ['{"questions": [{"q": "A?", "multi": null}]}', shown(1)],
-      [
-        '{"questions": [{"q": "A?"}], "extra": 1}',
-        corrected("ask_user", "extra: unknown argument (accepted: questions)"),
-      ],
+      ['{"questions": [{"q": "A?"}], "extra": 1}', shown(1)],
       ['{"questions": [{"q": "  "}]}', REJECTED],
       ['{"questions": ["A?"]}', REJECTED],
       ['{"questions": "A?"}', REJECTED],
@@ -556,13 +553,13 @@ describe("task and its channel", () => {
   describe("channel tools on a sub-agent running in the background", () => {
     const entries: EnFond[] = [];
     /** A running background sub-agent `tb` of this conversation, which never ends by itself. */
-    function running(): EnFond {
+    function running(owner: { username?: string; chatId?: string; taskId?: string } = {}): EnFond {
       const e: EnFond = {
         uid: 7,
-        username: "alice",
-        chatId: "c1",
+        username: owner.username ?? "alice",
+        chatId: owner.chatId ?? "c1",
         jobId: "j1",
-        taskId: "tb",
+        taskId: owner.taskId ?? "tb",
         agent: "explore",
         label: "l",
         debut: Date.now() / 1000,
@@ -573,12 +570,12 @@ describe("task and its channel", () => {
         recent: () => [],
         fin: new Promise<void>(() => undefined),
       };
-      FOND.set(cle("alice", "tb"), e);
+      FOND.set(cle(e.username, e.taskId), e);
       entries.push(e);
       return e;
     }
     afterEach(() => {
-      FOND.delete(cle("alice", "tb"));
+      for (const e of entries) FOND.delete(cle(e.username, e.taskId));
       entries.length = 0;
       vi.useRealTimers();
     });
@@ -588,6 +585,17 @@ describe("task and its channel", () => {
         `no background sub-agent '${id}' in this conversation on this server`,
         "use the task_id returned by task(background=true)",
       );
+
+    it("a task_id of another chat of the same user, or of another user: unknown_task_id for each channel tool", async () => {
+      running({ chatId: "c2", taskId: "tc" });
+      running({ username: "bob", taskId: "tu" });
+      for (const name of ["task_status", "task_wait", "task_send"])
+        for (const id of ["tc", "tu"])
+          expect(
+            await dispatch(tools(), name, JSON.stringify({ task_id: id, message: "m", timeout_s: 1 })),
+            `${name} ${id}`,
+          ).toStrictEqual(unknown(id));
+    });
 
     // Retired: a non-text task_id spelled as Python would, null or absent read as an empty id.
     it("task_id: text, trimmed; anything else refused", async () => {

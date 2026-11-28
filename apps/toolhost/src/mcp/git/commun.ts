@@ -5,7 +5,6 @@ import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";
 import {
-  ErreurPython,
   estBlancPy,
   fnmatchPy,
   isErrno,
@@ -27,6 +26,7 @@ import type { SousAgentHote } from "@elpis/security";
 import { agentEnAnglais, enAnglais, strErreurAnglais } from "../anglais";
 import type { Espace } from "../espace";
 import { redactedCause } from "../../redacted-cause";
+import { ToolRefusal } from "../../tool-refusal";
 import { noterHistoriqueIndisponible } from "../changements";
 
 /** `TIMEOUT` : commandes git LOCALES (le réseau a le sien, 120 s), lu une fois comme le Python. */
@@ -78,12 +78,12 @@ export const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
 export const INIT_SCAFFOLD_MSG = "chore: initialize repository";
 
 /** `ValueError` d'une garde : rendue par l'outil en `_err(str(e))`. */
-export function erreurValeur(message: string): ErreurPython {
-  return new ErreurPython("ValueError", message);
+export function erreurValeur(message: string): ToolRefusal {
+  return new ToolRefusal(message);
 }
 
-export function estErreurValeur(e: unknown): e is ErreurPython {
-  return e instanceof ErreurPython && e.type === "ValueError";
+export function estErreurValeur(e: unknown): e is ToolRefusal {
+  return e instanceof ToolRefusal;
 }
 
 /** `str(e)` d'une exception Python portée (AgentError : `code: message`). */

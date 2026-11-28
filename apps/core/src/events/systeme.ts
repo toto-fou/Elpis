@@ -47,7 +47,7 @@ export interface OptionsDiffusion {
 /** Ligne du journal JSONL commun (`access_logging.write_event`) ; `live: false` la garde hors de la console staff. */
 export interface LigneJournal {
   level: string;
-  category: unknown;
+  category: string;
   message: string;
   logger: string;
   extras?: Readonly<Record<string, unknown>> | null;

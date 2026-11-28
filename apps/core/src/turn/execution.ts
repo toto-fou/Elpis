@@ -6,7 +6,6 @@ import {
   arrondiEntierPy,
   CancelledError,
   dormirMs,
-  ErreurPython,
   estDict,
   bestEffort,
   estErreurAnnulation,
@@ -26,6 +25,7 @@ import {
   enforceRecentChatsCap,
   finalizeTurnMeta,
   getChat,
+  isChatSaveRefusal,
   setTitleIfDefault,
   SUFFIXE_LLM_MAX,
 } from "../chat/stockage";
@@ -581,10 +581,7 @@ export async function* runTurn(
       await persisterQuestion();
       const parts: string[] = [];
       if (plan.activeMcpServers.length)
-        parts.push(
-          "MCP: " +
-            plan.activeMcpServers.map((s) => (typeof s["name"] === "string" ? s["name"] : "?")).join(", "),
-        );
+        parts.push("MCP: " + plan.activeMcpServers.map((s) => s.name ?? "?").join(", "));
       if (plan.rag) parts.push("Documents");
       if (plan.imageToolOn) parts.push("Images");
       await onEvent({ type: "mode", text: parts.length ? parts.join(" + ") : "Génération en cours…" });
@@ -811,7 +808,7 @@ export async function* runTurn(
           issueJobs.message = issueJobs.reponse = true;
         }
       } catch (e) {
-        if (e instanceof ErreurPython && e.type === "ValueError") {
+        if (isChatSaveRefusal(e)) {
           const nouveau = tokenHex(12);
           log.warn(
             `[chat_stream] collision chat_id cross-user — bascule sur un nouvel id serveur user_id=${uid} ancien=${court(chatId)} nouveau=${nouveau.slice(0, 12)} : ${e.message}`,

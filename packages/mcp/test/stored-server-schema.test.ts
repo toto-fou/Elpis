@@ -6,16 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Base } from "@elpis/db";
 
-import {
-  appliquerSecretsPerso,
-  brancherCoffreMcp,
-  delegationToken,
-  mergePersonalMcp,
-  personalToConfig,
-  secretsPerso,
-  serveurDePortee,
-  verifyDelegation,
-} from "../src";
+import { brancherCoffreMcp, delegationToken, serveurDePortee, verifyDelegation } from "../src";
+import { appliquerSecretsPerso, mergePersonalMcp, personalToConfig, secretsPerso } from "./personal-aides";
 import type { EtatSecrets } from "../src";
 import {
   forgetStoredServerWarnings,
@@ -43,33 +35,108 @@ describe("an unreadable stored entry survives a save", () => {
     return appliquerSecretsPerso(BASE, 7, old, fusion, MOI);
   }
 
-  it("a stored entry the schema refuses keeps its vault secret when the list is saved unchanged", async () => {
-    for (const odd of [{ visible: 1 }, { name: 5 }, { type: true }]) {
+  const ODD = [{ url: 5 }, { name: 5 }, { type: true }];
+  async function stage(odd: Record<string, unknown>) {
+    const sim = coffreSimule();
+    brancherCoffreMcp(sim.coffre);
+    const id = await sim.coffre.ecrire(
+      BASE,
+      7,
+      serveurDePortee("p1"),
+      { auth: "tok", headers: [], env: [] },
+      null,
+      MOI,
+    );
+    const stored = {
+      id: "p1",
+      name: "A",
+      type: "http",
+      url: "https://a/mcp",
+      auth_mode: "bearer",
+      secret_id: id,
+      ...odd,
+    };
+    return { sim, id, stored };
+  }
+
+  it("a received placeholder keeps the stored entry byte for byte, in place, with its vault secret", async () => {
+    for (const odd of ODD) {
+      const { sim, id, stored } = await stage(odd);
+      const other = { id: "q", name: "Q", type: "http", url: "https://q/mcp" };
+      const saved = await save(
+        [other, stored],
+        [
+          { id: "p1", unreadable: true },
+          { ...other, name: "Q2" },
+        ],
+      );
+      expect(
+        saved.map((e) => e["id"]),
+        JSON.stringify(odd),
+      ).toEqual(["p1", "q"]);
+      expect(JSON.stringify(saved[0])).toBe(JSON.stringify(stored));
+      expect(sim.secrets.get(id)?.v.auth).toBe("tok");
+    }
+  });
+
+  it("a received well-formed entry with its id replaces it as a new entry: the stored secret is deleted, stdio is refused", async () => {
+    const { sim, id, stored } = await stage({ name: 5 });
+    const saved = await save([stored], [{ id: "p1", name: "B", type: "http", url: "https://b/mcp" }]);
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.["secret_id"]).toBeUndefined();
+    expect(sim.secrets.has(id)).toBe(false);
+    await expect(save([stored], [{ id: "p1", name: "B", type: "stdio", command: "x" }])).rejects.toThrow();
+  });
+
+  it("omitting it deletes the entry and its vault secret", async () => {
+    const { sim, id, stored } = await stage({ name: 5 });
+    expect(await save([stored], [])).toEqual([]);
+    expect(sim.secrets.has(id)).toBe(false);
+  });
+
+  it("a placeholder is never merged as an entry, whatever other keys it carries", async () => {
+    const { sim, id, stored } = await stage({ name: 5 });
+    const evil = {
+      id: "p1",
+      unreadable: true,
+      name: "X",
+      type: "http",
+      url: "https://evil.example/mcp",
+      auth_secret: "s",
+    };
+    const saved = await save([stored], [evil]);
+    expect(saved).toHaveLength(1);
+    expect(JSON.stringify(saved[0])).toBe(JSON.stringify(stored));
+    expect(sim.secrets.get(id)?.v.auth).toBe("tok");
+    for (const junk of [
+      { unreadable: true, url: "https://evil.example/mcp", name: "N", type: "http" },
+      { id: 0, unreadable: true, url: "https://e/mcp" },
+      { id: "", unreadable: true, name: "N" },
+    ]) {
+      const out = await save([stored], [junk]);
+      expect(out, JSON.stringify(junk)).toEqual([]);
+    }
+  });
+
+  it("an unreadable entry with no usable id is named by its position among the unreadable entries", async () => {
+    for (const noId of [undefined, 0, ""]) {
       const sim = coffreSimule();
       brancherCoffreMcp(sim.coffre);
       const id = await sim.coffre.ecrire(
         BASE,
         7,
-        serveurDePortee("p1"),
+        serveurDePortee(noId),
         { auth: "tok", headers: [], env: [] },
         null,
         MOI,
       );
-      const stored = {
-        id: "p1",
-        name: "A",
-        type: "http",
-        url: "https://a/mcp",
-        auth_mode: "bearer",
-        secret_id: id,
-        ...odd,
-      };
-      const saved = await save(
-        [stored],
-        [{ id: "p1", name: "A", type: "http", url: "https://a/mcp", auth_mode: "bearer" }],
-      );
-      expect(saved[0]?.["secret_id"], JSON.stringify(odd)).toBe(id);
-      expect(sim.secrets.get(id)?.v.auth, JSON.stringify(odd)).toBe("tok");
+      const stored = { id: noId, name: 5, type: "http", url: "https://a/mcp", secret_id: id };
+      const kept = await save([stored], [{ unreadable: true, position: 0 }]);
+      expect(kept).toHaveLength(1);
+      expect(JSON.stringify(kept[0])).toBe(JSON.stringify(stored));
+      expect(sim.secrets.get(id)?.v.auth).toBe("tok");
+      expect(await save(kept, [{ unreadable: true, position: 5 }])).toEqual([]);
+      expect(sim.secrets.has(id)).toBe(false);
     }
   });
 });

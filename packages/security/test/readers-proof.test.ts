@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/test/readers-proof.test.ts — 10,000 seeded values per reader of the package: a valid result or exactly the declared refusal, never another throw, input never changed. */
+import { encodeUtf8Strict, Utf8EncodeError } from "@elpis/common";
 import { parseConfigFile, UNREADABLE } from "@elpis/config";
 import { describe, expect, it } from "vitest";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64Encode } from "../src/base64";
 import { hexBytes } from "../src/mots-de-passe";
-import { decodeUtf8Strict, encodeUtf8Strict, Utf8EncodeError } from "../src/outils";
+import { decodeUtf8Strict } from "../src/outils";
 
 const CASES = 10_000;
 

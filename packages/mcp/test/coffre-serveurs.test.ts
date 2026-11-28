@@ -12,20 +12,22 @@ import { configurerChiffrement, encrypt, Fernet } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  appliquerSecretsPerso,
   authFingerprint,
   brancherCoffreMcp,
-  mergePersonalMcp,
-  personalPublic,
-  personalToConfig,
   repriseHeritee,
   SecretMcpIndisponible,
   secretsDeJson,
   secretsEnJson,
   secretsHerites,
-  secretsPerso,
   signalerServeurIgnore,
 } from "../src";
+import {
+  appliquerSecretsPerso,
+  mergePersonalMcp,
+  personalPublic,
+  personalToConfig,
+  secretsPerso,
+} from "./personal-aides";
 import type { EtatSecrets } from "../src";
 import { oublierAvertissementsPaires } from "../src/serveurs";
 import { capturerJournal, coffreSimule } from "./aides";

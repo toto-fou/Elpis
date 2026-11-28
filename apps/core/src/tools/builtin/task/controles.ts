@@ -13,6 +13,7 @@ import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { sousAgentEnDict } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
+import type { ConfigMcp } from "@elpis/mcp";
 
 import { appelerHote } from "../../../admin/pilote-bac";
 import { sandboxHostFor } from "../../../relay/hotes";
@@ -63,7 +64,7 @@ async function appelLocal(
   delaiS: number,
   enfant?: SousAgent,
 ): Promise<Dict | "absent" | null> {
-  let carte: ReadonlyMap<string, Dict>;
+  let carte: ReadonlyMap<string, ConfigMcp>;
   try {
     const cat = await collectMcpTools(
       [

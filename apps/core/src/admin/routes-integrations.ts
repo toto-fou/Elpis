@@ -2,7 +2,7 @@
 /** apps/core/src/admin/routes-integrations.ts — `/api/admin` des intégrations (tests du service RAG et du moteur vocal), des prompts système et du manifeste MCP (shared_infra/routes/admin/integrations.py, system_prompts.py, shared_infra/mcp/panel.py). */
 import {
   bestEffort,
-  encoderUtf8Py,
+  encodeUtf8Strict,
   ErreurPython,
   estDict,
   estErreurPython,
@@ -177,7 +177,7 @@ async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
   if (typeof brut !== "string") throw new HttpError(400, "body.content must be a string");
   if (!brut.trim())
     throw new HttpError(400, "content is empty — use DELETE if you really want to remove this category");
-  if (encoderUtf8Py(brut).length > MAX_FILE_BYTES)
+  if (encodeUtf8Strict(brut).length > MAX_FILE_BYTES)
     throw new HttpError(400, `content too large (${brut.length} chars > ${MAX_FILE_BYTES} bytes max)`);
   const contenu = brut.endsWith("\n") ? brut : `${brut}\n`;
   await ecrirePrompt(p, contenu);

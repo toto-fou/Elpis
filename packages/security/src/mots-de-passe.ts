@@ -2,10 +2,10 @@
 /** packages/security/src/mots-de-passe.ts — PBKDF2 des mots de passe, empreintes de jetons, compare_digest. */
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { warnThrottled } from "@elpis/common";
+import { encodeUtf8Strict, warnThrottled } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
-import { encodeUtf8Strict, estAscii } from "./outils";
+import { estAscii } from "./outils";
 
 /** Itérations des nouveaux hachages : ne pas les baisser pour gagner du temps. */
 export const PASSWORD_ITERATIONS = 600_000;

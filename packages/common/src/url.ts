@@ -2,8 +2,6 @@
 /** packages/common/src/url.ts — `urllib.parse.urlsplit` / `urlunsplit` de CPython 3.13 (la classe URL de JS normalise, Python non). */
 import { isIP } from "node:net";
 
-import { ErreurPython } from "./python";
-
 export interface UrlDecoupee {
   scheme: string;
   netloc: string;
@@ -263,7 +261,7 @@ export function quoteLatin1(url: string): string {
   let sortie = "";
   for (const c of url) {
     const code = c.codePointAt(0) ?? 0;
-    if (code > 0xff) throw new ErreurPython("ValueError", "'latin-1' codec can't encode character");
+    if (code > 0xff) throw new Error("'latin-1' codec can't encode character");
     sortie +=
       code < 0x80 && (ALPHANUM.test(c) || "_.-~".includes(c) || PONCTUATION.includes(c))
         ? c

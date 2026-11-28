@@ -7,7 +7,7 @@ import { parseStoredSettings, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
 import {
   arrondiEntierPy,
-  encoderUtf8Py,
+  encodeUtf8Strict,
   estDict,
   fixePy,
   FlottantPy,
@@ -201,7 +201,7 @@ export function controleDebit(route: "transcribe" | "speak", uid: number): void 
 export function cleCache(texte: string, tts: TtsConfig): string {
   const parties = [tts.endpoint_url, tts.format, tts.model, tts.voice, reprFlottant(tts.speed), texte];
   return createHash("sha256")
-    .update(encoderUtf8Py(parties.join("\x1f")))
+    .update(encodeUtf8Strict(parties.join("\x1f")))
     .digest("hex")
     .slice(0, 32);
 }

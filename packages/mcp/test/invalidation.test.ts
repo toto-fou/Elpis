@@ -10,9 +10,9 @@ import {
   invaliderServeursPerso,
   makeKey,
   marquerConfiance,
-  personalToConfig,
   surInvalidationMcp,
 } from "../src";
+import { personalToConfig } from "./personal-aides";
 import type { ConfigMcp, PoolMcp } from "../src";
 import { capturerJournal } from "./aides";
 

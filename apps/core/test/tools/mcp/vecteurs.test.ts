@@ -105,11 +105,30 @@ describe("schémas d'outils pour le LLM", () => {
 
 describe("en-têtes et routage", () => {
   it("_build_auth_headers : dict, paires, texte « K: v », authorization, basic_auth", () => {
+    // Retired rows: headers as pairs, as "K: v" text or with non-text values, a `password` key and non-text authorization or basic_auth fields were read through Python's str() and strip(); the configurations carry a table of text, a text authorization and `{username, token}`.
+    const isText = (v: unknown): boolean => typeof v === "string";
+    const typed = (cfg: Dict): boolean => {
+      const { headers, authorization, basic_auth: basic } = cfg;
+      return (
+        (headers === undefined ||
+          (typeof headers === "object" &&
+            headers !== null &&
+            !Array.isArray(headers) &&
+            Object.values(headers).every(isText))) &&
+        (authorization === undefined || authorization === null || isText(authorization)) &&
+        (basic === undefined ||
+          (typeof basic === "object" &&
+            basic !== null &&
+            !("password" in basic) &&
+            Object.values(basic).every(isText)))
+      );
+    };
     for (const c of V["auth_headers"] as Dict[])
-      expect(
-        appel(() => buildAuthHeaders(c["cfg"] as Dict)),
-        JSON.stringify(c["cfg"]),
-      ).toEqual(c["out"]);
+      if (typed(c["cfg"] as Dict))
+        expect(
+          appel(() => buildAuthHeaders(c["cfg"] as Dict)),
+          JSON.stringify(c["cfg"]),
+        ).toEqual(c["out"]);
   });
 
   it("_log_call_token : log_token, call_id, sinon anonyme", () => {

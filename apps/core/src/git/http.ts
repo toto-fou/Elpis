@@ -8,7 +8,6 @@ import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
 import {
-  ErreurPython,
   hostname,
   port,
   pyJsonDumps,
@@ -159,14 +158,7 @@ function erreurReseau(e: unknown): Dict {
       status: 0,
       error: "Connection closed by the server: no response received",
     };
-  const nom =
-    e instanceof ErreurPython
-      ? e.type
-      : e instanceof RangeError
-        ? "Invalid URL"
-        : e instanceof Error
-          ? e.name
-          : "Error";
+  const nom = e instanceof RangeError ? "Invalid URL" : e instanceof Error ? e.name : "Error";
   return { ok: false, status: 0, error: `${nom}: ${e instanceof Error ? e.message : String(e)}` };
 }
 

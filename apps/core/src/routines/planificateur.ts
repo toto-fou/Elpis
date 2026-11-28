@@ -29,13 +29,16 @@ import type { Base } from "@elpis/db";
 import {
   clientBuiltinRef,
   drapeauSecret,
+  entryKey,
   personalToConfig,
+  readStoredServers,
   resolveConfig,
   resolveExternalCfg,
   secretsPerso,
   sharedId,
   signalerServeurIgnore,
 } from "@elpis/mcp";
+import type { ConfigMcp, StoredServer } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { extractThinking } from "../loop/chat-commun";
@@ -223,13 +226,6 @@ function entryText(entry: Dict, key: string): string | undefined {
   return v === undefined || v === null ? "" : undefined;
 }
 
-/** Id of an entry of the account: the settings save stores it as sent, so a whole number counts as its digits, as the chat path reads it. */
-function accountEntryId(entry: Dict): string | undefined {
-  const v = Object.hasOwn(entry, "id") ? entry["id"] : undefined;
-  if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "bigint") return String(v);
-  return entryText(entry, "id");
-}
-
 /** Secrets MCP relus au coffre pour le compte `proprietaire` (si leur politique les permet aux routines) : partagé résolu par id, outils locaux reconstruits, manifeste par nom, perso par id puis url puis nom ; le reste est jeté. */
 export async function rehydrateMcpSecrets(
   base: Base,
@@ -237,24 +233,23 @@ export async function rehydrateMcpSecrets(
   reglages: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible"> | null,
   confiance = false,
   proprietaire: number | null = null,
-): Promise<Dict[]> {
-  const serveurs: unknown[] = Array.isArray(reglages?.mcp_servers) ? reglages.mcp_servers : [];
+): Promise<ConfigMcp[]> {
+  const serveurs = readStoredServers(reglages?.mcp_servers);
   const visibles = new Set(
     (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).filter(
       (v): v is string => typeof v === "string",
     ),
   );
-  const parId = new Map<string, Dict>();
-  const parUrl = new Map<string, Dict>();
-  const parNom = new Map<string, Dict>();
+  const parId = new Map<string, StoredServer>();
+  const parUrl = new Map<string, StoredServer>();
+  const parNom = new Map<string, StoredServer>();
   for (const s of serveurs) {
-    if (!estDict(s)) continue;
-    const [id, url, name] = [accountEntryId(s), entryText(s, "url"), entryText(s, "name")];
-    if (id) parId.set(id, s);
-    if (url) parUrl.set(url, s);
-    if (name) parNom.set(name, s);
+    const id = entryKey(s);
+    if (id !== null) parId.set(id, s);
+    if (s.url) parUrl.set(s.url, s);
+    if (s.name) parNom.set(s.name, s);
   }
-  const out: Dict[] = [];
+  const out: ConfigMcp[] = [];
   for (const item of snapshot) {
     if (!estDict(item)) continue;
     const cfg: Dict = { ...item };
@@ -283,7 +278,7 @@ export async function rehydrateMcpSecrets(
     if (!id && manifest) {
       const mcfg = resolveExternalCfg(manifest);
       if (mcfg) {
-        if (Array.isArray(cfg["filter_categories"])) mcfg["filter_categories"] = cfg["filter_categories"];
+        if (Array.isArray(cfg["filter_categories"])) mcfg.filter_categories = cfg["filter_categories"];
         out.push(mcfg);
       }
       continue;
@@ -294,9 +289,9 @@ export async function rehydrateMcpSecrets(
       (name ? parNom.get(name) : undefined);
     if (match !== undefined) {
       const etat = await secretsPerso(base, proprietaire, match, { routine: true });
-      const motif = etat.erreur ?? drapeauSecret(match);
+      const motif = etat.erreur ?? drapeauSecret(match.raw);
       if (motif !== null) {
-        signalerServeurIgnore(match["name"] ?? match["id"], motif);
+        signalerServeurIgnore(match.name ?? match.id, motif);
         continue;
       }
       const complete = await personalToConfig(match, { confiance, secrets: etat.valeur });

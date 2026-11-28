@@ -11,12 +11,12 @@
   },
   "apps/core/src/accounts/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/accounts/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 15
+      "count": 12
     }
   },
   "apps/core/src/accounts/routes-jetons.ts": {
@@ -76,7 +76,7 @@
   },
   "apps/core/src/admin/prompts-systeme.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/admin/routes-agents.ts": {
@@ -116,12 +116,12 @@
   },
   "apps/core/src/admin/routes-images.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 13
     }
   },
   "apps/core/src/admin/routes-llm.ts": {
@@ -181,17 +181,17 @@
   },
   "apps/core/src/appearance/ecritures.ts": {
     "elpis/no-python-shim": {
-      "count": 14
+      "count": 13
     }
   },
   "apps/core/src/appearance/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/appearance/skins.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/audit-log/diff-config.ts": {
@@ -256,7 +256,7 @@
   },
   "apps/core/src/charts/moteur/index.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/charts/moteur/normalise.ts": {
@@ -291,7 +291,7 @@
   },
   "apps/core/src/chat/routes-chats.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/chat/routes-compression.ts": {
@@ -429,7 +429,7 @@
   },
   "apps/core/src/git/fournisseurs.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/git/http.ts": {
@@ -844,7 +844,7 @@
   },
   "apps/core/src/ops/restauration.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/ops/sauvegarde-distante.ts": {
@@ -1097,7 +1097,7 @@
   },
   "apps/core/src/tools/builtin/agent-save.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/tools/builtin/format-todo.ts": {
@@ -1217,7 +1217,7 @@
   },
   "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 8
     }
   },
   "apps/core/src/tools/mcp/en-processus.ts": {
@@ -1287,7 +1287,7 @@
   },
   "apps/core/src/turn/execution.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/turn/fichiers-joints.ts": {
@@ -1357,7 +1357,7 @@
   },
   "apps/core/src/voice/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 11
     }
   },
   "apps/core/src/voice/texte.ts": {
@@ -3116,7 +3116,7 @@
   },
   "packages/browser/src/session.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/browser/src/url-session.ts": {
@@ -3311,7 +3311,7 @@
   },
   "packages/config/src/brut.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "packages/config/src/config-json.ts": {
@@ -3336,7 +3336,7 @@
   },
   "packages/config/src/vivant.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/config/test/brut.test.ts": {
@@ -3636,7 +3636,7 @@
   },
   "packages/db/src/base.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/db/src/demarrage.ts": {
@@ -3661,7 +3661,7 @@
   },
   "packages/db/test/contrat.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/db/test/dialecte.test.ts": {
@@ -3836,7 +3836,7 @@
   },
   "packages/mcp-tools/src/texte.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/mcp-tools/test/aides.ts": {
@@ -4076,12 +4076,12 @@
   },
   "packages/skills/src/chemins.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/skills/src/decouverte.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/skills/src/frontmatter.ts": {
@@ -4096,7 +4096,7 @@
   },
   "packages/skills/src/resolution.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/skills/src/verrou.ts": {

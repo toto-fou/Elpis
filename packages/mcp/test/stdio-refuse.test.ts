@@ -2,14 +2,8 @@
 /** packages/mcp/test/stdio-refuse.test.ts — un serveur perso stdio est refusé à l'enregistrement pour tous ; la confiance de l'administrateur (adresse interne) est inchangée. */
 import { describe, expect, it } from "vitest";
 
-import {
-  BUILTIN_SENTINEL,
-  clientBuiltinRef,
-  mergePersonalMcp,
-  personalToConfig,
-  StdioRefused,
-  UrlNotAllowed,
-} from "../src";
+import { BUILTIN_SENTINEL, clientBuiltinRef, StdioRefused, UrlNotAllowed } from "../src";
+import { mergePersonalMcp, personalToConfig } from "./personal-aides";
 
 const LOCAL = { id: "loc", name: "Loc", type: "stdio", command: "run-a" };
 const INTERNE = { id: "int", name: "Int", type: "http", url: "http://127.0.0.1:9/mcp" };

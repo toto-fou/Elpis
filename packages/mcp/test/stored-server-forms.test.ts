@@ -9,10 +9,10 @@ import {
   brancherCoffreMcp,
   drapeauSecret,
   oublierVerdictsUrl,
-  personalToConfig,
   resolveForAgents,
   resolvePersonal,
 } from "../src";
+import { personalToConfig } from "./personal-aides";
 import { capturerJournal, coffreSimule } from "./aides";
 
 type Dict = Record<string, unknown>;

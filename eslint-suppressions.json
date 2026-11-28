@@ -176,12 +176,12 @@
   },
   "apps/core/src/appearance/comptes-perso.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/appearance/ecritures.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 11
     }
   },
   "apps/core/src/appearance/routes.ts": {
@@ -191,7 +191,7 @@
   },
   "apps/core/src/appearance/skins.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/audit-log/diff-config.ts": {

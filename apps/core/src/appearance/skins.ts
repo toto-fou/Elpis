@@ -15,7 +15,6 @@ import {
   estDict,
   estErreurValeur,
   lireTextePy,
-  pyJsonLoads,
   reprPy,
   warnThrottled,
   safeSlice,
@@ -201,7 +200,7 @@ function lireJsonEnCache(chemin: string): unknown {
   const cle = `${st.mtimeNs}:${st.size}`;
   const vu = cacheJson.get(chemin);
   if (vu && vu[0] === cle) return copieProfondePy(vu[1]);
-  const donnees = pyJsonLoads(lireTextePy(chemin));
+  const donnees: unknown = JSON.parse(lireTextePy(chemin));
   cacheJson.set(chemin, [cle, donnees]);
   return copieProfondePy(donnees);
 }
@@ -686,11 +685,12 @@ function chargerPlugin(d: string): SkinEntry | null {
   try {
     const brut = readFileSync(pyJoin(d, "skin.json"));
     if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
-    man = normalizeManifest(pyJsonLoads(decoderUtf8(brut)), { hasCss });
+    man = normalizeManifest(JSON.parse(decoderUtf8(brut)) as unknown, { hasCss });
     if (man.id !== nomDe(d))
       throw new SkinError(`l'identifiant ${reprPy(man.id)} ne correspond pas au dossier.`);
   } catch (e) {
-    if (!(e instanceof SkinError || estErreurValeur(e) || estErreurOs(e))) throw e;
+    if (!(e instanceof SkinError || e instanceof SyntaxError || estErreurValeur(e) || estErreurOs(e)))
+      throw e;
     log.warn(`[skins] skin ignoré ${d} : ${message(e)}`);
     return null;
   }

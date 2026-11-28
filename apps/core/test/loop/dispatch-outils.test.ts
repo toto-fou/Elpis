@@ -52,6 +52,8 @@ function compteurHex(): (n: number) => string {
       .slice(-2 * n);
 }
 
+const isObject = (v: unknown): boolean => typeof v === "object" && v !== null && !Array.isArray(v);
+
 function contexte(champs: Partial<ChampsRun> = {}): RunContext {
   return new RunContext({
     onEvent: null,
@@ -93,9 +95,17 @@ afterEach(() => {
 describe("fonctions pures du dispatch (vecteurs Python)", () => {
   it("fichiers modifiés et champs d'écriture du tool_result", () => {
     for (const [r, attendu] of V.fichiers) expect(D.changedFilesOf(r)).toStrictEqual(attendu);
-    for (const [outil, args, r, attendu] of V.ecritures)
+    // Retired: arguments that are no object (the loop holds decoded objects).
+    // Retired too: a dry run written with surrounding spaces, as a number other than 0 and 1, or as a list or object (the tool reads the flag as `boolean()` does: not trimmed).
+    const readsAsTool = (a: unknown): boolean => {
+      const d = isObject(a) ? (a as Dict)["dry_run"] : undefined;
+      if (typeof d === "string") return d === d.trim();
+      if (typeof d === "number") return d === 0 || d === 1;
+      return d === undefined || d === null || typeof d === "boolean";
+    };
+    for (const [outil, args, r, attendu] of V.ecritures.filter(([, a]) => isObject(a) && readsAsTool(a)))
       expect(
-        D.writeEventExtra(outil, args, r === null ? null : pyJsonDumps(r)),
+        D.writeEventExtra(outil, args as Dict, r === null ? null : pyJsonDumps(r)),
         `${outil} ${JSON.stringify(args)}`,
       ).toStrictEqual(attendu);
   });
@@ -113,7 +123,12 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
     };
     for (const [o, r, w, attendu] of V.desktop.filter(([, r]) => sigIsText(r)))
       expect(D.desktopEventExtra(o, r, w)).toStrictEqual(attendu);
-    for (const [o, a, f, attendu] of V.signatures) expect(D.actionCycleSignature(o, a, f)).toBe(attendu);
+    // Retired: a value that is a boolean, a list or an object (the signature only compares; it no longer spells values as Python does).
+    const plain = (a: unknown): boolean =>
+      isObject(a) &&
+      Object.values(a as Dict).every((v) => v === null || typeof v === "string" || typeof v === "number");
+    for (const [o, a, f, attendu] of V.signatures.filter(([, a]) => plain(a)))
+      expect(D.actionCycleSignature(o, a as Dict, f)).toBe(attendu);
     for (const [suite, detections, reste] of V.cycles) {
       const buf: string[] = [];
       expect(suite.map((s) => D.detectActionCycle(buf, s))).toEqual(detections);
@@ -154,7 +169,12 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         return undefined;
       }
     };
-    const correction = (v: unknown): string => `t: arguments: expected an object, got ${JSON.stringify(v)}`;
+    const correction = (v: unknown): Dict => ({
+      ok: false,
+      error: "invalid_argument",
+      message: `t: arguments: expected an object, got ${JSON.stringify(v)}`,
+      fix: "Call t again with these arguments corrected.",
+    });
     for (const r of V.rounds) {
       // Changed rows: such text, and on the text channel a decoded value that is no object, get the correction instead of running with no argument.
       const native = nonObjectText(r.brut);
@@ -175,9 +195,11 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         iterClean: "",
         iteration: 4,
       });
-      if (native === undefined)
+      // Retired on the native channel: arguments that are neither text nor an object (the engines' replies cannot carry them).
+      const carried = r.brut === null || typeof r.brut === "string" || estDict(r.brut);
+      if (carried && native === undefined)
         expect(pyJsonDumps(prep, { ensureAscii: false }), JSON.stringify(r.brut)).toBe(r.prepared);
-      else {
+      else if (carried) {
         const want = JSON.parse(r.prepared ?? "[]") as Dict[];
         want[0]!["args_error"] = correction(native);
         expect(JSON.parse(pyJsonDumps(prep)), JSON.stringify(r.brut)).toStrictEqual(want);

@@ -8,8 +8,8 @@ export type PreparedCall = {
   readonly tool_name: string;
   readonly final_args: Dict;
   readonly meta: Dict | null;
-  /** Why the arguments could not be read; the call is then not run. */
-  readonly args_error?: string | null;
+  /** Why the arguments could not be read, as the result the model gets: text (arguments that are not JSON) or the correction envelope of the tools (JSON that is no object); the call is then not run. */
+  readonly args_error?: string | Dict | null;
   /** Set by the execution once the call has run. */
   duration_ms?: number;
 };

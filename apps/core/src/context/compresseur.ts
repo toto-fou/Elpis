@@ -438,7 +438,7 @@ export class ConversationCompressor {
   }
 
   /** Compresse (le déclenchement appartient à l'appelant) : `[messages, stats]`, `stats.compressed` dit si quelque chose a changé. */
-  async compress(messages: Dict[], o: OptionsCompress = {}): Promise<[Dict[], Dict]> {
+  async compress(messages: Dict[], o: OptionsCompress = {}): Promise<[Dict[], CompactionStats]> {
     const modelOverride = o.modelOverride ?? null;
     const endpointUrl = o.endpointUrl ?? null;
     const endpointModel = o.endpointModel ?? null;
@@ -672,7 +672,7 @@ export class ConversationCompressor {
           `${this.keepRecentTurns} récents + ${this.keepBridgeTurns} de transition) ; prochaine tentative différée.`,
       );
     }
-    const stats: Dict = {
+    const stats: CompactionStats = {
       compressed: true,
       turns_compressed: turnsCompressed,
       messages_before: messages.length,
@@ -721,10 +721,21 @@ const ATTEMPTED_FAILURE_PREFIXES = [
 let reloadWarnedOnce = false;
 
 /** Vrai si la compression a été tentée pour de bon (succès ou échec coûteux) : sert au recul des échecs de la boucle. */
-export function compressionWasAttempted(stats: Dict): boolean {
+export function compressionWasAttempted(stats: CompactionStats): boolean {
   if (stats["compressed"] === true) return true;
   const reason = typeof stats["reason"] === "string" ? stats["reason"] : "";
   return ATTEMPTED_FAILURE_PREFIXES.some((p) => reason.startsWith(p));
+}
+
+/** What a compression attempt reports (the fields the loop reads; the others are for events and logs). */
+export interface CompactionStats extends Dict {
+  compressed?: boolean;
+  reason?: string;
+  /** The attempt missed its target and asks to be tried again. */
+  defer_retry?: boolean;
+  occupancy_tokens?: number;
+  /** The state a successful compression leaves, as the next one starts from. */
+  new_state?: Dict & { covered_turns?: number };
 }
 
 export interface OptionsMaybeCompress {
@@ -798,7 +809,7 @@ function cibleTokenisationExacte(): boolean {
 export async function maybeCompressConversation(
   messages: Dict[],
   o: OptionsMaybeCompress,
-): Promise<[Dict[], Dict]> {
+): Promise<[Dict[], CompactionStats]> {
   const logPrefix = o.logPrefix ?? "chat";
   const manual = o.manual ?? false;
   const overflow = o.triggeredByOverflow ?? false;

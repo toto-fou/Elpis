@@ -371,7 +371,7 @@
   },
   "apps/core/src/context/compresseur.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 2
     }
   },
   "apps/core/src/context/compression/serialiseur.ts": {
@@ -386,12 +386,7 @@
   },
   "apps/core/src/context/elagage.ts": {
     "elpis/no-python-shim": {
-      "count": 16
-    }
-  },
-  "apps/core/src/context/etat-compression.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
+      "count": 15
     }
   },
   "apps/core/src/context/porte-compaction.ts": {

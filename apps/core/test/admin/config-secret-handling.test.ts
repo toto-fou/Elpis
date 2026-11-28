@@ -308,6 +308,105 @@ describe("secrets of config.json through the configuration routes", () => {
     });
   });
 
+  describe("a list item written alone", () => {
+    const lone = (): Dict => ({ ...fileWithSecrets(), desktop: { targets: machine("solo", 1) } });
+
+    it("its secret-named keys are masked on the file page, parsed or not", async () => {
+      write(lone());
+      const { body, cfg } = await view();
+      expect(body).not.toContain(MARK);
+      expect((cfg["desktop"] as Dict)["targets"]).toEqual({
+        ...machine("solo", 1),
+        agent_token: MASQUE_SECRET,
+      });
+      write(
+        `{"desktop": {"targets": {"name": "solo", "agent_token": "${MARK}t"}}, "metrics": {"scrape_token": "shown"}, "x": `,
+      );
+      const r = await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" });
+      expect((r.json() as { content: string }).content).toBe(
+        '{"desktop": {"targets": {"name": "solo", "agent_token": "********"}}, "metrics": {"scrape_token": "shown"}, "x": ',
+      );
+    });
+
+    it("its token is kept by both save routes when its counterpart is certain, else the save is refused", async () => {
+      write(lone());
+      const { cfg } = await view();
+      expect((await saveFile(cfg)).statusCode).toBe(200);
+      expect(dig(stored(), ["desktop", "targets", "agent_token"])).toEqual([true, `${MARK}agent-1`]);
+      const before = disk();
+      const shownItem = (cfg["desktop"] as Dict)["targets"] as Dict;
+      (cfg["desktop"] as Dict)["targets"] = { ...shownItem, name: "renamed" };
+      const renamed = await saveFile(cfg);
+      expect([renamed.statusCode, (renamed.json() as { detail: string }).detail]).toEqual([
+        400,
+        "Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : desktop.targets.agent_token.",
+      ]);
+      expect(disk()).toBe(before);
+      (cfg["desktop"] as Dict)["targets"] = [{ ...machine("other", 2), agent_token: "typed" }, shownItem];
+      expect((await saveFile(cfg)).statusCode).toBe(200);
+      expect(tokensOf(stored())).toEqual([
+        ["other", "typed"],
+        ["solo", `${MARK}agent-1`],
+      ]);
+      write(lone());
+      const asList = await patch([{ path: "desktop.targets", from: shownItem, to: [shownItem] }]);
+      expect(asList.statusCode, asList.body).toBe(200);
+      expect(tokensOf(stored())).toEqual([["solo", `${MARK}agent-1`]]);
+      write(lone());
+      const leaf = await patch([
+        { path: "desktop.targets.agent_token", from: MASQUE_SECRET, to: MASQUE_SECRET },
+        { path: "desktop.targets.os", from: "win", to: "linux" },
+      ]);
+      expect(leaf.statusCode, leaf.body).toBe(200);
+      expect(stored()["desktop"]).toEqual({ targets: { ...machine("solo", 1), os: "linux" } });
+    });
+  });
+
+  describe("a change through a list", () => {
+    it("a change through a list that holds a secret is refused, forced or not, and nothing is written", async () => {
+      write(withMachines(machine("win-01", 1)));
+      const before = disk();
+      for (const path of ["desktop.targets.0", "desktop.targets.0.name"])
+        for (const force of [false, true]) {
+          const r = await patch([{ path, to: "x" }], force);
+          expect([r.statusCode, r.body], path).toEqual([
+            400,
+            `{"detail":"Élément de liste refusé : ${path}. Modifiez la liste entière.","paths":["${path}"]}`,
+          ]);
+        }
+      expect(disk()).toBe(before);
+    });
+
+    it("a change through a list that holds no secret is still written", async () => {
+      write(withMachines({ ...machine("win-01", 1), agent_token: "" }));
+      const r = await patch([{ path: "desktop.targets.0", to: { name: "x" } }], true);
+      expect(r.statusCode, r.body).toBe(200);
+    });
+  });
+
+  describe("a masked secret without a stored value", () => {
+    it("is refused by both routes, never written nor dropped", async () => {
+      const cfg = fileWithSecrets();
+      delete (cfg["llama"] as Dict)["api_key"];
+      plant(cfg, ["voice", "stt", "token"], "");
+      write(cfg);
+      const before = disk();
+      const shown = (await view()).cfg;
+      plant(shown, ["llama", "api_key"], MASQUE_SECRET);
+      plant(shown, ["voice", "stt", "token"], MASQUE_SECRET);
+      const r = await saveFile(shown);
+      expect([r.statusCode, (r.json() as { detail: string }).detail]).toEqual([
+        400,
+        "Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : llama.api_key, voice.stt.token.",
+      ]);
+      for (const path of ["llama.api_key", "voice.stt.token"]) {
+        const p = await patch([{ path, from: MASQUE_SECRET, to: MASQUE_SECRET }]);
+        expect([p.statusCode, (p.json() as { paths: string[] }).paths], path).toEqual([400, [path]]);
+      }
+      expect(disk()).toBe(before);
+    });
+  });
+
   describe("a file that does not parse", () => {
     const REFUSAL =
       '{"detail":"config.json est illisible : corrigez-le avant d\'enregistrer, ou saisissez chaque secret masqué."}';

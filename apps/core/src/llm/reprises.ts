@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/reprises.ts — pannes LLM : fatale ou transitoire, famille et message actionnable, `Retry-After`, attente du chargement, backoff à gigue complète. */
-import { estDict, getPy, intPy, splitPy, strPy, veritePy, warnThrottled, safeSlice } from "@elpis/common";
+import { estDict, warnThrottled, safeSlice } from "@elpis/common";
 import { config, parseJsonPy } from "@elpis/config";
+import { z } from "zod";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
+import { parseByField } from "./engine-replies-schema";
 import type { EntetesInit } from "./client-http";
 import {
   CancelledError,
@@ -126,11 +128,20 @@ export function errorBodyText(e: unknown, limit = 2000): string {
   }
 }
 
+/** Message fields of a provider error body: `error` as text or as an object, then the top level. */
+const providerBodySchema = z.object({
+  error: z
+    .union([z.string(), z.object({ message: z.string().optional(), detail: z.string().optional() })])
+    .optional(),
+  message: z.string().optional(),
+  detail: z.string().optional(),
+});
+
 /** Message LISIBLE du fournisseur (`{"error": {"message": …}}`, texte court d'une ligne), ou `""`. */
 export function providerMessage(e: unknown, limit = 220): string {
   const brut = errorBodyText(e, 4000).trim();
   if (!brut || brut.slice(0, 1) === "<") return "";
-  let message: unknown = "";
+  let message = "";
   let donnees: unknown;
   try {
     donnees = parseJsonPy(brut);
@@ -138,17 +149,15 @@ export function providerMessage(e: unknown, limit = 220): string {
     donnees = null;
   }
   if (estDict(donnees)) {
-    const err = getPy(donnees, "error");
-    if (estDict(err)) {
-      const m = veritePy(getPy(err, "message")) ? getPy(err, "message") : getPy(err, "detail");
-      message = strPy(veritePy(m) ? m : "");
-    } else if (typeof err === "string") message = err;
-    if (!veritePy(message)) {
-      const m = veritePy(getPy(donnees, "message")) ? getPy(donnees, "message") : getPy(donnees, "detail");
-      message = strPy(veritePy(m) ? m : "");
-    }
+    const body = parseByField("provider error body", providerBodySchema, donnees).value;
+    const err = body?.error;
+    message = typeof err === "string" ? err : err?.message || err?.detail || "";
+    if (!message) message = body?.message || body?.detail || "";
   } else if (donnees === null && [...brut].length <= limit && !brut.includes("\n")) message = brut;
-  const propre = splitPy(strPy(message)).join(" ");
+  const propre = message
+    .split(/\s+/)
+    .filter((mot) => mot !== "")
+    .join(" ");
   return propre ? safeSlice(propre, 0, limit) : "";
 }
 
@@ -209,7 +218,7 @@ function nomType(e: unknown): string {
 }
 
 function texteErreur(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : String(e);
 }
 
 /** Motif TECHNIQUE (journaux, repli « Détails »), jamais la seule chose montrée. */
@@ -232,6 +241,24 @@ export class ProviderEventError extends Error {
   override name = "ProviderEventError";
 }
 
+/** HTTP status an error event carries: a number or its digits; 500 when it names none. */
+function statusCode(status: unknown): number {
+  const n =
+    typeof status === "number"
+      ? Math.trunc(status)
+      : typeof status === "string" && /^\s*\d+\s*$/.test(status)
+        ? Number(status)
+        : 0;
+  return Number.isFinite(n) && n > 0 ? n : 500;
+}
+
+/** Text of an error body: a string as is, an object as JSON, nothing as `""`. */
+function bodyText(body: unknown): string {
+  if (typeof body === "string") return body;
+  if (body === null || body === undefined || body === false || body === 0) return "";
+  return typeof body === "object" ? JSON.stringify(body) : String(body);
+}
+
 /** Erreur reçue hors du code HTTP (événement SSE, adaptateur Anthropic) remise dans la forme que la taxonomie lit. */
 export function providerHttpError(
   status: unknown,
@@ -239,8 +266,8 @@ export function providerHttpError(
   options: { url?: string; message?: string; headers?: EntetesInit | null } = {},
 ): ProviderError {
   const requete = { method: "POST", url: options.url || "http://llm.invalid/" };
-  const code = intPy(veritePy(status) ? status : 500);
-  const texte = strPy(veritePy(body) ? body : "");
+  const code = statusCode(status);
+  const texte = bodyText(body);
   const entetes = new Headers(options.headers ?? undefined);
   if (!entetes.has("content-type")) entetes.set("content-type", "text/plain; charset=utf-8");
   const reponse = new ReponseHttp({ statusCode: code, request: requete, text: texte, headers: entetes });

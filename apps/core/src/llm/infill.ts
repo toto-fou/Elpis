@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/infill.ts — complétion de code FIM (`/infill`) de l'éditeur ; un serveur muet est signalé au disjoncteur (la route l'enveloppe de `withLLM`). */
-import { veritePy, getPy, inPy, itemPy } from "@elpis/common";
+import { z } from "zod";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
+import { parseByField } from "./engine-replies-schema";
 import { llamaPost } from "./llama-http";
 import { currentEngine } from "./moteurs";
 import { BREAKER_TRANSPORT_ERRORS } from "./scheduler/disjoncteur";
@@ -11,6 +12,12 @@ import { resolveSampling } from "./parametres";
 import { disjoncteur, ErreurPortAbsent } from "./ports";
 
 const log = journal("infill");
+
+const infillSchema = z.object({
+  content: z.string().optional(),
+  model: z.string().optional(),
+  choices: z.array(z.object({ text: z.string().optional(), content: z.string().optional() })).optional(),
+});
 
 export const FIM_STOP: readonly string[] = [
   "\n\n\n",
@@ -56,20 +63,17 @@ export async function llmInfill(
   const r = await llamaPost(chemin, corps, 60.0);
   if (r["_status"] === 0) signalerServeurMuet(r, model);
   if (r["_status"] === 200) {
-    let contenu = getPy(r, "content", "");
-    if (!veritePy(contenu) && inPy("choices", r)) {
-      const choix = itemPy(r, "choices");
-      if (Array.isArray(choix) && choix.length > 0) {
-        const premier = choix[0];
-        const texte = getPy(premier, "text", "");
-        contenu = veritePy(texte) ? texte : getPy(premier, "content", "");
-      }
-    }
-    return { ok: true, content: contenu, model: getPy(r, "model", model || "") };
+    const reply = parseByField("/infill", infillSchema, r).value;
+    const premier = reply?.choices?.[0];
+    return {
+      ok: true,
+      content: reply?.content || premier?.text || premier?.content || "",
+      model: reply?.model ?? (model || ""),
+    };
   }
   return {
     ok: false,
-    error: getPy(r, "error", "Endpoint /infill non disponible."),
+    error: r["error"] ?? "Endpoint /infill non disponible.",
     hint: "Vérifiez que le modèle supporte FIM (Fill-In-the-Middle).",
   };
 }

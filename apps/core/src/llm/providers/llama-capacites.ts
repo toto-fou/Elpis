@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llama-capacites.ts — ce que le llama-server en face sait faire (build et rôle lus sur `/props`), mis en cache avec un TTL. */
-import { intPy, strPy, veritePy } from "@elpis/common";
-
 import { journal } from "../../journal";
 import { parseLlamaProps } from "../engine-replies-schema";
 import { getAdminClient, monotonic } from "../llama-http";
@@ -95,13 +93,13 @@ export function baseServeur(url: string | null | undefined): string {
   return u;
 }
 
-/** `\w` de Python (Unicode) pour borner le numéro de build comme `\b`. */
-const RE_BUILD = /(?<![\p{L}\p{N}_])b(\p{Nd}{3,7})(?![\p{L}\p{N}_])/u;
+/** Build number of a `build_info` text such as `b10545-a30273376`, bounded like a word; 0 when there is none. */
+const RE_BUILD = /(?<![\p{L}\p{N}_])b([0-9]{3,7})(?![\p{L}\p{N}_])/u;
 
-/** `"b10545-a30273376"` → `10545` ; 0 si illisible (chiffres Unicode lus comme `int()`). */
-export function parseBuild(buildInfo: unknown): number {
-  const m = RE_BUILD.exec(strPy(veritePy(buildInfo) ? buildInfo : ""));
-  return m === null ? 0 : intPy(m[1]);
+/** `"b10545-a30273376"` → `10545`; 0 when the text holds no build. */
+export function parseBuild(buildInfo: string | undefined): number {
+  const m = buildInfo === undefined ? null : RE_BUILD.exec(buildInfo);
+  return m === null ? 0 : Number(m[1]);
 }
 
 const cache = new Map<string, [number, EngineCaps]>();

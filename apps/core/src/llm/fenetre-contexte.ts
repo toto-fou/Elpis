@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`), sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
-import { ErreurPython, intPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 import { envInt } from "@elpis/config";
+import { z } from "zod";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
+import { integerForms, parseByField } from "./engine-replies-schema";
 import { monotonic } from "./llama-http";
 import { getModelContextSize } from "./modeles";
 import { engineForTarget, useEngine } from "./moteurs";
@@ -70,9 +72,9 @@ export const DECLARED_TTL_S = 60.0;
 const prevenus = new Set<string>();
 export const cache = new Map<string, number>();
 const negTs = new Map<string, number>();
-const declarees = new Map<unknown, [number, number]>();
+const declarees = new Map<number, [number, number]>();
 
-const RE_TAILLE = /[-_](\p{Nd}+)([km])(?![\p{L}\p{N}_])/u;
+const RE_TAILLE = /[-_]([0-9]+)([km])(?![\p{L}\p{N}_])/u;
 
 /** Fenêtre devinée au nom (nom complet puis dernier segment, puis suffixe `-128k` / `-1m` en base décimale). */
 export function fromKnownFamily(modelId: string | null | undefined): number {
@@ -84,53 +86,38 @@ export function fromKnownFamily(modelId: string | null | undefined): number {
     for (const [prefixe, fenetre] of KNOWN_WINDOWS) if (cand.startsWith(prefixe)) return fenetre;
   }
   const mm = RE_TAILLE.exec(m);
-  if (mm !== null) {
-    try {
-      return intPy(mm[1]) * (mm[2] === "k" ? 1000 : 1_000_000);
-    } catch (e) {
-      if (!(e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError"))) throw e;
-    }
-  }
-  return 0;
+  const taille = mm === null ? 0 : Number(mm[1]) * (mm[2] === "k" ? 1000 : 1_000_000);
+  return Number.isSafeInteger(taille) ? taille : 0;
 }
 
-function entierPositif(v: unknown): number {
-  try {
-    return intPy(veritePy(v) ? v : 0);
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return 0;
-    throw e;
-  }
-}
+const windowCount = z.preprocess((v) => (v === null || v === "" ? undefined : v), integerForms.optional());
+const windowFields = { context_window: windowCount, n_ctx: windowCount, ctx_size: windowCount };
+const connectorWindowSchema = z.object({
+  ...windowFields,
+  meta: z.preprocess((v) => (v === null ? undefined : v), z.object(windowFields).optional()),
+});
 
 /** `context_window` déclaré sur le connecteur (ou `n_ctx` / `ctx_size`, à la racine puis dans `meta`). */
-export async function fromConnector(connectorId: unknown): Promise<number> {
-  if (!veritePy(connectorId)) return 0;
+export async function fromConnector(connectorId: number | null | undefined): Promise<number> {
+  if (!connectorId) return 0;
   let ligne: unknown;
   try {
-    ligne = await connecteurs().getMeta(intPy(connectorId));
+    ligne = await connecteurs().getMeta(connectorId);
   } catch (e) {
     warnThrottled("[llm] connector context window lookup failed", e);
     return 0;
   }
-  if (!estDict(ligne)) return 0;
-  for (const cle of ["context_window", "n_ctx", "ctx_size"]) {
-    const v = entierPositif(getPy(ligne, cle));
-    if (v > 0) return v;
-  }
-  const meta = getPy(ligne, "meta");
-  if (estDict(meta)) {
-    for (const cle of ["context_window", "n_ctx", "ctx_size"]) {
-      const v = entierPositif(getPy(meta, cle));
-      if (v > 0) return v;
-    }
-  }
+  const fields = parseByField("connector window", connectorWindowSchema, ligne).value;
+  if (fields === undefined) return 0;
+  for (const source of [fields, fields.meta])
+    for (const v of [source?.context_window, source?.n_ctx, source?.ctx_size])
+      if (v !== undefined && v > 0) return v;
   return 0;
 }
 
 /** Fenêtre déclarée par connecteur, mémorisée `DECLARED_TTL_S` (lecture de base hors du chemin chaud). */
-export async function declaredWindow(connectorId: unknown): Promise<number> {
-  if (!veritePy(connectorId)) return 0;
+export async function declaredWindow(connectorId: number | null | undefined): Promise<number> {
+  if (!connectorId) return 0;
   const hit = declarees.get(connectorId);
   const maintenant = monotonic();
   if (hit !== undefined && maintenant - hit[1] < DECLARED_TTL_S) return hit[0];

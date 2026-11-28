@@ -29,12 +29,12 @@ function emptyIsAbsent(v: unknown): unknown {
 const ASCII_INTEGER = /^\s*[+-]?\d+\s*$/;
 
 /** A whole number written as a JSON number (its integer part) or as ASCII digits; never "1e3", "1_000" or other digits. */
-const integerForms = z
+export const integerForms = z
   .union([
     z
       .number()
       .refine(Number.isFinite)
-      .transform((n) => Math.trunc(n)),
+      .transform((n) => Math.trunc(n) + 0),
     z
       .string()
       .regex(ASCII_INTEGER)
@@ -42,11 +42,8 @@ const integerForms = z
   ])
   .refine((n) => Math.abs(n) <= MAX_COUNT);
 
-/** Count of the llama.cpp replies: integer forms, plus a boolean (the recorded vectors read `true` as 1). */
-const llamaCount = z.preprocess(
-  blankIsAbsent,
-  z.union([integerForms, z.boolean().transform(Number)]).optional(),
-);
+/** Count of the llama.cpp replies: integer forms. */
+const llamaCount = z.preprocess(blankIsAbsent, integerForms.optional());
 
 /** Count of the vLLM and SGLang replies: a JSON number only. */
 const engineCount = z.preprocess(
@@ -59,7 +56,7 @@ const engineCount = z.preprocess(
     .optional(),
 );
 
-/** A flag an engine may write as a boolean, a number or text (the recorded vectors read `"oui"` as set). */
+/** A flag an engine writes as a boolean or as 0/1. */
 const lenientFlag = z.preprocess(
   nullIsAbsent,
   z
@@ -69,7 +66,6 @@ const lenientFlag = z.preprocess(
         .number()
         .refine(Number.isFinite)
         .transform((n) => n !== 0),
-      z.string().transform((s) => s !== ""),
     ])
     .optional(),
 );
@@ -127,7 +123,11 @@ function trace(label: string, path: string): void {
 }
 
 /** Parses an object reply; a field that does not parse is read as absent, traced once per field; no reply (`null`, `undefined`) or one that is not an object gives no value. */
-function parseByField<S extends z.ZodType>(label: string, schema: S, raw: unknown): FieldParse<z.output<S>> {
+export function parseByField<S extends z.ZodType>(
+  label: string,
+  schema: S,
+  raw: unknown,
+): FieldParse<z.output<S>> {
   if (raw === null || raw === undefined) return { value: undefined, dropped: [""] };
   const first = schema.safeParse(raw);
   if (first.success) return { value: first.data, dropped: [] };
@@ -153,6 +153,7 @@ const generationSchema = z.object({
   n_ctx: llamaCount,
   params: z.preprocess(nullIsAbsent, z.object({ n_ctx: llamaCount }).optional()),
   model: name,
+  chat_template: name,
 });
 
 const llamaPropsSchema = z.object({
@@ -164,8 +165,12 @@ const llamaPropsSchema = z.object({
   model_alias: name,
   model: name,
   model_path: name,
-  /** Read by `parseBuild`, which accepts any JSON value (the recorded vectors pin the forms). */
-  build_info: z.unknown().optional(),
+  chat_template: name,
+  chat_template_caps: z.preprocess(
+    nullIsAbsent,
+    z.object({ supports_preserve_reasoning: lenientFlag }).optional(),
+  ),
+  build_info: z.preprocess(nullIsAbsent, z.string().optional()),
 });
 
 export interface LlamaProps extends z.output<typeof llamaPropsSchema> {
@@ -214,21 +219,22 @@ export function parseEngineInfo(raw: unknown): EngineInfo | null {
   return parseByField("engine info", engineInfoSchema, raw).value ?? null;
 }
 
-/** `failed` of a model status: a boolean, a number or text like the other flags; anything else reads as not failed, the status keeps its value. */
+/** `failed` of a model status: a boolean or 0/1; anything else reads as not failed, the status keeps its value. */
 const failedFlag = z.unknown().transform((v) => {
   if (typeof v === "boolean") return v;
-  if (typeof v === "number") return Number.isFinite(v) && v !== 0;
-  return typeof v === "string" && v !== "";
+  return typeof v === "number" && Number.isFinite(v) && v !== 0;
 });
 
 const modelStatusSchema = z.preprocess(
   nullIsAbsent,
   z
     .union([
-      z.string().transform((value) => ({ value: value === "" ? undefined : value, failed: false })),
+      z
+        .string()
+        .transform((value) => ({ value: value === "" ? undefined : value, failed: false, fromText: true })),
       z
         .object({ value: name, failed: failedFlag.optional() })
-        .transform((s) => ({ value: s.value, failed: s.failed ?? false })),
+        .transform((s) => ({ value: s.value, failed: s.failed ?? false, fromText: false })),
     ])
     .optional(),
 );
@@ -249,14 +255,19 @@ const modelEntrySchema = z.object({
   root: name,
   max_model_len: engineCount,
   status: modelStatusSchema,
+  object: name,
+  owned_by: name,
+  /** Relayed to the console as the engine sent it. */
+  meta: z.unknown().optional(),
+  multimodal: z.preprocess(nullIsAbsent, z.boolean().optional()),
+  capabilities: z.preprocess(nullIsAbsent, z.array(z.string()).optional()),
+  modalities: z.preprocess(nullIsAbsent, z.array(z.string()).optional()),
 });
 
-interface ModelEntry {
+export interface ModelEntry extends z.output<typeof modelEntrySchema> {
   readonly id: string;
-  readonly root: string | undefined;
-  readonly max_model_len: number | undefined;
-  /** `value` is `loaded`, `unloaded`, `loading`...; `failed` marks a model whose last load failed. */
-  readonly status: { readonly value: string | undefined; readonly failed: boolean } | undefined;
+  /** The entry as the engine sent it (the vision flags look at which keys it carries). */
+  readonly raw: unknown;
 }
 
 const modelListSchema = z.object({ data: z.array(z.unknown()) });
@@ -269,12 +280,7 @@ export function parseModelList(raw: unknown): ModelEntry[] | null {
   for (const item of list.data.data) {
     const { value } = parseByField("/v1/models entry", modelEntrySchema, item);
     if (value?.id === undefined) continue;
-    entries.push({
-      id: value.id,
-      root: value.root,
-      max_model_len: value.max_model_len,
-      status: value.status,
-    });
+    entries.push({ ...value, id: value.id, raw: item });
   }
   return entries;
 }
@@ -361,4 +367,18 @@ const usageDetailsSchema = z.object({ prompt_tokens_details: z.object({}) });
 /** Whether a `usage` object carries `prompt_tokens_details` as an object. */
 export function usageHasTokenDetails(usage: unknown): boolean {
   return usageDetailsSchema.safeParse(usage).success;
+}
+
+const healthSchema = z.object({ status: name });
+
+/** The `status` an engine's health reply names; `"ok"` when the reply names none. */
+export function healthStatus(raw: unknown): string {
+  return parseByField("health", healthSchema, raw).value?.status ?? "ok";
+}
+
+const modelMetaSchema = z.object({ has_mmproj: lenientFlag });
+
+/** Whether the `meta` of a model entry says the model has a multimodal projector. */
+export function metaHasProjector(meta: unknown): boolean {
+  return parseByField("model meta", modelMetaSchema, meta).value?.has_mmproj === true;
 }

@@ -110,12 +110,7 @@ export function lireInfos(type: TypeMoteur, corps: unknown): InfosServeur {
     const slots = extractSlots(props);
     return {
       ...VIDE,
-      version:
-        build > 0
-          ? `b${build}`
-          : typeof props.build_info === "string"
-            ? trimmedOrNull(props.build_info)
-            : null,
+      version: build > 0 ? `b${build}` : trimmedOrNull(props.build_info),
       contexte: n > 0 ? n : null,
       maxRequetes: slots > 0 ? slots : null,
     };

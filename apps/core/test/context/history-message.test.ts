@@ -12,12 +12,15 @@ import {
   callFunction,
   callId,
   callName,
+  callType,
   contentParts,
   hasFlag,
+  isEmptyContent,
   isImageUrlPart,
-  isUnset,
   partText,
+  reasoningContent,
   resultId,
+  resultName,
   roleOf,
   textContent,
   toolCallsOf,
@@ -137,13 +140,14 @@ function snapshot(v: unknown): string {
   return `${typeof v}:${String(v)}`;
 }
 
-/** The empty values of the documented reading, written out. */
-function emptyBySpec(v: unknown): boolean {
-  if (Array.isArray(v)) return v.length === 0;
-  if (estDict(v)) return Object.keys(v).length === 0;
-  if (typeof v === "object" && v !== null) return Number(v) === 0;
-  return v === undefined || v === null || v === false || v === "" || v === 0 || v === 0n;
+/** The id reading, written out: non-empty text, or a non-zero integer as its digits. */
+function idBySpec(v: unknown): string | null {
+  if (typeof v === "string") return v === "" ? null : v;
+  if (typeof v === "number" && Number.isSafeInteger(v) && v !== 0) return String(v);
+  return typeof v === "bigint" && v !== 0n ? String(v) : null;
 }
+
+const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
 
 const own = (v: unknown, k: string): unknown => (estDict(v) ? v[k] : undefined);
 
@@ -169,20 +173,21 @@ describe("history readers", () => {
       expect(partText(v)).toBe(typeof own(v, "text") === "string" ? own(v, "text") : null);
       expect(isImageUrlPart(v)).toBe(own(v, "type") === "image_url");
       const calls = own(v, "tool_calls");
+      const listed = Array.isArray(calls) && calls.length ? calls : null;
       expect(toolCallsOf(v)).toBe(
-        Array.isArray(calls) && calls.length ? calls : emptyBySpec(calls) ? null : "malformed",
+        calls === undefined || calls === null || Array.isArray(calls) ? listed : "malformed",
       );
-      expect(isUnset(v)).toBe(emptyBySpec(v));
-      const id = own(v, "id");
-      expect(callId(v)).toBe(typeof id === "string" && id !== "" ? id : null);
-      const resultIdValue = own(v, "tool_call_id");
-      expect(resultId(v)).toBe(
-        typeof resultIdValue === "string" && resultIdValue !== "" ? resultIdValue : null,
-      );
+      const empty = content === undefined || content === null || content === "";
+      expect(isEmptyContent(content)).toBe(empty || (Array.isArray(content) && !content.length));
+      expect(callId(v)).toBe(idBySpec(own(v, "id")));
+      expect(resultId(v)).toBe(idBySpec(own(v, "tool_call_id")));
+      expect(callType(v)).toBe(text(own(v, "type")));
+      expect(reasoningContent(v)).toBe(text(own(v, "reasoning_content")));
+      expect(resultName(v)).toBe(text(own(v, "name")));
       const fn = own(v, "function");
       expect(callFunction(v)).toBe(estDict(fn) ? fn : null);
       const name = own(fn, "name");
-      expect(callName(v)).toBe(typeof name === "string" && name !== "" ? name : null);
+      expect(callName(v)).toBe(text(name));
       const args = own(fn, "arguments");
       expect(callArguments(v)).toBe(typeof args === "string" || estDict(args) ? args : null);
       expect(hasFlag(v, "_ephemeral")).toBe(own(v, "_ephemeral") === true);
@@ -192,42 +197,38 @@ describe("history readers", () => {
     expect(messages).toBeGreaterThan(1_000);
   });
 
-  it("the empty values, as the stored-row reader gives them", async () => {
+  it("ids as the stored-row reader gives them", async () => {
     const forms = [
-      "null",
-      "false",
+      '"c1"',
       '""',
+      "7",
+      "-3",
       "0",
-      "-0",
-      "0.0",
-      "[]",
-      "{}",
-      "1",
-      "0.5",
-      "NaN",
-      '" "',
-      "[0]",
-      '{"a": 0}',
+      "1.0",
+      "1.5",
+      "18446744073709551616",
       "true",
+      "false",
+      "null",
+      '["c1"]',
+      "{}",
     ];
-    const values = await decoded(forms);
-    expect(values.map(isUnset)).toStrictEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
+    const values = await decoded(forms.map((f) => `{"id": ${f}, "tool_call_id": ${f}}`));
+    expect(values.map(callId)).toStrictEqual([
+      "c1",
+      null,
+      "7",
+      "-3",
+      null,
+      null,
+      null,
+      "18446744073709551616",
+      null,
+      null,
+      null,
+      null,
+      null,
     ]);
-    expect(isUnset(undefined)).toBe(true);
+    expect(values.map(resultId)).toStrictEqual(values.map(callId));
   });
 });

@@ -107,12 +107,12 @@ function avecCondenses(entree: readonly unknown[], sortie: readonly unknown[]): 
 // Écart voulu au Python : une sortie déjà marquée est sautée au lieu d'arrêter le parcours (le Python rendait [] ici).
 const SELECTIONS_MARQUES_EPARSES = new Set([4, 12, 13, 22, 39, 40]);
 
-// Python-only forms of the vectors, read natively: an id that is not text is no id (Python matched `True == 1`), a harness flag counts only when `true`, nothing writes `_pinned`, and a question content that is neither text, parts nor a number brings no Python spelling before the suffix.
-const KEYS_NON_TEXT_ID = new Set([4]);
+// Python-only forms of the vectors, read natively: an id that is neither text nor a non-zero integer is no id (Python matched `True == 1`), a harness flag counts only when `true`, nothing writes `_pinned`, and a question content that is neither text nor parts brings nothing before the suffix.
 const EPHEMERAL_NOT_TRUE = new Set([2]);
 const SANITIZE_NON_TEXT_IDS = new Set([13]);
 const GROUPS_PINNED = new Set([7]);
-const SUFFIXES_PYTHON_SPELLING = new Set([8, 9, 12]);
+const GROUPS_BOOLEAN_IDS = new Set([12]);
+const SUFFIXES_NOT_TEXT = new Set([6, 7, 8, 9, 12]);
 
 /** Vue rechargée : les sorties marquées portent leur condensé au lieu d'être nommées par `alreadyMarked`. */
 function rechargee(messages: readonly unknown[], deja: readonly string[]): unknown[] {
@@ -139,10 +139,9 @@ describe("fonctions pures", () => {
   });
 
   it("clés d'élagage, suffixes de question, éphémères", () => {
-    for (const [i, [m, cle]] of V.purs.cles.entries())
-      if (!KEYS_NON_TEXT_ID.has(i)) expect(P.pruneKey(m)).toBe(cle);
+    for (const [m, cle] of V.purs.cles) expect(P.pruneKey(m)).toBe(cle);
     for (const [i, [contenu, fusion, sigs]] of V.purs.suffixes.entries()) {
-      if (!SUFFIXES_PYTHON_SPELLING.has(i))
+      if (!SUFFIXES_NOT_TEXT.has(i))
         expect(P.mergeUserSuffix(contenu, "<todo_status>x</todo_status>")).toStrictEqual(fusion);
       expect([0, 3, 12].map((i) => P.userSuffixSig(i, contenu))).toStrictEqual(sigs);
     }
@@ -299,7 +298,7 @@ describe("fonctions pures", () => {
 
   it("groupes atomiques, ancre de tâche, indices protégés, queue protégée", () => {
     for (const [i, g] of V.purs.groupes.entries()) {
-      expect(P.atomicGroups(g.messages)).toStrictEqual(g.groupes);
+      if (!GROUPS_BOOLEAN_IDS.has(i)) expect(P.atomicGroups(g.messages)).toStrictEqual(g.groupes);
       expect(P.taskAnchorIndex(g.messages)).toBe(g.ancre);
       if (GROUPS_PINNED.has(i)) continue;
       expect([...P.protectedIndices(g.messages)].sort((a, b) => a - b)).toStrictEqual(g.proteges);
@@ -311,13 +310,13 @@ describe("fonctions pures", () => {
     for (const [n, k] of V.purs.garde) expect(P.effectiveKeepRecent(n)).toBe(k);
   });
 
-  it("Python-only forms of the vectors: ids that are not text, flags that are not true, Python spellings, _pinned", () => {
-    expect(V.purs.cles[4]![1]).toBe("7|1|a|a");
-    expect(P.pruneKey(V.purs.cles[4]![0])).toBe("|1|a|a");
+  it("Python-only forms of the vectors: boolean ids, flags that are not true, contents that are not text, _pinned", () => {
     expect(V.purs.ephemeres[2]).toStrictEqual([{ _ephemeral: 1 }, true]);
     expect(P.isEphemeral(V.purs.ephemeres[2]![0])).toBe(false);
-    const spelled = [...SUFFIXES_PYTHON_SPELLING].map((i) => V.purs.suffixes[i]!);
+    const spelled = [...SUFFIXES_NOT_TEXT].map((i) => V.purs.suffixes[i]!);
     expect(spelled.map(([, fusion]) => fusion)).toStrictEqual([
+      "5\n\n<todo_status>x</todo_status>",
+      "1.5\n\n<todo_status>x</todo_status>",
       "True\n\n<todo_status>x</todo_status>",
       "{'b': 1, 'a': 'é'}\n\n<todo_status>x</todo_status>",
       "{'z': [1, {'y': None}]}\n\n<todo_status>x</todo_status>",
@@ -338,6 +337,9 @@ describe("fonctions pures", () => {
       { role: "tool", tool_call_id: "hist_1_0", content: "r1" },
       { role: "tool", tool_call_id: "hist_1_1", content: "r0" },
     ]);
+    const booleans = V.purs.groupes[12]!;
+    expect(booleans.groupes).toStrictEqual([[0], [1, 2, 3, 4]]);
+    expect(P.atomicGroups(booleans.messages)).toStrictEqual([[0], [1, 3, 4], [2]]);
     const g = V.purs.groupes[7]!;
     expect([g.proteges, g.proteges_lourde]).toStrictEqual([[0, 1], [1]]);
     expect([...P.protectedIndices(g.messages)]).toStrictEqual([0]);

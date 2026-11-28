@@ -8,7 +8,7 @@ import type { Opt } from "../../src/charts/moteur/index";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { difference, ecrit, maintenant, sansEcartsVoulus, V } from "./vecteurs-moteur";
 import { enAnglais } from "../skills/ecart-anglais";
-import { RetiredRows, ruleOfCall } from "./retired-rows";
+import { RetiredRows, rewordedMessage, ruleOfCall } from "./retired-rows";
 
 const TZ_INITIAL = process.env["TZ"];
 
@@ -71,7 +71,9 @@ function jouer(e: any): Obtenu {
 
 function verifier(e: any, obtenu: Obtenu): void {
   if (e.exception) {
-    expect("exception" in obtenu ? obtenu.exception : "aucune", e.nom).toBe(e.exception.message);
+    expect("exception" in obtenu ? obtenu.exception : "aucune", e.nom).toBe(
+      rewordedMessage(e.exception.message, e.args),
+    );
     return;
   }
   if ("exception" in obtenu) throw new Error(`${e.nom} : exception inattendue ${obtenu.exception}`);

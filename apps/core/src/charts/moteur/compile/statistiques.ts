@@ -35,11 +35,6 @@ function distincts(rows: readonly Ligne[], nom: string): number {
   return new Set(rows.map((r) => cellKey(lg(r, nom)))).size;
 }
 
-/** `statistics.StatisticsError`. */
-class ErreurStatistique extends Error {
-  override name = "StatisticsError";
-}
-
 export function cScatter(spec: Spec): [Opt, string] {
   const cols = spec.cols;
   const m = measures(cols);
@@ -439,7 +434,7 @@ export function cCalendar(spec: Spec): [Opt, string] {
 /** Boîte (min, Q1, médiane, Q3, max) et valeurs atypiques d'une série. */
 function quartiles(donnees: readonly number[]): [number, number, number, number, number, number[]] {
   const xs = triee(donnees);
-  if (xs.length === 0) throw new ErreurStatistique("must have at least one data point");
+  if (xs.length === 0) throw new Error("boxplot: a group has no value");
   if (xs.length === 1) {
     const v = item(xs, 0);
     return [v, v, v, v, v, []];

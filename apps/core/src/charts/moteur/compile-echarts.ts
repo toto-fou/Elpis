@@ -56,6 +56,6 @@ export function compileOption(spec: Spec, maintenant: Date = new Date()): [Opt, 
     spec.kind = "treemap";
   }
   const fn = COMPILERS.get(spec.kind);
-  if (fn === undefined) throw new Error(`KeyError: '${spec.kind}'`);
+  if (fn === undefined) throw new Error(`unknown chart type '${spec.kind}'`);
   return fn(spec, maintenant);
 }

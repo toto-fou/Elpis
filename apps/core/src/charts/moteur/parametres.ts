@@ -283,7 +283,7 @@ export const PER_TYPE: ReadonlyMap<string, readonly [string, string, readonly st
 /** Description annoncée au modèle pour l'outil d'un type. */
 export function toolDescription(kind: string): string {
   const entree = PER_TYPE.get(kind);
-  if (entree === undefined) throw new Error(`KeyError: '${kind}'`);
+  if (entree === undefined) throw new Error(`unknown chart type '${kind}'`);
   const [desc, row] = entree;
   return (
     `${desc}\nRows: ${row}.\n` +

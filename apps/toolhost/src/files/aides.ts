@@ -3,7 +3,8 @@
 import { Readable } from "node:stream";
 
 import { estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
-import { FlottantPy, HttpError, quotePy, reprFlottant } from "@elpis/common";
+import { FlottantPy, HttpError, reprFlottant } from "@elpis/common";
+import { contentDisposition } from "@elpis/http";
 import {
   AgentError,
   agentHttp,
@@ -138,12 +139,6 @@ export async function sousVerrouFichier<T>(chemin: string, f: () => Promise<T>):
   }
 }
 
-/** `_en_piece_jointe` : `filename*=utf-8''…` si le nom s'écrit autrement en URL, sinon `filename="…"`. */
-export function pieceJointe(nom: string): string {
-  const q = quotePy(nom);
-  return q !== nom ? `attachment; filename*=utf-8''${q}` : `attachment; filename="${nom}"`;
-}
-
 const SANS_CACHE = {
   "cache-control": "no-cache, no-store, must-revalidate",
   pragma: "no-cache",
@@ -157,7 +152,7 @@ export function entetesTelechargement(
   exposes: string,
 ): Record<string, string> {
   return {
-    "content-disposition": pieceJointe(nom),
+    "content-disposition": contentDisposition(nom),
     ...SANS_CACHE,
     "x-mtime": reprFlottant(mtimeS(st.mtime_ns)),
     "x-size": String(st.size),
@@ -208,6 +203,6 @@ export function relayer(
     void flux.fermer();
   });
   return reponse
-    .headers({ ...entetes, "content-type": mediaType, "content-disposition": pieceJointe(nom) })
+    .headers({ ...entetes, "content-type": mediaType, "content-disposition": contentDisposition(nom) })
     .send(corps);
 }

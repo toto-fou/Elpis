@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
-import { hostname, urlsplit, ErreurPython, journalDe, warnThrottled, trimEndChars } from "@elpis/common";
+import { hostname, urlsplit, journalDe, warnThrottled, trimEndChars } from "@elpis/common";
 import { declaredHosts, manifestPath, stripMcpPath, substitute } from "@elpis/mcp";
 import type { HostDescriptor, Placement } from "@elpis/mcp";
 
@@ -59,7 +59,7 @@ export function isLoopback(url: string): boolean {
   try {
     hote = (hostname(urlsplit(url)) ?? "").toLowerCase();
   } catch (e) {
-    if (e instanceof RangeError || e instanceof ErreurPython) return false;
+    if (e instanceof RangeError) return false;
     throw e;
   }
   return hote === "127.0.0.1" || hote === "localhost" || hote === "::1" || hote === "";

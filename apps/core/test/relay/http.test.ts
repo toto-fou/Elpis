@@ -669,7 +669,10 @@ describe("relais HTTP : aperçus et placement", () => {
         ]);
       }
       const nonAscii = await brut(banc.url, `/api/sandbox/pv/${jeton.slice(0, -1)}%C3%A9/a`);
-      expect(nonAscii.statut).toBe(500);
+      expect([nonAscii.statut, nonAscii.corps.toString()]).toEqual([
+        403,
+        '{"detail": "Aper\\u00e7u expir\\u00e9 : rechargez-le"}',
+      ]);
       expect(hote.requetes).toHaveLength(3);
     } finally {
       restaurer();

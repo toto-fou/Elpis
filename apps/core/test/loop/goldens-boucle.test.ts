@@ -8,6 +8,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { llamaChatWithToolsStream } from "../../src/loop/flux-llm";
+import type { FluxFn } from "../../src/loop/run";
 import type * as Tokens from "../../src/context/tokens";
 import type * as Categories from "../../src/tools/categories";
 import type * as Config from "@elpis/config";
@@ -185,4 +186,59 @@ describe("goldens du harnais boucle", () => {
     },
     30_000,
   );
+});
+
+/** The recorded fatal-error scenario with its engine failure replaced by `stream`. */
+async function replayWith(stream: FluxFn): Promise<Dict> {
+  const { entrees } = lireGolden("boucle_erreur_fatale");
+  const withoutFailure = { ...(structuredClone(entrees) as Dict), pannes: [] };
+  return normaliser(await rejouer(withoutFailure, etat as EtatHarnais, stream)) as Dict;
+}
+
+const errorEvent = (out: Dict): Dict =>
+  (out["evenements"] as Dict[]).find((e) => e["type"] === "error") ?? {};
+
+describe("the detail under a failed answer when the engine call throws something that is not an LLM failure", () => {
+  it.each([
+    ["a plain Error", () => new Error("boom"), "Error: boom"],
+    ["a TypeError", () => new TypeError("fetch failed"), "TypeError: fetch failed"],
+    ["a RangeError", () => new RangeError("bad range"), "RangeError: bad range"],
+    ["a named error", () => Object.assign(new Error("slow"), { name: "TimeoutError" }), "TimeoutError: slow"],
+    ["a 400-character message", () => new Error("x".repeat(400)), `Error: ${"x".repeat(300)}`],
+  ])("%s: the error event carries `<name>: <message>` and kind unknown", async (_n, make, detail) => {
+    const out = await replayWith(async () => {
+      throw make();
+    });
+    const ev = errorEvent(out);
+    expect([ev["detail"], ev["kind"]]).toEqual([detail, "unknown"]);
+    expect((out["metrics"] as Dict)["ended_with_error"]).toBe(true);
+  });
+});
+
+describe("a tool call written in the reasoning with an object as its name, in a whole turn", () => {
+  const BLOCK = (name: string): string => `<tool_call>{"name": ${name}, "arguments": {}}</tool_call>`;
+  it("in a whole turn the dropped call is handled like an unknown tool name: no stream failure", async () => {
+    const { entrees } = lireGolden("boucle_erreur_fatale");
+    const sseLines = (name: string): string[] => [
+      `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: BLOCK(name) } }] })}`,
+      `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 5 } })}`,
+      "data: [DONE]",
+    ];
+    const playTurn = async (name: string): Promise<Dict> =>
+      normaliser(
+        await rejouer(
+          { ...(structuredClone(entrees) as Dict), pannes: [], appels: [sseLines(name)] },
+          etat as EtatHarnais,
+          llamaChatWithToolsStream,
+        ),
+      ) as Dict;
+    const objectName = await playTurn('["zeta_echo"]');
+    const unknownName = await playTurn('"autre"');
+    for (const out of [objectName, unknownName])
+      expect((out["evenements"] as Dict[]).map((e) => e["type"])).not.toContain("error");
+    expect((objectName["evenements"] as Dict[]).map((e) => e["type"])).toEqual(
+      (unknownName["evenements"] as Dict[]).map((e) => e["type"]),
+    );
+    expect(objectName["final"]).toBe(unknownName["final"]);
+  });
 });

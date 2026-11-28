@@ -56,6 +56,7 @@ import { splitFrontmatter, strFrontmatter, veriteFrontmatter } from "./frontmatt
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import {
+  contentDisposition,
   corpsJsonValeurs,
   entrees,
   erreurValidation,
@@ -90,7 +91,6 @@ type Charge = { brut: true; rawMd: string; filename: unknown } | ({ brut: false 
 const PLAFOND_LECTURE = 256 * 1024;
 const ERRNO_IGNORES = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
-const ENTETE_LATIN1 = /^[\t\x20-\x7e\x80-\xff]*$/u;
 
 /** `_require_admin` : 403 « Admin required » hors admin. */
 async function exigerAdmin(base: Base, uid: number): Promise<void> {
@@ -655,12 +655,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           const spec = await trouverSpec(ident, uid, brut ? scopeValide(brut) : null);
           if (spec === null) throw new HttpError(404, `skill '${ident}' introuvable`);
           const archive = await enHttp(400, () => exportSkillZip(spec));
-          const disposition = `attachment; filename="${spec.name}.zip"`;
-          if (!ENTETE_LATIN1.test(disposition))
-            throw new ErreurPython(
-              "ValueError",
-              "'latin-1' codec can't encode the Content-Disposition header",
-            );
+          const disposition = contentDisposition(`${spec.name}.zip`, "attachment", { asciiFallback: true });
           return rep.header("content-disposition", disposition).type("application/zip").send(archive);
         },
       },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/roster.ts — types d'agents livrés, agents du compte (validation, roster effectif, gabarits) et outils refusés à un enfant. */
-import { ErreurPython, estDict, strPy, texteOu, veritePy, safeSlice } from "@elpis/common";
+import { estDict, strPy, texteOu, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { CustomAgentsError } from "../../../erreur-bilingue";
@@ -24,12 +24,12 @@ import {
   CUSTOM_MCP_MAX,
   CUSTOM_PROMPT_MAX,
   customDefaultCategories,
-  erreurValeur,
   freeAgentName,
   mcpIdsOf,
   nomDe,
   normDesc,
   normMaxIters,
+  normMaxItersStrict,
   RESERVED_AGENT_NAMES,
 } from "./fiche-agent";
 import { modeReflexionLu, MODES_REFLEXION, reglagesAgents } from "./reglages";
@@ -245,7 +245,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       tool_categories: cats,
       mcp_server_ids: mcpIds,
     };
-    const iters = normMaxIters(e["max_iters"]);
+    const iters = normMaxItersStrict(e["max_iters"]);
     if (iters !== null) canon["max_iters"] = iters;
     if (e["enabled"] === false) canon["enabled"] = false;
     const ro = e["read_only"];
@@ -291,39 +291,42 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
 function specsFromCustom(customAgents: readonly unknown[] | null | undefined): Map<string, AgentSpec> {
   const sortie = new Map<string, AgentSpec>();
   const demandes = new Set((customAgents ?? []).filter(estDict).map((e) => nomDe(e["name"])));
+  const ignore = (reason: string): void => log.warn(`[task_tool] agent custom ignoré : ${reason}`);
   for (const entry of customAgents ?? []) {
-    try {
-      if (!estDict(entry)) erreurValeur("entrée non-objet");
-      const e = entry as Dict;
-      let name = nomDe(e["name"]);
-      if (AGENTS.has(name)) continue;
-      if (e["enabled"] === false) continue;
-      if (AGENT_NAME_RE.test(name) && RESERVED_AGENT_NAMES.has(name))
-        name = freeAgentName(name, new Set([...sortie.keys(), ...demandes]));
-      const prompt = texteOu(e["prompt"], "").trim();
-      if (!AGENT_NAME_RE.test(name) || RESERVED_AGENT_NAMES.has(name) || sortie.has(name))
-        erreurValeur(`nom invalide/réservé/dupliqué : '${name}'`);
-      if (!prompt) erreurValeur(`prompt vide : '${name}'`);
-      let cats = catsOf(e["tool_categories"]);
-      const mcpIds = mcpIdsOf(e["mcp_server_ids"]);
-      if (!cats.length && !mcpIds.length) cats = customDefaultCategories();
-      sortie.set(name, {
-        personaStem: "",
-        summary: normDesc(e["description"]) || "custom agent",
-        filterCategories: cats,
-        allowedToolNames: null,
-        maxIters: normMaxIters(e["max_iters"]) || TASK_MAX_ITERS_CUSTOM,
-        denyExtra: new Set(),
-        personaText: safeSlice(prompt, 0, CUSTOM_PROMPT_MAX),
-        mcpServerIds: mcpIds,
-        readOnlyUser: typeof e["read_only"] === "boolean" ? e["read_only"] : null,
-        thinkingUser: modeReflexionLu(e["thinking"]),
-        userBrowser: e["user_browser_session"] === true,
-      });
-    } catch (err) {
-      if (!(err instanceof ErreurPython)) throw err;
-      log.warn(`[task_tool] agent custom ignoré : ${err.message}`);
+    if (!estDict(entry)) {
+      ignore("entrée non-objet");
+      continue;
     }
+    let name = nomDe(entry["name"]);
+    if (AGENTS.has(name)) continue;
+    if (entry["enabled"] === false) continue;
+    if (AGENT_NAME_RE.test(name) && RESERVED_AGENT_NAMES.has(name))
+      name = freeAgentName(name, new Set([...sortie.keys(), ...demandes]));
+    const prompt = texteOu(entry["prompt"], "").trim();
+    if (!AGENT_NAME_RE.test(name) || RESERVED_AGENT_NAMES.has(name) || sortie.has(name)) {
+      ignore(`nom invalide/réservé/dupliqué : '${name}'`);
+      continue;
+    }
+    if (!prompt) {
+      ignore(`prompt vide : '${name}'`);
+      continue;
+    }
+    let cats = catsOf(entry["tool_categories"]);
+    const mcpIds = mcpIdsOf(entry["mcp_server_ids"]);
+    if (!cats.length && !mcpIds.length) cats = customDefaultCategories();
+    sortie.set(name, {
+      personaStem: "",
+      summary: normDesc(entry["description"]) || "custom agent",
+      filterCategories: cats,
+      allowedToolNames: null,
+      maxIters: normMaxIters(entry["max_iters"]) || TASK_MAX_ITERS_CUSTOM,
+      denyExtra: new Set(),
+      personaText: safeSlice(prompt, 0, CUSTOM_PROMPT_MAX),
+      mcpServerIds: mcpIds,
+      readOnlyUser: typeof entry["read_only"] === "boolean" ? entry["read_only"] : null,
+      thinkingUser: modeReflexionLu(entry["thinking"]),
+      userBrowser: entry["user_browser_session"] === true,
+    });
   }
   return sortie;
 }

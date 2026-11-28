@@ -8,7 +8,6 @@ import {
   comparePointsDeCode,
   dateHeureLocale,
   ecrireZip,
-  ErreurPython,
   ErreurZip,
   fixePy,
   FlottantPy,
@@ -709,11 +708,7 @@ export async function promoteLearnedSkill(name: string): Promise<string> {
       throw new SkillSaveError(`un skill global '${spec.name}' existe déjà — résous le conflit à la main`);
     const src = spec.skillDir ?? spec.path ?? "";
     const rel = partiesRelatives(src, racineSkillsApprises());
-    if (rel === null)
-      throw new ErreurPython(
-        "ValueError",
-        `${reprPy(src)} is not in the subpath of ${reprPy(racineSkillsApprises())}`,
-      );
+    if (rel === null) throw new SkillSaveError(`'${spec.id}' est hors du dossier des skills appris`);
     const relatif = rel.join("/") || ".";
     const cible = pyJoin(racineSkillsGlobale(), relatif);
     if (await existe(cible))
@@ -969,20 +964,16 @@ export async function addUserSkillFile(
 // ── Paquets .zip ─────────────────────────────────────────────────────────
 
 export const SKILL_ZIP_MAX_BYTES = envInt(process.env, "SKILL_ZIP_MAX_BYTES") ?? 25 * 1024 * 1024;
-export const SKILL_ZIP_MAX_UNCOMPRESSED = envInt(process.env, "SKILL_ZIP_MAX_UNCOMPRESSED") ?? 25 * 1024 * 1024;
+export const SKILL_ZIP_MAX_UNCOMPRESSED =
+  envInt(process.env, "SKILL_ZIP_MAX_UNCOMPRESSED") ?? 25 * 1024 * 1024;
 export const SKILL_ZIP_MAX_FILES = envInt(process.env, "SKILL_ZIP_MAX_FILES") ?? 500;
 
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /** Slug du `name:` d'un SKILL.md (`""` si illisible) : nomme le dossier d'un import « en vrac ». */
 export function slugFromSkillMd(octets: Uint8Array): string {
-  try {
-    const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(octets));
-    return slugifyName(cutName(strFrontmatter(ou(fm.get("name"), ""))));
-  } catch (e) {
-    if (e instanceof ErreurPython) return "";
-    throw e;
-  }
+  const [fm] = splitFrontmatter(UTF8_REMPLACEMENT.decode(octets));
+  return slugifyName(cutName(strFrontmatter(ou(fm.get("name"), ""))));
 }
 
 /** Zippe un skill au layout `<name>/…` ; un legacy part en `<name>/SKILL.md`. */

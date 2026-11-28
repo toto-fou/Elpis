@@ -149,16 +149,16 @@ function erreurReseau(e: unknown): Dict {
       error: `Network: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: ${e instanceof Error ? e.message : String(e)}`,
     };
   if (c === "UND_ERR_HEADERS_TIMEOUT" || c === "UND_ERR_BODY_TIMEOUT")
-    return { ok: false, status: 0, error: "TimeoutError: timed out" };
+    return { ok: false, status: 0, error: "Timeout: timed out" };
   if (c === "ECONNRESET")
-    return { ok: false, status: 0, error: "ConnectionResetError: [Errno 104] Connection reset by peer" };
+    return { ok: false, status: 0, error: "Connection reset: the server reset the connection" };
   if (c === "UND_ERR_SOCKET")
     return {
       ok: false,
       status: 0,
-      error: "RemoteDisconnected: Remote end closed connection without response",
+      error: "Connection closed by the server: no response received",
     };
-  const nom = e instanceof RangeError ? "ValueError" : e instanceof Error ? e.name : "Error";
+  const nom = e instanceof RangeError ? "Invalid URL" : e instanceof Error ? e.name : "Error";
   return { ok: false, status: 0, error: `${nom}: ${e instanceof Error ? e.message : String(e)}` };
 }
 

@@ -111,3 +111,23 @@ export class RetiredRows {
     }
   }
 }
+
+/** Model-visible sentence that replaces the recorded "list index out of range" for a markdown table made of separator lines only. */
+export const TABLE_WITHOUT_ROW =
+  "the table has no row (only separator lines): send a header row, then one data row per line, cells separated by |";
+
+/** The recorded message, with the two reworded: a table of separator lines only, and a text column given as the steps of a waterfall. */
+export function rewordedMessage(
+  message: string,
+  args: { type?: unknown; data?: unknown } | null | undefined,
+): string {
+  if (
+    message === "list index out of range" &&
+    typeof args?.data === "string" &&
+    /^[\s|:-]+$/u.test(args.data)
+  )
+    return TABLE_WITHOUT_ROW;
+  if (args?.type === "waterfall" && /^'.*'$/u.test(message))
+    return `waterfall: ${message} is not a numeric column: point y at the column that holds the step values (one number per row)`;
+  return message;
+}

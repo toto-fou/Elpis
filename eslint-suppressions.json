@@ -16,7 +16,7 @@
   },
   "apps/core/src/accounts/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 10
     }
   },
   "apps/core/src/accounts/routes-jetons.ts": {
@@ -437,11 +437,6 @@
       "count": 4
     }
   },
-  "apps/core/src/git/pr.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/git/resolveur.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -614,7 +609,7 @@
   },
   "apps/core/src/loop/analyse-appels.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/loop/appels-uniques.ts": {
@@ -990,19 +985,9 @@
       "count": 2
     }
   },
-  "apps/core/src/relay/apercu.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/relay/hotes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/relay/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/relay/http.ts": {
@@ -1072,7 +1057,7 @@
   },
   "apps/core/src/skills/bibliotheque.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "apps/core/src/skills/chemins.ts": {
@@ -1172,7 +1157,7 @@
   },
   "apps/core/src/tools/builtin/task/fiche-agent.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/tools/builtin/task/fond.ts": {
@@ -1207,7 +1192,7 @@
   },
   "apps/core/src/tools/builtin/task/roster.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/tools/builtin/task/tour.ts": {
@@ -1227,7 +1212,7 @@
   },
   "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 7
     }
   },
   "apps/core/src/tools/mcp/en-processus.ts": {
@@ -1383,11 +1368,6 @@
   "apps/core/src/web/routes.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/src/web/urls-publiques.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/test/admin-aides.test.ts": {
@@ -2251,7 +2231,7 @@
   },
   "apps/toolhost/src/files/aides.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/files/archives.ts": {

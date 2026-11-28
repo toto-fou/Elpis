@@ -10,6 +10,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import { ChartDataError } from "./errors";
 import { item, maxListe } from "./numerics";
 import {
   cellText,
@@ -557,6 +558,10 @@ function lireCsv(lignes: readonly string[], delim: string): string[][] {
 }
 
 function rowsWithHeader(rows: readonly (readonly unknown[])[]): Ligne[] {
+  if (rows.length === 0)
+    throw new ChartDataError(
+      "the table has no row (only separator lines): send a header row, then one data row per line, cells separated by |",
+    );
   const header = item(rows, 0).map((h, i) => scalarText(h).trim() || `col${i + 1}`);
   const out: Ligne[] = [];
   for (const r of rows.slice(1)) {

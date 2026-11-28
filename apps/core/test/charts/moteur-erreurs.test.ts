@@ -44,7 +44,9 @@ describe("exceptions du moteur aux valeurs extrêmes", () => {
   it("les erreurs de données du moteur sont des ChartDataError (le modèle lit leur message)", () => {
     expect(() => item([1], 3)).toThrow(ChartDataError);
     expect(() => runChart({ type: "bar", data: "|---|---|\n|:--|--:|" })).toThrow(
-      new ChartDataError("list index out of range"),
+      new ChartDataError(
+        "the table has no row (only separator lines): send a header row, then one data row per line, cells separated by |",
+      ),
     );
     const colonneTexte = {
       type: "waterfall",
@@ -55,6 +57,8 @@ describe("exceptions du moteur aux valeurs extrêmes", () => {
       ],
     };
     expect(() => runChart(colonneTexte)).toThrow(ChartDataError);
-    expect(() => runChart(colonneTexte)).toThrow("'étape'");
+    expect(() => runChart(colonneTexte)).toThrow(
+      "waterfall: 'étape' is not a numeric column: point y at the column that holds the step values (one number per row)",
+    );
   });
 });

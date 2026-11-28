@@ -524,11 +524,6 @@ export async function finishOnLimit(
   return [partiel, rec.events, metrics];
 }
 
-function nomErreur(e: unknown): string {
-  if (e instanceof Error) return e.name === "Error" ? "RuntimeError" : e.name;
-  return typeof e;
-}
-
 /** Sortie d'erreur (appel LLM en échec après les récupérations) : `error` actionnable, partiel du run, métriques et usage. */
 export async function finishOnError(
   ctx: RunContext,
@@ -551,7 +546,7 @@ export async function finishOnError(
   const detail =
     e instanceof LLMFailure
       ? e.detail
-      : `${nomErreur(e)}: ${Array.from(e instanceof Error ? e.message : String(e))
+      : `${e instanceof Error ? e.name : typeof e}: ${Array.from(e instanceof Error ? e.message : String(e))
           .slice(0, 300)
           .join("")}`;
   await emit(onEvent, {
@@ -605,7 +600,7 @@ export async function finishOnError(
     durationMs: Math.trunc((Date.now() / 1000 - startTime) * 1000),
     iterations: o.effectiveIter,
     status: "aborted",
-    errorKind: o.errKind || nomErreur(e),
+    errorKind: o.errKind ?? "",
   });
   rec.usageNote({ effectiveIter: o.effectiveIter, model: modeleDe(ctx), recorded: true });
   return [partiel, rec.events, metrics];

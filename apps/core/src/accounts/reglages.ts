@@ -11,12 +11,10 @@ import {
 import {
   clesOrdonnees,
   comparePointsDeCode,
-  ErreurPython,
   estDict,
   getOu,
   HttpError,
   iterExige,
-  nomTypePy,
   ouPy,
   poserCle,
   pyJsonDumps,
@@ -243,7 +241,7 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
 function deuxCentsPremiers(v: unknown): unknown[] {
   if (Array.isArray(v)) return v.slice(0, 200);
   if (typeof v === "string") return Array.from(v).slice(0, 200);
-  throw new ErreurPython("TypeError", `'${nomTypePy(v)}' object is not subscriptable`);
+  throw new TypeError("shared_mcp_visible must be a list or a text");
 }
 
 /** Secret enregistré inutilisable (illisible, retiré du coffre, resté hors du coffre) : son propriétaire peut le ressaisir, même sans droit de modifier le serveur. */

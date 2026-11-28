@@ -2,7 +2,7 @@
 /** apps/core/src/admin/securite.ts — mode HTTPS, écoute et redémarrage vus de la console (admin/security.py). */
 import { connect } from "node:net";
 
-import { ErreurPython, estDict, nomTypePy, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 
@@ -28,12 +28,11 @@ export interface DependancesRedemarrage {
   readonly maintenant: () => number;
 }
 
-/** `cfg.setdefault(cle, {})` suivi d'une méthode de dict : AttributeError (500) si la valeur gardée n'est pas un dict. */
+/** Section `cle` of a config.json object, created empty when absent; a section stored as anything but an object is a 500 and the file is never rewritten. */
 export function sectionDict(parent: Dict, cle: string): Dict {
   if (!Object.hasOwn(parent, cle)) parent[cle] = {};
   const v = parent[cle];
-  if (!estDict(v))
-    throw new ErreurPython("AttributeError", `'${nomTypePy(v)}' object has no attribute 'setdefault'`);
+  if (!estDict(v)) throw new Error(`config.json section "${cle}" is not an object`);
   return v;
 }
 

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/routes.ts — config d'un graphique : cache du compte d'abord, puis copie durable incrustée dans la conversation (shared_infra/charts/routes.py). */
 import { getUsernameById } from "@elpis/auth";
-import { estDict, getOu, HttpError, iterExige, pyJsonLoads, strPy, texteUtf8 } from "@elpis/common";
+import { estDict, HttpError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChat } from "../chat/stockage";
-import { idGraphiqueSur, lireCacheGraphique } from "./incrustation";
+import { chartConfigFromCache, idGraphiqueSur, lireCacheGraphique } from "./incrustation";
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
@@ -41,14 +41,10 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
           let enCache: { config: unknown } | null = null;
           try {
             const octets = lireCacheGraphique(nom, id);
-            if (octets !== null) {
-              const texte = texteUtf8(octets);
-              if (texte === undefined) throw new Error("'utf-8' codec can't decode bytes");
-              enCache = { config: pyJsonLoads(texte) };
-            }
+            if (octets !== null) enCache = { config: chartConfigFromCache(octets) };
           } catch (e) {
             log.warn(
-              `[charts] cache illisible ${id}.json : ${e instanceof Error ? e.message : strPy(e)} — repli copie durable`,
+              `[charts] cache illisible ${id}.json : ${e instanceof Error ? e.message : String(e)} — repli copie durable`,
             );
           }
           if (enCache !== null)
@@ -60,9 +56,10 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
             } catch {
               chat = null;
             }
-            if (chat)
-              for (const m of iterExige(getOu(chat, "messages", []))) {
-                const graphiques = estDict(m) ? getOu(m, "charts", null) : null;
+            const messages = chat ? chat["messages"] : null;
+            if (Array.isArray(messages))
+              for (const m of messages) {
+                const graphiques = estDict(m) ? m["charts"] : null;
                 if (estDict(graphiques) && Object.hasOwn(graphiques, id))
                   return reponseJsonPy(rep, {
                     ok: true,

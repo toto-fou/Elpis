@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/temporel.ts — cascade et diagramme de Gantt (port de _chart/compile_echarts.py). */
-import { arrondiPy, ErreurCle, strPy } from "@elpis/common";
+import { arrondiPy } from "@elpis/common";
 
-import { fold, num, toDate } from "../normalise";
-import { el, flottant, lg } from "../py";
-import type { Terme } from "../py";
+import { ChartDataError } from "../errors";
+import { flottant, item } from "../numerics";
+import type { Terme } from "../numerics";
+
+import { num, toDate } from "../normalise";
+import { cellText, fold, lg } from "../readers";
 import { byName, dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 import { base, cartesian, fr, grid, label, MONTHS_FR, ou0, sortieTerme, valN } from "./commun";
@@ -98,7 +101,7 @@ function waterfallColumns(spec: Spec): void {
   const vals = new Map(m.map((c) => [c.name, spec.rows.map((r) => num(lg(r, c.name)))] as const));
   const valeurs = (nom: string): (number | null)[] => {
     const v = vals.get(nom);
-    if (v === undefined) throw new ErreurCle(`'${nom}'`);
+    if (v === undefined) throw new ChartDataError(`'${nom}'`);
     return v;
   };
   const cumule = (cum: readonly (number | null)[], d: readonly (number | null)[]): boolean => {
@@ -151,7 +154,7 @@ export function cWaterfall(spec: Spec): [Opt, string] {
   }
   const [cats0, series] = cartesian(spec, false);
   let cats = cats0;
-  const vals = el(series, 0).data;
+  const vals = item(series, 0).data;
   const unit = spec.opts.unit;
   const baseS: unknown[] = [];
   const up: unknown[] = [];
@@ -278,6 +281,11 @@ interface Tache {
   groupe: string;
 }
 
+/** The series (and legend entry) of a group; a group without a name is the tasks. */
+function seriesName(group: string): string {
+  return group || "Tâches";
+}
+
 export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   const cols = spec.cols;
   const dates = cols.filter((c) => c.kind === "date");
@@ -307,21 +315,21 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
     else if (dur !== null && duree) ed = plus(sd, dureeJours(duree || 1));
     else continue;
     if (ed <= sd) {
-      spec.notes.warn(`'${strPy(lg(r, task.name))}': end before start, swapped`);
+      spec.notes.warn(`'${cellText(lg(r, task.name))}': end before start, swapped`);
       [sd, ed] = [moins(ed, UN_JOUR), plus(sd, UN_JOUR)];
     }
     items.push({
-      name: strPy(lg(r, task.name)),
+      name: cellText(lg(r, task.name)),
       sd,
       ed,
-      groupe: group !== null ? strPy(lg(r, group.name)) : "",
+      groupe: group !== null ? cellText(lg(r, group.name)) : "",
     });
   }
   if (items.length === 0) throw new SpecError("gantt: no readable date (YYYY-MM-DD or DD/MM/YYYY)");
   const tasks = [...new Set(items.map((i) => i.name))];
   const groups = [...new Set(items.map((i) => i.groupe))].slice(0, MAX_SERIES);
-  const t0 = items.reduce((mn, i) => (i.sd < mn ? i.sd : mn), el(items, 0).sd);
-  const t1 = items.reduce((mx, i) => (i.ed > mx ? i.ed : mx), el(items, 0).ed);
+  const t0 = items.reduce((mn, i) => (i.sd < mn ? i.sd : mn), item(items, 0).sd);
+  const t1 = items.reduce((mx, i) => (i.ed > mx ? i.ed : mx), item(items, 0).ed);
   const marge: Duree = dureeFois(ecart(t1, t0), 0.02);
   const pad: Duree = marge > UN_JOUR ? marge : UN_JOUR;
   const o = base(spec);
@@ -340,8 +348,8 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
         value: ms(ed) - ms(sd),
         tooltip: {
           formatter:
-            `${echapperHtml(name)}<br/>${jour(sd)} ${el(MONTHS_FR, mois(sd) - 1)} → ` +
-            `${jour(veille)} ${el(MONTHS_FR, mois(veille) - 1)} (${days} j)`,
+            `${echapperHtml(name)}<br/>${jour(sd)} ${item(MONTHS_FR, mois(sd) - 1)} → ` +
+            `${jour(veille)} ${item(MONTHS_FR, mois(veille) - 1)} (${days} j)`,
         },
       };
     }
@@ -359,7 +367,7 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
     series.push({
       type: "bar",
       stack: `g${g}`,
-      name: g || "Tâches",
+      name: seriesName(g),
       data: span,
       barGap: "-100%",
       barMaxWidth: 18,
@@ -369,7 +377,7 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   }
   const today = naifLocal(maintenant);
   if (t0 <= today && today <= t1)
-    el(series, 1)["markLine"] = {
+    item(series, 1)["markLine"] = {
       symbol: "none",
       silent: true,
       lineStyle: { color: "@down", type: "solid", width: 1.5 },
@@ -393,7 +401,7 @@ export function cGantt(spec: Spec, maintenant: Date): [Opt, string] {
   o["tooltip"] = { trigger: "item" };
   if (!(groups.length === 1 && groups[0] === ""))
     o["legend"] = {
-      data: [...groups],
+      data: groups.map(seriesName),
       top: o["title"] ? 30 : 4,
       icon: "roundRect",
       itemWidth: 12,

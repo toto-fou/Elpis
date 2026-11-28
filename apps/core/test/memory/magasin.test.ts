@@ -19,7 +19,7 @@ import path from "node:path";
 import { setTimeout as dormir } from "node:timers/promises";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import { ErreurPython, strPy, isErrno } from "@elpis/common";
+import { strPy, isErrno } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { VerrouFichier } from "@elpis/locks";
 
@@ -262,8 +262,7 @@ describe("gestionnaire", () => {
     } catch (e) {
       levee = e;
     }
-    expect(levee).toBeInstanceOf(ErreurPython);
-    expect((levee as ErreurPython).type).toBe("ValueError");
+    expect(levee).toBeInstanceOf(Error);
     expect((levee as Error).message).toBe("Only one external memory provider is allowed at a time");
     expect(g.providers.map((p) => p.name)).toEqual(["a"]);
   });

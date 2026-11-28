@@ -16,7 +16,6 @@ import path from "node:path";
 
 import {
   bestEffort,
-  ErreurPython,
   isErrno,
   modePartage,
   pyJsonDumps,
@@ -100,7 +99,7 @@ function extrasSurs(extras: Readonly<Record<string, unknown>>): Record<string, u
       pyJsonDumps(valeur);
       surs[cle] = valeur;
     } catch (e) {
-      if (!(e instanceof ErreurPython || e instanceof TypeError || e instanceof RangeError)) throw e;
+      if (!(e instanceof TypeError || e instanceof RangeError)) throw e;
       surs[cle] = safeSlice(reprPy(valeur), 0, 200);
     }
   }

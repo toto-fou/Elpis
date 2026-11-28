@@ -6,7 +6,6 @@ import {
   urlsplit,
   versFlottantPy,
   bestEffort,
-  ErreurPython,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -523,7 +522,7 @@ export function hoteJoint(remoteUrl: string, detecte: string): string {
     const joint = `${h.includes(":") ? `[${h}]` : h}${n === null ? "" : `:${n}`}`;
     return joint === detecte && urlNonAmbigue(url) ? detecte : "";
   } catch (e) {
-    if (e instanceof RangeError || e instanceof ErreurPython) return "";
+    if (e instanceof RangeError) return "";
     throw e;
   }
 }
@@ -553,7 +552,7 @@ export function cheminDeLUrl(remoteUrl: string): string | null {
       if (p.query || p.fragment || !p.path.startsWith("/")) return null;
       chemin = trimEndChars(p.path, "/");
     } catch (e) {
-      if (e instanceof RangeError || e instanceof ErreurPython) return null;
+      if (e instanceof RangeError) return null;
       throw e;
     }
     brut = (chemin.endsWith(".git") ? chemin.slice(0, -4) : chemin).slice(1);

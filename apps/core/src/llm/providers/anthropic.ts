@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
 import {
-  ErreurPython,
   intPy,
   pyJsonDumps,
   strPy,
@@ -82,8 +81,7 @@ export function parseDataUrl(url: unknown): [string, string] | null {
 }
 
 function exigerTexte(v: unknown): string {
-  if (typeof v !== "string")
-    throw new ErreurPython("AttributeError", `'${typeof v}' object has no attribute 'strip'`);
+  if (typeof v !== "string") throw new Error(`'${typeof v}' object has no attribute 'strip'`);
   return v;
 }
 

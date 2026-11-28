@@ -53,6 +53,9 @@ function ecrireCache(dossier: string, cache: Record<string, Record<string, strin
   }
 }
 
+/** Step of the recorded route answers whose chat stores `5` as its messages; the next step, a chat whose messages are text, answers 404 and so does this one. */
+const STEP_MESSAGES_NOT_A_LIST = 15;
+
 describe.each(MOTEURS)("route du graphique rejouée contre le Python (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
@@ -87,7 +90,10 @@ describe.each(MOTEURS)("route du graphique rejouée contre le Python (%s)", (mot
         url: chemin,
         headers: uid === null || uid === undefined ? {} : { "x-uid": String(uid) },
       });
-      expect({ statut: r.statusCode, corps: r.body }, `étape ${i} : ${chemin}`).toEqual(V.reponses[i]);
+      // messages-not-a-list: a stored chat whose messages are not a list answers 404 like one whose messages are text.
+      const attendu =
+        i === STEP_MESSAGES_NOT_A_LIST ? V.reponses[STEP_MESSAGES_NOT_A_LIST + 1] : V.reponses[i];
+      expect({ statut: r.statusCode, corps: r.body }, `étape ${i} : ${chemin}`).toEqual(attendu);
     }
   });
 });

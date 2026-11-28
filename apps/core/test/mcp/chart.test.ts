@@ -216,6 +216,17 @@ describe("_finish", () => {
     expect(fichiers("guest")).toEqual([]);
   });
 
+  it("texte non encodable dans l'option : même enveloppe que pour un nombre non fini", () => {
+    const r = finish("table", { data: [{ m: "\ud800", v: 1 }] }, null);
+    expect(r).toEqual({
+      ok: false,
+      error: "invalid_chart_spec",
+      message: "chart contains non-finite numbers (NaN/Infinity)",
+      fix: "All numeric values must be finite.",
+    });
+    expect(fichiers("guest")).toEqual([]);
+  });
+
   it("cache non inscriptible : chart_write_failed avec le message du système (« [Errno N] … »)", () => {
     mkdirSync(racine, { recursive: true });
     const fichier = join(racine, "pas-un-dossier");

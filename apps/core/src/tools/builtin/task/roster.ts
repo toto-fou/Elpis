@@ -3,7 +3,7 @@
 import { ErreurPython, estDict, strPy, texteOu, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { ValueErrorEn } from "../../../erreur-bilingue";
+import { CustomAgentsError } from "../../../erreur-bilingue";
 import { journal } from "../../../journal";
 import {
   TASK_MAX_ITERS_CUSTOM,
@@ -147,10 +147,10 @@ function storedPrompts(stored: unknown): Set<string> {
 export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
   if (raw === null || raw === undefined) return [];
   if (!Array.isArray(raw))
-    throw new ValueErrorEn("custom_agents doit être une liste.", "custom_agents must be a list.");
+    throw new CustomAgentsError("custom_agents doit être une liste.", "custom_agents must be a list.");
   const entrees = raw as unknown[];
   if (entrees.length > CUSTOM_AGENTS_MAX)
-    throw new ValueErrorEn(
+    throw new CustomAgentsError(
       `custom_agents : maximum ${CUSTOM_AGENTS_MAX} agents.`,
       `custom_agents: at most ${CUSTOM_AGENTS_MAX} agents.`,
     );
@@ -161,14 +161,14 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
   entrees.forEach((entry, idx) => {
     const i = idx + 1;
     if (!estDict(entry))
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} : entrée invalide (objet attendu).`,
         `agent ${i}: invalid entry (object expected).`,
       );
     const e = entry as Dict;
     let name = nomDe(e["name"]);
     if (!AGENT_NAME_RE.test(name))
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} : nom invalide « ${name} » (1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique).`,
         `agent ${i}: invalid name "${name}" (1-32 characters a-z 0-9 - _, must start and end with an alphanumeric).`,
       );
@@ -180,7 +180,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       name = renomme;
     }
     if (vus.has(name))
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} : nom « ${name} » en double.`,
         `agent ${i}: duplicate name "${name}".`,
       );
@@ -188,23 +188,23 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
     const surcharge = AGENTS.has(name);
     const prompt = texteOu(e["prompt"], "").trim();
     if (!prompt && !surcharge)
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : prompt système requis.`,
         `agent ${i} (${name}): system prompt required.`,
       );
     if (prompt.length > CUSTOM_PROMPT_MAX && !dejaStockes.has(prompt))
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : prompt trop long (${prompt.length} > ${CUSTOM_PROMPT_MAX} caractères).`,
         `agent ${i} (${name}): prompt too long (${prompt.length} > ${CUSTOM_PROMPT_MAX} characters).`,
       );
     const catsBrut = veritePy(e["tool_categories"]) ? e["tool_categories"] : [];
     if (!Array.isArray(catsBrut))
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : tool_categories doit être une liste.`,
         `agent ${i} (${name}): tool_categories must be a list.`,
       );
     if ((catsBrut as unknown[]).length > CUSTOM_CATS_MAX)
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : maximum ${CUSTOM_CATS_MAX} catégories.`,
         `agent ${i} (${name}): at most ${CUSTOM_CATS_MAX} categories.`,
       );
@@ -219,12 +219,12 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
     }
     const mcpBrut = veritePy(e["mcp_server_ids"]) ? e["mcp_server_ids"] : [];
     if (!Array.isArray(mcpBrut))
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : mcp_server_ids doit être une liste.`,
         `agent ${i} (${name}): mcp_server_ids must be a list.`,
       );
     if ((mcpBrut as unknown[]).length > CUSTOM_MCP_MAX)
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : maximum ${CUSTOM_MCP_MAX} serveurs MCP.`,
         `agent ${i} (${name}): at most ${CUSTOM_MCP_MAX} MCP servers.`,
       );
@@ -250,21 +250,21 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
     if (e["enabled"] === false) canon["enabled"] = false;
     const ro = e["read_only"];
     if (ro !== undefined && ro !== null && typeof ro !== "boolean")
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : read_only doit être un booléen.`,
         `agent ${i} (${name}): read_only must be a boolean.`,
       );
     if (typeof ro === "boolean") canon["read_only"] = ro;
     const th = e["thinking"];
     if (th !== undefined && th !== null && modeReflexionLu(th) === null)
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : thinking doit valoir ${MODES_REFLEXION.join(", ")}.`,
         `agent ${i} (${name}): thinking must be one of ${MODES_REFLEXION.join(", ")}.`,
       );
     if (th !== undefined && th !== null) canon["thinking"] = th;
     const ub = e["user_browser_session"];
     if (ub !== undefined && ub !== null && typeof ub !== "boolean")
-      throw new ValueErrorEn(
+      throw new CustomAgentsError(
         `agent ${i} (${name}) : user_browser_session doit être un booléen.`,
         `agent ${i} (${name}): user_browser_session must be a boolean.`,
       );

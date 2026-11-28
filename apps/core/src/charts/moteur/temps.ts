@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/temps.ts — `datetime` naïfs et `timedelta` de Python (microsecondes en bigint) pour le diagramme de Gantt. */
-import { ErreurPython } from "@elpis/common";
+import { ChartDataError } from "./errors";
 
 /** Date-heure naïve : microsecondes écoulées depuis 1970-01-01 00:00:00 sur l'horloge murale (sans fuseau). */
 export type Naif = bigint;
@@ -49,7 +49,7 @@ const MIN_NAIF = BigInt(joursDepuis1970(1, 1, 1)) * US_PAR_JOUR;
 const MAX_NAIF = BigInt(joursDepuis1970(9999, 12, 31) + 1) * US_PAR_JOUR - 1n;
 
 function verifier(n: Naif): Naif {
-  if (n < MIN_NAIF || n > MAX_NAIF) throw new ErreurPython("OverflowError", "date value out of range");
+  if (n < MIN_NAIF || n > MAX_NAIF) throw new ChartDataError("date value out of range");
   return n;
 }
 
@@ -104,9 +104,9 @@ const INT_C_MAX = 2_147_483_647n;
 function dureeValide(us: bigint): Duree {
   const jours = plancherDiv(us, US_PAR_JOUR);
   if (jours < -INT_C_MAX - 1n || jours > INT_C_MAX)
-    throw new ErreurPython("OverflowError", "Python int too large to convert to C int");
+    throw new ChartDataError("Python int too large to convert to C int");
   if (jours < -MAX_JOURS || jours > MAX_JOURS)
-    throw new ErreurPython("OverflowError", `days=${jours}; must have magnitude <= 999999999`);
+    throw new ChartDataError(`days=${jours}; must have magnitude <= 999999999`);
   return us;
 }
 
@@ -121,8 +121,8 @@ export function dureeJours(jours: number): Duree {
   const fraction = jours - entiere;
   if (!Number.isFinite(jours))
     throw Number.isNaN(jours)
-      ? new ErreurPython("ValueError", "cannot convert float NaN to integer")
-      : new ErreurPython("OverflowError", "cannot convert float infinity to integer");
+      ? new ChartDataError("cannot convert float NaN to integer")
+      : new ChartDataError("cannot convert float infinity to integer");
   let x = BigInt(entiere) * US_PAR_JOUR;
   if (fraction !== 0) {
     const produit = Number(US_PAR_JOUR) * fraction;

@@ -17,7 +17,7 @@ import type { BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bestEffort, ErreurPython, estDossierPy, estFichierPy, existePy } from "@elpis/common";
+import { bestEffort, estDossierPy, estFichierPy, existePy } from "@elpis/common";
 import { config, configFile, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
@@ -133,6 +133,14 @@ function dateLocale(secondes: number): DateHeureZip | null {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
 }
 
+/** A file whose modification time is beyond what a calendar can hold: the backup is refused. */
+export class BackupTimestampError extends Error {
+  constructor() {
+    super("timestamp out of range for platform time_t");
+    this.name = "BackupTimestampError";
+  }
+}
+
 /** `_date_zip` : `time.localtime(t)[:6]` bornée à la plage du format (1980-2107). */
 export function dateZip(secondes: number): DateHeureZip {
   const brut = dateLocale(secondes) ?? (secondes > 0 ? DATE_MAX : DATE_MIN);
@@ -149,7 +157,7 @@ export function mtimePy(st: BigIntStats): number {
 /** `ZipInfo.from_file` strict : date avant 1980 (ValueError) ou hors de portée refusée, comme `zf.write`. */
 function dateStricte(st: BigIntStats): DateHeureZip {
   const d = dateLocale(mtimePy(st));
-  if (d === null) throw new ErreurPython("OverflowError", "timestamp out of range for platform time_t");
+  if (d === null) throw new BackupTimestampError();
   return d;
 }
 

@@ -2,7 +2,7 @@
 /** packages/sandbox/src/chargeur-image.ts — chargement de l'image du bac depuis son archive hors ligne (executors/_image_loader.py) : état du process, `docker load` en tâche de fond, attente bornée. */
 import { statSync } from "node:fs";
 
-import { arrondiPy, journalDe, safeSlice } from "@elpis/common";
+import { fixedText, journalDe, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { appelDocker, decoderRemplace } from "./docker";
@@ -59,8 +59,9 @@ export function imageStateDict(s: ImageLoadState): Dict {
     progress_msg: s.progress_msg,
   };
   if (s.error) d["error"] = s.error;
-  if (s.started_at && s.status === "loading") d["elapsed_s"] = arrondiPy(maintenant() - s.started_at, 1);
-  if (s.started_at && s.finished_at) d["duration_s"] = arrondiPy(s.finished_at - s.started_at, 1);
+  if (s.started_at && s.status === "loading")
+    d["elapsed_s"] = Number(fixedText(maintenant() - s.started_at, 1));
+  if (s.started_at && s.finished_at) d["duration_s"] = Number(fixedText(s.finished_at - s.started_at, 1));
   return d;
 }
 

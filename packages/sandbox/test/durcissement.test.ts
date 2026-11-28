@@ -921,7 +921,7 @@ describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils",
       const p = web({ ips: ["10.0.0.5"], domains: ["pypi.org"], dns: ["9.9.9.9"], ports });
       expect([p.ips, p.domains, p.ports, p.dns]).toEqual([[], [], [], ["9.9.9.9"]]);
       expect(avis.filter((a) => a.includes("no valid port"))).toEqual([
-        "network profile 'web': no valid port, no destination kept",
+        'network profile "web": no valid port, no destination kept',
       ]);
     },
   );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/historique.ts — l'historique du chat entre le client, la base et le modèle : normalisation du payload, champs portés par les messages, greffe d'un tour stoppé, « Continuer », expansion vers le format OpenAI (chatbot_app/turn/history.py). */
-import { BLANC_PY, egalPy, estDict, motifPy, safeSlice } from "@elpis/common";
+import { egalPy, estDict, motifPy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
@@ -76,8 +76,7 @@ export function taskRunsForPersist(runs: unknown): Dict[] {
     .map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== "tools")));
 }
 
-const B = BLANC_PY;
-const THINK_ONLY_RE = new RegExp(`^${B}*${motifPy("<think>")}[\\s\\S]*${motifPy("</think>")}${B}*\\n?$`, "u");
+const THINK_ONLY_RE = new RegExp(`^\\s*${motifPy("<think>")}[\\s\\S]*${motifPy("</think>")}\\s*\\n?$`, "u");
 
 export const CANCEL_PLACEHOLDER = "_(génération interrompue)_";
 

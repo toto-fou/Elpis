@@ -9,7 +9,6 @@ import {
   nonVidePy,
   poserCle,
   safeSlice,
-  splitPy,
   suffixSignatureJson,
   strPy,
   utf8Remplace,
@@ -142,7 +141,7 @@ export function estCleArguments(k: unknown): boolean {
 }
 
 function enLigne(v: string, n: number): string {
-  const s = splitPy(v).join(" ");
+  const s = v.trim().split(/\s+/).join(" ");
   return s.length > n ? `${safeSlice(s, 0, n)}…` : s;
 }
 

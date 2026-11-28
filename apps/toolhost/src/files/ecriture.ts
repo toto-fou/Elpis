@@ -10,7 +10,7 @@ import {
   sandboxUsageBytes,
   UPLOAD_TMP_SUFFIX,
 } from "@elpis/sandbox";
-import { comparePointsDeCode, estDict, fixePy, HttpError, poserCle, integerFromText } from "@elpis/common";
+import { comparePointsDeCode, estDict, fixedText, HttpError, poserCle, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
 import { config } from "@elpis/config";
@@ -112,7 +112,7 @@ export function fmtOctets(n: number): string {
   ] as const)
     if (v >= seuil)
       return (
-        fixePy(v / seuil, 1)
+        fixedText(v / seuil, 1)
           .replace(".", ",")
           .replaceAll(",0", "") +
         " " +

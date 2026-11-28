@@ -87,6 +87,15 @@ function egal(a: unknown, b: unknown, floatAsInteger = false): void {
   expect(norme(a)).toBe(norme(b));
 }
 
+/** Python quoted the path with repr (`'x'`); the native message quotes it as JSON (`"x"`): the recorded message in that spelling. */
+const pathQuotedAsJson = (sortie: Dict): Dict =>
+  typeof sortie["message"] === "string"
+    ? {
+        ...sortie,
+        message: sortie["message"].replace(/: '(.*)'$/su, (_m, p: string) => `: ${JSON.stringify(p)}`),
+      }
+    : sortie;
+
 describe("chemins du bac (paths.py)", () => {
   it("strip_work_prefix, to_container", () => {
     for (const [e, s] of V.chemins.strip_work_prefix) expect(stripWorkPrefix(e), e).toBe(s);
@@ -102,7 +111,7 @@ describe("chemins du bac (paths.py)", () => {
         if (!(e instanceof ErreurCheminBac)) throw e;
         sortie = { erreur: e.name, message: e.message };
       }
-      expect(sortie, JSON.stringify(c)).toEqual(c.sortie);
+      expect(sortie, JSON.stringify(c)).toEqual(pathQuotedAsJson(c.sortie));
     }
   });
 
@@ -115,7 +124,7 @@ describe("chemins du bac (paths.py)", () => {
         if (!(e instanceof ErreurCheminBac)) throw e;
         sortie = { erreur: e.name, message: e.message };
       }
-      expect(sortie, JSON.stringify(c)).toEqual(c.sortie);
+      expect(sortie, JSON.stringify(c)).toEqual(pathQuotedAsJson(c.sortie));
     }
     for (const c of V.chemins.short_leaf) expect(feuilleCourte(c.nom, c.max)).toBe(c.sortie);
   });

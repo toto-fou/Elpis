@@ -3,7 +3,7 @@
 import { lstat, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { bestEffort, isErrno, journalDe, messageErreurOs, reprPy } from "@elpis/common";
+import { bestEffort, isErrno, journalDe, messageErreurOs } from "@elpis/common";
 import { pyJoin } from "@elpis/config";
 import { supprimerArbreSous } from "@elpis/security";
 
@@ -16,7 +16,7 @@ const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demand
 /** `shutil.rmtree` de Python 3.13 : refusé sur un lien symbolique (`OSError(None, None, chemin)`), puis supprimé par descripteurs (un lien échangé en cours de route n'est jamais suivi). */
 async function rmtree(chemin: string): Promise<void> {
   if ((await lstat(chemin)).isSymbolicLink())
-    throw new Error(`[Errno None] None: PosixPath(${reprPy(chemin)})`);
+    throw new Error(`[Errno None] None: PosixPath(${JSON.stringify(chemin)})`);
   await supprimerArbreSous(chemin);
 }
 
@@ -94,7 +94,7 @@ export function estNomMisDeCote(nom: string, uid: number): boolean {
 /** Un nom sûr commençant par `_` ou `.` désigne un dossier réservé (instantanés, bacs mis de côté) : jamais mis de côté ni remis. */
 function exigerNomSurOrdinaire(nomSur: string): void {
   if (nomSur === "" || nomSur.startsWith("_") || nomSur.startsWith("."))
-    throw new Error(`nom de bac réservé : ${reprPy(nomSur)}`);
+    throw new Error(`nom de bac réservé : ${JSON.stringify(nomSur)}`);
 }
 
 /** `P` et les instantanés du nom sûr renommés en `.supprime-<uid>-<horodatage>` (aucun nom de compte ne commence par un point ni un tiret bas), contenu intact ; un échec remet en place ce qui l'était déjà ; liste des `[origine, destination]` faits (vide sans rien). */

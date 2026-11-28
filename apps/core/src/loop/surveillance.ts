@@ -4,11 +4,10 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
-  arrondiPy,
   bestEffort,
   comparePointsDeCode,
   estDict,
-  fixePy,
+  fixedText,
   isErrno,
   pyJsonDumps,
   warnThrottled,
@@ -152,7 +151,7 @@ export function recordLlmCall(a: AppelSurveille): Dict {
   rec["timings"] = Object.fromEntries(timingEntries(timings).filter(([, v]) => v !== undefined));
   if (pt > 0 && timings.promptN !== undefined) {
     const reused = Math.max(0, pt - timings.promptN);
-    rec["kv"] = { reused, ratio: arrondiPy(reused / pt, 4) };
+    rec["kv"] = { reused, ratio: Number(fixedText(reused / pt, 4)) };
   }
   if (a.fit && Object.keys(a.fit).length) rec["fit"] = a.fit;
   if (a.extra && Object.keys(a.extra).length) rec["extra"] = a.extra;
@@ -164,7 +163,7 @@ export function watchLlmCall(a: AppelSurveille): void {
   if (!watchEnabled()) return;
   bestEffort("[watch] LLM call record", () => {
     const { kind, ...reste } = recordLlmCall(a);
-    ecrire({ kind, ts: arrondiPy(Date.now() / 1000, 3), ...reste });
+    ecrire({ kind, ts: Number(fixedText(Date.now() / 1000, 3)), ...reste });
   });
 }
 
@@ -181,7 +180,7 @@ export function watchToolCall(t: {
   if (!watchEnabled()) return;
   ecrire({
     kind: "tool",
-    ts: arrondiPy(Date.now() / 1000, 3),
+    ts: Number(fixedText(Date.now() / 1000, 3)),
     chat: t.chatId || "",
     iter: t.iteration,
     tool: t.tool,
@@ -193,7 +192,7 @@ export function watchToolCall(t: {
 }
 
 function fmtK(n: number): string {
-  return Math.abs(n) >= 1000 ? `${fixePy(n / 1000, 1)}k` : String(Math.trunc(n));
+  return Math.abs(n) >= 1000 ? `${fixedText(n / 1000, 1)}k` : String(Math.trunc(n));
 }
 
 function charger(chemins: readonly string[]): Dict[] {
@@ -245,11 +244,11 @@ export function report(chemins: readonly string[]): string {
       const pms = cc.reduce((n, r) => n + num(champ(r, "timings")["prompt_ms"]), 0);
       const reused = cc.reduce((n, r) => n + num(champ(r, "kv")["reused"]), 0);
       lignes.push(
-        `   tokens soumis Σ=${fmtK(pt)}  générés Σ=${fmtK(gen)}  re-préfillés Σ=${fmtK(pn)}  prefill Σ=${fixePy(pms / 1000, 1)}s`,
+        `   tokens soumis Σ=${fmtK(pt)}  générés Σ=${fmtK(gen)}  re-préfillés Σ=${fmtK(pn)}  prefill Σ=${fixedText(pms / 1000, 1)}s`,
       );
       if (pt)
         lignes.push(
-          `   cache KV : réutilisé ${fmtK(reused)}/${fmtK(pt)} (${fixePy((100 * reused) / pt, 0)} %)`,
+          `   cache KV : réutilisé ${fmtK(reused)}/${fmtK(pt)} (${fixedText((100 * reused) / pt, 0)} %)`,
         );
       const pires = cc
         .filter((r) => Object.keys(champ(r, "kv")).length)
@@ -259,7 +258,7 @@ export function report(chemins: readonly string[]): string {
         .map(([r]) => r);
       for (const r of pires)
         lignes.push(
-          `   pire ratio : iter=${String(r["iter"] ?? null)} ratio=${fixePy(100 * num(champ(r, "kv")["ratio"]), 0)} % (prompt=${fmtK(num(champ(r, "usage")["prompt_tokens"]))}, re-préfillé=${fmtK(Math.trunc(num(champ(r, "timings")["prompt_n"])))})`,
+          `   pire ratio : iter=${String(r["iter"] ?? null)} ratio=${fixedText(100 * num(champ(r, "kv")["ratio"]), 0)} % (prompt=${fmtK(num(champ(r, "usage")["prompt_tokens"]))}, re-préfillé=${fmtK(Math.trunc(num(champ(r, "timings")["prompt_n"])))})`,
         );
       const dernier = cc[cc.length - 1]!;
       const msgs = Array.isArray(dernier["msgs"]) ? (dernier["msgs"] as Dict[]) : [];
@@ -302,7 +301,7 @@ export function report(chemins: readonly string[]): string {
             .sort(([[, a], i], [[, b], j]) => b.out - a.out || i - j)
             .map(
               ([[nom, a]]) =>
-                `${nom}×${a.n} (Σ${fmtK(a.out)}c, max ${fmtK(a.max)}c, Σ${fixePy(a.ms / 1000, 1)}s${a.err ? `, err ${a.err}` : ""})`,
+                `${nom}×${a.n} (Σ${fmtK(a.out)}c, max ${fmtK(a.max)}c, Σ${fixedText(a.ms / 1000, 1)}s${a.err ? `, err ${a.err}` : ""})`,
             )
             .join(" · "),
       );

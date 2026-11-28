@@ -16,7 +16,6 @@ import {
   normpathPy,
   poserCle,
   pyJsonDumps,
-  reprPy,
   strPy,
   safeSlice,
   trimChars,
@@ -791,7 +790,7 @@ export async function openNativeRound(
   o.toolCalls.forEach((tc, idx) => {
     if (!estDict(tc)) {
       log.warn(
-        `[run_chat_multi_mcp] tool_call non-dict ignoré (iter ${o.iteration}, idx ${idx}) : ${reprPy(tc)}`,
+        `[run_chat_multi_mcp] tool_call non-dict ignoré (iter ${o.iteration}, idx ${idx}) : ${JSON.stringify(tc)}`,
       );
       return;
     }
@@ -871,10 +870,12 @@ export async function classifyTextReply(
     if (!retenus.length) {
       if (looksLikePureToolCallText(rawText)) {
         log.warn(
-          `[run_chat_multi_mcp] Tool call avec nom(s) inconnu(s) ${reprPy(legacy.map(([n]) => n))} — JSON supprimé du flux final (itération ${iteration})`,
+          `[run_chat_multi_mcp] Tool call avec nom(s) inconnu(s) ${JSON.stringify(legacy.map(([n]) => n))} — JSON supprimé du flux final (itération ${iteration})`,
         );
         unknownText = rawText;
-        unknownNames = [...new Set(legacy.map(([n]) => (typeof n === "string" ? n : reprPy(n))))];
+        unknownNames = [
+          ...new Set(legacy.map(([n]) => (typeof n === "string" ? n : String(JSON.stringify(n))))),
+        ];
         rawText = "";
         iterClean = "";
         live.purger();
@@ -935,7 +936,7 @@ export async function relaunchUnparsedCall(
     if (essais < MALFORMED_RETRY_MAX) {
       essais += 1;
       log.warn(
-        `[run_chat_multi_mcp] appel vers un outil inconnu ${reprPy(reply.unknownNames)} (iter ${o.iteration}) — relance demandée au modèle (${essais}/${MALFORMED_RETRY_MAX})`,
+        `[run_chat_multi_mcp] appel vers un outil inconnu ${JSON.stringify(reply.unknownNames)} (iter ${o.iteration}) — relance demandée au modèle (${essais}/${MALFORMED_RETRY_MAX})`,
       );
       workingMessages.push(ephemeral("user", nudgeOutilInconnu(reply.unknownNames, reply.unknownText)));
       return [true, essais];

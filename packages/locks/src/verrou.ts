@@ -7,7 +7,7 @@ import path from "node:path";
 import { setTimeout as dormirAsync } from "node:timers/promises";
 import { isMainThread } from "node:worker_threads";
 
-import { bestEffort, fixePy, isErrno, modePartage, parseStoredJson, warnThrottled } from "@elpis/common";
+import { bestEffort, fixedText, isErrno, modePartage, parseStoredJson, warnThrottled } from "@elpis/common";
 
 import { demarrerBattement } from "./battement";
 import {
@@ -434,7 +434,7 @@ export function raisonPerime(e: EtatFichier, peremptionMs: number, fixe = false)
   }
   if (ageMs > limiteMs) {
     const proc = c.proc ?? "None";
-    return `inchangé depuis plus de ${fixePy(limiteMs / 1000, 0)} s (${proc}, pid ${c.pid}, ${c.hote})`;
+    return `inchangé depuis plus de ${fixedText(limiteMs / 1000, 0)} s (${proc}, pid ${c.pid}, ${c.hote})`;
   }
   return null;
 }
@@ -502,7 +502,7 @@ export class Reprise {
       else log().warn(`${this.chemin} : reprise cassée par un autre processus avant d'être rendue`);
     } catch (e) {
       if (!estErreurSysteme(e)) throw e;
-      const dans = fixePy(reglages.reprisePeremptionMs / 1000, 0);
+      const dans = fixedText(reglages.reprisePeremptionMs / 1000, 0);
       log().warn(`${this.chemin} non rendue (${decrire(e)}) : périmée dans ${dans} s`);
     } finally {
       libererDebut(this.debut);
@@ -771,7 +771,7 @@ export class VerrouFichier {
     if (this.delaiMs === null) return null;
     const reste = this.delaiMs - (performance.now() - debut);
     if (reste <= 0)
-      throw new VerrouOccupe(`verrou ${this.chemin} occupé depuis ${fixePy(this.delaiMs / 1000, 1)} s`);
+      throw new VerrouOccupe(`verrou ${this.chemin} occupé depuis ${fixedText(this.delaiMs / 1000, 1)} s`);
     return reste;
   }
 
@@ -785,7 +785,7 @@ export class VerrouFichier {
       if (!estErreurSysteme(e)) throw e;
     }
     const proc = c?.proc ?? "?";
-    const ecoule = fixePy((performance.now() - debut) / 1000, 0);
+    const ecoule = fixedText((performance.now() - debut) / 1000, 0);
     log().warn(
       `${this.chemin} attendu depuis ${ecoule} s : tenu par ${proc} (pid ${c?.pid ?? "?"}, ${c?.hote ?? "?"})`,
     );

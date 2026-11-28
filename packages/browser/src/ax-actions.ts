@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax-actions.ts — mémoire AX écrite par les outils pw_* (port de shared_infra/memory/ax/actions.py, selectors.py, tree.search_nodes, transitions.find_path) ; plus aucun identifiant de site (coffre « Secrets »). */
-import { BLANC_PY, estDict, intPy, readEach, veritePy, safeSlice } from "@elpis/common";
+import { estDict, intPy, readEach, veritePy, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
@@ -12,7 +12,7 @@ import { echapperDsl } from "./client";
 import type { InspectedNodes } from "./client";
 import { parseAncestors, parsePageState } from "./service-reply-schema";
 
-const BLANCS = new RegExp(`${BLANC_PY}+`, "gu");
+const BLANCS = /\s+/gu;
 const REGIONS = new Set([
   "header",
   "nav",

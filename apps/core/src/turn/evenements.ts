@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/evenements.ts — pompe NDJSON du tour : file bornée du worker, drain coalescé avec ping, filtre après un Stop, suivi réel du chargement d'un modèle, arrêt de la session du moteur (chatbot_app/turn/events.py). */
-import { arrondiPy, egalPy, estDict } from "@elpis/common";
+import { fixedText, egalPy, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 
@@ -226,7 +226,7 @@ export function startLoadWatch(
         ev["kind"] = "loading";
         ev["stage"] = stage || "";
         ev["stages"] = stages || [];
-        if (pct !== null) ev["progress_pct"] = arrondiPy(pct, 1);
+        if (pct !== null) ev["progress_pct"] = Number(fixedText(pct, 1));
         await onEvent({ type: "queue_status", ...ev });
       };
       if (

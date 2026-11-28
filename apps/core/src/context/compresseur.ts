@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compresseur.ts — compaction de conversation : résumé ancré par LLM, compaction partielle, gardes, événements et état. */
-import { arrondiPy, bestEffort, estDict } from "@elpis/common";
+import { fixedText, bestEffort, estDict } from "@elpis/common";
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -683,7 +683,7 @@ export class ConversationCompressor {
       tokens_after: tokensAfter,
       tokens_saved: Math.max(0, tokensBefore - tokensAfter),
       tokens_estimated: tokensEstimated,
-      ratio: arrondiPy(compressedChars / Math.max(originalChars, 1), 3),
+      ratio: Number(fixedText(compressedChars / Math.max(originalChars, 1), 3)),
       had_previous_summary: prevSummary !== null,
       summary_coerced: summaryCoerced,
       model_used: meta?.["model"] ?? null,

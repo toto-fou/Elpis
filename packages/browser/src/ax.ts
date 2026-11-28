@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/ax.ts — mémoire AX des sites vue par les routes : URL normalisées, arbre DOM, rendu ASCII, statistiques (identifiants fournis par l'appelant, depuis le coffre) et purges, anciens identifiants `ax_credentials` compris (port de shared_infra/memory/ax/). */
-import {
-  BLANC_PY,
-  comparePointsDeCode,
-  journalDe,
-  readEach,
-  safeSlice,
-  urlsplit,
-  warnThrottled,
-} from "@elpis/common";
+import { comparePointsDeCode, journalDe, readEach, safeSlice, urlsplit, warnThrottled } from "@elpis/common";
 import { configFile, envInt } from "@elpis/config";
 import { castFloat, greatest, nullsFirst } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -443,8 +435,8 @@ export async function renderFullDomForPrompt(
 
 // ── Injection dans le prompt (assemblage du contexte) ───────────────────
 
-const URL_DANS_TEXTE = new RegExp(`https?://[^${BLANC_PY.slice(1, -1)}"'<>\`]+`, "gu");
-const SESSION_DANS_RESULTAT = new RegExp(`"session_id"${BLANC_PY}*:${BLANC_PY}*"([a-zA-Z0-9_-]{6,})"`, "u");
+const URL_DANS_TEXTE = /https?:\/\/[^\s"'<>`]+/gu;
+const SESSION_DANS_RESULTAT = /"session_id"\s*:\s*"([a-zA-Z0-9_-]{6,})"/u;
 
 /** `detect_sites_from_text` : sites normalisés des URL `http(s)://` du texte, sans doublon, dans l'ordre. */
 export function detectSitesFromText(text: string | null | undefined): string[] {

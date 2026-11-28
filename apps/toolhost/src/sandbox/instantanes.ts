@@ -21,7 +21,7 @@ import { open } from "node:fs/promises";
 import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
 import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
-  arrondiPy,
+  fixedText,
   decoderUtf8,
   estAlnumPy,
   HttpError,
@@ -313,7 +313,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
         total_files: totalFichiers,
         bytes_done: octets,
         total_bytes: totalOctets,
-        pct: arrondiPy(Math.min(pct, 100), 1),
+        pct: Number(fixedText(Math.min(pct, 100), 1)),
         current_file: x.current,
       });
     }
@@ -326,7 +326,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       id: snapId,
       name: safeSlice(nom.trim(), 0, NAME_MAX_LEN) || nomParDefaut(),
       ts: Math.trunc(Date.now() / 1000),
-      duration_sec: arrondiPy(Date.now() / 1000 - debut, 2),
+      duration_sec: Number(fixedText(Date.now() / 1000 - debut, 2)),
       file_count: endReport.files,
       src_bytes: Number(endReport.bytes),
       archive_bytes: lstatSync(provisoire).size,
@@ -485,7 +485,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       yield ev({
         event: "progress",
         phase: "extract",
-        pct: arrondiPy(Math.min(99, (envoye.n * 100) / taille), 1),
+        pct: Number(fixedText(Math.min(99, (envoye.n * 100) / taille), 1)),
       });
     }
     const res = await tache;

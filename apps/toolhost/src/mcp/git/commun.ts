@@ -8,7 +8,6 @@ import {
   fnmatchPy,
   journalDe,
   safeSlice,
-  reprPy,
   splitlinesPy,
   strPy,
   warnThrottled,
@@ -78,7 +77,7 @@ export const INIT_SCAFFOLD_MSG = "chore: initialize repository";
 
 /** `str(e)` d'une exception Python portée (AgentError : `code: message`). */
 export function strExc(e: unknown): string {
-  return e instanceof Error ? strErreurAnglais(e) : strPy(e);
+  return e instanceof Error ? strErreurAnglais(e) : String(e);
 }
 
 /** Messages dont la tête ne fait pas un code court → code stable. */
@@ -137,23 +136,23 @@ export function cheminSur(rel: string): string {
   const s = rel.trim().replaceAll("\\", "/");
   if (s.startsWith("/"))
     throw new ToolRefusal(
-      `Invalid path: ${reprPy(s)}. Use a path RELATIVE to the repo root, not absolute. Try path='${s.replace(/^\/+/u, "")}' instead.`,
+      `Invalid path: ${JSON.stringify(s)}. Use a path RELATIVE to the repo root, not absolute. Try path='${s.replace(/^\/+/u, "")}' instead.`,
     );
   if (s.startsWith("~"))
     throw new ToolRefusal(
-      `Invalid path: ${reprPy(s)}. Tilde expansion is not performed; pass a path relative to the repo root.`,
+      `Invalid path: ${JSON.stringify(s)}. Tilde expansion is not performed; pass a path relative to the repo root.`,
     );
   if (s.includes(":"))
     throw new ToolRefusal(
-      `Invalid path: ${reprPy(s)}. Colons are not permitted in paths (possible scheme prefix or Windows drive).`,
+      `Invalid path: ${JSON.stringify(s)}. Colons are not permitted in paths (possible scheme prefix or Windows drive).`,
     );
   if (s.split("/").includes(".."))
     throw new ToolRefusal(
-      `Invalid path: ${reprPy(s)}. '..' (path traversal) is blocked. Use only paths inside the repo root.`,
+      `Invalid path: ${JSON.stringify(s)}. '..' (path traversal) is blocked. Use only paths inside the repo root.`,
     );
   if (s.startsWith("-"))
     throw new ToolRefusal(
-      `Invalid path: ${reprPy(s)}. Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './${s}' if the file genuinely starts with a dash.`,
+      `Invalid path: ${JSON.stringify(s)}. Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './${s}' if the file genuinely starts with a dash.`,
     );
   return s;
 }
@@ -161,7 +160,7 @@ export function cheminSur(rel: string): string {
 /** `_safe_ref` : alphanumériques, `/._-@~^`, jamais de tiret de tête. */
 export function refSure(ref: string): string {
   if (!ref) throw new ToolRefusal("ref required");
-  if (!/^[A-Za-z0-9._/\-@~^]+$/u.test(ref)) throw new ToolRefusal(`Invalid ref: ${reprPy(ref)}`);
+  if (!/^[A-Za-z0-9._/\-@~^]+$/u.test(ref)) throw new ToolRefusal(`Invalid ref: ${JSON.stringify(ref)}`);
   if (ref.startsWith("-")) throw new ToolRefusal("ref cannot start with '-'");
   return ref;
 }
@@ -176,7 +175,7 @@ export function brancheValide(b: string): string {
     b.includes("~") ||
     b.includes(":")
   )
-    throw new ToolRefusal(`Invalid branch name: ${reprPy(b)}`);
+    throw new ToolRefusal(`Invalid branch name: ${JSON.stringify(b)}`);
   return b;
 }
 
@@ -291,10 +290,10 @@ export async function depotSur(esp: Espace, repo: string): Promise<string> {
   const { absolu, parties } = partiesPosix(repo);
   if (absolu || repo.startsWith("~"))
     throw new ToolRefusal(
-      `repo must be a RELATIVE path, not absolute. Got: ${reprPy(repo)}. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
+      `repo must be a RELATIVE path, not absolute. Got: ${JSON.stringify(repo)}. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
     );
   if (parties.includes(".."))
-    throw new ToolRefusal(`repo path may not contain '..' (path traversal). Got: ${reprPy(repo)}.`);
+    throw new ToolRefusal(`repo path may not contain '..' (path traversal). Got: ${JSON.stringify(repo)}.`);
   const posix = parties.join("/") || ".";
   const rel = parties.join("/");
   const ancien = `${USER_GIT_SUBDIR}/${posix}`;
@@ -316,7 +315,7 @@ export async function depotSur(esp: Espace, repo: string): Promise<string> {
     return parties.length ? `${USER_GIT_SUBDIR}/${rel}` : USER_GIT_SUBDIR;
   }
   throw new ToolRefusal(
-    `Repo not found: ${repo}. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path=${reprPy(repo)}) or via git_action(action='init', repo=${reprPy(repo)}).`,
+    `Repo not found: ${repo}. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path=${JSON.stringify(repo)}) or via git_action(action='init', repo=${JSON.stringify(repo)}).`,
   );
 }
 
@@ -403,7 +402,7 @@ export async function lectureGit(
 ): Promise<Dict> {
   if (!args.length) return errGit("args empty");
   if (!READONLY_SUBS.has((args[0] ?? "").toLowerCase()))
-    return errGit("subcommand_not_allowed", `Read-only allows: ${reprPy([...READONLY_SUBS].sort())}`);
+    return errGit("subcommand_not_allowed", `Read-only allows: ${JSON.stringify([...READONLY_SUBS].sort())}`);
   const libres = new Set([...(o.libres ?? [])].map((i) => i + 1));
   return executer(c, rel, ["git", ...args], { ...o, libres });
 }
@@ -617,9 +616,9 @@ export function intentionValide(brut: string): string {
   const slug = slugIntention(brut);
   if (/^[a-z0-9][a-z0-9-]{2,40}$/u.test(slug)) return slug;
   const court = slug.slice(0, 41).replace(/-+$/u, "");
-  const idee = /^[a-z0-9][a-z0-9-]{2,40}$/u.test(court) ? ` Try branch_intent=${reprPy(court)}.` : "";
+  const idee = /^[a-z0-9][a-z0-9-]{2,40}$/u.test(court) ? ` Try branch_intent=${JSON.stringify(court)}.` : "";
   throw new ToolRefusal(
-    `Invalid branch_intent ${reprPy(brut)} — normalized to ${reprPy(slug)}, which must start with a letter or digit, contain only [a-z0-9-] and be 3-41 characters long.${idee} Examples: 'fix-login-validation', 'add-csv-export'.`,
+    `Invalid branch_intent ${JSON.stringify(brut)} — normalized to ${JSON.stringify(slug)}, which must start with a letter or digit, contain only [a-z0-9-] and be 3-41 characters long.${idee} Examples: 'fix-login-validation', 'add-csv-export'.`,
   );
 }
 

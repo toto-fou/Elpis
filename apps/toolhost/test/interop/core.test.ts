@@ -217,7 +217,7 @@ describe("core TS → hôte TS", () => {
       403,
       {
         detail:
-          "Votre profil réseau est imposé par l'administrateur ('isolated') et ne peut pas être changé ici.",
+          'Votre profil réseau est imposé par l\'administrateur ("isolated") et ne peut pas être changé ici.',
       },
     ]);
     const verrouille = (await (

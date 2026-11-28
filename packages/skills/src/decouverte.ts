@@ -3,7 +3,7 @@
 import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
-import { comparePointsDeCode, isErrno, reprPy, sansAccentsPy, trimChars, warnThrottled } from "@elpis/common";
+import { comparePointsDeCode, isErrno, sansAccentsPy, trimChars, warnThrottled } from "@elpis/common";
 import { pyJoin, pyParent, pyPath, racineDepot, realpathPy } from "@elpis/config";
 import { journal } from "@elpis/http";
 
@@ -322,7 +322,7 @@ export async function discoverSkillsBySource(
   if (source === "global") specs = await scanTree(racineSkillsGlobale(), "global", ["learned"]);
   else if (source === "learned") specs = await scanTree(racineSkillsApprises(), "learned");
   else if (source === "user") specs = userSkillsDir !== null ? await scanTree(userSkillsDir, "user") : [];
-  else throw new Error(`source invalide : ${reprPy(source)}`);
+  else throw new Error(`source invalide : ${JSON.stringify(source)}`);
   return specs.sort((a, b) => comparePointsDeCode(a.domain, b.domain) || comparePointsDeCode(a.name, b.name));
 }
 

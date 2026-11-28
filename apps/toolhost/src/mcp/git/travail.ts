@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/travail.ts — outils d'intention de git_tools.py : git_inspect, git_start_work, git_commit, git_submit (push par le relais, PR ouverte par le core), git_abandon. */
 import type { Dict } from "@elpis/common";
-import { BLANC_PY, reprPy, splitlinesPy, strPy, warnThrottled, safeSlice } from "@elpis/common";
+import { BLANC_PY, splitlinesPy, strPy, warnThrottled, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import type { CompteRappel } from "../../files";
 import { ok } from "@elpis/mcp-tools";
@@ -155,7 +155,7 @@ export function gitStartWork(
       if (!estProtegee(base, pol))
         return errGit(
           "base_not_protected",
-          `Base branch ${reprPy(base)} is not in protected_branches. Agent branches must be cut from a protected branch (main/master/develop/etc). Either pass base='main' explicitly, or update .git-tool-policy.json.`,
+          `Base branch ${JSON.stringify(base)} is not in protected_branches. Agent branches must be cut from a protected branch (main/master/develop/etc). Either pass base='main' explicitly, or update .git-tool-policy.json.`,
           { base, protected: pol.protected_branches },
         );
       const cur = await brancheCourante(c, rp);
@@ -166,7 +166,7 @@ export function gitStartWork(
           return ok({
             branch: cur,
             base,
-            message: `Already on agent branch for intent ${reprPy(intention)} — reusing.`,
+            message: `Already on agent branch for intent ${JSON.stringify(intention)} — reusing.`,
             reused: true,
           });
       }
@@ -176,7 +176,7 @@ export function gitStartWork(
         if (cur && cur !== base)
           return errGit(
             "empty_repo_base_mismatch",
-            `Repo has no commit yet and HEAD is on unborn branch ${reprPy(cur)}, not ${reprPy(base)} — an unborn branch cannot be switched to. Pass base=${reprPy(cur)}, or make a first commit on ${reprPy(base)} first.`,
+            `Repo has no commit yet and HEAD is on unborn branch ${JSON.stringify(cur)}, not ${JSON.stringify(base)} — an unborn branch cannot be switched to. Pass base=${JSON.stringify(cur)}, or make a first commit on ${JSON.stringify(base)} first.`,
             { branch: cur, base },
           );
         noteTirage = "skipped (empty repo — no commit yet)";
@@ -185,7 +185,7 @@ export function gitStartWork(
         if (!reussi(sw))
           return errGit(
             "switch_base_failed",
-            `Couldn't switch to base branch ${reprPy(base)}. Check for uncommitted changes (use git_inspect first to see dirty state). stderr: ${champ(sw, "stderr", 200)}`,
+            `Couldn't switch to base branch ${JSON.stringify(base)}. Check for uncommitted changes (use git_inspect first to see dirty state). stderr: ${champ(sw, "stderr", 200)}`,
           );
         const pl = await tirer(c, rp, "origin", base, "--ff-only", 20);
         noteTirage = reussi(pl)
@@ -199,7 +199,7 @@ export function gitStartWork(
       if (!reussi(cr))
         return errGit(
           "create_branch_failed",
-          `Could not create branch ${reprPy(nouvelle)}. stderr: ${champ(cr, "stderr", 200)}`,
+          `Could not create branch ${JSON.stringify(nouvelle)}. stderr: ${champ(cr, "stderr", 200)}`,
         );
       return ok({
         branch: nouvelle,
@@ -207,7 +207,7 @@ export function gitStartWork(
         base_sha: baseSha,
         pull: noteTirage,
         ready: true,
-        message: `Ready to work on ${reprPy(nouvelle)} (base: ${base}). Make your edits via fs.write_file or git_write, then git_commit, then git_submit.`,
+        message: `Ready to work on ${JSON.stringify(nouvelle)} (base: ${base}). Make your edits via fs.write_file or git_write, then git_commit, then git_submit.`,
       });
     }),
   );
@@ -248,13 +248,13 @@ export function gitCommit(
       if (estProtegee(br, pol))
         return errGit(
           "protected_branch",
-          `HEAD is on protected branch ${reprPy(br)}. Cannot commit. Call git_start_work(repo=${reprPy(a.repo)}, branch_intent='<describe-task>') to create an agent branch first.`,
+          `HEAD is on protected branch ${JSON.stringify(br)}. Cannot commit. Call git_start_work(repo=${JSON.stringify(a.repo)}, branch_intent='<describe-task>') to create an agent branch first.`,
           { branch: br },
         );
       if (!estBrancheAgent(br, pol))
         return errGit(
           "not_agent_branch",
-          `Branch ${reprPy(br)} doesn't match an allowed agent prefix (${reprPy(pol.allowed_agent_prefixes)}). The agent can only commit on branches it created via git_start_work.`,
+          `Branch ${JSON.stringify(br)} doesn't match an allowed agent prefix (${JSON.stringify(pol.allowed_agent_prefixes)}). The agent can only commit on branches it created via git_start_work.`,
           { branch: br },
         );
     }
@@ -280,7 +280,7 @@ export function gitCommit(
     if (!splitlinesPy(sortie(chk)).some((l) => l.trim()))
       return errGit(
         "nothing_to_commit",
-        `No staged changes for scope=${reprPy(scope)}. If you expected changes, check git_inspect to see the dirty state. For untracked files, use scope='auto' or stage explicitly via scope='paths'.`,
+        `No staged changes for scope=${JSON.stringify(scope)}. If you expected changes, check git_inspect to see the dirty state. For untracked files, use scope='auto' or stage explicitly via scope='paths'.`,
       );
     let incomplet = false;
     if (!a.allow_secrets) {
@@ -381,7 +381,7 @@ export function gitSubmit(
     if (estProtegee(br, pol))
       return errGit(
         "protected_branch",
-        `HEAD on ${reprPy(br)} is protected. Submit only from agent branches.`,
+        `HEAD on ${JSON.stringify(br)} is protected. Submit only from agent branches.`,
         {
           branch: br,
         },
@@ -389,7 +389,7 @@ export function gitSubmit(
     if (!estBrancheAgent(br, pol))
       return errGit(
         "not_agent_branch",
-        `Branch ${reprPy(br)} doesn't match agent prefix. Use git_start_work first.`,
+        `Branch ${JSON.stringify(br)} doesn't match agent prefix. Use git_start_work first.`,
         {
           branch: br,
         },
@@ -429,7 +429,7 @@ export function gitSubmit(
       if (pu["error"] === "timeout" || pu["returncode"] === 124)
         return errGit(
           "push_timeout",
-          `'git push' to ${reprPy(remote)} did not answer within 30s: the remote is probably unreachable (host or network down) or stuck on authentication${note}. Check that origin answers before retrying (retrying unchanged hits the same timeout).`,
+          `'git push' to ${JSON.stringify(remote)} did not answer within 30s: the remote is probably unreachable (host or network down) or stuck on authentication${note}. Check that origin answers before retrying (retrying unchanged hits the same timeout).`,
           { branch: br, remote, returncode: pu["returncode"] ?? null, timed_out: true },
         );
       let detail = String(pu["stderr"] || pu["stdout"] || pu["fix"] || pu["message"] || "").trim();
@@ -460,7 +460,7 @@ export function gitSubmit(
     if (!uid)
       return errGit(
         "unknown_account",
-        `Pushed to origin/${br}, but the account ${reprPy(c.username)} is unknown to the application: PR not opened, open it manually.`,
+        `Pushed to origin/${br}, but the account ${JSON.stringify(c.username)} is unknown to the application: PR not opened, open it manually.`,
         { branch: br, commits_pushed: pousses },
       );
     const demande = {
@@ -510,14 +510,14 @@ function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: b
       const hote = s("host");
       const message =
         provider === "unknown"
-          ? `Pushed to origin/${br}, but the host ${reprPy(hote)} is not recognized automatically (self-hosted). To open the PR without a token, ask the user to add a Git account with the right provider type (e.g. 'gitea') for this host in Settings › Secrets › Git accounts.`
+          ? `Pushed to origin/${br}, but the host ${JSON.stringify(hote)} is not recognized automatically (self-hosted). To open the PR without a token, ask the user to add a Git account with the right provider type (e.g. 'gitea') for this host in Settings › Secrets › Git accounts.`
           : `Pushed to origin/${br}. No Git account for ${hote || provider}: open the PR via fallback_url, or ask the user to add one in Settings › Secrets › Git accounts.`;
       return ok({ branch: br, commits_pushed: pousses, provider, fallback_url: s("fallback_url"), message });
     }
     case "blocked_api_base":
       return errGit(
         "blocked_api_base",
-        `The Git account API (${reprPy(s("api_base"))}) is refused by the SSRF guard: ${s("reason")}. Ask the user to fix its API base in Settings › Secrets › Git accounts.`,
+        `The Git account API (${JSON.stringify(s("api_base"))}) is refused by the SSRF guard: ${s("reason")}. Ask the user to fix its API base in Settings › Secrets › Git accounts.`,
         { branch: br, commits_pushed: pousses, fallback_url: s("fallback_url") },
       );
     case "no_api":
@@ -526,7 +526,7 @@ function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: b
         commits_pushed: pousses,
         provider: s("provider_type"),
         fallback_url: s("fallback_url"),
-        message: `Connector ${reprPy(s("provider_type"))} has no PR API — open the PR via fallback_url.`,
+        message: `Connector ${JSON.stringify(s("provider_type"))} has no PR API — open the PR via fallback_url.`,
       });
     case "failed":
       return errGit(
@@ -554,7 +554,7 @@ function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: b
     default:
       return errGit(
         "pr_service_error",
-        `Pushed to origin/${br}, but the application returned an unknown PR outcome (${reprPy(brut("outcome", ""))}): open the PR manually.`,
+        `Pushed to origin/${br}, but the application returned an unknown PR outcome (${JSON.stringify(brut("outcome", ""))}): open the PR manually.`,
         { branch: br, commits_pushed: pousses },
       );
   }
@@ -659,13 +659,13 @@ export function gitAbandon(c: CompteGit, a: { repo: string; keep_branch: boolean
       if (estProtegee(br, pol))
         return errGit(
           "protected_branch",
-          `HEAD is on protected ${reprPy(br)}. Nothing to abandon — you're already on the base.`,
+          `HEAD is on protected ${JSON.stringify(br)}. Nothing to abandon — you're already on the base.`,
           { branch: br },
         );
       if (!estBrancheAgent(br, pol))
         return errGit(
           "not_agent_branch",
-          `Branch ${reprPy(br)} isn't an agent branch (no allowed prefix match). Refusing to discard — use a fine-grained tool if this is intentional.`,
+          `Branch ${JSON.stringify(br)} isn't an agent branch (no allowed prefix match). Refusing to discard — use a fine-grained tool if this is intentional.`,
           { branch: br },
         );
       const base = await baseParDefaut(c, rp);
@@ -677,7 +677,7 @@ export function gitAbandon(c: CompteGit, a: { repo: string; keep_branch: boolean
       if (!reussi(sw))
         return errGit(
           "switch_base_failed",
-          `Couldn't switch to base ${reprPy(base)}: ${champ(sw, "stderr", 200)}`,
+          `Couldn't switch to base ${JSON.stringify(base)}: ${champ(sw, "stderr", 200)}`,
           { saved: s, recover: commandeReprise(br, s, true) },
         );
       let supprimee: string | null = null;

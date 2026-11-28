@@ -201,7 +201,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
       ).toMatchObject({ error: "hash_mismatch", expected: "0".repeat(64), actual: w["new_sha256"] });
       expect(await appeler(c, "write_file", { path: "../x", content: "z" })).toMatchObject({
         ok: false,
-        message: "path outside the sandbox root: '../x'",
+        message: 'path outside the sandbox root: "../x"',
       });
     } finally {
       await fermer();

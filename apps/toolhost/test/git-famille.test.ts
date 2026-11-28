@@ -218,15 +218,15 @@ describe.skipIf(!PYTHON)("dépôt local par l'agent du bac", () => {
 describe("codes d'erreur stables (harnais B-07)", () => {
   it("le code est la tête du message, sans ses données ; le message garde le détail", () => {
     for (const [message, code] of [
-      ["Invalid branch_intent 'probe change' — must be lowercase", "invalid_branch_intent"],
-      ["Invalid branch_intent 'autre chose' — must be lowercase", "invalid_branch_intent"],
+      ['Invalid branch_intent "probe change" — must be lowercase', "invalid_branch_intent"],
+      ['Invalid branch_intent "autre chose" — must be lowercase', "invalid_branch_intent"],
       ["bad_regex: missing ), unterminated subpattern at position 0", "bad_regex"],
-      ["Invalid path: '/etc/passwd'. Use a path RELATIVE to the repo root", "invalid_path"],
+      ['Invalid path: "/etc/passwd". Use a path RELATIVE to the repo root', "invalid_path"],
       ["Repo not found: projet. Use git_query(action='repos')", "repo_not_found"],
       ["too_large: 123456B", "too_large"],
       ["unexpected: 'int' object has no attribute 'get'", "unexpected"],
-      ["repo must be a RELATIVE path, not absolute. Got: '/x'.", "repo_not_relative"],
-      ["repo path may not contain '..' (path traversal). Got: 'a/..'.", "repo_traversal"],
+      ['repo must be a RELATIVE path, not absolute. Got: "/x".', "repo_not_relative"],
+      ["repo path may not contain '..' (path traversal). Got: \"a/..\".", "repo_traversal"],
       ["target required (ref to pick)", "target_required"],
       [
         "'utf-8' codec can't encode character '\\ud800' in position 3: surrogates not allowed",
@@ -280,7 +280,7 @@ describe("branch_intent mis en slug avant validation (harnais B-17)", () => {
     ] as const)
       expect([brut, slugIntention(brut), intentionValide(brut)]).toEqual([brut, slug, slug]);
     const long = "a".repeat(30) + " " + "b".repeat(30);
-    expect(() => intentionValide(long)).toThrow(`Try branch_intent='${"a".repeat(30)}-${"b".repeat(10)}'.`);
+    expect(() => intentionValide(long)).toThrow(`Try branch_intent="${"a".repeat(30)}-${"b".repeat(10)}".`);
     for (const brut of ["?!", "é", "ab"]) {
       expect(() => intentionValide(brut)).toThrow(/^Invalid branch_intent .* Examples:/u);
       expect(() => intentionValide(brut)).not.toThrow(/Try branch_intent/u);

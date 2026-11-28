@@ -2,7 +2,7 @@
 /** packages/mcp/src/pool.ts — pool unique du process : connexions MCP persistantes, cache des outils, concurrence par entrée et par compte, reconnexion sans rejeu d'un outil qui a peut-être agi. */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-import { canonicalJson, comparePointsDeCode, estAnnulationDemandee, fixePy, estDict } from "@elpis/common";
+import { canonicalJson, comparePointsDeCode, estAnnulationDemandee, fixedText, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envFloat } from "@elpis/config";
 
@@ -406,7 +406,7 @@ export class PoolMcp {
         (s) => this.getOrConnect(cfg, options.resolveClient, { signal: s }),
         signal,
         queueTimeoutS,
-        `(re)connexion à '${nom}' trop longue (> ${fixePy(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
+        `(re)connexion à '${nom}' trop longue (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
       );
       entree = this.pool.get(key);
       if (entree === undefined) throw new Error(`MCP '${nom}' unavailable after reconnection.`);
@@ -460,7 +460,7 @@ export class PoolMcp {
         (s) => this.reconnecter(key, cfg, options.resolveClient, s, entree),
         signal,
         queueTimeoutS,
-        `(re)connexion à '${nom}' trop longue (> ${fixePy(queueTimeoutS ?? 0, 0)}s) — l'outil n'a pas été rejoué`,
+        `(re)connexion à '${nom}' trop longue (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'outil n'a pas été rejoué`,
         erreurAppel,
       );
     }
@@ -584,7 +584,7 @@ export class PoolMcp {
     } catch (e) {
       if (borne.signal.aborted && borne.signal.reason === borne.delai && !signal?.aborted)
         throw new McpFileSaturee(
-          `file d'attente d'outils saturée (> ${fixePy(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
+          `file d'attente d'outils saturée (> ${fixedText(queueTimeoutS ?? 0, 0)}s) — l'appel n'a pas été exécuté`,
         );
       throw e;
     } finally {

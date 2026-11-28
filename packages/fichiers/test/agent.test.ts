@@ -243,13 +243,13 @@ describe.skipIf(!PYTHON)("agent réel", () => {
     } finally {
       await zip.fermer();
     }
-    expect(zip.debut["start"]).toBe(true);
-    expect(zip.fin?.["files"]).toBe(2);
+    expect(zip.debut.start).toBe(true);
+    expect(zip.fin?.files).toBe(2);
     expect(Buffer.concat(octets).subarray(0, 2).toString()).toBe("PK");
     const brut = await c.archive(["d"], { format: "raw", maxBytes: 1 << 20, maxFiles: 100 });
     const vu: unknown[] = [];
     try {
-      for await (const x of brut) vu.push(Buffer.isBuffer(x) ? x.toString() : x["entry"]);
+      for await (const x of brut) vu.push(Buffer.isBuffer(x) ? x.toString() : "entry" in x ? x.entry : null);
     } finally {
       await brut.fermer();
     }

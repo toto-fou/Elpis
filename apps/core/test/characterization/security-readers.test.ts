@@ -101,9 +101,9 @@ const EXPECTED: Record<Kind, Record<Context, [Used, Used]>> = {
     environment: ["env", "env"],
   },
   "lone surrogate": {
-    "nothing else": ["throws ValueError", "throws ValueError"],
-    "key file": ["throws ValueError", "throws ValueError"],
-    "explicit file": ["throws ValueError", "explicit"],
+    "nothing else": ["none", "refused"],
+    "key file": ["none", "refused"],
+    "explicit file": ["none", "explicit"],
     environment: ["env", "env"],
   },
   "not text": {
@@ -114,10 +114,37 @@ const EXPECTED: Record<Kind, Record<Context, [Used, Used]>> = {
   },
 };
 
+/** Rows whose outcome this step changes: form, context, base outcome, outcome now, reason. */
+const FORMS_CHANGED: [string, Context, [Used, Used], [Used, Used], string][] = [
+  [
+    "lone surrogate",
+    "nothing else",
+    ["throws ValueError", "throws ValueError"],
+    ["none", "refused"],
+    "a key text with no UTF-8 form is refused (CRITICAL on the creating lookup), never thrown",
+  ],
+  [
+    "lone surrogate",
+    "key file",
+    ["throws ValueError", "throws ValueError"],
+    ["none", "refused"],
+    "a key text with no UTF-8 form is refused (CRITICAL on the creating lookup), never thrown",
+  ],
+  [
+    "lone surrogate",
+    "explicit file",
+    ["throws ValueError", "explicit"],
+    ["none", "explicit"],
+    "a key text with no UTF-8 form is refused, never thrown",
+  ],
+];
+
 const NEW_KEY_FILE =
   "WARNING [encryption] Nouvelle clé de chiffrement créée dans <row>/db/.encryption_key : la sauvegarder avec la base.";
 const NOT_TEXT =
   "CRITICAL [encryption] app.encryption_key de config.json n'est pas un texte : clé refusée (l'écrire entre guillemets).";
+const NOT_WELL_FORMED =
+  "CRITICAL [encryption] app.encryption_key (config.json): the key text is not well-formed Unicode (lone surrogate): key refused, encryption unavailable.";
 const IGNORED =
   "WARNING [encryption] app.encryption_key de config.json ignorée : la clé vient de APP_ENCRYPTION_KEY_PATH (installation).";
 
@@ -229,6 +256,14 @@ function fileWith(label: string, json: string): string {
 }
 
 describe("app.encryption_key: form → key used by the read-only and the creating lookup, log lines", () => {
+  it("changed rows: 3, each the outcome the table now expects", () => {
+    expect(FORMS_CHANGED).toHaveLength(3);
+    for (const [label, context, , now] of FORMS_CHANGED) {
+      const kind = FORMS.find(([l]) => l === label)?.[2];
+      expect(kind === undefined ? undefined : EXPECTED[kind][context]).toEqual(now);
+    }
+  });
+
   for (const context of ["nothing else", "key file", "environment"] as const) {
     describe(context, () => {
       for (const [label, json, kind, derived] of FORMS) {
@@ -237,7 +272,8 @@ describe("app.encryption_key: form → key used by the read-only and the creatin
           expect(r.used).toEqual(EXPECTED[kind][context]);
           const created = EXPECTED[kind][context][1] === "new key file";
           const refused = EXPECTED[kind][context][1] === "refused";
-          expect(r.logs).toEqual(created ? [NEW_KEY_FILE] : refused ? [NOT_TEXT] : []);
+          const refusal = kind === "lone surrogate" ? NOT_WELL_FORMED : NOT_TEXT;
+          expect(r.logs).toEqual(created ? [NEW_KEY_FILE] : refused ? [refusal] : []);
           expect(r.configLogs).toEqual([]);
         });
       }

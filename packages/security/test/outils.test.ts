@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/outils.test.ts — UTF-8 strict de Python, lecture d'un dict, `v or defaut`. */
+/** packages/security/test/outils.test.ts — strict UTF-8 both ways and the ASCII test; `getPy` and `ouPy` of @elpis/common. */
 import { describe, expect, it } from "vitest";
 
-import { encoderUtf8Py, getPy, ouPy } from "@elpis/common";
+import { getPy, ouPy } from "@elpis/common";
 
-import { decoderUtf8Py, estAscii } from "../src/outils";
-import { essai } from "./aides";
+import { decodeUtf8Strict, encodeUtf8Strict, estAscii, Utf8EncodeError } from "../src/outils";
 
-describe("UTF-8 de Python", () => {
-  it("refuse d'encoder une demi-paire au lieu d'écrire U+FFFD", () => {
-    expect(() => encoderUtf8Py("a\ud800")).toThrow(/surrogates/);
-    expect(encoderUtf8Py("é😀").toString("hex")).toBe("c3a9f09f9880");
+describe("strict UTF-8", () => {
+  it("refuses to encode a lone surrogate instead of writing U+FFFD", () => {
+    expect(() => encodeUtf8Strict("a\ud800")).toThrow(Utf8EncodeError);
+    expect(() => encodeUtf8Strict("\udfffa")).toThrow(Utf8EncodeError);
+    expect(encodeUtf8Strict("é😀").toString("hex")).toBe("c3a9f09f9880");
+    expect(encodeUtf8Strict("﻿A").toString("hex")).toBe("efbbbf41");
   });
 
-  it("décode strictement et garde le BOM dans le texte", () => {
-    expect(decoderUtf8Py(Buffer.from("efbbbf41", "hex"))).toBe("\ufeffA");
-    expect(essai(() => decoderUtf8Py(Buffer.from("eda080", "hex")))).toEqual({ erreur: "ValueError" });
-    expect(essai(() => decoderUtf8Py(Buffer.from("c0af", "hex")))).toEqual({ erreur: "ValueError" });
+  it("decodes strictly and keeps a leading byte-order mark in the text", () => {
+    expect(decodeUtf8Strict(Buffer.from("efbbbf41", "hex"))).toBe("﻿A");
+    expect(decodeUtf8Strict(Buffer.from("41efbbbf", "hex"))).toBe("A﻿");
+    expect(decodeUtf8Strict(Buffer.from("c3a9f09f9880", "hex"))).toBe("é😀");
+    expect(decodeUtf8Strict(Buffer.alloc(0))).toBe("");
+    expect(decodeUtf8Strict(Buffer.from("eda080", "hex"))).toBeUndefined();
+    expect(decodeUtf8Strict(Buffer.from("c0af", "hex"))).toBeUndefined();
+    expect(decodeUtf8Strict(Buffer.from("ff", "hex"))).toBeUndefined();
   });
 
   it("estAscii s'arrête à U+007F", () => {

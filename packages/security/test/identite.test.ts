@@ -127,8 +127,10 @@ describe("en-têtes forgés, altérés ou exotiques : même verdict que verify()
     "impose_liste",
     "impose_dict",
   ]);
+  // Changed: a service token holding a lone surrogate has no UTF-8 form; the envelope is refused with a warning instead of an exception.
+  const REFUSED_WITHOUT_THROW = new Set(["cle_demi_paire"]);
   for (const cas of vecteurs.identite.verifications.filter(
-    (c) => !RETIRED.has(c.nom) && !FORMS_NO_SENDER_WRITES.has(c.nom),
+    (c) => !RETIRED.has(c.nom) && !FORMS_NO_SENDER_WRITES.has(c.nom) && !REFUSED_WITHOUT_THROW.has(c.nom),
   )) {
     it(cas.nom, () => {
       const voulu = porteAudience(cas.entete) ? { sortie: null } : attendu(cas);
@@ -136,7 +138,7 @@ describe("en-têtes forgés, altérés ou exotiques : même verdict que verify()
     });
   }
 
-  for (const nom of FORMS_NO_SENDER_WRITES) {
+  for (const nom of [...FORMS_NO_SENDER_WRITES, ...REFUSED_WITHOUT_THROW]) {
     it(`${nom} : refused`, () => {
       const cas = vecteurs.identite.verifications.find((c) => c.nom === nom);
       if (cas === undefined) throw new Error(`recorded case ${nom} is missing`);

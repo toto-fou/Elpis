@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/test/characterization-readers.test.ts — what the security package reads and refuses: audit details forms, token and key-file forms, each Python-shaped error and what its catchers make of it, and the bytes those paths produce. */
 import { createHmac } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -320,18 +328,6 @@ describe("signed envelope form → `verify` / `verifyClaims` and the debug trace
   const signed = (raw: Buffer): string =>
     `${raw.toString("base64url")}.${createHmac("sha256", key).update(raw).digest().toString("base64url")}`;
   const ENVELOPES: [string, string, string | null][] = [
-    ["non-ASCII text", "é.é", "[securite] identity: undecodable envelope refused: ValueError"],
-    ["one base64 character", "A.AAAA", "[securite] identity: undecodable envelope refused: binascii.Error"],
-    [
-      "one character on each side",
-      "a.a",
-      "[securite] identity: undecodable envelope refused: binascii.Error",
-    ],
-    [
-      "valid MAC over bytes that are not UTF-8",
-      signed(Buffer.from([0xff, 0x7b])),
-      "[securite] identity: signed payload is not JSON, refused: ValueError",
-    ],
     [
       "valid MAC over text that is not JSON",
       signed(Buffer.from("nope")),
@@ -339,7 +335,45 @@ describe("signed envelope form → `verify` / `verifyClaims` and the debug trace
     ],
     ["valid MAC over a JSON list", signed(Buffer.from("[1]")), null],
   ];
-  for (const [label, header, trace] of ENVELOPES) {
+  /** Rows whose debug trace this step changes: base trace, trace now, reason. */
+  const ENVELOPES_CHANGED: [string, string, string, string, string][] = [
+    [
+      "non-ASCII text",
+      "é.é",
+      "[securite] identity: undecodable envelope refused: ValueError",
+      "[securite] identity: undecodable envelope refused: Base64DecodeError",
+      "the decoder's role error",
+    ],
+    [
+      "one base64 character",
+      "A.AAAA",
+      "[securite] identity: undecodable envelope refused: binascii.Error",
+      "[securite] identity: undecodable envelope refused: Base64DecodeError",
+      "the decoder's role error",
+    ],
+    [
+      "one character on each side",
+      "a.a",
+      "[securite] identity: undecodable envelope refused: binascii.Error",
+      "[securite] identity: undecodable envelope refused: Base64DecodeError",
+      "the decoder's role error",
+    ],
+    [
+      "valid MAC over bytes that are not UTF-8",
+      signed(Buffer.from([0xff, 0x7b])),
+      "[securite] identity: signed payload is not JSON, refused: ValueError",
+      "[securite] identity: signed payload is not UTF-8, refused",
+      "the strict decoder answers `undefined`, traced on its own line",
+    ],
+  ];
+  it("changed rows: 4", () => {
+    expect(ENVELOPES_CHANGED).toHaveLength(4);
+  });
+  const rows: [string, string, string | null][] = [
+    ...ENVELOPES,
+    ...ENVELOPES_CHANGED.map(([label, header, , now]): [string, string, string] => [label, header, now]),
+  ];
+  for (const [label, header, trace] of rows) {
     it(label, () => {
       const lines = capturerJournal();
       expect(verify(header, key)).toBeNull();
@@ -348,6 +382,19 @@ describe("signed envelope form → `verify` / `verifyClaims` and the debug trace
       expect(lines).toEqual([...expected, ...expected]);
     });
   }
+
+  it("service token holding a lone surrogate: refused with a warning naming no value (no throw)", () => {
+    const lines = capturerJournal();
+    const header = signed(Buffer.from('{"ts":1764000000.5,"user_id":7,"username":"hugo"}'));
+    expect(verify(header, "tok\ud800en", { now: 1764000000.5 })).toBeNull();
+    expect(verifyClaims(header, "tok\ud800en", { aud: "x", now: 1764000000.5 })).toBeNull();
+    expect(lines).toEqual([
+      [
+        "WARNING",
+        "[best-effort] identity: the service token has no UTF-8 form, envelope refused: Utf8EncodeError: details withheld",
+      ],
+    ]);
+  });
 
   it("non-ASCII service token: the signer's bytes, read back", () => {
     const token = "clé-été 😀";
@@ -378,94 +425,13 @@ describe("Python-shaped errors: input → name and message thrown", () => {
   const hugo = creerIdentite({ user_id: 7, username: "hugo" });
   const fernet = new Fernet(KEY);
   const SURROGATE = ["ValueError", "'utf-8' codec can't encode character: surrogates not allowed"] as const;
+  const ENCODE = ["Utf8EncodeError", "'utf-8' codec can't encode character: surrogates not allowed"] as const;
+  const KEY_LENGTH = ["RangeError", "Fernet key must be 32 url-safe base64-encoded bytes."] as const;
   const ROWS: [string, () => unknown, readonly [string, string]][] = [
-    [
-      "base64: non-ASCII text",
-      () => urlsafeB64Decode("é"),
-      ["ValueError", "string argument should contain only ASCII characters"],
-    ],
-    [
-      "base64: 4n+1 characters",
-      () => urlsafeB64Decode("QUJDR"),
-      [
-        "binascii.Error",
-        "Invalid base64-encoded string: number of data characters (5) cannot be 1 more than a multiple of 4",
-      ],
-    ],
-    ["base64: incorrect padding", () => urlsafeB64Decode("QUJDRA"), ["binascii.Error", "Incorrect padding"]],
-    [
-      "Fernet key: wrong length",
-      () => new Fernet("QUJD"),
-      ["ValueError", "Fernet key must be 32 url-safe base64-encoded bytes."],
-    ],
-    [
-      "Fernet key: undecodable",
-      () => new Fernet("A"),
-      ["ValueError", "Fernet key must be 32 url-safe base64-encoded bytes."],
-    ],
-    [
-      "Fernet key: non-ASCII",
-      () => new Fernet("clé"),
-      ["ValueError", "string argument should contain only ASCII characters"],
-    ],
-    [
-      "Fernet decrypt: non-ASCII token",
-      () => fernet.decrypt("é"),
-      ["ValueError", "string argument should contain only ASCII characters"],
-    ],
     [
       "Fernet decrypt: undecodable token",
       () => fernet.decrypt("A"),
       ["InvalidToken", "jeton Fernet invalide"],
-    ],
-    [
-      "Fernet decrypt: fractional ttl",
-      () => fernet.decrypt(TOKEN_TEXT, 1.5),
-      ["TypeError", "ttl doit être un entier"],
-    ],
-    [
-      "Fernet encrypt: fractional time",
-      () => fernet.encryptAtTime(Buffer.from("x"), 1.5),
-      ["TypeError", "current_time doit être un entier"],
-    ],
-    [
-      "Fernet encrypt: negative time",
-      () => fernet.encryptAtTime(Buffer.from("x"), -1),
-      ["OverflowError", "int too big to convert"],
-    ],
-    [
-      "Fernet encrypt: time of 2^64",
-      () => fernet.encryptAtTime(Buffer.from("x"), 2n ** 64n),
-      ["OverflowError", "int too big to convert"],
-    ],
-    [
-      "Fernet encrypt: IV of 8 bytes",
-      () => encryptFromParts(KEY, Buffer.from("x"), 0, Buffer.alloc(8)),
-      ["ValueError", "Invalid IV size (8) for CBC."],
-    ],
-    [
-      "Fernet decryptAtTime: no ttl",
-      () => fernet.decryptAtTime(TOKEN_TEXT, null, 0),
-      ["ValueError", "decrypt_at_time() can only be used with a non-None ttl"],
-    ],
-    ["key derivation: lone surrogate", () => deriveFernetKey("\ud800"), SURROGATE],
-    ["key text: lone surrogate", () => coerceToFernetKey("\ud800"), SURROGATE],
-    [
-      "identity: empty service token",
-      () => sign(hugo, ""),
-      ["ValueError", "jeton de service absent : impossible de signer l'identité"],
-    ],
-    [
-      "claims: empty service token",
-      () => signClaims({}, "", { aud: "x" }),
-      ["ValueError", "jeton de service absent : impossible de signer"],
-    ],
-    ["identity: lone surrogate in the token", () => sign(hugo, "\ud800"), SURROGATE],
-    ["verify: lone surrogate in the token", () => verify("eyJ0cyI6MX0.AAAA", "\ud800"), SURROGATE],
-    [
-      "verifyClaims: lone surrogate in the token",
-      () => verifyClaims("eyJ0cyI6MX0.AAAA", "\ud800", { aud: "x" }),
-      SURROGATE,
     ],
     [
       "hex: not hexadecimal",
@@ -495,9 +461,170 @@ describe("Python-shaped errors: input → name and message thrown", () => {
     });
   }
 
-  it("module encrypt: lone surrogate in the plaintext", () => {
+  /** Rows whose outcome this step changes: base outcome, outcome now, reason. */
+  const ROWS_CHANGED: [string, () => unknown, Outcome, Outcome, string][] = [
+    [
+      "base64: non-ASCII text",
+      () => urlsafeB64Decode("é"),
+      { thrown: ["ValueError", "string argument should contain only ASCII characters"] },
+      { thrown: ["Base64DecodeError", "string argument should contain only ASCII characters"] },
+      "the decoder's role error",
+    ],
+    [
+      "base64: 4n+1 characters",
+      () => urlsafeB64Decode("QUJDR"),
+      {
+        thrown: [
+          "binascii.Error",
+          "Invalid base64-encoded string: number of data characters (5) cannot be 1 more than a multiple of 4",
+        ],
+      },
+      {
+        thrown: [
+          "Base64DecodeError",
+          "Invalid base64-encoded string: number of data characters (5) cannot be 1 more than a multiple of 4",
+        ],
+      },
+      "the decoder's role error",
+    ],
+    [
+      "base64: incorrect padding",
+      () => urlsafeB64Decode("QUJDRA"),
+      { thrown: ["binascii.Error", "Incorrect padding"] },
+      { thrown: ["Base64DecodeError", "Incorrect padding"] },
+      "the decoder's role error",
+    ],
+    [
+      "Fernet key: wrong length",
+      () => new Fernet("QUJD"),
+      { thrown: ["ValueError", "Fernet key must be 32 url-safe base64-encoded bytes."] },
+      { thrown: [...KEY_LENGTH] },
+      "a native error for an argument the caller gives",
+    ],
+    [
+      "Fernet key: undecodable",
+      () => new Fernet("A"),
+      { thrown: ["ValueError", "Fernet key must be 32 url-safe base64-encoded bytes."] },
+      { thrown: [...KEY_LENGTH] },
+      "a native error for an argument the caller gives",
+    ],
+    [
+      "Fernet key: non-ASCII",
+      () => new Fernet("clé"),
+      { thrown: ["ValueError", "string argument should contain only ASCII characters"] },
+      { thrown: [...KEY_LENGTH] },
+      "every undecodable key has one refusal",
+    ],
+    [
+      "Fernet decrypt: non-ASCII token",
+      () => fernet.decrypt("é"),
+      { thrown: ["ValueError", "string argument should contain only ASCII characters"] },
+      { thrown: ["InvalidToken", "jeton Fernet invalide"] },
+      "every undecodable token has one refusal",
+    ],
+    [
+      "Fernet decrypt: fractional ttl",
+      () => fernet.decrypt(TOKEN_TEXT, 1.5),
+      { thrown: ["TypeError", "ttl doit être un entier"] },
+      { thrown: ["RangeError", "ttl doit être un entier"] },
+      "a native error for the content of an argument",
+    ],
+    [
+      "Fernet encrypt: fractional time",
+      () => fernet.encryptAtTime(Buffer.from("x"), 1.5),
+      { thrown: ["TypeError", "current_time doit être un entier"] },
+      { thrown: ["RangeError", "current_time doit être un entier"] },
+      "a native error for the content of an argument",
+    ],
+    [
+      "Fernet encrypt: negative time",
+      () => fernet.encryptAtTime(Buffer.from("x"), -1),
+      { thrown: ["OverflowError", "int too big to convert"] },
+      { thrown: ["RangeError", "int too big to convert"] },
+      "a native error for the content of an argument",
+    ],
+    [
+      "Fernet encrypt: time of 2^64",
+      () => fernet.encryptAtTime(Buffer.from("x"), 2n ** 64n),
+      { thrown: ["OverflowError", "int too big to convert"] },
+      { thrown: ["RangeError", "int too big to convert"] },
+      "a native error for the content of an argument",
+    ],
+    [
+      "Fernet encrypt: IV of 8 bytes",
+      () => encryptFromParts(KEY, Buffer.from("x"), 0, Buffer.alloc(8)),
+      { thrown: ["ValueError", "Invalid IV size (8) for CBC."] },
+      { thrown: ["RangeError", "Invalid IV size (8) for CBC."] },
+      "a native error for the content of an argument",
+    ],
+    [
+      "key derivation: lone surrogate",
+      () => deriveFernetKey("\ud800"),
+      { thrown: [...SURROGATE] },
+      { thrown: [...ENCODE] },
+      "the strict encoder's role error",
+    ],
+    [
+      "key text: lone surrogate",
+      () => coerceToFernetKey("\ud800"),
+      { thrown: [...SURROGATE] },
+      { thrown: [...ENCODE] },
+      "the strict encoder's role error",
+    ],
+    [
+      "identity: empty service token",
+      () => sign(hugo, ""),
+      { thrown: ["ValueError", "jeton de service absent : impossible de signer l'identité"] },
+      { thrown: ["MissingServiceTokenError", "jeton de service absent : impossible de signer l'identité"] },
+      "the signer's role error",
+    ],
+    [
+      "claims: empty service token",
+      () => signClaims({}, "", { aud: "x" }),
+      { thrown: ["ValueError", "jeton de service absent : impossible de signer"] },
+      { thrown: ["MissingServiceTokenError", "jeton de service absent : impossible de signer"] },
+      "the signer's role error",
+    ],
+    [
+      "identity: lone surrogate in the token",
+      () => sign(hugo, "\ud800"),
+      { thrown: [...SURROGATE] },
+      { thrown: [...ENCODE] },
+      "the strict encoder's role error",
+    ],
+    [
+      "verify: lone surrogate in the token",
+      () => verify("eyJ0cyI6MX0.AAAA", "\ud800"),
+      { thrown: [...SURROGATE] },
+      { value: null },
+      "a refusal, never an exception (traced)",
+    ],
+    [
+      "verifyClaims: lone surrogate in the token",
+      () => verifyClaims("eyJ0cyI6MX0.AAAA", "\ud800", { aud: "x" }),
+      { thrown: [...SURROGATE] },
+      { value: null },
+      "a refusal, never an exception (traced)",
+    ],
+  ];
+  /** Rows retired: the call no longer type-checks, so no run-time check is kept for it. */
+  const ROWS_RETIRED: [string, string][] = [
+    ["Fernet decryptAtTime: no ttl", "the signature requires a ttl"],
+    ["Fernet encrypt: data that is not bytes", "the signature requires bytes"],
+    ["Fernet decrypt: token that is neither text nor bytes", "the signature requires text or bytes"],
+  ];
+  it("changed rows: 19, retired rows: 3", () => {
+    expect([ROWS_CHANGED.length, ROWS_RETIRED.length]).toEqual([19, 3]);
+  });
+  for (const [label, f, , now] of ROWS_CHANGED) {
+    it(label, () => {
+      expect(outcome(f)).toEqual(now);
+    });
+  }
+
+  it("module encrypt: lone surrogate in the plaintext (changed: the strict encoder's role error)", () => {
     configurerChiffrement({ cleEnv: KEY, fichierCle: join(dir, "absent", ".encryption_key") });
-    expect(outcome(() => encrypt("a\ud800"))).toEqual({ thrown: [...SURROGATE] });
+    expect(outcome(() => encrypt("a\ud800"))).toEqual({ thrown: [...ENCODE] });
   });
 
   it("password hashing: lone surrogate, salt that is not hexadecimal", async () => {
@@ -505,6 +632,29 @@ describe("Python-shaped errors: input → name and message thrown", () => {
     expect(await outcomeAsync(() => hashPassword("x", "zz"))).toEqual({
       thrown: ["ValueError", "non-hexadecimal number found in fromhex() arg at position 0"],
     });
+  });
+});
+
+describe("key text holding a lone surrogate (environment or config.json): refused, never thrown", () => {
+  const CRITICAL = (source: string): string[] => [
+    "CRITICAL",
+    `[encryption] ${source}: the key text is not well-formed Unicode (lone surrogate): key refused, encryption unavailable.`,
+  ];
+  it("creating lookup: CRITICAL and no key; read-only lookup: no key, nothing logged", () => {
+    const lines = capturerJournal();
+    const fichierCle = join(dir, "db", ".encryption_key");
+    expect(loadOrCreateKey({ cleEnv: "a\ud800", fichierCle })).toBeNull();
+    expect(loadOrCreateKey({ cleConfig: "a\ud800", fichierCle })).toBeNull();
+    expect(lines).toEqual([CRITICAL("APP_ENCRYPTION_KEY"), CRITICAL("app.encryption_key (config.json)")]);
+    configurerChiffrement({ cleConfig: "a\ud800", fichierCle });
+    expect(cleFernetPresente()).toBe(false);
+    configurerChiffrement({ cleEnv: "a\ud800", fichierCle });
+    expect(cleFernetPresente()).toBe(false);
+    expect(outcome(() => encrypt("x"))).toEqual({
+      thrown: ["EncryptionUnavailable", "Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY."],
+    });
+    expect(lines).toHaveLength(3);
+    expect(existsSync(join(dir, "db"))).toBe(false);
   });
 });
 

@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 
 import { ErreurPython } from "@elpis/common";
 
+import { Base64DecodeError } from "../src/base64";
 import { InvalidToken } from "../src/chiffrement";
+import { MissingServiceTokenError } from "../src/identite";
+import { Utf8EncodeError } from "../src/outils";
 import { brancherJournal } from "../src/ports";
 import type { Journal } from "../src/ports";
 
@@ -108,8 +111,12 @@ export const vecteurs = JSON.parse(
   readFileSync(new URL("./vecteurs/securite.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
 
+/** Refusals the old core raised as Python's `ValueError`, which the recorded vectors name (until step 4.g replaces them). */
+const RECORDED_AS_VALUE_ERROR = [Base64DecodeError, Utf8EncodeError, MissingServiceTokenError];
+
 export function categorie(e: unknown): string {
   if (e instanceof InvalidToken) return "InvalidToken";
+  if (RECORDED_AS_VALUE_ERROR.some((c) => e instanceof c)) return "ValueError";
   if (e instanceof ErreurPython) return e.type;
   return e instanceof Error ? e.name : typeof e;
 }

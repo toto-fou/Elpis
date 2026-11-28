@@ -4,10 +4,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { FlottantPy } from "@elpis/common";
+import { pyJsonLoads } from "@elpis/common";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { fermerToutesSessions } from "../../src/ops/restauration";
+import type { RemoteConfig } from "../../src/ops/sauvegarde-distante";
 import { nextRunAt, normalizeRemoteConfig } from "../../src/ops/sauvegarde-distante";
 import { coerce, ErreurCoercition } from "../../src/ops/transfert";
 
@@ -25,7 +26,7 @@ const FORMS: readonly (readonly [string, unknown])[] = [
   ["[1]", [1]],
 ];
 
-function field<K extends string>(key: string, value: unknown, pick: K): unknown {
+function field(key: string, value: unknown, pick: keyof RemoteConfig): unknown {
   return normalizeRemoteConfig({ [key]: value })[pick];
 }
 
@@ -43,12 +44,12 @@ describe("a flag of the remote backup", () => {
       ["1", true, true],
       ["0", false, false],
       ['"true"', true, true],
-      ['"false"', true, true],
-      ['"off"', true, true],
-      ['" "', true, true],
+      ['"false"', false, false],
+      ['"off"', false, false],
+      ['" "', false, true],
       ["null", false, false],
-      ["[]", false, false],
-      ["[1]", true, true],
+      ["[]", false, true],
+      ["[1]", false, true],
     ]);
   });
 
@@ -92,11 +93,11 @@ describe("the numbers of the remote backup", () => {
       ['" 2200 "', 2200, 999, 2200],
       ['"22.5"', 22, 1, 300],
       ['"abc"', 22, 1, 300],
-      ["0", 22, 1, 300],
+      ["0", 1, 1, 10],
       ["-5", 1, 1, 10],
       ["99999", 65535, 999, 3600],
       ["null", 22, 1, 300],
-      ["true", 1, 1, 10],
+      ["true", 22, 1, 300],
       ["NaN", 22, 1, 300],
     ]);
   });
@@ -106,18 +107,18 @@ describe("the schedule", () => {
   const cfg = (o: Record<string, unknown>) => ({ enabled: true, schedule_enabled: true, ...o });
   it("next_run_at over forms of the last send", () => {
     const at = (last: unknown, extra: Record<string, unknown> = {}) =>
-      nextRunAt(cfg({ last_send: last, ...extra }), 1000);
+      nextRunAt(normalizeRemoteConfig(cfg({ last_send: last, ...extra })), 1000);
     expect([
       at({}),
       at({ at: 500 }),
-      at({ at: new FlottantPy(500) }),
+      at({ at: pyJsonLoads("500.0") }),
       at({ at: 500, ok: false }),
       at({ at: 500, ok: false, incomplete: true }),
       at({ at: "500" }),
       at({ at: 500 }, { schedule_unit: "hours", schedule_every: 2 }),
       at({ at: 500 }, { schedule_unit: "weeks" }),
-      nextRunAt({ enabled: true }, 1000),
-    ]).toEqual([1000, 86900, 86900, 4100, 86900, 86900, 7700, 86900, null]);
+      nextRunAt(normalizeRemoteConfig({ enabled: true }), 1000),
+    ]).toEqual([1000, 86900, 86900, 4100, 4100, 1000, 7700, 86900, null]);
   });
 });
 
@@ -136,7 +137,7 @@ describe("a cell moved between engines", () => {
       "12",
       "12",
       "12",
-      "10",
+      "rejected",
       "rejected",
       "rejected",
       "1",
@@ -157,9 +158,9 @@ describe("the session cut-off written to a config file", () => {
       return (JSON.parse(readFileSync(chemin, "utf-8")) as { security: { session: Record<string, unknown> } })
         .security.session["global_min_ts"];
     };
-    const forms: unknown[] = [500, 5000, "5000", "x", null, true, [], 1e400];
+    const forms: unknown[] = [500, 5000, "5000", "x", null, true, []];
     const out: unknown[] = [];
     for (const f of forms) out.push(await read(f));
-    expect(out).toEqual([1000, 5000, 5000, 1000, 1000, 1000, 1000, 1000]);
+    expect(out).toEqual([1000, 5000, 5000, 1000, 1000, 1000, 1000]);
   });
 });

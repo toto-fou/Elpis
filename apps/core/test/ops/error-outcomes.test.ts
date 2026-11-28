@@ -184,7 +184,7 @@ describe("restore of entries whose names hold a NUL or a lone surrogate", () => 
 });
 
 describe("restore while config.json holds an escaped lone surrogate", () => {
-  it("the database is restored, the sessions cut is refused and reported, nothing aborts", async () => {
+  it("the database is restored and the sessions are cut, the surrogate written back escaped", async () => {
     writeFileSync(join(root, "config.json"), '{"note": "\\ud800"}');
     invalidateConfigCache();
     const p = join(root, "elpis-copie.db");
@@ -219,10 +219,12 @@ describe("restore while config.json holds an escaped lone surrogate", () => {
       },
       base,
     );
-    expect([r.restored, r.errors, r.dbReplaced]).toEqual([
-      ["db/app.db"],
-      ["db/app.db: 'utf-8' codec can't encode a lone surrogate"],
-      true,
-    ]);
+    expect([r.restored, r.errors, r.dbReplaced]).toEqual([["db/app.db"], [], true]);
+    const written = readFileSync(join(root, "config.json"), "utf-8");
+    expect(written.startsWith('{\n  "note": "\\ud800",\n  "security": {\n')).toBe(true);
+    expect(
+      (JSON.parse(written) as { security: { session: { global_min_ts: unknown } } }).security.session
+        .global_min_ts,
+    ).toEqual(expect.any(Number));
   });
 });

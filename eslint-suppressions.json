@@ -1498,7 +1498,7 @@
   },
   "apps/core/test/cli/admin-base.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/test/cli/admin-cycle.test.ts": {

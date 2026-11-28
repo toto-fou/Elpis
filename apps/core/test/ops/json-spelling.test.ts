@@ -38,21 +38,19 @@ afterAll(() => {
 describe("config.json rewritten by the session cut of a restore", () => {
   const file = (): string => join(root, "restore-config.json");
 
-  it("keeps non-ASCII text, writes the cut time and the other numbers as read, without a final newline", async () => {
+  it("keeps non-ASCII text, writes numbers as plain JSON numbers, long integers rounded, with a final newline", async () => {
     writeFileSync(file(), '{"app": {"name": "Élise", "ratio": 1.0, "big": 12345678901234567890}}\n');
     await fermerToutesSessions(file(), 1000);
     expect(readFileSync(file(), "utf-8")).toBe(
-      '{\n  "app": {\n    "name": "Élise",\n    "ratio": 1.0,\n    "big": 12345678901234567890\n  },\n' +
-        '  "security": {\n    "session": {\n      "global_min_ts": 1000.0\n    }\n  }\n}',
+      '{\n  "app": {\n    "name": "Élise",\n    "ratio": 1,\n    "big": 12345678901234567000\n  },\n' +
+        '  "security": {\n    "session": {\n      "global_min_ts": 1000\n    }\n  }\n}\n',
     );
   });
 
-  it("reads a bare NaN and writes it back; refuses text that is not JSON and leaves the file", async () => {
+  it("refuses a bare NaN and text that is not JSON, leaving the file", async () => {
     writeFileSync(file(), '{"x": NaN}');
-    await fermerToutesSessions(file(), 1000.5);
-    expect(readFileSync(file(), "utf-8")).toBe(
-      '{\n  "x": NaN,\n  "security": {\n    "session": {\n      "global_min_ts": 1000.5\n    }\n  }\n}',
-    );
+    await expect(fermerToutesSessions(file(), 1000.5)).rejects.toThrow(SyntaxError);
+    expect(readFileSync(file(), "utf-8")).toBe('{"x": NaN}');
     writeFileSync(file(), "{ broken");
     await expect(fermerToutesSessions(file(), 1000)).rejects.toThrow(SyntaxError);
     expect(readFileSync(file(), "utf-8")).toBe("{ broken");
@@ -60,12 +58,12 @@ describe("config.json rewritten by the session cut of a restore", () => {
 });
 
 describe("last remote backup send record", () => {
-  it("writes compact Python separators, non-ASCII as is, whole seconds as floats and a final newline", async () => {
+  it("writes compact JSON, non-ASCII as is, whole seconds as integers and a final newline", async () => {
     reglerSauvegardeDistantePourTests({ horloge: () => 1_764_000_000 });
     await recordLastSend(false, "sauvegarde-é.zip", "échec réseau", "manual");
     expect(readFileSync(lastSendPath(), "utf-8")).toBe(
-      '{"at": 1764000000.0, "ok": false, "filename": "sauvegarde-é.zip", "error": "échec réseau", ' +
-        '"trigger": "manual", "incomplete": false, "ok_at": 0.0}\n',
+      '{"at":1764000000,"ok":false,"filename":"sauvegarde-é.zip","error":"échec réseau",' +
+        '"trigger":"manual","incomplete":false,"ok_at":0}\n',
     );
   });
 });
@@ -78,7 +76,7 @@ describe("db-switch files read back", () => {
     );
     expect(jobStatus()).toEqual({ state: "done", step: "é", finished_at: 5, n: 12345678901234567000 });
     writeFileSync(cheminJob(), '{"state": "done", "x": NaN}');
-    expect(jobStatus()).toEqual({ state: "done", x: Number.NaN });
+    expect(jobStatus()).toEqual({ state: "idle" });
     writeFileSync(cheminJob(), "{ broken");
     expect(jobStatus()).toEqual({ state: "idle" });
     rmSync(cheminJob());

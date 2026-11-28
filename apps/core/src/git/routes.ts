@@ -9,7 +9,6 @@ import {
   strPy,
   urlsplit,
   veritePy,
-  ErreurPython,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -93,7 +92,7 @@ function schemaHttp(url: string): string {
     const s = (urlsplit(url).scheme || "").toLowerCase();
     return s === "http" ? s : "https";
   } catch (e) {
-    if (e instanceof RangeError || e instanceof ErreurPython) return "https";
+    if (e instanceof RangeError) return "https";
     throw e;
   }
 }

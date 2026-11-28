@@ -406,7 +406,7 @@
   },
   "apps/core/src/events/journal-commun.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/events/redemarrage.ts": {
@@ -444,7 +444,7 @@
   },
   "apps/core/src/git/connecteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/git/fournisseurs.ts": {
@@ -464,12 +464,12 @@
   },
   "apps/core/src/git/resolveur.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/git/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 9
     }
   },
   "apps/core/src/identity/reglages.ts": {
@@ -484,7 +484,7 @@
   },
   "apps/core/src/images/config.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/images/enrichissement.ts": {
@@ -769,7 +769,7 @@
   },
   "apps/core/src/observability/expected-errors.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/observability/journal-acces.ts": {
@@ -889,7 +889,7 @@
   },
   "apps/core/src/ops/travail-hote.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/ops/zip-disque.ts": {
@@ -1087,7 +1087,7 @@
   },
   "apps/core/src/routines/webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/secrets/migration-mcp.ts": {
@@ -1387,7 +1387,7 @@
   },
   "apps/core/src/voice/client.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/voice/config.ts": {

@@ -3,15 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import {
-  bestEffort,
-  ErreurJsonPy,
-  ErreurPython,
-  estDict,
-  pyJsonLoads,
-  texteJsonPy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, ErreurJsonPy, estDict, pyJsonLoads, texteJsonPy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
@@ -140,7 +132,7 @@ function detailHote(statut: number, contenu: Uint8Array): string {
       const corps = pyJsonLoads(texteJsonPy(contenu));
       return estDict(corps) ? corps["detail"] : undefined;
     },
-    (e) => e instanceof ErreurJsonPy || e instanceof ErreurPython,
+    (e) => e instanceof ErreurJsonPy,
   );
   return typeof detail === "string" && detail ? detail : `HTTP ${statut}`;
 }

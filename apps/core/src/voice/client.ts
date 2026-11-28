@@ -6,7 +6,6 @@ import * as tls from "node:tls";
 import {
   arrondiPy,
   ErreurLecturePy,
-  ErreurPython,
   pyJsonDumps,
   parseStoredJson,
   texteJsonPy,
@@ -115,12 +114,7 @@ export function texteHttpx(r: ReponseHttp): string {
 
 /** A body that is not JSON (or not readable as such). */
 function estErreurJson(e: unknown): boolean {
-  return (
-    e instanceof SyntaxError ||
-    e instanceof RangeError ||
-    e instanceof ErreurPython ||
-    e instanceof ErreurLecturePy
-  );
+  return e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurLecturePy;
 }
 
 /** The body as plain JSON values; a bare `NaN` or `Infinity` reads as `null`, other malformed text throws. */

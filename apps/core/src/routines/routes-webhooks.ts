@@ -3,15 +3,7 @@
 import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 
-import {
-  ErreurValidation,
-  estDict,
-  estErreurAnnulation,
-  HttpError,
-  intPy,
-  lire,
-  reprPy,
-} from "@elpis/common";
+import { ErreurValidation, estDict, estErreurAnnulation, HttpError, lire, reprPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { compteSuspendu, ligneUtilisateur } from "@elpis/auth";
@@ -30,7 +22,7 @@ import { readWebhookFilter } from "./rows-schema";
 import type { Routine } from "./rows-schema";
 import { brancheDe, CORPS_MAX, LimiteurDebit, payloadRepository, resumeEvenement } from "./webhooks";
 import type { Famille } from "../routes";
-import { entrees, py, reponseJsonPy } from "@elpis/http";
+import { intParam, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesWebhooks {
@@ -77,14 +69,11 @@ function hoteClient(req: FastifyRequest): string {
   return ip.startsWith("::ffff:") && ip.includes(".") ? ip.slice(7) : ip;
 }
 
-/** Id du chemin (422 s'il n'est pas entier) ; au-delà de 2^53, `null` plutôt que le 400 de l'E19 : pas d'oracle. */
+/** Path id: an integer (422 otherwise), or `null` for decimal digits beyond 2^53 where no routine can exist, so the reply is the same 202 (no oracle). */
 function idDuChemin(req: FastifyRequest): number | null {
-  try {
-    return entrees(req, { path: { routine_id: py.int() } }).path.routine_id;
-  } catch (e) {
-    if (e instanceof HttpError && e.statusCode === 400) return null;
-    throw e;
-  }
+  const text = parseParams(req, { path: { routine_id: textParam() } }).path.routine_id;
+  if (/^-?[0-9]+$/u.test(text) && !Number.isSafeInteger(Number(text))) return null;
+  return parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;
 }
 
 /** True when arrays or objects nest deeper than `max` levels (iterative, so any depth is measured). */
@@ -132,7 +121,7 @@ function authentifier(req: FastifyRequest, secret: string, brut: Buffer): [boole
     entete(req, "x-webhook-signature")
   ).trim();
   if (sig.toLowerCase().startsWith("sha256=")) sig = sig.slice("sha256=".length);
-  const parRequete = entrees(req, { query: { token: py.str().defaut("") } }).query.token;
+  const parRequete = parseParams(req, { query: { token: textParam().default("") } }).query.token;
   const jeton = (entete(req, "x-webhook-token") || parRequete).trim();
   const nature = sig ? "signature" : jeton ? "token" : "absent";
   if (sig) {
@@ -152,7 +141,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
   const debit = new LimiteurDebit();
   const livraisons = new WeakMap<FastifyRequest, Livraison>();
   const ok = (rep: FastifyReply, extra: Dict = {}): FastifyReply =>
-    reponseJsonPy(rep.code(202), { ok: true, ...extra });
+    rep.code(202).send({ ok: true, ...extra });
 
   /** Avant toute lecture, comme Python : chemin (422), débit (429), longueur annoncée (413) ; puis lecture bornée en flux. */
   async function lireLivraison(
@@ -161,12 +150,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
   ): Promise<Livraison> {
     const id = idDuChemin(req);
     if (debit.limite(hoteClient(req))) throw new ReponseWebhook(429, { ok: false, error: "rate limited" });
-    let annonce: number;
-    try {
-      annonce = intPy(req.headers["content-length"] || 0);
-    } catch {
-      annonce = 0;
-    }
+    const annonce = Number(req.headers["content-length"] ?? 0);
     if (annonce > CORPS_MAX) throw new ReponseWebhook(413, TROP_GROS);
     const morceaux: Buffer[] = [];
     let total = 0;
@@ -204,7 +188,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
     const payload = lirePayload(brut);
     if (payload === null) {
       log.warn(`[webhooks] payload nested too deep routine=${id} ip=${ip}`);
-      return reponseJsonPy(rep.code(400), TOO_DEEP);
+      return rep.code(400).send(TOO_DEEP);
     }
     const champEvent = lire(payload, "event");
     if (!event && typeof champEvent === "string") event = champEvent.trim().toLowerCase();
@@ -227,10 +211,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
       log.warn(
         `[webhooks] routine=${id} : lancement échoué (${exc}) — dédup retirée, l'émetteur peut retenter`,
       );
-      return reponseJsonPy(rep.code(503), {
-        ok: false,
-        error: "lancement temporairement impossible, retentez",
-      });
+      return rep.code(503).send({ ok: false, error: "lancement temporairement impossible, retentez" });
     }
     if (runId === null) return ok(rep, { skipped: true });
     log.info(`[webhooks] routine=${id} run=${runId} event=${event || "?"} ip=${ip}`);
@@ -241,7 +222,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
     nom: "webhooks",
     contexte: (app) => {
       app.setErrorHandler((erreur, req, rep) => {
-        if (erreur instanceof ReponseWebhook) return reponseJsonPy(rep.code(erreur.statut), erreur.corps);
+        if (erreur instanceof ReponseWebhook) return rep.code(erreur.statut).send(erreur.corps);
         const statut = (erreur as { statusCode?: unknown } | null)?.statusCode;
         if (erreur instanceof HttpError || erreur instanceof ErreurValidation) throw erreur;
         if (typeof statut === "number" && statut >= 400 && statut < 500) throw erreur;

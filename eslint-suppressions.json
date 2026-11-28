@@ -867,7 +867,7 @@
   },
   "apps/core/src/routines/magasin.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/routines/planificateur.ts": {
@@ -877,17 +877,7 @@
   },
   "apps/core/src/routines/routes-webhooks.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/core/src/routines/routes.ts": {
-    "elpis/no-python-shim": {
-      "count": 8
-    }
-  },
-  "apps/core/src/routines/validation.ts": {
-    "elpis/no-python-shim": {
-      "count": 8
+      "count": 2
     }
   },
   "apps/core/src/routines/webhooks.ts": {

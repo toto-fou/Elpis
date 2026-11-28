@@ -201,5 +201,6 @@ export { bestEffort, bestEffortDetached, isErrno, resetWarnThrottle, warnThrottl
 export { readEach, readOne } from "./read-items";
 export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slicing";
 export { decimalFromText, integerFromText } from "./number-text";
+export { fixedText, generalText } from "./number-format";
 export { trimWhiteSpace } from "./white-space";
 export { encodeUtf8Strict, Utf8EncodeError } from "./utf8-strict";

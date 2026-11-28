@@ -9,8 +9,6 @@ import {
   ErreurJsonPy,
   ErreurPython,
   estDict,
-  estErreurPython,
-  FlottantPy,
   floatPy,
   fnmatchPy,
   intPy,
@@ -162,34 +160,6 @@ export function unquote(s: unknown): string {
 
 export function asStr(v: unknown, defaut = ""): string {
   return v === null || v === undefined ? defaut : unquote(v);
-}
-
-const estEntierPy = (v: unknown): boolean =>
-  typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v));
-
-/** `"5"`, `5.0`, `" 5 "`, `'"5"'` → 5 ; `defaut` sur tout ce qui ne se lit pas (`inf` lève comme `int(float)`). */
-export function asInt(v: unknown, defaut: number | null = null): number | bigint | null {
-  if (typeof v === "boolean") return v ? 1 : 0;
-  if (estEntierPy(v)) return v as number | bigint;
-  if (v instanceof FlottantPy && Number.isInteger(v.valeur)) return v.valeur;
-  try {
-    return intPy(floatPy(unquote(v)));
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return defaut;
-    throw e;
-  }
-}
-
-const VRAIS = new Set(["true", "1", "yes", "y", "on", "oui"]);
-const FAUX = new Set(["false", "0", "no", "n", "off", "non", ""]);
-
-export function asBool(v: unknown, defaut = false): boolean {
-  if (typeof v === "boolean") return v;
-  if (v === null || v === undefined) return defaut;
-  const s = unquote(v).toLowerCase();
-  if (VRAIS.has(s)) return true;
-  if (FAUX.has(s)) return false;
-  return defaut;
 }
 
 /** Liste réelle telle quelle, liste JSON en texte décodée, scalaire enveloppé. */

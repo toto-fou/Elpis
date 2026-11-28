@@ -2,24 +2,23 @@
 /** apps/core/src/tools/mcp/famille-chart.ts — famille `chart` servie en processus : 30 outils `chart_<type>` et ressource `chart://` (port de llm_core/tools/chart_tools.py). */
 import { egalPy, ErreurPython, estDict, intPy, messageErreurOs, pyJsonDumps, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { py } from "@elpis/http";
-import type { SchemaPy } from "@elpis/http";
 import {
   err,
   getChatId,
   getUsername,
   ok,
-  outilDuGolden,
+  typedToolFromGolden,
   safeUsername as safeUsernameToolkit,
   tokenIdentity,
 } from "@elpis/mcp-tools";
 import type {
   ContexteAppel,
-  DefinitionOutil,
   DefinitionRessource,
   FamilleAEnregistrer,
   Golden,
+  ToolDefinition,
 } from "@elpis/mcp-tools";
+import { CHART_FLAGS, chartArgumentsSchema } from "./chart-arguments-schema";
 import golden from "./chart.golden.json" with { type: "json" };
 
 import {
@@ -108,23 +107,11 @@ export function finish(kind: string, args: Dict, ctx: ContexteAppel | null): Dic
   return ok({ ref: `!${chartId}`, chart_id: chartId, ...reste });
 }
 
-const BOOLEENS = new Set(["horizontal", "show_values", "trend"]);
-
-/** Signature Python de `chart_<type>` : `data` requis, `title: str`, trois booléens, le reste `Any` (lecture tolérante du moteur). */
-function signatureChart(options: readonly string[]): Record<string, SchemaPy<unknown>> {
-  const signature: Record<string, SchemaPy<unknown>> = { data: py.any(), title: py.str().defaut("") };
-  for (const nom of options)
-    signature[nom] = BOOLEENS.has(nom)
-      ? py.bool().defaut(PARAM_DEFAULTS[nom] as boolean)
-      : py.any().defaut(PARAM_DEFAULTS[nom]);
-  return signature;
-}
-
 /** Seuls les arguments réellement donnés partent au moteur (une valeur par défaut produirait des « corrections » parasites) ; les `Any` gardent leur forme reçue. */
 function argumentsMoteur(noms: readonly string[], valeurs: Dict, brut: Dict): Dict {
   const args: Dict = {};
   for (const nom of noms) {
-    const reçu = !BOOLEENS.has(nom) && nom !== "title" && Object.hasOwn(brut, nom);
+    const reçu = !CHART_FLAGS.has(nom) && nom !== "title" && Object.hasOwn(brut, nom);
     const v = reçu ? brut[nom] : valeurs[nom];
     if (Object.hasOwn(PARAM_DEFAULTS, nom) && egalPy(v, PARAM_DEFAULTS[nom])) continue;
     if (v !== null && v !== undefined) args[nom] = v;
@@ -133,13 +120,11 @@ function argumentsMoteur(noms: readonly string[], valeurs: Dict, brut: Dict): Di
 }
 
 /** Les 30 outils `chart_<type>`, définitions figées par le golden. */
-export function outilsChart(): DefinitionOutil[] {
+export function outilsChart(): ToolDefinition[] {
   return [...PER_TYPE].map(([kind, [, , options]]) => {
-    const signature = signatureChart(options);
-    const noms = Object.keys(signature);
-    return outilDuGolden(golden as unknown as Golden, `chart_${kind}`, {
-      signature,
-      motsClesSeuls: true,
+    const noms = ["data", "title", ...options];
+    return typedToolFromGolden(golden as unknown as Golden, `chart_${kind}`, {
+      arguments: chartArgumentsSchema(options),
       traiter: (valeurs, ctx, brut) => finish(kind, argumentsMoteur(noms, valeurs, brut), ctx),
     });
   });

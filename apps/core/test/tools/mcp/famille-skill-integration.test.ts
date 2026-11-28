@@ -177,9 +177,7 @@ describe("famille skill servie en processus", () => {
       });
       const invalide = (await client.appelerOutil("skill_get", {}, { meta, signal })) as Dict;
       expect(invalide["isError"]).toBe(true);
-      expect(((invalide["content"] as Dict[])[0] as Dict)["text"]).toContain(
-        "1 validation error for call[skill_get]",
-      );
+      expect(((invalide["content"] as Dict[])[0] as Dict)["text"]).toContain("skill_get: name: required");
     } finally {
       await client.fermer();
     }

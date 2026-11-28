@@ -21,9 +21,13 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { borne } from "./appel";
 import type { ServicesBrowser } from "./appel";
+import type { pwMemoryArgumentsSchema } from "./browser-arguments-schema";
+import type { z } from "zod";
+
+type MemoryArgs = z.output<typeof pwMemoryArgumentsSchema>;
 
 /** `page` : éléments connus d'une page, fiables d'abord, plafonnés à `limit` (200 au plus). */
-async function elementsDePage(ax: Base, site: string, chemin: string, limit: unknown): Promise<Dict> {
+async function elementsDePage(ax: Base, site: string, chemin: string, limit: number): Promise<Dict> {
   const page = (await loadDomTree(ax, site, { path: chemin })).get(chemin);
   const elements: Dict[] = [];
   for (const n of page?.byId.values() ?? [])
@@ -53,22 +57,16 @@ async function elementsDePage(ax: Base, site: string, chemin: string, limit: unk
 }
 
 /** Requête `op` sur la mémoire AX ; arguments manquants refusés avec leur message Python. */
-async function interroger(ax: Base, op: string, a: Dict): Promise<unknown> {
-  const site = a["site"] as string;
+async function interroger(ax: Base, op: string, a: MemoryArgs): Promise<unknown> {
+  const site = a.site;
   if (op === "sites") {
     // Sites venus des pages visitées : rendus inertes et bornés ; les identifiants sont au coffre (bloc `<secrets>`), jamais ici.
     const sites = (await listSitesWithStats(ax)).map((r) => ({ ...r, site: cheminInerte(r["site"]) }));
     return { op: "sites", count: sites.length, sites };
   }
   if (op === "path") {
-    if (!site || !a["to_path"]) return errPw("path requires site= and to_path=");
-    const r = await findPath(
-      ax,
-      site,
-      a["to_path"] as string,
-      (a["from_path"] as string) || null,
-      borne(a["max_depth"], 1, 12),
-    );
+    if (!site || !a.to_path) return errPw("path requires site= and to_path=");
+    const r = await findPath(ax, site, a.to_path, a.from_path || null, borne(a.max_depth, 1, 12));
     const steps = (r["steps"] as Dict[]).map((e) => ({
       ...e,
       from: cheminInerte(e["from"]),
@@ -86,29 +84,27 @@ async function interroger(ax: Base, op: string, a: Dict): Promise<unknown> {
     };
   }
   if (op === "find") {
-    if (!site || !a["query"]) return errPw("find requires site= and query=");
-    const matches = (await searchNodes(ax, site, a["query"] as string, borne(a["limit"], 1, 100))).map(
-      (m) => ({
-        ...m,
-        path: cheminInerte(m["path"]),
-        role: roleInerte(m["role"]),
-        name: nomInerte(m["name"]),
-        selector: selecteurInerte(m["selector"] as { value?: unknown } | null),
-      }),
-    );
-    return { op: "find", site, query: a["query"], count: matches.length, matches };
+    if (!site || !a.query) return errPw("find requires site= and query=");
+    const matches = (await searchNodes(ax, site, a.query, borne(a.limit, 1, 100))).map((m) => ({
+      ...m,
+      path: cheminInerte(m["path"]),
+      role: roleInerte(m["role"]),
+      name: nomInerte(m["name"]),
+      selector: selecteurInerte(m["selector"] as { value?: unknown } | null),
+    }));
+    return { op: "find", site, query: a.query, count: matches.length, matches };
   }
   if (op === "page") {
-    if (!site || !a["path"]) return errPw("page requires site= and path=");
-    return elementsDePage(ax, site, a["path"] as string, a["limit"]);
+    if (!site || !a.path) return errPw("page requires site= and path=");
+    return elementsDePage(ax, site, a.path, a.limit);
   }
   return errPw(`unknown action ${reprPy(op)}`, "use: sites|path|find|page");
 }
 
 /** `pw_memory` : sans session ni service navigateur ; mémoire AX éteinte (base de l'hôte absente) = refus. */
 export function pwMemory(s: ServicesBrowser) {
-  return async (a: Dict, _ctx: ContexteAppel): Promise<unknown> => {
-    const op = first(a["action"], a["op"]);
+  return async (a: MemoryArgs, _ctx: ContexteAppel): Promise<unknown> => {
+    const op = first(a.action, a.op);
     if (!op)
       return errPw("action_required", "", {
         message: "pw_memory needs to know WHICH query to run.",

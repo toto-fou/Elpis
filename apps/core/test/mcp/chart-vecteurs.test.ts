@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { validerArguments } from "@elpis/mcp-tools";
+import { parseToolArguments } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -71,10 +71,11 @@ function rejouer(c: Cas): { resultat: string; fichiers: Record<string, string> }
   const outil = outilsChart().find((o) => o.nom === c.outil);
   if (outil === undefined) throw new Error(`outil absent : ${c.outil}`);
   const args = pyJsonLoads(c.args ?? "{}") as Dict;
-  const r = validerArguments({ fonction: outil.nom, parametres: outil.signature, motsClesSeuls: true }, args);
-  if (!r.ok) throw new Error(r.texte);
+  if (!("arguments" in outil)) throw new Error(`outil sans schéma : ${c.outil}`);
+  const r = parseToolArguments(outil.nom, outil.arguments, args);
+  if (!r.ok) throw new Error(JSON.stringify(r.refusal));
   try {
-    obtenu = outil.traiter(r.valeurs, (c.meta ? { meta: c.meta } : null) as unknown as ContexteAppel, args);
+    obtenu = outil.traiter(r.value, (c.meta ? { meta: c.meta } : null) as unknown as ContexteAppel, args);
   } catch (e) {
     obtenu = e instanceof ErreurPython ? { exception: e.type, message: e.message } : { exception: String(e) };
   }

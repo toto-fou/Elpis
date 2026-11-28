@@ -6,7 +6,7 @@ import path from "node:path";
 
 import { comparePointsDeCode, urlsplit, urlunsplit, estDict, reprPy, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
+import { config, parseJsonPy } from "@elpis/config";
 
 import { APP_FAMILIES, FAMILY_CATEGORY, FAMILY_NAMES, parseFamilies } from "./familles";
 import {
@@ -1087,7 +1087,7 @@ export function load(force = false): Manifest {
     let text = "";
     try {
       text = lireTexteUtf8(p);
-      raw = JSON.parse(text);
+      raw = parseJsonPy(text);
     } catch (e) {
       errors.push(`${path.basename(p)} illisible : ${e instanceof Error ? e.message : String(e)}`);
       raw = null;

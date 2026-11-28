@@ -3851,7 +3851,7 @@
   },
   "packages/mcp/src/manifeste.ts": {
     "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "packages/mcp/src/outils.ts": {

@@ -33,6 +33,7 @@ import {
   splitPy,
   warnThrottled,
   safeSlice,
+  integerFromText,
 } from "@elpis/common";
 import { config, configFile, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import type { ExecutorsSection } from "@elpis/config";
@@ -163,8 +164,7 @@ export function loadAdminConfig(): ConfigSandbox {
 
 /** `{{.State.ExitCode}}` as Docker prints it, a decimal integer; `null` for any other text. */
 function exitCodeOf(text: string): number | null {
-  const t = text.trim();
-  return /^-?[0-9]+$/u.test(t) ? Number(t) : null;
+  return integerFromText(text.trim(), { trim: false, sign: "minus", unbounded: true }) ?? null;
 }
 
 /** `resolve_network_profile_id` : imposition de l'admin, sinon choix du compte, sinon « isolated ». */

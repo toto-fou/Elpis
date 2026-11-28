@@ -6,7 +6,7 @@ import type { FileHandle } from "node:fs/promises";
 import { isIP } from "node:net";
 import { join } from "node:path";
 
-import { HttpError, isErrno, warnThrottled } from "@elpis/common";
+import { HttpError, isErrno, warnThrottled, integerFromText } from "@elpis/common";
 import { FICHIER_AUDIT, issueParDefaut, JOUR_AUDIT } from "@elpis/security";
 import type { IssueAudit } from "@elpis/security";
 import type { EvenementJournal, PageJournal as PageJournalContrat } from "@elpis/contracts";
@@ -98,7 +98,8 @@ export function filtreJournal(f: FiltresJournal): (e: EntreeJournal, brute: stri
   const action = f.action?.trim() || null;
   const prefixe = action === null ? "" : action.endsWith(".") ? action : `${action}.`;
   const qui = f.utilisateur?.trim() || null;
-  const uid = qui !== null && /^\d+$/u.test(qui) ? Number(qui) : null;
+  const uid =
+    qui === null ? null : (integerFromText(qui, { trim: false, sign: "none", unbounded: true }) ?? null);
   const nom = qui?.toLowerCase() ?? null;
   const ip = f.ip?.trim() || null;
   const texte = f.texte?.trim().toLowerCase() || null;
@@ -134,7 +135,10 @@ export function prefiltreJournal(f: FiltresJournal, champs = false): ((ligne: Bu
     .filter((v) => v !== null)
     .map((v) => Buffer.from(v, "latin1"));
   const qui = champs ? litteral(f.utilisateur) : null;
-  const nom = qui !== null && !/^\d+$/u.test(qui) ? qui.toLowerCase() : null;
+  const nom =
+    qui !== null && integerFromText(qui, { trim: false, sign: "none", unbounded: true }) === undefined
+      ? qui.toLowerCase()
+      : null;
   if (texte === null && exacts.length === 0 && nom === null) return null;
   return (ligne) => {
     const sansEchappement = (exacts.length > 0 || nom !== null) && !ligne.includes(0x5c);

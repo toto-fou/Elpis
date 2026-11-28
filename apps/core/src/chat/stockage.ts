@@ -21,6 +21,7 @@ import {
   safeSlice,
   Utf8EncodeError,
   warnThrottled,
+  integerFromText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { maxRecentChats } from "@elpis/config";
@@ -366,8 +367,8 @@ function fusionnerSuffixes(
   if (estDict(actuels)) for (const k of clesOrdonnees(actuels)) poserCle(fusion, k, actuels[k]);
   if (depuisRang !== null && depuisRang !== undefined) {
     for (const k of [...clesOrdonnees(fusion)]) {
-      const head = k.split(":", 1)[0] ?? "";
-      if (/^[0-9]+$/u.test(head) && Number(head) >= Math.trunc(depuisRang)) delete fusion[k];
+      const rank = integerFromText(k.split(":", 1)[0] ?? "", { trim: false, sign: "none", unbounded: true });
+      if (rank !== undefined && rank >= Math.trunc(depuisRang)) delete fusion[k];
     }
   }
   if (ajouts) {

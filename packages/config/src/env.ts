@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/src/env.ts — environment variables read as text, integer, decimal or boolean: unset or blank does not override config.json, other text of the wrong kind is warned once and does not either. */
+import { decimalFromText, integerFromText } from "@elpis/common";
+
 import type { Env } from "./brut";
-import { booleanFromText, decimalFromText, integerFromText, isUnset } from "./config-file-schema";
+import { booleanFromText, isUnset } from "./config-file-schema";
 import { reportEnvFallback } from "./report";
 
 function read<T>(

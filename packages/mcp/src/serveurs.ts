@@ -11,9 +11,10 @@ import {
   reprPy,
   texteNet,
   warnThrottled,
+  integerFromText,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { integerFromText, parseJsonPy } from "@elpis/config";
+import { parseJsonPy } from "@elpis/config";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/security";
 

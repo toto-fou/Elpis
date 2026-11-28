@@ -15,6 +15,7 @@ import {
 import path from "node:path";
 
 import { bestEffort, isErrno } from "./errors";
+import { integerFromText } from "./number-text";
 
 /** Groupe des données des services (`ELPIS_GROUPE_DONNEES`), `null` en compte unique. */
 export function groupeDonnees(): string | null {
@@ -44,7 +45,11 @@ function gidDansAnnuaire(nom: string): number | null {
   if (texte === undefined) return null;
   for (const ligne of texte.split("\n")) {
     const [n, , g] = ligne.split(":");
-    if (n === nom && g !== undefined && /^\d+$/u.test(g)) return Number(g);
+    const gid =
+      n === nom && g !== undefined
+        ? integerFromText(g, { trim: false, sign: "none", unbounded: true })
+        : undefined;
+    if (gid !== undefined) return gid;
   }
   return null;
 }
@@ -53,7 +58,11 @@ const gidsConnus = new Map<string, number | null>();
 
 /** GID d'un groupe nommé par l'environnement : valeur numérique, sinon `/etc/group` (mis en cache), `null` s'il est introuvable. */
 function gidDuNom(nom: string): number | null {
-  if (!gidsConnus.has(nom)) gidsConnus.set(nom, /^\d+$/u.test(nom) ? Number(nom) : gidDansAnnuaire(nom));
+  if (!gidsConnus.has(nom))
+    gidsConnus.set(
+      nom,
+      integerFromText(nom, { trim: false, sign: "none", unbounded: true }) ?? gidDansAnnuaire(nom),
+    );
   return gidsConnus.get(nom) ?? null;
 }
 

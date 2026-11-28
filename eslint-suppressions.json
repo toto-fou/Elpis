@@ -594,7 +594,7 @@
   },
   "apps/core/src/llm/providers/openai-compat.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/llm/routes.ts": {

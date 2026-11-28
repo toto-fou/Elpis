@@ -12,13 +12,13 @@ import {
   pyJsonLoads,
   trimEndChars,
   urlsplit,
+  decimalFromText,
 } from "@elpis/common";
 import {
   cheminCopieConfigJson,
   config,
   configFileOf,
   configView,
-  decimalFromText,
   sousVerrouConfigJson,
   writeConfigJson,
   writeTextAtomic,

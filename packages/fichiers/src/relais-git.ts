@@ -29,6 +29,7 @@ import {
   urlsplit,
   warnThrottled,
   trimEndChars,
+  integerFromText,
 } from "@elpis/common";
 import type { UrlDecoupee } from "@elpis/common";
 import { O_PATH } from "@elpis/security";
@@ -665,8 +666,8 @@ function nettoyer(dossier: string): void {
   for (const nom of noms) {
     if (!nom.endsWith(".sock")) continue;
     const tige = nom.slice(0, -".sock".length);
-    if (!/^[+-]?\d+$/u.test(tige.trim())) continue;
-    const pid = Number(tige);
+    const pid = integerFromText(tige.trim(), { trim: false, unbounded: true });
+    if (pid === undefined) continue;
     if (pid === process.pid) continue;
     try {
       process.kill(pid, 0);

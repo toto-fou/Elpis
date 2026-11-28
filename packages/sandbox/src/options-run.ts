@@ -3,10 +3,10 @@
 import { lstat, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { trimEndChars } from "@elpis/common";
+import { trimEndChars, trimWhiteSpace } from "@elpis/common";
 
 import { warnUnlessAbsent } from "./absence";
-import { config, pyPath, trimWhiteSpace } from "@elpis/config";
+import { config, pyPath } from "@elpis/config";
 
 /** Options à valeur admises telles quelles. */
 const SIMPLES = new Set([

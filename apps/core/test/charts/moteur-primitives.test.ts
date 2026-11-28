@@ -172,6 +172,14 @@ describe("robustesse des expressions régulières", () => {
   });
 });
 
+describe("number text past the doubles", () => {
+  it("is a coerced cell without a value", () => {
+    const n = toNumber("9".repeat(400));
+    expect([n.value, n.unit, n.coerced]).toEqual([null, null, true]);
+    expect(toNumber("x".repeat(3)).coerced).toBe(false);
+  });
+});
+
 describe("lecture des lignes", () => {
   it("toRecords : toutes les formes de données", () => {
     for (const e of V.enregistrements as any[]) {

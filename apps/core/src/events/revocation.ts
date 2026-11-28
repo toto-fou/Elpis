@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/revocation.ts — `apply_session_revocation` : les flux déjà ouverts d'un compte révoqué se ferment. */
+import { integerFromText } from "@elpis/common";
 import type { Journal } from "../journal";
 import type { Message, SystemEvents } from "./systeme";
 
@@ -23,10 +24,10 @@ function accountId(raw: unknown): number | undefined {
   const n =
     typeof raw === "number"
       ? raw
-      : typeof raw === "string" && /^[0-9]+$/u.test(raw)
-        ? Number(raw)
-        : Number.NaN;
-  return Number.isSafeInteger(n) ? n : undefined;
+      : typeof raw === "string"
+        ? integerFromText(raw, { trim: false, sign: "none" })
+        : undefined;
+  return n !== undefined && Number.isSafeInteger(n) ? n : undefined;
 }
 
 /** `{"type": "session_revoked", "uid": N|null}` : `session_expired` puis fermeture ; avec `sid`, les seuls flux de cette session (les autres se ferment à leur revalidation) ; idempotent. */

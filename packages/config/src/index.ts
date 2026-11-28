@@ -9,10 +9,8 @@ export {
   absentWhenNull,
   absentWhenUnset,
   booleanFromText,
-  decimalFromText,
   failClosed,
   int,
-  integerFromText,
   intOrUnset,
   parseConfigFile,
   parseJsonFile,
@@ -41,7 +39,6 @@ export type {
   ToolEntry,
   ValeursBudget,
 } from "./context-config-schema";
-export { trimWhiteSpace } from "./white-space";
 export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config-file-schema";
 export { envFlag, envFloat, envInt, envText } from "./env";
 export * from "./contexte";

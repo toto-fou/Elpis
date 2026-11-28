@@ -22,6 +22,7 @@ import {
   groupeDonnees,
   reprPy,
   trimEndChars,
+  trimWhiteSpace,
 } from "@elpis/common";
 import { avecVerrouSync } from "@elpis/locks";
 
@@ -43,7 +44,6 @@ import {
 import type { Env } from "./brut";
 import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./config-file-schema";
 import type { ConfigFile, DesktopTargetEntry, LocalToolsOverride } from "./config-file-schema";
-import { trimWhiteSpace } from "./white-space";
 import { envFlag, envFloat, envInt, envText } from "./env";
 import { reportConfigFallbacks } from "./report";
 

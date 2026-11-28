@@ -12,16 +12,16 @@ import {
   pyJsonLoads,
   veritePy,
   warnThrottled,
+  integerFromText,
+  trimWhiteSpace,
 } from "@elpis/common";
 import {
   config,
   CONFIG_ILLISIBLE,
   configFile,
-  integerFromText,
   DB_BACKENDS_RETIRED,
   lireConfigDisque,
   sousVerrouConfigJson,
-  trimWhiteSpace,
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";

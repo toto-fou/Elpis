@@ -2,6 +2,7 @@
 /** apps/core/src/relay/apercu.ts — jeton d'URL de l'aperçu « Web » (`/api/sandbox/pv|pvs/<jeton>/…`), port de preview_token.py. */
 import { createHash, createHmac } from "node:crypto";
 
+import { integerFromText } from "@elpis/common";
 import { config } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/security";
 
@@ -54,8 +55,8 @@ export function makePreviewToken(userId: number, ttl = TTL_S, options: OptionsJe
 
 /** The number a token field spells exactly as `String(n)` writes it (ASCII digits, no sign, no leading zero), `null` otherwise: the signature covers that spelling only. */
 function wholeNumber(text: string): number | null {
-  const n = /^(?:0|[1-9][0-9]*)$/u.test(text) ? Number(text) : Number.NaN;
-  return Number.isSafeInteger(n) ? n : null;
+  const n = integerFromText(text);
+  return n !== undefined && n >= 0 && String(n) === text ? n : null;
 }
 
 /** Identifier of the token, or `null` (shape, signature, expired); a signature that is not in the canonical form is refused. */

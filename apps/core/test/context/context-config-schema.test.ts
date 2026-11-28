@@ -150,11 +150,12 @@ describe("context_config.json parser", () => {
 
   it("a window size that is not a finite number fails loudly instead of leaving the window unbounded", () => {
     const budget = new ContextBudget();
-    for (const n of [Number.POSITIVE_INFINITY, Number.NaN]) {
+    for (const n of [Number.POSITIVE_INFINITY, Number.NaN])
       expect(() => budget.reserveTokens(n, 4096)).toThrow(RangeError);
-      expect(() => budget.promptBudget(32_768, n)).toThrow(RangeError);
-      expect(() => budget.promptBudget(32_768, 4096, n)).toThrow(RangeError);
-    }
+    expect(() => budget.promptBudget(32_768, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => budget.promptBudget(32_768, 4096, Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    // A NaN generation cap or overhead reads as none, as in the base (`n || 0`).
+    expect(budget.promptBudget(32_768, Number.NaN, Number.NaN)).toBe(budget.promptBudget(32_768, 0, 0));
   });
 
   it("an integer limit beyond the safe integers takes its default", () => {

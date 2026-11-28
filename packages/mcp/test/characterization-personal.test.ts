@@ -11,16 +11,18 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   brancherCoffreMcp,
   brancherGardeUrl,
-  mergePersonalMcp,
-  personalPublic,
-  personalToConfig,
-  prechaufferGardeUrl,
   resolveForAgents,
-  secretsPerso,
   serveurDePortee,
   StdioRefused,
   UrlNotAllowed,
 } from "../src";
+import {
+  mergePersonalMcp,
+  personalPublic,
+  personalToConfig,
+  prechaufferGardeUrl,
+  secretsPerso,
+} from "./personal-aides";
 import type { EtatSecrets, SecretsServeur } from "../src";
 import { oublierVerdictsUrl } from "../src/serveurs";
 import { coffreSimule } from "./aides";
@@ -167,18 +169,15 @@ describe("odd forms", () => {
 });
 
 const ODD_OUTCOMES: Record<string, string> = {
-  "URL not text":
-    '{"public":{"id":"a","type":"http","url":5,"has_auth":false,"headers":[],"env":[]},"config":{},"configTrusted":{}}',
+  "URL not text": '{"public":{},"config":{},"configTrusted":{}}',
   "unknown type":
     '{"public":{"id":"a","type":"ftp","url":"https://x.example/mcp","has_auth":false,"headers":[],"env":[]},"config":{"id":"a","type":"ftp","url":"https://x.example/mcp"},"configTrusted":{"id":"a","type":"ftp","url":"https://x.example/mcp"}}',
   "numeric id":
     '{"public":{"id":7,"type":"http","url":"https://x.example/mcp","has_auth":false,"headers":[],"env":[]},"config":{"id":7,"type":"http","url":"https://x.example/mcp"},"configTrusted":{"id":7,"type":"http","url":"https://x.example/mcp"}}',
-  "id as a boolean":
-    '{"public":{"id":true,"type":"http","url":"https://x.example/mcp","has_auth":false,"headers":[],"env":[]},"config":{},"configTrusted":{}}',
+  "id as a boolean": '{"public":{},"config":{},"configTrusted":{}}',
   "visible as text":
     '{"public":{"id":"a","type":"http","url":"https://x.example/mcp","visible":"false","has_auth":false,"headers":[],"env":[]},"config":{"id":"a","type":"http","url":"https://x.example/mcp"},"configTrusted":{"id":"a","type":"http","url":"https://x.example/mcp"}}',
-  "name as a number":
-    '{"public":{"id":"a","name":5,"type":"http","url":"https://x.example/mcp","has_auth":false,"headers":[],"env":[]},"config":{},"configTrusted":{}}',
+  "name as a number": '{"public":{},"config":{},"configTrusted":{}}',
   "not an object": '{"public":{},"config":{},"configTrusted":{}}',
   "a list": '{"public":{},"config":{},"configTrusted":{}}',
   null: '{"public":{},"config":{},"configTrusted":{}}',

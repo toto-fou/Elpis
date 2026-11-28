@@ -12,22 +12,24 @@ import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import {
-  appliquerSecretsPerso,
   brancherGardeUrl,
   createShared,
   deleteShared,
   getShared,
   listShared,
-  mergePersonalMcp,
-  personalPublic,
-  personalToConfig,
   resolveConfig,
   resolveForAgents,
   resolvePersonal,
-  secretsPerso,
   SecretMcpIndisponible,
   updateShared,
 } from "@elpis/mcp";
+import {
+  appliquerSecretsPerso,
+  mergePersonalMcp,
+  personalPublic,
+  personalToConfig,
+  secretsPerso,
+} from "@elpis/mcp/test";
 import type { EtatSecrets } from "@elpis/mcp";
 import type { Dict } from "@elpis/common";
 import {

@@ -126,7 +126,10 @@ function normaliser(texte: unknown): unknown {
 }
 
 /** Étapes où le Python répond 500 (réglages ou configuration d'instance mal formés) et le core 200 : défauts Python corrigés en TS. */
-const CORRIGES_EN_TS = new Set([127, 155, 156, 159]);
+// 131: the stored mcp_servers document of that account is not a list; Python raised on it, the typed reader reads it as no server.
+const CORRIGES_EN_TS = new Set([127, 131, 155, 156, 159]);
+// Retired row: the id "shared:\u0663" (a non-ASCII digit) was read as 3 through Python's int(); it is no shared id.
+const CHIFFRE_NON_ASCII = new Set([58]);
 
 /** Step whose session holds a text `user_id`: no longer a session (retired row: Python read the id with int()). */
 const SESSION_TEXT_ID = new Set([182]);
@@ -401,6 +404,8 @@ describe.each(MOTEURS)("différentiel contre create_app() (%s)", (moteur) => {
       // Écart voulu : Parchemin fondu dans Elpis, réglage `skin_palette` ajouté (ecart-fusion-skins.ts).
       obtenu.corps = corpsSansFusion(obtenu.corps) as typeof obtenu.corps;
       voulu.corps = corpsSansFusion(voulu.corps) as typeof voulu.corps;
+      if (CHIFFRE_NON_ASCII.has(i) && typeof voulu.corps === "string")
+        voulu.corps = voulu.corps.replace(`,"shared:\u0663"`, "") as typeof voulu.corps;
       if (MCP_NON_MIGRES.has(i)) voulu.corps = corpsMcpNonMigre(voulu.corps) as typeof voulu.corps;
       if (HUGE_NUMBER_TEXT_PREFS.has(i))
         voulu.corps = withDefaultImagePrefs(voulu.corps) as typeof voulu.corps;

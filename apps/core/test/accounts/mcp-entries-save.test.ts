@@ -89,11 +89,35 @@ describe("personal MCP entries through the settings route", () => {
     expect((await stored()).map((s) => s["name"])).toEqual(["Renamed"]);
   });
 
-  it("an entry that does not read is shown from its stored form, and a save that omits it drops it", async () => {
+  it("an entry that does not read is not shown, and a save keeps it as stored", async () => {
     await poser([good, odd]);
     const vue = (await lireReglages(t.base, uid, muet, "main"))["mcp_servers"] as Dict[];
-    expect(vue.map((s) => s["id"])).toEqual(["g", "o"]);
+    expect(vue.map((s) => s["id"])).toEqual(["g"]);
     await ecrireReglages(t.base, uid, { mcp_servers: [good] }, "main", muet);
-    expect((await stored()).map((s) => s["id"])).toEqual(["g"]);
+    expect(await stored()).toEqual([good, odd]);
+  });
+
+  it("a save that changes another entry writes the unreadable one back untouched, and a received entry with its id is left out", async () => {
+    await poser([good, odd]);
+    await ecrireReglages(
+      t.base,
+      uid,
+      {
+        mcp_servers: [
+          { ...good, name: "Renamed" },
+          { id: "o", name: "Imposter", type: "http", url: "https://x.example/mcp" },
+        ],
+      },
+      "main",
+      muet,
+    );
+    expect(await stored()).toEqual([{ ...good, name: "Renamed" }, odd]);
+  });
+
+  it("a non-administrator's save does not read the unreadable entry as a deleted server", async () => {
+    await t.base.run("UPDATE users SET is_admin=0 WHERE id=?", [uid]);
+    await poser([good, odd]);
+    await ecrireReglages(t.base, uid, { mcp_servers: [good] }, "main", muet);
+    expect(await stored()).toEqual([good, odd]);
   });
 });

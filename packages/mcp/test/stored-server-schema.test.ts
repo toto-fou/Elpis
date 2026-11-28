@@ -6,16 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Base } from "@elpis/db";
 
-import {
-  appliquerSecretsPerso,
-  brancherCoffreMcp,
-  delegationToken,
-  mergePersonalMcp,
-  personalToConfig,
-  secretsPerso,
-  serveurDePortee,
-  verifyDelegation,
-} from "../src";
+import { brancherCoffreMcp, delegationToken, serveurDePortee, verifyDelegation } from "../src";
+import { appliquerSecretsPerso, mergePersonalMcp, personalToConfig, secretsPerso } from "./personal-aides";
 import type { EtatSecrets } from "../src";
 import {
   forgetStoredServerWarnings,

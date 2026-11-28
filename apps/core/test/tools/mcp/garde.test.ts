@@ -13,9 +13,9 @@ import {
   invaliderServeursPerso,
   makeKey,
   oublierVerdictsUrl,
-  personalToConfig,
   resolveConfig,
 } from "@elpis/mcp";
+import { personalToConfig } from "@elpis/mcp/test";
 import type { ClientMcp, ConfigMcp, PoolMcp } from "@elpis/mcp";
 
 import {

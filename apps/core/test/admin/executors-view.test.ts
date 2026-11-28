@@ -108,7 +108,10 @@ const ROWS: Record<string, [unknown, unknown][]> = {
     [0, ""],
   ],
   extra_run_args: [
-    [["--shm-size", "2g"], ["--shm-size=2g"]],
+    [
+      ["--shm-size", "2g"],
+      ["--shm-size", "2g"],
+    ],
     [["--privileged"], []],
     [["a", " ", 1, null], []],
     ["x", []],
@@ -117,6 +120,14 @@ const ROWS: Record<string, [unknown, unknown][]> = {
     [{}, []],
     [5, []],
     [["--shm-size"], []],
+    [
+      ["-e", "A=1"],
+      ["-e", "A=1"],
+    ],
+    [
+      ["--shm-size", "2g", "  "],
+      ["--shm-size", "2g"],
+    ],
   ],
   allow_sudo: [
     [true, true],

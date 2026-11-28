@@ -7,9 +7,6 @@ import {
   estErreurAnnulation,
   reprPy,
   strPy,
-  veritePy,
-  estDict,
-  lire,
   warnThrottled,
 } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -21,6 +18,7 @@ import { categorize } from "../tools/categories";
 import { CTX } from "./config-contexte";
 import { neutraliserBalisesHarnais, sanitizeMessageHistory } from "./elagage";
 import { isSummaryCarrier } from "./etat-compression";
+import { contentParts, partText, roleOf, textContent } from "./history-message";
 import { portMemoireAx, portProfilReseau, portPromptsCapacites } from "./ports";
 import { capaciteReseau, texteReseau } from "./reseau";
 
@@ -176,11 +174,8 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
     const port = portMemoireAx();
     const recent = workingMessages
       .slice(-6)
-      .filter((m) => lire(m, "role") === "user")
-      .map((m) => {
-        const c = lire(m, "content");
-        return typeof c === "string" ? c : "";
-      })
+      .filter((m) => roleOf(m) === "user")
+      .map((m) => textContent(m) ?? "")
       .join("\n");
     const sites = port.detectSitesFromText(recent);
     const sessionUrl = await port.detectSessionUrl(workingMessages, owner);
@@ -191,11 +186,11 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
       if (currentSite && !sites.includes(currentSite)) sites.unshift(currentSite);
     }
     const hasToolHistory = workingMessages.some((m) => {
-      const r = lire(m, "role");
-      const c = lire(m, "content");
+      const r = roleOf(m);
+      const c = textContent(m);
       return (
         (r === "tool" || r === "system") &&
-        typeof c === "string" &&
+        c !== null &&
         (c.includes("tool_call") || c.includes("session_id"))
       );
     });
@@ -215,7 +210,7 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
       log.debug("[ax] header prompt vide/absent → skip injection");
       throw new SautAx();
     }
-    if (!workingMessages.some((m) => lire(m, "role") === "system")) return "";
+    if (!workingMessages.some((m) => roleOf(m) === "system")) return "";
     const axText = `${header}\n\n<ax_site_notes>\n${NOTE_CADRE_AX}\n\n${blocks.join("\n\n")}\n</ax_site_notes>`;
     log.info(
       `[ax] ${blocks.length} site(s) for the question suffix (${Array.from(axText).length} chars, ` +
@@ -229,10 +224,10 @@ export async function buildAxMemoryBlock(workingMessages: readonly unknown[], ow
   }
 }
 
-function texteDesParts(c: unknown[]): string {
+function texteDesParts(c: readonly unknown[]): string {
   return c
-    .filter((b) => estDict(b) && typeof b["text"] === "string")
-    .map((b) => (b as Dict)["text"] as string)
+    .map(partText)
+    .filter((t) => t !== null)
     .join(" ")
     .trim();
 }
@@ -243,7 +238,7 @@ export function foldOperationalBlock(workingMessages: unknown[], opText: string)
   if (!op) return;
   const lead: number[] = [];
   for (let i = 0; i < workingMessages.length; i++) {
-    if (lire(workingMessages[i], "role") !== "system") break;
+    if (roleOf(workingMessages[i]) !== "system") break;
     if (!isSummaryCarrier(workingMessages[i])) lead.push(i);
   }
   if (!lead.length) {
@@ -252,10 +247,11 @@ export function foldOperationalBlock(workingMessages: unknown[], opText: string)
   }
   const parts: string[] = [];
   for (const i of lead) {
-    const c = lire(workingMessages[i], "content");
-    if (typeof c === "string" && c.trim()) parts.push(c.trim());
-    else if (Array.isArray(c)) {
-      const txt = texteDesParts(c);
+    const c = textContent(workingMessages[i]);
+    const list = contentParts(workingMessages[i]);
+    if (c?.trim()) parts.push(c.trim());
+    else if (list !== null) {
+      const txt = texteDesParts(list);
       if (txt) parts.push(txt);
     }
   }
@@ -265,10 +261,9 @@ export function foldOperationalBlock(workingMessages: unknown[], opText: string)
 }
 
 function contientRuntimeContext(m: unknown): boolean {
-  const c = lire(m, "content");
-  const contenu = veritePy(c) ? c : "";
-  if (typeof contenu === "string") return contenu.includes("<runtime_context>");
-  return Array.isArray(contenu) && contenu.includes("<runtime_context>");
+  const text = textContent(m);
+  if (text !== null) return text.includes("<runtime_context>");
+  return contentParts(m)?.includes("<runtime_context>") ?? false;
 }
 
 /** `[working_messages, bloc AX]` du tour : socle par défaut, hygiène, bloc opérationnel (manifeste, runtime_context, fragments) ; AX hors tête. */
@@ -278,7 +273,7 @@ export async function assembleOperationalContext(
 ): Promise<[unknown[], string]> {
   const allowed = [...options.allowedToolNames];
   const username = options.username;
-  const hasSystem = messages.some((m) => lire(m, "role") === "system");
+  const hasSystem = messages.some((m) => roleOf(m) === "system");
   let working: unknown[] = [];
   const defaultSys = (config.SYSTEM_PROMPT_DEFAULT || "").trim();
   if (!hasSystem && defaultSys) working.push({ role: "system", content: defaultSys });
@@ -294,7 +289,7 @@ export async function assembleOperationalContext(
     bestEffort("[context] runtime context wanted", () =>
       portPromptsCapacites().capabilityWantsRuntimeContext(active),
     ) ?? true;
-  const alreadyHasCtx = messages.some((m) => lire(m, "role") === "system" && contientRuntimeContext(m));
+  const alreadyHasCtx = messages.some((m) => roleOf(m) === "system" && contientRuntimeContext(m));
   const shellJob = allowed.some((n) => strPy(n).trim() === "shell_job");
   const runtimeCtx =
     wantRuntimeCtx && !alreadyHasCtx ? await buildRuntimeSandboxContext(username, { shellJob }) : "";
@@ -309,7 +304,7 @@ export async function assembleOperationalContext(
     )) ?? null;
   const manifest: string =
     bestEffort("[context] active tools manifest", () => buildActiveToolsManifest(allowed)) ?? "";
-  const opParts = [manifest, runtimeCtx, capBlock].filter((p): p is string => veritePy(p));
+  const opParts = [manifest, runtimeCtx, capBlock].filter((p): p is string => Boolean(p));
   if (opParts.length) foldOperationalBlock(working, opParts.join(SEP));
   return [working, ax];
 }

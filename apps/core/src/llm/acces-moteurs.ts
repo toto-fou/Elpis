@@ -3,16 +3,7 @@
 import { closeSync, mkdirSync, openSync, renameSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  comparePointsDeCode,
-  ErreurPython,
-  HttpError,
-  intPy,
-  pyJsonDumps,
-  pyJsonLoads,
-  reprPy,
-  veritePy,
-} from "@elpis/common";
+import { comparePointsDeCode, HttpError, pyJsonDumps, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
@@ -20,6 +11,8 @@ import { estTableAbsente } from "@elpis/db";
 
 import { journal } from "../journal";
 import { listSharedConnectors } from "./connecteurs";
+import { parseId } from "./identifiers";
+import { readManageFlag } from "./engine-policy-schema";
 import { BUILTIN_KEY, connectorKey } from "./moteurs";
 import type { PortAccesMoteurs } from "./ports";
 
@@ -124,15 +117,8 @@ export function parseKey(key: unknown): ["builtin", null] | ["conn", number] | n
   if (k === BUILTIN_KEY) return [BUILTIN_KEY, null];
   const m = CONN_RE.exec(k);
   if (m === null) return null;
-  const chiffres = m[1] as string;
-  if (chiffres.length > 4300)
-    throw new ErreurPython(
-      "ValueError",
-      `Exceeds the limit (4300 digits) for integer string conversion: value has ${chiffres.length} digits; ` +
-        "use sys.set_int_max_str_digits() to increase the limit",
-    );
-  const cid = intPy(chiffres);
-  return cid > 0 ? ["conn", cid] : null;
+  const cid = parseId(m[1]);
+  return cid !== null && cid > 0 ? ["conn", cid] : null;
 }
 
 type Entree = { t: number; empreinte: bigint; ctx: Contexte };
@@ -154,7 +140,7 @@ export function invalidateCache(base?: Executeur, userId?: number | null): void 
   bumpStamp();
   if (base === undefined) return;
   if (userId === null || userId === undefined) caches.delete(base);
-  else cacheDe(base).delete(intPy(userId));
+  else cacheDe(base).delete(userId);
 }
 
 // ── Stockage ─────────────────────────────────────────────────────────────────
@@ -165,7 +151,7 @@ export function decodeRow(engineKeysRaw: unknown, manageRaw: unknown): Politique
   if (engineKeysRaw !== null && engineKeysRaw !== undefined) {
     try {
       if (typeof engineKeysRaw !== "string") throw new TypeError("JSON object must be str");
-      const lu = pyJsonLoads(engineKeysRaw, { mode: "natif" });
+      const lu = parseStoredJson(engineKeysRaw);
       keys = Array.isArray(lu) ? lu.filter((k): k is string => typeof k === "string") : [];
     } catch (e) {
       log.debug(`[engine_access] liste de serveurs illisible, aucun serveur retenu (${String(e)})`);
@@ -174,13 +160,15 @@ export function decodeRow(engineKeysRaw: unknown, manageRaw: unknown): Politique
   }
   return {
     engine_keys: keys,
-    can_manage_models: manageRaw === null || manageRaw === undefined ? null : veritePy(manageRaw),
+    can_manage_models: readManageFlag(manageRaw),
   };
 }
 
 function verifierPrincipal(principalType: unknown): Principal {
   if (principalType !== "user" && principalType !== "group")
-    throw new ValeurInvalide(`principal_type invalide : ${reprPy(principalType)}`);
+    throw new ValeurInvalide(
+      `principal_type invalide : ${JSON.stringify(principalType) ?? String(principalType)}`,
+    );
   return principalType;
 }
 
@@ -198,7 +186,7 @@ export async function normalizeEngineKeys(
   const connIds: number[] = [];
   for (const brute of keys) {
     if (typeof brute !== "string") {
-      bad.push(reprPy(brute));
+      bad.push(JSON.stringify(brute) ?? String(brute));
       continue;
     }
     let k = brute.trim();
@@ -224,7 +212,7 @@ export async function normalizeEngineKeys(
       `SELECT id FROM llm_connectors WHERE scope='shared' AND id IN (${connIds.map(() => "?").join(",")})`,
       connIds,
     );
-    const connus = new Set(lignes.map((r) => intPy(r[0])));
+    const connus = new Set(lignes.map((r) => parseId(r[0])));
     const manquants = [...new Set(connIds.filter((c) => !connus.has(c)).map((c) => connectorKey(c)))];
     if (manquants.length > 0)
       throw new ValeurInvalide("Serveurs inconnus : " + manquants.sort(comparePointsDeCode).join(", "));
@@ -235,12 +223,12 @@ export async function normalizeEngineKeys(
 export async function getPolicy(
   base: Executeur,
   principalType: unknown,
-  principalId: unknown,
+  principalId: number,
 ): Promise<Politique> {
   const type = verifierPrincipal(principalType);
   const r = await base.valeurs(
     "SELECT engine_keys, can_manage_models FROM llm_engine_policies WHERE principal_type=? AND principal_id=?",
-    [type, intPy(principalId)],
+    [type, principalId],
   );
   const ligne = r[0];
   return ligne === undefined ? { engine_keys: null, can_manage_models: null } : decodeRow(ligne[0], ligne[1]);
@@ -250,7 +238,7 @@ export async function getPolicy(
 export async function setPolicy(
   base: Executeur,
   principalType: unknown,
-  principalId: unknown,
+  principalId: number,
   champs: { engine_keys: unknown; can_manage_models: unknown },
 ): Promise<Politique> {
   const type = verifierPrincipal(principalType);
@@ -269,7 +257,7 @@ export async function setPolicy(
       "updated_at = excluded.updated_at",
     [
       type,
-      intPy(principalId),
+      principalId,
       keys === null ? null : pyJsonDumps(keys),
       gestion === null || gestion === undefined ? null : gestion ? 1 : 0,
       Date.now() / 1000,
@@ -282,12 +270,12 @@ export async function setPolicy(
 export async function clearPolicy(
   base: Executeur,
   principalType: unknown,
-  principalId: unknown,
+  principalId: number,
 ): Promise<void> {
   const type = verifierPrincipal(principalType);
   await base.run("DELETE FROM llm_engine_policies WHERE principal_type=? AND principal_id=?", [
     type,
-    intPy(principalId),
+    principalId,
   ]);
   invalidateCache(base);
 }
@@ -296,13 +284,13 @@ export async function clearPolicy(
 export async function deletePrincipalRows(
   x: Executeur,
   principalType: unknown,
-  principalId: unknown,
+  principalId: number,
   cache?: Executeur,
 ): Promise<void> {
   try {
     await x.run("DELETE FROM llm_engine_policies WHERE principal_type=? AND principal_id=?", [
       String(principalType),
-      intPy(principalId),
+      principalId,
     ]);
   } catch (e) {
     if (!estTableAbsente(e)) throw e;
@@ -322,7 +310,7 @@ export async function listPolicies(
     args.push(verifierPrincipal(principalType));
   }
   const lignes = await base.valeurs(sql, args);
-  return new Map(lignes.map((r) => [`${String(r[0])}:${intPy(r[1])}`, decodeRow(r[2], r[3])]));
+  return new Map(lignes.map((r) => [`${String(r[0])}:${String(parseId(r[1]))}`, decodeRow(r[2], r[3])]));
 }
 
 /** Retire `key` de toutes les listes (connecteur supprimé) ; une liste vidée reste `[]` = aucun serveur. */
@@ -339,7 +327,7 @@ export async function purgeEngineKey(base: Base, key: unknown): Promise<number> 
       if (!keys.includes(cle)) continue;
       await tx.run(
         "UPDATE llm_engine_policies SET engine_keys=?, updated_at=? WHERE principal_type=? AND principal_id=?",
-        [pyJsonDumps(keys.filter((k) => k !== cle)), Date.now() / 1000, String(r[0]), intPy(r[1])],
+        [pyJsonDumps(keys.filter((k) => k !== cle)), Date.now() / 1000, String(r[0]), parseId(r[1])],
       );
       changes += 1;
     }
@@ -383,12 +371,12 @@ export function resolveAccess(
   let gestion: boolean;
   let sourceGestion: string;
   if (up.can_manage_models !== null && up.can_manage_models !== undefined) {
-    gestion = veritePy(up.can_manage_models);
+    gestion = up.can_manage_models;
     sourceGestion = "user";
   } else {
     const vals = groupes
       .filter((g) => g.can_manage_models !== null && g.can_manage_models !== undefined)
-      .map((g) => veritePy(g.can_manage_models));
+      .map((g) => g.can_manage_models === true);
     if (vals.length > 0) {
       gestion = vals.some((v) => v);
       sourceGestion = "groups";
@@ -441,18 +429,20 @@ async function chargerContexte(base: Executeur, uid: number): Promise<Contexte |
   return ctx;
 }
 
+/** The identifier a database row holds; a row without one is a defect. */
+function rowId(value: unknown): number {
+  const id = parseId(value);
+  if (id === null) throw new TypeError("connector row without an identifier");
+  return id;
+}
+
 function uidOuNul(userId: unknown): number | null {
-  try {
-    return intPy(userId);
-  } catch (e) {
-    if (e instanceof ErreurPython) return null;
-    throw e;
-  }
+  return parseId(userId);
 }
 
 function resoudre(ctx: Contexte | null, isAdmin: boolean | null | undefined): Acces {
-  if (ctx === null) return resolveAccess(null, [], { isAdmin: veritePy(isAdmin) });
-  const admin = isAdmin === null || isAdmin === undefined ? ctx.is_admin : veritePy(isAdmin);
+  if (ctx === null) return resolveAccess(null, [], { isAdmin: isAdmin === true });
+  const admin = isAdmin === null || isAdmin === undefined ? ctx.is_admin : isAdmin;
   return resolveAccess(ctx.user, ctx.groups, { isAdmin: admin });
 }
 
@@ -511,7 +501,7 @@ export async function canUseEngine(
     try {
       const r = await base.valeurs("SELECT scope, owner_user_id FROM llm_connectors WHERE id=?", [p[1]]);
       const ligne = r[0];
-      portee = ligne === undefined ? null : [ligne[0], ligne[1] === null ? null : intPy(ligne[1])];
+      portee = ligne === undefined ? null : [ligne[0], ligne[1] === null ? null : parseId(ligne[1])];
     } catch (e) {
       avertir(`[engine_access] lecture du connecteur ${p[1]} impossible (${String(e)})`);
       throw new PolitiquesIllisibles(`connecteur ${p[1]} illisible`);
@@ -575,7 +565,7 @@ export function filtrerConnecteurs(
       }
       continue;
     }
-    if (keys === null || keys.has(connectorKey(Object.hasOwn(r, "id") ? r["id"] : null))) out.push(r);
+    if (keys === null || keys.has(connectorKey(rowId(r["id"])))) out.push(r);
   }
   return out;
 }
@@ -593,18 +583,15 @@ export async function listEngineOptions(base: Executeur): Promise<Dict[]> {
       enabled: true,
     },
   ];
+  const text = (v: unknown): string => (typeof v === "string" ? v : "");
   for (const c of await listSharedConnectors(base)) {
     out.push({
-      key: connectorKey(c["id"]),
-      label: veritePy(c["label"])
-        ? c["label"]
-        : veritePy(c["provider_type"])
-          ? c["provider_type"]
-          : `Connecteur ${String(c["id"])}`,
+      key: connectorKey(rowId(c["id"])),
+      label: text(c["label"]) || text(c["provider_type"]) || `Connecteur ${String(c["id"])}`,
       kind: "connector",
-      provider_type: veritePy(c["provider_type"]) ? c["provider_type"] : "",
-      base_url: veritePy(c["base_url"]) ? c["base_url"] : "",
-      enabled: veritePy(c["enabled"]),
+      provider_type: text(c["provider_type"]),
+      base_url: text(c["base_url"]),
+      enabled: c["enabled"] === true,
     });
   }
   return out;
@@ -627,10 +614,13 @@ export function jsonKeys(
 /** `describe_users` sur des politiques déjà lues (une seule requête pour tous les comptes). */
 export function decrireComptes(users: Dict[], politiques: ReadonlyMap<string, Politique>): void {
   for (const u of users) {
-    const own = politiques.get(`user:${intPy(u["id"])}`) ?? { engine_keys: null, can_manage_models: null };
-    const ids = veritePy(u["group_ids"]) ? (u["group_ids"] as unknown[]) : [];
+    const own = politiques.get(`user:${String(parseId(u["id"]))}`) ?? {
+      engine_keys: null,
+      can_manage_models: null,
+    };
+    const ids = Array.isArray(u["group_ids"]) ? u["group_ids"] : [];
     const groups = ids
-      .map((g) => politiques.get(`group:${intPy(g)}`))
+      .map((g) => politiques.get(`group:${String(parseId(g))}`))
       .filter((g): g is Politique => g !== undefined);
     const res = resolveAccess(own, groups, { isAdmin: u["is_admin"] === 1 || u["is_admin"] === true });
     u["llm_engine_keys"] = own.engine_keys;

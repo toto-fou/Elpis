@@ -110,6 +110,11 @@ function profileForConsole(entry: NetworkProfileEntry): Dict {
 export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Dict {
   const applied = configBacDepuis(section, SILENT);
   const profils = section.network_profiles.map(profileForConsole);
+  // The console posts the options back: they are shown as stored (blank items dropped) unless the sandbox refuses part of them.
+  const storedItems =
+    section.extra_run_args === UNREADABLE ? null : section.extra_run_args.filter((x) => x.trim() !== "");
+  const storedOptions =
+    storedItems !== null && argsRunPermis(storedItems).refus.length === 0 ? storedItems : null;
   return {
     config: {
       limits: { ...section.limits },
@@ -118,7 +123,7 @@ export function vueExecuteurs(section: ExecutorsSection, jobs: ReglagesJobs): Di
       network_profiles: profils.length > 0 ? profils : [profilIsoleDict()],
       exec_user: applied.exec_user,
       runtime: applied.runtime,
-      extra_run_args: applied.extra_run_args,
+      extra_run_args: storedOptions ?? applied.extra_run_args,
       allow_sudo: section.allow_sudo,
       jobs,
       disk: diskThresholdsFrom(section.disk),
@@ -321,6 +326,8 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
     0,
     64,
   );
+  if (stored.runtime === UNREADABLE && !keepRuntime && runtime === "")
+    throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
   if (runtime && !RUNTIME_RE.test(runtime))
     throw new HttpError(400, "runtime invalide (lettres, chiffres, . _ - uniquement)");
   const keepExtra = !Object.hasOwn(nouveau, "extra_run_args") && stored.extra_run_args === UNREADABLE;
@@ -330,6 +337,7 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
     stored.extra_run_args === UNREADABLE ? [] : stored.extra_run_args,
   );
   if (!Array.isArray(brutsExtra)) throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
+  const unreadableOptions = stored.extra_run_args === UNREADABLE && !keepExtra;
   const extra: string[] = [];
   for (const x of brutsExtra) {
     const s = strPy(x).trim();
@@ -341,6 +349,8 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
       );
     extra.push(s);
   }
+  if (unreadableOptions && extra.length === 0)
+    throw new HttpError(400, "extra_run_args doit être une liste de chaînes");
   if (extra.length > 32) throw new HttpError(400, "extra_run_args : trop d'arguments (max 32)");
   const refuses = argsRunPermis(extra).refus;
   if (refuses.length > 0) throw new HttpError(400, `extra_run_args refusé : ${refuses.join(", ")}`);

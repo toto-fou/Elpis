@@ -1,20 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/capacites.ts — capacités du llama-server intégré (`/props`, `/slots`) et mode d'ordonnancement effectif (`auto` re-sondé après un échec). */
-import {
-  quotePy,
-  strPy,
-  veritePy,
-  estDict,
-  getPy,
-  iterExige,
-  bestEffort,
-  warnThrottled,
-} from "@elpis/common";
+import { quotePy, estDict, bestEffort, warnThrottled } from "@elpis/common";
 import { config, liveConfigValue } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { ClientHttp, delais } from "./client-http";
+import { parseLlamaProps, parseModelList } from "./engine-replies-schema";
 import { monotonic } from "./llama-http";
 import { builtinEngine } from "./moteurs";
 
@@ -47,13 +39,7 @@ async function loadedModel(
   try {
     const r = await client.get(`${baseUrl}/v1/models`, { headers });
     if (r.statusCode !== 200) return null;
-    const corps = r.json();
-    const donnees = getPy(veritePy(corps) ? corps : {}, "data");
-    for (const m of iterExige(veritePy(donnees) ? donnees : [])) {
-      const st = estDict(m) ? getPy(m, "status") : null;
-      const valeur = estDict(st) ? getPy(st, "value") : st;
-      if (valeur === "loaded" && veritePy(getPy(m, "id"))) return strPy(getPy(m, "id"));
-    }
+    return parseModelList(r.json())?.find((m) => m.status?.value === "loaded")?.id ?? null;
   } catch (e) {
     log.debug(`/v1/models illisible : ${texte(e)}`);
   }
@@ -112,19 +98,18 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
     try {
       const r = await client.get(`${baseUrl}/props`, { headers });
       if (r.statusCode === 200) {
-        const brut = r.json();
-        const data = veritePy(brut) ? brut : {};
-        caps["total_slots"] = getPy(data, "total_slots");
-        caps["role"] = veritePy(getPy(data, "role")) ? getPy(data, "role") : "single-model";
-        caps["max_instances"] = getPy(data, "max_instances");
-        let lm = getPy(data, "model_alias");
-        if (!veritePy(lm)) lm = getPy(data, "model");
-        if (!veritePy(lm)) lm = getPy(getPy(data, "default_generation_settings", {}), "model");
-        if (!veritePy(lm)) {
-          const mp = getPy(data, "model_path");
-          if (veritePy(mp)) lm = nomSansExtension(strPy(mp));
+        const props = parseLlamaProps(r.json());
+        if (props === null) caps["probe_error"] = "/props: the reply is not a JSON object";
+        else {
+          caps["total_slots"] = props.total_slots ?? null;
+          caps["role"] = props.role ?? "single-model";
+          caps["max_instances"] = props.max_instances ?? null;
+          caps["loaded_model"] =
+            props.model_alias ??
+            props.model ??
+            props.default_generation_settings?.model ??
+            (props.model_path === undefined ? null : nomSansExtension(props.model_path));
         }
-        caps["loaded_model"] = lm;
       }
     } catch (e) {
       caps["probe_error"] = `/props: ${texte(e)}`;
@@ -140,7 +125,7 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
         );
       } else caps["slots_pending"] = true;
     } else caps["slots_endpoint"] = await essayerSlots(client, `${baseUrl}/slots`, headers);
-    if (!caps["slots_endpoint"] && !veritePy(caps["probe_error"]) && !veritePy(caps["slots_pending"]))
+    if (!caps["slots_endpoint"] && !caps["probe_error"] && !caps["slots_pending"])
       caps["probe_error"] =
         "/slots non accessible — en mode router, vérifie que le modèle par défaut est chargeable, et que " +
         "llama-server n'a pas été lancé avec --no-slots.";
@@ -150,9 +135,7 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
     await client?.aclose();
   }
   const serveurPresent =
-    veritePy(caps["slots_endpoint"]) ||
-    (caps["role"] !== null && caps["role"] !== undefined) ||
-    (caps["total_slots"] !== null && caps["total_slots"] !== undefined);
+    caps["slots_endpoint"] === true || caps["role"] !== null || caps["total_slots"] !== null;
   if (serveurPresent) caps["recommended_mode"] = "optimized";
   return poserCapacites(caps, true);
 }
@@ -162,9 +145,9 @@ function poserCapacites(caps: Dict, journaliser: boolean): Dict {
   Object.assign(LLAMA_CAPABILITIES, caps);
   if (journaliser)
     log.info(
-      `probe done — role=${strPy(caps["role"])} slots=${strPy(caps["slots_endpoint"])} ` +
-        `total_slots=${strPy(caps["total_slots"])} max_instances=${strPy(caps["max_instances"])} ` +
-        `recommended=${strPy(caps["recommended_mode"])}`,
+      `probe done — role=${String(caps["role"])} slots=${String(caps["slots_endpoint"])} ` +
+        `total_slots=${String(caps["total_slots"])} max_instances=${String(caps["max_instances"])} ` +
+        `recommended=${String(caps["recommended_mode"])}`,
     );
   return { ...caps };
 }
@@ -177,7 +160,7 @@ export function getLlamaCapabilities(): Dict {
 /** Mode effectif : `classic`, `optimized`, ou celui recommandé par la sonde en `auto` (jamais `auto`). */
 export function resolveSchedulingMode(): "classic" | "optimized" {
   const valeur = liveConfigValue("llm.scheduling_mode", config.LLM_SCHEDULING_MODE);
-  const mode = strPy(veritePy(valeur) ? valeur : "auto").toLowerCase();
+  const mode = typeof valeur === "string" ? valeur.toLowerCase() : "auto";
   if (mode === "classic") return "classic";
   if (mode === "optimized") return "optimized";
   maybeReprobeCapabilities();
@@ -187,8 +170,8 @@ export function resolveSchedulingMode(): "classic" | "optimized" {
 /** Relance la sonde en tâche de fond si la précédente a échoué et que le délai de re-tentative est écoulé. */
 export function maybeReprobeCapabilities(): void {
   const caps = LLAMA_CAPABILITIES;
-  if (veritePy(caps["slots_endpoint"]) || probeState.inflight) return;
-  if (!veritePy(caps["probed"]) && !veritePy(caps["probe_error"])) return;
+  if (caps["slots_endpoint"] === true || probeState.inflight) return;
+  if (caps["probed"] !== true && !caps["probe_error"]) return;
   const maintenant = monotonic();
   if (maintenant - (probeState.ts || 0.0) < PROBE_RETRY_TTL_S) return;
   probeState.ts = maintenant;

@@ -40,6 +40,7 @@ import {
   pruneKey,
   truncateHeadTail,
 } from "./elagage";
+import { hasFlag } from "./history-message";
 import {
   buildStateSystemMessage,
   countTurns,
@@ -223,7 +224,7 @@ function anchorMessage(messages: readonly unknown[]): Dict | null {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (!estDict(m) || m["role"] !== "user") continue;
-    if (veritePy(lire(m, "_task_anchor")) || !isEphemeral(m)) return m;
+    if (hasFlag(m, "_task_anchor") || !isEphemeral(m)) return m;
   }
   return null;
 }

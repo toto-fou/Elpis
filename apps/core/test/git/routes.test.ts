@@ -41,6 +41,9 @@ const REFUS_DOUBLON = {
   statut: 409,
   corps: '{"detail":"Un autre compte s\'applique déjà à gh.example:8443/colle."}',
 };
+/** Retired rows (the vector is not edited): a connection test answered with a login that is not text (`NaN`, `1.0`) kept the number, and a `NaN` made the response fail (500); the login reads as absent. */
+const STEP_LOGIN_NAN = 49;
+const STEP_LOGIN_FLOAT = 51;
 /** Corps d'une création du vecteur, son libellé pour chemin (« faux » : l'organisation `bob`, dont le vecteur liste un dépôt). */
 function avecPortee(corps: unknown): unknown {
   const libelle =
@@ -169,7 +172,15 @@ describe.each(MOTEURS)("/api/git/connectors (%s)", (moteur) => {
       }
       if (methode === "POST" && chemin === "/api/git/connectors" && r.statusCode === 200)
         crees.push((r.json() as { id: number }).id);
-      const attendu = i === ETAPE_DOUBLON ? { ...REFUS_DOUBLON, audits: [] } : V.reponses[i];
+      let attendu = i === ETAPE_DOUBLON ? { ...REFUS_DOUBLON, audits: [] } : V.reponses[i];
+      if (i === STEP_LOGIN_NAN && attendu !== undefined)
+        attendu = {
+          ...attendu,
+          statut: 200,
+          corps: `{"ok":true,"login":null,"host":"127.0.0.1:<PORT>","api_base":"http://127.0.0.1:<PORT>/nan"}`,
+        };
+      if (i === STEP_LOGIN_FLOAT && attendu !== undefined)
+        attendu = { ...attendu, corps: attendu.corps.replace('"login":1.0', '"login":null') };
       expect(r.statusCode, `étape ${i} ${methode} ${chemin}`).toBe(attendu?.statut);
       expect(sansPortee(ordrePython(versPython(r.body))), `étape ${i} ${methode} ${chemin}`).toBe(
         versCoffre(attendu?.corps),

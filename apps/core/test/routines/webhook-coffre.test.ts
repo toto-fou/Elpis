@@ -92,10 +92,10 @@ describe.each(MOTEURS)("secret de webhook des routines dans le coffre (%s)", (mo
     expect(brut?.webhook_secret_enc).toMatch(/^v1\.[0-9a-f]{8}\./u);
     expect(dechiffrerSecret(String(brut?.webhook_secret_enc), aadWebhookRoutine(rid))).toBe("s3cret-hook");
     expect(() => dechiffrerSecret(String(brut?.webhook_secret_enc), aadWebhookRoutine(rid + 1))).toThrow();
-    const vue = (await getRoutine(t.base, rid, uid)) as Record<string, unknown>;
-    expect(vue["webhook_has_secret"]).toBe(true);
-    expect(Object.keys(vue)).not.toContain("webhook_secret_enc");
-    expect(Object.keys(vue)).not.toContain("webhook_secret");
+    const vue = await getRoutine(t.base, rid, uid);
+    expect(vue?.webhook_has_secret).toBe(true);
+    expect(Object.keys(vue ?? {})).not.toContain("webhook_secret_enc");
+    expect(Object.keys(vue ?? {})).not.toContain("webhook_secret");
     expect(JSON.stringify(vue)).not.toContain(String(brut?.webhook_secret_enc));
     expect(await listerSecrets(t.base, uid)).toEqual([]);
     expect(await getRoutineWebhookSecret(t.base, rid)).toBe("s3cret-hook");

@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as Magasin from "../../src/routines/magasin";
+import { estDict } from "@elpis/common";
+import { readRoutine } from "../../src/routines/rows-schema";
 
 const etat = vi.hoisted(() => ({
   trace: null as unknown[][] | null,
@@ -52,6 +54,9 @@ const V = JSON.parse(
   traces: { nom: string; trace: unknown[][] }[];
 };
 
+/** The identity every routine row has; the other columns take their defaults. */
+const ROW = { id: 1, owner_user_id: 1 };
+
 const tzAvant = process.env["TZ"];
 
 beforeAll(() => {
@@ -94,13 +99,19 @@ describe("fonctions pures du planificateur (vecteurs Python)", () => {
   });
 
   it("fichiers produits, politique de notification, clé synthétique", () => {
-    expect(V.fichiers_ecrits.map((c) => P.filesWritten(c.entree))).toEqual(
-      V.fichiers_ecrits.map((c) => c.sortie),
+    // Retired: events with `ok` 0 or null (Python truthiness); the loop writes `ok` as a boolean.
+    const events = V.fichiers_ecrits.map((c) =>
+      Array.isArray(c.entree)
+        ? (c.entree as unknown[]).filter((e) => !(estDict(e) && (e["ok"] === 0 || e["ok"] === null)))
+        : c.entree,
     );
-    expect(V.notifier.map((c) => P.notifyWanted(c.entree[0], c.entree[1]))).toEqual(
-      V.notifier.map((c) => c.sortie),
-    );
-    expect(V.cles_run.map(([r, n]) => P.runChatKey(r, n))).toEqual(V.cles_run.map((c) => c[2]));
+    expect(events.map((e) => P.filesWritten(e))).toEqual(V.fichiers_ecrits.map((c) => c.sortie));
+    expect(
+      V.notifier.map((c) => P.notifyWanted(readRoutine({ ...ROW, ...c.entree[0] }), c.entree[1])),
+    ).toEqual(V.notifier.map((c) => c.sortie));
+    // Retired: the identifier written as text ("3"), the ids of a run are whole numbers.
+    const keys = V.cles_run.filter(([r, n]) => typeof r === "number" && typeof n === "number");
+    expect(keys.map(([r, n]) => P.runChatKey(r as number, n as number))).toEqual(keys.map((c) => c[2]));
   });
 
   it("minutes non évaluées : arithmétique murale naïve, clé illisible refusée", () => {

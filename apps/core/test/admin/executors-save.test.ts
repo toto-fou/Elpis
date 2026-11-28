@@ -28,6 +28,20 @@ describe("configAssainie: keys the request omits come from the stored section as
     expect([replaced["runtime"], replaced["extra_run_args"]]).toEqual(["runc", ["--shm-size", "2g"]]);
   });
 
+  it("an unreadable stored runtime or option list is never emptied by the empty value the screen showed", () => {
+    const stored = { runtime: 5, extra_run_args: ["--shm-size", 2] };
+    expect(() => configAssainie({ runtime: "", extra_run_args: ["--shm-size", "2g"] }, stored, [])).toThrow(
+      /runtime/u,
+    );
+    expect(() => configAssainie({ runtime: "runc", extra_run_args: [] }, stored, [])).toThrow(
+      /extra_run_args/u,
+    );
+    expect(() => configAssainie({ runtime: "runc", extra_run_args: ["  "] }, stored, [])).toThrow(
+      /extra_run_args/u,
+    );
+    expect(configAssainie({ runtime: "", extra_run_args: [] }, {}, [])["runtime"]).toBe("");
+  });
+
   it("readable stored values are kept: exec_user, runtime, options", () => {
     const kept = configAssainie(
       {},

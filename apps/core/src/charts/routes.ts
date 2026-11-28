@@ -9,7 +9,7 @@ import { chartConfigFromCache, idGraphiqueSur, lireCacheGraphique } from "./incr
 import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { entrees, py, reponseJsonPy } from "@elpis/http";
+import { parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 const log = journal("charts");
@@ -28,10 +28,10 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
         chemin: "/api/charts/:chart_id",
         processus: ["main"],
         acces: "session",
-        traiter: async (req, rep) => {
-          const { path, query } = entrees(req, {
-            path: { chart_id: py.str() },
-            query: { chat_id: py.str().defaut("") },
+        traiter: async (req) => {
+          const { path, query } = parseParams(req, {
+            path: { chart_id: textParam() },
+            query: { chat_id: textParam().default("") },
           });
           const uid = utilisateur(req);
           const nom = await getUsernameById(base, uid);
@@ -47,8 +47,7 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
               `[charts] cache illisible ${id}.json : ${e instanceof Error ? e.message : String(e)} — repli copie durable`,
             );
           }
-          if (enCache !== null)
-            return reponseJsonPy(rep, { ok: true, chart_id: id, config: enCache.config, source: "cache" });
+          if (enCache !== null) return { ok: true, chart_id: id, config: enCache.config, source: "cache" };
           if (query.chat_id) {
             let chat: Awaited<ReturnType<typeof getChat>>;
             try {
@@ -61,12 +60,7 @@ export function creerFamilleGraphiques(dep: DependancesGraphiques): Famille {
               for (const m of messages) {
                 const graphiques = estDict(m) ? m["charts"] : null;
                 if (estDict(graphiques) && Object.hasOwn(graphiques, id))
-                  return reponseJsonPy(rep, {
-                    ok: true,
-                    chart_id: id,
-                    config: graphiques[id],
-                    source: "chat",
-                  });
+                  return { ok: true, chart_id: id, config: graphiques[id], source: "chat" };
               }
           }
           throw new HttpError(404, `chart '${id}' not found`);

@@ -9,7 +9,7 @@ import { enfants, exporter, runAccessible, timeline } from "./chronologie";
 import { getRun } from "./registre";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { entrees, py, reponseJsonPy } from "@elpis/http";
+import { parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesExecutions {
@@ -25,7 +25,7 @@ function route(chemin: string, traiter: Traitement): DefinitionRoute {
 /** Réservé au compte propriétaire : identifiant inconnu, mal formé ou d'un autre compte → 404, sans distinction. */
 async function runDuCompte(base: Base, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
-  const runId = entrees(req, { path: { run_id: py.str() } }).path.run_id;
+  const runId = parseParams(req, { path: { run_id: textParam() } }).path.run_id;
   if (!ID.test(runId)) throw new HttpError(404, "Exécution introuvable");
   const run = await getRun(base, runId);
   if (run === null || !runAccessible(run, uid)) throw new HttpError(404, "Exécution introuvable");
@@ -37,14 +37,12 @@ export function creerFamilleExecutions(dep: DependancesExecutions): Famille {
   return {
     nom: "executions",
     routes: [
-      route("/api/runs/:run_id", async (req, rep) => {
+      route("/api/runs/:run_id", async (req) => {
         const run = await runDuCompte(base, req);
         run["children"] = await enfants(base, String(run["id"]));
-        return reponseJsonPy(rep, run);
+        return run;
       }),
-      route("/api/runs/:run_id/timeline", async (req, rep) =>
-        reponseJsonPy(rep, await timeline(base, await runDuCompte(base, req))),
-      ),
+      route("/api/runs/:run_id/timeline", async (req) => timeline(base, await runDuCompte(base, req))),
       route("/api/runs/:run_id/export", async (req, rep) => {
         const run = await runDuCompte(base, req);
         const corps = JSON.stringify(await exporter(base, run), null, 2);

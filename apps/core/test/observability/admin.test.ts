@@ -25,6 +25,63 @@ import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Kw = Record<string, unknown>;
 
+const item = (type: string, loc: readonly (string | number)[], msg: string) => ({
+  type,
+  loc,
+  msg,
+  input: null,
+});
+const list422 = (...items: ReturnType<typeof item>[]): readonly [number, string] => [
+  422,
+  JSON.stringify({ detail: items }),
+];
+const UNREADABLE: readonly [number, string] = [400, '{"detail":"Corps JSON invalide."}'];
+const NOT_OBJECT = list422(item("invalid_type", ["body"], "type invalide (objet attendu)"));
+const entier = (name: string) =>
+  list422(item("invalid_type", ["query", name], "type invalide (entier attendu)"));
+const texte = (...loc: (string | number)[]) =>
+  item("invalid_type", ["body", ...loc], "type invalide (texte attendu)");
+/**
+ * Retired rows: a recorded form read by Python's coercion or swallowed (numeric text, 0/1, numbers in a text list, an
+ * unreadable body taken as `{}`, a body that is not an object), or a 422 of the old validator; `native` is the same request
+ * written in strict JSON types, replayed so the later steps see the recorded state.
+ */
+const RETIRED_STEPS: ReadonlyMap<number, { reply: readonly [number, string]; native?: string }> = new Map([
+  [5, { reply: entier("scope_hours") }],
+  [9, { reply: entier("filter_user_id") }],
+  [15, { reply: list422(item("invalid_value", ["body", "action"], "valeur non permise")) }],
+  [16, { reply: NOT_OBJECT }],
+  [17, { reply: UNREADABLE, native: "{}" }],
+  [33, { reply: entier("days") }],
+  [41, { reply: NOT_OBJECT }],
+  [42, { reply: UNREADABLE }],
+  [44, { reply: list422(texte("targets", 1), texte("targets", 2), texte("targets", 4)) }],
+  [45, { reply: list422(texte("targets", 0)) }],
+  [46, { reply: list422(item("invalid_type", ["body", "from"], "type invalide (nombre attendu)")) }],
+  [
+    49,
+    {
+      reply: list422(
+        item("invalid_type", ["body", "dry_run"], "type invalide (booléen attendu)"),
+        item("invalid_type", ["body", "from"], "type invalide (nombre attendu)"),
+        texte("sources", 1),
+      ),
+      native:
+        '{"targets": ["tool_call_metrics", "usage_events", "usage_events"], "dry_run": false, "from": 1799222400.0, "sources": ["webhook", "7"]}',
+    },
+  ],
+  [60, { reply: UNREADABLE }],
+  [
+    61,
+    {
+      reply: list422(item("invalid_type", ["body", "enabled"], "type invalide (booléen attendu)")),
+      native: '{"enabled": true}',
+    },
+  ],
+  [63, { reply: NOT_OBJECT, native: "{}" }],
+  [65, { reply: NOT_OBJECT }],
+]);
+
 /** Écart voulu : les lectures du journal sont tracées par le TS (`admin.audit.search`), absentes des réponses de la référence. */
 function sansTracesTs(url: string, corps: string): string {
   if (url.startsWith("/api/admin/observability/tool-failures")) {
@@ -265,22 +322,32 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
   });
 
   it("chaque étape : statut, corps, Content-Type, Cache-Control, Content-Disposition", async () => {
-    for (const [i, [nom, methode, url, entetes, corps]] of E.etapes.entries()) {
+    for (const [i, [nom, methode, url, entetes, recorded]] of E.etapes.entries()) {
       // Écart voulu : le journal de sécurité est réservé aux admins (ANSSI R27), rejoué ici en admin.
       const qui = nom === "modo" && url.startsWith("/api/admin/observability/audit-recent") ? "admin" : nom;
-      const r = await app.inject({
-        method: methode as "GET",
-        url,
-        headers: {
-          ...entetes,
-          // Écart voulu : la lecture du journal exige l'en-tête de la console (jamais envoyé par la référence Python).
-          ...(/^\/api\/admin\/(observability\/audit-recent|export-metrics)/u.test(url)
-            ? { "x-elpis-console": "1" }
-            : {}),
-          ...(qui ? { "x-uid": String(S.ids[qui]) } : {}),
-        },
-        ...(corps === null ? {} : { payload: corps }),
-      });
+      const send = (corps: string | null) =>
+        app.inject({
+          method: methode as "GET",
+          url,
+          headers: {
+            ...entetes,
+            // Écart voulu : la lecture du journal exige l'en-tête de la console (jamais envoyé par la référence Python).
+            ...(/^\/api\/admin\/(observability\/audit-recent|export-metrics)/u.test(url)
+              ? { "x-elpis-console": "1" }
+              : {}),
+            ...(qui ? { "x-uid": String(S.ids[qui]) } : {}),
+          },
+          ...(corps === null ? {} : { payload: corps }),
+        });
+      const retired = RETIRED_STEPS.get(i);
+      if (retired !== undefined) {
+        const old = await send(recorded);
+        expect
+          .soft([old.statusCode, old.body], `étape ${i} (retired) : ${methode} ${url}`)
+          .toEqual(retired.reply);
+        if (retired.native === undefined) continue;
+      }
+      const r = await send(retired?.native ?? recorded);
       const attendu = S.reponses[i] as (typeof S.reponses)[0];
       const corpsTs = sansTracesTs(url, r.body);
       const attenduEcart = layoutTroisParts(attendu.corps);
@@ -351,7 +418,16 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
       // Les actions ajoutées par le TS sont un écart voulu à la référence Python.
       .filter((r) => !ACTIONS_PROPRES_AU_TS.has(String(r["action"])))
       .map((r) => [r["action"], r["details"], r["user_id"], r["username"]]);
-    expect(audit).toEqual(S.audit.map((l) => JSON.parse(l) as unknown));
+    // The purge of retired step 49 is replayed in strict JSON types: its audit line holds the native values.
+    const native = (l: string): unknown =>
+      l.includes('"from": "1799222400.0"')
+        ? JSON.parse(
+            l
+              .replace('"from": "1799222400.0"', '"from": 1799222400')
+              .replace('["webhook", 7]', '["webhook", "7"]'),
+          )
+        : JSON.parse(l);
+    expect(audit).toEqual(S.audit.map(native));
     expect(jsonInOneSpelling(readFileSync(path.join(dossier, "config.json"), "utf8"))).toBe(
       jsonInOneSpelling(S.config),
     );

@@ -4,17 +4,13 @@
 import { ligneUtilisateur, metaSession, readUserSettings, revaliderFlux } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import {
-  arrondiPy,
-  ErreurPython,
-  estDict,
-  getPy,
-  intPy,
-  HttpError,
-  nomTypePy,
-  strPy,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+  schemaCorpsChargementModele,
+  schemaCorpsCreationConnecteurLlm,
+  schemaCorpsDechargementModele,
+  schemaCorpsInfill,
+  schemaCorpsMajConnecteurLlm,
+} from "@elpis/contracts";
+import { arrondiPy, estDict, getPy, intPy, HttpError, strPy, veritePy, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -80,7 +76,7 @@ import type { Famille } from "../routes";
 import { auditer, refusStockage } from "../admin/routes-llm";
 import { utilisateur } from "../accounts/routes";
 import { acteurDe } from "../secrets/routes";
-import { corpsJson, entrees, ouvrirFlux, parametreRequete, py, reponseJsonPy } from "@elpis/http";
+import { boolParam, intParam, ouvrirFlux, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { brancherDiffusionLlm, brancherLlm } from "./branchement";
 
@@ -104,27 +100,11 @@ export const reglagesLlm = {
   revalidationMs: 60_000,
 };
 
-function frais(requete: FastifyRequest): boolean {
-  const f = parametreRequete(requete, "fresh");
-  return f === "1" || f === "true";
-}
-
-/** `(data.get(cle) or "").strip()` : un texte, AttributeError (500) pour une autre valeur vraie. */
-function texteNettoye(data: unknown, cle: string): string {
-  const v = getPy(data, cle);
-  const s = veritePy(v) ? v : "";
-  if (typeof s !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(s)}' object has no attribute 'strip'`);
-  return s.trim();
-}
-
-/** `key in data` : clé d'un dict, élément d'une liste, sous-chaîne d'un texte ; TypeError sinon. */
-function contient(data: unknown, cle: string): boolean {
-  if (typeof data === "string") return data.includes(cle);
-  if (Array.isArray(data)) return data.includes(cle);
-  if (data !== null && typeof data === "object") return Object.hasOwn(data, cle);
-  throw new ErreurPython("TypeError", `argument of type '${nomTypePy(data)}' is not iterable`);
-}
+/** The server a request names in its query (`?engine=`, empty: the built-in one). */
+const ENGINE_QUERY = { engine: textParam().default("") };
+/** `?fresh=`: re-read the engine instead of its cached answer. */
+const FRESH_QUERY = { fresh: boolParam().default(false) };
+const CONNECTOR_PATH = { cid: intParam() };
 
 /** Types permis aux connecteurs personnels de ce compte, liste blanche relue sur la config (`_allowed_provider_types`) ; un administrateur n'y est pas soumis. */
 async function autorises(base: Base, uid: number): Promise<string[]> {
@@ -235,14 +215,9 @@ export class DiffuseurFile {
 
 // ── Serveur visé ────────────────────────────────────────────────────────────
 
-/** `_engine_for` : clé explicite, sinon `?engine=`, sinon l'intégré ; 404 introuvable, 403 refusé par la politique. */
-async function moteurPour(
-  dep: DependancesLlm,
-  requete: FastifyRequest,
-  uid: number,
-  cle = "",
-): Promise<EngineRef> {
-  const k = (cle || parametreRequete(requete, "engine") || BUILTIN_KEY).trim();
+/** The server of `key` (empty: the built-in one); 404 unknown, 403 refused by the policy. */
+async function moteurPour(dep: DependancesLlm, uid: number, key: string): Promise<EngineRef> {
+  const k = (key || BUILTIN_KEY).trim();
   const eng = await resolveEngineForUser(uid, k);
   if (eng === null) throw new HttpError(404, "Serveur introuvable");
   if (!(await exigerMoteurOuvert(dep.base, uid, eng.key))) throw new HttpError(403, "Serveur non autorisé");
@@ -296,10 +271,10 @@ async function listerConnecteurs(dep: DependancesLlm, req: FastifyRequest): Prom
 
 async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
-  const data = corpsJson(req);
+  const data = parseBody(req, schemaCorpsCreationConnecteurLlm);
   const ouverts = await autorises(dep.base, uid);
   const champs = champsDeCreation(data, false, () => ouverts);
-  const apiKey = texteNettoye(data, "api_key");
+  const apiKey = data.api_key.trim();
   if (!apiKey) throw new HttpError(400, "Clé API requise pour un connecteur cloud");
   let cid: number;
   try {
@@ -332,13 +307,15 @@ async function creerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promis
 
 async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
-  const { cid } = entrees(req, { path: { cid: py.int() } }).path;
-  const data = corpsJson(req);
+  const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
+  const data = parseBody(req, schemaCorpsMajConnecteurLlm);
   const champs: ChampsMiseAJour = {};
-  for (const k of ["label", "default_model", "models_json"] as const)
-    if (contient(data, k)) champs[k] = nettoyer(getPy(data, k), k === "models_json" ? 4000 : MAX_CHAMP);
-  if (contient(data, "enabled")) champs.enabled = veritePy(getPy(data, "enabled"));
-  const cle = texteNettoye(data, "api_key");
+  for (const k of ["label", "default_model", "models_json"] as const) {
+    const v = data[k];
+    if (v !== undefined) champs[k] = nettoyer(v, k === "models_json" ? 4000 : MAX_CHAMP);
+  }
+  if (data.enabled !== undefined) champs.enabled = data.enabled;
+  const cle = (data.api_key ?? "").trim();
   if (cle) champs.api_key = cle;
   let ok: boolean;
   try {
@@ -354,7 +331,7 @@ async function modifierConnecteur(dep: DependancesLlm, req: FastifyRequest): Pro
 
 async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
-  const { cid } = entrees(req, { path: { cid: py.int() } }).path;
+  const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
   if (!(await deleteUserConnector(dep.base, uid, cid, acteurDe(req))))
     throw new HttpError(404, "Connecteur introuvable");
   oublierServeur(connectorKey(cid));
@@ -365,11 +342,14 @@ async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
 
 async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
-  const { cid } = entrees(req, { path: { cid: py.int() } }).path;
+  const { path, query } = parseParams(req, {
+    path: CONNECTOR_PATH,
+    query: { sonde: boolParam().default(false) },
+  });
+  const cid = path.cid;
   const ligne = await getUserSecret(dep.base, uid, cid);
   if (!ligne) throw new HttpError(404, "Connecteur introuvable");
-  const sonde = parametreRequete(req, "sonde");
-  const res = await testConnector(ligne, { sonde: sonde === "1" || sonde === "true" });
+  const res = await testConnector(ligne, { sonde: query.sonde });
   auditer(
     req,
     "llm.connector.test",
@@ -381,7 +361,8 @@ async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promi
 
 async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
-  const { cid } = entrees(req, { path: { cid: py.int() } }).path;
+  const { path, query } = parseParams(req, { path: CONNECTOR_PATH, query: FRESH_QUERY });
+  const cid = path.cid;
   const ligne = await getSecretForUser(dep.base, uid, cid);
   if (!ligne || !veritePy(Object.hasOwn(ligne, "enabled") ? ligne["enabled"] : true))
     throw new HttpError(404, "Connecteur introuvable");
@@ -405,7 +386,7 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   if (profil.capacites.chargement) {
     const eng = await resolveEngineForUser(uid, connectorKey(cid));
     if (eng !== null) {
-      const force = frais(req);
+      const force = query.fresh;
       const caps = await engineCaps("", { engine: eng, force });
       if (caps.known && caps.modelsApi) {
         const st = await modelStatuses("", force, { engine: eng });
@@ -477,8 +458,9 @@ const CATALOGUE_INJOIGNABLE = {
 
 async function listerModeles(dep: DependancesLlm, req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
   const uid = utilisateur(req);
+  const { query } = parseParams(req, { query: { ...ENGINE_QUERY, ...FRESH_QUERY } });
   void rep.headers(SANS_CACHE);
-  if ((parametreRequete(req, "engine") || "builtin") !== "builtin") return modelesDuServeur(dep, req, uid);
+  if ((query.engine || "builtin") !== "builtin") return modelesDuServeur(dep, uid, query.engine, query.fresh);
   if (!(await exigerMoteurOuvert(dep.base, uid, BUILTIN_KEY))) return CATALOGUE_REFUSE;
   ensureModelPoller();
   if (Object.keys(modelCache).length > 0) return modelCache;
@@ -500,8 +482,13 @@ async function listerModeles(dep: DependancesLlm, req: FastifyRequest, rep: Fast
 }
 
 /** `_connector_models_payload` : même forme que `/api/llm/models` pour un serveur llama.cpp nommé. */
-async function modelesDuServeur(dep: DependancesLlm, req: FastifyRequest, uid: number): Promise<Dict> {
-  const eng = await moteurPour(dep, req, uid);
+async function modelesDuServeur(
+  dep: DependancesLlm,
+  uid: number,
+  engine: string,
+  force: boolean,
+): Promise<Dict> {
+  const eng = await moteurPour(dep, uid, engine);
   const vide: Dict = {
     engine: eng.key,
     models: [],
@@ -516,7 +503,6 @@ async function modelesDuServeur(dep: DependancesLlm, req: FastifyRequest, uid: n
   };
   if (eng.profil.capacites.modelesServisCharges) return catalogueSansChargement(eng, vide);
   if (!eng.profil.capacites.chargement) return { ...vide, status: "unsupported" };
-  const force = frais(req);
   const caps = await engineCaps("", { engine: eng, force });
   if (!caps.known) return vide;
   const st = caps.modelsApi ? await modelStatuses("", force, { engine: eng }) : new Map<string, string>();
@@ -579,10 +565,15 @@ const MOTIFS_MODELE: readonly RegExp[] = [
 
 /** `GET /api/llm/models/{model_id:path}/…` : le joker de Starlette est gourmand, le suffixe se lit à la fin. */
 async function routeModele(dep: DependancesLlm, req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
-  const { chemin } = entrees(req, { path: { chemin: py.str().alias("*") } }).path;
-  if (chemin.endsWith("/props")) return proprietes(dep, req, rep, chemin.slice(0, -"/props".length));
+  const { path, query } = parseParams(req, {
+    path: { "*": textParam() },
+    query: { ...ENGINE_QUERY, task: textParam().default("chat"), degraded: boolParam().default(false) },
+  });
+  const chemin = path["*"];
+  if (chemin.endsWith("/props"))
+    return proprietes(dep, req, rep, chemin.slice(0, -"/props".length), query.engine);
   if (chemin.endsWith("/effective-params"))
-    return parametresEffectifs(dep, req, rep, chemin.slice(0, -"/effective-params".length));
+    return parametresEffectifs(dep, req, rep, chemin.slice(0, -"/effective-params".length), query);
   throw new HttpError(404, "Not Found");
 }
 
@@ -591,9 +582,10 @@ async function proprietes(
   req: FastifyRequest,
   rep: FastifyReply,
   modelId: string,
+  engine: string,
 ): Promise<unknown> {
   const uid = utilisateur(req);
-  const eng = await moteurPour(dep, req, uid);
+  const eng = await moteurPour(dep, uid, engine);
   void rep.headers(SANS_CACHE);
   if (eng.profil.capacites.contexte === "modeles") return proprietesAnnoncees(eng, modelId);
   if (!eng.isBuiltin) {
@@ -654,15 +646,14 @@ async function parametresEffectifs(
   req: FastifyRequest,
   rep: FastifyReply,
   modelId: string,
+  query: { readonly engine: string; readonly task: string; readonly degraded: boolean },
 ): Promise<unknown> {
   const uid = utilisateur(req);
-  const brute = parametreRequete(req, "task");
-  const task = brute === null ? "chat" : brute;
+  const task = query.task;
   if (!TACHES.includes(task)) throw new HttpError(400, `task invalide : ${task}`);
-  const eng = await moteurPour(dep, req, uid);
+  const eng = await moteurPour(dep, uid, query.engine);
   void rep.headers(SANS_CACHE);
-  const d = parametreRequete(req, "degraded");
-  const degrade = d === "1" || d === "true";
+  const degrade = query.degraded;
   const resoudre = async (moteur: EngineRef | null): Promise<Dict> => {
     try {
       return await useEngine(moteur, () => describeEffectiveParams(modelId, task));
@@ -716,15 +707,11 @@ export async function avecReflexionRenvoyee(eng: EngineRef, d: Dict): Promise<Di
 async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
   const nom = await nomDe(dep, uid);
-  const data = corpsJson(req);
-  const modelPath = texteNettoye(data, "model_path");
+  const { query } = parseParams(req, { query: ENGINE_QUERY });
+  const data = parseBody(req, schemaCorpsChargementModele);
+  const modelPath = data.model_path.trim();
   if (!modelPath) throw new HttpError(400, "model_path requis");
-  const eng = await moteurPour(
-    dep,
-    req,
-    uid,
-    strPy(veritePy(getPy(data, "engine")) ? getPy(data, "engine") : ""),
-  );
+  const eng = await moteurPour(dep, uid, data.engine || query.engine);
   await exigerGestion(dep, uid);
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
   if (!eng.isBuiltin) return chargerSurConnecteur(dep, eng, modelPath, nom);
@@ -784,17 +771,13 @@ async function chargerSurConnecteur(
 async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
   const nom = await nomDe(dep, uid);
-  const data = corpsJson(req);
-  const modelId = texteNettoye(data, "model_id");
+  const { query } = parseParams(req, { query: ENGINE_QUERY });
+  const data = parseBody(req, schemaCorpsDechargementModele);
+  const modelId = data.model_id.trim();
   if (!modelId) throw new HttpError(400, "model_id requis");
-  const eng = await moteurPour(
-    dep,
-    req,
-    uid,
-    strPy(veritePy(getPy(data, "engine")) ? getPy(data, "engine") : ""),
-  );
+  const eng = await moteurPour(dep, uid, data.engine || query.engine);
   await exigerGestion(dep, uid);
-  const force = veritePy(getPy(data, "force"));
+  const force = data.force ?? false;
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
   if (!eng.isBuiltin) return dechargerSurConnecteur(dep, eng, modelId, nom, force);
   if (!force) {
@@ -877,9 +860,10 @@ async function progressionChargement(
   rep: FastifyReply,
 ): Promise<void> {
   const uid = utilisateur(req);
-  const modelId = (parametreRequete(req, "model_id") || "").trim();
+  const { query } = parseParams(req, { query: { ...ENGINE_QUERY, model_id: textParam().default("") } });
+  const modelId = query.model_id.trim();
   if (!modelId) throw new HttpError(400, "model_id requis");
-  const eng = await moteurPour(dep, req, uid);
+  const eng = await moteurPour(dep, uid, query.engine);
   const caps = eng.isBuiltin ? await engineCaps() : await engineCaps("", { engine: eng });
   const sortie = ouvrirFlux(rep, ENTETES_PROGRESSION, dep.arret);
   const fin = new AbortController();
@@ -941,20 +925,19 @@ async function progressionChargement(
 async function infill(dep: DependancesLlm, req: FastifyRequest): Promise<unknown> {
   const uid = utilisateur(req);
   await nomDe(dep, uid);
-  await moteurPour(dep, req, uid, BUILTIN_KEY);
-  const data = corpsJson(req);
-  const prefixe = getPy(data, "input_prefix", "");
-  const suffixe = getPy(data, "input_suffix", "");
-  const modele = texteNettoye(data, "model") || null;
-  if (!veritePy(prefixe) && !veritePy(suffixe))
-    throw new HttpError(400, "input_prefix ou input_suffix requis");
+  await moteurPour(dep, uid, BUILTIN_KEY);
+  const data = parseBody(req, schemaCorpsInfill);
+  const prefixe = data.input_prefix ?? "";
+  const suffixe = data.input_suffix ?? "";
+  const modele = (data.model ?? "").trim() || null;
+  if (!prefixe && !suffixe) throw new HttpError(400, "input_prefix ou input_suffix requis");
   try {
     return await avecLLM(
       builtinEngine(),
       modele,
       "high",
       AbortSignal.timeout(reglagesLlm.infillAttenteMaxS * 1000),
-      () => llmInfill(prefixe as string, suffixe as string, modele),
+      () => llmInfill(prefixe, suffixe, modele),
     );
   } catch (e) {
     if (e instanceof LLMCircuitOpen) return { ok: false, error: e.message };
@@ -1056,7 +1039,8 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
       route("POST", "/api/llm/infill", (req) => infill(dep, req)),
       route("GET", "/api/llm/queue-status", (req, rep) => {
         utilisateur(req);
-        return reponseJsonPy(rep, instantaneDuProcess(), SANS_CACHE);
+        void rep.headers(SANS_CACHE);
+        return instantaneDuProcess();
       }),
       route("GET", "/api/llm/queue-status/stream", (req, rep) => fluxFile(dep, diffuseur, req, rep)),
     ],

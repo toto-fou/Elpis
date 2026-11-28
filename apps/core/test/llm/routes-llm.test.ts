@@ -353,7 +353,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     const creer = (corps: unknown) => appel(BOB, "POST", "/api/llm/connectors", corps);
     const types =
       "['anthropic', 'openai', 'mistral', 'groq', 'openrouter', 'deepseek', 'moonshot', 'opencode', 'llamacpp', 'vllm', 'sglang', 'generic']";
-    expect((await creer({ provider_type: "x" })).json()).toEqual({
+    expect((await creer({ provider_type: "x", api_key: "k" })).json()).toEqual({
       detail: `provider_type invalide (${types})`,
     });
     expect((await creer({ provider_type: "llamacpp", api_key: "k" })).json()).toEqual({
@@ -363,7 +363,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       detail: "Clé API requise pour un connecteur cloud",
     });
     expect((await creer("{")).statusCode).toBe(400);
-    expect((await creer({ provider_type: "openai", api_key: 5 })).statusCode).toBe(500);
+    expect((await creer({ provider_type: "openai", api_key: 5 })).statusCode).toBe(422);
     const cree = await creer({
       provider_type: "openai",
       api_key: " sk-bob-secret ",
@@ -422,16 +422,13 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect((await modifier(BOB, {})).json()).toEqual(absent);
     expect((await modifier(BOB, {}, "abc")).json()).toEqual({
       detail: [
-        {
-          type: "int_parsing",
-          loc: ["path", "cid"],
-          msg: "Input should be a valid integer, unable to parse string as an integer",
-          input: "abc",
-        },
+        { type: "invalid_type", loc: ["path", "cid"], msg: "type invalide (entier attendu)", input: null },
       ],
     });
-    expect((await modifier(BOB, [1])).statusCode).toBe(500);
-    expect((await modifier(BOB, { label: "  Nouveau  ", enabled: 0, api_key: " sk-neuf " })).json()).toEqual({
+    expect((await modifier(BOB, [1])).statusCode).toBe(422);
+    expect(
+      (await modifier(BOB, { label: "  Nouveau  ", enabled: false, api_key: " sk-neuf " })).json(),
+    ).toEqual({
       ok: true,
     });
     const apres = await t.base.get<{ label: string; enabled: number }>(
@@ -830,7 +827,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect((await decharger(CAROL, { model_id: "m" })).json()).toEqual({
       detail: "Gestion des modèles non autorisée",
     });
-    expect((await decharger(BOB, {})).json()).toEqual({ detail: "model_id requis" });
+    expect((await decharger(BOB, { model_id: " " })).json()).toEqual({ detail: "model_id requis" });
 
     const generation = tenir("golden-model");
     await generation.tenu;

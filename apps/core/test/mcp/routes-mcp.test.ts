@@ -27,6 +27,7 @@ import {
   strPy,
   veritePy,
 } from "@elpis/common";
+import { schemaCorpsServeurPartage } from "@elpis/contracts";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -66,6 +67,11 @@ const SECRET = "secret-de-test";
 const ADMIN = 1;
 const BOB = 2;
 const NON_ADMIN = { detail: "Admin required" };
+const NOT_OBJECT = {
+  detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
+};
+/** Retired rows: a recorded `_shared_payload` input that the console never writes (a number, list or object for a text, 0 or `null` for a boolean, pairs that are not a list of objects) is refused by the body schema before the route reads it. */
+const RETIRED_PAYLOADS: ReadonlySet<number> = new Set([13, 14, 16, 17, 18, 19, 20, 21]);
 
 let dossier: string;
 const envAvant = {
@@ -108,7 +114,10 @@ function issue(f: () => unknown): Issue {
 }
 
 describe("panneau rejoué contre le Python", () => {
-  it.each(V.corps.map((c, i) => [i, c] as const))("_shared_payload %i (stdio refusé : E22)", (_i, c) => {
+  it.each(V.corps.map((c, i) => [i, c] as const))("_shared_payload %i (stdio refusé : E22)", (i, c) => {
+    const parsed = schemaCorpsServeurPartage.safeParse(c.corps);
+    expect(parsed.success, "retired row").toBe(!RETIRED_PAYLOADS.has(i));
+    if (!parsed.success) return;
     const type = c.corps["type"];
     const stdio =
       strPy(veritePy(type) ? type : "")
@@ -121,7 +130,7 @@ describe("panneau rejoué contre le Python", () => {
         : "http" in c
           ? { http: c.http }
           : { erreur: c.erreur };
-    expect(issue(() => champsPartage(c.corps))).toEqual(attendu);
+    expect(issue(() => champsPartage(parsed.data))).toEqual(attendu);
   });
 
   it.each(V.erreurs_os.map((c) => [c.code, c] as const))("str(OSError) %s", (_c, c) => {
@@ -355,7 +364,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
       can_publish: false,
     });
     const publier = (corps: unknown) => appel(ADMIN, "POST", "/api/mcp/shared-servers", corps);
-    expect((await publier([1])).json()).toEqual({ detail: "Le payload doit être un objet JSON." });
+    expect((await publier([1])).json()).toEqual(NOT_OBJECT);
     expect((await publier({ url: "http://intra/mcp" })).json()).toEqual({ detail: "Nom requis" });
     expect((await publier({ name: "Local", type: "stdio", command: "npx srv" })).json()).toEqual({
       detail: STDIO_REFUSE,
@@ -528,16 +537,18 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
       const publique = await tester(BOB, { name: "P", type: "http", url: "http://1.1.1.1:1/mcp" });
       expect(publique.statusCode).toBe(200);
       expect(publique.json()).toEqual({ ok: false, error: expect.any(String) });
-      expect((await tester(BOB, [1])).json()).toEqual({ detail: "Le payload doit être un objet JSON." });
+      expect((await tester(BOB, [1])).json()).toEqual(NOT_OBJECT);
       expect((await tester(ADMIN, { type: "http" })).json()).toEqual({
         ok: false,
         error: "Configuration incomplète (type ou URL/commande).",
       });
     });
 
-    it("en-têtes ou variables fournis en objet : 400 propre (écart : le Python répond 500) ; les formes tolérées par le Python passent", async () => {
+    it("headers or variables that are not a list of pairs: a 422 naming the field, after the rights check; an empty list passes", async () => {
       const refus = (champ: string) => ({
-        detail: `Le champ « ${champ} » doit être une liste de paires {name, value}.`,
+        detail: [
+          { type: "invalid_type", loc: ["body", champ], msg: "type invalide (liste attendu)", input: null },
+        ],
       });
       const base = {
         name: "H",
@@ -559,16 +570,18 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
           { ...base, shared: true, [champ]: valeur },
         ]) {
           const r = await tester(ADMIN, corps);
-          expect([r.statusCode, r.json()], JSON.stringify(corps)).toEqual([400, refus(champ)]);
+          expect([r.statusCode, r.json()], JSON.stringify(corps)).toEqual([422, refus(champ)]);
         }
       }
       expect((await tester(BOB, { ...base, headers: { a: "b" } })).json()).toEqual(refus("headers"));
       // Non-admin sur un partagé : le droit passe avant la forme du corps.
       expect((await tester(BOB, { ...base, shared: true, headers: { a: "b" } })).json()).toEqual(NON_ADMIN);
-      for (const toleree of [{}, [], "", "texte", 0, false, null, [1, "x"]]) {
-        const r = await tester(ADMIN, { ...base, headers: toleree, env: toleree });
-        expect([r.statusCode, r.json<{ ok: boolean }>().ok], JSON.stringify(toleree)).toEqual([200, true]);
-      }
+      const vide = await tester(ADMIN, { ...base, headers: [], env: [] });
+      expect([vide.statusCode, vide.json<{ ok: boolean }>().ok]).toEqual([200, true]);
+      for (const refusee of [{}, "", "texte", 0, false, null, [1, "x"]])
+        expect((await tester(ADMIN, { ...base, headers: refusee })).statusCode, JSON.stringify(refusee)).toBe(
+          422,
+        );
     });
 
     it("secrets enregistrés jamais joints à l'essai d'une autre adresse (perso et partagé)", async () => {

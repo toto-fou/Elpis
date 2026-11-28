@@ -21,14 +21,15 @@ import type { PoolOutils } from "./openapi";
 import type { Famille } from "../routes";
 import { urlAppStricte } from "./mcp/routes-oauth";
 import { premiereValeur } from "../relay/routes";
-import { corpsLu, installerCorpsBorne, reponseJsonPy } from "@elpis/http";
+import { corpsLu, installerCorpsBorne, parseParams, readJsonBody, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 /** Appels simultanés par compte, comptés dans ce process (le service d'outils garde sa propre file bornée). */
 export const MAX_CONCURRENT_PER_USER = 4;
 const DEFI = { "WWW-Authenticate": "Bearer" };
 const CORPS_MAX = 8 * 1024 * 1024;
-const BLANCS_ASCII = new Set([0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d]);
+const NO_STORE = { "Cache-Control": "no-store" };
+const FAMILY_PATH = { family: textParam() };
 
 export interface DependancesOpenapi {
   readonly jetons: DependancesJetons;
@@ -99,26 +100,17 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
 
   /** Jeton, famille et outil vérifiés avant la lecture du corps, comme routes_openapi.py. */
   async function preparerAppel(requete: FastifyRequest): Promise<void> {
-    const { family, tool } = requete.params as { family: string; tool: string };
+    const { family, tool } = parseParams(requete, { path: { ...FAMILY_PATH, tool: textParam() } }).path;
     const info = await autoriser(requete, family);
     const outil = (await outilsOu502(family)).find((t) => t["name"] === tool);
     if (outil === undefined) throw new HttpError(404, "Outil inconnu.");
     appels.set(requete, { info, outil });
   }
 
-  /** Arguments de l'outil (octets reçus, 8 Mio au plus) : vide = `{}`, JSON illisible ou autre chose qu'un objet = 422. */
+  /** The tool's arguments (bytes received, 8 MiB at most): no body is `{}`, an unreadable one the shared 400, anything but an object a 422. */
   function argumentsDe(requete: FastifyRequest): Record<string, unknown> {
-    const brut = corpsLu(requete);
-    let args: unknown = {};
-    if (brut.some((o) => !BLANCS_ASCII.has(o))) {
-      try {
-        args = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(brut));
-      } catch (e) {
-        if (e instanceof SyntaxError || e instanceof TypeError)
-          throw new HttpError(422, "Corps JSON invalide.");
-        throw e;
-      }
-    }
+    const body = readJsonBody({ corpsBrut: corpsLu(requete) });
+    const args = body.present ? body.value : {};
     if (!estDict(args)) throw new HttpError(422, "The body must be a JSON object (the tool's arguments).");
     return args;
   }
@@ -139,12 +131,11 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
         processus: ["main"],
         acces: "public",
         traiter: async (req, rep) => {
-          const { family } = req.params as { family: string };
+          const { family } = parseParams(req, { path: FAMILY_PATH }).path;
           await autoriser(req, family);
           const outils = await outilsOu502(family);
-          return reponseJsonPy(rep, buildSpec(family, outils, urlServeur(req, family)), {
-            "Cache-Control": "no-store",
-          });
+          void rep.headers(NO_STORE);
+          return buildSpec(family, outils, urlServeur(req, family));
         },
       },
       {
@@ -153,16 +144,15 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
         processus: ["main"],
         acces: "public",
         traiter: async (req: FastifyRequest, rep: FastifyReply) => {
-          const { family } = req.params as { family: string };
+          const { family } = parseParams(req, { path: FAMILY_PATH }).path;
           if (!appels.has(req)) await preparerAppel(req);
           const { info, outil } = appels.get(req) as { info: JetonResolu; outil: ToolDescriptor };
           const args = argumentsDe(req);
           const erreurs = validationErrors(outil, args);
-          if (erreurs.length > 0)
-            return reponseJsonPy(rep.code(422), {
-              detail: "Arguments do not match the tool's schema.",
-              errors: erreurs,
-            });
+          if (erreurs.length > 0) {
+            void rep.code(422);
+            return { detail: "Arguments do not match the tool's schema.", errors: erreurs };
+          }
           const uid = info.user_id;
           if ((enVol.get(uid) ?? 0) >= MAX_CONCURRENT_PER_USER)
             throw new HttpError(429, `Too many simultaneous calls (max ${MAX_CONCURRENT_PER_USER}).`, {
@@ -185,7 +175,11 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
             if (n > 0) enVol.set(uid, n);
             else enVol.delete(uid);
           }
-          return reponseJsonPy(rep, corps, { "Cache-Control": "no-store" });
+          // A tool may answer a bare JSON text: written as JSON, never as plain text.
+          return rep
+            .headers(NO_STORE)
+            .type("application/json; charset=utf-8")
+            .send(JSON.stringify(corps ?? null));
         },
       },
     ],

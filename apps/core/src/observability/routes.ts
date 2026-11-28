@@ -4,18 +4,9 @@ import { randomBytes } from "node:crypto";
 
 import { exigerRole } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import {
-  bestEffort,
-  ErreurPython,
-  floatPy,
-  HttpError,
-  sansFormule,
-  strPy,
-  veritePy,
-  warnThrottled,
-  safeSlice,
-  trimWhiteSpace,
-} from "@elpis/common";
+import { schemaCorpsJetonScrape, schemaCorpsPurgeMetriques, schemaCorpsRapportAuto } from "@elpis/contracts";
+import type { z } from "zod";
+import { bestEffort, HttpError, sansFormule, safeSlice, trimWhiteSpace } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
@@ -49,7 +40,7 @@ import type { MetricsRegistry } from "./registre";
 import { CacheLecture } from "./cache-lecture";
 import { MesureCpu } from "./sondes";
 import type { Famille } from "../routes";
-import { analyserRequete, corpsJson, entrees, py, reponseJsonPy } from "@elpis/http";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import type { CoreContext } from "../core-module";
 import { memoKey } from "../core-module";
@@ -98,25 +89,10 @@ const PURGEABLES: Readonly<Record<string, readonly [string, string]>> = {
   editor_routine_runs: ["editor_routine_runs", "started_at"],
 };
 
+type PurgeBody = z.output<typeof schemaCorpsPurgeMetriques>;
+
 function estDict(v: unknown): v is Dict {
   return v !== null && typeof v === "object" && !Array.isArray(v);
-}
-
-/** `(body or {}).get(…)` : un corps vrai qui n'est pas un objet lève comme en Python (500). */
-function corpsOuVide(corps: unknown): Dict {
-  if (!veritePy(corps)) return {};
-  if (!estDict(corps)) throw new ErreurPython("AttributeError", "object has no attribute 'get'");
-  return corps;
-}
-
-/** `try: await request.json() except Exception: {}`. */
-function corpsTolere(req: FastifyRequest): unknown {
-  try {
-    return corpsJson(req);
-  } catch (e) {
-    if (!(e instanceof HttpError)) warnThrottled("[observability] undecodable request body", e);
-    return {};
-  }
 }
 
 /** `_scrape_token` : jeton de scrape configuré, vide sinon. */
@@ -129,32 +105,27 @@ function jetonScrape(): string {
 }
 
 /** `_purge_where` : clauses paramétrées, les seuls fragments interpolés viennent de la liste fermée. */
-function clausePurge(cible: string, corps: Dict): [string, string, Valeur[]] {
+function clausePurge(cible: string, corps: PurgeBody): [string, string, Valeur[]] {
   const [table, colonne] = PURGEABLES[cible] as readonly [string, string];
   const sql = ["1=1"];
   const params: Valeur[] = [];
-  try {
-    for (const [cle, op] of [
-      ["from", ">="],
-      ["to", "<="],
-    ] as const) {
-      const v = Object.hasOwn(corps, cle) ? corps[cle] : null;
-      if (v === null || v === undefined) continue;
-      sql.push(`${colonne} ${op} ?`);
-      params.push(floatPy(v));
-    }
-  } catch {
-    throw new HttpError(400, "Bornes temporelles invalides");
+  for (const [bound, op] of [
+    [corps.from, ">="],
+    [corps.to, "<="],
+  ] as const) {
+    if (bound === null || bound === undefined) continue;
+    sql.push(`${colonne} ${op} ?`);
+    params.push(bound);
   }
-  const types = corps["event_types"];
-  if (cible === "metric_events" && Array.isArray(types) && types.length) {
-    const noms = types.map((t) => safeSlice(strPy(t), 0, 64)).slice(0, 40);
+  const types = corps.event_types;
+  if (cible === "metric_events" && types && types.length) {
+    const noms = types.map((t) => safeSlice(t, 0, 64)).slice(0, 40);
     sql.push(`event_type IN (${noms.map(() => "?").join(",")})`);
     params.push(...noms);
   }
-  const sources = corps["sources"];
-  if (cible === "usage_events" && Array.isArray(sources) && sources.length) {
-    const noms = sources.map((s) => safeSlice(strPy(s), 0, 32)).slice(0, 20);
+  const sources = corps.sources;
+  if (cible === "usage_events" && sources && sources.length) {
+    const noms = sources.map((s) => safeSlice(s, 0, 32)).slice(0, 20);
     sql.push(`source IN (${noms.map(() => "?").join(",")})`);
     params.push(...noms);
   }
@@ -162,7 +133,7 @@ function clausePurge(cible: string, corps: Dict): [string, string, Valeur[]] {
 }
 
 /** Comptes (et suppressions hors simulation) par cible ; une cible en échec compte 0. */
-async function purger(x: Executeur, cibles: readonly string[], corps: Dict, simulation: boolean) {
+async function purger(x: Executeur, cibles: readonly string[], corps: PurgeBody, simulation: boolean) {
   const comptes: Record<string, number> = {};
   const supprimees: Record<string, number> = {};
   for (const cible of cibles) {
@@ -241,14 +212,6 @@ export async function exporterCsv(x: Executeur, cible: string, jours: number): P
   return [colonnes, ...lignes].map(ligneCsvPy).join("");
 }
 
-/** Dernière valeur d'un paramètre de requête (`QueryParams.get`). */
-function parametre(req: FastifyRequest, nom: string): string | undefined {
-  const brute = (req.raw.url ?? req.url).split("?").slice(1).join("?");
-  return analyserRequete(brute)
-    .filter(([k]) => k === nom)
-    .at(-1)?.[1];
-}
-
 /** Durée de vie de la synthèse par outil (relancée à chaque entrée sur Appels d'outils). */
 const TTL_SYNTHESE_OUTILS_MS = 30_000;
 
@@ -319,11 +282,11 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "staff",
         traiter: async (req, rep) => {
-          const { query } = entrees(req, {
+          const { query } = parseParams(req, {
             query: {
-              scope_hours: py.int().defaut(24),
-              ids: py.optional(py.str()).defaut(null),
-              layout: py.int().defaut(0),
+              scope_hours: intParam().default(24),
+              ids: textParam().optional(),
+              layout: intParam().default(0),
             },
           });
           const portee = [24, 168, 720].includes(query.scope_hours) ? query.scope_hours : 24;
@@ -360,10 +323,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "admin",
         traiter: async (req, rep) => {
-          const corps = corpsOuVide(corpsTolere(req));
-          const brute = corps["action"];
-          const action = strPy(veritePy(brute) ? brute : "generate");
-          if (action !== "generate" && action !== "revoke") throw new HttpError(400, "Action inconnue");
+          const action = parseBody(req, schemaCorpsJetonScrape.optional())?.action ?? "generate";
           const jeton = action === "revoke" ? "" : genererJeton();
           await sousVerrouConfigJson(() => {
             const cfg = lireConfigPourEcrire();
@@ -381,11 +341,8 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "public",
         traiter: async (req, rep) => {
-          const autorise = scrapeAutorise(
-            jetonScrape(),
-            req.headers.authorization ?? "",
-            parametre(req, "token"),
-          );
+          const { token } = parseParams(req, { query: { token: textParam().optional() } }).query;
+          const autorise = scrapeAutorise(jetonScrape(), req.headers.authorization ?? "", token);
           if (!autorise) await exigerEquipe(req);
           const texte = await textePrometheus({
             base,
@@ -405,8 +362,8 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         acces: "staff",
         traiter: async (req, rep) => {
           exigerLectureConsole(req);
-          const { query } = entrees(req, {
-            query: { days: py.int().defaut(7), target: py.str().defaut("metric_events") },
+          const { query } = parseParams(req, {
+            query: { days: intParam().default(7), target: textParam().default("metric_events") },
           });
           if (query.target !== "metric_events" && query.target !== "usage_events")
             throw new HttpError(400, "Cible d'export inconnue");
@@ -429,30 +386,26 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "admin",
         traiter: async (req, rep) => {
-          const corps = corpsTolere(req);
-          if (!estDict(corps)) throw new HttpError(400, "Corps JSON attendu");
-          const cibles = corps["targets"];
-          if (!Array.isArray(cibles) || !cibles.length)
-            throw new HttpError(400, "Aucune cible : précisez « targets »");
-          if (cibles.some((c) => c !== null && typeof c === "object"))
-            throw new ErreurPython("TypeError", "unhashable type");
-          const inconnues = cibles.filter((c) => typeof c !== "string" || !Object.hasOwn(PURGEABLES, c));
+          const corps = parseBody(req, schemaCorpsPurgeMetriques);
+          const cibles = corps.targets;
+          if (!cibles.length) throw new HttpError(400, "Aucune cible : précisez « targets »");
+          const inconnues = cibles.filter((c) => !Object.hasOwn(PURGEABLES, c));
           if (inconnues.length)
-            throw new HttpError(400, `Cible inconnue : ${inconnues.slice(0, 3).map(strPy).join(", ")}`);
-          const simulation = veritePy(Object.hasOwn(corps, "dry_run") ? corps["dry_run"] : true);
+            throw new HttpError(400, `Cible inconnue : ${inconnues.slice(0, 3).join(", ")}`);
+          const simulation = corps.dry_run ?? true;
           const { comptes, supprimees } = simulation
-            ? await purger(base, cibles as string[], corps, true)
-            : await base.transaction((tx) => purger(tx, cibles as string[], corps, false));
+            ? await purger(base, cibles, corps, true)
+            : await base.transaction((tx) => purger(tx, cibles, corps, false));
           if (!simulation) {
             registre.invalider();
             syntheseOutils.invalider();
             auditerRequete(req, "admin.metrics.purge", {
               targets: cibles,
               deleted: supprimees,
-              from: corps["from"] ?? null,
-              to: corps["to"] ?? null,
-              event_types: corps["event_types"] ?? null,
-              sources: corps["sources"] ?? null,
+              from: corps.from ?? null,
+              to: corps.to ?? null,
+              event_types: corps.event_types ?? null,
+              sources: corps.sources ?? null,
             });
             await bestEffort("[observability] metrics purge wal checkpoint", () => walCheckpoint(base));
           }
@@ -466,11 +419,12 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "staff",
         traiter: async (req, rep) => {
-          const { query } = entrees(req, { query: { date: py.optional(py.str()).defaut(null) } });
+          const { query } = parseParams(req, { query: { date: textParam().optional() } });
+          void rep.headers(SANS_CACHE);
           if (query.date) {
             const rapport = await getDailyReport(base, query.date);
             if (rapport === null) throw new HttpError(404, "Aucun rapport pour cette date");
-            return reponseJsonPy(rep, rapport, SANS_CACHE);
+            return rapport;
           }
           const jour = aujourdhui();
           const stocke = await getDailyReport(base, jour);
@@ -478,7 +432,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
             stocke != null && Object.keys(stocke).length > 0
               ? stocke
               : await buildDailyReport(dep.contexte, 24, jour, registre);
-          return reponseJsonPy(rep, rapport, SANS_CACHE);
+          return rapport;
         },
       },
       {
@@ -487,7 +441,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "staff",
         traiter: async (req, rep) => {
-          const { query } = entrees(req, { query: { limit: py.int().defaut(60) } });
+          const { query } = parseParams(req, { query: { limit: intParam().default(60) } });
           void rep.headers(SANS_CACHE);
           return { reports: await listDailyReports(base, Math.max(1, Math.min(366, query.limit))) };
         },
@@ -519,8 +473,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "admin",
         traiter: async (req) => {
-          const corps = corpsOuVide(corpsJson(req));
-          const actif = veritePy(Object.hasOwn(corps, "enabled") ? corps["enabled"] : false);
+          const actif = parseBody(req, schemaCorpsRapportAuto).enabled ?? false;
           await sousVerrouConfigJson(() => {
             const complet = lireConfigPourEcrire();
             const m = estDict(complet["maintenance"]) ? (complet["maintenance"] as Dict) : {};
@@ -537,17 +490,17 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "staff",
         traiter: async (req, rep) => {
-          const { query } = entrees(req, {
+          const { query } = parseParams(req, {
             query: {
-              hours: py.int().defaut(24),
-              limit: py.int().defaut(50),
-              status: py.optional(py.str()).defaut(null),
-              offset: py.int().defaut(0),
-              q: py.str().defaut(""),
-              sort: py.str().defaut(""),
-              dir: py.str().defaut(""),
-              tool: py.str().defaut(""),
-              server: py.str().defaut(""),
+              hours: intParam().default(24),
+              limit: intParam().default(50),
+              status: textParam().optional(),
+              offset: intParam().default(0),
+              q: textParam().default(""),
+              sort: textParam().default(""),
+              dir: textParam().default(""),
+              tool: textParam().default(""),
+              server: textParam().default(""),
             },
           });
           const heures = Math.max(1, Math.min(720, query.hours));
@@ -627,8 +580,12 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         processus: PROCESSUS,
         acces: "staff",
         traiter: async (req, rep) => {
-          const { query } = entrees(req, {
-            query: { hours: py.int().defaut(24), limit: py.int().defaut(100), fresh: py.int().defaut(0) },
+          const { query } = parseParams(req, {
+            query: {
+              hours: intParam().default(24),
+              limit: intParam().default(100),
+              fresh: intParam().default(0),
+            },
           });
           const heures = Math.max(1, Math.min(720, query.hours));
           const limite = Math.max(1, Math.min(500, query.limit));
@@ -656,12 +613,12 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
         acces: "admin",
         traiter: async (req, rep) => {
           exigerLectureConsole(req);
-          const { query } = entrees(req, {
+          const { query } = parseParams(req, {
             query: {
-              hours: py.int().defaut(24),
-              limit: py.int().defaut(100),
-              action_prefix: py.str().defaut(""),
-              filter_user_id: py.optional(py.int()).defaut(null),
+              hours: intParam().default(24),
+              limit: intParam().default(100),
+              action_prefix: textParam().default(""),
+              filter_user_id: intParam().optional(),
             },
           });
           const heures = Math.max(1, Math.min(168, query.hours));
@@ -674,7 +631,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
             du: jour(depuis),
             au: jour(maintenant),
             action: (query.action_prefix || "").trim().slice(0, 120) || null,
-            utilisateur: query.filter_user_id === null ? null : String(query.filter_user_id),
+            utilisateur: query.filter_user_id === undefined ? null : String(query.filter_user_id),
           };
           const page = await rechercheSousPlafond(() =>
             chercherJournal({ dossier: etatEcritureAudit().dossier, filtres, limite }),

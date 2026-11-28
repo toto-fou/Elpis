@@ -399,6 +399,7 @@ export async function modifierSecret(
   id: number,
   m: ModifSecret,
   acteur: Acteur,
+  o: OptionsRoute = {},
 ): Promise<Secret> {
   const nom = m.name === undefined ? null : validerNom(m.name);
   const identifiant = m.username === undefined ? undefined : validerIdentifiant(m.username);
@@ -409,6 +410,12 @@ export async function modifierSecret(
   const r = await ecrire(base, nom ?? "", async (x) => {
     const l = await lireLigne(x, p, id);
     if (l === null) throw introuvable();
+    if (o.refuserGeres && l.kind === "mcp" && valeur !== null)
+      throw new ErreurSecret(
+        409,
+        "secret_managed",
+        `${gereParConnecteur(l) ?? ""} A new value would replace them with a single value.`.trim(),
+      );
     const genre = genreDe(l);
     const portee =
       m.scope === undefined
@@ -500,7 +507,7 @@ export function gereParConnecteur(l: Pick<LigneSecret, "kind" | "user_id" | "nam
   return null;
 }
 
-/** Options des routes du coffre : un secret tenu par un connecteur ne s'y supprime pas, celui d'un serveur MCP ne s'y tourne pas (le connecteur garde ses propres chemins). */
+/** Options of the vault routes: a secret held by a connector is not deleted there, and an MCP server's secret takes no new value there (rotation or update); the connector keeps its own paths. */
 export interface OptionsRoute {
   readonly refuserGeres?: boolean;
 }

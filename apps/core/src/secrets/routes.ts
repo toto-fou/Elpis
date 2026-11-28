@@ -13,7 +13,7 @@ import {
 import { HttpError } from "@elpis/common";
 import type { Identity } from "@elpis/security";
 import type { Base } from "@elpis/db";
-import { corpsJson } from "@elpis/http";
+import { readJsonBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ZodType } from "zod";
 
@@ -49,16 +49,17 @@ export interface DependancesSecrets {
   readonly auth: DependancesInterne["auth"];
 }
 
-/** Corps validé par le contrat ; le message ne cite que le champ fautif, jamais une valeur reçue. */
+/** Body parsed by the contract; an absent or unreadable body is "Invalid JSON body.", a refusal names the field and never a received value. */
 function corpsValide<T>(req: FastifyRequest, schema: ZodType<T>): T {
-  let brut: unknown;
+  let body: ReturnType<typeof readJsonBody>;
   try {
-    brut = corpsJson(req);
+    body = readJsonBody(req);
   } catch (e) {
     if (e instanceof HttpError) throw new ErreurSecret(400, "secret_request_invalid", "Invalid JSON body.");
     throw e;
   }
-  const r = schema.safeParse(brut);
+  if (!body.present) throw new ErreurSecret(400, "secret_request_invalid", "Invalid JSON body.");
+  const r = schema.safeParse(body.value);
   if (r.success) return r.data;
   const champ = r.error.issues[0]?.path.map(String).join(".") ?? "";
   throw new ErreurSecret(
@@ -70,8 +71,8 @@ function corpsValide<T>(req: FastifyRequest, schema: ZodType<T>): T {
 
 /** Identifiant du chemin ; une forme invalide ressemble à un secret inconnu. */
 function idSecret(req: FastifyRequest): number {
-  const brut = (req.params as Record<string, unknown> | undefined)?.["secret_id"];
-  const id = typeof brut === "string" && /^[1-9]\d{0,15}$/u.test(brut) ? Number(brut) : 0;
+  const { secret_id } = parseParams(req, { path: { secret_id: textParam() } }).path;
+  const id = /^[1-9]\d{0,15}$/u.test(secret_id) ? Number(secret_id) : 0;
   if (!Number.isSafeInteger(id) || id <= 0)
     throw new ErreurSecret(404, "secret_unknown", "Secret not found.");
   return id;
@@ -168,8 +169,7 @@ function contexteHote(
 
 /** Conversation du chemin ; une forme vide ou d'un sous-agent ressemble à une conversation inconnue. */
 function chatDuChemin(req: FastifyRequest): string {
-  const brut = (req.params as Record<string, unknown> | undefined)?.["chat_id"];
-  const id = typeof brut === "string" ? brut : "";
+  const id = parseParams(req, { path: { chat_id: textParam() } }).path.chat_id;
   if (!id || id.length > 200 || conversationRacine(id) !== id) throw new HttpError(404, "chat not found");
   return id;
 }
@@ -188,7 +188,11 @@ export function creerFamilleSecrets(dep: DependancesSecrets): Famille {
       route("PUT", "/api/secrets/:secret_id", "session", async (req) => {
         const uid = utilisateur(req);
         const corps = corpsValide(req, schemaCorpsMajSecret);
-        return { secret: await modifierSecret(base, uid, idSecret(req), corps, acteurDe(req)) };
+        return {
+          secret: await modifierSecret(base, uid, idSecret(req), corps, acteurDe(req), {
+            refuserGeres: true,
+          }),
+        };
       }),
       route("POST", "/api/secrets/:secret_id/verify", "session", async (req) => {
         const uid = utilisateur(req);

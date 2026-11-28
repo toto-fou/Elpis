@@ -124,7 +124,12 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
         "content-type": "application/json",
         [IDENTITY_HEADER]: sign(creerIdentite(compte), SVC),
       },
-      payload: JSON.stringify(corps),
+      // The tool host always sends the username and provider type of a typed credential, possibly empty.
+      payload: JSON.stringify(
+        route === "credential" && typeof corps === "object" && corps !== null && !Array.isArray(corps)
+          ? { username: "", provider_type: "", ...corps }
+          : corps,
+      ),
     });
 
   const appeler = (methode: "GET" | "POST", url: string, corps?: unknown, jeton = SVC) =>
@@ -318,8 +323,12 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       expect((await enregistrer({ data_b64: echec }, undefined, "legacy-credentials")).json()).toEqual({
         ok: false,
       });
-      for (const corps of [{ data_b64: "pas$base64" }, { user_id: 2 }, [1]])
-        expect((await enregistrer(corps, undefined, "legacy-credentials")).statusCode).toBe(400);
+      for (const [corps, statut] of [
+        [{ data_b64: "pas$base64" }, 400],
+        [{ user_id: 2 }, 422],
+        [[1], 422],
+      ] as const)
+        expect((await enregistrer(corps, undefined, "legacy-credentials")).statusCode).toBe(statut);
       expect(
         (await appeler("POST", "/api/internal/git/legacy-credentials", { user_id: 2, data_b64: ancien }))
           .statusCode,
@@ -362,9 +371,11 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
           "auto.lan",
         ])
           expect(
-            (await enregistrer({ origine, target, token: "x" })).json(),
+            typeof origine === "string"
+              ? (await enregistrer({ origine, target, token: "x" })).json()
+              : (await enregistrer({ origine, target, token: "x" })).statusCode,
             `${String(origine)} ${target}`,
-          ).toEqual(refus);
+          ).toEqual(typeof origine === "string" ? refus : 422);
       for (const host of ["agent.lan", "adm.lan:3000"])
         expect(
           await t.base.get("SELECT id FROM git_connectors WHERE owner_user_id=? AND host=?", [

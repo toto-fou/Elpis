@@ -21,15 +21,12 @@ import {
   comparePointsDeCode,
   estDict,
   estErreurValeur,
-  FlottantPy,
   HttpError,
   isErrno,
   journalDe,
   lireTextePy,
   parseStoredJson,
   poserCle,
-  pyJsonDumps,
-  pyJsonLoads,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -113,8 +110,8 @@ function readIndex(p: string): IndexState {
   try {
     text = readTextOrNull(p);
     if (text === null) return { state: "absent" };
-    raw = pyJsonLoads(text);
-    view = parseHistoryIndex(parseStoredJson(text));
+    raw = parseStoredJson(text);
+    view = parseHistoryIndex(raw);
   } catch (e) {
     return isUnreadable(e) ? { state: "unreadable" } : { state: "failed", error: e };
   }
@@ -184,14 +181,10 @@ function indexForWriting(p: string): IndexRead {
   return emptyIndex();
 }
 
-/** `_write_json` : temporaire `<nom>.<pid>.tmp` puis remplacement ; une demi-paire lève comme l'encodage UTF-8 de Python. */
+/** `_write_json`: JSON text to a temporary `<name>.<pid>.tmp`, then renamed over the file. */
 function ecrireJson(p: string, donnees: unknown): void {
   mkdirSync(path.dirname(p), { recursive: true });
-  const texte = pyJsonDumps(donnees, { ensureAscii: false });
-  if (!texte.isWellFormed())
-    throw Object.assign(new Error("'utf-8' codec can't encode: surrogates not allowed"), {
-      name: "UnicodeEncodeError",
-    });
+  const texte = JSON.stringify(donnees);
   const tmp = path.join(path.dirname(p), `${path.basename(p)}.${process.pid}.tmp`);
   writeFileSync(tmp, texte, "utf-8");
   renameSync(tmp, p);
@@ -297,7 +290,7 @@ async function demarrerSansVerrou(uid: number): Promise<string> {
   const sid = nouvelIdSession();
   ecrireJson(path.join(dossierCompte(uid), "session.json"), {
     id: sid,
-    started: new FlottantPy(Date.now() / 1000),
+    started: Date.now() / 1000,
   });
   await elaguer(uid, sid);
   return sid;
@@ -311,8 +304,8 @@ function readSession(uid: number): { id: string | null; started: unknown } {
   try {
     const text = readTextOrNull(p);
     if (text === null) return { id: null, started: null };
-    raw = pyJsonLoads(text);
-    meta = parseSessionMeta(parseStoredJson(text));
+    raw = parseStoredJson(text);
+    meta = parseSessionMeta(raw);
   } catch (e) {
     warnThrottled("[files] history session file not read", new Error(`${p}: ${describeName(e)}`));
     return { id: null, started: null };
@@ -380,7 +373,7 @@ export function shaOf(donnees: ContenuHistorique): string | null {
   return createHash("sha256").update(donnees).digest("hex");
 }
 
-const maintenant = (): FlottantPy => new FlottantPy(Date.now() / 1000);
+const maintenant = (): number => Date.now() / 1000;
 
 function dossierSession(uid: number, sid: string): string {
   return path.join(dossierCompte(uid), sid);

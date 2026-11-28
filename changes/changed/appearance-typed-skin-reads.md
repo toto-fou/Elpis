@@ -1,0 +1,1 @@
+- Skin settings (`skins.enabled`, `skins.default`, `skins.user_custom`, `skins.user_max`), the built-in skin and mascot registries and the `skin.json` of imported skins are read through typed readers: a value that does not read falls back with one trace, and an unreadable personal-skin setting turns personal skins off.

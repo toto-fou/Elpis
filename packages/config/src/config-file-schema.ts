@@ -425,6 +425,8 @@ const llm = section({
   detach_run_on_disconnect: flag(false),
   ctx_image_token_cost: int(1500),
   scheduling_mode: text("auto"),
+  /** Provider types an account that is not an administrator may add as a personal connector; absent or unreadable: none. */
+  allowed_provider_types: list(TEXT_FORM, "expected text"),
   compression: section({
     enabled: flag(true),
     keep_recent_turns: int(6),

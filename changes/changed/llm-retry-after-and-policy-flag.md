@@ -1,0 +1,1 @@
+- A `Retry-After` or `retry-after-ms` header that is not a finite, non-negative number is no usable header (the next usable header, else the backoff, applies) instead of pinning the wait at the cap or at zero, and `LLM_REMOTE_N_CTX` is read like the other integer variables. A `can_manage_models` value stored as text or as a list reads as not allowed, never as allowed.

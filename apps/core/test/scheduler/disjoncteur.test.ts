@@ -3,11 +3,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { stripPy } from "@elpis/common";
-
 import { Disjoncteur, LLMCircuitOpen, reglagesDisjoncteur } from "../../src/llm/scheduler/disjoncteur";
 import type { ReglagesDisjoncteur } from "../../src/llm/scheduler/disjoncteur";
-import { entierPython, flottantPython } from "../../src/llm/scheduler/python";
 import { hasStripDifference } from "../loop/aides";
 
 type Nombre = number | "inf" | "-inf" | "nan";
@@ -54,6 +51,17 @@ describe("réglages LLM_BREAKER* (vecteurs Python)", () => {
   for (const [i, cas] of vecteurs.reglages.entries()) {
     // Retired: LLM_BREAKER edged with U+001C..U+001F, U+0085 or U+FEFF, where `trim()` and Python differ; an environment value is never a stored key.
     if (hasStripDifference(cas.env["LLM_BREAKER"])) continue;
+    // Retired: values only Python reads (non-ASCII digits or spaces, "3_0", integers beyond 2^53), "nan"/"inf"/"1e400" as a delay (refused, D-4), and a blank or "off" LLM_BREAKER (blank is unset, "off" is the one word map, D-2d).
+    if (
+      Object.values(cas.env).some(
+        (v) =>
+          v !== null &&
+          (/\P{ASCII}|\d_\d|\d{16}|^\s*[+-]?(nan|inf|infinity)\s*$|^1e400$/iu.test(v) ||
+            /^\p{Cc}|\p{Cc}$/u.test(v)),
+      ) ||
+      ["", "   ", "off"].includes(cas.env["LLM_BREAKER"] ?? "x")
+    )
+      continue;
     it(`${i} ${JSON.stringify(cas.env)}`, () => {
       const env = Object.fromEntries(Object.entries(cas.env).map(([k, v]) => [k, v ?? undefined]));
       const r = reglagesDisjoncteur(env);
@@ -150,13 +158,20 @@ describe("disjoncteur hors vecteurs", () => {
     expect(reglagesDisjoncteur({})).toEqual({ enabled: true, failsToOpen: 5, cooldownS: 15 });
   });
 
-  it("coercitions Python : blancs, chiffres Unicode, soulignés", () => {
-    expect(stripPy("\x1c\u3000 x \x85")).toBe("x");
-    expect(stripPy("\ufeffx")).toBe("\ufeffx");
-    expect(entierPython(" \u0663_\u0663 ")).toBe(33);
-    expect(entierPython("\x1c3")).toBeNull();
-    expect(flottantPython("-InFiNiTy")).toBe(-Infinity);
-    expect(flottantPython("1__0")).toBeNull();
-    expect(flottantPython("\uff12.\uff15")).toBe(2.5);
+  it("réglages lus de l'environnement : nombres décimaux simples, mots booléens, texte invalide ignoré", () => {
+    expect(
+      reglagesDisjoncteur({ LLM_BREAKER: "off", LLM_BREAKER_FAILS: "3", LLM_BREAKER_COOLDOWN_S: "0.5" }),
+    ).toEqual({
+      enabled: false,
+      failsToOpen: 3,
+      cooldownS: 1,
+    });
+    expect(
+      reglagesDisjoncteur({ LLM_BREAKER_FAILS: "x", LLM_BREAKER_COOLDOWN_S: "1_0", LLM_BREAKER: "maybe" }),
+    ).toEqual({
+      enabled: true,
+      failsToOpen: 5,
+      cooldownS: 15,
+    });
   });
 });

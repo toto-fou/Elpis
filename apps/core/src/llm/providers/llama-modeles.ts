@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llama-modeles.ts — modèles d'un llama-server en mode routeur : inventaire (cache 3 s), chargement, déchargement, suivi réel d'un chargement. */
-import { intPy, strPy, veritePy, estDict, getPy, iterExige, warnThrottled } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 
 import { journal } from "../../journal";
 import { avecFlux, ClientHttp, delais, getLlmClient } from "../client-http";
+import {
+  parseDownloadParts,
+  parseLoadProgress,
+  parseModelEvent,
+  parseModelList,
+} from "../engine-replies-schema";
 import { monotonic } from "../llama-http";
 import { builtinEngine, currentEngine } from "../moteurs";
 import type { EngineRef } from "../moteurs";
@@ -63,13 +69,9 @@ function clientPour(racine: string, eng: EngineRef | null): ClientHttp {
 /** `{nom: loaded | unloaded | loading | failed}` d'un corps `/v1/models`. */
 export function analyserInventaire(corps: unknown): Map<string, string> {
   const sortie = new Map<string, string>();
-  const donnees = getPy(veritePy(corps) ? corps : {}, "data");
-  for (const m of iterExige(veritePy(donnees) ? donnees : [])) {
-    if (!estDict(m) || !veritePy(getPy(m, "id"))) continue;
-    const st = getPy(m, "status");
-    let valeur = estDict(st) ? getPy(st, "value") : st;
-    if (valeur === "unloaded" && estDict(st) && veritePy(getPy(st, "failed"))) valeur = "failed";
-    sortie.set(strPy(getPy(m, "id")), strPy(veritePy(valeur) ? valeur : "unknown"));
+  for (const m of parseModelList(corps) ?? []) {
+    const value = m.status?.value ?? "unknown";
+    sortie.set(m.id, value === "unloaded" && m.status?.failed === true ? "failed" : value);
   }
   return sortie;
 }
@@ -182,14 +184,10 @@ export const STATUS_EVENTS: readonly string[] = ["status_change", "model_status"
 
 /** Progression de TÉLÉCHARGEMENT (octets par URL) en fraction ; `null` sans total. */
 export function downloadPct(progress: unknown): number | null {
-  if (!estDict(progress) || Object.keys(progress).length === 0) return null;
-  let fait = 0;
-  let total = 0;
-  for (const part of Object.values(progress)) {
-    if (!estDict(part)) continue;
-    fait += intPy(veritePy(getPy(part, "done")) ? getPy(part, "done") : 0);
-    total += intPy(veritePy(getPy(part, "total")) ? getPy(part, "total") : 0);
-  }
+  const parts = parseDownloadParts(progress);
+  if (parts === null) return null;
+  const fait = parts.reduce((sum, part) => sum + part.done, 0);
+  const total = parts.reduce((sum, part) => sum + part.total, 0);
   if (total <= 0) return null;
   return Math.max(0.0, Math.min(1.0, fait / total));
 }
@@ -238,19 +236,24 @@ export async function watchLoad(
           let evt: unknown;
           try {
             evt = parseJsonPy(ligne.slice(5).trim());
-          } catch {
+          } catch (e) {
+            log.debug(`model event line is not JSON: ${String(e).slice(0, 120)}`);
             continue;
           }
-          if (!estDict(evt) || getPy(evt, "model") !== model) continue;
-          const brut = getPy(evt, "data");
-          const data = veritePy(brut) ? brut : {};
-          if (getPy(evt, "event") === "download_progress") {
-            const p = downloadPct(getPy(veritePy(data) ? data : {}, "progress"));
+          const event = parseModelEvent(evt);
+          if (event === null || event.model !== model) continue;
+          const relevant = event.event === "download_progress" || STATUS_EVENTS.includes(event.event ?? "");
+          if (relevant && event.dataMalformed) {
+            log.debug(`watch of the load of ${model} stopped: the data of an event is not an object`);
+            return null;
+          }
+          if (event.event === "download_progress") {
+            const p = downloadPct(event.progress);
             if (onProgress) await onProgress("download", p === null ? null : p * 100.0, ["download"]);
             continue;
           }
-          if (!STATUS_EVENTS.includes(getPy(evt, "event") as string)) continue;
-          const statut = strPy(veritePy(getPy(data, "status")) ? getPy(data, "status") : "");
+          if (!relevant) continue;
+          const statut = event.status ?? "";
           if (statut === "loaded") {
             cacheV.ts = 0.0;
             return true;
@@ -260,18 +263,11 @@ export async function watchLoad(
             return false;
           }
           if (statut !== "loading") continue;
-          const progBrut = getPy(data, "progress");
-          const prog = veritePy(progBrut) ? progBrut : {};
           if (!onProgress) continue;
-          const valeur = getPy(prog, "value");
-          const etapesBrut = getPy(prog, "stages");
-          const etapes = veritePy(etapesBrut) ? etapesBrut : [];
-          const etape = veritePy(getPy(prog, "current")) ? getPy(prog, "current") : getPy(prog, "stage");
-          await onProgress(
-            strPy(veritePy(etape) ? etape : ""),
-            typeof valeur === "number" || typeof valeur === "boolean" ? Number(valeur) * 100.0 : null,
-            Array.isArray(etapes) ? etapes.map((x) => strPy(x)) : [],
-          );
+          const loading = parseLoadProgress(event.progress);
+          await onProgress(loading.step, loading.value === undefined ? null : loading.value * 100.0, [
+            ...loading.stages,
+          ]);
         }
         return null;
       },

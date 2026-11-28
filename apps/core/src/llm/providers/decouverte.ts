@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/decouverte.ts — découverte des modèles et test de connexion d'un connecteur (OpenAI-compatible ou Anthropic), sans jamais rendre la clé. */
-import { splitlinesPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
@@ -77,7 +76,9 @@ export function decorate(row: Dict, ids: readonly string[]): Dict {
 export async function fetchModels(row: Dict, options: { timeout?: number } = {}): Promise<Dict> {
   const erreurCle = texte(row, "key_error");
   if (erreurCle) return { ok: false, status: 0, models: [], error: motifCle(erreurCle) };
-  const manuel = splitlinesPy(texte(row, "models_json").replaceAll(",", "\n"))
+  const manuel = texte(row, "models_json")
+    .replaceAll(",", "\n")
+    .split(/\r?\n/)
     .map((m) => m.trim())
     .filter((m) => m);
   const [url, entetes] = modelsUrlAndHeaders(row);

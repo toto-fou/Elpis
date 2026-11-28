@@ -114,7 +114,7 @@ function vueAdmin(c: Dict): Dict {
 
 /** Liste blanche relue sur la config (`_allowed_provider_types`). */
 function autorises(): string[] {
-  return allowedProviderTypes(ouPy(readConfigJson(), {}));
+  return allowedProviderTypes();
 }
 
 /** `_forget_engine` : ordonnanceur du serveur, capacités sondées et inventaire des modèles oubliés dans CE process. */

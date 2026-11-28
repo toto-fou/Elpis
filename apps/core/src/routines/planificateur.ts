@@ -56,6 +56,7 @@ import type { SortieRun } from "../loop/sortie";
 import { cronMatches } from "../events/cron";
 import { journal } from "../journal";
 import { canUseEngine } from "../llm/acces-moteurs";
+import { parseId } from "../llm/identifiers";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { BUILTIN_KEY, connectorKey, currentEngine } from "../llm/moteurs";
@@ -757,7 +758,7 @@ export class Planificateur {
         compte,
       );
       verifier();
-      const connId = veritePy(routine["connector_id"]) ? routine["connector_id"] : null;
+      const connId = parseId(routine["connector_id"]) || null;
       let autorise = true;
       try {
         autorise = await canUseEngine(

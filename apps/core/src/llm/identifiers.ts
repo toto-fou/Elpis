@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/identifiers.ts — numeric identifiers (accounts, connectors, groups) as sessions, rows and requests give them: a non-negative safe integer, a driver bigint, or plain ASCII digits. */
+/** apps/core/src/llm/identifiers.ts — numeric identifiers (accounts, connectors, groups) as sessions, rows and requests give them: a non-negative safe integer, a driver bigint, or bare ASCII digits. */
 import { z } from "zod";
 
 const identifierSchema = z.union([
@@ -11,7 +11,7 @@ const identifierSchema = z.union([
     .pipe(z.number().max(Number.MAX_SAFE_INTEGER)),
   z
     .string()
-    .regex(/^\s*\d+\s*$/)
+    .regex(/^[0-9]+$/)
     .transform((t) => Number(t))
     .pipe(z.number().max(Number.MAX_SAFE_INTEGER)),
 ]);

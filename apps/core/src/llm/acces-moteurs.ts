@@ -3,7 +3,7 @@
 import { closeSync, mkdirSync, openSync, renameSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import { comparePointsDeCode, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { comparePointsDeCode, HttpError, pyJsonDumps, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
@@ -151,7 +151,7 @@ export function decodeRow(engineKeysRaw: unknown, manageRaw: unknown): Politique
   if (engineKeysRaw !== null && engineKeysRaw !== undefined) {
     try {
       if (typeof engineKeysRaw !== "string") throw new TypeError("JSON object must be str");
-      const lu = pyJsonLoads(engineKeysRaw, { mode: "natif" });
+      const lu = parseStoredJson(engineKeysRaw);
       keys = Array.isArray(lu) ? lu.filter((k): k is string => typeof k === "string") : [];
     } catch (e) {
       log.debug(`[engine_access] liste de serveurs illisible, aucun serveur retenu (${String(e)})`);
@@ -429,6 +429,13 @@ async function chargerContexte(base: Executeur, uid: number): Promise<Contexte |
   return ctx;
 }
 
+/** The identifier a database row holds; a row without one is a defect. */
+function rowId(value: unknown): number {
+  const id = parseId(value);
+  if (id === null) throw new TypeError("connector row without an identifier");
+  return id;
+}
+
 function uidOuNul(userId: unknown): number | null {
   return parseId(userId);
 }
@@ -558,7 +565,7 @@ export function filtrerConnecteurs(
       }
       continue;
     }
-    if (keys === null || keys.has(connectorKey(Object.hasOwn(r, "id") ? r["id"] : null))) out.push(r);
+    if (keys === null || keys.has(connectorKey(rowId(r["id"])))) out.push(r);
   }
   return out;
 }
@@ -579,7 +586,7 @@ export async function listEngineOptions(base: Executeur): Promise<Dict[]> {
   const text = (v: unknown): string => (typeof v === "string" ? v : "");
   for (const c of await listSharedConnectors(base)) {
     out.push({
-      key: connectorKey(c["id"]),
+      key: connectorKey(rowId(c["id"])),
       label: text(c["label"]) || text(c["provider_type"]) || `Connecteur ${String(c["id"])}`,
       kind: "connector",
       provider_type: text(c["provider_type"]),

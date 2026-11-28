@@ -83,11 +83,9 @@ export class EngineRef {
   }
 }
 
-/** `conn:<id>` of a connector identifier; an identifier that is not one throws. */
-export function connectorKey(connectorId: unknown): string {
-  const id = parseId(connectorId);
-  if (id === null) throw new TypeError("connector identifier expected");
-  return `${CONN_PREFIX}${id}`;
+/** `conn:<id>` of a connector identifier. */
+export function connectorKey(connectorId: number): string {
+  return `${CONN_PREFIX}${connectorId}`;
 }
 
 /** `"builtin"` ou vide → `["builtin", null]` ; `"conn:3"` → `["conn", 3]` ; sinon `null`. */
@@ -95,7 +93,7 @@ export function parseEngineKey(key: string | null | undefined): ["builtin", null
   const k = (key || "").trim();
   if (!k || k === BUILTIN_KEY) return [BUILTIN_KEY, null];
   if (!k.startsWith(CONN_PREFIX)) return null;
-  const cid = parseId(k.slice(CONN_PREFIX.length));
+  const cid = parseId(k.slice(CONN_PREFIX.length).trim());
   if (cid === null) return null;
   return cid > 0 ? ["conn", cid] : null;
 }
@@ -159,7 +157,7 @@ export interface CibleMoteur {
   providerType?: string | null;
 }
 
-/** Serveur d'une cible ; cible absente ou par défaut ⇒ intégré. */
+/** The server of a target; no target or the default one gives the built-in server. */
 export function engineForTarget(target: CibleMoteur | null | undefined): EngineRef {
   if (target === null || target === undefined || (target.isDefault ?? true)) return builtinEngine();
   const apiKey = target.apiKey || "";

@@ -104,7 +104,7 @@ const MESSAGES: Readonly<Record<Exclude<RaisonIndisponible, "forbidden">, string
   provider: "Ce fournisseur n'est plus autorisé sur cette instance.",
 };
 
-/** `llm.allowed_provider_types` revérifié à chaque résolution pour le compte propriétaire ; illisible = refusé (le contrôle échoue fermé). */
+/** The allow-list of provider types rechecked at each resolution for the owner account; an unreadable lookup denies. */
 async function providerAllowed(userId: number, providerType: string): Promise<boolean> {
   if (providerType === "") return true;
   try {
@@ -122,7 +122,7 @@ function actif(ligne: ConnecteurSecret): boolean {
   return enabled === true || (typeof enabled === "number" && enabled !== 0);
 }
 
-/** Cible de `(userId, connectorId, model)` : intégré sans connecteur, sinon le connecteur visible par ce compte, clé lue du coffre à chaque résolution (portée par la cible pour le tour) ; `strict` lève au lieu du repli. */
+/** Target of `(userId, connectorId, model)`: the built-in server without a connector, else the connector this account sees, its key read from the vault at each resolution (carried by the target for the turn); `strict` throws instead of falling back. */
 export async function resolveLlmTarget(
   userId: unknown,
   connectorId: unknown,
@@ -169,8 +169,8 @@ export async function resolveLlmTarget(
   }
   const choisi = (model || ligne.default_model || "").trim();
   const connecteursActifs = port;
-  const idConnecteur = cid;
-  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(idConnecteur);
+  const linkedConnectorId = cid;
+  const toucher = async (): Promise<void> => connecteursActifs.bumpLastUsed(linkedConnectorId);
   if (options.touch ?? true) await bestEffort("[llm] connector last-used update failed", toucher);
   return new LlmTarget({
     wire: ligne.wire || "openai",
@@ -178,7 +178,7 @@ export async function resolveLlmTarget(
     baseUrl: (ligne.base_url || "").trim(),
     apiKey: ligne.api_key || "",
     model: choisi,
-    connectorId: idConnecteur,
+    connectorId: linkedConnectorId,
     isDefault: false,
   });
 }

@@ -604,7 +604,7 @@
   },
   "apps/core/src/llm/acces-moteurs.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/llm/cache-modeles.ts": {
@@ -657,11 +657,6 @@
       "count": 8
     }
   },
-  "apps/core/src/llm/providers/decouverte.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/llm/providers/llama-flux.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -680,11 +675,6 @@
   "apps/core/src/llm/providers/openai-compat.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/core/src/llm/reprises.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/llm/routes.ts": {

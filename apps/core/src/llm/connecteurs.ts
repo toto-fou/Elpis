@@ -11,7 +11,7 @@ import {
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configFile, parseConfigFile } from "@elpis/config";
+import { configFile } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 
 import type { Acteur } from "../secrets/stockage";
@@ -80,20 +80,11 @@ export function cloudProviderTypes(): string[] {
     .map(([p]) => p);
 }
 
-/** `llm.allowed_provider_types` (config donnée, sinon relue à chaud) : types ouverts aux comptes non admin ; absente, vide ou illisible = aucun (écart au Python : tous). */
-export function allowedProviderTypes(cfg: unknown = null): string[] {
+/** The provider types an account that is not an administrator may add: the `llm.allowed_provider_types` key of config.json; an item that is not a known provider type is left out, an absent or unreadable key gives none. */
+export function allowedProviderTypes(): string[] {
   let types: readonly string[];
   try {
-    if (cfg === null || cfg === undefined) types = configFile().llm.allowed_provider_types;
-    else {
-      const { file, fallbacks } = parseConfigFile(cfg);
-      for (const f of fallbacks)
-        warnThrottled(
-          "[llm] config key unreadable, read as its default",
-          new Error(`${f.path}: ${f.reason}`),
-        );
-      types = file.llm.allowed_provider_types;
-    }
+    types = configFile().llm.allowed_provider_types;
   } catch (e) {
     warnThrottled("[llm] config read failed, no provider type allowed", e);
     return [];
@@ -102,8 +93,8 @@ export function allowedProviderTypes(cfg: unknown = null): string[] {
 }
 
 /** Types de connecteur personnel permis à un compte : tous les cloud pour un administrateur, la liste blanche sinon. */
-export function typesOuverts(admin: boolean, cfg: unknown = null): string[] {
-  return admin ? cloudProviderTypes() : allowedProviderTypes(cfg);
+export function typesOuverts(admin: boolean): string[] {
+  return admin ? cloudProviderTypes() : allowedProviderTypes();
 }
 
 /** Compte administrateur (`users.is_admin` = 1, modérateurs exclus) ; base illisible = non. */
@@ -135,7 +126,7 @@ const PUBLIC_COLS = [
 ] as const;
 const LIMIT_COLS = ["context_window", "max_models", "max_concurrency"] as const;
 
-/** `int(v)` ; `null` là où Python lève TypeError ou ValueError. */
+/** `int(v)` of a request body field; `null` where Python raised TypeError or ValueError. */
 function entierOuNul(v: unknown): number | null {
   try {
     return intPy(v);
@@ -145,13 +136,13 @@ function entierOuNul(v: unknown): number | null {
   }
 }
 
-/** Entier > 0, sinon `null` (découverte automatique). */
+/** A whole number above 0, else `null` (automatic discovery). */
 export function posOrNone(v: unknown): number | null {
   const n = parseId(v);
   return n !== null && n > 0 ? n : null;
 }
 
-/** Réglages de capacité (migration 0019) ; une colonne absente vaut `null`. */
+/** Capacity settings (migration 0019); an absent column is `null`. */
 export function limitsOf(row: Dict): Dict {
   const out: Dict = {};
   for (const k of LIMIT_COLS) {
@@ -204,12 +195,6 @@ export async function listUserConnectors(base: Executeur, ownerUserId: number): 
 export async function listSharedConnectors(base: Executeur): Promise<Dict[]> {
   const lignes = await base.all(`${SELECT_CONNECTEUR} WHERE c.scope='shared' ORDER BY c.label ASC, c.id ASC`);
   return lignes.map(vuePublique);
-}
-
-/** Identifiants des connecteurs (toutes portées) qui parlent `wire`. */
-export async function connectorIdsByWire(base: Executeur, wire: string): Promise<number[]> {
-  const lignes = await base.valeurs("SELECT id FROM llm_connectors WHERE wire=? ORDER BY id", [wire]);
-  return lignes.map((r) => parseId(r[0])).filter((id) => id !== null);
 }
 
 /** Vue publique d'un connecteur quelle que soit sa portée (réglages lus côté serveur, sans contrôle d'accès). */

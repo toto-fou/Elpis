@@ -306,8 +306,8 @@ export function parseModelEvent(raw: unknown): ModelEvent | null {
   const { value, dropped } = parseByField("model event", modelEventSchema, raw);
   if (value === undefined) return null;
   return {
-    model: value.model,
-    event: value.event,
+    model: value.model ?? undefined,
+    event: value.event ?? undefined,
     status: value.data?.status,
     progress: value.data?.progress,
     dataMalformed: dropped.includes("data"),

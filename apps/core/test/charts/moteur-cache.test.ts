@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { pyJsonLoads } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lireCacheGraphique } from "../../src/charts/incrustation";
@@ -86,10 +86,10 @@ describe("écriture du cache des graphiques", () => {
     expect(existsSync(path.join(racine, "bob"))).toBe(false);
   });
 
-  it("ressource chart:// absente : enveloppe chart_not_found comme json.dumps", () => {
-    expect(chartResource("bob", "zz")).toBe('{"ok": false, "error": "chart_not_found", "chart_id": "zz"}');
+  it("ressource chart:// absente : enveloppe chart_not_found en JSON compact", () => {
+    expect(chartResource("bob", "zz")).toBe('{"ok":false,"error":"chart_not_found","chart_id":"zz"}');
     expect(chartResource("bob", "../../etc/passwd")).toBe(
-      pyJsonDumps({ ok: false, error: "chart_not_found", chart_id: "../../etc/passwd" }),
+      JSON.stringify({ ok: false, error: "chart_not_found", chart_id: "../../etc/passwd" }),
     );
   });
 

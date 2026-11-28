@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/webhooks.ts — pièces pures de la livraison webhook (scheduling/routes_webhooks.py) : résumé d'événement, branche visée, limiteur de débit par IP. */
-import { estDict, safeSlice, pyJsonDumps, reprPy, splitlinesPy } from "@elpis/common";
+import { estDict, safeSlice, splitlinesPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const CORPS_MAX = 1024 * 1024;
@@ -24,7 +24,7 @@ const filled = (v: unknown): Dict | undefined => (estDict(v) && Object.keys(v).l
 /** Number of a pull request as the sender wrote it (a whole number, or its text); `?` for any other form. */
 function pullRequestNumber(pr: Dict): string {
   const n = field(pr, "number");
-  if ((typeof n === "number" && Number.isFinite(n)) || typeof n === "bigint") return String(n);
+  if (typeof n === "number" && Number.isFinite(n)) return String(n);
   return typeof n === "string" && n !== "" ? n : "?";
 }
 
@@ -33,26 +33,13 @@ export function payloadRepository(payload: Dict): string {
   return text(field(field(payload, "repository"), "full_name"));
 }
 
-/** `json.dumps` du payload ; `str(payload)` si Python lèverait TypeError/ValueError. */
-function serialiser(payload: Dict, indent?: number): string {
-  try {
-    return pyJsonDumps(
-      payload,
-      indent === undefined ? { ensureAscii: false } : { ensureAscii: false, indent },
-    );
-  } catch (e) {
-    if (e instanceof TypeError) return reprPy(payload);
-    throw e;
-  }
-}
-
 /** `_event_summary`: the chosen Git fields, else the payload JSON (indented when it fits), cut at 2000 UTF-16 units; a field of the wrong type reads as absent. */
 export function resumeEvenement(event: string, payload: Dict): string {
   const lignes = [`- type: ${event || "unknown"}`];
   if (!CLES_GIT.some((k) => Object.hasOwn(payload, k))) {
     if (Object.keys(payload).length > 0) {
-      let corps = serialiser(payload);
-      if (corps.length <= CTX_CAP - 200) corps = serialiser(payload, 2);
+      let corps = JSON.stringify(payload);
+      if (corps.length <= CTX_CAP - 200) corps = JSON.stringify(payload, null, 2);
       if (corps.length > CTX_CAP - 200)
         corps = safeSlice(corps, 0, CTX_CAP - 200) + "\n… (payload truncated)";
       lignes.push("- payload:\n```json\n" + corps + "\n```");

@@ -2,7 +2,7 @@
 /** apps/core/src/observability/echantillonneur.ts — échantillon persisté du process toutes les 5 min (une ligne `proc_sample`, dix jauges), lecture des deux formats (shared_infra/observability/metrics/process_sampler.py). */
 import { existsSync, statSync } from "node:fs";
 
-import { arrondiPy, FlottantPy } from "@elpis/common";
+import { arrondiPy } from "@elpis/common";
 import { config } from "@elpis/config";
 import { jsonGetParamNum } from "@elpis/db";
 import type { Dialecte, Executeur, Valeur } from "@elpis/db";
@@ -105,7 +105,7 @@ export async function sampleOnce(
   }
   if (!Object.keys(collectees).length) return collectees;
   const tags: Record<string, unknown> = { pid };
-  for (const [nom, v] of Object.entries(collectees)) tags[nom] = new FlottantPy(v);
+  for (const [nom, v] of Object.entries(collectees)) tags[nom] = v;
   await logMetric(x, PROC_SAMPLE_EVENT, 1.0, tags);
   return collectees;
 }

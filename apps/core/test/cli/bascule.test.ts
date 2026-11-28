@@ -271,7 +271,7 @@ describe("503 de maintenance (MaintenanceASGI)", () => {
         503,
         "30",
         "application/json; charset=utf-8",
-        '{"detail": "Base de donn\\u00e9es en cours de bascule \\u2014 r\\u00e9essayer dans un instant."}',
+        '{"detail":"Base de données en cours de bascule — réessayer dans un instant."}',
       ]);
       for (const m of ["PUT", "PATCH", "DELETE"] as const)
         expect((await app.inject({ method: m, url: "/api/chats" })).statusCode).toBe(503);

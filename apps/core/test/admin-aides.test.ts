@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin-aides.test.ts — aides des routes de la console : entiers à la Python, bornes des identifiants, config.json illisible. */
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ErreurPython, FlottantPy, HttpError } from "@elpis/common";
-import { lireConfigDisque, surchargerConfig } from "@elpis/config";
+import { lireConfigDisque, surchargerConfig, writeConfigJson } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { entierBase, entierPy, niveauDuRole } from "../src/admin/aides";
@@ -60,6 +60,18 @@ describe("config.json relu sur disque", () => {
     writeFileSync(join(dossier, "config.json"), "[1]");
     expect(lireConfigDisque()).toEqual({});
     writeFileSync(join(dossier, "config.json"), '{"a": 1.0}');
-    expect(String((lireConfigDisque() as { a: unknown }).a)).toBe("1.0");
+    expect(lireConfigDisque()).toEqual({ a: 1 });
+  });
+
+  it("writeConfigJson accepts request-body values of the values mode: a long integer as its digits, the float wrapper as its number", () => {
+    writeConfigJson({
+      big: 12345678901234567890n,
+      one: new FlottantPy(1),
+      half: new FlottantPy(2.5),
+      n: [new FlottantPy(Number.NaN)],
+    });
+    expect(readFileSync(join(dossier, "config.json"), "utf-8")).toBe(
+      '{\n  "big": 12345678901234567890,\n  "one": 1,\n  "half": 2.5,\n  "n": [\n    null\n  ]\n}\n',
+    );
   });
 });

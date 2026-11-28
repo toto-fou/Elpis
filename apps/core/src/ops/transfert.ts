@@ -8,7 +8,6 @@ import Database from "better-sqlite3";
 import {
   bestEffort,
   comparePointsDeCode,
-  FlottantPy,
   formatValeur,
   hostname,
   port,
@@ -245,13 +244,12 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       return n;
     }
     if (kind === "real") {
-      if (typeof v === "number") return new FlottantPy(v) as unknown as Valeur;
-      if (typeof v === "bigint") return new FlottantPy(Number(v)) as unknown as Valeur;
-      if (v instanceof FlottantPy) return new FlottantPy(v.valeur) as unknown as Valeur;
+      if (typeof v === "number") return v;
+      if (typeof v === "bigint") return Number(v);
       if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
       const f = decimalFromText(trimWhiteSpace(textePy(v)));
       if (f === undefined) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
-      return new FlottantPy(f) as unknown as Valeur;
+      return f;
     }
     return textePy(v);
   } catch (e) {
@@ -263,10 +261,9 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
 /** `_norm` : forme comparable d'une valeur quel que soit le moteur qui la rend. */
 export function norm(v: unknown): string {
   if (v === null || v === undefined) return "∅";
-  if (v instanceof FlottantPy) return norm(v.valeur);
   if (typeof v === "number") {
     if (Number.isInteger(v)) return BigInt(v).toString();
-    return formatValeur(new FlottantPy(v), ".9g");
+    return formatValeur(v, ".9g");
   }
   if (v instanceof Uint8Array) return Buffer.from(v).toString("utf8");
   if (typeof v === "boolean") return v ? "True" : "False";
@@ -287,7 +284,6 @@ function cleTuple(valeurs: readonly unknown[]): string {
   return JSON.stringify(
     valeurs.map((v) => {
       if (v === null || v === undefined) return ["z"];
-      if (v instanceof FlottantPy) return ["n", String(v.valeur)];
       if (typeof v === "number" || typeof v === "bigint") return ["n", String(v)];
       if (typeof v === "boolean") return ["n", v ? "1" : "0"];
       if (v instanceof Uint8Array) return ["b", Buffer.from(v).toString("hex")];
@@ -587,7 +583,7 @@ async function copier(
     for (const n of tampon) {
       await x.run(
         "INSERT INTO schema_migrations(name, applied_at) VALUES(?, ?) ON CONFLICT(name) DO NOTHING",
-        [n, new FlottantPy(Date.now() / 1000) as unknown as Valeur],
+        [n, Date.now() / 1000],
       );
     }
   });

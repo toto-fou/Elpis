@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 
-import { decoderUtf8, isErrno, pyJsonLoads, warnThrottled } from "@elpis/common";
+import { decoderUtf8, isErrno, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import type { Dict } from "@elpis/common";
 import { configFile, pyJoin } from "@elpis/config";
@@ -54,7 +54,7 @@ function lire(uid: number, id: string): Lu | null {
   let octets: Buffer;
   try {
     octets = readFileSync(pyJoin(pyJoin(dossierCompte(uid), id), "skin.json"));
-    const ev = evaluerSkinPerso(pyJsonLoads(decoderUtf8(octets)));
+    const ev = evaluerSkinPerso(JSON.parse(decoderUtf8(octets)) as unknown);
     if (!ev.rapport.ok || ev.manifeste === null || ev.manifeste["id"] !== id) return null;
     return {
       manifeste: ev.manifeste,

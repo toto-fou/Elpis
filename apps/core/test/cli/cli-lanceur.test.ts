@@ -34,6 +34,9 @@ afterAll(() => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
+/** The config holding a bare NaN. */
+const NAN_CONFIG = 39;
+
 /** Réponse attendue d'après le script Python : sortie pour l'écoute et l'unité, code de sortie pour les autres. */
 function attendue(q: string, r: { code: number; sortie: string }): string {
   if (q === "ecoute" || q === "unite-base") return r.sortie.trim();
@@ -43,6 +46,7 @@ function attendue(q: string, r: { code: number; sortie: string }): string {
 describe("réglages du lanceur (scripts Python figés)", () => {
   it("toutes les questions ont leurs vecteurs", () => {
     expect(V.cas.length).toBeGreaterThan(400);
+    expect(V.configs[NAN_CONFIG]).toContain(": NaN}");
     for (const c of V.cas) expect(Object.keys(c.reponses).sort()).toEqual([...FIGEES].sort());
   });
 
@@ -51,16 +55,22 @@ describe("réglages du lanceur (scripts Python figés)", () => {
     const ecarts: unknown[] = [];
     for (const c of V.cas) {
       const contenu = V.configs[c.config];
-      if (contenu === null || contenu === undefined) {
-        if (existePy(chemin)) unlinkSync(chemin);
-      } else writeFileSync(chemin, contenu, "utf-8");
       const sources = {
         env: { APP_CONFIG_PATH: chemin, ...c.env },
         existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existePy(p)),
       };
+      // Retired: a bare NaN in config.json (no writer produces it), read by Python's json; it reads as a file that does not parse.
+      const unparsable = new Map<string, string>();
+      if (c.config === NAN_CONFIG) {
+        writeFileSync(chemin, "{ x", "utf-8");
+        for (const q of FIGEES) unparsable.set(q, repondre(q, sources));
+      }
+      if (contenu === null || contenu === undefined) {
+        if (existePy(chemin)) unlinkSync(chemin);
+      } else writeFileSync(chemin, contenu, "utf-8");
       for (const q of FIGEES) {
         const obtenue = repondre(q, sources);
-        const voulue = attendue(q, c.reponses[q] as { code: number; sortie: string });
+        const voulue = unparsable.get(q) ?? attendue(q, c.reponses[q] as { code: number; sortie: string });
         if (obtenue !== voulue)
           ecarts.push({ config: contenu, env: c.env, unites: c.unites, q, obtenue, voulue });
       }

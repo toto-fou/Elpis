@@ -58,7 +58,7 @@ import {
   urlFor,
   validId,
 } from "../../src/images/magasin";
-import type { ImageTrouvee } from "../../src/images/magasin";
+import type { Galerie, ImageTrouvee } from "../../src/images/magasin";
 
 type Issue = { resultat?: string; erreur?: string; message?: string };
 type Operation = [string, string | null, unknown[] | Dict];
@@ -207,6 +207,15 @@ function rendu(nom: string, r: unknown): unknown {
   if (nom === "read_bytes" && r) return (r as Buffer).toString("utf-8");
   if (nom === "recent_timings")
     return (r as [number, number][]).map(([d, mp]) => [new FlottantPy(d), new FlottantPy(mp)]);
+  // The gallery serves its instants as plain numbers; the recording spells them as Python floats.
+  if (nom === "list_images") {
+    const [items, cursor, total] = r as Galerie;
+    return [
+      items.map((i) => ({ ...i, created_at: new FlottantPy(Number(i["created_at"])) })),
+      cursor === null ? null : new FlottantPy(cursor),
+      total,
+    ];
+  }
   return r ?? null;
 }
 
@@ -524,14 +533,14 @@ describe("magasin : comportement (test_images_magasin)", () => {
     expect(existsSync(join(root(), "99"))).toBe(false);
   });
 
-  it("galerie paginée et filtrée ; curseur en flottant", async () => {
+  it("paged and filtered gallery; the cursor is a number", async () => {
     await chat(1, "c1");
     for (let i = 0; i < 5; i++) await enregistrer({ chatId: i % 2 ? "c1" : null, prompt: `p${i}` });
     const [items, suite, total] = await listImages(base, 1, { limit: 2 });
     expect(total).toBe(5);
     expect(items.map((x) => x["prompt"])).toEqual(["p4", "p3"]);
-    expect(suite).toBeInstanceOf(FlottantPy);
-    const [items2, suite2] = await listImages(base, 1, { limit: 10, before: suite?.valeur ?? null });
+    expect(typeof suite).toBe("number");
+    const [items2, suite2] = await listImages(base, 1, { limit: 10, before: suite });
     expect(items2.map((x) => x["prompt"])).toEqual(["p2", "p1", "p0"]);
     expect(suite2).toBeNull();
     const [duChat] = await listImages(base, 1, { chatId: "c1" });
@@ -559,7 +568,7 @@ describe("magasin : comportement (test_images_magasin)", () => {
     });
     expect(await recentTimings(base, "m".repeat(191), 0)).toEqual([[30, 0.0031]]);
     expect(await base.valeurs("SELECT params_json FROM generated_images")).toEqual([
-      ['{"revised_prompt": "a lighthouse"}'],
+      ['{"revised_prompt":"a lighthouse"}'],
     ]);
   });
 

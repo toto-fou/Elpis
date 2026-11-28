@@ -2,7 +2,7 @@
 /** packages/sandbox/src/chargeur-image.ts — chargement de l'image du bac depuis son archive hors ligne (executors/_image_loader.py) : état du process, `docker load` en tâche de fond, attente bornée. */
 import { statSync } from "node:fs";
 
-import { arrondiPy, FlottantPy, journalDe, safeSlice } from "@elpis/common";
+import { arrondiPy, journalDe, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { appelDocker, decoderRemplace } from "./docker";
@@ -50,7 +50,7 @@ let courant: ImageLoadState = etatVide();
 let fin: Promise<void> | null = null;
 let fileVerrou: Promise<unknown> = Promise.resolve();
 
-/** `ImageLoadState.to_dict()` : durées arrondies comme `round(x, 1)` et écrites en flottants Python. */
+/** `ImageLoadState.to_dict()`: durations rounded like `round(x, 1)`, as plain numbers. */
 export function imageStateDict(s: ImageLoadState): Dict {
   const d: Dict = {
     status: s.status,
@@ -59,10 +59,8 @@ export function imageStateDict(s: ImageLoadState): Dict {
     progress_msg: s.progress_msg,
   };
   if (s.error) d["error"] = s.error;
-  if (s.started_at && s.status === "loading")
-    d["elapsed_s"] = new FlottantPy(arrondiPy(maintenant() - s.started_at, 1));
-  if (s.started_at && s.finished_at)
-    d["duration_s"] = new FlottantPy(arrondiPy(s.finished_at - s.started_at, 1));
+  if (s.started_at && s.status === "loading") d["elapsed_s"] = arrondiPy(maintenant() - s.started_at, 1);
+  if (s.started_at && s.finished_at) d["duration_s"] = arrondiPy(s.finished_at - s.started_at, 1);
   return d;
 }
 

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/prometheus.ts — exposition Prometheus de `/api/admin/metrics/prometheus` : jauges de la base, de l'usage par fenêtre, du système, du process et du serveur LLM (routes/admin/metrics.py). */
-import { arrondiPy, bestEffort, reprFlottant, safeSlice } from "@elpis/common";
+import { arrondiPy, bestEffort, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { jsonGet } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
 import { egauxEnTempsConstant } from "@elpis/security";
 
@@ -53,18 +54,18 @@ function entier(v: unknown): string | null {
   return n === undefined ? null : String(Math.trunc(n) || 0);
 }
 
-/** `round(x, n)` of a float spelled like Python: `0` for a null or zero cell, `null` when the cell does not read. */
+/** `round(x, n)` of a cell: `0` for a null or zero cell, `null` when the cell does not read. */
 function arrondiOuZero(v: unknown, n: number): string | null {
   if (v === null || v === undefined) return "0";
   const x = storedFigure(v, "scrape average");
-  return x === undefined ? null : x === 0 ? "0" : reprFlottant(arrondiPy(x, n));
+  return x === undefined ? null : x === 0 ? "0" : String(arrondiPy(x, n));
 }
 
 /** Age (s) of a timestamp rounded to 0.1: `-1` when there is none (null or 0), `null` when the cell does not read. */
 function age(maintenant: number, quand: unknown): string | null {
   if (quand === null || quand === undefined) return "-1";
   const t = storedFigure(quand, "scrape timestamp");
-  return t === undefined ? null : t === 0 ? "-1" : reprFlottant(arrondiPy(maintenant - t, 1));
+  return t === undefined ? null : t === 0 ? "-1" : String(arrondiPy(maintenant - t, 1));
 }
 
 /** One sample line, written only when its value reads. */
@@ -102,7 +103,7 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
       await un(`
             SELECT COUNT(*) FROM metric_events
             WHERE event_type='message_sent'
-              AND tags_json LIKE '%"role": "assistant"%'
+              AND ${jsonGet("tags_json", "role", x.dialecte)} = 'assistant'
         `),
     ),
   );
@@ -240,7 +241,7 @@ export async function textePrometheus(s: SourcesPrometheus): Promise<string> {
     lignes.push(`# Error: ${e instanceof Error ? e.message : String(e)}`);
   }
   lignes.push("# HELP elpis_cpu_percent CPU usage percent", "# TYPE elpis_cpu_percent gauge");
-  lignes.push(`elpis_cpu_percent ${reprFlottant(s.cpuPourcent())}`);
+  lignes.push(`elpis_cpu_percent ${String(s.cpuPourcent())}`);
   const memoire = s.systeme.virtualMemory();
   lignes.push("# HELP elpis_memory_used_bytes Memory used in bytes", "# TYPE elpis_memory_used_bytes gauge");
   lignes.push(`elpis_memory_used_bytes ${memoire.used}`);
@@ -258,7 +259,7 @@ export async function textePrometheus(s: SourcesPrometheus): Promise<string> {
   for (const [nom, accesseur] of s.echantillons) {
     const valeur = bestEffort(`[observability] prometheus sample ${nom}`, () => Number(accesseur()));
     if (valeur === undefined) continue;
-    lignes.push(`elpis_proc{metric="${nom}",pid="${s.pid}"} ${reprFlottant(valeur)}`);
+    lignes.push(`elpis_proc{metric="${nom}",pid="${s.pid}"} ${String(valeur)}`);
   }
   const sante = await bestEffort("[observability] prometheus llm health", s.santeLlm, () => true);
   if (sante !== undefined)

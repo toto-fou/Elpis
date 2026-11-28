@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
-import { HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { estDict, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -206,6 +206,15 @@ async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTes
   for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
   return t;
 }
+/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0` and spaced separators), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
 
 describe("fonctions pures rejouées contre le Python", () => {
   it("normalize_usage", () => {
@@ -228,7 +237,7 @@ describe("fonctions pures rejouées contre le Python", () => {
         thinkingTokens: kw["thinking_tokens"],
         toolTokens: kw["tool_tokens"],
       });
-      expect(pyJsonDumps(r), `cas ${i}`).toBe(decoupeTroisParts(sortie[i] as string));
+      expect(JSON.stringify(r), `cas ${i}`).toBe(asJson(decoupeTroisParts(sortie[i] as string)));
     });
   });
 
@@ -348,13 +357,21 @@ describe.each(MOTEURS)("registre et magasins rejoués contre le Python (%s)", (m
     expect(purges).toEqual(R("purges"));
   });
 
-  it("log_metric : tags en JSON ASCII, compte d'après le tag user", async () => {
+  it("log_metric: tags as JSON (compared as values), account from the user tag", async () => {
     viderCacheNomsMetriques();
     for (const [quand, type, valeur, tags, uid] of VALEURS.evenements) {
       horloge(quand);
       await logMetric(t.base, type, Number(valeur), tags, uid);
     }
-    expect(await lignes(t.base, "metric_events")).toEqual(R("evenements"));
+    const tagsAsJson = (rows: unknown): unknown =>
+      Array.isArray(rows)
+        ? rows.map((r: unknown) =>
+            estDict(r) && typeof r["tags_json"] === "string"
+              ? { ...r, tags_json: asJson(r["tags_json"]) }
+              : r,
+          )
+        : rows;
+    expect(tagsAsJson(await lignes(t.base, "metric_events"))).toEqual(tagsAsJson(R("evenements")));
     horloge(1_800_000_203.5 + 86400);
     expect(await purgeOldMetrics(t.base, 1)).toBe(4);
     await t.base.run("DELETE FROM metric_events");
@@ -453,9 +470,11 @@ describe.each(MOTEURS)("GET /api/usage/me rejoué contre FastAPI (%s)", (moteur)
         headers: nom ? { "x-uid": String(IDS[nom]) } : {},
       });
       expect(
-        { statut: r.statusCode, corps: r.body, cache: r.headers["cache-control"] ?? null },
+        { statut: r.statusCode, corps: asJson(r.body), cache: r.headers["cache-control"] ?? null },
         `étape ${i} : ${chemin}`,
-      ).toEqual(attendues[i]);
+      ).toEqual(
+        attendues[i] === undefined ? undefined : { ...attendues[i], corps: asJson(attendues[i].corps) },
+      );
     }
   });
 });

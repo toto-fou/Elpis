@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { createUser, ligneUtilisateur } from "@elpis/auth";
-import { ErreurPython, HttpError, pyJsonDumps } from "@elpis/common";
+import { ErreurPython, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -112,6 +112,16 @@ const LOG_BODIES: Readonly<Record<number, string>> = {
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
+/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0`), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
 function sondesDe(sc: Scenario, compteur?: { n: number }): Sondes {
   const sonde = (cle: keyof Sondes) => async (): Promise<Valeurs> => {
     if (cle === "llm" && compteur) compteur.n += 1;
@@ -151,7 +161,7 @@ describe("vue d'ensemble : aides et assemblage", () => {
   it("assemble alertes, services hérités et installation comme `_collect` (vecteurs)", async () => {
     for (const [i, sc] of V.scenarios.entries()) {
       const vue = await collecter(sondesDe(sc), faitsDe(sc), journalMuet, () => V.t0);
-      expect(pyJsonDumps(vue, { ensureAscii: false }), `scénario ${i}`).toBe(V.collectes[i]);
+      expect(JSON.stringify(vue), `scénario ${i}`).toBe(asJson(V.collectes[i] as string));
     }
   });
 
@@ -288,14 +298,16 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
           ["securite", faits.securite],
         ] as const) {
           try {
-            obtenu[cle] = pyJsonDumps(await f(), { ensureAscii: false });
+            obtenu[cle] = JSON.stringify(await f());
           } catch (x) {
             if (!(x instanceof ErreurPython)) throw x;
             obtenu[cle] = { erreur: x.type };
           }
         }
         const sur = FACT_DIFFERENCES[i]?.[0];
-        expect(obtenu, `étape ${i}`).toEqual(sur === undefined ? V.faits[i] : { ...V.faits[i], ...sur });
+        const expected: Dict = { ...V.faits[i], ...sur };
+        for (const [key, v] of Object.entries(expected)) if (typeof v === "string") expected[key] = asJson(v);
+        expect(obtenu, `étape ${i}`).toEqual(expected);
       }
     }
   });
@@ -319,15 +331,20 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
         headers: e.compte ? { "x-uid": String(V.ids[e.compte]) } : {},
       });
       const cache = r.headers["cache-control"];
+      const recorded = V.routes[i];
       expect(
         {
           statut: r.statusCode,
-          corps: r.body.replace(`"worker_pid":${process.pid}`, '"worker_pid":0'),
+          corps: asJson(r.body.replace(`"worker_pid":${process.pid}`, '"worker_pid":0')),
           cache: cache === undefined ? null : String(cache),
           sondes: compteur.n - avant,
         },
         `étape ${i} : ${JSON.stringify(e)}`,
-      ).toEqual(LOG_BODIES[i] === undefined ? V.routes[i] : { ...V.routes[i], corps: LOG_BODIES[i] });
+      ).toEqual(
+        recorded === null || recorded === undefined
+          ? recorded
+          : { ...recorded, corps: asJson(LOG_BODIES[i] ?? recorded.corps) },
+      );
     }
   });
 

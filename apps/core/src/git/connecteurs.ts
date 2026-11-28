@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/connecteurs.ts — comptes git (connecteurs) par compte (shared_infra/git/connectors.py) : jeton en écriture seule dans le coffre « Secrets » (genre `git`, portée : l'hôte, avec un chemin d'organisation ou de dépôt facultatif), relu côté serveur seulement, jamais rendu par les vues publiques ; le compte le plus précis qui couvre un dépôt le sert. */
-import {
-  hostname,
-  port,
-  urlsplit,
-  versFlottantPy,
-  bestEffort,
-  warnThrottled,
-  trimEndChars,
-} from "@elpis/common";
+import { hostname, port, urlsplit, bestEffort, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { nomDeriveCoffre } from "@elpis/db";
 import type { Base, Executeur, Valeur } from "@elpis/db";
@@ -80,7 +72,7 @@ export function contexteUtilisateur(acteur: Acteur): ContexteGit {
 /** Provenance d'un jeton qu'aucun humain n'a saisi : le fichier `/work/.git-credentials.json` du bac, que l'agent peut écrire. */
 export type SourceJeton = "sandbox-file";
 
-/** Public columns of an account (never the token nor the vault reference); dates are floats, as the list returns them. */
+/** Public columns of an account (never the token nor the vault reference); dates in seconds. */
 function colonnes(l: LigneConnecteur): Dict {
   return {
     id: l.id,
@@ -92,9 +84,9 @@ function colonnes(l: LigneConnecteur): Dict {
     label: l.label,
     username: l.username,
     token_scheme: l.token_scheme,
-    created_at: l.created_at === null ? null : versFlottantPy(l.created_at),
-    updated_at: l.updated_at === null ? null : versFlottantPy(l.updated_at),
-    last_used: l.last_used === null ? null : versFlottantPy(l.last_used),
+    created_at: l.created_at,
+    updated_at: l.updated_at,
+    last_used: l.last_used,
   };
 }
 

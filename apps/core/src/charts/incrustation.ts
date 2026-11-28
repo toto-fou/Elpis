@@ -6,15 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
-import {
-  clesOrdonnees,
-  estAlnumPy,
-  estDict,
-  poserCle,
-  pyJsonLoads,
-  isErrno,
-  warnThrottled,
-} from "@elpis/common";
+import { clesOrdonnees, estAlnumPy, estDict, poserCle, isErrno, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { pyPath } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -242,7 +234,7 @@ export function chartConfigFromCache(octets: Uint8Array): unknown {
   } catch (e) {
     throw new Error("'utf-8' codec can't decode bytes", { cause: e });
   }
-  return pyJsonLoads(texte);
+  return JSON.parse(texte);
 }
 
 /** `embed_chart_configs` : chaque config référencée est recopiée dans son message (`charts`) ; monotone et sans échec. */

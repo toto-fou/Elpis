@@ -68,12 +68,20 @@ async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTes
   return t;
 }
 
+/** The recording spells notification instants as Python floats (`1.0`); the store serves numbers (`1`). */
+const instantSpelling = (json: string): string =>
+  json.replace(/("(?:created_at|read_at)": ?)(-?\d+)\.0(?=[,}])/gu, "$1$2");
+
+const recordedStoreResult = (
+  r: { resultat?: string; erreur?: string; message?: string } | undefined,
+): typeof r => (r?.resultat === undefined ? r : { ...r, resultat: instantSpelling(r.resultat) });
+
 /** Steps whose answer changed: a reference like "²" made the whole listing fail (the vector's 500); the row is served with the text it holds. */
 const CHANGED_STEPS: Readonly<Record<number, { statut: number; corps: string }>> = {
   43: {
     statut: 200,
     corps:
-      '{"items":[{"id":11,"kind":"x","title":"Exposant","body":"","ref_type":"doc","ref_id":"²","read_at":null,"created_at":1800000070.0}],"unread":1}',
+      '{"items":[{"id":11,"kind":"x","title":"Exposant","body":"","ref_type":"doc","ref_id":"²","read_at":null,"created_at":1800000070}],"unread":1}',
   },
 };
 
@@ -128,7 +136,7 @@ describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur
       const attenduVecteur = CHANGED_STEPS[i] ?? V.reponses[i];
       const attendu = attenduVecteur && {
         ...attenduVecteur,
-        corps: attenduVecteur.corps.replaceAll(
+        corps: instantSpelling(attenduVecteur.corps).replaceAll(
           '"title":"Arabes","body":"","ref_type":"doc","ref_id":12',
           '"title":"Arabes","body":"","ref_type":"doc","ref_id":"\u0661\u0662"',
         ),
@@ -175,7 +183,7 @@ describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur
       expect(
         { resultat: pyJsonDumps(resultat, { ensureAscii: false }) },
         `magasin ${i} : ${fonction}`,
-      ).toEqual(V.magasin[i]);
+      ).toEqual(recordedStoreResult(V.magasin[i]));
     }
   });
 });
@@ -314,19 +322,7 @@ describe("envoi (test_notifications_push)", () => {
     const nid = await pousserNotification(t.base, 2, "routine_ok", "Fini", { refType: "routine", refId: 4 });
     expect(files.map((f) => f.taille)).toEqual([1, 0]);
     expect(files[0]?.retirer()).toBe(
-      pyJsonDumps({
-        type: "notification",
-        data: {
-          user_id: 2,
-          id: nid,
-          kind: "routine_ok",
-          title: "Fini",
-          body: "",
-          ref_type: "routine",
-          ref_id: 4,
-          unread: 1,
-        },
-      }),
+      `{"type":"notification","data":{"user_id":2,"id":${nid},"kind":"routine_ok","title":"Fini","body":"","ref_type":"routine","ref_id":4,"unread":1}}`,
     );
   });
 });

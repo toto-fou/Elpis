@@ -5,11 +5,7 @@ import * as tls from "node:tls";
 
 import {
   arrondiPy,
-  ErreurLecturePy,
-  pyJsonDumps,
   parseStoredJson,
-  texteJsonPy,
-  versFlottantPy,
   bestEffort,
   warnThrottled,
   safeSlice,
@@ -112,14 +108,19 @@ export function texteHttpx(r: ReponseHttp): string {
   return decoderRemplacement(r.content, charsetHttpx(r.headers.get("content-type")) ?? "utf-8");
 }
 
-/** A body that is not JSON (or not readable as such). */
+/** A body that is not JSON: malformed text, or bytes that are not UTF-8. */
 function estErreurJson(e: unknown): boolean {
-  return e instanceof SyntaxError || e instanceof RangeError || e instanceof ErreurLecturePy;
+  return (
+    e instanceof SyntaxError ||
+    (e instanceof TypeError && "code" in e && e.code === "ERR_ENCODING_INVALID_ENCODED_DATA")
+  );
 }
 
-/** The body as plain JSON values; a bare `NaN` or `Infinity` reads as `null`, other malformed text throws. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+/** The body as plain JSON values (a byte order mark is skipped); a bare `NaN` or `Infinity` reads as `null`, other malformed text throws. */
 function jsonReponse(r: ReponseHttp): unknown {
-  return parseStoredJson(texteJsonPy(r.content));
+  return parseStoredJson(STRICT_UTF8.decode(r.content));
 }
 
 /** `_detail_http` : message d'erreur lisible (`error.message`, `error`, `detail`, sinon le texte), 200 caractères au plus. */
@@ -257,10 +258,9 @@ async function lit(url: string, cfg: SectionVoix): Promise<ReponseHttp> {
   return r;
 }
 
-/** `json=` de httpx : compact, UTF-8 (non ASCII), NaN refusé. */
+/** A JSON request body: compact, in UTF-8. */
 function corpsJson(valeur: unknown): Corps {
-  const texteJson = pyJsonDumps(valeur, { ensureAscii: false, separators: [",", ":"], allowNan: false });
-  return { octets: Buffer.from(texteJson, "utf-8"), type: "application/json" };
+  return { octets: Buffer.from(JSON.stringify(valeur), "utf-8"), type: "application/json" };
 }
 
 /** `_format_form_param` de httpx : `"` → `%22`, `\\` doublé, contrôles (sauf ESC) en `%XX`. */
@@ -422,7 +422,7 @@ export async function synthesize(
   const timeout = cfg.timeout_sec;
   const tete = entetes(cfg.token);
   const nomVoix = (voix || cfg.voice).trim();
-  const vitesse = versFlottantPy(cfg.speed);
+  const vitesse = cfg.speed;
   let reponse: ReponseHttp;
   if (cfg.format === "piper-http") reponse = await synthesePiper(texteADire, cfg, nomVoix, timeout, tete);
   else {
@@ -463,7 +463,7 @@ async function synthesePiper(
   if (!base) throw new VoiceDesactive("Aucune adresse configurée pour le moteur vocal.");
   const corps: Record<string, unknown> = { text: texteADire };
   if (nomVoix) corps["voice"] = nomVoix;
-  if (Math.abs(cfg.speed - 1.0) > 1e-3) corps["length_scale"] = versFlottantPy(arrondiPy(1.0 / cfg.speed, 3));
+  if (Math.abs(cfg.speed - 1.0) > 1e-3) corps["length_scale"] = arrondiPy(1.0 / cfg.speed, 3);
   const o: OptionsEnvoi = {
     delai: timeout,
     connexion: 5.0,

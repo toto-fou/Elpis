@@ -271,7 +271,7 @@ describe("génération rangée par compte (magasin)", () => {
     ]);
     expect(String(lignes[0]?.["model"]).length).toBe(191);
     expect(lignes[0]?.["params_json"]).toBe(
-      '{"size": "64x48", "provider": "sdcpp", "negative_prompt": "é", "steps": 4, "edit": false, "seed": 7, "revised_prompt": "rp"}',
+      '{"size":"64x48","provider":"sdcpp","negative_prompt":"é","steps":4,"edit":false,"seed":7,"revised_prompt":"rp"}',
     );
     expect(await recentTimings(base, "m".repeat(191), 4)).toEqual([[2.5, 0.0061]]);
   });

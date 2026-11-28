@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/usage.ts — widgets branchés sur le registre d'usage : conso, attribution, plage de bureau, runs de routines, santé du planificateur (shared_infra/observability/metrics/_usage_providers.py). */
-import { arrondiEntierPy, arrondiPy, bestEffort, fixePy, reprFlottant, integerFromText } from "@elpis/common";
+import { arrondiEntierPy, arrondiPy, bestEffort, fixePy, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { greatest, localPartInt } from "@elpis/db";
@@ -12,7 +12,7 @@ import { aggregateSeries, couleur, granularityFor, planBuckets, resolveTz, toCha
 import type { Agregat } from "../series";
 import { tokenBreakdown, usageCacheTotals, usageGroup, usageTotals } from "../usage-registre";
 import type { Decoupe } from "../usage-registre";
-import { flt, fournisseur, maintenant } from "./base";
+import { fournisseur, maintenant } from "./base";
 import type { Fournisseur } from "./base";
 
 export const DEFAULT_SCOPE_HOURS = 24;
@@ -168,7 +168,7 @@ export function fournisseursUsage(): Fournisseur[] {
           thinkingTokens: t["thinking_tokens"],
         });
         let detail = `${fmtTokens(b.input)} entrée`;
-        if (b.cache) detail += ` (cache ${arrondiEntierPy(b.cache_pct.valeur)} %)`;
+        if (b.cache) detail += ` (cache ${arrondiEntierPy(b.cache_pct)} %)`;
         detail += ` · ${fmtTokens(b.output)} sortie`;
         if (b.thinking) detail += ` (réflexion ${arrondiEntierPy((100.0 * b.thinking) / b.output)} %)`;
         return {
@@ -204,7 +204,7 @@ export function fournisseursUsage(): Fournisseur[] {
         const pct = total > 0 ? arrondiPy((100.0 * dehors) / total, 1) : 0.0;
         const [debut, fin, jours] = businessHoursCfg();
         return {
-          value: `${reprFlottant(pct)} %`,
+          value: `${pct.toFixed(1)} %`,
           unit: "des tokens",
           color: "violet",
           icon: "ph-moon",
@@ -249,7 +249,7 @@ export function fournisseursUsage(): Fournisseur[] {
         const echecs = storedCount(t["failures"], "usage figure");
         const pct = tours ? arrondiPy((100.0 * echecs) / tours, 1) : 0.0;
         return {
-          value: `${reprFlottant(pct)} %`,
+          value: `${pct.toFixed(1)} %`,
           unit: `${echecs}/${tours} tours`,
           color: pct < 1 ? "emerald" : pct < 5 ? "amber" : "rose",
           icon: "ph-warning-circle",
@@ -277,7 +277,7 @@ export function fournisseursUsage(): Fournisseur[] {
         if (cree) detail += ` · ${fmtTokens(cree)} écrits`;
         detail += ` · ${fmtTokens(Math.max(0, total - lu - cree))} hors cache`;
         return {
-          value: `${reprFlottant(ratio)} %`,
+          value: `${ratio.toFixed(1)} %`,
           unit: "de l'entrée relue du cache",
           color: "cyan",
           icon: "ph-database",
@@ -308,7 +308,7 @@ export function fournisseursUsage(): Fournisseur[] {
             detail: `${fmtTokens(sortie)} de sortie, tout en réponse`,
           };
         return {
-          value: `${reprFlottant(arrondiPy((100.0 * reflexion) / sortie, 1))} %`,
+          value: `${arrondiPy((100.0 * reflexion) / sortie, 1).toFixed(1)} %`,
           unit: "de la sortie",
           color: "amber",
           icon: "ph-brain",
@@ -605,7 +605,7 @@ export function fournisseursUsage(): Fournisseur[] {
             label: jours[jour],
             data: heures.map((hh) => {
               const v = grille.get(`${jour}:${hh}`);
-              return v === undefined ? 0 : flt(v);
+              return v === undefined ? 0 : v;
             }),
             backgroundColor: `rgba(${couleur(i)},0.75)`,
             borderRadius: 3,
@@ -691,7 +691,7 @@ export function fournisseursUsage(): Fournisseur[] {
             pic_tokens: fmtTokens(valeurPic),
             hors_plage:
               tokens > 0
-                ? `${reprFlottant(arrondiPy((100.0 * storedAmount(r["off"], "token total")) / tokens, 1))} %`
+                ? `${arrondiPy((100.0 * storedAmount(r["off"], "token total")) / tokens, 1).toFixed(1)} %`
                 : "—",
             echecs: storedCount(r["fails"], "failure count"),
           };

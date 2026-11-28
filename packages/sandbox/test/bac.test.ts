@@ -535,7 +535,7 @@ describe("chargeur d'image (_image_loader.py)", () => {
     expect(Object.keys(imageStateDict(getImageLoadState()))).toContain("elapsed_s");
     const fin = await ensureImageLoaded("img:1", { blocking: true });
     expect([fin.status, fin.progress_msg]).toEqual(["loaded", "Image chargée"]);
-    expect(Object.keys(imageStateDict(fin))).toContain("duration_s");
+    expect(typeof imageStateDict(fin)["duration_s"]).toBe("number");
     const loads = readFileSync(path.join(tmp, "appels.log"), "utf-8")
       .split("\n")
       .filter((l) => l.startsWith("load"));

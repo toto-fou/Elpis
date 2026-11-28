@@ -3,8 +3,8 @@
 import { estDict, readEach, readOne } from "@elpis/common";
 import { z } from "zod";
 
-/** A JSON number as the decoder gives it: a finite number, or a bigint above 2^53 (nanosecond times). */
-const finite = z.union([z.number().refine(Number.isFinite), z.bigint().transform(Number)]);
+/** A finite JSON number (nanosecond times above 2^53 read as the nearest double). */
+const finite = z.number().refine(Number.isFinite);
 
 /** One /work file announced by the host: its path under /work, size in bytes, mtime in nanoseconds and mode bits. */
 const workEntrySchema = z.object({

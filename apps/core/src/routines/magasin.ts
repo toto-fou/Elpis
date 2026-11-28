@@ -60,6 +60,7 @@ function maintenant(): number {
   return Date.now() / 1000;
 }
 
+/** The MCP snapshot holds request values decoded with float wrappers and long integers: it is written by the serializer paired with that decoder. */
 const dumps = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
 
 /** Titre d'une notification de fin de run : source unique de l'émetteur et du renommage. */
@@ -151,7 +152,7 @@ export async function createRoutine(base: Base, ownerUserId: number, c: ChampsRo
         c.system_prompt || "",
         c.task_prompt || "",
         dumps(stripMcpSecrets(c.mcp_servers)),
-        dumps(sanitizeSkills(c.skills ?? null)),
+        JSON.stringify(sanitizeSkills(c.skills ?? null)),
         c.thinking_mode ? 1 : 0,
         (c.enabled ?? true) ? 1 : 0,
         t,
@@ -266,7 +267,7 @@ export async function updateRoutine(
     f["mcp_snapshot"] = dumps(stripMcpSecrets(f["mcp_servers"]));
     delete f["mcp_servers"];
   }
-  if (Object.hasOwn(f, "skills")) f["skills"] = dumps(sanitizeSkills(f["skills"]));
+  if (Object.hasOwn(f, "skills")) f["skills"] = JSON.stringify(sanitizeSkills(f["skills"]));
   for (const k of ["runs_keep", "notify_keep"]) if (Object.hasOwn(f, k)) f[k] = normKeep(f[k]);
   if (Object.hasOwn(f, "notify_on")) f["notify_on"] = normNotifyOn(f["notify_on"]);
   const sets: string[] = [];
@@ -326,7 +327,7 @@ export async function setRoutineWebhook(
   }
   if (o.filter !== undefined) {
     sets.push("webhook_filter=?");
-    params.push(dumps(o.filter));
+    params.push(JSON.stringify(o.filter));
   }
   if (!sets.length) return false;
   sets.push("updated_at=?");
@@ -594,7 +595,7 @@ export async function markRunOk(
       wholeCount(b.outputTokens),
       safeSlice(b.summary || "", 0, 4000),
       b.toolLimitReached ? 1 : 0,
-      dumps(sanitizeRunFiles(b.files ?? null)),
+      JSON.stringify(sanitizeRunFiles(b.files ?? null)),
       runId,
     ],
   );
@@ -619,7 +620,7 @@ export async function markRunError(
       safeSlice(b.summary || "", 0, 4000),
       wholeCount(b.inputTokens),
       wholeCount(b.outputTokens),
-      dumps(sanitizeRunFiles(b.files ?? null)),
+      JSON.stringify(sanitizeRunFiles(b.files ?? null)),
       runId,
     ],
   );

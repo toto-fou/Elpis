@@ -11,15 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 
-import {
-  arrondiPy,
-  comparePointsDeCode,
-  FlottantPy,
-  pyJsonDumps,
-  bestEffort,
-  isErrno,
-  safeSlice,
-} from "@elpis/common";
+import { arrondiPy, comparePointsDeCode, bestEffort, isErrno, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, pyJoin, pyParent, realpathPy } from "@elpis/config";
 import { noLimit } from "@elpis/db";
@@ -194,7 +186,7 @@ export async function saveImages(
       const p: Dict = { ...lot.params };
       if (res.seed !== null) p["seed"] = res.seed;
       if (res.revisedPrompt) p["revised_prompt"] = res.revisedPrompt;
-      const paramsJson = pyJsonDumps(p, { ensureAscii: false });
+      const paramsJson = JSON.stringify(p);
       refs.push(
         refFor({
           id: imageId,
@@ -357,7 +349,7 @@ export async function deleteUserDir(userId: number): Promise<void> {
 }
 
 export type OptionsGalerie = { before?: number | null; limit?: number; chatId?: string | null };
-export type Galerie = [items: Dict[], suivant: FlottantPy | null, total: number];
+export type Galerie = [items: Dict[], suivant: number | null, total: number];
 
 /** Galerie : images (plus récentes d'abord), curseur suivant (`created_at` de la dernière rendue) et total du compte. */
 export async function listImages(base: Executeur, userId: number, o: OptionsGalerie = {}): Promise<Galerie> {
@@ -384,14 +376,14 @@ export async function listImages(base: Executeur, userId: number, o: OptionsGale
     ref["chat_id"] = r.chat_id;
     ref["prompt"] = r.prompt;
     ref["model"] = r.model;
-    ref["created_at"] = new FlottantPy(r.created_at);
+    ref["created_at"] = r.created_at;
     const { revisedPrompt } = readParams(r.params_json);
     if (revisedPrompt !== "") ref["revised_prompt"] = revisedPrompt;
     return ref;
   });
   const derniere = page[page.length - 1];
   const cursor = encore && derniere !== undefined ? readCursor(derniere) : null;
-  return [items, cursor === null ? null : new FlottantPy(cursor), total];
+  return [items, cursor, total];
 }
 
 export async function countForUser(base: Executeur, userId: number): Promise<number> {

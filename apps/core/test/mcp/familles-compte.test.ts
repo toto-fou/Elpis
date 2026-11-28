@@ -250,9 +250,9 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     const memDir = join(dossier, "mem", "alice", "memory");
     expect(readFileSync(join(memDir, "MEMORY.md"), "utf8")).toContain("Préférer des réponses concises");
     expect(readFileSync(join(memDir, ".journal.jsonl"), "utf8")).toContain(
-      '"title": "Je retiens ta préférence"',
+      '"title":"Je retiens ta préférence"',
     );
-    expect(readFileSync(join(memDir, ".journal.jsonl"), "utf8")).toContain('"chat_id": "c1"');
+    expect(readFileSync(join(memDir, ".journal.jsonl"), "utf8")).toContain('"chat_id":"c1"');
     expect(existsSync(join(memDir, ".audit.jsonl"))).toBe(true);
     const sandbox = join(config.SANDBOX_DIR, "alice", "memory");
     expect(existsSync(join(sandbox, "MEMORY.md"))).toBe(false);

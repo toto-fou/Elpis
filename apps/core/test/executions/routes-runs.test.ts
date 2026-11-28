@@ -13,7 +13,7 @@ import { upsertChat } from "../../src/chat/stockage";
 import { argumentPrincipal, masquer } from "../../src/executions/chronologie";
 import { creerFamilleExecutions } from "../../src/executions/routes";
 import { appTest } from "../aides";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { jsonInOneSpelling, lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 const V = lireVecteurs<{
@@ -90,7 +90,13 @@ describe.each(MOTEURS)("routes /api/runs (%s)", (moteur) => {
     for (const [i, [uid, url]] of V.requetes.entries()) {
       const r = await app.inject({ method: "GET", url, headers: { "x-uid": String(uid) } });
       const attendu = V.reponses[i]!;
-      expect([r.statusCode, r.body], url).toEqual([attendu.statut, attendu.corps]);
+      // The recording is Python's spelling (whole floats `1.0`): bodies are compared in one spelling, and the export must be native two-space JSON.
+      expect([r.statusCode, jsonInOneSpelling(r.body)], url).toEqual([
+        attendu.statut,
+        jsonInOneSpelling(attendu.corps),
+      ]);
+      if (url.endsWith("/export") && r.statusCode === 200)
+        expect(r.body, url).toBe(JSON.stringify(JSON.parse(r.body), null, 2));
       expect(String(r.headers["content-type"]).replace("; charset=utf-8", ""), url).toBe(
         attendu.entetes["content-type"],
       );

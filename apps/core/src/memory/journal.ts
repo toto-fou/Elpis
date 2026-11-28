@@ -3,23 +3,13 @@
 import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 
-import {
-  FlottantPy,
-  pyJsonDumps,
-  pyJsonLoads,
-  estDict,
-  splitlinesPy,
-  isErrno,
-  bestEffort,
-  readEach,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, splitlinesPy, isErrno, bestEffort, readEach, warnThrottled } from "@elpis/common";
 import { avecVerrou } from "@elpis/locks";
 import type { Dict } from "@elpis/common";
 
 import { journalRecordSchema, undoLinkSchema } from "./journal-schema";
 import type { JournalRecord } from "./journal-schema";
-import { exigerUtf8, lireTextePy } from "./magasin";
+import { lireTextePy } from "./magasin";
 import { cheminPy } from "./portee";
 
 export const JOURNAL_NAME = ".journal.jsonl";
@@ -63,7 +53,7 @@ async function objectLines(memDir: string): Promise<Dict[]> {
   for (const ligne of await lireLignes(journalPath(memDir))) {
     let rec: unknown;
     try {
-      rec = pyJsonLoads(ligne);
+      rec = JSON.parse(ligne);
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       warnThrottled(LINE_SKIPPED, new Error("not JSON"));
@@ -113,7 +103,7 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
   const op = sources.jeton();
   const rec: Dict = {
     op,
-    ts: new FlottantPy(sources.horloge()),
+    ts: sources.horloge(),
     source: e.source ?? "tool",
     action: e.action,
     store: e.store,
@@ -123,8 +113,7 @@ export async function append(memDir: string, e: Ecriture): Promise<string | null
     after: apres,
   };
   if (e.undo_of) rec["undo_of"] = e.undo_of;
-  const ligne = pyJsonDumps(rec, { ensureAscii: false }) + "\n";
-  exigerUtf8(ligne);
+  const ligne = JSON.stringify(rec) + "\n";
   const chemin = journalPath(memDir);
   await avecVerrou(`${chemin}.lock`, {}, async () => {
     await mkdir(memDir, { recursive: true });

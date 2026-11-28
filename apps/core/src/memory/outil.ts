@@ -5,8 +5,6 @@ import { appendFile, mkdir } from "node:fs/promises";
 
 import {
   estAlnumPy,
-  FlottantPy,
-  pyJsonDumps,
   splitlinesPy,
   splitPy,
   strPy,
@@ -185,7 +183,7 @@ function savedResult(
     if (i >= 0) eid = res.entry_ids[i] ?? "";
   }
   const usage =
-    `${strPy(res.usage_pct)}% · ${res.chars}/${res.limit} chars · ` +
+    `${res.usage_pct.toFixed(1)}% · ${res.chars}/${res.limit} chars · ` +
     `${res.n_entries} entr${res.n_entries === 1 ? "y" : "ies"}`;
   let note: string;
   if (res.unchanged) note = `Already stored as [${eid}] (identical text): nothing written.`;
@@ -207,22 +205,19 @@ async function auditer(
 ): Promise<void> {
   try {
     await mkdir(memDir, { recursive: true });
-    const ligne = pyJsonDumps(
-      {
-        ts: new FlottantPy(horloge()),
-        action: act,
-        store,
-        scope: MEMORY_SCOPE,
-        ok: Boolean(res.ok),
-        error: res.error,
-        error_code: res.error_code,
-        chars: res.chars,
-        limit: res.limit,
-        usage_pct: res.usage_pct,
-        n_entries: res.n_entries,
-      },
-      { ensureAscii: false },
-    );
+    const ligne = JSON.stringify({
+      ts: horloge(),
+      action: act,
+      store,
+      scope: MEMORY_SCOPE,
+      ok: Boolean(res.ok),
+      error: res.error,
+      error_code: res.error_code,
+      chars: res.chars,
+      limit: res.limit,
+      usage_pct: res.usage_pct,
+      n_entries: res.n_entries,
+    });
     await appendFile(cheminPy(memDir, ".audit.jsonl"), ligne + "\n", "utf8");
   } catch (e) {
     if (estErreurAnnulation(e)) throw e;
@@ -294,7 +289,7 @@ export async function memory(
   }
   if (res.ok) {
     await dep.info?.(
-      `memory ${act} on ${store} for ${username} (${strPy(res.usage_pct)}% · ${res.chars}/${res.limit})`,
+      `memory ${act} on ${store} for ${username} (${res.usage_pct.toFixed(1)}% · ${res.chars}/${res.limit})`,
     );
     return savedResult(act, store, res, content, op);
   }

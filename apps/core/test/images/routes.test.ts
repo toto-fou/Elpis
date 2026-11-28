@@ -405,13 +405,15 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
   });
 });
 
-/** Retired: the seed of a stored image is an integer within 2^53 (`readParams`); a boolean or a longer number in a stored `params_json` is Python's reading of a malformed row, so the gallery leaves it out. */
+/** Retired: the seed of a stored image is an integer within 2^53 (`readParams`); a boolean or a longer number in a stored `params_json` is Python's reading of a malformed row, so the gallery leaves it out. The recording spells gallery instants as Python floats (`1.0`), the gallery writes numbers. */
 function sansGrainesPython<
   T extends { corps?: string; entetes?: Record<string, string> } | { disque: unknown } | null | undefined,
 >(attendu: T): T {
   if (attendu === undefined || attendu === null || !("corps" in attendu)) return attendu;
   const texte = Buffer.from(attendu.corps ?? "", "base64").toString("utf-8");
-  const lisible = texte.replace(/"seed":(true|false|\d{16,}),(?="chat_id")/g, "");
+  const lisible = texte
+    .replace(/"seed":(true|false|\d{16,}),(?="chat_id")/g, "")
+    .replace(/"(created_at|next_before)":(-?\d+)\.0(?=[,}])/g, '"$1":$2');
   const entetes = { ...attendu.entetes };
   if (lisible !== texte) entetes["content-length"] = String(Buffer.byteLength(lisible));
   const nom = entetes["content-disposition"];

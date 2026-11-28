@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-registre.ts — registre d'usage LLM, une ligne par tour : écriture best-effort, agrégats bornés dans le temps, purge (shared_infra/observability/usage_store.py). */
-import { arrondiPy, FlottantPy, safeSlice } from "@elpis/common";
+import { arrondiPy, safeSlice } from "@elpis/common";
 import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
 
@@ -53,7 +53,7 @@ export interface Decoupe {
   output: number;
   thinking: number;
   response: number;
-  cache_pct: FlottantPy;
+  cache_pct: number;
 }
 
 /** `token_breakdown` : entrée = cache + utile (outils compris), sortie = réflexion + réponse, part du cache en % de l'entrée. */
@@ -84,7 +84,7 @@ export function tokenBreakdown(
     output: out,
     thinking: think,
     response: out - think,
-    cache_pct: new FlottantPy(inp ? arrondiPy((100.0 * cache) / inp, 1) : 0.0),
+    cache_pct: inp ? arrondiPy((100.0 * cache) / inp, 1) : 0,
   };
 }
 

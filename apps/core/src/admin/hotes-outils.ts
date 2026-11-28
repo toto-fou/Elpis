@@ -2,16 +2,7 @@
 /** apps/core/src/admin/hotes-outils.ts — hôtes d'outils vus par la console : santé sondée (jeton jamais rendu), affectations, migration du `/work` d'un compte entre hôtes (shared_infra/routes/admin/toolhosts.py, sandbox/placement.py). */
 import { randomBytes } from "node:crypto";
 
-import {
-  bestEffort,
-  estDict,
-  FlottantPy,
-  pyJsonLoads,
-  texteJsonPy,
-  warnThrottled,
-  safeSlice,
-  trimEndChars,
-} from "@elpis/common";
+import { bestEffort, estDict, warnThrottled, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { HostDescriptor } from "@elpis/mcp";
 import type { Executeur } from "@elpis/db";
@@ -28,6 +19,8 @@ import { parseListedPlacement } from "../relay/placement-row-schema";
 
 const CHAMPS_SANTE = ["families", "tools", "uptime_s", "auth", "service"] as const;
 const DELAI_MIGRATION_S = 600;
+/** JSON replies of a tool host: strict UTF-8, a leading BOM dropped. */
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /** `_hosts()` : hôtes déclarés (`sandboxHosts`/`toolHosts`) et stratégie de placement du manifeste. */
 export function hotesDeclares(): HotesDeclares {
@@ -51,7 +44,7 @@ export async function sonderHote(id: string, spec: HostDescriptor): Promise<Dict
     const r = await client.get(`${url}/health`);
     out["reachable"] = r.statusCode === 200;
     if (r.statusCode === 200) {
-      const h = pyJsonLoads(texteJsonPy(r.content));
+      const h: unknown = JSON.parse(UTF8.decode(r.content));
       if (!estDict(h)) throw new TypeError("the health reply is not an object");
       const sante: Dict = {};
       for (const k of CHAMPS_SANTE) sante[k] = Object.hasOwn(h, k) ? h[k] : null;
@@ -75,7 +68,7 @@ export async function transportsParFamille(
   try {
     const r = await client.get(`${hote.url}/manifest`, { headers: await entetesRelais(hote, uid) });
     if (r.statusCode !== 200) return null;
-    const manifest = pyJsonLoads(texteJsonPy(r.content));
+    const manifest: unknown = JSON.parse(UTF8.decode(r.content));
     const eps = estDict(manifest) && Object.hasOwn(manifest, "endpoints") ? manifest["endpoints"] : null;
     if (!estDict(eps)) return null;
     const out = new Map<string, Set<string>>();
@@ -92,11 +85,11 @@ export async function transportsParFamille(
 interface PlacementRow {
   readonly user_id: number;
   readonly host_id: string;
-  readonly created_at: FlottantPy;
-  readonly updated_at: FlottantPy;
+  readonly created_at: number;
+  readonly updated_at: number;
 }
 
-/** Placements sorted by account, dates as Python floats; a row that cannot be read is skipped and warned, an unreadable table gives `[]`. */
+/** Placements sorted by account, dates in seconds; a row that cannot be read is skipped and warned, an unreadable table gives `[]`. */
 export async function listPlacements(base: Executeur): Promise<PlacementRow[]> {
   try {
     const lignes = await base.all(
@@ -109,8 +102,8 @@ export async function listPlacements(base: Executeur): Promise<PlacementRow[]> {
       rows.push({
         user_id: r.user_id,
         host_id: r.host_id,
-        created_at: new FlottantPy(r.created_at),
-        updated_at: new FlottantPy(r.updated_at),
+        created_at: r.created_at,
+        updated_at: r.updated_at,
       });
     }
     return rows;
@@ -192,7 +185,7 @@ async function importerTravail(uid: number, hostId: string, archive: Buffer): Pr
     reasonPhrase: getReasonPhrase(r.statusCode),
     text: contenu.toString("utf8"),
   });
-  return importedFileCount(pyJsonLoads(texteJsonPy(contenu)));
+  return importedFileCount(JSON.parse(UTF8.decode(contenu)));
 }
 
 /** `migrate_user` : `/work` exporté de l'hôte actuel, importé sur `vers`, puis réaffecté (l'ancien n'est pas détruit) ; miroir des skills poussé au mieux. */

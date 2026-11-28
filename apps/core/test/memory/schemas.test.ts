@@ -97,7 +97,7 @@ describe("journal file", () => {
     await append(big, { action: "add", store: "memory", before: [], after: ["z"] });
     const kept = (await readFile(path.join(big, JOURNAL_NAME), "utf8")).split("\n").filter(Boolean);
     expect(kept).toHaveLength(MAX_RECORDS);
-    expect(kept.at(-1)).toContain('"after": ["z"]');
+    expect(kept.at(-1)).toContain('"after":["z"]');
   });
 
   it("an undo line stays declared when its entries do not read", async () => {

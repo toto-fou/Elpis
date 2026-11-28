@@ -91,6 +91,16 @@ function octetsSurrogatepass(texte: string): Buffer {
   return Buffer.from(octets);
 }
 
+/** A JSON text as `JSON.stringify` writes it (Python wrote `1.0`, `1e+16` and kept integer-like keys in place), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
 describe("références de graphiques et noms sûrs (vecteurs)", () => {
   it("`\\s` et `\\b` de Python, blocs chart-ref et poignées !id ; lettres et chiffres Unicode", () => {
     // Retired: U+001C to U+001F are white space for Python's `\s` only; a chart-ref block holding one is not a block (a model writes spaces and line breaks).
@@ -187,10 +197,12 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
         expect(r.statusCode, `étape ${i} (postgres) : ${methode} ${chemin}`).toBe(statutPg);
         continue;
       }
+      // Chart configurations embedded from the cache are read as plain JSON: a body holding charts is compared as a JSON value.
+      const chartsAsJson = (t: string): string => (t.includes('"charts":') ? asJson(t) : t);
       expect(
-        { statut: r.statusCode, corps: versPython(r.body), entetes: vus },
+        { statut: r.statusCode, corps: chartsAsJson(versPython(r.body)), entetes: vus },
         `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(attendu);
+      ).toEqual(attendu === undefined ? attendu : { ...attendu, corps: chartsAsJson(attendu.corps) });
     }
     expect(crees).toHaveLength(V.crees.length);
   });

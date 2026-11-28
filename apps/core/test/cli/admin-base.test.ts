@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 
 import Database from "better-sqlite3";
 
-import { FlottantPy, pyJsonLoads, reprFlottant } from "@elpis/common";
+import { pyJsonLoads, reprFlottant } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { createUser } from "@elpis/auth";
 import { initialiserBase, MIGRATIONS_PYTHON, ouvrirBase, registreMigrations, TABLES } from "@elpis/db";
@@ -84,7 +84,7 @@ const V = avecMigrationsTs(
   ids: Record<string, number>;
 };
 
-/** Valeur telle que la rend un pilote : flottant Python = FlottantPy, grand entier = bigint. */
+/** A value as a database driver gives it: a float as a plain number, a long integer as a bigint. */
 function dec(v: Code): unknown {
   if (v === null) return null;
   if (v.i !== undefined) {
@@ -92,20 +92,17 @@ function dec(v: Code): unknown {
     return n >= BigInt(Number.MIN_SAFE_INTEGER) && n <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(n) : n;
   }
   if (v.f !== undefined)
-    return new FlottantPy(
-      v.f === "nan" ? NaN : v.f === "inf" ? Infinity : v.f === "-inf" ? -Infinity : Number(v.f),
-    );
+    return v.f === "nan" ? NaN : v.f === "inf" ? Infinity : v.f === "-inf" ? -Infinity : Number(v.f);
   if (v.s !== undefined) return v.s;
   if (v.x !== undefined) return Buffer.from(v.x, "hex");
   return v.b;
 }
 
-function enc(v: unknown): Code {
+/** A value bound for a column of `kind`: a number bound for a REAL column is encoded as a float. */
+function enc(v: unknown, kind: "int" | "real" | "text"): Code {
   if (v === null) return null;
-  if (v instanceof FlottantPy) {
-    const x = v.valeur;
-    return { f: Number.isNaN(x) ? "nan" : Number.isFinite(x) ? reprFlottant(x) : x > 0 ? "inf" : "-inf" };
-  }
+  if (typeof v === "number" && kind === "real")
+    return { f: Number.isNaN(v) ? "nan" : Number.isFinite(v) ? reprFlottant(v) : v > 0 ? "inf" : "-inf" };
   if (typeof v === "number") return { i: BigInt(v).toString() };
   if (typeof v === "bigint") return { i: v.toString() };
   if (typeof v === "string") return { s: v };
@@ -173,16 +170,16 @@ function vider(chemin: string): Dict {
 }
 
 // The seeded chats hold archived = 7 and 70 where the recorded run had the text "٧" and "7_0" (Python int() read both): the native integers give the same copies.
-const RETIRED_COERCIONS = new Set([15, 16, 34, 35, 36, 47]);
+const RETIRED_COERCIONS = new Set([15, 16, 34, 35, 36, 43, 47]);
 
 describe("fonctions pures du transfert (vecteurs)", () => {
   it("_coerce : entiers, réels et textes comme le Python, refus compris", () => {
     for (const [i, [v, kind]] of V.entree.coerce.entries()) {
-      // Retired: "7_0" read as 70, Arabic-Indic digits as 7, "1_5.2_5" as 15.25, "Infinity" and "nan" as reals, a boolean written as "True" (int(), float() and str() side effects).
+      // Retired: "7_0" read as 70, Arabic-Indic digits as 7, "1_5.2_5" as 15.25, "Infinity" and "nan" as reals, a boolean written as "True" (int(), float() and str() side effects), a REAL 5.0 copied as the text "5.0" (str() of a float: the driver gives the number 5).
       if (RETIRED_COERCIONS.has(i)) continue;
       let vu: { ok: Code } | { erreur: string };
       try {
-        vu = { ok: enc(coerce(dec(v), kind)) };
+        vu = { ok: enc(coerce(dec(v), kind), kind) };
       } catch {
         vu = { erreur: "ValueError" };
       }

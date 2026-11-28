@@ -132,6 +132,11 @@ function requete(d: V): ImageRequest {
   });
 }
 
+/** The recording spells a whole-number strength as a Python float (`1.0`); the payload holds the number (`1`). */
+function strengthSpelling(body: string): string {
+  return body.replace(/"strength":(-?\d+)\.0(?=[,}])/gu, '"strength":$1');
+}
+
 /** Valeur JSON lue à la Python (`FlottantPy`) ramenée en nombres, NaN et infinis gardés. */
 function brut(v: unknown): unknown {
   if (v instanceof FlottantPy) return v.valeur;
@@ -427,7 +432,9 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
     for (const c of sous<V[]>("moteurs.charges_sdcpp")) {
       const charge = new SdcppProvider("http://x").buildPayload(requete(c["requete"] as V));
       expect(JSON.parse(JSON.stringify(charge)), JSON.stringify(c["requete"])).toEqual(c["charge"]);
-      expect(corpsJson(charge).toString("utf-8"), JSON.stringify(c["requete"])).toBe(c["corps"]);
+      expect(corpsJson(charge).toString("utf-8"), JSON.stringify(c["requete"])).toBe(
+        strengthSpelling(c["corps"] as string),
+      );
     }
     for (const c of sous<V[]>("moteurs.charges_openai")) {
       const p = new OpenAIProvider("http://x", { model: c["model"] as string });
@@ -487,7 +494,10 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
     });
   }
 
-  const sansHote = (v: V[]): V[] => v.map(({ hote: _h, ...reste }) => reste);
+  const sansHote = (v: V[]): V[] =>
+    v.map(({ hote: _h, ...reste }) =>
+      typeof reste["corps"] === "string" ? { ...reste, corps: strengthSpelling(reste["corps"]) } : reste,
+    );
 
   it("sd-server : scénarios du générateur rejoués à l'identique (requêtes, avancée, issue)", async () => {
     const scenarios = sous<V[]>("moteurs.sdcpp");

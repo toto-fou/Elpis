@@ -48,6 +48,7 @@ import { estPrononcable, pourLaVoix } from "../../src/voice/texte";
 import { appTest } from "../aides";
 import { FauxLan, portFerme } from "../faux-lan";
 import type { ReponseScriptee, RequeteVue } from "../faux-lan";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 type Issue = { valeur: unknown } | { erreur: string; message: string };
@@ -77,6 +78,13 @@ type Reponse = {
   vues: RequeteVue[];
   restantes: number;
 } | null;
+
+/** A request an engine received, its JSON body in one spelling (the recording writes a whole speed `1.0`, the client `1`). */
+function engineRequest(v: RequeteVue): RequeteVue {
+  if (v.type !== "application/json") return v;
+  const body = jsonInOneSpelling(Buffer.from(v.corps, "base64").toString("utf-8"));
+  return { ...v, corps: Buffer.from(body, "utf-8").toString("base64") };
+}
 
 const brut = readFileSync(new URL("../vecteurs/voix.json", import.meta.url), "utf-8");
 const V = JSON.parse(brut) as { pures: Record<string, unknown[]> };
@@ -195,9 +203,11 @@ describe("voix : fonctions pures (vecteurs Python)", () => {
       else
         expect(obtenu, JSON.stringify(charge)).toEqual({ valeur: (attendu.valeur as unknown[]).map(nombre) });
     }
-    for (const [t, cfg, attendu] of V.pures["cles"] as [string, Dict, string][])
-      // Retired: a speed of 0 read as 1.0 through Python's truthiness; the configured speed is at least 0.5.
-      if (cfg["speed"] !== 0) expect(cleCache(t, cfg as TtsConfig)).toBe(attendu);
+    // Retired: the recorded keys hash Python's spelling of the speed (`1.0`); the key of this in-process cache spells it as JS does, so it is checked on what it must do: the inputs the recording tells apart get distinct keys.
+    const keyCases = (V.pures["cles"] as [string, Dict, string][]).filter(([, cfg]) => cfg["speed"] !== 0);
+    const keys = keyCases.map(([t, cfg]) => cleCache(t, cfg as TtsConfig));
+    expect(keys.every((k) => /^[0-9a-f]{32}$/u.test(k))).toBe(true);
+    expect(new Set(keys).size).toBe(new Set(keyCases.map(([, , recorded]) => recorded)).size);
   });
 
   it("multipart à l'octet de httpx et silence de la sonde à l'octet du module wave", () => {
@@ -337,11 +347,11 @@ describe("voix : routes rejouées contre la vraie app FastAPI (faux services du 
           voix: (r.headers["x-elpis-voice"] as string | undefined) ?? null,
           car: (r.headers["x-elpis-chars"] as string | undefined) ?? null,
           corps: r.rawPayload.toString("base64"),
-          vues: lan.vues,
+          vues: lan.vues.map(engineRequest),
           restantes: lan.reponses.length,
         },
         `étape ${i} : ${e.m} ${e.p} ${JSON.stringify(e.json ?? e.corps ?? "")}`,
-      ).toEqual(attendu);
+      ).toEqual(attendu && { ...attendu, vues: attendu.vues.map(engineRequest) });
       n++;
     }
     expect(n).toBeGreaterThan(60);
@@ -496,7 +506,7 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
     lan.vues.length = 0;
     await synthesize("x", { ...configVoix({}).tts, endpoint_url: lan.url, speed: 1 });
     expect(Buffer.from(lan.vues[0]?.corps ?? "", "base64").toString()).toBe(
-      '{"text":"x","voice":"fr_FR-siwis-medium","speed":1.0}',
+      '{"text":"x","voice":"fr_FR-siwis-medium","speed":1}',
     );
     expect(new FlottantPy(1).toString()).toBe("1.0");
   });

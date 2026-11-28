@@ -54,19 +54,22 @@ describe("import of a skin package", () => {
     return "accepted";
   };
 
-  it("a manifest that is not JSON, holds an integer of more than 4300 digits, or is not UTF-8 is refused with one sentence", async () => {
+  it("a manifest that is not JSON or is not UTF-8 is refused with one sentence", async () => {
     const sentence = "SkinError: skin.json : JSON invalide.";
     expect(await refusal({ "skin.json": "{not json" })).toBe(sentence);
-    expect(await refusal({ "skin.json": `{"id": "brume", "n": ${"9".repeat(4301)}}` })).toBe(sentence);
     expect(await refusal({ "skin.json": INVALID })).toBe(sentence);
     expect(ids()).not.toContain("brume");
   });
 
-  it("an integer of 4300 digits is read: the manifest is judged on its content", async () => {
-    expect(
-      await refusal({ "skin.json": `{"id": "brume", "label": "B", "n": ${"9".repeat(4300)}}` }),
-    ).not.toBe("SkinError: skin.json : JSON invalide.");
-  });
+  // Retired: Python's int() refused an integer of more than 4300 digits; it is JSON, read as a number, and the manifest is judged on its content.
+  it.each([4300, 4301])(
+    "an integer of %i digits is read: the manifest is judged on its content",
+    async (digits) => {
+      expect(
+        await refusal({ "skin.json": `{"id": "brume", "label": "B", "n": ${"9".repeat(digits)}}` }),
+      ).not.toBe("SkinError: skin.json : JSON invalide.");
+    },
+  );
 
   it("a stylesheet or an editor stylesheet that is not UTF-8 is refused and named", async () => {
     expect(await refusal({ "skin.json": JSON_SKIN, "skin.css": INVALID })).toBe(

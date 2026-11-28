@@ -12,7 +12,6 @@ import {
   FlottantPy,
   formatValeursPy,
   nfcPy,
-  reprFlottant,
   trimKeyText,
   BLANC_PY,
   bestEffort,
@@ -57,8 +56,8 @@ export interface StoreOpResult {
   error_code: string | null;
   chars: number;
   limit: number;
-  /** `float` de Python : `strPy` et `pyJsonDumps` le rendent `3.0`. */
-  usage_pct: FlottantPy;
+  /** Percentage of the character limit used, rounded to one decimal. */
+  usage_pct: number;
   n_entries: number;
   entries: string[];
   entry_ids: string[];
@@ -318,10 +317,8 @@ export class MarkdownStore {
     return serialize(await this.entries()).length;
   }
 
-  async usagePct(): Promise<FlottantPy> {
-    return new FlottantPy(
-      this.charLimit <= 0 ? 0 : arrondiPy((100 * (await this.charCount())) / this.charLimit, 1),
-    );
+  async usagePct(): Promise<number> {
+    return this.charLimit <= 0 ? 0 : arrondiPy((100 * (await this.charCount())) / this.charLimit, 1);
   }
 
   async add(content: string | null | undefined): Promise<StoreOpResult> {
@@ -478,7 +475,7 @@ export class MarkdownStore {
     const pct = this.charLimit ? arrondiPy((100 * chars) / this.charLimit, 1) : 0;
     const tete =
       enTeteGabarit(this.label, chars, this.charLimit, pct) ??
-      `## ${this.label}  (${chars}/${this.charLimit} chars · ${reprFlottant(pct)}%)`;
+      `## ${this.label}  (${chars}/${this.charLimit} chars · ${pct.toFixed(1)}%)`;
     const ids = entryIds(entrees);
     return `${tete}\n${entrees.map((e, i) => `[${ids[i] ?? ""}] ${e}`).join(`\n${DELIM}\n`)}`;
   }
@@ -573,7 +570,7 @@ export class MarkdownStore {
       error_code: o.error_code ?? null,
       chars,
       limit: this.charLimit,
-      usage_pct: new FlottantPy(this.charLimit ? arrondiPy((100 * chars) / this.charLimit, 1) : 0),
+      usage_pct: this.charLimit ? arrondiPy((100 * chars) / this.charLimit, 1) : 0,
       n_entries: propres.length,
       entries: propres,
       entry_ids: entryIds(propres),

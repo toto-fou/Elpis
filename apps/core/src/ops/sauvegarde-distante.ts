@@ -29,11 +29,9 @@ import {
   ecrireSecret,
   estDict,
   estErreurAnnulation,
-  FlottantPy,
   gidGroupeCle,
   isErrno,
   modePartage,
-  pyJsonDumps,
   veritePy,
   warnThrottled,
   safeSlice,
@@ -228,7 +226,7 @@ export function getRemoteConfig(): Dict {
     ...cfg,
     key_present: Boolean(cfg.key_path) && existeOs(cfg.key_path),
     password_present: existeOs(rsyncPasswordPath()),
-    next_run_at: prochain === null ? null : new FlottantPy(prochain),
+    next_run_at: prochain,
   };
 }
 
@@ -662,16 +660,16 @@ export async function recordLastSend(
     const prec = lireDernierEnvoi(remoteBrut());
     const now = horloge();
     const etat: Dict = {
-      at: new FlottantPy(now),
+      at: now,
       ok,
       filename: nom,
       error: erreur,
       trigger,
       incomplete,
-      ok_at: new FlottantPy(ok ? now : readLastSend(prec).ok_at),
+      ok_at: ok ? now : readLastSend(prec).ok_at,
     };
     const chemin = lastSendPath();
-    writeTextAtomic(chemin, `${pyJsonDumps(etat, { ensureAscii: false })}\n`);
+    writeTextAtomic(chemin, `${JSON.stringify(etat)}\n`);
     chmodSync(chemin, modePartage(0o600));
   } catch (e) {
     journal?.debug({ err: e }, "[backup_remote] last_send non persisté");

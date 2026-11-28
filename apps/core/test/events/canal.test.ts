@@ -153,7 +153,7 @@ function notification(uid: number, n: number): Record<string, unknown> {
 }
 
 function trameNotification(uid: number, n: number): string {
-  return `data: {"type": "notification", "data": {"user_id": ${uid}, "n": ${n}, "titre": "\\u00e9t\\u00e9"}}\r\n\r\n`;
+  return `data: {"type":"notification","data":{"user_id":${uid},"n":${n},"titre":"été"}}\r\n\r\n`;
 }
 
 describe("CanalInterne (tampon circulaire et Last-Event-ID)", () => {
@@ -235,8 +235,8 @@ describe("GET /api/internal/events (main)", () => {
     m.evt.systemEvents.broadcast(notification(1, 1));
     m.evt.systemEvents.broadcast({ type: "log", message: "jamais sur le canal" });
     m.evt.systemEvents.broadcast({ type: "model_status", data: { kv: 0.5 } });
-    const attendu1 = `id: ${g}-1\r\ndata: {"type": "notification", "data": {"user_id": 1, "n": 1, "titre": "\\u00e9t\\u00e9"}}\r\n\r\n`;
-    const attendu2 = `id: ${g}-2\r\ndata: {"type": "model_status", "data": {"kv": 0.5}}\r\n\r\n`;
+    const attendu1 = `id: ${g}-1\r\ndata: {"type":"notification","data":{"user_id":1,"n":1,"titre":"été"}}\r\n\r\n`;
+    const attendu2 = `id: ${g}-2\r\ndata: {"type":"model_status","data":{"kv":0.5}}\r\n\r\n`;
     await direct.attendreTexte(attendu2);
     expect(direct.texte()).toBe(`id: ${g}-0\r\n\r\n` + attendu1 + attendu2);
     const reprise = await flux(m.port, "/api/internal/events", { ...auth, "last-event-id": `${g}-1` });
@@ -269,11 +269,11 @@ describe("GET /api/internal/events (main)", () => {
       authorization: `Bearer ${JETON_INTERNE}`,
       "last-event-id": `${canal.generation}-1`,
     });
-    await f.attendreTexte('"n": 4');
+    await f.attendreTexte('"n":4');
     expect(f.texte()).toBe(
       `id: ${canal.generation}-2\r\nevent: perte\r\ndata: {}\r\n\r\n` +
-        `id: ${canal.generation}-3\r\ndata: {"type": "restart", "n": 3}\r\n\r\n` +
-        `id: ${canal.generation}-4\r\ndata: {"type": "restart", "n": 4}\r\n\r\n`,
+        `id: ${canal.generation}-3\r\ndata: {"type":"restart","n":3}\r\n\r\n` +
+        `id: ${canal.generation}-4\r\ndata: {"type":"restart","n":4}\r\n\r\n`,
     );
   });
 });
@@ -298,7 +298,7 @@ describe("bout en bout : main et admin, deux apps Fastify", () => {
     m.evt.systemEvents.broadcast({ type: "model_status", data: { models: ["q"] } });
     await console1.attendreTexte("model_status");
     expect(console1.texte()).toBe(
-      trameNotification(1, 0) + 'data: {"type": "model_status", "data": {"models": ["q"]}}\r\n\r\n',
+      trameNotification(1, 0) + 'data: {"type":"model_status","data":{"models":["q"]}}\r\n\r\n',
     );
 
     await relais.couper();
@@ -316,7 +316,7 @@ describe("bout en bout : main et admin, deux apps Fastify", () => {
     const attendu = [0, 1, 2, 3, 4].map((n) => trameNotification(1, n));
     expect(console1.texte()).toBe(
       attendu[0] +
-        'data: {"type": "model_status", "data": {"models": ["q"]}}\r\n\r\n' +
+        'data: {"type":"model_status","data":{"models":["q"]}}\r\n\r\n' +
         attendu.slice(1).join(""),
     );
     expect(console1.texte()).not.toContain("worker_recycling");
@@ -344,7 +344,7 @@ describe("bout en bout : main et admin, deux apps Fastify", () => {
     m2.evt.systemEvents.broadcast(notification(ALICE, 2));
     relais.cible = m2.port;
     await console1.fini;
-    expect(console1.texte()).toBe('data: {"type": "worker_recycling"}\r\n\r\n');
+    expect(console1.texte()).toBe('data: {"type":"worker_recycling"}\r\n\r\n');
     await attendreQue(() => abonnement.dernierId === (m2.evt.canal as CanalInterne).id(1), 5_000, "rejeu");
 
     const statut = await lireStatutMain({ url, jeton: () => JETON_INTERNE });
@@ -375,16 +375,16 @@ describe("bout en bout : main et admin, deux apps Fastify", () => {
     const bilan = await a.evt.revoquer(ALICE);
     expect(bilan).toMatchObject({ uid: ALICE, systeme: 1 });
     await Promise.all([surMain1.fini, surAdmin1.fini]);
-    expect(surMain1.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
-    expect(surAdmin1.texte()).toBe('data: {"type": "session_expired"}\r\n\r\n');
+    expect(surMain1.texte()).toBe('data: {"type":"session_expired"}\r\n\r\n');
+    expect(surAdmin1.texte()).toBe('data: {"type":"session_expired"}\r\n\r\n');
 
     expect(await a.evt.diffuserPartout({ type: "restart", message: "Bascule de base" })).toBe(true);
-    const banniere = 'data: {"type": "restart", "message": "Bascule de base"}\r\n\r\n';
+    const banniere = 'data: {"type":"restart","message":"Bascule de base"}\r\n\r\n';
     await surMain2.attendreTexte(banniere);
     await surAdmin2.attendreTexte(banniere);
     m.evt.systemEvents.broadcast({ type: "model_changed" });
     await surAdmin2.attendreTexte("model_changed");
-    expect(surAdmin2.texte()).toBe(banniere + 'data: {"type": "model_changed"}\r\n\r\n');
+    expect(surAdmin2.texte()).toBe(banniere + 'data: {"type":"model_changed"}\r\n\r\n');
 
     expect(
       await publierVersMain(

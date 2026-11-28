@@ -3,10 +3,8 @@
 import {
   arrondiPy,
   casefoldPy,
-  ErreurJsonPy,
   estDict,
   fnmatchPy,
-  pyJsonLoads,
   safeSlice,
   sansAccentsPy,
   strPy,
@@ -122,10 +120,10 @@ export function asList(v: unknown): unknown[] {
     const s = v.trim();
     if (s.startsWith("[") && s.endsWith("]")) {
       try {
-        const lu = pyJsonLoads(s);
+        const lu: unknown = JSON.parse(s);
         if (Array.isArray(lu)) return lu;
       } catch (e) {
-        if (!(e instanceof ErreurJsonPy)) throw e;
+        if (!(e instanceof SyntaxError)) throw e;
       }
     }
     return s ? [v] : [];

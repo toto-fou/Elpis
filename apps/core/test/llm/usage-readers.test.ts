@@ -179,6 +179,10 @@ describe("readReportedTimings and readPromptProgress", () => {
       true,
     );
     expect(cacheReported(readReportedUsage({ prompt_tokens: 5 }), none)).toBe(false);
+    expect(cacheReported(readReportedUsage({ cache_read_input_tokens: null }), none)).toBe(true);
+    expect(
+      cacheReported(readReportedUsage({ prompt_tokens: 5 }), readReportedTimings({ cache_n: null })),
+    ).toBe(true);
   });
 
   it("prompt progress: counts as reported, 0 otherwise", () => {

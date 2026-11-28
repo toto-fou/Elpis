@@ -8,7 +8,6 @@ import {
   ErreurLecturePy,
   estDict,
   HttpError,
-  intPy,
   pyJsonLoadsOctets,
   trimEndChars,
   trimStartChars,
@@ -134,9 +133,9 @@ export async function verifierClient(
       const d = await resoudreJeton(dep.jetons, jeton, ["tools"]);
       if (!d) return null;
       return {
-        user_id: intPy(d.user_id !== 0 ? d.user_id : 0),
-        username: d.username ? d.username : "",
-        kind: d.kind ? d.kind : "",
+        user_id: d.user_id,
+        username: d.username,
+        kind: d.kind,
         families: [...d.families],
       };
     },

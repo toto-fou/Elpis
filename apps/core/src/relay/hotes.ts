@@ -1,16 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
-import {
-  hostname,
-  urlsplit,
-  ErreurPython,
-  journalDe,
-  warnThrottled,
-  lire,
-  texteOu,
-  trimEndChars,
-} from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { hostname, urlsplit, ErreurPython, journalDe, warnThrottled, trimEndChars } from "@elpis/common";
 import { declaredHosts, manifestPath, oublierManifeste, stripMcpPath, substitute } from "@elpis/mcp";
 import type { HostDescriptor, Placement } from "@elpis/mcp";
 
@@ -81,15 +71,14 @@ export function isLoopback(url: string): boolean {
 }
 
 /** `host_from_spec` : `relay` explicite, sinon actif hors loopback ; `null` sans URL. */
-export function hostFromSpec(id: string, spec: Dict): SandboxHost | null {
-  const url = texteOu(lire(spec, "url"), "").trim();
+export function hostFromSpec(id: string, spec: HostDescriptor): SandboxHost | null {
+  const url = (spec.url ?? "").trim();
   if (!url) return null;
-  const relay = lire(spec, "relay");
   return {
     id,
     url: trimEndChars(url, "/"),
-    token: texteOu(lire(spec, "token"), ""),
-    relay: typeof relay === "boolean" ? relay : !isLoopback(url),
+    token: spec.token ?? "",
+    relay: spec.relay ?? !isLoopback(url),
   };
 }
 
@@ -108,8 +97,8 @@ export async function sandboxHostFor(uid: number | null, affecter = true): Promi
     journalDe("relay").error("[relay] placement unreadable, no host returned");
     return null;
   }
-  let id = texteOu(lire(placement, "host"), "");
-  if (texteOu(lire(placement, "strategy"), "single") === "by_user" && uid) {
+  let id = placement.host ?? "";
+  if (placement.strategy === "by_user" && uid) {
     try {
       id = (affecter ? await hostForUser(uid, hotes, id) : await placementOf(uid)) || id;
     } catch (e) {

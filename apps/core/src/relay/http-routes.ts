@@ -10,7 +10,7 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { estDict, getPy, HttpError, intPy, ouPy, strPy, ErreurPython } from "@elpis/common";
+import { estDict, getPy, HttpError, ouPy, strPy, ErreurPython } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { regleCouvre } from "@elpis/fichiers/shared";
 import { corpsJson, entrees, premierEntete, py } from "@elpis/http";
@@ -48,12 +48,12 @@ export interface DependancesInterne {
 async function idCanonique(base: DependancesInterne["auth"]["base"], nom: string): Promise<number | null> {
   const comptes = await base.all<{ id: number; username: string }>("SELECT id, username FROM users");
   const egaux = comptes.filter((c) => nomCanonique(String(c.username ?? "")) === nom);
-  return egaux.length === 1 && egaux[0] ? intPy(egaux[0].id) : null;
+  return egaux.length === 1 && egaux[0] ? egaux[0].id : null;
 }
 
 async function identite(dep: DependancesInterne, uid: number): Promise<Dict | null> {
   const ligne = await ligneUtilisateur(dep.auth.base, uid);
-  if (!ligne || compteSuspendu(ligne)) return null;
+  if (!ligne || compteSuspendu(ligne) || typeof ligne.username !== "string") return null;
   let reglages: StoredSettings;
   try {
     reglages = await readUserSettings(dep.auth.base, uid);
@@ -62,8 +62,8 @@ async function identite(dep: DependancesInterne, uid: number): Promise<Dict | nu
   }
   const admin = ligne.is_admin as unknown;
   return {
-    user_id: intPy(ligne.id),
-    username: strPy(ligne.username),
+    user_id: uid,
+    username: ligne.username,
     network_profile_id: resolveNetworkProfileId(reglages),
     is_admin: admin === 1 || admin === true || admin === 1n,
   };
@@ -101,7 +101,7 @@ export async function compteSigne(
   const ident = verify(premierEntete(req, IDENTITY_HEADER), jetonServiceDuManifeste());
   if (ident === null || ident.user_id <= 0) throw new HttpError(401, "identity envelope missing or invalid");
   const ligne = await ligneUtilisateur(dep.auth.base, ident.user_id);
-  if (!ligne || compteSuspendu(ligne) || strPy(ligne.username) !== ident.username)
+  if (!ligne || compteSuspendu(ligne) || ligne.username !== ident.username)
     throw new HttpError(403, "unknown account");
   return { uid: ident.user_id, username: ident.username, identite: ident };
 }
@@ -192,7 +192,7 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
           const nom = (q.username || "").trim();
           if (!nom) throw new HttpError(400, "username requis");
           const ligne = await getUser(base, nom);
-          const id = ligne ? intPy(ligne.id) : q.canonical === "1" ? await idCanonique(base, nom) : null;
+          const id = ligne ? (ligne.id ?? null) : q.canonical === "1" ? await idCanonique(base, nom) : null;
           if (id === null) return { ok: false };
           const ident = await identite(dep, id);
           return ident ? { ok: true, ...ident } : { ok: false };
@@ -296,7 +296,9 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
               ),
           });
           if (result["outcome"] === "error")
-            dep.journal.warn(`[git] PR non ouverte (user=${uid}) : ${strPy(result["message"])}`);
+            dep.journal.warn(
+              `[git] PR non ouverte (user=${uid}) : ${typeof result["message"] === "string" ? result["message"] : ""}`,
+            );
           return { ok: true, result };
         },
       },
@@ -352,13 +354,8 @@ export function creerFamilleInterneToolhost(dep: DependancesInterne): Famille {
         traiter: async (req) => {
           const { user_id } = entrees(req, { query: { user_id: py.int().defaut(0) } }).query;
           if (!user_id) throw new HttpError(400, "user_id requis");
-          let quota: number | null;
-          try {
-            quota = (await readUserSettings(base, user_id)).sandbox_quota_mb;
-          } catch {
-            quota = null;
-          }
-          return { ok: true, quota_mb: quota };
+          // A database failure is not "no override": the host reads the 500 as an unknown quota.
+          return { ok: true, quota_mb: (await readUserSettings(base, user_id)).sandbox_quota_mb };
         },
       },
       {

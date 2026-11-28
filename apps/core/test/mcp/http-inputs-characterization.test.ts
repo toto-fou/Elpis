@@ -60,8 +60,14 @@ const BODY_FORMS = {
   notUtf8: Buffer.from([0x7b, 0x22, 0x61, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d]),
   nan: '{"name":"n","type":"sse","url":"http://intra.lan/mcp","enabled":NaN}',
 } as const;
-const PARSE_ERROR = (text: string) => [400, { detail: `Corps JSON invalide : ${text}` }];
-const NOT_OBJECT = [400, { detail: "Le payload doit être un objet JSON." }];
+const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const invalid = (loc: readonly (string | number)[], msg: string) => [
+  422,
+  { detail: [{ type: "invalid_type", loc: ["body", ...loc], msg, input: null }] },
+];
+const REQUIRED_BODY = invalid([], "champ requis");
+const NOT_OBJECT = invalid([], "type invalide (objet attendu)");
+const LIST = (field: string) => invalid([field], "type invalide (liste attendu)");
 const STDIO =
   "Serveur MCP de type commande locale : non pris en charge. Utilisez une adresse HTTP (streamable) ou SSE.";
 
@@ -89,24 +95,24 @@ describe("/api/mcp request forms", () => {
       return [200, s["name"], s["type"], s["enabled"], s["auth_mode"] ?? null];
     };
     expect(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, summary(v)]))).toEqual({
-      absent: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      empty: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
+      absent: REQUIRED_BODY,
+      empty: REQUIRED_BODY,
       null: NOT_OBJECT,
       list: NOT_OBJECT,
-      truncated: PARSE_ERROR("Expecting value: line 1 column 6 (char 5)"),
-      notUtf8: [500, "Internal Server Error"],
-      nan: [200, "n", "sse", true, ""],
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      nan: UNREADABLE,
       nameAbsent: [400, { detail: "Nom requis" }],
-      nameNumber: [200, "12", "sse", true, ""],
+      nameNumber: invalid(["name"], "type invalide (texte attendu)"),
       typeUpper: [200, "Docs", "http", true, ""],
       typeNull: [200, "Docs", "sse", true, ""],
       typeStdio: [400, { detail: STDIO }],
       authModeUpper: [200, "Docs", "sse", true, "bearer"],
-      headersObject: [500, "Internal Server Error"],
-      headersText: [200, "Docs", "sse", true, ""],
-      pairNotObject: [200, "Docs", "sse", true, ""],
-      enabledZero: [200, "Docs", "sse", false, ""],
-      secretNumber: [200, "Docs", "sse", true, ""],
+      headersObject: LIST("headers"),
+      headersText: LIST("headers"),
+      pairNotObject: invalid(["headers", 0], "type invalide (objet attendu)"),
+      enabledZero: invalid(["enabled"], "type invalide (booléen attendu)"),
+      secretNumber: invalid(["auth_secret"], "type invalide (texte attendu)"),
     });
   });
 
@@ -150,21 +156,21 @@ describe("/api/mcp request forms", () => {
         idNumber: '{"id":5,"type":"stdio","command":"x"}',
       }),
     ).toEqual({
-      absent: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      empty: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
+      absent: REQUIRED_BODY,
+      empty: REQUIRED_BODY,
       null: NOT_OBJECT,
       list: NOT_OBJECT,
-      truncated: PARSE_ERROR("Expecting value: line 1 column 6 (char 5)"),
-      notUtf8: [500, "Internal Server Error"],
-      nan: [400, { detail: STDIO }],
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      nan: UNREADABLE,
       sharedTrue: [403, { detail: "Admin required" }],
-      sharedText: [403, { detail: "Admin required" }],
+      sharedText: invalid(["shared"], "type invalide (booléen attendu)"),
       sharedId: [403, { detail: "Admin required" }],
       stdio: [400, { detail: STDIO }],
       stdioUpper: [400, { detail: STDIO }],
-      headersObject: [400, { detail: "Le champ « headers » doit être une liste de paires {name, value}." }],
+      headersObject: LIST("headers"),
       envNumber: [400, { detail: STDIO }],
-      idNumber: [400, { detail: STDIO }],
+      idNumber: invalid(["id"], "type invalide (texte attendu)"),
     });
     expect(
       await outcomes(admin, "POST", "/api/mcp/test", {
@@ -173,10 +179,7 @@ describe("/api/mcp request forms", () => {
       }),
     ).toEqual({
       sharedBadType: [400, { detail: "type doit être 'sse' ou 'http'" }],
-      sharedHeadersObject: [
-        400,
-        { detail: "Le champ « headers » doit être une liste de paires {name, value}." },
-      ],
+      sharedHeadersObject: LIST("headers"),
     });
   });
 });

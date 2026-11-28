@@ -24,7 +24,6 @@ import {
   HttpError,
   journalDe,
   nomTypePy,
-  pyJsonLoadsOctets,
   reprPy,
   veritePy,
   warnThrottled,
@@ -42,6 +41,7 @@ import {
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
+import { parseUtf8Json } from "../utf8-json";
 import type { Journal } from "../journal";
 import { reponseJson } from "../socle";
 import { redactedCause } from "../redacted-cause";
@@ -264,7 +264,7 @@ async function journauxConteneur(username: string, log: Journal): Promise<string
 async function mePost(requete: FastifyRequest, reponse: FastifyReply, log: Journal): Promise<FastifyReply> {
   const uid = uidDe(requete);
   forgetPreviewIp(uid);
-  const brut = pyJsonLoadsOctets(requete.corpsBrut);
+  const brut = parseUtf8Json(requete.corpsBrut);
   const corps = veritePy(brut) ? brut : {};
   if (!estDict(corps)) throw new TypeError(`'${nomTypePy(corps)}' object has no attribute 'get'`);
   let mode: unknown = Object.hasOwn(corps, "mode") ? corps["mode"] : null;

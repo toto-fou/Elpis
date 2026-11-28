@@ -12,7 +12,7 @@ import {
   which,
   WORK_SUBDIR,
 } from "@elpis/sandbox";
-import { estDict, HttpError, pyJsonLoadsOctets, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, warnThrottled } from "@elpis/common";
 import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import { deleteOwnerCredentials, requeteService, urlCouranteDeSession } from "@elpis/browser";
 import { auditEvent, usernameFor } from "@elpis/security";
@@ -24,14 +24,16 @@ import { serviceLu } from "../mcp/browser/bac";
 import { reponseJson } from "../socle";
 import { uidDe } from "./routes-me";
 import { redactedCause } from "../redacted-cause";
+import { parseUtf8Json } from "../utf8-json";
 
 /** Horodatage de mise de côté posé par la console dans le corps (`stamp`) ; absent : l'heure de l'hôte, sauf si `exige`. */
 function horodatageDuCorps(requete: FastifyRequest, exige: boolean): number {
   let corps: unknown;
   if (requete.corpsBrut.length > 0) {
     try {
-      corps = pyJsonLoadsOctets(requete.corpsBrut);
-    } catch {
+      corps = parseUtf8Json(requete.corpsBrut);
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
       throw new HttpError(400, "corps JSON invalide");
     }
   }

@@ -19,6 +19,7 @@ import {
 import { ENTREE_ROOT, RUN_SPEC, UTILISATEUR_IMAGE } from "../src/durcissement";
 import { empreinteDemarrage } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
+import { executorsSection } from "../src/test";
 
 const [tmp, nettoyer] = dossierTemporaire("bac-nav-");
 
@@ -59,9 +60,16 @@ afterAll(() => {
 
 describe("conteneur du bac", () => {
   it("montages en lecture seule et étiquette elpis.browser", () => {
-    const sb = new UserSandbox(1, "alice", path.join(tmp, "a", "work"), sandboxAdminConfigDepuis({}), null, {
-      cli: new FauxCli(),
-    });
+    const sb = new UserSandbox(
+      1,
+      "alice",
+      path.join(tmp, "a", "work"),
+      sandboxAdminConfigDepuis(executorsSection({})),
+      null,
+      {
+        cli: new FauxCli(),
+      },
+    );
     const bac = sb.buildRunArgs(sb.networkProfile);
     for (const dst of [
       MONTAGES_NAVIGATEUR.bundle,
@@ -106,7 +114,7 @@ describe("conteneur du bac", () => {
         1,
         "alice",
         path.join(tmp, "a", "work"),
-        sandboxAdminConfigDepuis({}),
+        sandboxAdminConfigDepuis(executorsSection({})),
         null,
         {
           cli: new FauxCli(),
@@ -133,9 +141,16 @@ describe("conteneur du bac", () => {
         },
       ]);
     const sb = (nav: string): UserSandbox =>
-      new UserSandbox(1, "alice", path.join(tmp, "a", "work"), sandboxAdminConfigDepuis({}), null, {
-        cli: cli(nav),
-      });
+      new UserSandbox(
+        1,
+        "alice",
+        path.join(tmp, "a", "work"),
+        sandboxAdminConfigDepuis(executorsSection({})),
+        null,
+        {
+          cli: cli(nav),
+        },
+      );
     expect(await sb("<no value>").configMatches()).toBe(false);
     expect(await sb("0123456789ab").configMatches()).toBe(false);
     expect(await sb(empreinteNavigateur()).configMatches()).toBe(true);
@@ -152,9 +167,16 @@ describe("conteneur du bac", () => {
   it("démarrage détaché sous exec_user, environnement par -e NOM et l'environnement du CLI, ni argument ni fichier", async () => {
     const cli = new FauxCli();
     mkdirSync(path.join(tmp, "a"), { recursive: true });
-    const sb = new UserSandbox(1, "alice", path.join(tmp, "a", "work"), sandboxAdminConfigDepuis({}), null, {
-      cli,
-    });
+    const sb = new UserSandbox(
+      1,
+      "alice",
+      path.join(tmp, "a", "work"),
+      sandboxAdminConfigDepuis(executorsSection({})),
+      null,
+      {
+        cli,
+      },
+    );
     await sb.startNavigateur({ BROWSER_SERVICE_TOKEN: "tok-123", BROWSER_IDLE_EXIT_S: "900\n" });
     const args = cli.appels.at(-1) as string[];
     expect(args.slice(0, 3)).toEqual(["exec", "-d", "--user"]);

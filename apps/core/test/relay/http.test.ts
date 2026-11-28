@@ -761,7 +761,7 @@ describe("relais HTTP : session revalidée sur les flux SSE", () => {
 
   it("terminal : une revalidation en échec ferme le flux comme une session expirée", async () => {
     const casser = async (): Promise<void> => {
-      banc.config["security"] = { session: { max_age_sec: "abc" } };
+      banc.config["security"] = { session: { global_min_ts: "abc" } };
     };
     const r = await lire("/api/terminal/stream", { cookie }, 3_000, casser);
     expect([r.fini, r.complet]).toEqual([true, true]);

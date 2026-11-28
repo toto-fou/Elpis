@@ -1192,7 +1192,7 @@
   },
   "apps/core/src/relay/hotes.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/relay/http-routes.ts": {
@@ -3344,16 +3344,6 @@
       "count": 3
     }
   },
-  "packages/auth/src/dict.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "packages/auth/src/garde.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/auth/src/groupes.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -3371,27 +3361,12 @@
   },
   "packages/auth/src/jetons.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/auth/src/oauth.ts": {
     "elpis/no-python-shim": {
       "count": 19
-    }
-  },
-  "packages/auth/src/ouverture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/auth/src/revocations.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "packages/auth/src/session.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
     }
   },
   "packages/auth/test/comptes.test.ts": {
@@ -4246,17 +4221,12 @@
   },
   "packages/mcp/src/invalidation.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/mcp/src/manifeste.ts": {
     "elpis/no-python-shim": {
-      "count": 10
-    }
-  },
-  "packages/mcp/src/origines.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
+      "count": 3
     }
   },
   "packages/mcp/src/outils.ts": {
@@ -4267,11 +4237,6 @@
   "packages/mcp/src/pool.ts": {
     "elpis/no-python-shim": {
       "count": 7
-    }
-  },
-  "packages/mcp/src/registre-local.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
     }
   },
   "packages/mcp/src/schema-json.ts": {
@@ -4314,11 +4279,6 @@
       "count": 2
     }
   },
-  "packages/sandbox/src/capture.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/sandbox/src/chargeur-image.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -4326,7 +4286,7 @@
   },
   "packages/sandbox/src/conteneur.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "packages/sandbox/src/cycle.ts": {
@@ -4336,7 +4296,7 @@
   },
   "packages/sandbox/src/image.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/sandbox/src/index.ts": {
@@ -4361,12 +4321,12 @@
   },
   "packages/sandbox/src/profils.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 2
     }
   },
   "packages/sandbox/src/registre.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/sandbox/src/reseau.ts": {
@@ -4376,7 +4336,7 @@
   },
   "packages/sandbox/src/seuils-disque.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/sandbox/src/suppression.ts": {
@@ -4426,7 +4386,7 @@
   },
   "packages/security/src/identite.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 4
     }
   },
   "packages/security/src/index.ts": {
@@ -4441,7 +4401,7 @@
   },
   "packages/security/src/mots-de-passe.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 2
     }
   },
   "packages/security/src/outils.ts": {

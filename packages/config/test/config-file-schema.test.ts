@@ -10,9 +10,15 @@ import { z } from "zod";
 
 import { brancherJournal } from "@elpis/common";
 
-import { configFileSchema, parseConfigFile } from "../src/config-file-schema";
+import { configFileSchema, parseConfigFile, UNREADABLE } from "../src/config-file-schema";
 import { envFlag, envInt } from "../src/env";
-import { calculerReglages, configFile, reinitialiserCaches, surchargerConfig } from "../src/index";
+import {
+  calculerReglages,
+  configFile,
+  configFileOf,
+  reinitialiserCaches,
+  surchargerConfig,
+} from "../src/index";
 
 const RACINE = realpathSync(path.resolve(import.meta.dirname, "..", "..", ".."));
 const warnings: string[] = [];
@@ -94,10 +100,16 @@ describe("accepted forms", () => {
     expect(file.llm.task.max_iters.custom).toBeNull();
   });
 
-  it("integers: safe integers as JSON numbers or ASCII decimal text; anything else falls back", () => {
+  it("integers: safe integers as JSON numbers or ASCII decimal text within white space; anything else falls back", () => {
     for (const [value, expected] of [
       [42, 42],
       [" 42 ", 42],
+      ["\t42\r\n", 42],
+      ["42\u00a0", 42],
+      ["\u200042", 42],
+      ["\u000b42", 42],
+      ["\u008542\u0085", 42],
+      ["\u3000 7", 7],
       ["+7", 7],
       ["-3", -3],
       [30.0, 30],
@@ -106,8 +118,11 @@ describe("accepted forms", () => {
       expect(read({ llama: { timeout_sec: value } }).file.llama.timeout_sec).toBe(expected);
     }
     for (const value of [
-      30.9,
       2 ** 53,
+      "\ufeff42",
+      "42\ufeff",
+      "\u001c42",
+      "\ufeff",
       1e20,
       "1_000",
       "١٢",
@@ -132,6 +147,7 @@ describe("accepted forms", () => {
     expect(read({ app: { sandbox_quota_mb: null } }).file.app.sandbox_quota_mb).toBe(5120);
     expect(read({ app: { sandbox_quota_mb: "20" } }).file.app.sandbox_quota_mb).toBe(20);
     expect(read({ app: { sandbox_quota_mb: 0 } }).file.app.sandbox_quota_mb).toBe(0);
+    expect(read({ app: { sandbox_quota_mb: 10.9 } }).file.app.sandbox_quota_mb).toBe(10);
     const bad = read({ app: { sandbox_quota_mb: "ten" } });
     expect([bad.file.app.sandbox_quota_mb, bad.fallbacks.map((f) => f.path)]).toEqual([
       5120,
@@ -154,9 +170,25 @@ describe("accepted forms", () => {
     const r = read({
       office_preview: { max_pages: "40", slots: 7.5, max_mb: { docx: "5", xlsx: "nan", pdf: 0.5 } },
     });
-    expect([r.file.office_preview.max_pages, r.file.office_preview.slots]).toEqual([40, 2]);
+    expect([r.file.office_preview.max_pages, r.file.office_preview.slots]).toEqual([40, 7]);
     expect(r.file.office_preview.max_mb).toEqual({ docx: 5, pdf: 0.5 });
     expect(r.fallbacks.map((f) => f.path).sort()).toEqual(["office_preview.max_mb", "office_preview.slots"]);
+  });
+
+  it("integers: a finite fraction reads as its integer part, traced; the same fraction written as text falls back", () => {
+    for (const [value, expected] of [
+      [30.9, 30],
+      [-2.5, -2],
+      [0.5, 0],
+    ] as const) {
+      const { file, fallbacks } = read({ llama: { timeout_sec: value } });
+      expect([file.llama.timeout_sec, fallbacks]).toEqual([
+        expected,
+        [{ path: "llama.timeout_sec", reason: "a fraction is read as its integer part", restrictive: false }],
+      ]);
+    }
+    expect(read({ llama: { timeout_sec: "30.9" } }).file.llama.timeout_sec).toBe(600);
+    expect(read({ llm: { task: { max_iters: { custom: 7.5 } } } }).file.llm.task.max_iters.custom).toBe(7);
   });
 
   it("numbers: finite JSON numbers or decimal text; nan, inf and their spellings fall back", () => {
@@ -168,9 +200,28 @@ describe("accepted forms", () => {
     ] as const) {
       expect(read({ database: { timeout: value } }).file.database.timeout).toBe(expected);
     }
-    for (const value of [Number.NaN, Infinity, "nan", "inf", "-inf", "1_0.5", false, "9".repeat(400)]) {
+    for (const value of [
+      Number.NaN,
+      Infinity,
+      "nan",
+      "inf",
+      "-inf",
+      "1_0.5",
+      false,
+      "9".repeat(400),
+      "\ufeff2.5",
+    ]) {
       expect(read({ database: { timeout: value } }).file.database.timeout).toBe(60);
     }
+    expect(read({ database: { timeout: "\u00a02.5\u2028" } }).file.database.timeout).toBe(2.5);
+  });
+
+  it("blank is white space only: a text made only of U+FEFF is a value, not unset", () => {
+    expect(read({ llama: { model: "\u00a0\u3000" } }).file.llama.model).toBe("local-model");
+    expect(read({ llama: { model: "\ufeff" } }).file.llama.model).toBe("\ufeff");
+    expect(read({ llama: { timeout_sec: "\ufeff" } }).fallbacks).toEqual([
+      { path: "llama.timeout_sec", reason: "expected an integer", restrictive: false },
+    ]);
   });
 
   it("text keys hold text; the port is an integer", () => {
@@ -193,12 +244,8 @@ describe("accepted forms", () => {
 describe("keys that guard a protection fail closed", () => {
   /** [path, default, restrictive value, an unreadable value]. */
   const GUARDED: readonly (readonly [string, unknown, unknown, unknown])[] = [
-    ["security.session.https_only", false, true, "maybe"],
     ["security.session.same_site", "lax", "strict", "laxiste"],
-    ["security.https.enabled", false, true, 2],
-    ["desktop.disable_shell", false, true, "peut-être"],
     ["database.tls", "off", "require", 5],
-    ["llm.debug.enabled", true, false, "maybe"],
   ];
 
   const at = (dotted: string, value: unknown): Record<string, unknown> =>
@@ -218,6 +265,101 @@ describe("keys that guard a protection fail closed", () => {
       expect(fallbacks.map((f) => [f.path, f.restrictive])).toEqual([[dotted, true]]);
     });
   }
+
+  type File = ReturnType<typeof read>["file"];
+  /** [traced path (a list entry: the list), default, restrictive value, the file that holds a value there, the value read]. */
+  const GUARD_FLAGS: readonly (readonly [
+    string,
+    boolean,
+    boolean,
+    (v: unknown) => unknown,
+    (f: File) => unknown,
+  ])[] = [
+    [
+      "executors.network_profiles",
+      false,
+      true,
+      (v) => ({ executors: { network_profiles: [{ id: "web", name: "W", block_lan: v }] } }),
+      (f) => f.executors.network_profiles[0]?.block_lan,
+    ],
+    [
+      "executors.allow_sudo",
+      true,
+      false,
+      (v) => ({ executors: { allow_sudo: v } }),
+      (f) => f.executors.allow_sudo,
+    ],
+    [
+      "llm.debug.enabled",
+      true,
+      false,
+      (v) => ({ llm: { debug: { enabled: v } } }),
+      (f) => f.llm.debug.enabled,
+    ],
+    [
+      "security.session.https_only",
+      false,
+      true,
+      (v) => ({ security: { session: { https_only: v } } }),
+      (f) => f.security.session.https_only,
+    ],
+    [
+      "security.https.enabled",
+      false,
+      true,
+      (v) => ({ security: { https: { enabled: v } } }),
+      (f) => f.security.https.enabled,
+    ],
+    [
+      "desktop.disable_shell",
+      false,
+      true,
+      (v) => ({ desktop: { disable_shell: v } }),
+      (f) => f.desktop.disable_shell,
+    ],
+    [
+      "mcp.tokens.tools_enabled",
+      true,
+      false,
+      (v) => ({ mcp: { tokens: { tools_enabled: v } } }),
+      (f) => f.mcp.tokens.tools_enabled,
+    ],
+    [
+      "desktop.frame_strict_owner",
+      true,
+      true,
+      (v) => ({ desktop: { frame_strict_owner: v } }),
+      (f) => f.desktop.frame_strict_owner,
+    ],
+  ];
+
+  it.each(GUARD_FLAGS)(
+    "%s: absent gives the default, null false, a boolean form as written, anything else the restrictive value (traced)",
+    (path, fallback, restrictive, file, value) => {
+      expect(value(read(file(undefined)).file)).toBe(fallback);
+      expect(read(file(null))).toMatchObject({ fallbacks: [] });
+      expect(value(read(file(null)).file)).toBe(false);
+      for (const [v, expected] of [
+        [true, true],
+        ["oui", true],
+        [" YES ", true],
+        ["\u00a0on\u0085", true],
+        [1, true],
+        [false, false],
+        ["off", false],
+        [0, false],
+      ] as const)
+        expect([v, value(read(file(v)).file), read(file(v)).fallbacks]).toEqual([v, expected, []]);
+      for (const v of ["", " ", "maybe", 2, [], {}, "\ufefffalse", "\ufefftrue"]) {
+        const { file: f, fallbacks } = read(file(v));
+        expect([v, value(f), fallbacks.map((x) => [x.path, x.restrictive])]).toEqual([
+          v,
+          restrictive,
+          [[path, true]],
+        ]);
+      }
+    },
+  );
 
   it("database.tls: a JSON boolean is a mode, false no TLS and true encrypted", () => {
     expect(read({ database: { tls: false } })).toMatchObject({ fallbacks: [] });
@@ -445,5 +587,274 @@ describe("10,000 arbitrary files", () => {
       expect(again.fallbacks, `case ${i}`).toEqual([]);
       expect(isDeepStrictEqual(again.file, file), `case ${i}: view not read back as is`).toBe(true);
     }
+  });
+});
+
+describe("executors: the sandbox section", () => {
+  const executors = (section: unknown) => read({ executors: section });
+  const profile = (entry: unknown) => executors({ network_profiles: [entry] });
+
+  it("a profile id is text or a non-zero integer, trimmed of its white space (U+FEFF stays)", () => {
+    const id = (v: unknown) => profile({ id: v, name: "N" }).file.executors.network_profiles[0]?.id;
+    expect([" web\t\n", 7, -3, "\u00a0web\u2028", "\ufeffweb", 0, 1.5, true, null].map(id)).toEqual([
+      "web",
+      "7",
+      "-3",
+      "web",
+      "\ufeffweb",
+      "",
+      "",
+      "",
+      "",
+    ]);
+  });
+
+  it("a profile name: text as written; an empty value of another kind is no name; any other value is UNREADABLE, traced", () => {
+    const name = (v: unknown) => profile({ id: "web", name: v });
+    for (const [v, expected] of [
+      [" Web ", " Web "],
+      [" ", " "],
+      ["", ""],
+      [null, ""],
+      [0, ""],
+      [false, ""],
+      [[], ""],
+      [{}, ""],
+    ] as const)
+      expect([v, name(v).file.executors.network_profiles[0]?.name, name(v).fallbacks]).toEqual([
+        v,
+        expected,
+        [],
+      ]);
+    for (const v of [5, true, ["W"], { a: 1 }]) {
+      const { file, fallbacks } = name(v);
+      expect([v, file.executors.network_profiles[0]?.name, fallbacks]).toEqual([
+        v,
+        UNREADABLE,
+        [{ path: "executors.network_profiles", reason: "expected text", restrictive: true }],
+      ]);
+    }
+  });
+
+  it("an unset section reads as the shipped defaults", () => {
+    for (const section of [undefined, null, {}, "x", 5, [1]]) {
+      const { file } = executors(section);
+      expect(file.executors).toMatchObject({
+        image: "",
+        runtime: "",
+        extra_run_args: [],
+        exec_user: "10001:10001",
+        limits: { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 },
+        idle_kill_hours: 24,
+        force_user_docker: false,
+        allow_sudo: true,
+        network_profiles: [],
+        network_mode: "",
+        network_allowlist: [],
+        disk: { warn_pct: 85, refuse_pct: 97 },
+      });
+    }
+  });
+
+  it("ports: integers or integer text read, any other element kept in place as null; a value that is not a list is one unread port", () => {
+    const ports = (value: unknown) => profile({ id: "p", name: "P", ports: value });
+    expect(
+      ports([443, "80", " +22 ", 8080.5, "4_43", true, null, [1], "x"]).file.executors.network_profiles[0]
+        ?.ports,
+    ).toEqual([443, 80, 22, null, null, null, null, null, null]);
+    for (const value of [undefined, null, []])
+      expect(ports(value).file.executors.network_profiles[0]?.ports).toEqual([]);
+    for (const value of ["443", 443, true, "", " ", {}, { 443: 1 }]) {
+      const { file, fallbacks } = ports(value);
+      expect([file.executors.network_profiles[0]?.ports, fallbacks]).toEqual([
+        [null],
+        [{ path: "executors.network_profiles", reason: "expected a list", restrictive: true }],
+      ]);
+    }
+  });
+
+  it("runtime and extra_run_args cannot be read: UNREADABLE, traced as restrictive", () => {
+    for (const runtime of [true, 5, [], {}, ["runsc"]]) {
+      const { file, fallbacks } = executors({ runtime });
+      expect([file.executors.runtime, fallbacks]).toEqual([
+        UNREADABLE,
+        [{ path: "executors.runtime", reason: "expected text", restrictive: true }],
+      ]);
+    }
+    for (const args of ["--shm-size=1g", 5, {}, ["--dns", null, "192.0.2.1"], ["--shm-size", 5]]) {
+      const { file, fallbacks } = executors({ extra_run_args: args });
+      expect([file.executors.extra_run_args, fallbacks]).toEqual([
+        UNREADABLE,
+        [{ path: "executors.extra_run_args", reason: "expected a list of text", restrictive: true }],
+      ]);
+    }
+    expect(executors({ runtime: null, extra_run_args: null }).file.executors).toMatchObject({
+      runtime: "",
+      extra_run_args: [],
+    });
+    expect(executors({ extra_run_args: ["--shm-size", "1g", " "] }).file.executors.extra_run_args).toEqual([
+      "--shm-size",
+      "1g",
+      " ",
+    ]);
+  });
+
+  it("protections and sudo: config.json booleans; any other value takes the restrictive one", () => {
+    const blocks = (v: unknown) =>
+      profile({ id: "p", name: "P", block_metadata: v, block_lan: v, block_host: v });
+    for (const [v, expected] of [
+      [true, true],
+      ["false", false],
+      [0, false],
+      [null, false],
+      ["oui", true],
+    ] as const) {
+      const p = blocks(v).file.executors.network_profiles[0];
+      expect([v, p?.block_metadata, p?.block_lan, p?.block_host]).toEqual([v, expected, expected, expected]);
+    }
+    for (const v of [[], {}, 2, "vrai"]) {
+      const { file, fallbacks } = blocks(v);
+      expect([file.executors.network_profiles[0]?.block_lan, fallbacks.length]).toEqual([true, 3]);
+    }
+    expect(executors({ allow_sudo: "no" }).file.executors.allow_sudo).toBe(false);
+    expect(executors({ allow_sudo: [] }).fallbacks).toEqual([
+      { path: "executors.allow_sudo", reason: "expected a boolean", restrictive: true },
+    ]);
+    expect(executors({ allow_sudo: [] }).file.executors.allow_sudo).toBe(false);
+  });
+
+  it("mode and git_access are text as written (no trim, no case folding); a Git rule that is not text reaches the listed servers only", () => {
+    const p = (entry: Record<string, unknown>) =>
+      profile({ id: "p", name: "P", ...entry }).file.executors.network_profiles[0];
+    expect([p({ mode: " Bridge" })?.mode, p({ mode: null })?.mode, p({ mode: 1 })?.mode]).toEqual([
+      " Bridge",
+      "none",
+      "none",
+    ]);
+    expect([
+      p({})?.git_access,
+      p({ git_access: null })?.git_access,
+      p({ git_access: "" })?.git_access,
+    ]).toEqual(["all", "all", ""]);
+    expect([p({ git_access: " ALL" })?.git_access, p({ git_access: 5 })?.git_access]).toEqual([
+      " ALL",
+      "servers",
+    ]);
+  });
+
+  it("10,000 arbitrary sections with profile-shaped entries: no throw, input unchanged, the view read back as is", () => {
+    const next = generator(0x5b0c5a);
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
+    const value = (depth: number): unknown => {
+      const r = next();
+      if (depth > 2 || r < 0.6) return pick(SCALARS);
+      if (r < 0.8) return Array.from({ length: Math.floor(next() * 4) }, () => value(depth + 1));
+      const o: Record<string, unknown> = {};
+      setOwn(o, pick(ODD_KEYS), value(depth + 1));
+      return o;
+    };
+    const PROFILE_KEYS = [
+      "id", "name", "description", "mode", "ips", "domains", "dns", "ports", "block_metadata", "block_lan",
+      "block_host", "git_access", "git_servers", "__proto__", "constructor",
+    ]; // prettier-ignore
+    const SECTION_KEYS = [
+      "image", "runtime", "extra_run_args", "exec_user", "limits", "idle_kill_hours", "force_user_docker",
+      "allow_sudo", "network_mode", "network_allowlist", "disk", "__proto__",
+    ]; // prettier-ignore
+    const entry = (): unknown => {
+      if (next() < 0.1) return value(1);
+      const o: Record<string, unknown> = {};
+      for (const key of PROFILE_KEYS) if (next() < 0.4) setOwn(o, key, value(1));
+      return o;
+    };
+    for (let i = 0; i < 10_000; i++) {
+      const section: Record<string, unknown> = {};
+      for (const key of SECTION_KEYS) if (next() < 0.3) setOwn(section, key, value(0));
+      if (next() < 0.8)
+        setOwn(section, "network_profiles", Array.from({ length: Math.floor(next() * 4) }, entry));
+      const raw = { executors: section };
+      const before = snapshot(raw);
+      const { file } = parseConfigFile(raw);
+      expect(isDeepStrictEqual(raw, before), `case ${i}: input changed`).toBe(true);
+      const again = parseConfigFile(file);
+      expect(again.fallbacks, `case ${i}`).toEqual([]);
+      expect(
+        isDeepStrictEqual(again.file.executors, file.executors),
+        `case ${i}: view not read back as is`,
+      ).toBe(true);
+    }
+  });
+});
+
+describe("session settings and token policy keys (read by packages/auth)", () => {
+  const session = (key: string, value: unknown) => read({ security: { session: { [key]: value } } });
+  const tokens = (key: string, value: unknown) => read({ mcp: { tokens: { [key]: value } } });
+
+  it("session guards: a missing key takes the default; null, blank text or an unreadable value take the restrictive value, traced", () => {
+    expect(read({}).file.security.session).toMatchObject({ idle_timeout_sec: 0, global_min_ts: 0 });
+    for (const value of [null, "", " ", "abc", true, [1], "1800.5"]) {
+      const idle = session("idle_timeout_sec", value);
+      expect(idle.file.security.session.idle_timeout_sec).toBe(1);
+      expect(idle.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([
+        ["security.session.idle_timeout_sec", true],
+      ]);
+    }
+    for (const value of [null, "", "abc", true, "nan", "inf", [1]]) {
+      const floor = session("global_min_ts", value);
+      expect(floor.file.security.session.global_min_ts).toBe(Number.MAX_SAFE_INTEGER);
+      expect(floor.fallbacks.map((f) => f.restrictive)).toEqual([true]);
+    }
+    expect(session("idle_timeout_sec", "600").file.security.session.idle_timeout_sec).toBe(600);
+    const fraction = session("idle_timeout_sec", 1800.5);
+    expect([
+      fraction.file.security.session.idle_timeout_sec,
+      fraction.fallbacks.map((f) => f.restrictive),
+    ]).toEqual([1800, [false]]);
+    expect(session("max_age_sec", 3600.5).file.security.session.max_age_sec).toBe(3600);
+    expect(session("global_min_ts", 1700000000.5).file.security.session.global_min_ts).toBe(1700000000.5);
+    expect(session("global_min_ts", "1700000000").file.security.session.global_min_ts).toBe(1700000000);
+  });
+
+  it("token policy: defaults, a limit null or blank is unset, unreadable values take the restrictive value", () => {
+    expect(read({}).file.mcp.tokens).toEqual({
+      tools_enabled: true,
+      tools_families: null,
+      max_days: 90,
+      max_per_user: 20,
+    });
+    for (const limit of [null, "", " "])
+      expect(
+        read({ mcp: { tokens: { tools_families: null, max_days: limit, max_per_user: limit } } }),
+      ).toMatchObject({ file: { mcp: { tokens: read({}).file.mcp.tokens } }, fallbacks: [] });
+    for (const value of ["maybe", "", [], 2, null])
+      expect(tokens("tools_enabled", value).file.mcp.tokens.tools_enabled).toBe(false);
+    for (const value of ["no", "off", "0", false, 0])
+      expect(tokens("tools_enabled", value).fallbacks).toEqual([]);
+    for (const value of [5, true, {}, ["fs", 5]]) {
+      const r = tokens("tools_families", value);
+      expect([r.file.mcp.tokens.tools_families, r.fallbacks.map((f) => f.restrictive)]).toEqual([[], [true]]);
+    }
+    expect(tokens("tools_families", " fs , shell ,").file.mcp.tokens.tools_families).toEqual(["fs", "shell"]);
+    expect(tokens("tools_families", ["fs", " git "]).file.mcp.tokens.tools_families).toEqual(["fs", "git"]);
+    expect(tokens("tools_families", "").file.mcp.tokens.tools_families).toEqual([]);
+    for (const value of ["1.5", true, "x", [1]]) {
+      expect(tokens("max_days", value).file.mcp.tokens.max_days).toBe(1);
+      expect(tokens("max_per_user", value).file.mcp.tokens.max_per_user).toBe(1);
+    }
+    expect(tokens("max_days", 30.5).file.mcp.tokens.max_days).toBe(30);
+    expect(tokens("max_days", "30").file.mcp.tokens.max_days).toBe(30);
+  });
+
+  it("configFileOf parses a frozen view once, and a mutable object at each call", () => {
+    const frozen = Object.freeze({
+      security: Object.freeze({ session: Object.freeze({ idle_timeout_sec: 7 }) }),
+    });
+    const first = configFileOf(frozen);
+    expect(first.security.session.idle_timeout_sec).toBe(7);
+    expect(configFileOf(frozen)).toBe(first);
+    const raw = { security: { session: { idle_timeout_sec: 7 } } };
+    expect(configFileOf(raw).security.session.idle_timeout_sec).toBe(7);
+    raw.security.session.idle_timeout_sec = 8;
+    expect(configFileOf(raw).security.session.idle_timeout_sec).toBe(8);
   });
 });

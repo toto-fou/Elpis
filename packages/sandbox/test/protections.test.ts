@@ -37,6 +37,7 @@ import { profilFiltre } from "../src/durcissement";
 import { empreinteDemarrage } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
+import { executorsSection } from "../src/test";
 
 const ip = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
 const machine = (adresses: string[], diffusions?: string[]): HoteMachine => ({
@@ -64,10 +65,23 @@ describe("lecture et protections appliquées", () => {
     expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([true, true, true]);
   });
 
-  it.each([[false], [0], [""], [null], [[]], [{}]])("case non cochée %j : lue fausse", (v) => {
+  it.each([[false], [0], [null]])("case non cochée %j : lue fausse", (v) => {
     const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });
     expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([false, false, false]);
   });
+
+  it.each([["false"], ["0"], [" no "]])("written off as a config.json boolean (%j): unchecked", (v) => {
+    const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });
+    expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([false, false, false]);
+  });
+
+  it.each([[[]], [{}], [2], ["vrai"], [""], [" "], ["\ufefffalse"]])(
+    "not a boolean (%j): checked, the restrictive value",
+    (v) => {
+      const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });
+      expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([true, true, true]);
+    },
+  );
 
   it("champs absents : fausses ; profil isolé de repli : fausses", () => {
     const p = ouvert();
@@ -369,7 +383,10 @@ describe("docker run et conteneur d'un profil protégé", () => {
     executors: Record<string, unknown> = {},
   ) {
     const cli = new FauxCli(regles);
-    const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS, ...executors }, () => undefined);
+    const cfg = sandboxAdminConfigDepuis(
+      executorsSection({ network_profiles: PROFILS, ...executors }),
+      () => undefined,
+    );
     const sb = new UserSandbox(1, "alice", travail, cfg, profil, {
       cli,
       resoudreDomaines: async () => ({ "a.example": ["198.51.100.1"] }),
@@ -461,7 +478,7 @@ describe("docker run et conteneur d'un profil protégé", () => {
 
   it("création en liste blanche : adresses locales, de la machine ou de métadonnées d'un domaine non épinglées, sauf couvertes par la liste", async () => {
     const cli = new FauxCli();
-    const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS }, () => undefined);
+    const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
     const sb = new UserSandbox(1, "alice", travail, cfg, "liste", {
       cli,
       resoudreDomaines: async () => ({

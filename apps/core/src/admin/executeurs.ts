@@ -32,6 +32,7 @@ import {
   DOMAIN_RE,
   domainesEpingles,
   domainesPerimes,
+  executorsSection,
   ipv4Canonique,
   netcfgHash,
   PROFILE_ID_RE,
@@ -99,7 +100,7 @@ export function vueExecuteurs(cfg: Dict): Dict {
       extra_run_args: iterExige(ouPy(getPy(bloc, "extra_run_args"), []))
         .map(strPy)
         .filter((x) => x.trim() !== ""),
-      allow_sudo: getPy(bloc, "allow_sudo", true) === true,
+      allow_sudo: executorsSection(bloc).allow_sudo,
       jobs: reglagesJobsDepuis(getPy(bloc, "jobs")),
       disk: seuilsDisqueDepuis(getPy(bloc, "disk")),
     },
@@ -113,8 +114,9 @@ function profilsPourConsole(profils: unknown): unknown {
   return profils.map((p: unknown) => {
     if (p === null || typeof p !== "object" || Array.isArray(p)) return p;
     const d: Dict = { ...(p as Dict) };
-    for (const k of ["block_metadata", "block_lan", "block_host"])
-      if (k in d && typeof d[k] !== "boolean") d[k] = veritePy(d[k]);
+    const [read] = executorsSection({ network_profiles: [d] }).network_profiles;
+    for (const k of ["block_metadata", "block_lan", "block_host"] as const)
+      if (read !== undefined && k in d && typeof d[k] !== "boolean") d[k] = read[k];
     if ("git_access" in d || "git_servers" in d)
       Object.assign(
         d,

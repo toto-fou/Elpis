@@ -10,17 +10,16 @@ import {
   estDict,
   estErreurAnnulation,
   estErreurPython,
-  getPy,
-  intPy,
-  ouPy,
-  strPy,
+  warnThrottled,
 } from "@elpis/common";
+import type { z } from "zod";
 
 import { urlsafeB64Decode, urlsafeB64EncodeSansRembourrage } from "./base64";
+import { callMetaSchema, identityPayloadSchema } from "./identity-schema";
 import { compareDigest } from "./mots-de-passe";
 import { decoderUtf8Py } from "./outils";
 import { comptesBranches } from "./ports";
-import { lireSousAgent, sousAgentEnDict } from "./sous-agent";
+import { sousAgentEnDict } from "./sous-agent";
 import type { SousAgentHote } from "./sous-agent";
 import { traceFailure } from "./trace";
 
@@ -74,37 +73,22 @@ export function identityToDict(identite: Identity): Record<string, unknown> {
   };
 }
 
-/** `Identity.from_dict` : `int()`, `str()`, `strip()` de Python ; `null` si id ≤ 0 ou nom vide. */
-export function identityFromDict(d: Record<string, unknown>): Identity | null {
-  let userId: number;
-  let username: string;
-  try {
-    userId = intPy(getPy(d, "user_id"));
-    username = strPy(ouPy(getPy(d, "username"), "")).trim();
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return null;
-    throw e;
-  }
-  if (userId <= 0 || !username) return null;
-  const roles = getPy(d, "roles");
-  const admin = getPy(d, "is_admin");
-  const impose = getPy(d, "forced_network_profile_id");
-  return {
-    user_id: userId,
-    username,
-    roles: Array.isArray(roles) ? roles.map(strPy) : [],
-    network_profile_id: strPy(ouPy(getPy(d, "network_profile_id"), "")),
-    chat_id: strPy(ouPy(getPy(d, "chat_id"), "")),
-    is_admin: admin === 1 || admin === true,
-    forced_network_profile_id: impose === null ? null : strPy(ouPy(impose, "")),
-    ...avecSousAgent(getPy(d, "subagent")),
-  };
+/** Reads a message with its schema: own properties only (an inherited property never completes it), `null` when it does not fit, the path of the first problem traced and never a value. */
+function readMessage<T>(schema: z.ZodType<T>, raw: unknown, what: string): T | null {
+  const own =
+    typeof raw === "object" && raw !== null && !Array.isArray(raw)
+      ? Object.assign(Object.create(null), raw)
+      : raw;
+  const r = schema.safeParse(own);
+  if (r.success) return r.data;
+  warnThrottled(`[security] ${what} refused`, new Error(r.error.issues[0]?.path.join(".") ?? ""));
+  return null;
 }
 
-/** Champ `subagent` lu s'il est porté (absent : la forme d'avant le champ). */
-function avecSousAgent(brut: unknown): { subagent?: SousAgentHote } {
-  const sa = lireSousAgent(brut);
-  return sa === null ? {} : { subagent: sa };
+/** Identity of a verified envelope body; `null` when the body does not fit `identityPayloadSchema`. */
+export function identityFromDict(raw: unknown): Identity | null {
+  const payload = readMessage(identityPayloadSchema, raw, "identity payload");
+  return payload === null ? null : creerIdentite(payload);
 }
 
 /** Vue « ligne users » minimale. */
@@ -144,27 +128,15 @@ export function forgetAll(): void {
   parNom.clear();
 }
 
-/** `int(user_id)` : `null` sur TypeError ou ValueError, l'OverflowError traverse comme en Python. */
-function idOuNull(userId: unknown): number | null {
-  try {
-    return intPy(userId);
-  } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return null;
-    throw e;
-  }
-}
-
 /** Username d'un id : contexte courant, puis registre ; `null` = inconnu (l'appelant retombe sur la base). */
-export function resolveUsername(userId: unknown): string | null {
-  const uid = idOuNull(userId);
-  if (uid === null) return null;
+export function resolveUsername(userId: number): string | null {
   const courant = current();
-  if (courant !== null && courant.user_id === uid) return courant.username;
-  return parId.get(uid)?.username ?? null;
+  if (courant !== null && courant.user_id === userId) return courant.username;
+  return parId.get(userId)?.username ?? null;
 }
 
-export function resolveUser(username: unknown): Identity | null {
-  const nom = strPy(ouPy(username, "")).trim();
+export function resolveUser(username: string): Identity | null {
+  const nom = username.trim();
   if (!nom) return null;
   const courant = current();
   if (courant !== null && courant.username === nom) return courant;
@@ -172,19 +144,17 @@ export function resolveUser(username: unknown): Identity | null {
 }
 
 /** Identité d'un id : contexte courant, puis registre. */
-function identiteDuCompte(userId: unknown): Identity | null {
-  const uid = idOuNull(userId);
-  if (uid === null) return null;
+function identiteDuCompte(userId: number): Identity | null {
   const courant = current();
-  return courant !== null && courant.user_id === uid ? courant : (parId.get(uid) ?? null);
+  return courant !== null && courant.user_id === userId ? courant : (parId.get(userId) ?? null);
 }
 
-export function resolveNetworkProfileId(userId: unknown): string | null {
+export function resolveNetworkProfileId(userId: number): string | null {
   return identiteDuCompte(userId)?.network_profile_id || null;
 }
 
 /** Imposition portée par l'enveloppe de main (`""` : aucune) ; `null` = non transmise, l'hôte lit sa base. */
-export function resolveForcedNetworkProfileId(userId: unknown): string | null {
+export function resolveForcedNetworkProfileId(userId: number): string | null {
   return identiteDuCompte(userId)?.forced_network_profile_id ?? null;
 }
 
@@ -349,29 +319,9 @@ export function verifyClaims(
   return corpsVerifie(header, key, options.now, options.maxSkewS ?? MAX_SKEW_S, options.aud);
 }
 
-function lireMeta(meta: unknown, cle: string): unknown {
-  return typeof meta === "object" && meta !== null && Object.hasOwn(meta, cle)
-    ? (meta as Record<string, unknown>)[cle]
-    : null;
-}
-
-/** Identité du `_meta` d'un appel MCP : `username` requis, `user_id` à 0 s'il manque ou ne se lit pas, sous-agent (type, id, session de navigateur) s'il est porté. */
+/** Identity of the `_meta` of a tool call: `username` required, `user_id` 0 when absent; `null` when there is no `_meta` or it does not fit `callMetaSchema`. */
 export function fromMeta(meta: unknown): Identity | null {
   if (meta === null || meta === undefined) return null;
-  const username = strPy(ouPy(lireMeta(meta, "username"), "")).trim();
-  if (!username) return null;
-  let userId: number;
-  try {
-    userId = intPy(ouPy(lireMeta(meta, "user_id"), 0));
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-    userId = 0;
-  }
-  return creerIdentite({
-    user_id: userId,
-    username,
-    network_profile_id: strPy(ouPy(lireMeta(meta, "network_profile_id"), "")),
-    chat_id: strPy(ouPy(lireMeta(meta, "chat_id"), "")),
-    ...avecSousAgent(lireMeta(meta, "subagent")),
-  });
+  const fields = readMessage(callMetaSchema, meta, "call metadata");
+  return fields === null ? null : creerIdentite(fields);
 }

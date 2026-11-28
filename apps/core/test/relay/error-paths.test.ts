@@ -40,6 +40,18 @@ afterAll(() => {
 });
 
 describe("host manifest", () => {
+  it("an unreadable named host stops the resolution instead of handing over to another host", async () => {
+    manifeste(
+      JSON.stringify({
+        mcpServers: { t: { url: "http://h/mcp", "x-elpis": { role: "toolhost", families: ["fs"] } } },
+        toolHosts: { main: { url: "http://main", token: 5 }, other: { url: "http://other", token: "t" } },
+        placement: { host: "main" },
+      }),
+    );
+    expect(lireHotes().unreadable.has("main")).toBe(true);
+    expect(await sandboxHostFor(null, false)).toBeNull();
+  });
+
   it("a missing manifest declares no host, quietly", async () => {
     process.env["APP_MCP_MANIFEST"] = join(dossier, "absent.json");
     expect(lireHotes().hotes.size).toBe(0);
@@ -50,7 +62,7 @@ describe("host manifest", () => {
     manifeste("{ not json");
     expect(lireHotes().hotes.size).toBe(0);
     expect(await sandboxHostFor(null, false)).toBeNull();
-    expect(error).toHaveBeenCalledWith(expect.stringContaining("[relay] hosts manifest unreadable"));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("illisible"));
   });
 });
 

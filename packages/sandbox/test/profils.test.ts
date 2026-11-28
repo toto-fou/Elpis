@@ -47,8 +47,8 @@ describe("chargerConfigBac (load_admin_config)", () => {
       expect(chargerConfigBac().network_profiles.map((p) => p.id)).toEqual(["isolated", "web"]);
     }
     expect(avertis.map((a) => a.join(" "))).toEqual([
-      "profil réseau ignoré : identifiant de profil invalide : 'Lan'",
-      "profil réseau 'web' : domaine 'a_b.com' ignoré (invalide)",
+      "network profile ignored: invalid profile id 'Lan'",
+      "network profile 'web': domain 'a_b.com' ignored (invalid)",
     ]);
     ecrireConfig({ network_profiles: [{ id: "lan", name: "LAN", mode: "bridge" }] });
     const cfg = chargerConfigBac();

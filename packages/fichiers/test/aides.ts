@@ -8,6 +8,7 @@ import path from "node:path";
 
 import { configBacDepuis, profilParId } from "@elpis/sandbox";
 import type { BacPourAgent, EtatBac, ProfilReseau } from "@elpis/sandbox";
+import { executorsSection } from "@elpis/sandbox/test";
 import { pythonDisponible } from "@elpis/locks/test";
 
 export const RACINE = path.resolve(import.meta.dirname, "../../..");
@@ -41,7 +42,7 @@ export class BacTest implements BacPourAgent {
   readonly socket: string;
   readonly relais: string;
   /** Profil « isolated » par défaut : règle Git « tous les dépôts ». */
-  networkProfile: ProfilReseau = profilParId(configBacDepuis({}), "isolated");
+  networkProfile: ProfilReseau = profilParId(configBacDepuis(executorsSection({})), "isolated");
   running = true;
   demarrages = 0;
   remplacements = 0;

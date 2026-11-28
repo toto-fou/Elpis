@@ -143,7 +143,10 @@ describe("secrets.token_hex / token_urlsafe", () => {
 });
 
 describe("file de hachage (passwd.py)", () => {
-  for (const cas of vecteurs.pwhash_threads) {
+  // Retired: Unicode digits and an underscore between digits; the variable is read as plain ASCII digits and anything else gives the default of one.
+  for (const cas of vecteurs.pwhash_threads.filter(
+    (c) => c.entree !== "\u0661\u0662" && c.entree !== "1_0",
+  )) {
     it(`APP_PWHASH_THREADS=${JSON.stringify(cas.entree)} → ${cas.sortie} (pool libuv large)`, () => {
       const env = {
         UV_THREADPOOL_SIZE: "64",
@@ -152,6 +155,13 @@ describe("file de hachage (passwd.py)", () => {
       expect(maxWorkers(env)).toBe(cas.sortie);
     });
   }
+
+  it.each(["\u0661\u0662", "1_0", "\ufeff2", "1e1", "9".repeat(400)])(
+    "APP_PWHASH_THREADS=%j gives the default of one",
+    (text) => {
+      expect(maxWorkers({ UV_THREADPOOL_SIZE: "64", APP_PWHASH_THREADS: text })).toBe(1);
+    },
+  );
 
   it.each([
     [{}, 1],

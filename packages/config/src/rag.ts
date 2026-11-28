@@ -7,6 +7,7 @@ import { trimEndChars } from "@elpis/common";
 
 import { estDict } from "./brut";
 import type { Dict } from "./brut";
+import { trimWhiteSpace } from "./white-space";
 import { config } from "./instance";
 import { configView } from "./vivant";
 
@@ -65,7 +66,7 @@ function section(v: unknown, cle: string): Dict {
 }
 
 function texte(v: unknown, defaut: string): string {
-  return typeof v === "string" && v.trim() ? v.trim() : defaut;
+  return typeof v === "string" && trimWhiteSpace(v) ? trimWhiteSpace(v) : defaut;
 }
 
 /** Entier JSON dans `[bas, haut]`, sinon le défaut (ni texte, ni flottant, ni booléen). */
@@ -114,9 +115,9 @@ export function lireQuotasRag(v: unknown, defaut: Readonly<QuotasRag> = QUOTAS_R
 
 /** `QDRANT_API_KEY` (valeur), sinon le fichier `QDRANT_API_KEY_FILE` (lu seulement, blancs retirés) ; absent ou illisible : clé vide et avertissement nommant la variable. */
 export function cleApiQdrant(env: NodeJS.ProcessEnv = process.env): string {
-  const valeur = (env["QDRANT_API_KEY"] ?? "").trim();
+  const valeur = trimWhiteSpace(env["QDRANT_API_KEY"] ?? "");
   if (valeur) return valeur;
-  const fichier = (env["QDRANT_API_KEY_FILE"] ?? "").trim();
+  const fichier = trimWhiteSpace(env["QDRANT_API_KEY_FILE"] ?? "");
   if (!fichier) return "";
   try {
     return readFileSync(fichier, "utf8").trim();
@@ -134,7 +135,7 @@ export function cleApiQdrant(env: NodeJS.ProcessEnv = process.env): string {
 const avertis = new Set<string>();
 
 function dossierMagasin(v: unknown): string {
-  const env = (process.env["RAG_STORE_DIR"] ?? "").trim();
+  const env = trimWhiteSpace(process.env["RAG_STORE_DIR"] ?? "");
   const choisi = env || texte(v, "");
   const defaut = path.join(path.dirname(config.DB_PATH), "rag");
   if (!choisi || choisi.includes("\0")) return defaut;

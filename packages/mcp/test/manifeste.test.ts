@@ -2,7 +2,7 @@
 /** packages/mcp/test/manifeste.test.ts — mcp.json : substitutions, entrées, schéma et scénarios complets rejoués sur les vecteurs Python. */
 import "./environnement";
 
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +25,6 @@ import {
   serviceUpstream,
   stripMcpPath,
   substitute,
-  validateRaw,
 } from "../src";
 import type { Manifest, ServerEntry } from "../src";
 import { capturerJournal, lireVecteurs } from "./aides";
@@ -73,7 +72,6 @@ function replisDeLHote(v: unknown, python: unknown): unknown {
 }
 const BRUT = lireVecteurs<Dict>("mcp-manifeste");
 const V = replisDeLHote(BRUT, BRUT["python"]) as Dict;
-const SCHEMA = new URL("../../../migration-kit/vecteurs/mcp_manifeste_schema.json", import.meta.url);
 const ENV_MCP = [
   "LOCAL_MCP_URL",
   "LOCAL_MCP_TOKEN",
@@ -105,8 +103,6 @@ const journal = capturerJournal();
 /** Racine temporaire : schéma sous `docs/schemas/`, puis les fichiers donnés. */
 function racineTemporaire(fichiers: Record<string, string>): string {
   const racine = mkdtempSync(path.join(tmpdir(), "elpis-vec-mcp-"));
-  mkdirSync(path.join(racine, "docs", "schemas"), { recursive: true });
-  copyFileSync(SCHEMA, path.join(racine, "docs", "schemas", "mcp.schema.json"));
   for (const [rel, contenu] of Object.entries(fichiers)) {
     const p = path.join(racine, rel);
     mkdirSync(path.dirname(p), { recursive: true });
@@ -254,6 +250,138 @@ function scenario(m: Manifest, racine: string, attendu: Dict): Dict {
   };
 }
 
+/** Entry rows the manifest schema lot changes on purpose (vector data untouched): refused entries, or the same entry with the schema's warning. */
+const ENTRY_LOT: Record<string, { refused?: true; warnings: string[] }> = {
+  cmd: {
+    refused: true,
+    warnings: [
+      "cmd : entry skipped — cmd/args/3 : expected text or a number; cmd/args/4 : expected text or a number; cmd/args/5 : expected text or a number",
+    ],
+  },
+  "args-texte": {
+    refused: true,
+    warnings: [
+      "args-texte : entry skipped — args-texte/args : Invalid input: expected array, received string",
+    ],
+  },
+  "args-int": {
+    refused: true,
+    warnings: ["args-int : entry skipped — args-int/args : Invalid input: expected array, received number"],
+  },
+  "type-alias": { warnings: ["type-alias/type : read in lower case"] },
+  "type-inconnu": {
+    warnings: [
+      'type-inconnu/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+    ],
+  },
+  "role-inconnu": {
+    warnings: [
+      "role-inconnu/x-elpis/role : read in lower case",
+      'role-inconnu/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
+    ],
+  },
+  "role-maj": { warnings: ["role-maj/x-elpis/role : read in lower case"] },
+  identite: {
+    warnings: [
+      "identite/x-elpis/identity : read in lower case",
+      "identite : identity=meta refusée pour un serveur externe → token",
+    ],
+  },
+  "identite-inconnue": {
+    warnings: [
+      'identite-inconnue/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")',
+    ],
+  },
+  "familles-nombre": { warnings: ["familles-nombre/x-elpis/families : ignored (Invalid input)"] },
+  "familles-dict": { warnings: ["familles-dict/x-elpis/families : ignored (Invalid input)"] },
+  "repli-sans-cmd": { warnings: ["repli-sans-cmd/x-elpis/fallback : ignored (Invalid input)"] },
+  "repli-texte": { warnings: ["repli-texte/x-elpis/fallback : ignored (Invalid input)"] },
+  divers: {
+    refused: true,
+    warnings: [
+      "divers/headers/1 : pair ignored (expected a text name and a text, number or empty value)",
+      "divers/headers : pair list read as a table",
+      "divers : entry skipped — divers/env/L : Invalid input; divers/enabled : Invalid input: expected boolean, received number",
+    ],
+  },
+  "xelpis-pas-dict": {
+    refused: true,
+    warnings: [
+      "xelpis-pas-dict : entry skipped — xelpis-pas-dict/x-elpis : Invalid input: expected object, received array",
+    ],
+  },
+};
+
+/** Scenario rows the manifest schema lot changes on purpose (vector data untouched): each patches what the vector expects. */
+function setMessages(v: Dict, warnings: string[], errors: string[]): void {
+  const pub = v["public"] as Dict;
+  pub["warnings"] = warnings;
+  pub["errors"] = errors;
+}
+function withoutServePort(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(withoutServePort);
+  if (typeof v !== "object" || v === null) return v;
+  return Object.fromEntries(
+    Object.entries(v).map(([k, x]) => [
+      k,
+      k === "serve" && JSON.stringify(x) === '{"port":70000}' ? {} : withoutServePort(x),
+    ]),
+  );
+}
+const SCHEMA_LOT: Record<string, (v: Dict) => Dict> = {
+  sans_fichier_sse_extras: (v) => {
+    const pub = v["public"] as Dict;
+    pub["warnings"] = [
+      ...(pub["warnings"] as string[]),
+      "mcp.local_servers/casse : ignored (not an object)",
+      "meteo : unknown key ignored (expose_opencode)",
+    ];
+    return v;
+  },
+  fichier_monolithique: (v) => {
+    setMessages(
+      v,
+      [
+        "local/env : pair list read as a table",
+        'remote/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
+        "remote : identity=meta refusée pour un serveur externe → token",
+        "casse : entrée ignorée (pas un objet)",
+      ],
+      [],
+    );
+    return v;
+  },
+  fichier_invalide_schema: (v) => {
+    const out = withoutServePort(v) as Dict;
+    setMessages(
+      out,
+      [
+        'x/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
+        "x/x-elpis/fallback : ignored (Invalid input)",
+        "x/x-elpis : unknown key ignored (extra)",
+        "x : famille d'outils inconnue ignorée : 'nope'",
+        "mcpServers/nom invalide ! : name outside the published pattern",
+        "toolHosts/m/serve/port : ignored (Too big: expected number to be <=65535)",
+      ],
+      [],
+    );
+    return out;
+  },
+  fichier_servers_vscode: (v) => {
+    const pub = v["public"] as Dict;
+    setMessages(
+      v,
+      [...(pub["warnings"] as string[]), "version : whole number written as text, read as a number"],
+      [],
+    );
+    return v;
+  },
+  fichier_les_deux_cles: (v) => {
+    setMessages(v, [], ["(racine) : mcpServers and servers are both present, servers is ignored"]);
+    return v;
+  },
+};
+
 let restaurerRacine: () => void = () => undefined;
 afterAll(() => restaurerRacine());
 
@@ -300,15 +428,9 @@ describe("fonctions isolées", () => {
     for (const c of cas) {
       const avert: string[] = [];
       const out = appel(racine, () => vueEntree(normalizeEntry(c["nom"] as string, c["raw"], avert), racine));
-      expect(out, c["nom"] as string).toEqual(c["out"]);
-      expect(avert, c["nom"] as string).toEqual(c["warnings"]);
-    }
-  });
-
-  it("validate_raw : messages de jsonschema, ordre compris", () => {
-    for (const c of V["schemas"] as Dict[]) {
-      oublierManifeste();
-      expect(validateRaw(c["raw"]), JSON.stringify(c["raw"])).toEqual(c["erreurs"]);
+      const lot = ENTRY_LOT[c["nom"] as string];
+      expect(out, c["nom"] as string).toEqual(lot?.refused ? { valeur: null } : c["out"]);
+      expect(avert, c["nom"] as string).toEqual(lot ? lot.warnings : c["warnings"]);
     }
   });
 });
@@ -331,6 +453,8 @@ describe("scénarios complets", () => {
           sc["out"],
           parseFamilies(brut, () => undefined),
         ) as Issue;
+        const patch = SCHEMA_LOT[sc["nom"] as string];
+        if (patch !== undefined && "valeur" in attendu) attendu.valeur = patch(attendu.valeur as Dict);
         let obtenu: Issue;
         try {
           obtenu = {
@@ -361,11 +485,6 @@ describe("scénarios complets", () => {
 
   it("ancien mcp.json aux blocs `x-elpis.opencode` : valide pour le schéma livré, blocs ignorés au chargement", () => {
     const racine = mkdtempSync(path.join(tmpdir(), "elpis-mcp-ancien-"));
-    mkdirSync(path.join(racine, "docs", "schemas"), { recursive: true });
-    copyFileSync(
-      new URL("../../../docs/schemas/mcp.schema.json", import.meta.url),
-      path.join(racine, "docs", "schemas", "mcp.schema.json"),
-    );
     const ancien = { families: ["git", "browser"], prefix: "elpis", publish: true };
     writeFileSync(
       path.join(racine, "mcp.json"),

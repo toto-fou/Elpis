@@ -128,8 +128,8 @@ const BOOT: readonly BootTable[] = [
     ['"on"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
     ['"off"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['"oui"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
-    ['""', [true, true, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['null', [true, true, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['""', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['null', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['12', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['"12"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
     ['" 12 "', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
@@ -209,7 +209,7 @@ const BOOT: readonly BootTable[] = [
     ['"12"', [12, 12, 1, 12, 12, 0, 12, 12, 12, 12]],
     ['" 12 "', [12, 12, 1, 12, 12, 0, 12, 12, 12, 12]],
     ['"12.5"', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
-    ['12.5', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
+    ['12.5', [12, 12, 1, 12, 12, 0, 12, 12, 12, 12]],
     ['"nan"', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
     ['"inf"', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
     ['NINES', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
@@ -234,7 +234,7 @@ const BOOT: readonly BootTable[] = [
     ['"12"', [12, 12, 5, 12, 12, 5, 12, 12, 12, 12]],
     ['" 12 "', [12, 12, 5, 12, 12, 5, 12, 12, 12, 12]],
     ['"12.5"', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
-    ['12.5', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
+    ['12.5', [12, 12, 5, 12, 12, 5, 12, 12, 12, 12]],
     ['"nan"', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
     ['"inf"', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
     ['NINES', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
@@ -359,7 +359,7 @@ const BOOT: readonly BootTable[] = [
     ['"12"', ["12", "12", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['" 12 "', ["12", "12", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['"12.5"', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
-    ['12.5', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
+    ['12.5', ["12", "12", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['"nan"', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['"inf"', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['NINES', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
@@ -473,13 +473,13 @@ const LIVE: Rows = [
   ['"on"', [true, 443, true, 86400, "on", true, 100, 60, 30, 0.6, true, "on", 2200]], // as_bool: true
   ['"off"', [false, 443, false, 86400, "off", false, 100, 60, 30, 0.6, false, "off", 2200]], // as_bool: false
   ['"oui"', [true, 443, true, 86400, "oui", true, 100, 60, 30, 0.6, true, "oui", 2200]], // as_bool: true
-  ['""', [false, 443, false, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
+  ['""', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
   ['null', [false, 443, false, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
   ['12', [true, 12, true, 12, "mcpwebui_session", true, 12, 12, 12, 0.9, true, "", 200]], // as_bool: false
   ['"12"', [true, 12, true, 12, "12", true, 12, 12, 12, 0.9, true, "12", 200]], // as_bool: false
   ['" 12 "', [true, 12, true, 12, " 12 ", true, 12, 12, 12, 0.9, true, "12", 200]], // as_bool: false
   ['"12.5"', [true, 443, true, 86400, "12.5", true, 100, 60, 30, 0.9, true, "12.5", 2200]], // as_bool: false
-  ['12.5', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.9, true, "", 2200]], // as_bool: false
+  ['12.5', [true, 12, true, 12, "mcpwebui_session", true, 12, 12, 12, 0.9, true, "", 200]], // as_bool: false
   ['"nan"', [true, 443, true, 86400, "nan", true, 100, 60, 30, 0.6, true, "nan", 2200]], // as_bool: false
   ['"inf"', [true, 443, true, 86400, "inf", true, 100, 60, 30, 0.6, true, "inf", 2200]], // as_bool: false
   ['NINES', [true, 443, true, 86400, NINES, true, 100, 60, 30, 0.6, true, NINES, 2200]], // as_bool: false

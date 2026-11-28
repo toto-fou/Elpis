@@ -64,6 +64,10 @@ const V = lireVecteurs<{
   indexations_obtenues: { rendu: number; table: unknown[][] }[];
 }>("contexte-ports");
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+/** Recorded configs read differently since the executors section goes through the config schema: index → the recorded config each now reads like, and why. */
+const SECTION_READS_LIKE: Readonly<Record<number, readonly [like: number, rule: string]>> = {
+  4: [0, "an executors section that is not an object takes its defaults instead of failing the reader"],
+};
 
 async function peupler(base: Base): Promise<void> {
   for (const [nom, brut] of V.comptes) {
@@ -114,7 +118,7 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
       ecrireConfig(cfg);
       const obtenu: string[] = [];
       for (const nom of V.noms_reseau) obtenu.push(await networkStatusLine(nom));
-      expect(obtenu, JSON.stringify(cfg)).toEqual(V.reseau[i]);
+      expect(obtenu, JSON.stringify(cfg)).toEqual(V.reseau[SECTION_READS_LIKE[i]?.[0] ?? i]);
     }
   });
 
@@ -125,6 +129,8 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
     ecrireConfig({ executors: { allow_sudo: false } });
     expect(await networkStatusLine("inconnu")).toContain(SANS_ROOT);
     ecrireConfig({ executors: { allow_sudo: "oui" } });
+    expect(await networkStatusLine("inconnu")).not.toContain(SANS_ROOT);
+    ecrireConfig({ executors: { allow_sudo: ["oui"] } });
     expect(await networkStatusLine("inconnu")).toContain(SANS_ROOT);
     ecrireConfig({});
     expect(await networkStatusLine("inconnu")).not.toContain(SANS_ROOT);

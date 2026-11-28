@@ -82,14 +82,13 @@ export {
   oublierSignalements,
   PROFILE_ID_RE,
   profilParId,
-  profilReseauDepuis,
   protectionsDe,
-  regleGitDepuis,
   resolveurValide,
   serveurGitCanonique,
   signalerUneFois,
 } from "./profils";
 export type { AccesGit, Avertir, ConfigBac, ProfilReseau } from "./profils";
+export { configuredImage, profilReseauDepuis, regleGitDepuis, seuilsDisqueDepuis } from "./raw-section";
 export * from "./registre";
 export * from "./seuils-disque";
 export * from "./usage";

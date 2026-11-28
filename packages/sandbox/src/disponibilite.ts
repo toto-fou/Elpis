@@ -5,16 +5,16 @@ import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 
 import { journalDe } from "@elpis/common";
+import { envFlag } from "@elpis/config";
 
 import { which } from "./docker";
 
 const ACTIONS_HAUT = new Set(["start", "unpause", "restart"]);
 const ACTIONS_BAS = new Set(["die", "stop", "kill", "pause", "destroy", "oom"]);
 
-/** `SANDBOX_READINESS_CACHE` relu à chaque appel ; 0, false, no, off le coupent. */
+/** `SANDBOX_READINESS_CACHE` read at each call: a boolean word turns the cache on or off, on by default. */
 function actif(): boolean {
-  const v = (process.env["SANDBOX_READINESS_CACHE"] ?? "1").trim() || "1";
-  return !["0", "false", "no", "off"].includes(v);
+  return envFlag(process.env, "SANDBOX_READINESS_CACHE") ?? true;
 }
 
 export type Horloge = () => number;

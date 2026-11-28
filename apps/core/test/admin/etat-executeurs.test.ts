@@ -31,14 +31,16 @@ describe("vue des profils : protections rendues booléennes", () => {
       .network_profiles;
 
   it("valeurs lues telles quelles en booléens, champs absents laissés absents", () => {
-    const [p, q, r] = vue([
+    const [p, q, r, d] = vue([
       { id: "a", mode: "bridge", block_metadata: "oui", block_lan: 0, block_host: true },
       { id: "b", mode: "bridge" },
       { id: "c", mode: "bridge", block_lan: [], block_host: null, block_metadata: false },
-    ]) as [Dict, Dict, Dict];
+      { id: "d", mode: "bridge", block_lan: "false", block_host: " ", block_metadata: "no" },
+    ]) as [Dict, Dict, Dict, Dict];
     expect([p["block_metadata"], p["block_lan"], p["block_host"]]).toEqual([true, false, true]);
     expect(Object.keys(q)).toEqual(["id", "mode"]);
-    expect([r["block_metadata"], r["block_lan"], r["block_host"]]).toEqual([false, false, false]);
+    expect([r["block_metadata"], r["block_lan"], r["block_host"]]).toEqual([false, true, false]);
+    expect([d["block_metadata"], d["block_lan"], d["block_host"]]).toEqual([false, false, true]);
   });
 
   it("entrée qui n'est pas un profil : rendue telle quelle", () => {

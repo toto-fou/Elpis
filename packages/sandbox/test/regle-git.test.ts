@@ -10,6 +10,7 @@ import {
   serveurGitCanonique,
 } from "../src/index";
 import type { Avertir } from "../src/index";
+import { executorsSection } from "../src/test";
 
 describe("serveurGitCanonique", () => {
   it.each([
@@ -97,15 +98,24 @@ describe("regleGitDepuis : lecture d'un profil", () => {
     expect(lire({ git_access: acces })).toEqual({ regle: { git_access: acces, git_servers: [] }, avis: [] });
   });
 
-  it.each([["tous"], [""], ["ALL"], ["Servers"], [5], [true], [false], [[]], [{}]])(
+  it.each([["tous"], [""], ["ALL"], ["Servers"]])(
     "valeur inconnue %j : serveurs listés seuls, signalé",
     (valeur) => {
       const { regle, avis } = lire({ git_access: valeur });
       expect(regle).toEqual({ git_access: "servers", git_servers: [] });
       expect(avis).toHaveLength(1);
-      expect(avis[0]).toContain("profil réseau 'web'");
+      expect(avis[0]).toContain("network profile 'web'");
       expect(avis[0]).toContain("git_access");
-      expect(avis[0]).toContain("illisible");
+      expect(avis[0]).toContain("unreadable");
+    },
+  );
+
+  it.each([[5], [true], [false], [[]], [{}]])(
+    "access that is not text (%j): listed servers only, the key path warned and never the value",
+    (value) => {
+      const { regle, avis } = lire({ git_access: value });
+      expect(regle).toEqual({ git_access: "servers", git_servers: [] });
+      expect(avis).toEqual(["config.json › executors.network_profiles: expected text"]);
     },
   );
 
@@ -130,16 +140,15 @@ describe("regleGitDepuis : lecture d'un profil", () => {
     expect(avis).toHaveLength(2);
     expect(avis[0]).toContain("'user@git.lan'");
     expect(avis[1]).toContain("'git.lan:70000'");
-    expect(avis[0]).toContain("ignoré");
+    expect(avis[0]).toContain("ignored");
   });
 
   it.each([["git.lan"], [5], [true], [{ a: 1 }]])(
-    "git_servers qui n'est pas une liste (%j) : ignoré et signalé",
+    "git_servers that is not a list (%j): no server, the key path warned",
     (valeur) => {
       const { regle, avis } = lire({ git_access: "servers", git_servers: valeur });
       expect(regle).toEqual({ git_access: "servers", git_servers: [] });
-      expect(avis).toHaveLength(1);
-      expect(avis[0]).toContain("git_servers ignoré (une liste est attendue)");
+      expect(avis).toEqual(["config.json › executors.network_profiles: expected a list"]);
     },
   );
 
@@ -150,14 +159,22 @@ describe("regleGitDepuis : lecture d'un profil", () => {
 
 describe("profils lus depuis config.json", () => {
   it("chaque profil porte sa règle, tous les dépôts par défaut, quel que soit le mode", () => {
-    const cfg = configBacDepuis({
-      network_profiles: [
-        { id: "isolated", name: "I", mode: "none" },
-        { id: "libre", name: "L", mode: "bridge" },
-        { id: "liste", name: "W", mode: "allowlist_ip", ips: ["192.0.2.1"], git_access: "accounts" },
-        { id: "serveurs", name: "S", mode: "none", git_access: "servers", git_servers: ["github.com/Acme"] },
-      ],
-    });
+    const cfg = configBacDepuis(
+      executorsSection({
+        network_profiles: [
+          { id: "isolated", name: "I", mode: "none" },
+          { id: "libre", name: "L", mode: "bridge" },
+          { id: "liste", name: "W", mode: "allowlist_ip", ips: ["192.0.2.1"], git_access: "accounts" },
+          {
+            id: "serveurs",
+            name: "S",
+            mode: "none",
+            git_access: "servers",
+            git_servers: ["github.com/Acme"],
+          },
+        ],
+      }),
+    );
     const regle = (id: string): unknown => {
       const p = profilParId(cfg, id);
       return [p.git_access, p.git_servers];
@@ -175,7 +192,7 @@ describe("profils lus depuis config.json", () => {
       { network_profiles: [] },
       { network_profiles: [{ id: "x", name: "X", mode: "bridge" }] },
     ]) {
-      const p = profilParId(configBacDepuis(brut), "isolated");
+      const p = profilParId(configBacDepuis(executorsSection(brut)), "isolated");
       expect([p.git_access, p.git_servers]).toEqual(["all", []]);
     }
   });

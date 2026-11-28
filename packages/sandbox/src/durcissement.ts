@@ -2,6 +2,7 @@
 /** packages/sandbox/src/durcissement.ts — durcissement des conteneurs des comptes : PATH des étapes root et du compte, entrée root de l'hôte, profil filtré. */
 import { journalDe } from "@elpis/common";
 
+import { entryInspectionSchema } from "./docker-inspect-schema";
 import { protectionsDe } from "./profils";
 import type { ProfilReseau } from "./profils";
 
@@ -86,20 +87,19 @@ export function lireEntree(inspection: string): { reseau: boolean; sansGain: boo
   let valeurs: unknown[];
   try {
     valeurs = lignes.map((l) => JSON.parse(l) as unknown);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     journalDe("sandbox").debug("[sandbox] hardening inspection is not JSON");
     return null;
   }
-  const [privilegie, capacites, options] = valeurs;
-  if (typeof privilegie !== "boolean") {
-    journalDe("sandbox").debug("[sandbox] hardening inspection: privileged flag is not a boolean");
+  const lu = entryInspectionSchema.safeParse(valeurs);
+  if (!lu.success) {
+    journalDe("sandbox").debug("[sandbox] hardening inspection is not of Docker's form");
     return null;
   }
-  const liste = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
-  const reseau = privilegie || liste(capacites).some((c) => /^(?:CAP_)?(?:NET_ADMIN|ALL)$/iu.test(c));
-  const dernier = liste(options)
-    .filter((o) => /^no-new-privileges/iu.test(o))
-    .at(-1);
+  const [privilegie, capacites, options] = lu.data;
+  const reseau = privilegie || (capacites ?? []).some((c) => /^(?:CAP_)?(?:NET_ADMIN|ALL)$/iu.test(c));
+  const dernier = (options ?? []).filter((o) => /^no-new-privileges/iu.test(o)).at(-1);
   return { reseau, sansGain: dernier !== undefined && /^no-new-privileges(?:[:=]true)?$/iu.test(dernier) };
 }
 

@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
-import { readFileSync, statSync } from "node:fs";
-
 import {
   hostname,
   urlsplit,
   ErreurPython,
-  isErrno,
   journalDe,
   warnThrottled,
-  estDict,
   lire,
   texteOu,
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
-import { manifestPath, stripMcpPath, substitute } from "@elpis/mcp";
+import { declaredHosts, manifestPath, oublierManifeste, stripMcpPath, substitute } from "@elpis/mcp";
 
 import { hostForUser, placementOf } from "./placement";
 
@@ -32,135 +27,44 @@ export interface SandboxHost {
 export interface HotesDeclares {
   readonly hotes: ReadonlyMap<string, Dict>;
   readonly placement: Dict;
+  /** Hosts declared as objects that the manifest could not read: nothing may be sent to them, nor to another host in their place. */
+  readonly unreadable: ReadonlySet<string>;
+  /** Host keys in declaration order, readable or not. */
+  readonly order: readonly string[];
+  /** The placement block is present but unreadable: no host is chosen implicitly. */
+  readonly placementBlocked: boolean;
 }
 
-const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-const AUCUN: HotesDeclares = { hotes: new Map(), placement: {} };
+const AUCUN: HotesDeclares = {
+  hotes: new Map(),
+  placement: {},
+  unreadable: new Set(),
+  order: [],
+  placementBlocked: false,
+};
 
-function aUneEntreeToolhost(racine: Dict): boolean {
-  const serveurs = lire(racine, Object.hasOwn(racine, "mcpServers") ? "mcpServers" : "servers");
-  if (!estDict(serveurs)) return false;
-  return Object.entries(serveurs).some(([nom, spec]) => {
-    if (!nom.trim() || !estDict(spec)) return false;
-    const xe = lire(spec, "x-elpis");
-    return (
-      texteOu(estDict(xe) ? lire(xe, "role") : undefined, "external")
-        .trim()
-        .toLowerCase() === "toolhost"
-    );
-  });
-}
-
-const JETONS_JSON = /"(?:[^"\\]|\\.)*"|[{}[\]:,]|[^\s{}[\]:,"]+/gu;
-
-/** Clés des objets `sandboxHosts`/`toolHosts` dans l'ordre du texte : un objet JS met les clés numériques en tête, un dict Python non. */
-export function ordreDesHotes(texte: string): Map<string, string[]> {
-  const jetons = texte.match(JETONS_JSON) ?? [];
-  const ordre = new Map<string, string[]>();
-  let i = 0;
-  const valeur = (parent: string | null, profondeur: number): void => {
-    const jeton = jetons[i++];
-    if (jeton === "[") {
-      while (i < jetons.length && jetons[i] !== "]") {
-        valeur(null, profondeur + 1);
-        if (jetons[i] === ",") i++;
-      }
-      i++;
-    } else if (jeton === "{") {
-      const cles: string[] = [];
-      while (i < jetons.length && jetons[i] !== "}") {
-        const cle = JSON.parse(jetons[i] ?? '""') as string;
-        i += 2;
-        if (!cles.includes(cle)) cles.push(cle);
-        valeur(profondeur === 0 ? cle : null, profondeur + 1);
-        if (jetons[i] === ",") i++;
-      }
-      i++;
-      if (profondeur === 1 && parent !== null) ordre.set(parent, cles);
-    }
-  };
-  try {
-    valeur(null, 0);
-  } catch {
-    ordre.clear();
-  }
-  return ordre;
-}
-
-/** `_build` restreint aux hôtes : fusion `sandboxHosts` puis `toolHosts`, surcharges `LOCAL_MCP_URL`/`LOCAL_MCP_TOKEN` sur l'hôte par défaut. */
-function construire(brut: Dict, texte: string): HotesDeclares {
-  const racine = substitute(brut) as Dict;
-  const ordre = ordreDesHotes(texte);
-  const hotes = new Map<string, Dict>();
-  for (const cle of ["sandboxHosts", "toolHosts"]) {
-    const declares = lire(racine, cle);
-    if (!estDict(declares)) continue;
-    const ids = ordre.get(cle)?.filter((id) => Object.hasOwn(declares, id)) ?? Object.keys(declares);
-    for (const id of ids) {
-      const spec = declares[id];
-      if (!estDict(spec)) continue;
-      const fusion = hotes.get(id) ?? (Object.create(null) as Dict);
-      for (const [k, v] of Object.entries(spec)) fusion[k] = v;
-      hotes.set(id, fusion);
-    }
-  }
-  const pl = lire(racine, "placement");
-  const placement: Dict = estDict(pl) ? pl : {};
-  let defaut = "";
-  for (const cle of [texteOu(lire(placement, "host"), ""), "main"]) {
-    if (cle && hotes.has(cle)) {
-      defaut = cle;
-      break;
-    }
-  }
-  if (!defaut) defaut = hotes.keys().next().value ?? "";
-  const url = (process.env["LOCAL_MCP_URL"] ?? "").trim();
-  if (url && aUneEntreeToolhost(racine)) {
-    const origine = stripMcpPath(url);
-    const hote = hotes.get(defaut);
-    if (hote) hote["url"] = origine;
-  }
-  const jeton = (process.env["LOCAL_MCP_TOKEN"] ?? "").trim();
-  const hote = hotes.get(defaut);
-  if (jeton && hote) hote["token"] = jeton;
-  return { hotes, placement };
-}
-
-let memoire: { cle: string; declares: HotesDeclares } | undefined;
-
-/** Hôtes du manifeste, cache invalidé par le mtime ; fichier absent ou illisible : aucun hôte (lève si une surcharge est invalide). */
+/** The manifest's hosts as `@elpis/mcp` reads them (environment overrides included); an unreadable manifest declares no host and is logged. */
 export function lireHotes(): HotesDeclares {
-  const chemin = manifestPath();
-  let mtime: number;
   try {
-    const s = statSync(chemin);
-    mtime = s.isFile() ? s.mtimeMs : 0;
-  } catch (e) {
-    if (!isErrno(e, "ENOENT") && !isErrno(e, "ENOTDIR")) warnThrottled("[relay] hosts manifest stat", e);
-    return AUCUN;
-  }
-  if (mtime <= 0) return AUCUN;
-  const cle = `${chemin}\0${mtime}`;
-  if (memoire?.cle === cle) return memoire.declares;
-  let texte = "";
-  let brut: unknown;
-  try {
-    texte = UTF8_STRICT.decode(readFileSync(chemin));
-    brut = parseJsonPy(texte);
+    const d = declaredHosts();
+    return {
+      hotes: d.hosts,
+      placement: d.placement,
+      unreadable: d.unreadable,
+      order: d.order,
+      placementBlocked: d.placementBlocked,
+    };
   } catch (e) {
     journalDe("relay").error(
       `[relay] hosts manifest unreadable (${e instanceof Error ? e.name : "non-error"})`,
     );
-    brut = null;
+    return AUCUN;
   }
-  const declares = estDict(brut) ? construire(brut, texte) : AUCUN;
-  memoire = { cle, declares };
-  return declares;
 }
 
 /** Oublie le manifeste en cache (relecture forcée). */
 export function oublierHotes(): void {
-  memoire = undefined;
+  oublierManifeste();
 }
 
 /** `_is_loopback` : hôte vide, `localhost`, `127.0.0.1` ou `::1`. */
@@ -199,6 +103,10 @@ export async function sandboxHostFor(uid: number | null, affecter = true): Promi
   }
   const { hotes, placement } = declares;
   if (hotes.size === 0) return null;
+  if (declares.placementBlocked) {
+    journalDe("relay").error("[relay] placement unreadable, no host returned");
+    return null;
+  }
   let id = texteOu(lire(placement, "host"), "");
   if (texteOu(lire(placement, "strategy"), "single") === "by_user" && uid) {
     try {
@@ -210,6 +118,10 @@ export async function sandboxHostFor(uid: number | null, affecter = true): Promi
       return null;
     }
   }
-  if (!id || !hotes.has(id)) id = hotes.keys().next().value ?? "";
+  if (declares.unreadable.has(id)) return null;
+  if (!id || !hotes.has(id)) {
+    id = declares.order[0] ?? "";
+    if (declares.unreadable.has(id)) return null;
+  }
   return hostFromSpec(id, hotes.get(id) ?? {});
 }

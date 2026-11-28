@@ -10,18 +10,23 @@ export {
   netcfgHash,
   PROFILE_ID_RE,
   profilParId,
-  profilReseauDepuis,
   protectionsDe,
-  regleGitDepuis,
   resolveurValide,
   serveurGitCanonique,
 } from "./profils";
-export { configuredImage, DEFAULT_IMAGE } from "./image";
+export { DEFAULT_IMAGE } from "./image";
+export {
+  configuredImage,
+  executorsSection,
+  profilReseauDepuis,
+  regleGitDepuis,
+  seuilsDisqueDepuis,
+} from "./raw-section";
 export { profilFiltre, RUN_SPEC } from "./durcissement";
 export { WORK_SUBDIR } from "./travail";
 export { adressesEpinglables, PLAGES_LOCALES, PLAGES_METADONNEES, releveHote, resoudreIpv4 } from "./reseau";
 export { argsRunPermis, verifierMontages } from "./options-run";
-export { assainirSeuilsDisque, seuilsDisqueDepuis } from "./seuils-disque";
+export { assainirSeuilsDisque } from "./seuils-disque";
 export {
   messageSuppression,
   mettreBacDeCote,

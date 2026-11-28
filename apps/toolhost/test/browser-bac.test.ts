@@ -22,6 +22,7 @@ import {
   sandboxAdminConfigDepuis,
   UserSandbox,
 } from "@elpis/sandbox";
+import { executorsSection } from "@elpis/sandbox/test";
 import { chargerAutorite, RelaisNavigateur, reglagesAutorite } from "@elpis/browser";
 
 import { FauxCli } from "../../../packages/sandbox/test/aides";
@@ -111,9 +112,16 @@ describe("relais d'un compte inactif et autorité", () => {
 
 describe("bac qui ne peut pas servir le navigateur : l'outil renvoie vers l'administrateur sans rien dire du mécanisme, jamais de repli", () => {
   const bac = (regles: Regle[] = []): UserSandbox =>
-    new UserSandbox(1, "alice", path.join(dossier, "a", "work"), sandboxAdminConfigDepuis({}), null, {
-      cli: new FauxCli(regles),
-    });
+    new UserSandbox(
+      1,
+      "alice",
+      path.join(dossier, "a", "work"),
+      sandboxAdminConfigDepuis(executorsSection({})),
+      null,
+      {
+        cli: new FauxCli(regles),
+      },
+    );
   /** Ni commande, ni nom de composant, ni chemin : le détail est au journal de l'hôte. */
   const ADMINISTRATEUR = {
     message: "The browser is not available on this Elpis server.",

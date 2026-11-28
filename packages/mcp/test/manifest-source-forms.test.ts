@@ -1,0 +1,666 @@
+// SPDX-License-Identifier: MIT
+/** packages/mcp/test/manifest-source-forms.test.ts — how the manifest file, its hosts and placement, the allowed origins and the deprecated server registry are read, form by form. */
+import { DOSSIER_TEST } from "./environnement";
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import type { Reglages } from "@elpis/config";
+
+import {
+  allowedOrigins,
+  originAllowed,
+  oublierManifeste,
+  reglerEnvironnementManifeste,
+  reload,
+} from "../src";
+import { capturerJournal } from "./aides";
+
+type Dict = Record<string, unknown>;
+
+const journal = capturerJournal();
+
+/** Row builder: keeps each row on its own line. */
+const r = <T extends unknown[]>(...row: T): T => row;
+
+const OK_SERVER = {
+  "elpis-fs": { url: "http://127.0.0.1:8765/mcp/fs", "x-elpis": { role: "toolhost", families: ["fs"] } },
+};
+const HOST_GROUPS = new Set(["hosts", "host token", "host url", "placement"]);
+const NO_TOOLHOST_WARNING = "aucune entrée role=toolhost";
+
+function makeRoot(files: Record<string, string>): string {
+  const root = mkdtempSync(path.join(tmpdir(), "elpis-char-mcp-"));
+  for (const [rel, content] of Object.entries(files)) {
+    const p = path.join(root, rel);
+    mkdirSync(path.dirname(p), { recursive: true });
+    writeFileSync(p, content, "utf-8");
+  }
+  return root;
+}
+
+interface Loaded {
+  version: number;
+  servers: string[];
+  hosts: Dict;
+  placement: Dict;
+  host: Dict;
+  hostBaseUrl: string;
+  hostToken: string;
+  warnings: string[];
+  errors: string[];
+}
+
+/** Writes `text` as the manifest, loads it, and returns the loaded view (or the raised error). */
+function loadManifest(text: string): Loaded | { thrown: string } {
+  const root = makeRoot({ "mcp.json": text });
+  process.env["APP_MCP_MANIFEST"] = path.join(root, "mcp.json");
+  const restore = reglerEnvironnementManifeste({ racine: root, python: "/py", node: "/node" });
+  oublierManifeste();
+  try {
+    const m = reload();
+    const scrub = (w: string): string => w.replaceAll(root, "<ROOT>");
+    return JSON.parse(
+      JSON.stringify({
+        version: m.version,
+        servers: [...m.servers.keys()],
+        hosts: Object.fromEntries([...m.sandbox_hosts]),
+        placement: m.placement,
+        host: m.host(),
+        hostBaseUrl: m.hostBaseUrl(),
+        hostToken: m.hostToken(),
+        warnings: m.warnings.map(scrub),
+        errors: m.errors.map(scrub),
+      }),
+    ) as Loaded;
+  } catch (e) {
+    return { thrown: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
+  } finally {
+    restore();
+    delete process.env["APP_MCP_MANIFEST"];
+    oublierManifeste();
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function project(group: string, out: Loaded | { thrown: string }): unknown {
+  if ("thrown" in out) return out;
+  const warnings = out.warnings.filter((w) => !w.startsWith(NO_TOOLHOST_WARNING));
+  if (group === "version") return out.version;
+  if (group === "servers key")
+    return out.errors.length > 0 ? { servers: out.servers, errors: out.errors } : out.servers;
+  if (group === "server names") return out.servers;
+  if (group === "server entries") return { servers: out.servers, warnings };
+  if (group === "hosts") return { hosts: out.hosts, host: out.host };
+  if (group === "host token") return out.hostToken;
+  if (group === "host url") return out.hostBaseUrl;
+  return { host: out.host, hostBaseUrl: out.hostBaseUrl, hostToken: out.hostToken, placement: out.placement };
+}
+
+const PROBES = [
+  "null",
+  "http://a.test",
+  "HTTP://A.TEST/",
+  "http://a.test/",
+  "http://a.test/path",
+  "https://a.test",
+  "http://b.test",
+  "http://c.test",
+  "http://e.test",
+  "http://f.test",
+  "http://g.test",
+  "http://x.test",
+  "http://a.test:8080",
+  "http://a.test:80x",
+  "http://a.test:",
+  "http://a.test:٨٠",
+  "http://a.test:８０",
+  "a.test",
+  "http://" + "a".repeat(2100),
+];
+
+export const FILE_ROWS = [
+  r("version", "integer 2", { version: 2, mcpServers: {} }, 2),
+  r("version", "text number", { version: "3", mcpServers: {} }, 3),
+  r("version", "zero", { version: 0, mcpServers: {} }, 1),
+  r("version", "negative", { version: -2, mcpServers: {} }, 1),
+  r("version", "float", { version: 2.5, mcpServers: {} }, 1),
+  r("version", "null", { version: null, mcpServers: {} }, 1),
+  r("version", "word", { version: "x", mcpServers: {} }, 1),
+  r("version", "true", { version: true, mcpServers: {} }, 1),
+  r("version", "absent", { mcpServers: {} }, 1),
+  r(
+    "servers key",
+    "both keys",
+    { mcpServers: { a: { url: "u" } }, servers: { b: { url: "u" } } },
+    { servers: ["a"], errors: ["(racine) : mcpServers and servers are both present, servers is ignored"] },
+  ),
+  r("servers key", "servers only", { servers: { b: { url: "u" } } }, ["b"]),
+  r(
+    "servers key",
+    "mcpServers empty and servers filled",
+    { mcpServers: {}, servers: { b: { url: "u" } } },
+    { servers: [], errors: ["(racine) : mcpServers and servers are both present, servers is ignored"] },
+  ),
+  r(
+    "servers key",
+    "neither",
+    { version: 1 },
+    { servers: [], errors: ["clé racine absente : mcpServers (ou servers)"] },
+  ),
+  r(
+    "servers key",
+    "mcpServers a list",
+    { mcpServers: [{ url: "u" }] },
+    { servers: [], errors: ["mcpServers doit être un objet nom → serveur"] },
+  ),
+  r(
+    "servers key",
+    "mcpServers text",
+    { mcpServers: "x" },
+    { servers: [], errors: ["mcpServers doit être un objet nom → serveur"] },
+  ),
+  r(
+    "servers key",
+    "mcpServers null",
+    { mcpServers: null, servers: { b: { url: "u" } } },
+    {
+      servers: [],
+      errors: [
+        "mcpServers doit être un objet nom → serveur",
+        "(racine) : mcpServers and servers are both present, servers is ignored",
+      ],
+    },
+  ),
+  r(
+    "server names",
+    "padded, empty, blank, odd, long",
+    {
+      mcpServers: {
+        " a ": { url: "u" },
+        "": { url: "u" },
+        "   ": { url: "u" },
+        "has space": { url: "u" },
+        "-lead": { url: "u" },
+        xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: { url: "u" },
+        ok_name: { url: "u" },
+      },
+    },
+    [
+      "a",
+      "has space",
+      "-lead",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "ok_name",
+    ],
+  ),
+  r(
+    "server names",
+    "two keys trimming to one name",
+    { mcpServers: { a: { url: "u1" }, " a ": { url: "u2" } } },
+    ["a"],
+  ),
+  r(
+    "server entries",
+    "one unreadable among readable",
+    { mcpServers: { a: "x", b: { url: "u" }, c: null, d: { type: "sse" } } },
+    {
+      servers: ["b"],
+      warnings: [
+        "a : entrée ignorée (pas un objet)",
+        "c : entrée ignorée (pas un objet)",
+        "d : serveur réseau sans url — ignoré",
+      ],
+    },
+  ),
+  r(
+    "server entries",
+    "a non-list args refuses that entry only",
+    { mcpServers: { a: { url: "u", args: 5 }, b: { url: "u" } } },
+    {
+      servers: ["b"],
+      warnings: ["a : entry skipped — a/args : Invalid input: expected array, received number"],
+    },
+  ),
+  r(
+    "hosts",
+    "invalid serve block: bad leaves dropped",
+    { toolHosts: { main: { url: "http://h", serve: { port: 70000, transport: "ws" } } } },
+    { hosts: { main: { url: "http://h", serve: {} } }, host: { url: "http://h", serve: {} } },
+  ),
+  r(
+    "hosts",
+    "sandboxHosts plain",
+    { sandboxHosts: { main: { url: "http://h:1", token: "t1" } } },
+    { hosts: { main: { url: "http://h:1", token: "t1" } }, host: { url: "http://h:1", token: "t1" } },
+  ),
+  r(
+    "hosts",
+    "toolHosts plain",
+    { toolHosts: { main: { url: "http://h:1", token: "t1" } } },
+    { hosts: { main: { url: "http://h:1", token: "t1" } }, host: { url: "http://h:1", token: "t1" } },
+  ),
+  r(
+    "hosts",
+    "both sections merge by key",
+    {
+      sandboxHosts: { main: { url: "http://a:1", token: "ta", relay: true }, only_s: { url: "http://s" } },
+      toolHosts: { main: { url: "http://b:2" }, only_t: { url: "http://t" } },
+    },
+    {
+      hosts: {
+        main: { url: "http://b:2", token: "ta", relay: true },
+        only_s: { url: "http://s" },
+        only_t: { url: "http://t" },
+      },
+      host: { url: "http://b:2", token: "ta", relay: true },
+    },
+  ),
+  r(
+    "hosts",
+    "unreadable host skipped",
+    { toolHosts: { a: "x", b: { url: "http://b" }, c: null, d: [1] } },
+    { hosts: { b: { url: "http://b" } }, host: {} },
+  ),
+  r("hosts", "section is a list", { toolHosts: [{ url: "http://h" }] }, { hosts: {}, host: {} }),
+  r("hosts", "section is text", { sandboxHosts: "x" }, { hosts: {}, host: {} }),
+  r(
+    "hosts",
+    "extra keys of a host",
+    {
+      toolHosts: {
+        main: { url: "http://h", note: "n", relay: "yes", families: "git", serve: { port: 1, extra: 2 } },
+      },
+    },
+    {
+      hosts: { main: { url: "http://h", families: "git", serve: { port: 1 } } },
+      host: { url: "http://h", families: "git", serve: { port: 1 } },
+    },
+  ),
+  r(
+    "hosts",
+    "own __proto__ key in a host",
+    { mcpServers: {}, toolHosts: { main: { url: "http://h", ["__proto__"]: { token: "x" } } } },
+    { hosts: { main: { url: "http://h" } }, host: { url: "http://h" } },
+  ),
+  r("host token", "text", { toolHosts: { main: { url: "http://h", token: "tok" } } }, "tok"),
+  r(
+    "host token",
+    "bearer prefixed",
+    { toolHosts: { main: { url: "http://h", token: "Bearer tok" } } },
+    "tok",
+  ),
+  r(
+    "host token",
+    "bearer prefixed lower case padded",
+    { toolHosts: { main: { url: "http://h", token: "  bearer   tok " } } },
+    "tok",
+  ),
+  r("host token", "integer", { toolHosts: { main: { url: "http://h", token: 12345 } } }, ""),
+  r("host token", "true", { toolHosts: { main: { url: "http://h", token: true } } }, ""),
+  r("host token", "list", { toolHosts: { main: { url: "http://h", token: ["a"] } } }, ""),
+  r("host token", "null", { toolHosts: { main: { url: "http://h", token: null } } }, ""),
+  r(
+    "host token",
+    "absent falls back to a toolhost Authorization header",
+    {
+      mcpServers: {
+        t: {
+          url: "http://th:1/mcp",
+          headers: { Authorization: "Bearer from-entry" },
+          "x-elpis": { role: "toolhost", families: ["fs"] },
+        },
+      },
+      toolHosts: { main: { url: "http://h" } },
+    },
+    "from-entry",
+  ),
+  r("host url", "text with mount", { toolHosts: { main: { url: "http://h:1/mcp/git/" } } }, "http://h:1"),
+  r("host url", "integer", { toolHosts: { main: { url: 5 } } }, ""),
+  r(
+    "host url",
+    "empty falls back to a toolhost entry",
+    { toolHosts: { main: { url: "" } } },
+    "http://127.0.0.1:8765",
+  ),
+  r("host url", "list", { toolHosts: { main: { url: ["http://h"] } } }, ""),
+  r(
+    "placement",
+    "host by name",
+    { toolHosts: { a: { url: "http://a" }, b: { url: "http://b" } }, placement: { host: "b" } },
+    { host: { url: "http://b" }, hostBaseUrl: "http://b", hostToken: "", placement: { host: "b" } },
+  ),
+  r(
+    "placement",
+    "named host absent falls to main",
+    { toolHosts: { a: { url: "http://a" }, main: { url: "http://m" } }, placement: { host: "zzz" } },
+    { host: { url: "http://m" }, hostBaseUrl: "http://m", hostToken: "", placement: { host: "zzz" } },
+  ),
+  r(
+    "placement",
+    "no main falls to the first declared",
+    { toolHosts: { a: { url: "http://a" }, b: { url: "http://b" } } },
+    { host: { url: "http://a" }, hostBaseUrl: "http://a", hostToken: "", placement: {} },
+  ),
+  r(
+    "placement",
+    "named host is unreadable",
+    { toolHosts: { a: { url: "http://a" }, b: "x" }, placement: { host: "b" } },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: { host: "b" } },
+  ),
+  r(
+    "placement",
+    "main is unreadable",
+    { toolHosts: { main: 5, a: { url: "http://a" } } },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: {} },
+  ),
+  r(
+    "placement",
+    "host integer",
+    { toolHosts: { a: { url: "http://a" } }, placement: { host: 5 } },
+    { host: { url: "http://a" }, hostBaseUrl: "http://a", hostToken: "", placement: { host: "5" } },
+  ),
+  r(
+    "placement",
+    "host true",
+    { toolHosts: { a: { url: "http://a" } }, placement: { host: true } },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: {} },
+  ),
+  r(
+    "placement",
+    "strategy and an extra key",
+    { placement: { strategy: "by_user", host: "m", extra: [1] } },
+    {
+      host: {},
+      hostBaseUrl: "http://127.0.0.1:8765",
+      hostToken: "",
+      placement: { strategy: "by_user", host: "m" },
+    },
+  ),
+  r(
+    "placement",
+    "list",
+    { placement: ["host"] },
+    { host: {}, hostBaseUrl: "", hostToken: "", placement: {} },
+  ),
+  r("placement", "text", { placement: "main" }, { host: {}, hostBaseUrl: "", hostToken: "", placement: {} }),
+  r(
+    "placement",
+    "null",
+    { placement: null },
+    { host: {}, hostBaseUrl: "http://127.0.0.1:8765", hostToken: "", placement: {} },
+  ),
+];
+
+export const ORIGIN_ROWS = [
+  r(
+    "mcp text list",
+    { mcp: "http://a.test, http://b.test ,", cors: null, env: null },
+    {
+      allowed: ["http://a.test", "http://b.test"],
+      ok: ["http://a.test", "HTTP://A.TEST/", "http://a.test/", "http://b.test"],
+    },
+  ),
+  r(
+    "mcp list",
+    { mcp: ["http://a.test", " http://B.test/ "], cors: null, env: null },
+    {
+      allowed: ["http://a.test", "http://b.test"],
+      ok: ["http://a.test", "HTTP://A.TEST/", "http://a.test/", "http://b.test"],
+    },
+  ),
+  r(
+    "mcp list non-text items",
+    { mcp: ["http://a.test", 5, null, true, ["http://x.test"], { a: 1 }], cors: null, env: null },
+    { allowed: [], ok: [] },
+  ),
+  r("mcp object", { mcp: { "http://a.test": true }, cors: null, env: null }, { allowed: [], ok: [] }),
+  r("mcp integer", { mcp: 5, cors: null, env: null }, { allowed: [], ok: [] }),
+  r("mcp true", { mcp: true, cors: null, env: null }, { allowed: [], ok: [] }),
+  r("mcp null", { mcp: null, cors: null, env: null }, { allowed: [], ok: [] }),
+  r("mcp empty text", { mcp: "", cors: null, env: null }, { allowed: [], ok: [] }),
+  r(
+    "cors text list",
+    { mcp: null, cors: "http://a.test,http://c.test", env: null },
+    {
+      allowed: ["http://a.test", "http://c.test"],
+      ok: ["http://a.test", "HTTP://A.TEST/", "http://a.test/", "http://c.test"],
+    },
+  ),
+  r(
+    "cors list",
+    { mcp: null, cors: ["http://c.test"], env: null },
+    { allowed: ["http://c.test"], ok: ["http://c.test"] },
+  ),
+  r("cors object", { mcp: null, cors: { a: 1 }, env: null }, { allowed: [], ok: [] }),
+  r("cors integer", { mcp: null, cors: 7, env: null }, { allowed: [], ok: [] }),
+  r(
+    "env text list",
+    { mcp: null, cors: null, env: "http://e.test; http://f.test, http://g.test" },
+    { allowed: ["http://e.test; http://f.test", "http://g.test"], ok: ["http://g.test"] },
+  ),
+  r(
+    "all three",
+    { mcp: ["http://a.test"], cors: ["http://c.test"], env: "http://e.test" },
+    {
+      allowed: ["http://a.test", "http://c.test", "http://e.test"],
+      ok: ["http://a.test", "HTTP://A.TEST/", "http://a.test/", "http://c.test", "http://e.test"],
+    },
+  ),
+  r(
+    "port wildcard",
+    { mcp: ["http://a.test:*"], cors: null, env: null },
+    { allowed: ["http://a.test:*"], ok: ["http://a.test:8080"] },
+  ),
+  r(
+    "null and empty entries removed",
+    { mcp: ["null", "NULL", "", "  "], cors: null, env: null },
+    { allowed: [], ok: [] },
+  ),
+  r(
+    "bare wildcard and scheme wildcard",
+    { mcp: ["*", "http://*", "*://a.test"], cors: null, env: null },
+    { allowed: ["*", "*://a.test", "http://*"], ok: [] },
+  ),
+];
+
+export const REGISTRY_ROWS = [
+  r("null", null, { synthesized: [], warnings: [] }),
+  r("empty object", {}, { synthesized: [], warnings: [] }),
+  r("text", "x", { synthesized: [], warnings: [] }),
+  r("list", [{ url: "u" }], { synthesized: [], warnings: [] }),
+  r(
+    "entry with url",
+    { a: { transport: "http", url: "http://a/mcp" } },
+    {
+      synthesized: [{ name: "a", type: "http", url: "http://a/mcp", command: "" }],
+      warnings: ["deprecated"],
+    },
+  ),
+  r(
+    "entry with type instead of transport",
+    { a: { type: "sse", url: "http://a/sse" } },
+    { synthesized: [{ name: "a", type: "sse", url: "http://a/sse", command: "" }], warnings: ["deprecated"] },
+  ),
+  r(
+    "transport wins over type",
+    { a: { transport: "sse", type: "http", url: "http://a" } },
+    { synthesized: [{ name: "a", type: "sse", url: "http://a", command: "" }], warnings: ["deprecated"] },
+  ),
+  r(
+    "no transport nor type",
+    { a: { url: "http://a" } },
+    { synthesized: [{ name: "a", type: "http", url: "http://a", command: "" }], warnings: ["deprecated"] },
+  ),
+  r(
+    "entry with command",
+    { a: { transport: "stdio", command: "py" } },
+    { synthesized: [{ name: "a", type: "stdio", url: "", command: "py" }], warnings: ["deprecated"] },
+  ),
+  r(
+    "entry padded name",
+    { " a ": { url: "http://a" } },
+    { synthesized: [{ name: "a", type: "http", url: "http://a", command: "" }], warnings: ["deprecated"] },
+  ),
+  r("empty name", { "": { url: "http://a" }, "  ": { url: "http://b" } }, { synthesized: [], warnings: [] }),
+  r(
+    "entry not an object",
+    { a: "x", b: 5, c: null, d: [1] },
+    {
+      synthesized: [],
+      warnings: [
+        "deprecated",
+        "mcp.local_servers/a : ignored (not an object)",
+        "mcp.local_servers/b : ignored (not an object)",
+        "mcp.local_servers/c : ignored (not an object)",
+        "mcp.local_servers/d : ignored (not an object)",
+      ],
+    },
+  ),
+  r(
+    "builtin flag on a network entry without url",
+    { a: { transport: "sse", builtin: true } },
+    {
+      synthesized: [],
+      warnings: ["deprecated", "a : unknown key ignored (builtin)", "a : serveur réseau sans url — ignoré"],
+    },
+  ),
+  r(
+    "extra keys and secrets",
+    { a: { transport: "sse", url: "http://a", headers: { Authorization: "Bearer s" }, env: { K: 1 } } },
+    {
+      synthesized: [
+        {
+          name: "a",
+          type: "sse",
+          url: "http://a",
+          command: "",
+          env: { K: "1" },
+          headers: { Authorization: "Bearer s" },
+        },
+      ],
+      warnings: ["deprecated"],
+    },
+  ),
+  r(
+    "local-tools override only",
+    { "local-tools": { transport: "sse", port: 9000 } },
+    { synthesized: [], warnings: [] },
+  ),
+  r(
+    "local-tools with extra key",
+    { "local-tools": { extra: "kept", transport: "sse", port: 9000, host: "h" } },
+    { synthesized: [], warnings: [] },
+  ),
+  r(
+    "local-tools plus another",
+    { "local-tools": { port: 9001 }, a: { url: "http://a" } },
+    { synthesized: [{ name: "a", type: "http", url: "http://a", command: "" }], warnings: ["deprecated"] },
+  ),
+];
+
+describe("manifest file: version, server keys, names, hosts, placement", () => {
+  for (const [group, label, patch, expected] of FILE_ROWS)
+    it(`${group}: ${label}`, () => {
+      const manifest = HOST_GROUPS.has(group) ? { mcpServers: OK_SERVER, ...(patch as Dict) } : patch;
+      expect(project(group, loadManifest(JSON.stringify(manifest)))).toEqual(expected);
+    });
+
+  it("a secret substituted into an entry never reaches the warnings, the errors or the log", () => {
+    process.env["CHAR_SECRET"] = "s3cr3t-value-9f2";
+    const text = JSON.stringify({
+      mcpServers: {
+        ok: { url: "http://h/mcp", headers: { Authorization: "Bearer ${env:CHAR_SECRET}" } },
+        bad: { url: "http://h/mcp", enabled: "${env:CHAR_SECRET}", headers: { A: "${env:CHAR_MISSING}" } },
+      },
+      toolHosts: { main: { url: "http://h", token: "${env:CHAR_SECRET}" } },
+    });
+    journal.length = 0;
+    try {
+      const out = loadManifest(text);
+      expect("thrown" in out).toBe(false);
+      expect(JSON.stringify([(out as Loaded).warnings, (out as Loaded).errors])).not.toContain(
+        "s3cr3t-value-9f2",
+      );
+      expect(journal.map((l) => l.message).join("\n")).not.toContain("s3cr3t-value-9f2");
+    } finally {
+      delete process.env["CHAR_SECRET"];
+    }
+  });
+
+  it("an unreadable file reference warns with its path, never its content", () => {
+    const text = JSON.stringify({ mcpServers: { a: { url: "u", headers: { A: "${file:missing.txt}" } } } });
+    const out = loadManifest(text);
+    expect(out).toMatchObject({ servers: ["a"] });
+    expect((out as Loaded).warnings).toContain("fichier illisible : missing.txt");
+  });
+});
+
+describe("allowed origins", () => {
+  afterEach(() => {
+    delete process.env["LOCAL_MCP_ALLOWED_ORIGINS"];
+    writeFileSync(path.join(DOSSIER_TEST, "config.json"), "{}");
+    invalidateConfigCache();
+  });
+
+  it("an absent or blank Origin passes, whatever is configured", () => {
+    for (const o of [null, undefined, "", "   "]) expect(originAllowed(o)).toBe(true);
+  });
+
+  it("allowed set and verdicts per configured form", () => {
+    for (const [label, cfg, expected] of ORIGIN_ROWS) {
+      const c = cfg as { mcp: unknown; cors: unknown; env: string | null };
+      writeFileSync(
+        path.join(DOSSIER_TEST, "config.json"),
+        JSON.stringify({ mcp: { allowed_origins: c.mcp }, app: { cors_origins: c.cors } }),
+      );
+      invalidateConfigCache();
+      if (c.env === null) delete process.env["LOCAL_MCP_ALLOWED_ORIGINS"];
+      else process.env["LOCAL_MCP_ALLOWED_ORIGINS"] = c.env;
+      const ok = PROBES.filter((p) => originAllowed(p)).map((p) => (p.length > 100 ? "long" : p));
+      expect({ allowed: [...allowedOrigins()].sort(), ok }, label).toEqual(expected);
+    }
+  });
+});
+
+describe("deprecated registry mcp.local_servers", () => {
+  it("the synthesized manifest per registry form", () => {
+    for (const [label, raw, expected] of REGISTRY_ROWS) {
+      const restoreConfig = surchargerConfig({
+        LOCAL_MCP_SERVERS_RAW: raw as never,
+        LOCAL_MCP_HOST: "127.0.0.1",
+        LOCAL_MCP_PORT: 8765,
+      } as Partial<Reglages>);
+      const root = makeRoot({});
+      process.env["APP_MCP_MANIFEST"] = path.join(root, "none.json");
+      const restore = reglerEnvironnementManifeste({ racine: root, python: "/py", node: "/node" });
+      oublierManifeste();
+      try {
+        const m = reload();
+        const synthesized = [...m.servers.values()]
+          .filter((e) => e.name !== "elpis-tools")
+          .map((e) => ({
+            name: e.name,
+            type: e.type,
+            url: e.url,
+            command: e.command,
+            ...(Object.keys(e.env).length > 0 ? { env: e.env } : {}),
+            ...(Object.keys(e.headers).length > 0 ? { headers: e.headers } : {}),
+          }));
+        const warnings = m.warnings
+          .filter((w) => !w.startsWith("sans mcp.json"))
+          .map((w) => (w.startsWith("config.json") ? "deprecated" : w));
+        expect({ synthesized, warnings }, label).toEqual(expected);
+      } finally {
+        restore();
+        restoreConfig();
+        delete process.env["APP_MCP_MANIFEST"];
+        oublierManifeste();
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  });
+});

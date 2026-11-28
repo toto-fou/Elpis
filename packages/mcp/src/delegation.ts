@@ -38,7 +38,7 @@ export function delegationToken(
   );
 }
 
-/** Revendications d'un jeton `dlg_` valide (signature, audience, horodatage, compte non vide), sinon `null`. */
+/** Claims of a valid `dlg_` token (signature, audience, timestamp, a non-empty text `sub`), otherwise `null`. */
 export function verifyDelegation(
   token: string | null | undefined,
   serviceToken: string | null | undefined,
@@ -49,6 +49,7 @@ export function verifyDelegation(
     aud: DELEGATION_AUDIENCE,
     ...(options.now === undefined ? {} : { now: options.now }),
   });
-  if (claims === null || !strPy(ou(lire(claims, "sub"), "")).trim()) return null;
+  const sub = claims === null ? undefined : claims["sub"];
+  if (claims === null || typeof sub !== "string" || sub.trim() === "") return null;
   return claims;
 }

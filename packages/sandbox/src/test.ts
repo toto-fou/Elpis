@@ -3,6 +3,8 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+export { executorsSection } from "./raw-section";
+
 /** Script shell : `$FAUX_DOCKER/<nom>.run` = argv du `docker run` ; `sans-image`, `demon-ko`, `run-ko` changent les réponses ; chaque appel journalisé. */
 const SCRIPT = `#!/bin/sh
 d="$FAUX_DOCKER"

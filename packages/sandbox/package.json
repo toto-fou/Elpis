@@ -15,6 +15,7 @@
     "@elpis/common": "*",
     "@elpis/config": "*",
     "@elpis/security": "*",
-    "@elpis/locks": "*"
+    "@elpis/locks": "*",
+    "zod": "4.6.7"
   }
 }

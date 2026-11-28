@@ -2,6 +2,7 @@
 /** packages/mcp/src/index.ts — point d'entrée de @elpis/mcp : pool unique, manifeste, familles, serveurs des comptes, origines, délégation. */
 export * from "./familles";
 export * from "./manifeste";
+export type { HostDescriptor, Placement } from "./manifest-schema";
 export {
   appliquerSecretsPerso,
   AUTH_MODES,
@@ -19,7 +20,6 @@ export {
   headerNameOk,
   HTTP_TYPES,
   ID_PREFIX,
-  idSecretServeur,
   InvalidPair,
   listShared,
   MAX_PAIR_NAME,
@@ -66,7 +66,7 @@ export type {
   RepriseHeritee,
 } from "./serveurs";
 export * from "./coffre";
-export { localServers } from "./registre-local";
+export { idSecretServeur } from "./stored-server-schema";
 export * from "./origines";
 export * from "./delegation";
 export {
@@ -113,4 +113,6 @@ export {
 export * from "./invalidation";
 export { brancherGardeUrl, brancherJournal, deConfiance, marquerConfiance } from "./ports";
 export * from "./schema-json";
+export { toolCallResultSchema } from "./tool-result";
+export type { ToolCallResult } from "./tool-result";
 export type { FabriqueJournal, GardeUrl, Journal } from "./ports";

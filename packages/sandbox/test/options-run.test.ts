@@ -10,6 +10,7 @@ import { isErrno } from "@elpis/common";
 import { configBacDepuis, sandboxAdminConfigDepuis, UserSandbox } from "../src/index";
 import { argsRunPermis, verifierMontages } from "../src/options-run";
 import { dossierTemporaire, FauxCli } from "./aides";
+import { executorsSection } from "../src/test";
 
 /** /srv utilisable pour un essai sur le vrai disque : présent, à root, non modifiable par un autre compte, sous une racine de même. */
 const SRV_SUR = ["/", "/srv"].every((d) => {
@@ -437,7 +438,9 @@ describe("lecture de config.json et docker run", () => {
   it("options hors liste retirées et signalées une par une, les permises gardées dans l'ordre", () => {
     const avis: string[] = [];
     const cfg = configBacDepuis(
-      { extra_run_args: ["--shm-size=1g", "--privileged", "--env", "LD_PRELOAD=/x.so", "--hostname=b"] },
+      executorsSection({
+        extra_run_args: ["--shm-size=1g", "--privileged", "--env", "LD_PRELOAD=/x.so", "--hostname=b"],
+      }),
       (m) => avis.push(m),
     );
     expect(cfg.extra_run_args).toEqual(["--shm-size=1g", "--hostname=b"]);
@@ -456,14 +459,14 @@ describe("lecture de config.json et docker run", () => {
       { extra_run_args: null },
     ]) {
       const avis: string[] = [];
-      expect(configBacDepuis(brut, (m) => avis.push(m)).extra_run_args).toEqual([]);
+      expect(configBacDepuis(executorsSection(brut), (m) => avis.push(m)).extra_run_args).toEqual([]);
       expect(avis).toEqual([]);
     }
   });
 
   it("docker run : les options gardées arrivent sous la forme vérifiée, juste avant l'image", () => {
     const cfg = sandboxAdminConfigDepuis(
-      { extra_run_args: ["--shm-size", "2g", "-e", "A=1", "--cap-add=NET_ADMIN"] },
+      executorsSection({ extra_run_args: ["--shm-size", "2g", "-e", "A=1", "--cap-add=NET_ADMIN"] }),
       () => undefined,
     );
     const sb = new UserSandbox(1, "alice", path.join(tmp, "work"), cfg, null, { cli: new FauxCli() });

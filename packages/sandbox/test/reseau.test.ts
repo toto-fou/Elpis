@@ -19,6 +19,7 @@ import {
 import { argvCreationReseau, DNS_DE_GARDE, FORMAT_RESEAU, RESEAU_CONFORME } from "../src/reseau";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
+import { executorsSection } from "../src/test";
 
 const PROFILS = [
   { id: "isolated", name: "Isolé", mode: "none" },
@@ -64,7 +65,7 @@ afterEach(() => {
 
 function bac(profil: string, regles: Regle[] = []) {
   const cli = new FauxCli(regles);
-  const cfg = sandboxAdminConfigDepuis({ network_profiles: PROFILS }, () => undefined);
+  const cfg = sandboxAdminConfigDepuis(executorsSection({ network_profiles: PROFILS }), () => undefined);
   const sb = new UserSandbox(1, "alice", travail, cfg, profil, { cli, resoudreDomaines: async () => ({}) });
   return { sb, cli };
 }

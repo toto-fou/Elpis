@@ -101,6 +101,7 @@ export interface Requetes {
   usernames: Resultat[];
   utilisateurs: Resultat[];
   profils: Resultat[];
+  imposes: Resultat[];
 }
 
 export const vecteurs = JSON.parse(

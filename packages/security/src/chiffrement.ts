@@ -4,7 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes }
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
-import { encodeUtf8Strict, trimKeyText } from "@elpis/common";
+import { encodeUtf8Strict, journalDe, trimKeyText, warnThrottled } from "@elpis/common";
 import { UNREADABLE } from "@elpis/config";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
@@ -228,13 +228,13 @@ function codeErreur(e: unknown): unknown {
   return (e as { code?: unknown } | null)?.code;
 }
 
-function texteErreur(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
+/** Why a key source gives no key: the file is missing, cannot be read, or holds no usable key text. */
+type Refusal = "missing" | "unreadable" | "malformed";
 
-type LectureCle = { absent: true } | { absent: false; texte: string | null; motif: string };
+type LectureCle =
+  { absent: true } | { absent: false; texte: string | null; reason: Exclude<Refusal, "missing"> };
 
-/** `_lire_cle` : absent sur ENOENT/ENOTDIR seulement ; texte `null` (et motif) si illisible ou vide. */
+/** `_lire_cle`: absent on ENOENT/ENOTDIR only; text `null` with its reason class when unreadable, not UTF-8 or blank. */
 function lireCle(fichier: string): LectureCle {
   let octets: Buffer;
   try {
@@ -242,12 +242,25 @@ function lireCle(fichier: string): LectureCle {
   } catch (e) {
     const code = codeErreur(e);
     if (code === "ENOENT" || code === "ENOTDIR") return { absent: true };
-    return { absent: false, texte: null, motif: `illisible (${texteErreur(e)})` };
+    return { absent: false, texte: null, reason: "unreadable" };
   }
   const decoded = decodeUtf8Strict(octets);
-  if (decoded === undefined) return { absent: false, texte: null, motif: "illisible (UTF-8 invalide)" };
+  if (decoded === undefined) return { absent: false, texte: null, reason: "malformed" };
   const texte = trimKeyText(decoded.replace(/\r\n?/g, "\n"));
-  return { absent: false, texte: texte || null, motif: "vide" };
+  return { absent: false, texte: texte || null, reason: "malformed" };
+}
+
+const CONFIG_SOURCE = "app.encryption_key (config.json)";
+const KEY_FILE_SOURCE = "the key file next to the database";
+
+/** Throttled warning naming the refused source and the reason class, never the key nor the file content. */
+function refuse(origin: string, reason: Refusal): null {
+  warnThrottled(
+    `legacy master key: ${origin} refused (${reason})`,
+    new Error("no master key"),
+    journalDe("encryption"),
+  );
+  return null;
 }
 
 let source: SourceCle | null = null;
@@ -259,24 +272,27 @@ export function configurerChiffrement(s: SourceCle): void {
   lecteur = null;
 }
 
-/** Clé d'un fichier lisible et valide, `null` sinon (rien n'est journalisé ni créé). */
-function cleDuFichierSansCreer(fichier: string): string | null {
+/** Key of a readable file holding key text, never created; otherwise a traced refusal, except a missing file when `missingRefused` is false. */
+function cleDuFichierSansCreer(fichier: string, origin: string, missingRefused: boolean): string | null {
   const lue = lireCle(fichier);
-  return !lue.absent && lue.texte ? coerceToFernetKey(lue.texte) : null;
+  if (lue.absent) return missingRefused ? refuse(origin, "missing") : null;
+  return lue.texte ? coerceToFernetKey(lue.texte) : refuse(origin, lue.reason);
 }
 
-/** Clé maître déjà posée (env, config.json, fichier lisible), jamais créée ; `null` sinon. */
+/** Master key already set (environment, config.json, readable key file), never created; `null` otherwise, the refused source traced (a missing key file next to the database means no legacy key, not traced). */
 function cleExistante(s: SourceCle): string | null {
   const env = texteDefini(s.cleEnv);
-  if (env) return env.isWellFormed() ? coerceToFernetKey(env) : null;
-  if (s.cleConfig === UNREADABLE) return null;
+  if (env) return env.isWellFormed() ? coerceToFernetKey(env) : refuse("APP_ENCRYPTION_KEY", "malformed");
+  if (s.cleConfig === UNREADABLE) return refuse(CONFIG_SOURCE, "malformed");
   const json = texteDefini(s.cleConfig);
-  if (json) return json.isWellFormed() ? coerceToFernetKey(json) : null;
+  if (json) return json.isWellFormed() ? coerceToFernetKey(json) : refuse(CONFIG_SOURCE, "malformed");
   const explicite = texteDefini(s.fichierExplicite);
-  if (explicite) return isAbsolute(explicite) ? cleDuFichierSansCreer(explicite) : null;
-  if (!isAbsolute(s.fichierCle)) return null;
-  const lue = lireCle(s.fichierCle);
-  return !lue.absent && lue.texte ? coerceToFernetKey(lue.texte) : null;
+  if (explicite)
+    return isAbsolute(explicite)
+      ? cleDuFichierSansCreer(explicite, "APP_ENCRYPTION_KEY_PATH", true)
+      : refuse("APP_ENCRYPTION_KEY_PATH", "malformed");
+  if (!isAbsolute(s.fichierCle)) return refuse(KEY_FILE_SOURCE, "malformed");
+  return cleDuFichierSansCreer(s.fichierCle, KEY_FILE_SOURCE, false);
 }
 
 /** Cipher of the master key already set, kept once found until the source changes; never a new key (it would open no stored token). */

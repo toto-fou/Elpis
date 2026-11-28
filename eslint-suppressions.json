@@ -56,7 +56,7 @@
   },
   "apps/core/src/admin/config.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/admin/executeurs.ts": {
@@ -76,7 +76,7 @@
   },
   "apps/core/src/admin/routes-audit.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/admin/routes-base.ts": {
@@ -91,12 +91,7 @@
   },
   "apps/core/src/admin/routes-config.ts": {
     "elpis/no-python-shim": {
-      "count": 19
-    }
-  },
-  "apps/core/src/admin/routes-executeurs.ts": {
-    "elpis/no-python-shim": {
-      "count": 6
+      "count": 2
     }
   },
   "apps/core/src/admin/routes-identite.ts": {
@@ -104,47 +99,12 @@
       "count": 1
     }
   },
-  "apps/core/src/admin/routes-images.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/core/src/admin/routes-integrations.ts": {
-    "elpis/no-python-shim": {
-      "count": 12
-    }
-  },
-  "apps/core/src/admin/routes-llm.ts": {
-    "elpis/no-python-shim": {
-      "count": 8
-    }
-  },
   "apps/core/src/admin/routes-rattachement.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "apps/core/src/admin/routes-runs.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/admin/routes-sauvegarde.ts": {
-    "elpis/no-python-shim": {
-      "count": 8
-    }
-  },
-  "apps/core/src/admin/routes-securite.ts": {
-    "elpis/no-python-shim": {
-      "count": 6
-    }
-  },
   "apps/core/src/admin/routes-skins.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/core/src/admin/routes-vue.ts": {
     "elpis/no-python-shim": {
       "count": 4
     }

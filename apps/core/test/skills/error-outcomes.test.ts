@@ -123,12 +123,24 @@ describe("scope given in a request body", () => {
       payload: JSON.stringify(corps),
     });
 
-  it("a truthy scope that is not text answers 500, a falsy one is the default scope, a text that is not a scope answers 400", async () => {
-    for (const scope of [5, true, ["user"], { a: 1 }]) {
+  it("a scope that is not text is the layer's 422, an empty one is the default scope, a text that is not a scope answers 400", async () => {
+    for (const scope of [5, true, ["user"], { a: 1 }, 0, false, [], {}]) {
       const r = await post({ name: "un", body: "corps", scope });
-      expect([r.statusCode, r.body], JSON.stringify(scope)).toEqual([500, "Internal Server Error"]);
+      expect([r.statusCode, r.json()], JSON.stringify(scope)).toEqual([
+        422,
+        {
+          detail: [
+            {
+              type: "invalid_type",
+              loc: ["body", "scope"],
+              msg: "type invalide (texte attendu)",
+              input: null,
+            },
+          ],
+        },
+      ]);
     }
-    for (const [i, scope] of [0, false, [], {}].entries()) {
+    for (const [i, scope] of ["", null].entries()) {
       const r = await post({ name: `defaut${i}`, body: "corps", scope });
       expect([r.statusCode, JSON.parse(r.body).source], JSON.stringify(scope)).toEqual([200, "user"]);
     }

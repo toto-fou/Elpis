@@ -26,6 +26,7 @@ import { comptesSkills, installerComptesSkills } from "../src/skills/ports";
 import { appTest, journalMuet } from "./aides";
 import { ecrireArbre, empreinteArbre, poserEnv } from "./skills/arbre";
 import type { ContenuArbre } from "./skills/arbre";
+import { nativeLayerReply } from "./native-layer-replies";
 
 type Reponse = {
   statut: number;
@@ -117,6 +118,52 @@ function appSkills(base: Base, dep: Partial<DependancesSkills>): Promise<Fastify
   });
 }
 
+/** Retired rows whose old reading changed the scenario's state: the body is sent in the JSON form the old layer read it as. */
+const NATIVE_BODIES: Readonly<Record<number, unknown>> = {
+  // Tags that are not text were their Python spelling.
+  40: { name: "Tags", body: "b", tags: ["1", "2.5", "True", "None", "{'a': 1}", " t ", ""] },
+};
+
+/** Replies of the native HTTP layer where the old one answered otherwise, by step (the mirror is the recording's). */
+const NATIVE_REPLIES: Readonly<Record<number, { statut: number; corps: string }>> = {
+  // A body that is not an object: the layer's 422.
+  32: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  // An unreadable body is the layer's one 400; it was read as an empty object.
+  33: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
+  // A scope that is not text is a 422; it was a 500.
+  35: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","scope"],"msg":"type invalide (texte attendu)","input":null}]}',
+  },
+  // A text part where a file is expected: the layer's 422 for an object.
+  70: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["body","file"],"msg":"type invalide (objet attendu)","input":null}]}',
+  },
+  // The query is read before the form: its 422 comes alone.
+  ...Object.fromEntries(
+    [81, 82].map((i) => [
+      i,
+      {
+        statut: 422,
+        corps:
+          '{"detail":[{"type":"invalid_type","loc":["query","overwrite"],"msg":"type invalide (booléen attendu)","input":null}]}',
+      },
+    ]),
+  ),
+  73: {
+    statut: 422,
+    corps:
+      '{"detail":[{"type":"invalid_type","loc":["query","overwrite"],"msg":"type invalide (booléen attendu)","input":null}]}',
+  },
+};
+
 function requete(nom: string, methode: string, chemin: string, corps: unknown) {
   const headers: Record<string, string> = { "x-uid": String(V.ids[nom]) };
   let payload: Buffer | undefined;
@@ -151,7 +198,8 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
     },
     async () => {
       const { app, racine } = banc;
-      for (const [i, [nom, methode, chemin, corps, statutTs]] of V.etapes.entries()) {
+      for (const [i, [nom, methode, chemin, recordedBody, statutTs]] of V.etapes.entries()) {
+        const corps = Object.hasOwn(NATIVE_BODIES, i) ? NATIVE_BODIES[i] : recordedBody;
         const r = await app.inject(requete(nom, methode, chemin, corps));
         const attendu = V.reponses[i] as Reponse;
         if (statutTs !== undefined) {
@@ -167,7 +215,13 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
           vu.zip = zip.membres.map((m) => [m.nom, zip.lire(m).toString("utf8")]);
           vu.disposition = String(r.headers["content-disposition"]);
         } else vu.corps = r.body.replaceAll(racine, "<R>");
-        expect(vu, `étape ${i} : ${nom} ${methode} ${chemin}`).toEqual(withTextNumbers(attendu));
+        const recorded = withTextNumbers(attendu);
+        const native =
+          NATIVE_REPLIES[i] ??
+          (recorded.corps === undefined
+            ? undefined
+            : nativeLayerReply({ statut: recorded.statut, corps: recorded.corps }));
+        expect(vu, `étape ${i} : ${nom} ${methode} ${chemin}`).toEqual({ ...recorded, ...native });
       }
     },
   );

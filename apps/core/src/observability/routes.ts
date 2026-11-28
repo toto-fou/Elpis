@@ -16,9 +16,10 @@ import {
   versFlottantPy,
   warnThrottled,
   safeSlice,
+  trimWhiteSpace,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configFile, sousVerrouConfigJson, trimWhiteSpace, writeConfigJson } from "@elpis/config";
+import { configFile, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
 import { lireConfigPourEcrire } from "../admin/aides";
 import { sectionDict } from "../admin/securite";

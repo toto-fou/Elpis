@@ -2,7 +2,8 @@
 /** packages/sandbox/src/image.ts — image des conteneurs : image livrée, image tierce de config.json, archive hors ligne (`_user_sandbox.py`, `_image_loader.py`). */
 import { statSync } from "node:fs";
 
-import { pyJoin, pyPath, racineDepot, trimWhiteSpace } from "@elpis/config";
+import { trimWhiteSpace } from "@elpis/common";
+import { pyJoin, pyPath, racineDepot } from "@elpis/config";
 
 /** Image livrée avec cette version d'Elpis (`deploy/docker/sandbox`). */
 export const DEFAULT_IMAGE = "elpis/sandbox:1.8.0";

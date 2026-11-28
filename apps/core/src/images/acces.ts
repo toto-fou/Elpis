@@ -2,7 +2,7 @@
 /** apps/core/src/images/acces.ts — qui peut générer (instance, groupes autorisés, cases du compte) et préférences ramenées aux limites du moteur (shared_infra/image/access.py). */
 import { getUserGroups, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import { integerFromText } from "@elpis/config";
+import { integerFromText } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { z } from "zod";
 

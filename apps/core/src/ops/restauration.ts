@@ -18,8 +18,9 @@ import {
   pyJsonDumps,
   pyJsonLoads,
   versFlottantPy,
+  decimalFromText,
 } from "@elpis/common";
-import { config, decimalFromText, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
+import { config, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
 import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";

@@ -13,8 +13,9 @@ import {
   warnThrottled,
   safeSlice,
   trimEndChars,
+  trimWhiteSpace,
 } from "@elpis/common";
-import { configFile, trimWhiteSpace, UNREADABLE } from "@elpis/config";
+import { configFile, UNREADABLE } from "@elpis/config";
 import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 
 import { pinnedAddressesSchema } from "./docker-inspect-schema";

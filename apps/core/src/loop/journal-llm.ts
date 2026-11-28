@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/journal-llm.ts — journal des échanges avec le moteur (table `llm_calls`, anneau borné) lu par la console « Trafic LLM » ; capture best-effort, jamais le raisonnement. */
-import { FlottantPy, integerFromText, pyJsonDumps, estDict, safeSlice, warnThrottled } from "@elpis/common";
-import { config, trimWhiteSpace } from "@elpis/config";
+import {
+  FlottantPy,
+  integerFromText,
+  pyJsonDumps,
+  estDict,
+  safeSlice,
+  warnThrottled,
+  trimWhiteSpace,
+} from "@elpis/common";
+import { config } from "@elpis/config";
 import type { Valeur } from "@elpis/db";
 
 import { base } from "../base";

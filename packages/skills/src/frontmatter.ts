@@ -8,8 +8,9 @@ import {
   trimChars,
   trimStartChars,
   veritePy,
+  decimalFromText,
+  integerFromText,
 } from "@elpis/common";
-import { decimalFromText, integerFromText } from "@elpis/config";
 
 export { FlottantPy };
 

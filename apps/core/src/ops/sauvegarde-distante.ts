@@ -38,6 +38,7 @@ import {
   warnThrottled,
   safeSlice,
   trimEndChars,
+  trimWhiteSpace,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -48,7 +49,6 @@ import {
   pyJoin,
   readJsonFile,
   sousVerrouConfigJson,
-  trimWhiteSpace,
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";

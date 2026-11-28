@@ -4,8 +4,8 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { isErrno, reprPy, warnThrottled, trimEndChars } from "@elpis/common";
-import { config, envInt, envText, pyJoin, pyPath, realpathPy, trimWhiteSpace } from "@elpis/config";
+import { isErrno, reprPy, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
+import { config, envInt, envText, pyJoin, pyPath, realpathPy } from "@elpis/config";
 import {
   compilerSchema,
   erreursSchema,

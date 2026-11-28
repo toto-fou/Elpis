@@ -2,7 +2,7 @@
 /** apps/core/src/context/config-contexte.ts — textes et réglages injectés au LLM (`context_config.json`), chargés au démarrage : défaut = littéral de l'appelant. */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, bestEffort, isErrno, warnThrottled } from "@elpis/common";
+import { comparePointsDeCode, bestEffort, isErrno, warnThrottled, trimWhiteSpace } from "@elpis/common";
 import {
   cheminContextConfig,
   config,
@@ -14,7 +14,6 @@ import {
   textNodeAt,
   toolEntryOf,
   toolsSwitchedOff,
-  trimWhiteSpace,
   UNREADABLE,
 } from "@elpis/config";
 import type { ContextConfigFile, ErrorLabel, TextNode, TextPath } from "@elpis/config";

@@ -4,9 +4,16 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { comparePointsDeCode, estDict, pyJsonDumps, safeSlice, warnThrottled } from "@elpis/common";
+import {
+  comparePointsDeCode,
+  estDict,
+  pyJsonDumps,
+  safeSlice,
+  warnThrottled,
+  decimalFromText,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, decimalFromText, readJsonFile } from "@elpis/config";
+import { config, readJsonFile } from "@elpis/config";
 
 import { journal } from "../journal";
 import { parseCategoryRegistry } from "./category-registry-schema";

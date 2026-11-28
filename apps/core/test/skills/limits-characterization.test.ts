@@ -30,16 +30,15 @@ describe("size limits from the environment", () => {
     [" 1000 ", 1000],
     ["+1000", 1000],
     ["0", 0],
-    ["1_000", 1000],
   ];
   it.each(READ)("%j", async (text, expected) => {
     vi.stubEnv("SKILL_FILE_MAX_BYTES", text);
     expect((await limits())[0]).toBe(expected);
   });
 
-  const REFUSED = ["", "  ", "12abc", "1.5", "1e3", "abc", "0x10"];
-  it.each(REFUSED)("%j makes the module fail to load", async (text) => {
+  const DEFAULT_FORMS = ["", "  ", "12abc", "1.5", "1e3", "abc", "0x10", "1_000"];
+  it.each(DEFAULT_FORMS)("%j gives the default", async (text) => {
     vi.stubEnv("SKILL_ZIP_MAX_FILES", text);
-    await expect(limits()).rejects.toThrow();
+    expect((await limits())[3]).toBe(500);
   });
 });

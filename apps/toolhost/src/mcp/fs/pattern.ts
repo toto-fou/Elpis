@@ -289,10 +289,17 @@ export function toRegExp(p: ModelPattern): RegExp {
   return new RegExp(p.source, `${p.flags}g`);
 }
 
-/** A predicate: does the pattern match anywhere in a text? */
+/** A predicate: does the pattern match anywhere in a text (never on an empty match between the two halves of a surrogate pair)? */
 export function matcher(p: ModelPattern): (text: string) => boolean {
-  const re = new RegExp(p.source, p.flags);
-  return (text) => re.test(text);
+  const re = toRegExp(p);
+  return (text) => {
+    re.lastIndex = 0;
+    for (let m = re.exec(text); m !== null; m = re.exec(text)) {
+      if (m[0] !== "" || !insidePair(text, m.index)) return true;
+      re.lastIndex = m.index + 1;
+    }
+    return false;
+  };
 }
 
 const TEMPLATE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r", "\\": "\\" };

@@ -1,0 +1,1 @@
+- The background job limits (`executors.jobs` of config.json) are read through the config.json schema: an unreadable key takes its default with one warning, and a boolean written for a limit is no longer read as the number 1.

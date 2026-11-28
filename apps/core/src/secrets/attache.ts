@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/secrets/attache.ts — secrets attachés à une conversation (`chats.meta_json.secrets` de la conversation racine) : lecture, remplacement contrôlé et journalisé, héritage des sous-agents (`racine#task-…`), runs de routine (politique seule). */
-import { poserCle, warnThrottled } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { GENRES_ATTACHABLES, SECRETS_ATTACHES_MAX } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";
@@ -183,7 +183,7 @@ export async function remplacerSecretsAttaches(
     let precedents: number[] = [];
     const ecrit = await mergeMetaJson(base, uid, racine, (meta) => {
       precedents = idsDeMeta(meta);
-      poserCle(meta, "secrets", ids);
+      meta["secrets"] = ids;
     });
     if (!ecrit) return null;
     await journaliserChangement(base, uid, racine, precedents, ids, acteur);

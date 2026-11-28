@@ -19,9 +19,9 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { AgentClient } from "@elpis/fichiers";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { oublierManifeste } from "@elpis/mcp";
 
 import { remplacerBase } from "../../../core/src/base";
-import { oublierHotes } from "../../../core/src/relay/hotes";
 import { portTravailHote } from "../../../core/src/ops/travail-hote";
 import { EcrivainZip, LecteurZip } from "../../../core/src/ops/zip-disque";
 import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
@@ -60,7 +60,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
         placement: { strategy: "single", host: "main" },
       }),
     );
-    oublierHotes();
+    oublierManifeste();
   }
 
   beforeAll(async () => {
@@ -82,7 +82,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
     await bac?.arreter();
     vi.unstubAllEnvs();
     remplacerBase(undefined);
-    oublierHotes();
+    oublierManifeste();
     restaurer();
     invalidateConfigCache();
     await t?.fermer();
@@ -188,7 +188,7 @@ describe.skipIf(!PYTHON)("core TS → hôte TS : /work des comptes", () => {
 
   it("aucun hôte déclaré : /work non sauvegardé", async () => {
     writeFileSync(path.join(dossier, "mcp.json"), JSON.stringify({ version: 1, mcpServers: {} }));
-    oublierHotes();
+    oublierManifeste();
     const r = await zipDe();
     expect(r.ok).toBe(false);
     expect(r.skipped).toEqual(["sandboxes/alice/work — hôte d'outils non déclaré : /work non sauvegardé"]);

@@ -15,19 +15,17 @@ import {
   groupeDonnees,
   reprPy,
   sansAccentsPy,
-  strPy,
   BLANC_PY,
   trimChars,
   trimStartChars,
   bestEffort,
   isErrno,
   warnThrottled,
-  intPy,
   poserCle,
   safeSlice,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
-import { config, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, envInt, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
 import {
   comparerChemins,
   copytree,
@@ -891,9 +889,9 @@ export async function syncUserMirror(uid: number | null): Promise<void> {
 }
 
 /** Dossier d'un skill perso par slug ou id qualifié ; le chemin finissant par l'id gagne, sinon le premier trié. */
-export async function findUserSkillDir(userSkillsDir: string, ident: unknown): Promise<string | null> {
+export async function findUserSkillDir(userSkillsDir: string, ident: string): Promise<string | null> {
   const store = pyPath(userSkillsDir);
-  const parts = strPy(veriteFrontmatter(ident) ? ident : "")
+  const parts = ident
     .split("/")
     .filter((p) => p.trim())
     .map((p) => slugifyName(p));
@@ -920,7 +918,7 @@ export async function findUserSkillDir(userSkillsDir: string, ident: unknown): P
 }
 
 /** Plafond d'un fichier groupé ajouté par `skill_add_file`. */
-export const SKILL_FILE_MAX_BYTES = intPy(process.env["SKILL_FILE_MAX_BYTES"] ?? String(256 * 1024));
+export const SKILL_FILE_MAX_BYTES = envInt(process.env, "SKILL_FILE_MAX_BYTES") ?? 256 * 1024;
 
 /** Écrit un fichier groupé (script, référence…) dans un skill perso existant, au format dossier. */
 export async function addUserSkillFile(
@@ -970,11 +968,9 @@ export async function addUserSkillFile(
 
 // ── Paquets .zip ─────────────────────────────────────────────────────────
 
-export const SKILL_ZIP_MAX_BYTES = intPy(process.env["SKILL_ZIP_MAX_BYTES"] ?? String(25 * 1024 * 1024));
-export const SKILL_ZIP_MAX_UNCOMPRESSED = intPy(
-  process.env["SKILL_ZIP_MAX_UNCOMPRESSED"] ?? String(25 * 1024 * 1024),
-);
-export const SKILL_ZIP_MAX_FILES = intPy(process.env["SKILL_ZIP_MAX_FILES"] ?? "500");
+export const SKILL_ZIP_MAX_BYTES = envInt(process.env, "SKILL_ZIP_MAX_BYTES") ?? 25 * 1024 * 1024;
+export const SKILL_ZIP_MAX_UNCOMPRESSED = envInt(process.env, "SKILL_ZIP_MAX_UNCOMPRESSED") ?? 25 * 1024 * 1024;
+export const SKILL_ZIP_MAX_FILES = envInt(process.env, "SKILL_ZIP_MAX_FILES") ?? 500;
 
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 

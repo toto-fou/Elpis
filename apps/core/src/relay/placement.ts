@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/placement.ts — placement `by_user` des comptes sur les hôtes d'outils (lecture et affectation automatique de placement.py). */
-import { intPy, strPy, lire, texteOu } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import type { HostDescriptor } from "@elpis/mcp";
 
 import { base } from "../base";
 import { journal } from "../journal";
+import { parseHostCountRow, parsePlacementRow } from "./placement-row-schema";
 
-/** Hôte affecté au compte, ou `null` (aucune affectation) ; une erreur de base remonte. */
+/** The host assigned to the account, or `null` (no assignment); a database error or an unreadable assignment is thrown. */
 export async function placementOf(uid: number): Promise<string | null> {
-  const ligne = await base().get<{ host_id: unknown }>(
-    "SELECT host_id FROM sandbox_placements WHERE user_id=?",
-    [uid],
-  );
-  return ligne ? strPy(ligne.host_id) : null;
+  const ligne = await base().get("SELECT host_id FROM sandbox_placements WHERE user_id=?", [uid]);
+  return ligne ? parsePlacementRow(ligne) : null;
 }
 
 /** Nombre de comptes par hôte ; une erreur de base remonte. */
 export async function countsByHost(): Promise<Map<string, number>> {
-  const lignes = await base().all<{ host_id: unknown; n: unknown }>(
-    "SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id",
+  const lignes = await base().all("SELECT host_id, COUNT(*) AS n FROM sandbox_placements GROUP BY host_id");
+  return new Map(
+    lignes.flatMap((l) => {
+      const entry = parseHostCountRow(l);
+      return entry === null ? [] : [entry];
+    }),
   );
-  return new Map(lignes.map((l) => [strPy(l.host_id), intPy(l.n)]));
 }
 
 /** Hôte le moins peuplé, l'ordre de déclaration départageant ; `defaut` si aucun hôte n'a d'URL. */
-export async function leastLoaded(hotes: ReadonlyMap<string, Dict>, defaut = ""): Promise<string> {
-  const ids = [...hotes].filter(([, spec]) => texteOu(lire(spec, "url"), "").trim()).map(([id]) => id);
+export async function leastLoaded(hotes: ReadonlyMap<string, HostDescriptor>, defaut = ""): Promise<string> {
+  const ids = [...hotes].filter(([, spec]) => (spec.url ?? "").trim()).map(([id]) => id);
   if (ids.length === 0) return defaut;
   if (ids.length === 1) return ids[0] ?? defaut;
   const comptes = await countsByHost();
@@ -47,7 +47,7 @@ export async function assign(uid: number, hostId: string): Promise<void> {
 /** `host_for_user` : affectation existante si l'hôte est encore déclaré, sinon le moins chargé, ENREGISTRÉ (effet de bord voulu). */
 export async function hostForUser(
   uid: number,
-  hotes: ReadonlyMap<string, Dict>,
+  hotes: ReadonlyMap<string, HostDescriptor>,
   defaut = "",
 ): Promise<string> {
   const actuel = await placementOf(uid);

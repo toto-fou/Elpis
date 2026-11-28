@@ -4,7 +4,7 @@ import { statSync } from "node:fs";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 
-import { groupeDonnees, strPy, veritePy, isErrno, warnThrottled, estDict, lire } from "@elpis/common";
+import { groupeDonnees, isErrno, warnThrottled } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
 import { Agent, FormData, request } from "undici";
 
@@ -12,6 +12,7 @@ import { journal as journalDomaine } from "../journal";
 import type { Journal } from "../journal";
 import { urlAmont } from "./chemins";
 import { isLoopback, sandboxHostFor } from "./hotes";
+import { historySessionId } from "./host-replies-schema";
 import { decrire } from "./http";
 import { entetesRelais } from "./identite";
 import { archiverDossier } from "./tar";
@@ -129,8 +130,8 @@ export async function ouvrirSessionHistorique(
     });
     const texte = await r.body.text();
     const corps = r.statusCode === 200 ? parseJsonPy(texte) : {};
-    if (estDict(corps) && veritePy(lire(corps, "ok")) && veritePy(lire(corps, "id")))
-      return strPy(lire(corps, "id"));
+    const id = historySessionId(corps);
+    if (id !== null) return id;
     log.warn(`session d'historique non ouverte (${hote.id}) : HTTP ${r.statusCode}`);
   } catch (e) {
     log.warn(`session d'historique non ouverte : ${decrire(e)}`);

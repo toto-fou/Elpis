@@ -2,7 +2,7 @@
 /** apps/core/src/prompts/systeme.ts — message système unique (socle, en-tête d'exécution, lecture seule, mémoire, skills) et fragments de capacité selon les outils actifs ; port de llm_core/_system_prompts.py. */
 import { readdir, stat } from "node:fs/promises";
 
-import { bestEffort, comparePointsDeCode, isErrno, safeSlice, strPy, warnThrottled } from "@elpis/common";
+import { bestEffort, comparePointsDeCode, isErrno, safeSlice, warnThrottled } from "@elpis/common";
 import { config, pyJoin, racineDepot } from "@elpis/config";
 import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
@@ -289,24 +289,22 @@ function fragmentsDuManifeste(): Map<string, string> {
   return out;
 }
 
-function normaliserCategories(actives: Iterable<unknown> | null | undefined): Set<string> {
+function normaliserCategories(actives: Iterable<string>): Set<string> {
   const out = new Set<string>();
-  for (const c of actives ?? []) {
-    const s = strPy(c).trim();
+  for (const c of actives) {
+    const s = c.trim();
     if (s) out.add(s.toLowerCase());
   }
   return out;
 }
 
 /** Vrai si le contexte d'exécution de la sandbox (fichiers, shell, git) est pertinent ce tour. */
-export function capabilityWantsRuntimeContext(actives: Iterable<unknown> | null | undefined): boolean {
+export function capabilityWantsRuntimeContext(actives: Iterable<string>): boolean {
   return [...normaliserCategories(actives)].some((c) => CATEGORIES_FICHIER.has(c));
 }
 
 /** Fragments actifs : étage action (FRAGMENT_TOOLS + spécialisés), étage contenu, puis catégories déclarées inconnues ; `null` si rien. */
-export async function buildCapabilityBlock(
-  actives: Iterable<unknown> | null | undefined,
-): Promise<string | null> {
+export async function buildCapabilityBlock(actives: Iterable<string>): Promise<string | null> {
   const cats = normaliserCategories(actives);
   const stems: string[] = [];
   const declares = reglages.fragmentsManifeste();
@@ -346,9 +344,9 @@ export function buildSkillsIndexBlock(uid: number | null): Promise<string | null
 /** Corps complets des skills désignés, sans index ; un paquet épinglé embarque ses sous-skills (ordre de l'arbre). */
 export async function buildAttachedSkillsBlock(
   uid: number | null,
-  skillIds: Iterable<unknown> | null | undefined,
+  skillIds: readonly string[],
 ): Promise<string | null> {
-  let ids = [...(skillIds ?? [])].map((s) => strPy(s).trim()).filter((s) => s);
+  let ids = skillIds.map((s) => s.trim()).filter((s) => s);
   if (ids.length === 0) return null;
   try {
     const specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });

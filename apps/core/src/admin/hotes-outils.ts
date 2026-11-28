@@ -15,7 +15,6 @@ import {
 import type { Dict } from "@elpis/common";
 import type { HostDescriptor } from "@elpis/mcp";
 import type { Executeur } from "@elpis/db";
-import { z } from "zod";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
@@ -25,6 +24,7 @@ import type { HotesDeclares, SandboxHost } from "../relay/hotes";
 import { entetesRelais } from "../relay/identite";
 import { importedFileCount } from "./host-replies-schema";
 import { assign, placementOf } from "../relay/placement";
+import { parseListedPlacement } from "../relay/placement-row-schema";
 
 const CHAMPS_SANTE = ["families", "tools", "uptime_s", "auth", "service"] as const;
 const DELAI_MIGRATION_S = 600;
@@ -89,14 +89,6 @@ export async function transportsParFamille(
   }
 }
 
-/** One row of `sandbox_placements`: account, host, and the two dates as stored. */
-const placementRowSchema = z.tuple([
-  z.union([z.number().int(), z.bigint().transform(Number)]),
-  z.string(),
-  z.number(),
-  z.number(),
-]);
-
 interface PlacementRow {
   readonly user_id: number;
   readonly host_id: string;
@@ -107,22 +99,18 @@ interface PlacementRow {
 /** Placements sorted by account, dates as Python floats; a row that cannot be read is skipped and warned, an unreadable table gives `[]`. */
 export async function listPlacements(base: Executeur): Promise<PlacementRow[]> {
   try {
-    const lignes = await base.valeurs(
+    const lignes = await base.all(
       "SELECT user_id, host_id, created_at, updated_at FROM sandbox_placements ORDER BY user_id",
     );
     const rows: PlacementRow[] = [];
     for (const ligne of lignes) {
-      const r = placementRowSchema.safeParse(ligne);
-      if (!r.success) {
-        warnThrottled("[admin] sandbox placement row skipped", new Error("unexpected column types"));
-        continue;
-      }
-      const [user_id, host_id, created, updated] = r.data;
+      const r = parseListedPlacement(ligne);
+      if (r === null) continue;
       rows.push({
-        user_id,
-        host_id,
-        created_at: new FlottantPy(created),
-        updated_at: new FlottantPy(updated),
+        user_id: r.user_id,
+        host_id: r.host_id,
+        created_at: new FlottantPy(r.created_at),
+        updated_at: new FlottantPy(r.updated_at),
       });
     }
     return rows;

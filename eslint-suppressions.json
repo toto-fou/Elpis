@@ -11,7 +11,7 @@
   },
   "apps/core/src/accounts/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 12
+      "count": 8
     }
   },
   "apps/core/src/accounts/reglages.ts": {
@@ -26,7 +26,7 @@
   },
   "apps/core/src/accounts/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 7
     }
   },
   "apps/core/src/accounts/suppression.ts": {
@@ -529,7 +529,7 @@
   },
   "apps/core/src/jobs/reglages.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/jobs/rendu.ts": {
@@ -549,7 +549,7 @@
   },
   "apps/core/src/jobs/service.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/llm/acces-moteurs.ts": {
@@ -904,7 +904,7 @@
   },
   "apps/core/src/prompts/systeme.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/rag/acces.ts": {
@@ -1017,17 +1017,17 @@
   },
   "apps/core/src/relay/apercu.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/relay/hotes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/relay/http-routes.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 5
     }
   },
   "apps/core/src/relay/http.ts": {
@@ -1037,7 +1037,7 @@
   },
   "apps/core/src/relay/identite.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 5
     }
   },
   "apps/core/src/relay/index.ts": {
@@ -1045,19 +1045,14 @@
       "count": 2
     }
   },
-  "apps/core/src/relay/placement.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
   "apps/core/src/relay/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/core/src/relay/services.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/routines/cron.ts": {
@@ -1095,11 +1090,6 @@
       "count": 4
     }
   },
-  "apps/core/src/secrets/attache.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/secrets/migration-mcp.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -1107,7 +1097,7 @@
   },
   "apps/core/src/skills/bibliotheque.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 11
     }
   },
   "apps/core/src/skills/chemins.ts": {
@@ -2815,7 +2805,7 @@
   },
   "apps/toolhost/test/interop/core-travail.test.ts": {
     "no-restricted-imports": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/toolhost/test/interop/core.test.ts": {

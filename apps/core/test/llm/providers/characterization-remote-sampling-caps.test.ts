@@ -3,8 +3,8 @@
 import "../environnement-fournisseurs";
 
 // eslint-disable-next-line elpis/no-python-shim -- the decoder's float wrapper is an input form of the override under test
-import { FlottantPy } from "@elpis/common";
-import { describe, expect, it } from "vitest";
+import { brancherJournal, FlottantPy, resetWarnThrottle } from "@elpis/common";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { remoteSampling } from "../../../src/llm/providers/openai-compat";
 
@@ -106,5 +106,57 @@ describe("max_tokens of a remote target", () => {
     ["null", null, SKIPPED],
   ])("%s", (_label, value, expected) => {
     expect(outcomeOf("max_tokens", value)).toEqual(expected);
+  });
+});
+
+describe("a length cap that is present but does not read is traced by its key", () => {
+  const warn = vi.fn();
+  beforeEach(() => {
+    resetWarnThrottle();
+    warn.mockClear();
+    brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
+  });
+  afterEach(() => {
+    brancherJournal(null);
+  });
+
+  it.each<[string, unknown, boolean]>([
+    ["true", true, true],
+    ["false", false, true],
+    ["Infinity", Number.POSITIVE_INFINITY, true],
+    ["NaN", Number.NaN, true],
+    ["negative", -5, true],
+    ["text with underscore", "1_000", true],
+    ["Arabic-Indic digits", "\u0661\u0662", true],
+    ["text above 2^53", "99999999999999999999", true],
+    ["word", "abc", true],
+    ["list", [64], true],
+    ["zero, no cap", 0, false],
+    ["minus one, no cap", -1, false],
+    ["fraction below one", 0.5, false],
+    ["text zero", "0", false],
+    ["null", null, false],
+    ["positive", 64, false],
+    ["text", "64", false],
+  ])("max_completion_tokens %s", (_label, value, traced) => {
+    remoteSampling({ max_completion_tokens: value });
+    expect(warn.mock.calls).toEqual(
+      traced
+        ? [["[llm] sampling override max_completion_tokens ignored: Error: not a positive integer"]]
+        : [],
+    );
+  });
+
+  it("an absent cap and a max_tokens of 0 or -1 are silent", () => {
+    remoteSampling({});
+    remoteSampling({ max_tokens: 0 });
+    remoteSampling({ max_tokens: -1 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("is throttled per key", () => {
+    remoteSampling({ max_completion_tokens: "abc" });
+    remoteSampling({ max_completion_tokens: true });
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });

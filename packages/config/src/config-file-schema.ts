@@ -630,15 +630,15 @@ const imageGroups = failClosed(
   ADMINS_ONLY,
 );
 
-/** The engine is on only for a JSON `true`: absent, `null` and `false` are off, and so is any other form (traced). */
-const imageEnabled = failClosed(
+/** A feature that only a JSON `true` turns on: absent, `null` and `false` are off, and so is any other form (traced). */
+const enabledByTrue = failClosed(
   z.preprocess((v) => (v === null ? false : v), z.boolean({ error: "expected a boolean" }).default(false)),
   false,
 );
 
 /** Image generation: the service address and limits (`api_key_enc` is the legacy encrypted key, only reported), and who may use it. */
 const image = section({
-  enabled: imageEnabled,
+  enabled: enabledByTrue,
   provider: choice(["sdcpp", "openai"], "sdcpp"),
   // An address that cannot be read is no address: the engine is not ready.
   url: failClosed(text(""), ""),
@@ -658,6 +658,36 @@ const image = section({
   groups: imageGroups,
   tool_max_calls: failClosed(int(4), 1),
   enhance_enabled: flag(true),
+});
+
+/** Speech services: `stt` (dictation) and `tts` (read aloud) each have an address (an unreadable one is no address: the service is off), a dialect, limits and TLS verification. */
+const voiceService = {
+  endpoint_url: failClosed(text(""), ""),
+  model: text(""),
+  token: text(""),
+  timeout_sec: int(30),
+  verify: failClosed(flag(true), true),
+};
+const voice = section({
+  enabled: enabledByTrue,
+  stt: section({
+    ...voiceService,
+    format: choice(["whisper.cpp", "openai", "llama-audio"], "whisper.cpp"),
+    language: text("fr"),
+    prompt: text(""),
+    logprob_min: decimal(-1),
+    max_upload_mb: failClosed(int(10), 1),
+    max_utterance_sec: failClosed(int(30), 3),
+    max_concurrent: failClosed(int(1), 1),
+  }),
+  tts: section({
+    ...voiceService,
+    format: choice(["elpis-tts", "piper-http", "openai"], "elpis-tts"),
+    voice: text("fr_FR-siwis-medium"),
+    speed: decimal(1),
+    max_chars: failClosed(int(4000), 200),
+    max_concurrent: failClosed(int(2), 1),
+  }),
 });
 
 /** Keys of config.json read by this package; unknown keys are dropped from the view (writers keep the raw file). */
@@ -703,6 +733,7 @@ export const configFileSchema = z.object({
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
   security,
   image,
+  voice,
   features: table(BOOLEAN_FORMS),
   executors,
 });

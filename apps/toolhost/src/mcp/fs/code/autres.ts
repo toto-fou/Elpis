@@ -13,13 +13,6 @@ function finDe(c: RegExpExecArray): number {
   return c.index + c[0].length;
 }
 
-/** `_line_of` : numéro de ligne (1…) d'une position. */
-export function ligneDe(texte: string, pos: number): number {
-  let n = 1;
-  for (let i = texte.indexOf("\n"); i >= 0 && i < pos; i = texte.indexOf("\n", i + 1)) n++;
-  return n;
-}
-
 /** Numéros de ligne en une passe pour une suite de positions croissantes ou non. */
 class Lignes {
   private readonly debuts: number[] = [0];

@@ -371,7 +371,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
     }
   });
 
-  it("edit_file multi: a long integer inside an edit reads as its nearest number (as before), on a CRLF file too", async () => {
+  it("edit_file multi: a long integer inside an edit reads as its nearest number, on a CRLF file too", async () => {
     writeFileSync(travail("l.txt"), "un\ndeux\n");
     writeFileSync(travail("lc.txt"), "un\r\ndeux\r\n");
     const { c, fermer } = await client();

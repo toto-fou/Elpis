@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { connect } from "node:net";
 import path from "node:path";
 
-import { adresseIpOuNul, reseauPy } from "@elpis/common";
+import { adresseIpOuNul, parseNetwork } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import type { HoteMachine } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -302,7 +302,7 @@ describe.skipIf(!PYTHON)("réseau par le relais", () => {
 
   it("garde : réseaux des conteneurs de la machine refusés, IPv4 encapsulée comprise ; ses autres adresses permises", async () => {
     const lue = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
-    const net = (t: string): Reseau => reseauPy(t) as Reseau;
+    const net = (t: string): Reseau => parseNetwork(t) as Reseau;
     const machine = async (): Promise<HoteMachine> => ({
       adresses: [lue("10.20.0.5"), lue("172.18.0.1")],
       reseaux: [net("172.18.0.0/16"), net("172.17.0.0/16")],

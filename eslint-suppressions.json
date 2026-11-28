@@ -1666,11 +1666,6 @@
       "count": 2
     }
   },
-  "apps/core/test/git/garde.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/git/purs.test.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -3076,7 +3071,7 @@
   },
   "packages/browser/test/url.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/bureau/src/agent.ts": {
@@ -3634,16 +3629,6 @@
       "count": 1
     }
   },
-  "packages/fichiers/test/git.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/fichiers/test/regle-git.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/fichiers/test/vecteurs.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -3950,11 +3935,6 @@
     }
   },
   "packages/sandbox/test/durcissement.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/sandbox/test/protections.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

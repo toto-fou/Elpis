@@ -14,7 +14,7 @@ import {
   estPriveeIp,
   estReserveeIp,
   ipv4Mappee,
-  reseauPy,
+  parseNetwork,
   texteIp,
 } from "../src/adresse-ip";
 import type { AdresseIp } from "../src/adresse-ip";
@@ -52,7 +52,7 @@ function prefixLength(mask: bigint): number {
 /** The row today's functions give for `s`. */
 function rowOf(s: string): Row {
   const a: AdresseIp | null = adresseIpOuNul(s);
-  const r = reseauPy(s);
+  const r = parseNetwork(s);
   const m = a === null ? null : ipv4Mappee(a);
   const text = a === null ? null : texteIp(a);
   return [

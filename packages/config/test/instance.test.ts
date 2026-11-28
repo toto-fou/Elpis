@@ -10,7 +10,6 @@ import {
   bootRaw,
   config,
   configView,
-  deepGet,
   HOT_RELOAD_PATHS,
   HOT_RELOAD_PREFIXES,
   propagerEnv,
@@ -58,13 +57,13 @@ describe("objet config du process", () => {
       JSON.stringify({ llama: { ip: "10.1.1.1" }, vision: { passes: 3 } }),
     );
     try {
-      expect(deepGet(bootRaw(), "llama.ip", null)).toBeNull();
+      expect(bootRaw()["llama"]).toBeUndefined();
       rechargerConfig();
       expect(config).toBe(meme);
       expect(config.LLAMA_IP).toBe("10.1.1.1");
       expect(config.VISION_PASSES).toBe(3);
       expect(config.SESSION_SECRET).toBe(secret);
-      expect(deepGet(bootRaw(), "llama.ip", null)).toBe("10.1.1.1");
+      expect(bootRaw()["llama"]).toEqual({ ip: "10.1.1.1" });
       expect(Object.isFrozen(bootRaw())).toBe(true);
       expect(configView()).toEqual({ llama: { ip: "10.1.1.1" }, vision: { passes: 3 } });
     } finally {
@@ -75,7 +74,7 @@ describe("objet config du process", () => {
   });
 
   it("une lecture de bootRaw() après l'import n'entre pas dans BOOT_READ_PATHS", () => {
-    deepGet(bootRaw(), "zz.lecture_tardive", null);
+    expect(bootRaw()["zz"]).toBeUndefined();
     expect(config.BOOT_READ_PATHS.has("zz.lecture_tardive")).toBe(false);
     expect(config.BOOT_READ_PATHS.has("llama.ip")).toBe(true);
   });

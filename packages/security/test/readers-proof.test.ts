@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/test/readers-proof.test.ts — 10,000 seeded values per reader of the package: a valid result or exactly the declared refusal, never another throw, input never changed. */
+import { parseConfigFile, UNREADABLE } from "@elpis/config";
 import { describe, expect, it } from "vitest";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64Encode } from "../src/base64";
@@ -99,6 +100,38 @@ describe("urlsafeB64Decode", () => {
       } catch (e) {
         expect(e).toBeInstanceOf(Base64DecodeError);
       }
+    }
+  });
+});
+
+describe("app.encryption_key read by the config.json schema", () => {
+  it('text exactly as written, "" when unset, else UNREADABLE; never throws; input unchanged', () => {
+    const random = seeded(6);
+    const pool = ["k", "é", " ", "\n", "　", "﻿", "\ud800", "8", "="];
+    const scalar = (): unknown => {
+      const pick = Math.floor(random() * 9);
+      if (pick === 0) return null;
+      if (pick === 1) return random() < 0.5;
+      if (pick === 2) return Math.floor(random() * 1e6) - 5e5;
+      if (pick === 3) return random() * 10;
+      return textOf(random, pool, 6);
+    };
+    const value = (depth: number): unknown => {
+      const pick = random();
+      if (depth < 2 && pick < 0.1)
+        return Array.from({ length: Math.floor(random() * 3) }, () => value(depth + 1));
+      if (depth < 2 && pick < 0.2) return { k: value(depth + 1) };
+      return scalar();
+    };
+    for (let n = 0; n < CASES; n++) {
+      const absent = random() < 0.05;
+      const v = value(0);
+      const raw = absent ? { app: {} } : { app: { encryption_key: v } };
+      const copy = structuredClone(raw);
+      const read = parseConfigFile(raw).file.app.encryption_key;
+      const expected = absent || v === null ? "" : typeof v === "string" ? v : UNREADABLE;
+      expect(read).toBe(expected);
+      expect(raw).toEqual(copy);
     }
   });
 });

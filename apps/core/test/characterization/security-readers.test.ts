@@ -145,6 +145,11 @@ const NOT_TEXT =
   "CRITICAL [encryption] app.encryption_key de config.json n'est pas un texte : clé refusée (l'écrire entre guillemets).";
 const NOT_WELL_FORMED =
   "CRITICAL [encryption] app.encryption_key (config.json): the key text is not well-formed Unicode (lone surrogate): key refused, encryption unavailable.";
+/** Changed: config.json is read by its schema at boot, which traces a key that is not text by its path (never its value); base: no line. Rows: the 12 forms of kind "not text", in each of the 4 contexts. */
+const CONFIG_FALLBACK =
+  "WARNING [config] config.json › app.encryption_key: expected text; restrictive value used";
+const CONFIG_LOG_CHANGED_ROWS = 12 * 4;
+const configLogsOf = (kind: Kind): string[] => (kind === "not text" ? [CONFIG_FALLBACK] : []);
 const IGNORED =
   "WARNING [encryption] app.encryption_key de config.json ignorée : la clé vient de APP_ENCRYPTION_KEY_PATH (installation).";
 
@@ -256,8 +261,9 @@ function fileWith(label: string, json: string): string {
 }
 
 describe("app.encryption_key: form → key used by the read-only and the creating lookup, log lines", () => {
-  it("changed rows: 3, each the outcome the table now expects", () => {
+  it("changed rows: 3 outcomes, and the config log line of 48 rows", () => {
     expect(FORMS_CHANGED).toHaveLength(3);
+    expect(FORMS.filter(([, , kind]) => kind === "not text").length * 4).toBe(CONFIG_LOG_CHANGED_ROWS);
     for (const [label, context, , now] of FORMS_CHANGED) {
       const kind = FORMS.find(([l]) => l === label)?.[2];
       expect(kind === undefined ? undefined : EXPECTED[kind][context]).toEqual(now);
@@ -274,7 +280,7 @@ describe("app.encryption_key: form → key used by the read-only and the creatin
           const refused = EXPECTED[kind][context][1] === "refused";
           const refusal = kind === "lone surrogate" ? NOT_WELL_FORMED : NOT_TEXT;
           expect(r.logs).toEqual(created ? [NEW_KEY_FILE] : refused ? [refusal] : []);
-          expect(r.configLogs).toEqual([]);
+          expect(r.configLogs).toEqual(configLogsOf(kind));
         });
       }
     });
@@ -284,7 +290,7 @@ describe("app.encryption_key: form → key used by the read-only and the creatin
     const seen = FORMS.map(([label, json, kind, derived]) => {
       const r = run(fileWith(label, json), "explicit file", derived);
       expect(r.used, label).toEqual(EXPECTED[kind]["explicit file"]);
-      expect(r.configLogs, label).toEqual([]);
+      expect(r.configLogs, label).toEqual(configLogsOf(kind));
       return [label, r.logs] as const;
     });
     expect(seen.filter(([, logs]) => logs.length > 0)).toEqual([["blank text", [IGNORED]]]);

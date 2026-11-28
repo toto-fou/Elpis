@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 
 import { ErreurPython } from "@elpis/common";
+import { parseConfigFile } from "@elpis/config";
+import type { UNREADABLE } from "@elpis/config";
 
 import { Base64DecodeError } from "../src/base64";
 import { InvalidToken } from "../src/chiffrement";
@@ -113,6 +115,11 @@ export const vecteurs = JSON.parse(
 
 /** Refusals the old core raised as Python's `ValueError`, which the recorded vectors name (until step 4.g replaces them). */
 const RECORDED_AS_VALUE_ERROR = [Base64DecodeError, Utf8EncodeError, MissingServiceTokenError];
+
+/** `app.encryption_key` as the config.json schema reads a raw value of the file. */
+export function keyFromConfig(raw: unknown): string | typeof UNREADABLE {
+  return parseConfigFile({ app: { encryption_key: raw } }).file.app.encryption_key;
+}
 
 export function categorie(e: unknown): string {
   if (e instanceof InvalidToken) return "InvalidToken";

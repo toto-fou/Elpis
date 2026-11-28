@@ -34,7 +34,7 @@ import {
   loadOrCreateKey,
 } from "../src/chiffrement";
 import { brancherJournal } from "../src/ports";
-import { attendu, capturerJournal, essai, vecteurs } from "./aides";
+import { attendu, capturerJournal, essai, keyFromConfig, vecteurs } from "./aides";
 import type { Resultat } from "./aides";
 
 const dossiers: string[] = [];
@@ -201,7 +201,7 @@ describe("source de la clé : env, config.json, fichier (vecteurs de _load_or_cr
       const journal = capturerJournal();
       const source = {
         cleEnv: cas.env,
-        ...(cas.config === "$absent" ? {} : { cleConfig: cas.config }),
+        ...(cas.config === "$absent" ? {} : { cleConfig: keyFromConfig(cas.config) }),
         fichierCle,
       };
       const obtenu = essai(() => loadOrCreateKey(source));
@@ -343,11 +343,13 @@ describe("fichier de clé existant : jamais régénéré ni remplacé", () => {
     const fichierCle = join(dossierTemporaire(), ".encryption_key");
     const journal = capturerJournal();
     for (const valeur of [12345, 2.0, true, ["a"], { k: "v" }]) {
-      expect(loadOrCreateKey({ cleConfig: valeur, fichierCle })).toBeNull();
+      expect(loadOrCreateKey({ cleConfig: keyFromConfig(valeur), fichierCle })).toBeNull();
     }
     expect(journal.map(([niveau]) => niveau)).toEqual(Array(5).fill("CRITICAL"));
     expect(existsSync(fichierCle)).toBe(false);
-    expect(loadOrCreateKey({ cleEnv: "k", cleConfig: 12345, fichierCle })).toBe(deriveFernetKey("k"));
+    expect(loadOrCreateKey({ cleEnv: "k", cleConfig: keyFromConfig(12345), fichierCle })).toBe(
+      deriveFernetKey("k"),
+    );
     expect(loadOrCreateKey({ cleConfig: " k ", fichierCle })).toBe(deriveFernetKey("k"));
   });
 

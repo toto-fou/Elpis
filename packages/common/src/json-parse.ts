@@ -42,3 +42,39 @@ export function parseStoredJson(text: string): unknown {
     }
   }
 }
+
+/** Whitespace then a colon: what follows an object key. */
+const KEY_END = /[ \t\n\r]*:/y;
+
+/** `JSON.parse` of a file written by Python's `json.dumps` (config.json, mcp.json): the bare `NaN`, `Infinity` and `-Infinity` (in value position, never inside a string) are read as those numbers, so each key's own reading decides what they mean; any other failure is the first SyntaxError. */
+export function parseJsonNonFinite(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (first) {
+    if (!(first instanceof SyntaxError) || !BARE_NON_FINITE.test(text)) throw first;
+    let mark = "non-finite:";
+    while (text.includes(mark)) mark += "~";
+    const literals = new Map<string, number>([
+      [`"${mark}NaN"`, Number.NaN],
+      [`"${mark}Infinity"`, Infinity],
+      [`"${mark}-Infinity"`, -Infinity],
+    ]);
+    let asKey = false;
+    const patched = text.replace(STRING_OR_LITERAL, (match: string, offset: number) => {
+      if (match.startsWith('"')) return match;
+      KEY_END.lastIndex = offset + match.length;
+      if (KEY_END.test(text)) asKey = true;
+      return `"${mark}${match}"`;
+    });
+    if (asKey) throw first;
+    try {
+      return JSON.parse(patched, (_key: string, value: unknown, context?: { source?: string }) =>
+        typeof value === "string" && context?.source !== undefined
+          ? (literals.get(context.source) ?? value)
+          : value,
+      ) as unknown;
+    } catch {
+      throw first;
+    }
+  }
+}

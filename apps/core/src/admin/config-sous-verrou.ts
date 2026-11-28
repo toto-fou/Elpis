@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config-sous-verrou.ts — lire-modifier-écrire de config.json par la console, sous `config.json.lock` (le Python écrivait sans verrou). */
-import { estDict, HttpError, lireTextePy, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, lireTextePy, parseJsonNonFinite, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 
 import { existePy } from "../appearance/skins";
 
-/** config.json read from disk; absent or unreadable: `{}`. */
+/** config.json read from disk (a bare NaN or Infinity of the Python installer read as that number, for each key to decide); absent or unreadable: `{}`. */
 export function lireConfigJson(): Dict {
   try {
     const chemin = config.CONFIG_JSON_PATH;
     if (!existePy(chemin)) return {};
-    const donnees: unknown = JSON.parse(lireTextePy(chemin));
+    const donnees = parseJsonNonFinite(lireTextePy(chemin));
     return estDict(donnees) ? donnees : {};
   } catch (e) {
     warnThrottled("[admin] config.json unreadable, using defaults", e);

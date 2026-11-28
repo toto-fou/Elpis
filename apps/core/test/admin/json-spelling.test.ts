@@ -130,11 +130,15 @@ describe("config.json written by the console", () => {
   });
 
   it.each([
-    ["truncated", '{"llama": {"api_key": "marker-key", "label": '],
-    ["holding a bare NaN", '{"llama": {"api_key": "marker-key", "label": NaN}}'],
+    ["truncated", '{"llama": {"api_key": "marker-key", "label": ', {}],
+    [
+      "holding a bare NaN",
+      '{"llama": {"api_key": "marker-key", "label": NaN}}',
+      { llama: { api_key: "marker-key", label: Number.NaN } },
+    ],
   ])(
-    "config.json on disk %s: the outcome of a file that does not parse at each console site",
-    async (_form, text) => {
+    "config.json on disk %s: shown as masked text, every save refused; the read helper reads it per key (a bare NaN) or as {}",
+    async (_form, text, read) => {
       write(text);
       const view = await send("GET", "/api/admin/config-file?type=main");
       expect(view.statusCode).toBe(200);
@@ -163,7 +167,7 @@ describe("config.json written by the console", () => {
       expect(save.statusCode).toBe(200);
       expect(readFileSync(file, "utf-8")).toBe('{\n  "a": 1\n}\n');
       write(text);
-      expect(lireConfigJson()).toEqual({});
+      expect(lireConfigJson()).toEqual(read);
       await expect(modifierConfigJson(() => undefined)).rejects.toMatchObject({ statusCode: 500 });
       expect(readFileSync(file, "utf-8")).toBe(text);
     },
@@ -180,11 +184,11 @@ describe("config.json written by the console", () => {
 });
 
 describe("config.json read by the console's read-modify-write helper", () => {
-  it("plain JSON numbers (a long integer rounded); NaN and text that is not JSON give {}", () => {
+  it("plain JSON numbers (a long integer rounded); a bare NaN read as that number; text that is not JSON gives {}", () => {
     write('{"a": 2.0, "b": 12345678901234567890, "d": 0.5}');
     expect(numbers(lireConfigJson())).toEqual(["number 2", "number 12345678901234567000", "number 0.5"]);
     write('{"c": NaN}');
-    expect(lireConfigJson()).toEqual({});
+    expect(lireConfigJson()).toEqual({ c: Number.NaN });
     write("{ broken");
     expect(lireConfigJson()).toEqual({});
   });

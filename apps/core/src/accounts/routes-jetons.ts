@@ -1,29 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/routes-jetons.ts — Paramètres › Connexions : jetons personnels du compte connecté (accounts/routes_tokens.py). */
 import { creerJeton, ErreurJeton, listerJetons, politique, regenererJeton, revoquerJeton } from "@elpis/auth";
-import {
-  bestEffort,
-  estDict,
-  estErreurValeur,
-  HttpError,
-  strPy,
-  veritePy,
-  warnThrottled,
-  trimEndChars,
-} from "@elpis/common";
+import { bestEffort, estDict, HttpError, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { schemaCorpsCreationJeton } from "@elpis/contracts";
 import { serviceUpstream } from "@elpis/mcp";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { ListToolsResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import type { FastifyRequest } from "fastify";
 
 import { urlDeBase } from "./aides";
 import { auditerRequete } from "../audit-log/auditer";
 import type { Famille } from "../routes";
 import { utilisateur } from "./routes";
 import type { DependancesComptes } from "./routes";
-import { corpsJson, entrees, py } from "@elpis/http";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { accountsDeps } from "./routes";
 
@@ -96,16 +87,7 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
   return items;
 }
 
-/** `_json` : un corps illisible ou qui n'est pas un objet vaut `{}`. */
-function corpsTolerant(requete: FastifyRequest): Record<string, unknown> {
-  try {
-    const v = corpsJson(requete);
-    return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  } catch (e) {
-    if (!(e instanceof HttpError || estErreurValeur(e))) throw e;
-    return {};
-  }
-}
+const TOKEN_PATH = { path: { token_id: intParam() } } as const;
 
 export function creerFamilleJetons(dep: DependancesComptes): Famille {
   const base = dep.auth.base;
@@ -149,19 +131,17 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const corps = corpsTolerant(req);
-          const type = strPy(veritePy(corps["kind"]) ? corps["kind"] : "tools");
-          if (type !== "tools") throw new HttpError(422, "Type de jeton inconnu.");
-          const familles = Array.isArray(corps["families"]) ? corps["families"] : [];
-          const jours = corps["days"];
+          const corps = parseBody(req, schemaCorpsCreationJeton);
+          const type = corps.kind ?? "tools";
+          const jours = corps.days;
           try {
             const [token, item] = await creerJeton(
               dep.auth,
               uid,
               type,
-              strPy(veritePy(corps["name"]) ? corps["name"] : ""),
-              familles,
-              jours === "" || jours === null || jours === undefined ? undefined : jours,
+              corps.name ?? "",
+              corps.families ?? [],
+              jours === "" || jours === null ? undefined : jours,
             );
             auditerRequete(req, "token.create", {
               token_id: item.id,
@@ -183,7 +163,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const { token_id } = entrees(req, { path: { token_id: py.int() } }).path;
+          const { token_id } = parseParams(req, TOKEN_PATH).path;
           let sortie: Awaited<ReturnType<typeof regenererJeton>>;
           try {
             sortie = await regenererJeton(dep.auth, uid, token_id);
@@ -203,7 +183,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         acces: "session",
         traiter: async (req) => {
           utilisateur(req);
-          const { family } = req.params as { family: string };
+          const { family } = parseParams(req, { path: { family: textParam() } }).path;
           if (!politique(dep.auth.config()).tools_families.includes(family))
             throw new HttpError(404, "Famille d'outils inconnue.");
           return { family, tools: await outilsDeFamille(family) };
@@ -216,7 +196,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
         acces: "session",
         traiter: async (req) => {
           const uid = utilisateur(req);
-          const { token_id } = entrees(req, { path: { token_id: py.int() } }).path;
+          const { token_id } = parseParams(req, TOKEN_PATH).path;
           if (!(await revoquerJeton(base, uid, token_id))) throw new HttpError(404, "Jeton introuvable.");
           auditerRequete(req, "token.delete", { token_id });
           return { ok: true };

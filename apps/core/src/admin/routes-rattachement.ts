@@ -5,9 +5,8 @@ import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
 import { HttpError } from "@elpis/common";
 import { schemaCorpsDetachement, schemaCorpsRattachementPrepare } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import { corpsJson, entrees, parametreChemin, py } from "@elpis/http";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
-import type { ZodType } from "zod";
 
 import { auditer } from "./aides";
 import { validerMotDePasse } from "../accounts/aides";
@@ -51,30 +50,23 @@ function route(methode: "GET" | "POST" | "DELETE", chemin: string, traiter: Trai
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
-function corpsValide<T>(req: FastifyRequest, schema: ZodType<T>): T {
-  const r = schema.safeParse(corpsJson(req));
-  if (!r.success) throw new HttpError(400, REQUETE_INVALIDE);
-  return r.data;
-}
-
-function entierDuChemin(req: FastifyRequest, nom: string): number {
-  return (entrees(req, { path: { [nom]: py.int() } }).path as Record<string, number>)[nom] as number;
-}
-
 export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement): Famille {
   const { base, auth } = dep;
   const maintenant = (): number => (auth.maintenant ? auth.maintenant() : Date.now() / 1000);
-  /** Fournisseur OIDC de l'identifiant du chemin (allumé ou non) ; 404 s'il n'existe pas. */
-  function fournisseurOidc(req: FastifyRequest): Fournisseur {
-    const f = fournisseurParId(parametreChemin(req));
+  /** The OIDC provider of that id (enabled or not); a 404 when there is none. */
+  function fournisseurOidc(id: string): Fournisseur {
+    const f = fournisseurParId(id);
     if (f === undefined) throw new HttpError(404, "Fournisseur introuvable.");
     return f;
   }
 
+  const providerPath = (req: FastifyRequest): string =>
+    parseParams(req, { path: { id: textParam() } }).path.id;
+
   async function detacherCompte(req: FastifyRequest): Promise<unknown> {
     const operateur = utilisateur(req);
-    const cible = entierDuChemin(req, "target_id");
-    const { new_password: motDePasse } = corpsValide(req, schemaCorpsDetachement);
+    const cible = parseParams(req, { path: { target_id: intParam() } }).path.target_id;
+    const { new_password: motDePasse } = parseBody(req, schemaCorpsDetachement);
     if (cible === operateur) throw new HttpError(400, "Vous ne pouvez pas détacher votre propre compte.");
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
     validerMotDePasse(motDePasse, auth.config());
@@ -106,7 +98,7 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
   });
 
   async function listerPrepares(req: FastifyRequest): Promise<unknown> {
-    const id = fournisseurOidc(req).id;
+    const id = fournisseurOidc(providerPath(req)).id;
     const lignes = await base.all<LigneVue>(
       "SELECT p.id, p.expected, p.waiver, p.expires_at, u.username FROM auth_prelinks p LEFT JOIN users u ON u.id=p.user_id WHERE p.provider_id=? AND p.expires_at>? ORDER BY p.created_at DESC, p.id DESC",
       [id, maintenant()],
@@ -115,10 +107,10 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
   }
 
   async function creerPrepare(req: FastifyRequest): Promise<unknown> {
-    const fournisseur = fournisseurOidc(req);
+    const fournisseur = fournisseurOidc(providerPath(req));
     const id = fournisseur.id;
     const ancre = ancreIdentite(fournisseur);
-    const corps = corpsValide(req, schemaCorpsRattachementPrepare);
+    const corps = parseBody(req, schemaCorpsRattachementPrepare);
     const attendu = attenduValide(corps.expected);
     if (attendu === null) throw new HttpError(400, REQUETE_INVALIDE);
     const operateur = utilisateur(req);
@@ -154,8 +146,9 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
   }
 
   async function supprimerPrepare(req: FastifyRequest): Promise<unknown> {
-    const id = fournisseurOidc(req).id;
-    const prelinkId = entierDuChemin(req, "prelink_id");
+    const { path } = parseParams(req, { path: { id: textParam(), prelink_id: intParam() } });
+    const id = fournisseurOidc(path.id).id;
+    const prelinkId = path.prelink_id;
     const cible = await base.ecriture(async (x) => {
       const l = await x.get<{ user_id: number }>(
         "SELECT user_id FROM auth_prelinks WHERE id=? AND provider_id=?",

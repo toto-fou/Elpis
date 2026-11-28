@@ -8,23 +8,10 @@ import {
   parseStoredSettings,
   readUserSettingsDocument,
 } from "@elpis/auth";
-import {
-  clesOrdonnees,
-  comparePointsDeCode,
-  estDict,
-  getOu,
-  HttpError,
-  iterExige,
-  ouPy,
-  poserCle,
-  pyJsonDumps,
-  strPy,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { comparePointsDeCode, estDict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { PREFIXE_PERSO, SETTING_CHOICES, USER_SETTING_KEYS } from "@elpis/contracts";
-import type { BooleanSettingKey } from "@elpis/contracts";
+import { PREFIXE_PERSO } from "@elpis/contracts";
+import type { UserSettings } from "@elpis/contracts";
 import { config, configFile, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
@@ -72,32 +59,9 @@ import { CustomAgentsError } from "../erreur-bilingue";
 import { validateCustomAgents } from "../tools/builtin/task/roster";
 import { refusMcpEnHttp } from "../secrets/mcp";
 
-/** Keys a user may write: the contract allowlist. */
-export const USER_SETTINGS_ALLOWED: ReadonlySet<string> = USER_SETTING_KEYS;
-
 /** Seules clés que le processus admin accepte en écriture (menu « Compte et apparence » de la console). */
 export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set(["skin", "dark_mode", "dark_mode_auto"]);
 
-const SANDBOX_PROTECTED = ["sandbox_mode", "network_profile_id"] as const;
-/** Préférences d'affichage (chat, éditeur, animations) à valeurs fermées : une valeur inconnue n'est pas enregistrée. */
-export const CHOIX_AFFICHAGE: Readonly<Record<string, readonly string[]>> = SETTING_CHOICES;
-/** Cases coercées en booléen strict au PUT. */
-const BOOLEENS: readonly BooleanSettingKey[] = [
-  "agents_enabled",
-  "dark_mode_auto",
-  "live_shell_enabled",
-  "image_enabled",
-  "image_tool_enabled",
-  "routine_tool_enabled",
-  "voice_input_enabled",
-  "voice_reply_enabled",
-  "voice_reply_tools_enabled",
-  "compression_enabled",
-  "welcome_mascot_on",
-  "welcome_mascot_anime",
-  "jobs_wake",
-  "web_step_screenshots",
-];
 const MUTABLES_MCP = new Set([
   "visible",
   "auth_enc",
@@ -237,24 +201,21 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   return saved;
 }
 
-/** `(v or [])[:200]` : liste ou texte ; autre chose n'est pas indexable (TypeError). */
-function deuxCentsPremiers(v: unknown): unknown[] {
-  if (Array.isArray(v)) return v.slice(0, 200);
-  if (typeof v === "string") return Array.from(v).slice(0, 200);
-  throw new TypeError("shared_mcp_visible must be a list or a text");
-}
-
 /** Secret enregistré inutilisable (illisible, retiré du coffre, resté hors du coffre) : son propriétaire peut le ressaisir, même sans droit de modifier le serveur. */
 function aRessaisir(ancien: StoredServer, etat: EtatSecrets | undefined): boolean {
   return (etat?.erreur ?? null) !== null || drapeauSecret(ancien.raw) !== null;
 }
 
+/** A field counts as given unless absent, `null` or empty text. */
+const given = (v: unknown): boolean => v !== undefined && v !== null && v !== "";
+
 /** Secret NEUF dans l'entrée : `auth_secret`, ou une valeur d'en-tête ou de variable. */
 function porteUneValeur(s: Dict): boolean {
-  if (strPy(ouPy(getOu(s, "auth_secret", null), ""))) return true;
-  for (const k of ["headers", "env"])
-    for (const p of iterExige(ouPy(getOu(s, k, null), [])))
-      if (estDict(p) && strPy(ouPy(getOu(p, "value", null), ""))) return true;
+  if (given(s["auth_secret"])) return true;
+  for (const k of ["headers", "env"]) {
+    const pairs = s[k];
+    if (Array.isArray(pairs) && pairs.some((p) => estDict(p) && given(p["value"]))) return true;
+  }
   return false;
 }
 
@@ -325,18 +286,15 @@ interface PlanMcp {
 async function serveursMcp(
   base: Base,
   uid: number,
-  data: Dict,
+  recus: Dict[],
   current: Dict,
   journal: Journal,
 ): Promise<PlanMcp> {
-  iterExige(ouPy(getOu(data, "mcp_servers", null), [])).forEach((s, i) => {
-    if (
-      estDict(s) &&
-      s["unreadable"] !== true &&
-      strPy(ouPy(getOu(s, "id", null), "")).startsWith(ID_PREFIX)
-    ) {
-      poserCle(s, "id", `server_local_${i}_${strPy(s["id"]).replaceAll(":", "_")}`);
-      journal.warn(`[settings] id de serveur MCP perso dans l'espace partagé — renommé en ${strPy(s["id"])}`);
+  recus.forEach((s, i) => {
+    const id = s["id"];
+    if (s["unreadable"] !== true && typeof id === "string" && id.startsWith(ID_PREFIX)) {
+      s["id"] = `server_local_${i}_${id.replaceAll(":", "_")}`;
+      journal.warn(`[settings] id de serveur MCP perso dans l'espace partagé — renommé en ${s["id"]}`);
     }
   });
   const { entries: anciens, unreadable } = splitStoredServers(current["mcp_servers"]);
@@ -351,17 +309,15 @@ async function serveursMcp(
       );
     if (key !== null) unreadableKeys.add(key);
   }
-  const recus = ouPy(getOu(data, "mcp_servers", []), []);
-  for (const s of iterExige(recus)) {
-    if (!estDict(s)) continue;
+  for (const s of recus) {
     const problem = receivedEntryProblem(s);
     if (problem !== null)
       throw new HttpError(400, `Serveur MCP refusé : le champ « ${problem} » n'a pas une forme acceptée.`);
   }
   const vus = new Set<string>();
-  for (const s of iterExige(recus)) {
-    if (!estDict(s) || !veritePy(getOu(s, "id", null))) continue;
-    const id = strPy(s["id"]);
+  for (const s of recus) {
+    const id = objectKey(s);
+    if (id === null) continue;
     if (vus.has(id))
       throw new HttpError(400, `Identifiant de serveur MCP en double : « ${id.slice(0, 80)} ».`);
     vus.add(id);
@@ -375,10 +331,10 @@ async function serveursMcp(
       const key = entryKey(e);
       if (key !== null) parId.set(key, e);
     }
-    for (const s of iterExige(recus)) {
-      const id = estDict(s) ? strPy(getOu(s, "id", null)) : "";
-      const ancien = parId.get(id);
-      if (ancien !== undefined && estDict(s) && porteUneValeur(s) && !aRessaisir(ancien, secrets.get(id)))
+    for (const s of recus) {
+      const id = objectKey(s);
+      const ancien = id === null ? undefined : parId.get(id);
+      if (ancien !== undefined && id !== null && porteUneValeur(s) && !aRessaisir(ancien, secrets.get(id)))
         throw new HttpError(403, REFUS_MODIFICATION);
     }
   }
@@ -415,7 +371,7 @@ async function appliquerMcp(
   base: Base,
   uid: number,
   plan: PlanMcp,
-  data: Dict,
+  data: UserSettings,
   acteur: ActeurMcp,
 ): Promise<() => Promise<void>> {
   const valeurAvant = (e: StoredServer): EtatSecrets["valeur"] | null => {
@@ -429,7 +385,7 @@ async function appliquerMcp(
   } catch (e) {
     throw refusMcpEnHttp(e) ?? e;
   }
-  poserCle(data, "mcp_servers", nouvelle);
+  data.mcp_servers = nouvelle;
   const written = plan.fusion.flatMap((f, i) =>
     f.asStored === true ? [] : [{ f, entry: readStoredServer(nouvelle[i] ?? {}) }],
   );
@@ -437,113 +393,89 @@ async function appliquerMcp(
     written.map((w) => w.entry),
     (e, i) => written[i]?.f.valeur ?? valeurAvant(e),
   );
-  if (pyJsonDumps(avant, { sortKeys: true }) === pyJsonDumps(apres, { sortKeys: true }))
-    return () => Promise.resolve();
+  if (isDeepStrictEqual(avant, apres)) return () => Promise.resolve();
   return () => invaliderMcp({ type: "reglages", avant, apres });
 }
 
-/** `PUT /api/settings` : clés autorisées seulement, valeurs coercées ou ramenées au jeu fermé, puis fusion atomique (secrets MCP au coffre dans la même transaction). */
+/** `PUT /api/settings` on the body its contract schema parsed: values brought within bounds, then an atomic merge (MCP secrets go to the vault in the same transaction). */
 export async function ecrireReglages(
   base: Base,
   uid: number,
-  brut: unknown,
+  body: Readonly<UserSettings>,
   mode: ModeApp,
   journal: Journal,
   acteur: ActeurMcp = { userId: uid, username: null },
 ): Promise<void> {
-  if (!estDict(brut)) throw new HttpError(400, "Le payload doit être un objet JSON.");
-  const data: Dict = {};
-  for (const k of clesOrdonnees(brut)) if (USER_SETTINGS_ALLOWED.has(k)) poserCle(data, k, brut[k]);
+  const data: UserSettings = { ...body };
   if (mode === "admin") {
     const extra = Object.keys(data)
       .filter((k) => !ADMIN_PORT_SETTINGS.has(k))
       .sort(comparePointsDeCode);
     if (extra.length > 0)
       throw new HttpError(403, "Préférence non modifiable depuis la console : " + extra.join(", "));
-    if (typeof data["skin"] === "string" && data["skin"].startsWith(PREFIXE_PERSO))
+    if (data.skin?.startsWith(PREFIXE_PERSO))
       throw new HttpError(403, "Habillage personnel indisponible dans la console.");
   }
   const current = await getUserSettings(base, uid, (m) => journal.error(m));
-  for (const k of SANDBOX_PROTECTED) delete data[k];
-  const a = (k: string): boolean => Object.hasOwn(data, k);
-  for (const k of BOOLEENS) if (a(k)) poserCle(data, k, veritePy(data[k]));
-  for (const [k, valeurs] of Object.entries(CHOIX_AFFICHAGE))
-    if (a(k) && !(typeof data[k] === "string" && valeurs.includes(data[k]))) delete data[k];
-  if (a("image_prefs")) poserCle(data, "image_prefs", cleanPrefs(data["image_prefs"]));
-  if (a("compression_threshold_pct") || a("compression_threshold_tokens")) {
-    if (a("compression_threshold_pct"))
-      poserCle(data, "compression_threshold_pct", clampThresholdPct(data["compression_threshold_pct"]));
-    if (a("compression_threshold_tokens"))
-      poserCle(
-        data,
-        "compression_threshold_tokens",
-        clampThresholdTokens(data["compression_threshold_tokens"]),
-      );
-    if (veritePy(getOu(data, "compression_threshold_tokens", null)))
-      poserCle(data, "compression_threshold_pct", 0);
-    else if (veritePy(getOu(data, "compression_threshold_pct", null)))
-      poserCle(data, "compression_threshold_tokens", 0);
+  if (data.image_prefs !== undefined) data.image_prefs = { ...cleanPrefs(data.image_prefs) };
+  if (data.compression_threshold_pct !== undefined || data.compression_threshold_tokens !== undefined) {
+    if (data.compression_threshold_pct !== undefined)
+      data.compression_threshold_pct = clampThresholdPct(data.compression_threshold_pct);
+    if (data.compression_threshold_tokens !== undefined)
+      data.compression_threshold_tokens = clampThresholdTokens(data.compression_threshold_tokens);
+    if ((data.compression_threshold_tokens ?? 0) !== 0) data.compression_threshold_pct = 0;
+    else if ((data.compression_threshold_pct ?? 0) !== 0) data.compression_threshold_tokens = 0;
   }
-  if (a("compression_max_rounds"))
-    poserCle(data, "compression_max_rounds", clampMaxRounds(data["compression_max_rounds"]));
-  if (a("sampling_override"))
-    poserCle(data, "sampling_override", sanitizeStoredOverride(data["sampling_override"]));
-  const skinStocke = getOu(current, "skin", null);
+  if (data.compression_max_rounds !== undefined)
+    data.compression_max_rounds = clampMaxRounds(data.compression_max_rounds);
+  if (data.sampling_override !== undefined)
+    data.sampling_override = sanitizeStoredOverride(data.sampling_override);
+  const skinStocke = Object.hasOwn(current, "skin") ? current["skin"] : null;
   const skinAvant = resolveSkinCompte(uid, skinStocke, mode);
-  if (a("skin")) {
-    const alias = aliasDe(data["skin"]);
-    poserCle(data, "skin", resolveSkinCompte(uid, data["skin"], mode));
-    if (alias !== null) poserCle(data, "skin_palette", alias.palette);
-    else if (!a("skin_palette") && data["skin"] !== skinAvant) poserCle(data, "skin_palette", "");
-  } else if (a("skin_palette") && aliasDe(skinStocke) !== null) {
+  if (data.skin !== undefined) {
+    const alias = aliasDe(data.skin);
+    data.skin = resolveSkinCompte(uid, data.skin, mode);
+    if (alias !== null) data.skin_palette = alias.palette;
+    else if (data.skin_palette === undefined && data.skin !== skinAvant) data.skin_palette = "";
+  } else if (data.skin_palette !== undefined && aliasDe(skinStocke) !== null) {
     // Sinon l'ancien id stocké, résolu à la lecture, ramènerait sa palette et effacerait ce choix.
-    poserCle(data, "skin", skinAvant);
+    data.skin = skinAvant;
   }
-  if (a("skin_palette")) {
-    poserCle(
-      data,
-      "skin_palette",
-      paletteAdmise(strPy(a("skin") ? data["skin"] : skinAvant), data["skin_palette"]),
-    );
-  }
-  if (a("welcome_mascot")) {
-    const [, actives] = reglageMascottes();
-    const v = strPy(ouPy(data["welcome_mascot"], ""));
-    poserCle(data, "welcome_mascot", actives.includes(v) ? v : "");
-  }
-  if (a("custom_agents")) {
+  if (data.skin_palette !== undefined)
+    data.skin_palette = paletteAdmise(data.skin ?? skinAvant, data.skin_palette);
+  if (data.welcome_mascot !== undefined && !reglageMascottes()[1].includes(data.welcome_mascot))
+    data.welcome_mascot = "";
+  if (data.custom_agents !== undefined) {
     try {
-      poserCle(data, "custom_agents", validateCustomAgents(data["custom_agents"], current["custom_agents"]));
+      data.custom_agents = validateCustomAgents(data.custom_agents, current["custom_agents"]);
     } catch (e) {
       if (e instanceof CustomAgentsError) throw new HttpError(400, e.message);
       throw e;
     }
   }
-  if (a("shared_mcp_visible")) {
+  if (data.shared_mcp_visible !== undefined) {
     const vus: string[] = [];
-    for (const v of deuxCentsPremiers(ouPy(data["shared_mcp_visible"], []))) {
-      const s = strPy(ouPy(v, ""));
-      if (sharedId(s) !== null && !vus.includes(s)) vus.push(s);
-    }
-    poserCle(data, "shared_mcp_visible", vus);
+    for (const v of data.shared_mcp_visible.slice(0, 200))
+      if (typeof v === "string" && sharedId(v) !== null && !vus.includes(v)) vus.push(v);
+    data.shared_mcp_visible = vus;
   }
-  const avecMcp = a("mcp_servers");
-  if (avecMcp && Number((await ligneUtilisateur(base, uid))?.is_admin ?? 0) !== 1)
-    await prechaufferGardeUrl(data["mcp_servers"], readStoredServers(current["mcp_servers"]));
+  const recus = data.mcp_servers;
+  if (recus !== undefined && Number((await ligneUtilisateur(base, uid))?.is_admin ?? 0) !== 1)
+    await prechaufferGardeUrl(recus, readStoredServers(current["mcp_servers"]));
   const invalider = await base.ecriture(async () => {
     let apres: (() => Promise<void>) | null = null;
-    if (avecMcp) {
+    if (recus !== undefined) {
       const actuels = await getUserSettings(base, uid, (m) => journal.error(m));
       apres = await appliquerMcp(
         base,
         uid,
-        await serveursMcp(base, uid, data, actuels, journal),
+        await serveursMcp(base, uid, recus, actuels, journal),
         data,
         acteur,
       );
     }
     await mergeUserSettings(base, uid, (s) => {
-      for (const k of clesOrdonnees(data)) poserCle(s, k, data[k]);
+      Object.assign(s, data);
     });
     return apres;
   });

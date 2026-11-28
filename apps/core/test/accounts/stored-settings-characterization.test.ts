@@ -2,6 +2,7 @@
 /** apps/core/test/accounts/stored-settings-characterization.test.ts — pins how `users.settings_json` is read and written today: the decode of the column, the boolean readings of each gate, GET and PUT of /api/settings. */
 import { getUserSettings, mergeUserSettings, readUserSettings, reglagesEnJson } from "@elpis/auth";
 import { surchargerConfig } from "@elpis/config";
+import { schemaCorpsReglages } from "@elpis/contracts";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -503,77 +504,71 @@ describe("PUT /api/settings (ecrireReglages)", () => {
     ["NaN", Number.NaN],
   ];
 
-  it("a boolean key is stored as `veritePy` of what was sent", async () => {
+  /** The body schema's reading, then the writer: `refused` when the schema refuses the body. */
+  async function write(uid: number, body: unknown): Promise<"refused" | "written"> {
+    const parsed = schemaCorpsReglages.safeParse(body);
+    if (!parsed.success) return "refused";
+    await ecrireReglages(t.base, uid, parsed.data, "main", journalMuet);
+    return "written";
+  }
+
+  it("a boolean key is written only as a JSON boolean; any other form is refused by the body schema", async () => {
     const uid = await row("{}");
     const out: string[] = [];
     for (const [label, v] of SENT) {
-      await ecrireReglages(t.base, uid, { jobs_wake: v }, "main", journalMuet);
-      out.push(`${label} -> ${JSON.stringify((await getUserSettings(t.base, uid))["jobs_wake"])}`);
+      const outcome = await write(uid, { jobs_wake: v });
+      out.push(
+        `${label} -> ${outcome === "refused" ? outcome : JSON.stringify((await getUserSettings(t.base, uid))["jobs_wake"])}`,
+      );
     }
-    expect(out).toMatchInlineSnapshot(`
-      [
-        "true -> true",
-        "false -> false",
-        "1 -> true",
-        "0 -> false",
-        "null -> false",
-        ""false" -> true",
-        ""0" -> true",
-        """ -> false",
-        "[] -> false",
-        "[0] -> true",
-        "{} -> false",
-        "NaN -> true",
-      ]
-    `);
-    for (const k of BOOLEENS) {
-      await ecrireReglages(t.base, uid, { [k]: "x" }, "main", journalMuet);
-      expect((await getUserSettings(t.base, uid))[k], k).toBe(true);
-    }
+    expect(out).toEqual([
+      "true -> true",
+      "false -> false",
+      "1 -> refused",
+      "0 -> refused",
+      "null -> refused",
+      '"false" -> refused',
+      '"0" -> refused',
+      '"" -> refused',
+      "[] -> refused",
+      "[0] -> refused",
+      "{} -> refused",
+      "NaN -> refused",
+    ]);
+    for (const k of BOOLEENS) expect(await write(uid, { [k]: "x" }), k).toBe("refused");
   });
 
-  it("boolean keys outside the coerced list are stored as sent", async () => {
+  it("boolean keys sent as another type are refused, nothing is stored", async () => {
     const uid = await row("{}");
-    await ecrireReglages(
-      t.base,
-      uid,
-      { memory_enabled: 1, enable_mcp: 0, hide_thinking: "x", dark_mode: [] },
-      "main",
-      journalMuet,
+    expect(await write(uid, { memory_enabled: 1, enable_mcp: 0, hide_thinking: "x", dark_mode: [] })).toBe(
+      "refused",
     );
-    expect(await stored(uid)).toMatchInlineSnapshot(
-      `"{"memory_enabled": 1, "enable_mcp": 0, "hide_thinking": "x", "dark_mode": []}"`,
-    );
+    expect(await stored(uid)).toBe("{}");
   });
 
-  it("numeric keys: compression thresholds and rounds are clamped before storage", async () => {
+  it("numeric keys: compression thresholds and rounds are clamped before storage; a non-number is refused", async () => {
     const uid = await row("{}");
     const out: string[] = [];
     for (const v of [50, "50", 1.5, -3, "x", null, 9_999_999_999, true]) {
-      await ecrireReglages(
-        t.base,
-        uid,
-        { compression_threshold_pct: v, compression_max_rounds: v },
-        "main",
-        journalMuet,
-      );
+      if ((await write(uid, { compression_threshold_pct: v, compression_max_rounds: v })) === "refused") {
+        out.push(`${JSON.stringify(v)} -> refused`);
+        continue;
+      }
       const s = await getUserSettings(t.base, uid);
       out.push(
         `${JSON.stringify(v)} -> pct=${JSON.stringify(s["compression_threshold_pct"])} rounds=${JSON.stringify(s["compression_max_rounds"])}`,
       );
     }
-    expect(out).toMatchInlineSnapshot(`
-      [
-        "50 -> pct=50 rounds=50",
-        ""50" -> pct=50 rounds=50",
-        "1.5 -> pct=30 rounds=1",
-        "-3 -> pct=0 rounds=-1",
-        ""x" -> pct=0 rounds=0",
-        "null -> pct=0 rounds=0",
-        "9999999999 -> pct=100 rounds=200",
-        "true -> pct=30 rounds=1",
-      ]
-    `);
+    expect(out).toEqual([
+      "50 -> pct=50 rounds=50",
+      '"50" -> refused',
+      "1.5 -> pct=30 rounds=1",
+      "-3 -> pct=0 rounds=-1",
+      '"x" -> refused',
+      "null -> refused",
+      "9999999999 -> pct=100 rounds=200",
+      "true -> refused",
+    ]);
   });
 
   it("unknown keys already stored survive a save; a float written 1.0 is rewritten 1, a bare NaN null", async () => {

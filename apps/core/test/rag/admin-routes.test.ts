@@ -6,13 +6,17 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { schemaReponseCollectionsAdminRag, schemaReponseEtatAdminRag } from "@elpis/contracts";
+import {
+  schemaCorpsReglages,
+  schemaReponseCollectionsAdminRag,
+  schemaReponseEtatAdminRag,
+  USER_SETTING_KEYS,
+} from "@elpis/contracts";
 import type { CollectionAdminRag } from "@elpis/contracts";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { ecrireReglages } from "../../src/accounts/reglages";
-import { USER_SETTINGS_ALLOWED } from "../../src/accounts/reglages";
 import { oublierSondesAdminRag } from "../../src/rag/admin";
 import { journalMuet, lignesAuditRecentes } from "../aides";
 import { ajouterConsole } from "./aides-admin";
@@ -646,8 +650,10 @@ describe.each(MOTEURS)("console RAG : routes (%s)", (moteur) => {
     });
 
     it("un utilisateur ne peut pas s'accorder un quota par ses propres réglages", async () => {
-      expect(USER_SETTINGS_ALLOWED.has("rag_quota")).toBe(false);
-      await ecrireReglages(b.base, b.id.dave, { rag_quota: { storage_mb: 9_999_999 } }, "main", journalMuet);
+      const writable: ReadonlySet<string> = USER_SETTING_KEYS;
+      expect(writable.has("rag_quota")).toBe(false);
+      const body = schemaCorpsReglages.parse({ rag_quota: { storage_mb: 9_999_999 } });
+      await ecrireReglages(b.base, b.id.dave, body, "main", journalMuet);
       const compte = (await comptes()).accounts.find((a) => a.username === "dave");
       expect(compte?.override).toBeNull();
     });

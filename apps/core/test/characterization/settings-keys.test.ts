@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getUserSettings } from "@elpis/auth";
 import { creerCompte, demarrerCore } from "../contracts/aides";
 import type { CoreDeTest } from "../contracts/aides";
-import { USER_SETTINGS_ALLOWED } from "../../src/accounts/reglages";
+import { USER_SETTING_KEYS } from "@elpis/contracts";
 
 // One probe value per key a client may send (the writable ones plus the server-owned ones), deliberately not always of the declared type (1 for a boolean, a string for a number).
 const SAMPLES: Record<string, unknown> = {
@@ -125,7 +125,7 @@ async function readSettings(cookie: string): Promise<Record<string, unknown>> {
 
 describe("PUT/GET /api/settings key allowlist", () => {
   it("the allowlist is exactly the frozen list of writable keys", () => {
-    expect([...USER_SETTINGS_ALLOWED].sort()).toEqual([...WRITABLE].sort());
+    expect([...USER_SETTING_KEYS].sort()).toEqual([...WRITABLE].sort());
   });
 
   it("each key a client may send is accepted and comes back as the frozen shape", async () => {

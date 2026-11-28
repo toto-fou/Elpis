@@ -103,7 +103,7 @@ describe("personal MCP entries through the settings route", () => {
 
   const vaultCount = async (): Promise<number> =>
     Number((await t.base.get<{ n: number }>("SELECT COUNT(*) AS n FROM vault_secrets"))?.n ?? 0);
-  const save = (mcp: unknown[], mode: "main" | "admin" = "main"): Promise<void> =>
+  const save = (mcp: Dict[], mode: "main" | "admin" = "main"): Promise<void> =>
     ecrireReglages(t.base, uid, { mcp_servers: mcp }, mode, muet);
   const shown = async (): Promise<Dict[]> =>
     (await lireReglages(t.base, uid, muet, "main"))["mcp_servers"] as Dict[];

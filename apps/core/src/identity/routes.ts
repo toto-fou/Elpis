@@ -4,10 +4,11 @@ import { randomBytes } from "node:crypto";
 
 import { cleAdresse, cleAdresseExacte, compteSuspendu, dureeMaxSession, ipDuClient } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons, Reseau } from "@elpis/auth";
-import { bestEffort, estDict, HttpError, warnThrottled } from "@elpis/common";
+import { bestEffort, HttpError, warnThrottled } from "@elpis/common";
+import { schemaCorpsDepartOidc, schemaCorpsPreuveLien } from "@elpis/contracts";
 import type { ResultatEssaiBlanc } from "@elpis/contracts";
 import { auditEvent } from "@elpis/security";
-import { corpsJson, corpsLu, entete, parametreChemin } from "@elpis/http";
+import { corpsLu, entete, parametreChemin, parseBody } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { DebitConnexion } from "../accounts/debit-connexion";
@@ -131,10 +132,8 @@ export function creerFamilleIdentite(dep: DependancesIdentite): Famille {
 
   async function depart(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
     const f = await actif(parametreChemin(req));
-    const corps = corpsJson(req);
-    const cible = estDict(corps) ? corps["target"] : undefined;
-    if (cible !== "app" && cible !== "console")
-      throw new HttpError(400, "Champ « target » : app ou console.");
+    const corps = parseBody(req, schemaCorpsDepartOidc);
+    const cible = corps.target;
     const publicUrl = lireReglagesAuth().public_url;
     if (hoteNonCanonique(req, publicUrl))
       return rep.code(409).headers(ENTETES_REFUS).send({ detail: HOTE_NON_CANONIQUE, canonical: publicUrl });
@@ -149,7 +148,7 @@ export function creerFamilleIdentite(dep: DependancesIdentite): Famille {
           fournisseur: f,
           publicUrl,
           cible,
-          oauthNext: estDict(corps) ? oauthNextAdmis(corps["oauth_next"]) : null,
+          oauthNext: oauthNextAdmis(corps.oauth_next),
           essaiAdmin: null,
           secretLiaison: secret,
           adresse: ip,
@@ -453,10 +452,7 @@ export function creerFamilleIdentite(dep: DependancesIdentite): Famille {
   async function prouverLien(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
     await exigerOidcActif();
     void rep.headers(ENTETES_REFUS);
-    const corps = corpsJson(req);
-    const motDePasse = estDict(corps) ? corps["password"] : undefined;
-    if (typeof motDePasse !== "string" || motDePasse === "" || motDePasse.length > 1024)
-      throw new HttpError(400, "Champ « password » : texte attendu.");
+    const { password: motDePasse } = parseBody(req, schemaCorpsPreuveLien);
     const secret = secretLiaisonDe(req.headers.cookie);
     const t = maintenant();
     const flux = secret === null ? null : await lireFluxPreuve(base, secret, t);

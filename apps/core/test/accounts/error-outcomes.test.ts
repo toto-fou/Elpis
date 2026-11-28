@@ -31,13 +31,16 @@ async function send(methode: "POST" | "PUT", url: string, payload: string): Prom
 describe("POST /api/tokens with a body that does not read as a JSON object", () => {
   const DIGITS = "9".repeat(4301);
 
-  it("a body with an integer of more than 4300 digits is treated as an empty object, like a body that is not JSON", async () => {
+  it("an unreadable body is the one 400; an integer too large for a number is refused by the body schema", async () => {
     const empty = await send("POST", "/api/tokens", "{}");
     const unreadable = await send("POST", "/api/tokens", "{not json");
     const huge = await send("POST", "/api/tokens", `{"name": "x", "days": ${DIGITS}}`);
     expect(empty).toEqual([422, '{"detail":"Cochez au moins une famille d\'outils."}']);
-    expect(huge).toEqual(empty);
-    expect(unreadable).toEqual(empty);
+    expect(unreadable).toEqual([400, '{"detail":"Corps JSON invalide."}']);
+    expect(huge).toEqual([
+      422,
+      '{"detail":[{"type":"invalid_union","loc":["body","days"],"msg":"valeur invalide","input":null}]}',
+    ]);
   });
 
   it("an integer of 4300 digits is read: the request is a normal one", async () => {
@@ -52,14 +55,12 @@ describe("POST /api/tokens with a body that does not read as a JSON object", () 
 });
 
 describe("PUT /api/settings shared_mcp_visible", () => {
-  it("a list or a text is read, a number or a boolean answers 500", async () => {
+  it("a list is read; any other value is the body schema's 422, never a 500", async () => {
     expect((await send("PUT", "/api/settings", '{"shared_mcp_visible": []}'))[0]).toBe(200);
-    expect((await send("PUT", "/api/settings", '{"shared_mcp_visible": "ab"}'))[0]).toBe(200);
-    for (const value of ["5", "true", '{"a": 1}'])
+    for (const value of ['"ab"', "5", "true", '{"a": 1}', "0"])
       expect(await send("PUT", "/api/settings", `{"shared_mcp_visible": ${value}}`), value).toEqual([
-        500,
-        "Internal Server Error",
+        422,
+        '{"detail":[{"type":"invalid_type","loc":["body","shared_mcp_visible"],"msg":"type invalide (liste attendu)","input":null}]}',
       ]);
-    expect((await send("PUT", "/api/settings", '{"shared_mcp_visible": 0}'))[0]).toBe(200);
   });
 });

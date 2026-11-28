@@ -29,11 +29,23 @@ describe("contrats REST : réglages du compte (core réel)", () => {
         corps: {
           dark_mode: true,
           assistant_name: "Iris",
-          compression_enabled: 1,
+          compression_enabled: true,
           cle_inconnue: 1,
         },
       }),
     ).toEqual({ ok: true });
+    expect(await core.appeler("PUT", "/api/settings", { cookie, corps: { compression_enabled: 1 } })).toEqual(
+      {
+        detail: [
+          {
+            type: "invalid_type",
+            loc: ["body", "compression_enabled"],
+            msg: "type invalide (booléen attendu)",
+            input: null,
+          },
+        ],
+      },
+    );
     const apres = schemaReglages.parse(await core.appeler("GET", "/api/settings", { cookie }));
     expect(apres).toMatchObject({ dark_mode: true, assistant_name: "Elpis", compression_enabled: true });
     expect(apres).not.toHaveProperty("cle_inconnue");

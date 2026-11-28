@@ -16,27 +16,20 @@ import {
   validerSession,
 } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import {
-  clesOrdonnees,
-  encodeUtf8Strict,
-  estDict,
-  getPy,
-  HttpError,
-  pyJsonDumps,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
+import { schemaCorpsConfigCompte } from "@elpis/contracts";
 import type { FastifyRequest } from "fastify";
 
 import { lireTextePy } from "../memory/magasin";
 import type { Famille } from "../routes";
 import { existe } from "../skills/chemins";
-import { corpsJsonValeurs, reponseJsonPy } from "@elpis/http";
+import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export const TAILLE_MAX_CONFIG = 200_000;
-/** Corps de PUT /api/config : 200 000 caractères au plus une fois réécrit, marge pour l'UTF-8 et les échappements. */
+/** PUT /api/config body cap: the config is at most 200,000 characters of compact JSON; margin for UTF-8 and escapes. */
 const CORPS_CONFIG_MAX = 2 * 1024 * 1024;
 
 /** Sections de config.json que `/api/public-config` rend déjà sans session : les seules qu'un compte reçoit ou garde dans son fichier. */
@@ -45,7 +38,7 @@ const SECTIONS_COMPTE: readonly string[] = ["welcome", "app_info", "login_page"]
 /** Copie réduite à `SECTIONS_COMPTE` : toute autre section, présente ou future, reste côté instance. */
 function sectionsCompte(cfg: Dict): Dict {
   const out: Dict = {};
-  for (const cle of clesOrdonnees(cfg)) if (SECTIONS_COMPTE.includes(cle)) out[cle] = cfg[cle];
+  for (const cle of Object.keys(cfg)) if (SECTIONS_COMPTE.includes(cle)) out[cle] = cfg[cle];
   return out;
 }
 
@@ -120,12 +113,12 @@ export async function lireJsonFichier(chemin: string): Promise<unknown> {
   }
 }
 
-/** `_write_json_atomic`: `<file>.tmp` then a rename; the account config sent by the browser is decoded with float wrappers and long integers, so it is written by the serializer paired with that decoder. */
+/** `_write_json_atomic`: indented JSON written to `<file>.tmp`, then renamed over the file. */
 export function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
-  const octets = encodeUtf8Strict(pyJsonDumps(valeur, { ensureAscii: false, indent: 2 }));
+  const text = JSON.stringify(valeur, null, 2);
   mkdirSync(dirname(chemin), { recursive: true });
   const tmp = `${chemin}.tmp`;
-  writeFileSync(tmp, octets);
+  writeFileSync(tmp, text, "utf8");
   renameSync(tmp, chemin);
 }
 
@@ -173,20 +166,17 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
           const fichier = await lireJsonFichier(chemin);
           let cfgCompte: Dict = estDict(fichier) ? sectionsCompte(fichier) : {};
           if (Object.keys(cfgCompte).length === 0) cfgCompte = defaut;
-          return reponseJsonPy(
-            rep,
-            {
-              mode: "user",
-              editable: true,
-              logged_in: true,
-              session_user_id: uid,
-              db_user_found: true,
-              username,
-              session_keys: [...clesOrdonnees(req.session.contenu())],
-              config: cfgCompte,
-            },
-            { "cache-control": "no-cache" },
-          );
+          void rep.headers({ "cache-control": "no-cache" });
+          return {
+            mode: "user",
+            editable: true,
+            logged_in: true,
+            session_user_id: uid,
+            db_user_found: true,
+            username,
+            session_keys: Object.keys(req.session.contenu()),
+            config: cfgCompte,
+          };
         },
       },
       {
@@ -201,10 +191,8 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
         },
         traiter: async (req) => {
           const uid = await compteConnecte(req);
-          const cfg = getPy(corpsJsonValeurs(req), "config");
-          if (!estDict(cfg)) throw new HttpError(400, "config must be an object");
-          if (pyJsonDumps(cfg, { ensureAscii: false }).length > TAILLE_MAX_CONFIG)
-            throw new HttpError(413, "config too large");
+          const { config: cfg } = parseBody(req, schemaCorpsConfigCompte);
+          if (JSON.stringify(cfg).length > TAILLE_MAX_CONFIG) throw new HttpError(413, "config too large");
           const chemin = cheminConfigCompte(dep.racine, uid);
           ecrireJsonAtomique(chemin, sectionsCompte(cfg));
           return { ok: true, path: chemin };

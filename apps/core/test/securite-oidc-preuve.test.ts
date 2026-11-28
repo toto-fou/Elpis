@@ -257,12 +257,19 @@ describe.skipIf(!OPENSSL_DISPONIBLE).each(MOTEURS)("preuve du titulaire au retou
     expect(Number((await lignes())[0]?.["attempts"])).toBe(0);
   });
 
-  it("requête inter-sites refusée même sans cookie de session ; corps invalide : 400", async () => {
+  it("cross-site request refused even without a session cookie; an invalid body is a 422 that never echoes the password", async () => {
     const { cookie } = await retourDeJean();
     const inter = await prouver({ password: "mdp-local-1" }, cookie, { "sec-fetch-site": "cross-site" });
     expect(inter.statusCode).toBe(403);
-    expect((await prouver({ password: "" }, cookie)).statusCode).toBe(400);
-    expect((await prouver({}, cookie)).statusCode).toBe(400);
+    const vide = await prouver({ password: "" }, cookie);
+    expect([vide.statusCode, vide.json()]).toEqual([
+      422,
+      { detail: [{ type: "too_small", loc: ["body", "password"], msg: "hors bornes", input: null }] },
+    ]);
+    expect((await prouver({}, cookie)).statusCode).toBe(422);
+    const long = await prouver({ password: "x".repeat(1025) }, cookie);
+    expect(long.statusCode).toBe(422);
+    expect(long.body).not.toContain("xxxx");
     expect(await identites()).toEqual([]);
   });
 

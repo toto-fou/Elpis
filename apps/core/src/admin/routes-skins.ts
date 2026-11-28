@@ -2,7 +2,9 @@
 /** apps/core/src/admin/routes-skins.ts — console › Système › Apparence : liste, état, import, formulaire, export et suppression des skins (routes/admin/skins.py). */
 import { open } from "node:fs/promises";
 
+import { schemaCorpsEtatSkins, schemaCorpsSkinEditeur } from "@elpis/contracts";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 
 import { deleteSkin, exportZip, importZip, saveFromEditor, setState } from "../appearance/ecritures";
 import {
@@ -16,8 +18,15 @@ import {
 } from "../appearance/skins";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { ErreurValidation, HttpError } from "@elpis/common";
-import type { ErreurPydantic } from "@elpis/common";
-import { corpsJson, lireFormulaire, py, valeursFormulaire, validerPy } from "@elpis/http";
+import {
+  boolParam,
+  lireFormulaire,
+  parseBody,
+  parseInput,
+  parseParams,
+  textParam,
+  valeursFormulaire,
+} from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 
 /** Erreurs d'E/S que le gestionnaire commun rend en 400 : le moteur Python les laisse en 500 (R6 de B1-25). */
@@ -50,8 +59,11 @@ function route(
 }
 
 function idDe(req: FastifyRequest): string {
-  return (req.params as { skin_id: string }).skin_id;
+  return parseParams(req, { path: { skin_id: textParam() } }).path.skin_id;
 }
+
+/** Text fields of the import form: `overwrite` is a boolean word, absent or empty meaning false. */
+const IMPORT_FIELDS = z.object({ overwrite: boolParam().optional() });
 
 /** `await file.read(MAX_ZIP_BYTES + 1)` : au plus un octet de plus que le plafond, l'import refuse alors l'archive. */
 async function lireBorne(f: FichierRecu, max: number): Promise<Buffer> {
@@ -65,26 +77,25 @@ async function lireBorne(f: FichierRecu, max: number): Promise<Buffer> {
   }
 }
 
-/** `file: UploadFile = File(...)`, `overwrite: bool = Form(False)` : un seul 422 dans l'ordre des paramètres. */
+/** `file` (required) and `overwrite` of the import form: one 422 listing both fields' failures. */
 async function formulaireImport(req: FastifyRequest): Promise<{ fichier: FichierRecu; overwrite: boolean }> {
   const f = await lireFormulaire(req);
-  const erreurs: ErreurPydantic[] = [];
+  const erreurs: ErreurValidation["erreurs"][number][] = [];
   let fichier: FichierRecu | null = null;
+  let overwrite = false;
   try {
     fichier = valeursFormulaire(f, { file: { type: "fichier", requis: true } }).file;
   } catch (e) {
     if (!(e instanceof ErreurValidation)) throw e;
     erreurs.push(...e.erreurs);
   }
-  let overwrite = false;
   const brut = f.get("overwrite");
-  if (brut !== undefined && brut !== "") {
-    const r = validerPy(py.bool(), typeof brut === "string" ? brut : { filename: brut.filename }, [
-      "body",
-      "overwrite",
-    ]);
-    if (r.ok) overwrite = r.valeur;
-    else erreurs.push(...r.erreurs);
+  try {
+    overwrite =
+      parseInput("body", IMPORT_FIELDS, { overwrite: brut === "" ? undefined : brut }).overwrite ?? false;
+  } catch (e) {
+    if (!(e instanceof ErreurValidation)) throw e;
+    erreurs.push(...e.erreurs);
   }
   if (erreurs.length > 0 || fichier === null) throw new ErreurValidation(erreurs);
   return { fichier, overwrite };
@@ -98,16 +109,8 @@ export function creerFamilleAdminSkins(): Famille {
         rep.header("cache-control", "no-cache").send(charge()),
       ),
       route("PUT", "/api/admin/skins", async (req) => {
-        const corps = corpsJson(req);
-        if (corps === null || typeof corps !== "object" || Array.isArray(corps))
-          throw new HttpError(400, "Objet JSON attendu.");
-        const c = corps as Record<string, unknown>;
-        await moteur(() =>
-          setState(
-            Object.hasOwn(c, "enabled") ? c["enabled"] : null,
-            Object.hasOwn(c, "default") ? c["default"] : null,
-          ),
-        );
+        const c = parseBody(req, schemaCorpsEtatSkins);
+        await moteur(() => setState(c.enabled ?? null, c.default ?? null));
         return charge();
       }),
       route("POST", "/api/admin/skins/import", async (req) => {
@@ -117,7 +120,7 @@ export function creerFamilleAdminSkins(): Famille {
         return { ok: true, skin, ...charge() };
       }),
       route("POST", "/api/admin/skins", async (req) => {
-        const corps = corpsJson(req);
+        const corps = parseBody(req, schemaCorpsSkinEditeur);
         const skin = await moteur(() => saveFromEditor(corps));
         return { ok: true, skin, ...charge() };
       }),

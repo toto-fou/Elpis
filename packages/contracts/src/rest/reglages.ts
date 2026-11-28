@@ -88,26 +88,11 @@ export const USER_SETTING_KEYS: ReadonlySet<UserSettingKey> = new Set(
   Object.keys(reglagesEcrivables) as UserSettingKey[],
 );
 
-/** Closed-choice settings and their accepted values (a value outside the set is dropped at write time), taken from the schema enums. */
-export const SETTING_CHOICES = {
-  chat_workflow: reglagesEcrivables.chat_workflow.options,
-  context_display: reglagesEcrivables.context_display.options,
-  thinking_display: reglagesEcrivables.thinking_display.options,
-  footer_metrics: reglagesEcrivables.footer_metrics.options,
-  thread_density: reglagesEcrivables.thread_density.options,
-  editor_ui: reglagesEcrivables.editor_ui.options,
-  ui_motion: reglagesEcrivables.ui_motion.options,
-} as const;
-
-/** Corps du PUT : clés connues de la liste blanche, toutes facultatives ; le serveur ignore les autres. */
+/** PUT body: the allowlisted keys, all optional (absent: the stored value is kept); other keys are dropped. */
 const reglagesFacultatifs = z.object(reglagesEcrivables).partial();
 export type UserSettings = z.infer<typeof reglagesFacultatifs>;
 export type UserSettingKey = keyof UserSettings;
-/** Keys of the writable settings whose value is a boolean. */
-export type BooleanSettingKey = {
-  [K in keyof UserSettings]-?: Exclude<UserSettings[K], undefined> extends boolean ? K : never;
-}[keyof UserSettings];
-export const schemaCorpsReglages = reglagesFacultatifs.loose();
+export const schemaCorpsReglages = reglagesFacultatifs;
 export const schemaMascotteCatalogue = z.object({
   id: z.string(),
   label: z.string(),

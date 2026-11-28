@@ -21,13 +21,14 @@ import {
   sousVerrouConfigJson,
   writeConfigJson,
 } from "@elpis/config";
+import { schemaCorpsAccesLlm } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
 import { getPolicy, normalizeEngineKeys, resolveAccess, ValeurInvalide } from "../llm/acces-moteurs";
 import type { Politique } from "../llm/acces-moteurs";
-import { corpsJsonValeurs } from "@elpis/http";
+import { parseBody } from "@elpis/http";
 
 const log = journal("admin");
 
@@ -100,33 +101,22 @@ export async function vueAccesLlm(base: Executeur, cibleId: number): Promise<Dic
   };
 }
 
-/** `_read_llm_access_body` : une clé absente du corps garde la valeur actuelle ; serveurs inconnus ou valeur invalide = 400. */
+/** `_read_llm_access_body`: a key absent from the body keeps the current value; unknown engines are a 400. */
 export async function lireCorpsAccesLlm(
   base: Executeur,
   requete: FastifyRequest,
   actuelle: Politique,
 ): Promise<{ engine_keys: string[] | null; can_manage_models: unknown }> {
-  let data: unknown;
-  try {
-    data = corpsJsonValeurs(requete);
-  } catch {
-    throw new HttpError(400, "Corps JSON attendu");
-  }
-  if (!estDict(data)) throw new HttpError(400, "Corps JSON attendu");
+  const data = parseBody(requete, schemaCorpsAccesLlm);
   let keys = actuelle.engine_keys;
-  let gestion: unknown = actuelle.can_manage_models;
-  if (Object.hasOwn(data, "engine_keys")) {
+  if (data.engine_keys !== undefined) {
     try {
-      keys = await normalizeEngineKeys(base, data["engine_keys"], { checkExists: true });
+      keys = await normalizeEngineKeys(base, data.engine_keys, { checkExists: true });
     } catch (e) {
       if (e instanceof ValeurInvalide) throw new HttpError(400, e.message);
       throw e;
     }
   }
-  if (Object.hasOwn(data, "can_manage_models")) {
-    gestion = data["can_manage_models"];
-    if (gestion !== null && typeof gestion !== "boolean")
-      throw new HttpError(400, "can_manage_models doit être null, true ou false");
-  }
+  const gestion = data.can_manage_models === undefined ? actuelle.can_manage_models : data.can_manage_models;
   return { engine_keys: keys, can_manage_models: gestion };
 }

@@ -166,7 +166,7 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
       await lier(jean, "jean");
       const avant = await compte("jean");
       for (const corps of [{}, { new_password: "" }, { new_password: 12 }, { new_password: null }])
-        expect((await detacher(jean, corps)).statusCode).toBe(400);
+        expect((await detacher(jean, corps)).statusCode).toBe(422);
       b.cfg.ecrire({
         auth: { public_url: URL_PUBLIQUE, providers: b.fournisseurs },
         security: { https: { enabled: true }, password_policy: { min_length: 16 } },
@@ -308,13 +308,15 @@ describe.each(MOTEURS)("rattachement et détachement des comptes (%s)", (moteur)
       expect(await lignes()).toHaveLength(1);
     });
 
-    it("compte inconnu : 404 ; compte déjà rattaché : 409 ; identifiant vide, trop long ou à caractère de contrôle : 400", async () => {
+    it("unknown account: 404; account already attached: 409; empty or too long identifier: 422; control character: 400", async () => {
       const jean = await createUser(b.t.base, "jean", "mdp-local-1");
       expect((await preparer(99_999, "x")).statusCode).toBe(404);
       await lier(jean, "jean");
       expect((await preparer(jean, "jean")).statusCode).toBe(409);
       const alice = await createUser(b.t.base, "alice", "mdp-alice-1");
-      for (const attendu of ["", "x".repeat(257), "a\u0000b", " alice"])
+      for (const attendu of ["", "x".repeat(257)])
+        expect((await preparer(alice, attendu)).statusCode, JSON.stringify(attendu)).toBe(422);
+      for (const attendu of ["a\u0000b", " alice"])
         expect((await preparer(alice, attendu)).statusCode, JSON.stringify(attendu)).toBe(400);
     });
 

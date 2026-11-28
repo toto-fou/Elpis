@@ -248,8 +248,23 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
     it("secret : texte vide supprime, valeur trop longue ou mauvais type refusés", async () => {
       const url = "/api/admin/auth/providers/sso/secret";
       expect((await appeler(admin, "PUT", url, chef, { secret: "x".repeat(16_385) })).statusCode).toBe(400);
-      expect((await appeler(admin, "PUT", url, chef, { secret: 12 })).statusCode).toBe(400);
-      expect((await appeler(admin, "PUT", url, chef, { secret: "x", autre: 1 })).statusCode).toBe(400);
+      const typeRefuse = await appeler(admin, "PUT", url, chef, { secret: 12 });
+      expect([typeRefuse.statusCode, typeRefuse.json()]).toEqual([
+        422,
+        {
+          detail: [
+            {
+              type: "invalid_type",
+              loc: ["body", "secret"],
+              msg: "type invalide (texte attendu)",
+              input: null,
+            },
+          ],
+        },
+      ]);
+      const extra = await appeler(admin, "PUT", url, chef, { secret: "valeur-secrete", autre: 1 });
+      expect(extra.statusCode).toBe(422);
+      expect(extra.body).not.toContain("valeur-secrete");
       expect(
         (await appeler(admin, "PUT", "/api/admin/auth/providers/inconnu/secret", chef, { secret: "x" }))
           .statusCode,
@@ -543,10 +558,10 @@ describe("connexion d'entreprise : réglages, secrets, droits (SQLite)", () => {
       ).toBe(400);
       expect(
         (await appeler(admin, "PUT", "/api/admin/auth/settings", chef, { local: { mode: "x" } })).statusCode,
-      ).toBe(400);
+      ).toBe(422);
       expect(
         (await appeler(admin, "PUT", "/api/admin/auth/settings", chef, { providers: [] })).statusCode,
-      ).toBe(400);
+      ).toBe(422);
       const hash =
         (await t.base.get<{ pass_hash: string }>("SELECT pass_hash FROM users WHERE id=?", [chef]))
           ?.pass_hash ?? "";

@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/aides.ts — aides des routes de comptes : politique de mot de passe, garde cross-site, images, cookie effacé, URL de base. */
 import { enteteEffacement, netlocUrl } from "@elpis/auth";
-import { getPy, HttpError, veritePy, trimEndChars } from "@elpis/common";
+import { HttpError, veritePy, trimEndChars } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
 import type { AttributsCookie } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 import { entete } from "@elpis/http";
-
-export { getPy };
 
 const SPECIAL = /[!@#$%^&*(),.?":{}|<>\-_[\]+=\\/~`]/u;
 const BASE_SURE = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/u;

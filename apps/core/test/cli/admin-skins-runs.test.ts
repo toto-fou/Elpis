@@ -222,6 +222,28 @@ describe("routes /api/admin/skins (vecteurs du routeur admin Python)", () => {
     rmSync(dossier, { recursive: true, force: true });
   });
 
+  /**
+   * Retired rows (4.4 vector rule, step 4.8), operation → status (and the native body leaving the recorded state):
+   * a body that is not an object, a state that is not `{id: boolean}`, an editor body without its tokens are the
+   * body schema's 422; an unreadable body is the one 400; the import's `overwrite` word refusals keep the 422 with
+   * the shared French message.
+   */
+  const RETIRED: ReadonlyMap<number, { status: number; restore?: unknown }> = new Map<
+    number,
+    { status: number; restore?: unknown }
+  >([
+    [4, { status: 400 }],
+    [5, { status: 422 }],
+    [6, { status: 422 }],
+    [7, { status: 422 }],
+    [11, { status: 422, restore: { enabled: { kiki: false, elpis: true }, default: "elpis" } }],
+    [13, { status: 422 }],
+    [14, { status: 422 }],
+    [23, { status: 400 }],
+    [27, { status: 422 }],
+    [28, { status: 422 }],
+  ]);
+
   it("chaque requête rend le même statut, les mêmes en-têtes et corps, le même config.json et les mêmes fichiers", async () => {
     for (const [i, op] of V.skins_ops.entries()) {
       const attendu = V.skins[i];
@@ -266,6 +288,21 @@ describe("routes /api/admin/skins (vecteurs du routeur admin Python)", () => {
         headers,
         ...(payload ? { payload } : {}),
       });
+      const retired = RETIRED.get(i);
+      if (retired !== undefined) {
+        expect(r.statusCode, `opération ${i} (retired row) : ${r.body.slice(0, 200)}`).toBe(retired.status);
+        if (retired.restore !== undefined) {
+          const native = await app.inject({
+            method: methode as "PUT",
+            url: chemin,
+            headers: { ...headers, "content-type": "application/json" },
+            payload: JSON.stringify(retired.restore),
+          });
+          expect(native.statusCode, `opération ${i} (native body)`).toBe(200);
+        }
+        figer(racine);
+        continue;
+      }
       const v = sansRevision(vue(r)) as Vue;
       figer(racine);
       const libelle = `opération ${i} : ${methode} ${chemin.slice(0, 60)} ${JSON.stringify(corps).slice(0, 60)}`;

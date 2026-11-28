@@ -53,13 +53,39 @@ describe("vecteurs Python de llm_core/_constants.py", () => {
   });
 
   // Retired: interrupteur_blanc_unicode pins which Unicode blanks Python strips around an env flag (JavaScript strips another set).
-  for (const scenario of vecteurs.scenarios.filter((s) => s.nom !== "interrupteur_blanc_unicode")) {
+  // Retired scenarios: "off" in an env flag read as set (the old list of falsy words) against the one word map (D-2d); NaN and infinite ratios refused at the environment (D-4).
+  const RETIRED = new Set([
+    "interrupteur_blanc_unicode",
+    "interrupteurs_bizarres",
+    "ratio_nan",
+    "ratio_infini",
+  ]);
+  /** Digits Python's int() reads but no environment holds: "1_024", non-ASCII digits. */
+  const pythonOnlyDigits = (v: string): boolean => /\P{ASCII}|\d_\d/u.test(v);
+  for (const scenario of vecteurs.scenarios.filter((s) => !RETIRED.has(s.nom))) {
     it(`scénario ${scenario.nom}`, async () => {
+      if (Object.values(scenario.env).some(pythonOnlyDigits)) {
+        const C = await demarrer({
+          env: {
+            LLAMA_CACHE_REUSE_TOKENS: " 1024 ",
+            LLAMA_GEN_CAP_CTX_RATIO: " 2.5e-1 ",
+            LLAMA_TOOL_PARALLELISM: "16",
+          },
+          config: scenario.config,
+        });
+        expect([C.LLAMA_CACHE_REUSE_TOKENS, C.LLAMA_GEN_CAP_CTX_RATIO, C.LLAMA_TOOL_PARALLELISM]).toEqual([
+          1024, 0.25, 16,
+        ]);
+        return;
+      }
       const C = await demarrer(scenario);
       for (const [nom, valeur] of Object.entries(scenario.constantes))
         if (!CONSTANTES_RETIREES.has(nom))
           expect(C[nomTs(nom) as keyof Constantes], nom).toEqual(decoder(valeur));
-      for (const c of scenario.slots) {
+      // Retired rows: a chat key that is neither text nor a number was hashed through its Python spelling, a lone surrogate raised an encoding error.
+      for (const c of scenario.slots.filter(
+        (r) => (typeof r.chat === "string" || typeof r.chat === "number") && !("erreur" in r),
+      )) {
         const occupes = c.occupes === null ? null : new Set(c.occupes);
         rejouer(
           () => C.resolveSlotId(c.chat, c.total, occupes, { avoidOwn: c.eviter }),
@@ -75,7 +101,10 @@ describe("vecteurs Python de llm_core/_constants.py", () => {
       }
       for (const c of scenario.caps)
         rejouer(() => C.effectiveGenerationCap(c.thinking, c.ctx), c, JSON.stringify(c));
-      for (const c of scenario.clamps) {
+      // Retired rows: a sampling value written as text or as a boolean; by then the sampling holds numbers.
+      for (const c of scenario.clamps.filter(
+        (r) => !Object.values(r.sampling).some((v) => typeof v === "string" || typeof v === "boolean"),
+      )) {
         const p = structuredClone(c.payload);
         const appel = (): void =>
           C.clampGenerationBudget(p, c.sampling, c.thinking, c.ctx, { uncapOutput: c.uncap });

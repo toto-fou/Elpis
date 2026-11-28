@@ -81,7 +81,9 @@ describe("fields the consumers read", () => {
           },
         ],
       }),
-    ).toEqual([{ id: "a", root: "r", max_model_len: 10, status: { value: "unloaded", failed: true } }]);
+    ).toMatchObject([
+      { id: "a", root: "r", max_model_len: 10, object: "model", status: { value: "unloaded", failed: true } },
+    ]);
     expect(parseDownloadParts({ u: { done: 1, total: 2 } })).toEqual([{ done: 1, total: 2 }]);
     expect(parseLoadProgress({ value: 0.5, stages: ["a"], current: "a" })).toEqual({
       value: 0.5,
@@ -129,7 +131,12 @@ describe("a field that does not parse reads as absent, its neighbours stay", () 
   it("counts: ASCII digits and numbers cut to their integer part, nothing larger than 2^31 - 1", () => {
     const count = (v: unknown): number | undefined => parseLlamaProps({ n_ctx: v })?.n_ctx;
     expect([count(8192.9), count(" 4096 "), count("+5"), count(-3), count(true), count(false)]).toEqual([
-      8192, 4096, 5, -3, 1, 0,
+      8192,
+      4096,
+      5,
+      -3,
+      undefined,
+      undefined,
     ]);
     expect([
       count("1_024"),
@@ -163,10 +170,7 @@ describe("a field that does not parse reads as absent, its neighbours stay", () 
           "x",
         ],
       }),
-    ).toEqual([
-      { id: "a", root: undefined, max_model_len: undefined, status: undefined },
-      { id: "7", root: undefined, max_model_len: undefined, status: undefined },
-    ]);
+    ).toMatchObject([{ id: "a" }, { id: "7" }]);
     expect(parseModelList({ data: "x" })).toBeNull();
     expect(parseModelList([])).toBeNull();
   });

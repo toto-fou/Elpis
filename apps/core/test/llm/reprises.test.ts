@@ -131,7 +131,20 @@ describe("vecteurs Python", () => {
   });
 
   it("erreurs HTTP : fatale, chargement, famille, message, message du fournisseur, détail, corps", () => {
-    for (const c of V.http)
+    // Retired: a provider message that is not text, shown through its Python spelling.
+    const nonText = (corps: string): boolean => {
+      try {
+        const body = JSON.parse(corps) as Record<string, unknown> | null;
+        const error = body?.["error"] as Record<string, unknown> | null | undefined;
+        return [error?.["message"], error?.["detail"], body?.["message"], body?.["detail"]].some(
+          (v) => v !== undefined && v !== null && typeof v !== "string",
+        );
+      } catch (e) {
+        if (e instanceof SyntaxError) return false;
+        throw e;
+      }
+    };
+    for (const c of V.http.filter((r) => !nonText(r.corps)))
       expect(decrire(erreurHttp(c.code, c.corps)), `${c.code} ${c.corps.slice(0, 60)}`).toEqual(
         sansCles(c, ["code", "corps"]),
       );

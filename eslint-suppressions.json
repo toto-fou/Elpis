@@ -356,7 +356,7 @@
   },
   "apps/core/src/context/tokens.ts": {
     "elpis/no-python-shim": {
-      "count": 1
+      "count": 2
     }
   },
   "apps/core/src/ecoute.ts": {
@@ -599,12 +599,12 @@
   },
   "apps/core/src/loop/dispatch-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 7
     }
   },
   "apps/core/src/loop/execution-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/loop/flux-llm.ts": {
@@ -612,14 +612,9 @@
       "count": 3
     }
   },
-  "apps/core/src/loop/journal-llm.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/loop/json-errors.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/loop/metriques.ts": {
@@ -1774,11 +1769,6 @@
   "apps/core/test/loop/harnais-boucle.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/test/loop/journal-llm.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "apps/core/test/loop/moteurs-vllm-sglang.test.ts": {

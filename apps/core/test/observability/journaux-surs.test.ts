@@ -138,7 +138,7 @@ describe("export CSV", () => {
         ["solde", -5, "{}", Date.now() / 1000 - 60, 1],
       );
       const csv = await exporterCsv(t.base, "metric_events", 1);
-      expect(csv.split("\r\n")[1]).toMatch(/^solde,-5\.0,\{\},1,/u);
+      expect(csv.split("\r\n")[1]).toMatch(/^solde,-5,\{\},1,/u);
     } finally {
       await t.fermer();
     }

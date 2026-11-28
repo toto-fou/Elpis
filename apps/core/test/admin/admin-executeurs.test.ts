@@ -203,25 +203,25 @@ const SCHEMA_DIFFERENCES: {
       {
         statut: 200,
         corps:
-          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":1},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Expecting value: line 1 column 1 (char 0)","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"}]}',
+          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":1},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Unexpected token \'p\', \\"pas du json\\" is not valid JSON","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"}]}',
       },
-      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict",
+      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict; one that is not JSON: the message of the JSON parser of the core",
     ],
     104: [
       {
         statut: 200,
         corps:
-          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":3},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Expecting value: line 1 column 1 (char 0)","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":4,"host_id":"a","created_at":1800001010.5,"updated_at":1800001010.5,"username":"carol"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
+          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":3},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Unexpected token \'p\', \\"pas du json\\" is not valid JSON","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":4,"host_id":"a","created_at":1800001010.5,"updated_at":1800001010.5,"username":"carol"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
       },
-      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict",
+      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict; one that is not JSON: the message of the JSON parser of the core",
     ],
     116: [
       {
         statut: 200,
         corps:
-          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":2},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Expecting value: line 1 column 1 (char 0)","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
+          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":2},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Unexpected token \'p\', \\"pas du json\\" is not valid JSON","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
       },
-      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict",
+      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict; one that is not JSON: the message of the JSON parser of the core",
     ],
     61: [
       {
@@ -299,6 +299,23 @@ afterAll(() => {
 
 function cookie(uid: number): string {
   return `mcpwebui_session=${signerSession({ user_id: uid, _login_ts: T - 10 }, SECRET, T)}`;
+}
+
+/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0`), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
+/** A recorded reply with its body compared as a value. */
+function withJsonBody<T>(reply: T): T {
+  if (reply === null || typeof reply !== "object" || !("corps" in reply) || typeof reply.corps !== "string")
+    return reply;
+  return { ...reply, corps: asJson(reply.corps) };
 }
 
 describe("exécuteurs : fonctions pures (vecteurs)", () => {
@@ -587,9 +604,11 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
         continue;
       }
       expect(
-        { statut: r.statusCode, corps: r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>") },
+        { statut: r.statusCode, corps: asJson(r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>")) },
         `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(SCHEMA_DIFFERENCES.steps[i]?.[0] ?? avecSectionJobs(methode, chemin, V.reponses[i]));
+      ).toEqual(
+        withJsonBody(SCHEMA_DIFFERENCES.steps[i]?.[0] ?? avecSectionJobs(methode, chemin, V.reponses[i])),
+      );
       for (const jeton of ["jeton-a", "jeton-b"]) expect(r.body).not.toContain(jeton);
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "admin." }).map((l) => pyJsonDumps(l));

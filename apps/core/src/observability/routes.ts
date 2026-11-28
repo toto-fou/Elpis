@@ -8,12 +8,10 @@ import {
   bestEffort,
   ErreurPython,
   floatPy,
-  FlottantPy,
   HttpError,
   sansFormule,
   strPy,
   veritePy,
-  versFlottantPy,
   warnThrottled,
   safeSlice,
   trimWhiteSpace,
@@ -184,9 +182,7 @@ async function purger(x: Executeur, cibles: readonly string[], corps: Dict, simu
 
 /** `csv.writer` (dialecte excel) : champ cité s'il contient `,`, `;` (séparateur d'un Excel français), `"`, `\r` ou `\n`, guillemets doublés, lignes en `\r\n` ; un texte en forme de formule est neutralisé. */
 export function ligneCsvPy(champs: readonly unknown[]): string {
-  const textes = champs.map((c) =>
-    c === null || c === undefined ? "" : sansFormule(c instanceof FlottantPy ? c.valeur : c, String(c)),
-  );
+  const textes = champs.map((c) => (c === null || c === undefined ? "" : sansFormule(c, String(c))));
   return (
     textes
       .map((t, _i, tous) =>
@@ -232,21 +228,15 @@ export async function exporterCsv(x: Executeur, cible: string, jours: number): P
     );
   } else {
     colonnes = ["event_type", "value", "tags", "user_id", "created_at"];
-    lignes = (
-      await x.valeurs(
-        `
+    lignes = await x.valeurs(
+      `
                 SELECT event_type, value, tags_json, user_id,
                        ${localDatetime("created_at", x.dialecte)} as created_at
                 FROM metric_events WHERE created_at > ?
                 ORDER BY created_at ASC
             `,
-        [depuis],
-      )
-    ).map(([type, valeur, ...reste]) => [
-      type,
-      typeof valeur === "number" ? new FlottantPy(valeur) : valeur,
-      ...reste,
-    ]);
+      [depuis],
+    );
   }
   return [colonnes, ...lignes].map(ligneCsvPy).join("");
 }
@@ -605,7 +595,7 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
             );
             for (const r of lignes)
               items.push({
-                ts: typeof r[0] === "number" ? versFlottantPy(r[0]) : r[0],
+                ts: r[0],
                 run_id: r[1],
                 user_id: r[2],
                 pipeline_id: r[3],

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-compte.ts — métriques d'usage du compte courant, jamais d'un autre : chats, tokens, messages, routines (shared_infra/observability/routes_usage.py). */
-import { arrondiEntierPy, estErreurPython, FlottantPy, intPy } from "@elpis/common";
+import { arrondiEntierPy, estErreurPython, intPy } from "@elpis/common";
 import { getUsernameById } from "@elpis/auth";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -148,7 +148,7 @@ export async function usageDuCompte(
   }
   return {
     days,
-    since: new FlottantPy(since),
+    since,
     chats: { active: nActive, archived: nArchived, total: nActive + nArchived },
     messages: { sent: msgUser, received: msgAssistant },
     tokens: {

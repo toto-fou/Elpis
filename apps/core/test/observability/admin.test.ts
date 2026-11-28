@@ -81,6 +81,19 @@ const { entrees: E, sorties: S } = JSON.parse(
 };
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+/** A body in the spelling native code writes: JSON through `JSON.stringify`, the numbers of a text body (Prometheus, CSV) as JS writes them (Python wrote `12.0`, `1e-05`). */
+function nativeSpelling(body: string): string {
+  try {
+    return JSON.stringify(JSON.parse(body));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return body.replace(
+      /(^|[ ,])(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?=$|[,\r\n])/gmu,
+      (_m, sep: string, n: string) => sep + String(Number(n)),
+    );
+  }
+}
+
 const tzAvant = process.env["TZ"];
 
 /** PostgreSQL ordonne autrement les ex aequo d'un `GROUP BY … ORDER BY n DESC` (Python compris) : tableaux et lignes triés, données égales exigées. */
@@ -275,7 +288,10 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
         attenduEcart,
         Number(new URL(url, "http://x").searchParams.get("scope_hours") || 24),
       );
-      const [masqueTs, masqueAttendu] = [masquerWidgets(corpsTs), masquerWidgets(attenduEcart)];
+      const [masqueTs, masqueAttendu] = [
+        nativeSpelling(masquerWidgets(corpsTs)),
+        nativeSpelling(masquerWidgets(attenduEcart)),
+      ];
       const [corpsObtenu, corpsAttendu] =
         moteur === "postgres" ? [canonPg(masqueTs), canonPg(masqueAttendu)] : [masqueTs, masqueAttendu];
       expect

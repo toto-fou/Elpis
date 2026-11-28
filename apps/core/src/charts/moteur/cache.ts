@@ -118,6 +118,6 @@ export function saveChartConfig(cfg: unknown, username: string | null | undefine
 /** Ressource `chart://<compte>/<id>` : texte de l'option, ou l'enveloppe `chart_not_found`. */
 export function chartResource(username: string, chartId: string): string {
   const octets = lireCacheGraphique(safeUsername(username), idGraphiqueSur(chartId));
-  if (octets === null) return pyJsonDumps({ ok: false, error: "chart_not_found", chart_id: chartId });
+  if (octets === null) return JSON.stringify({ ok: false, error: "chart_not_found", chart_id: chartId });
   return octets.toString("utf-8");
 }

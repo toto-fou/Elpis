@@ -51,7 +51,7 @@
   },
   "apps/core/src/admin/config-sous-verrou.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/admin/config.ts": {
@@ -62,16 +62,6 @@
   "apps/core/src/admin/executeurs.ts": {
     "elpis/no-python-shim": {
       "count": 11
-    }
-  },
-  "apps/core/src/admin/hotes-outils.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/src/admin/journaux.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/admin/prompts-systeme.ts": {
@@ -96,12 +86,12 @@
   },
   "apps/core/src/admin/routes-comptes.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/admin/routes-config.ts": {
     "elpis/no-python-shim": {
-      "count": 22
+      "count": 19
     }
   },
   "apps/core/src/admin/routes-executeurs.ts": {
@@ -116,17 +106,17 @@
   },
   "apps/core/src/admin/routes-images.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 4
     }
   },
   "apps/core/src/admin/routes-integrations.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/admin/routes-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 9
+      "count": 8
     }
   },
   "apps/core/src/admin/routes-rattachement.ts": {
@@ -146,7 +136,7 @@
   },
   "apps/core/src/admin/routes-securite.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "apps/core/src/admin/routes-skins.ts": {
@@ -156,12 +146,12 @@
   },
   "apps/core/src/admin/routes-vue.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/admin/trafic-llm.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/admin/voix.ts": {
@@ -171,7 +161,7 @@
   },
   "apps/core/src/admin/vue.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/appearance/comptes-perso.ts": {
@@ -211,7 +201,7 @@
   },
   "apps/core/src/charts/incrustation.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 4
     }
   },
   "apps/core/src/charts/moteur/cache.ts": {
@@ -316,7 +306,7 @@
   },
   "apps/core/src/cli/base.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/cli/diagnostic.ts": {
@@ -331,7 +321,7 @@
   },
   "apps/core/src/cli/lanceur.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/cli/sauvegarde.ts": {
@@ -734,22 +724,12 @@
   },
   "apps/core/src/observability/echantillonneur.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/observability/expected-errors.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
   "apps/core/src/observability/journal-acces.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/src/observability/metriques-evenements.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/observability/moniteur.ts": {
@@ -759,17 +739,17 @@
   },
   "apps/core/src/observability/prometheus.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/observability/providers/base.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/observability/providers/moteur.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/observability/providers/outils.ts": {
@@ -778,11 +758,6 @@
     }
   },
   "apps/core/src/observability/providers/usage.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/core/src/observability/rapports.ts": {
     "elpis/no-python-shim": {
       "count": 3
     }
@@ -794,12 +769,12 @@
   },
   "apps/core/src/observability/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 6
     }
   },
   "apps/core/src/observability/series.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/observability/sondes.ts": {
@@ -814,17 +789,17 @@
   },
   "apps/core/src/observability/usage-compte.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/observability/usage-registre.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/ops/bascule.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/ops/entretien.ts": {
@@ -839,12 +814,12 @@
   },
   "apps/core/src/ops/restauration.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 3
     }
   },
   "apps/core/src/ops/sauvegarde-distante.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 3
     }
   },
   "apps/core/src/ops/sauvegarde.ts": {
@@ -854,12 +829,7 @@
   },
   "apps/core/src/ops/transfert.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/ops/travail-hote.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/ops/zip-disque.ts": {
@@ -1387,7 +1357,7 @@
   },
   "apps/core/test/admin-vue.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/admin/admin-executeurs.test.ts": {
@@ -1473,7 +1443,7 @@
   },
   "apps/core/test/charts/moteur-cache.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/charts/moteur-graphiques.test.ts": {
@@ -1503,7 +1473,7 @@
   },
   "apps/core/test/cli/admin-base.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/test/cli/admin-cycle.test.ts": {

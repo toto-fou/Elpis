@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getUsernameById } from "@elpis/auth";
-import { bestEffort, ErreurJsonPy, estDict, pyJsonLoads, texteJsonPy, warnThrottled } from "@elpis/common";
+import { bestEffort, estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { Agent, request } from "undici";
@@ -29,6 +29,8 @@ const DELAI_S = 600;
 const CONNEXION_S = 5;
 const TRAME_MAX = 64 * 1024 * 1024;
 const AGENT_ABSENT = "agent_unavailable";
+/** JSON of the tool host: strict UTF-8, a leading BOM dropped. */
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /** Refus de l'hôte ou de l'agent de son bac ; `code` vide : le message se lit tel quel. */
 class ErreurTravail extends Error {
@@ -81,7 +83,7 @@ async function* lireTrames(corps: AsyncIterable<Uint8Array>): AsyncGenerator<Tra
         yield ["D", contenu];
         continue;
       }
-      const objet = pyJsonLoads(texteJsonPy(contenu));
+      const objet: unknown = JSON.parse(UTF8.decode(contenu));
       if (!estDict(objet)) throw new ErreurTravail("bad_response", "trame invalide");
       yield ["J", objet];
     }
@@ -129,10 +131,10 @@ function detailHote(statut: number, contenu: Uint8Array): string {
   const detail = bestEffort(
     "[backup] read host refusal detail",
     () => {
-      const corps = pyJsonLoads(texteJsonPy(contenu));
+      const corps: unknown = JSON.parse(UTF8.decode(contenu));
       return estDict(corps) ? corps["detail"] : undefined;
     },
-    (e) => e instanceof ErreurJsonPy,
+    (e) => e instanceof SyntaxError,
   );
   return typeof detail === "string" && detail ? detail : `HTTP ${statut}`;
 }
@@ -263,7 +265,7 @@ async function envoyerFichier(
     const brut = Buffer.from(await r.body.arrayBuffer());
     if (r.statusCode === 413) return { ok: false, code: "too_large", status: 413 };
     if (r.statusCode !== 200) return { ok: false, code: AGENT_ABSENT, status: 0 };
-    return readUploadReply(pyJsonLoads(texteJsonPy(brut)));
+    return readUploadReply(JSON.parse(UTF8.decode(brut)));
   } catch (e) {
     warnThrottled("[backup] work file upload to tool host failed", e);
     return { ok: false, code: AGENT_ABSENT, status: 0 };

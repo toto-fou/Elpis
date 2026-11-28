@@ -69,14 +69,14 @@ describe("./elpis db", () => {
     expect(r.sortie.startsWith('{\n  "backend": "sqlite",\n')).toBe(true);
   });
 
-  it("check : durées en flottants Python, cible illisible en JSON compact et code 1", async () => {
+  it("check: durations as JSON numbers, an unreadable target as one compact JSON line and code 1", async () => {
     const ok = await db(["check", `sqlite:${join(racine, "neuve.db")}`]);
     expect(ok.code).toBe(0);
-    expect(ok.sortie).toMatch(/"connect_ms": \d+\.\d+,\n {2}"query_ms": \d+\.\d+\n\}\n$/u);
+    expect(ok.sortie).toMatch(/"connect_ms": \d+(\.\d+)?,\n {2}"query_ms": \d+(\.\d+)?\n\}\n$/u);
     const ko = await db(["check", "x"]);
     expect(ko).toEqual({
       code: 1,
-      sortie: `{"ok": false, "error": "cible illisible : 'x' (attendu sqlite:/… ou postgres://…)"}\n`,
+      sortie: `{"ok":false,"error":"cible illisible : 'x' (attendu sqlite:/… ou postgres://…)"}\n`,
       erreur: "",
     });
   });
@@ -230,7 +230,7 @@ it("saisie du mot de passe : Ctrl+C sort en 130 sans rien écrire, Ctrl+D en EOF
   expect((await db(["use", url], { entreeTerminal: true, demanderMotDePasse: interrompu })).code).toBe(130);
   expect(await db(["check", url], { entreeTerminal: true, demanderMotDePasse: eof })).toEqual({
     code: 1,
-    sortie: '{"ok": false, "error": ""}\n',
+    sortie: '{"ok":false,"error":""}\n',
     erreur: "",
   });
   expect(await db(["use", url], { entreeTerminal: true, demanderMotDePasse: eof })).toEqual({

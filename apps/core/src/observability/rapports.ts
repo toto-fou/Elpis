@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/rapports.ts — rapport quotidien d'usage : instantané des widgets curés, stockage par jour, digest idempotent notifié aux admins (daily_report.py, daily_reports_store.py). */
-import { bestEffort, FlottantPy, pyJsonDumps, pyJsonLoads, integerFromText } from "@elpis/common";
+import { bestEffort, integerFromText, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getAllUsers } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
@@ -74,13 +74,13 @@ export function aujourdhui(d = new Date()): string {
   return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
 }
 
-/** `store_daily_report` : insère ou remplace le rapport du jour (JSON non ASCII, horodaté). */
+/** `store_daily_report`: inserts or replaces the report of the day (JSON, timestamped). */
 export async function storeDailyReport(x: Executeur, date: string, payload: Dict): Promise<void> {
   await x.run(
     "INSERT INTO daily_usage_reports(date, payload_json, created_at) VALUES(?,?,?) " +
       "ON CONFLICT(date) DO UPDATE SET payload_json=excluded.payload_json, " +
       "created_at=excluded.created_at",
-    [date, pyJsonDumps(payload, { ensureAscii: false }), Date.now() / 1000],
+    [date, JSON.stringify(payload), Date.now() / 1000],
   );
 }
 
@@ -88,7 +88,7 @@ export async function reportExists(x: Executeur, date: string): Promise<boolean>
   return (await x.get("SELECT 1 FROM daily_usage_reports WHERE date=? LIMIT 1", [date])) !== undefined;
 }
 
-/** `get_daily_report` : le rapport relu avec les nombres Python (flottants entiers gardés), `null` s'il est absent ou illisible. */
+/** `get_daily_report`: the stored report (a bare NaN or Infinity of an older row read as null), `null` when it is absent or unreadable. */
 export async function getDailyReport(x: Executeur, date: string): Promise<unknown> {
   const r = await x.get<{ payload_json: string }>(
     "SELECT payload_json FROM daily_usage_reports WHERE date=?",
@@ -96,7 +96,8 @@ export async function getDailyReport(x: Executeur, date: string): Promise<unknow
   );
   if (r === undefined) return null;
   return (
-    bestEffort("[observability] parse stored report", () => pyJsonLoads(r.payload_json), isBadValue) ?? null
+    bestEffort("[observability] parse stored report", () => parseStoredJson(r.payload_json), isBadValue) ??
+    null
   );
 }
 
@@ -107,7 +108,7 @@ export async function listDailyReports(x: Executeur, limit = 60): Promise<Dict[]
   ]);
   return rows.map((r) => ({
     date: r["date"],
-    created_at: typeof r["created_at"] === "number" ? new FlottantPy(r["created_at"]) : r["created_at"],
+    created_at: r["created_at"],
   }));
 }
 
@@ -140,7 +141,7 @@ export async function buildDailyReport(
   for (const p of registre.providers) if (voulus.has(p.id)) titles[p.id] = p.title;
   return {
     date: date || aujourdhui(),
-    generated_at: new FlottantPy(Date.now() / 1000),
+    generated_at: Date.now() / 1000,
     scope_hours: scopeHours,
     sections: REPORT_SECTIONS.map((s) => ({ id: s.id, label: s.label, widgets: [...s.widgets] })),
     titles,
@@ -150,9 +151,7 @@ export async function buildDailyReport(
 
 /** A widget value or unit as shown: text, or a number as its digits; `null` for anything else. */
 function shownText(v: unknown): string | null {
-  return typeof v === "string" || typeof v === "number" || typeof v === "bigint" || v instanceof FlottantPy
-    ? String(v)
-    : null;
+  return typeof v === "string" || typeof v === "number" ? String(v) : null;
 }
 
 /** `_val` : valeur affichable d'un KPI (avec unité), « — » si absente ou en erreur. */

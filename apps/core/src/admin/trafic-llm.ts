@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/trafic-llm.ts — lecture et purge des échanges capturés dans `llm_calls` pour la console « Trafic LLM » (shared_infra/llm/debug.py). */
-import { ErreurJsonPy, ErreurLecturePy, FlottantPy, intPy, pyJsonLoads } from "@elpis/common";
+import { intPy, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 
@@ -14,12 +14,6 @@ export interface FiltresTrafic {
   model: string | null;
   status: string | null;
   chat_id: string | null;
-}
-
-/** `ts` est une colonne REAL : rendue en float Python (`1.0`), même quand la valeur est entière. */
-function ligneDeTrafic(r: Dict): Dict {
-  const ts = r["ts"];
-  return typeof ts === "number" ? { ...r, ts: new FlottantPy(ts) } : r;
 }
 
 /** `list_llm_calls` : résumés sans les charges, filtres facultatifs, `limit` borné à [1, 1000] (0 → 100). */
@@ -48,17 +42,16 @@ export async function listLlmCalls(base: Executeur, f: FiltresTrafic): Promise<D
     `SELECT ${COLONNES_RESUME} FROM llm_calls${clause} ORDER BY id DESC LIMIT ?`,
     [...params, limite],
   );
-  return lignes.map(ligneDeTrafic);
+  return lignes;
 }
 
-/** `_maybe_json` : colonne JSON relue comme `json.loads`, le texte brut s'il est illisible (ValueError), `null` si vide ; RecursionError remonte. */
+/** A stored exchange column: its JSON (the bare NaN and Infinity of older rows read as null), the text as is when it is not JSON, `null` when empty. */
 export function peutEtreJson(s: unknown): unknown {
   if (typeof s !== "string" || s === "") return null;
   try {
-    return pyJsonLoads(s);
+    return parseStoredJson(s);
   } catch (e) {
-    if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-      return s;
+    if (e instanceof SyntaxError) return s;
     throw e;
   }
 }
@@ -67,7 +60,7 @@ export function peutEtreJson(s: unknown): unknown {
 export async function getLlmCall(base: Executeur, callId: number): Promise<Dict | null> {
   const r = await base.get("SELECT * FROM llm_calls WHERE id=?", [callId]);
   if (!r) return null;
-  const { request_json: requete, response_json: reponse, ...reste } = ligneDeTrafic(r);
+  const { request_json: requete, response_json: reponse, ...reste } = r;
   return { ...reste, request: peutEtreJson(requete ?? null), response: peutEtreJson(reponse ?? null) };
 }
 

@@ -8,8 +8,6 @@ import {
   ecrireSecret,
   isErrno,
   modePartage,
-  pyJsonDumps,
-  pyJsonLoads,
   veritePy,
   warnThrottled,
   integerFromText,
@@ -87,7 +85,7 @@ export function lireDrapeau(): MaintenanceFlag | null {
     warnThrottled("[db-switch] maintenance flag unreadable", e);
     return parseMaintenanceFlag(null);
   }
-  const d = bestEffort("[db-switch] parse maintenance flag", () => pyJsonLoads(brut, { mode: "natif" }));
+  const d = bestEffort("[db-switch] parse maintenance flag", (): unknown => JSON.parse(brut));
   return parseMaintenanceFlag(d);
 }
 
@@ -127,14 +125,14 @@ export function installerMaintenance(
     return reponse
       .code(503)
       .headers({ "content-type": "application/json", "retry-after": "30" })
-      .send(pyJsonDumps({ detail: "Base de données en cours de bascule — réessayer dans un instant." }));
+      .send(JSON.stringify({ detail: "Base de données en cours de bascule — réessayer dans un instant." }));
   });
 }
 
 function lireJob(): Dict {
   const st = bestEffort(
     "[db-switch] read job state",
-    () => pyJsonLoads(readFileSync(cheminJob(), "utf-8"), { mode: "natif" }),
+    (): unknown => JSON.parse(readFileSync(cheminJob(), "utf-8")),
     (e) => isErrno(e, "ENOENT"),
   );
   return estDict(st) ? st : { state: "idle" };
@@ -174,7 +172,7 @@ function ecrireJob(champs: Dict): void {
   const cur = lireJob();
   for (const [k, v] of Object.entries(champs)) cur[k] = v;
   cur["updated_at"] = Date.now() / 1000;
-  writeTextAtomic(cheminJob(), pyJsonDumps(cur, { ensureAscii: false }));
+  writeTextAtomic(cheminJob(), JSON.stringify(cur));
 }
 
 function enCours(): boolean {
@@ -344,7 +342,7 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
   let echange: { live: string; fresh: string; bak: string } | null = null;
   let cibleEffective: Cible & Dict = cible;
   try {
-    writeTextAtomic(cheminDrapeau(), pyJsonDumps({ generation: nouvelle, since: Date.now() / 1000 }));
+    writeTextAtomic(cheminDrapeau(), JSON.stringify({ generation: nouvelle, since: Date.now() / 1000 }));
     await attendreGenerations(dep.pauseGenerationsMs ?? 2_000, dep.generations ?? activeGenerations);
     const source = cibleActive();
     if (kind === "sqlite") {
@@ -371,7 +369,7 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
     await writeDatabaseConfig(cibleEffective, true);
     writeTextAtomic(
       cheminDrapeau(),
-      pyJsonDumps({ generation: nouvelle, since: Date.now() / 1000, published: true }),
+      JSON.stringify({ generation: nouvelle, since: Date.now() / 1000, published: true }),
     );
     ecrireJob({ state: "done", step: "rechargement", finished_at: Date.now() / 1000 });
     const decrit =

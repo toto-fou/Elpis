@@ -344,7 +344,7 @@ describe("service MCP en mémoire", () => {
       "result"
     ] as Dict;
     expect(((absent["contents"] as Dict[])[0] as Dict)["text"]).toBe(
-      '{"ok": false, "error": "chart_not_found", "chart_id": "zzzzzzzzzzzz"}',
+      '{"ok":false,"error":"chart_not_found","chart_id":"zzzzzzzzzzzz"}',
     );
     await b.requete("resources/read", { uri: "chart://carol/zzzzzzzzzzzz" });
     expect(existsSync(join(racine, "cache", "carol"))).toBe(false);

@@ -311,7 +311,7 @@ describe("totals, groups and the scrape text for rows the real writers produce",
       elpis_disk_total_bytes 10
       # HELP elpis_proc Per-process resource & app counters (live)
       # TYPE elpis_proc gauge
-      elpis_proc{metric="rss",pid="7"} 1024.0
+      elpis_proc{metric="rss",pid="7"} 1024
       # HELP elpis_llm_server_up LLM server reachable
       # TYPE elpis_llm_server_up gauge
       elpis_llm_server_up 1

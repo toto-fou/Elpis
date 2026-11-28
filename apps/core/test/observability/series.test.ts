@@ -51,6 +51,15 @@ function plan(i: number): PlanSeaux {
   const [f, since, until, gran] = entrees.plans[i] as [FuseauVecteur, number, number, "hour" | "day"];
   return planBuckets(since, until, gran, fuseau(f));
 }
+/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0` and spaced separators), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
 
 describe.each(entrees.zones)("zone %s", (nom) => {
   const zone = zoneNommee(nom);
@@ -158,6 +167,6 @@ describe("calculs", () => {
       stacked: opts["stacked"] as boolean | undefined,
       roundTo: opts["round_to"] as number | undefined,
     });
-    expect(pyJsonDumps(rendu, { ensureAscii: false })).toBe(sorties.graphiques[i]);
+    expect(JSON.stringify(rendu)).toBe(asJson(sorties.graphiques[i] ?? ""));
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/metriques-evenements.ts — table `metric_events` : écriture best-effort d'un événement, compte rattaché par son nom, purge de rétention (shared_infra/db/_connection.py). */
-import { bestEffort, pyJsonDumps } from "@elpis/common";
+import { bestEffort } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
 import { journal } from "../journal";
@@ -36,7 +36,7 @@ function tagUtilisateur(tags: Record<string, unknown> | null | undefined): unkno
   return tags && Object.hasOwn(tags, "user") ? tags["user"] : null;
 }
 
-/** `log_metric` : une ligne `metric_events` (tags en JSON ASCII, compte d'après `tags.user`) ; une erreur est journalisée, jamais levée. */
+/** `log_metric`: one `metric_events` row (tags as JSON, account from `tags.user`); an error is logged, never thrown. */
 export async function logMetric(
   x: Executeur,
   eventType: string,
@@ -48,7 +48,7 @@ export async function logMetric(
     const uid = userId ?? (await uidPourNomMetrique(x, tagUtilisateur(tags)));
     await x.run(
       "INSERT INTO metric_events(event_type, value, tags_json, created_at, user_id) VALUES(?,?,?,?,?)",
-      [eventType, Number(value), pyJsonDumps(tags ?? {}), Date.now() / 1000, uid],
+      [eventType, Number(value), JSON.stringify(tags ?? {}), Date.now() / 1000, uid],
     );
   } catch (e) {
     log.error(`Metric Error: ${e instanceof Error ? e.message : String(e)}`);

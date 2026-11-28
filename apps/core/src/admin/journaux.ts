@@ -2,7 +2,7 @@
 /** apps/core/src/admin/journaux.ts — fin du journal JSONL commun, filtrée (access_logging.read_recent_events). */
 import { readFile } from "node:fs/promises";
 
-import { estDict, isErrno, pyJsonLoads, warnThrottled } from "@elpis/common";
+import { estDict, isErrno, warnThrottled } from "@elpis/common";
 
 export interface FiltresJournal {
   readonly limit: number;
@@ -37,14 +37,12 @@ function textField(rec: unknown, key: string): string | null {
   return typeof v === "string" ? v : null;
 }
 
-/** The timestamp of a log line: 0 when absent, `null` when the line is not an object or the field is not a number (an integer past 2^53 and a float read from JSON count). */
+/** The timestamp of a log line: 0 when absent, `null` when the line is not an object or the field is not a number. */
 function timestampField(rec: unknown): number | null {
   if (!estDict(rec)) return null;
   if (!Object.hasOwn(rec, "ts")) return 0;
   const v = rec["ts"];
-  const n = typeof v === "object" && v !== null ? v.valueOf() : v;
-  if (typeof n === "bigint") return Number(n);
-  return typeof n === "number" ? n : null;
+  return typeof v === "number" ? v : null;
 }
 
 /** `read_recent_events` : journal courant puis `.1`, du plus récent au plus ancien, rendu dans l'ordre chronologique. */
@@ -65,8 +63,9 @@ export async function lireEvenementsRecents(chemin: string, f: FiltresJournal): 
       if (!ligne.length) continue;
       let rec: unknown;
       try {
-        rec = pyJsonLoads(DECODEUR.decode(ligne));
-      } catch {
+        rec = JSON.parse(DECODEUR.decode(ligne));
+      } catch (e) {
+        if (!(e instanceof SyntaxError)) throw e;
         continue;
       }
       const service = services ? textField(rec, "service") : "";

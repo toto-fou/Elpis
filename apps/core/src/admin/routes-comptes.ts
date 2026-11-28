@@ -42,7 +42,6 @@ import {
   reprPy,
   texteNet,
   veritePy,
-  versFlottantPy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -362,7 +361,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       u["forced_network_profile_id"] = s.forced_network_profile_id;
       const id = u["id"] as number;
       const octets = await sandboxUsageBytes(id, travailBac(u["username"] as string, id));
-      u["sandbox_used_mb"] = versFlottantPy(arrondiPy(octets / MO, 2));
+      u["sandbox_used_mb"] = arrondiPy(octets / MO, 2);
       const identite = identites.get(id);
       u["identity"] = identite
         ? {
@@ -507,16 +506,15 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       warnThrottled("[admin] account grants unreadable", e);
       throw new HttpError(503, "Autorisations momentanément illisibles : réessayez plus tard.");
     }
-    const flottant = (v: number | null): unknown => (v === null ? null : versFlottantPy(v));
     return {
       tokens: jetons.map((t) => ({
         id: t.id,
         kind: t.kind,
         name: t.name,
         families: t.families,
-        created_at: flottant(t.created_at),
-        expires_at: flottant(t.expires_at),
-        last_used_at: flottant(t.last_used_at),
+        created_at: t.created_at,
+        expires_at: t.expires_at,
+        last_used_at: t.last_used_at,
       })),
       grants: autorisations.map((g) => ({
         grant_id: g["grant_id"] ?? null,

@@ -5,7 +5,7 @@ import { jsonGet } from "@elpis/db";
 
 import { journal } from "../../journal";
 import { storedAmount, storedCount, storedLabel } from "../figures-schema";
-import { flt, fournisseur, maintenant } from "./base";
+import { fournisseur, maintenant } from "./base";
 import type { Fournisseur } from "./base";
 
 const log = journal("metrics");
@@ -96,11 +96,11 @@ export function fournisseursOutils(): Fournisseur[] {
           datasets: [
             {
               label: `% erreur / ${scopeLabelOutils(hours)}`,
-              data: taux.map(flt),
+              data: taux,
               backgroundColor: taux.map(couleurTaux),
             },
           ],
-          tooltips: top.map(([t, r, n]) => ({ tool: t, rate: flt(arrondiPy(r, 1)), calls: n })),
+          tooltips: top.map(([t, r, n]) => ({ tool: t, rate: arrondiPy(r, 1), calls: n })),
           scope_hours: hours,
           scopes_available: [...AVAILABLE_SCOPES_HOURS],
         };
@@ -181,13 +181,13 @@ export function fournisseursOutils(): Fournisseur[] {
           datasets: [
             {
               label: `durée moyenne (ms) / ${scopeLabelOutils(hours)}`,
-              data: moyennes.map(flt),
+              data: moyennes,
               backgroundColor: moyennes.map(couleurDuree),
             },
           ],
           tooltips: rows.map((r) => ({
             tool: r[0],
-            avg_ms: flt(arrondiPy(storedAmount(r[1], "tool latency"), 1)),
+            avg_ms: arrondiPy(storedAmount(r[1], "tool latency"), 1),
             calls: storedCount(r[2], "tool call count"),
           })),
           scope_hours: hours,

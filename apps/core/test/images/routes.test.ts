@@ -396,10 +396,10 @@ describe.each(MOTEURS_BASE)("routes rejouées contre FastAPI (%s)", (moteurBase)
 });
 
 /** Retired: the seed of a stored image is an integer within 2^53 (`readParams`); a boolean or a longer number in a stored `params_json` is Python's reading of a malformed row, so the gallery leaves it out. */
-function sansGrainesPython<T extends { corps?: string; entetes?: Record<string, string> } | null | undefined>(
-  attendu: T,
-): T {
-  if (attendu === undefined || attendu === null) return attendu;
+function sansGrainesPython<
+  T extends { corps?: string; entetes?: Record<string, string> } | { disque: unknown } | null | undefined,
+>(attendu: T): T {
+  if (attendu === undefined || attendu === null || !("corps" in attendu)) return attendu;
   const texte = Buffer.from(attendu.corps ?? "", "base64").toString("utf-8");
   const lisible = texte.replace(/"seed":(true|false|\d{16,}),(?="chat_id")/g, "");
   const entetes = { ...attendu.entetes };

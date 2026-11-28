@@ -9,8 +9,10 @@ import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { cheminSur } from "../src/mcp/git/commun";
+
 vi.mock("../src/mcp/git/commun", async (original) => {
-  const commun = await original<typeof import("../src/mcp/git/commun")>();
+  const commun = await original<Record<string, unknown> & { cheminSur: typeof cheminSur }>();
   return {
     ...commun,
     cheminSur: (rel: string): string => {

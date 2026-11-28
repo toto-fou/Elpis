@@ -1,27 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/src/chiffrement.ts — secrets chiffrés au repos : Fernet et clé maître. */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
-import {
-  closeSync,
-  fsyncSync,
-  linkSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  rmSync,
-  writeSync,
-} from "node:fs";
-import { dirname, isAbsolute } from "node:path";
+import { readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 
 import { encodeUtf8Strict, trimKeyText } from "@elpis/common";
 import { UNREADABLE } from "@elpis/config";
-import { avecVerrouSync } from "@elpis/locks";
 
 import { Base64DecodeError, urlsafeB64Decode, urlsafeB64Encode } from "./base64";
-import { fsyncDirectory } from "./fsync-directory";
 import { egauxEnTempsConstant } from "./mots-de-passe";
 import { decodeUtf8Strict } from "./outils";
-import { journalDe } from "./ports";
 
 export class InvalidToken extends Error {
   constructor() {
@@ -30,7 +18,7 @@ export class InvalidToken extends Error {
   }
 }
 
-/** Aucune clé maître résolvable ni créable : la couche base refuse alors d'écrire un secret en clair. */
+/** No master key is set (environment, config.json, readable key file): a legacy token cannot be read. */
 export class EncryptionUnavailable extends Error {
   constructor(message: string) {
     super(message);
@@ -211,14 +199,6 @@ export function coerceToFernetKey(value: string): string {
   return keyParts(brute) === null ? deriveFernetKey(brute) : brute;
 }
 
-/** Key of a text from the environment or config.json; one holding a lone surrogate (a JSON escape) has no UTF-8 form: refused. */
-function keyOfText(text: string, source: string): string | null {
-  if (text.isWellFormed()) return coerceToFernetKey(text);
-  return critique(
-    `${source}: the key text is not well-formed Unicode (lone surrogate): key refused, encryption unavailable.`,
-  );
-}
-
 /** `Path(DB_PATH).parent / ".encryption_key"` lu comme PurePosixPath (`//` gardé, `.` retiré). */
 export function encryptionKeyPath(dbPath: string): string {
   const racine =
@@ -239,13 +219,6 @@ export interface SourceCle {
   fichierExplicite?: string | null | undefined;
 }
 
-function critique(message: string): null {
-  const j = journalDe("encryption");
-  if (j.fatal) j.fatal(message);
-  else j.error(message);
-  return null;
-}
-
 /** `_as_str(v, "")` d'un texte : absent ou blanc vaut « non défini ». */
 function texteDefini(v: string | null | undefined): string {
   return v && trimKeyText(v) ? v : "";
@@ -258,17 +231,6 @@ function codeErreur(e: unknown): unknown {
 function texteErreur(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
-
-function refuser(fichier: string, motif: string): null {
-  return critique(
-    `Fichier de clé ${fichier} ${motif} : laissé intact, chiffrement indisponible. ` +
-      "Le réparer, ou définir APP_ENCRYPTION_KEY.",
-  );
-}
-
-/** `_ATTENTE_ECRITURE_S` : patience sous le verrou envers un fichier présent mais vide ou illisible. */
-export const ATTENTE_ECRITURE_S = 1.0;
-const ATTENTE = new Int32Array(new SharedArrayBuffer(4));
 
 type LectureCle = { absent: true } | { absent: false; texte: string | null; motif: string };
 
@@ -288,162 +250,12 @@ function lireCle(fichier: string): LectureCle {
   return { absent: false, texte: texte || null, motif: "vide" };
 }
 
-/** `_relire_sous_verrou` : un fichier présent mais vide ou illisible peut être en cours d'écriture. */
-function relireSousVerrou(fichier: string): LectureCle {
-  const fin = performance.now() + ATTENTE_ECRITURE_S * 1000;
-  let lue = lireCle(fichier);
-  while (!lue.absent && lue.texte === null && performance.now() < fin) {
-    Atomics.wait(ATTENTE, 0, 0, 50);
-    lue = lireCle(fichier);
-  }
-  return lue;
-}
-
-/** Clé du fichier présent, sinon refus CRITICAL : il n'est jamais remplacé. */
-function cleOuRefus(fichier: string, lue: LectureCle): string | null {
-  if (lue.absent) return critique(`Fichier de clé ${fichier} disparu aussitôt créé.`);
-  return lue.texte ? coerceToFernetKey(lue.texte) : refuser(fichier, lue.motif);
-}
-
-/** Écrit, synchronise et ferme `fd`. */
-function ecrireFd(fd: number, contenu: string): void {
-  try {
-    writeSync(fd, contenu);
-    fsyncSync(fd);
-  } finally {
-    closeSync(fd);
-  }
-}
-
-function ecrireTemporaire(fichier: string, contenu: string): void {
-  ecrireFd(openSync(fichier, "wx", 0o600), contenu);
-}
-
-/** `_ecrire_exclusif` : création exclusive (système sans liens durs) ; faux s'il existe ; jamais laissé vide. */
-function ecrireExclusif(fichier: string, cle: string): boolean {
-  let fd: number;
-  try {
-    fd = openSync(fichier, "wx", 0o600);
-  } catch (e) {
-    if (codeErreur(e) === "EEXIST") return false;
-    throw e;
-  }
-  try {
-    ecrireFd(fd, cle);
-  } catch (e) {
-    rmSync(fichier, { force: true });
-    throw e;
-  }
-  fsyncDirectory(dirname(fichier));
-  return true;
-}
-
-/** Publication par link (sinon création exclusive) ; faux si une clé a été posée entre-temps. */
-function publier(temporaire: string, fichier: string, cle: string): boolean {
-  try {
-    linkSync(temporaire, fichier);
-  } catch (e) {
-    if (codeErreur(e) === "EEXIST") return false;
-    return ecrireExclusif(fichier, cle);
-  }
-  fsyncDirectory(dirname(fichier));
-  return true;
-}
-
-/** `_publish_key` : clé complète publiée d'un coup (temporaire 0600 synchronisé) ; une clé posée entre-temps l'emporte. */
-function creerCle(fichier: string): string | null {
-  const cle = Fernet.generateKey();
-  const temporaire = `${fichier}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
-  try {
-    ecrireTemporaire(temporaire, cle);
-    if (publier(temporaire, fichier, cle)) {
-      journalDe("encryption").warn(
-        `Nouvelle clé de chiffrement créée dans ${fichier} : la sauvegarder avec la base.`,
-      );
-      return cle;
-    }
-  } finally {
-    rmSync(temporaire, { force: true });
-  }
-  return cleOuRefus(fichier, lireCle(fichier));
-}
-
-/** Clé du fichier explicite `APP_ENCRYPTION_KEY_PATH`, lu seulement ; `null` (CRITICAL nommant la variable) s'il manque ou est invalide. */
-function lireCleExplicite(fichier: string): string | null {
-  const dit = (motif: string): null =>
-    critique(
-      `APP_ENCRYPTION_KEY_PATH (${fichier}) ${motif} : fichier laissé intact, chiffrement indisponible. ` +
-        "Le fournir au service, ou définir APP_ENCRYPTION_KEY.",
-    );
-  if (!isAbsolute(fichier)) return dit("n'est pas un chemin absolu");
-  const lue = lireCle(fichier);
-  if (lue.absent) return dit("est introuvable");
-  if (!lue.texte) return dit(lue.motif);
-  return coerceToFernetKey(lue.texte);
-}
-
-let cleConfigSignalee = false;
-
-/** Clé maître : env, `APP_ENCRYPTION_KEY_PATH` s'il est donné (l'installation le pose : `app.encryption_key` de config.json alors ignorée, signalée une fois), config.json, sinon le fichier dédié (créé s'il est absent, sous `.encryption_key.lock` v1.1) ; `null` (CRITICAL) sinon. */
-export function loadOrCreateKey(source: SourceCle): string | null {
-  const env = texteDefini(source.cleEnv);
-  if (env) return keyOfText(env, "APP_ENCRYPTION_KEY");
-  const config = source.cleConfig ?? "";
-  const explicite = texteDefini(source.fichierExplicite);
-  if (explicite) {
-    if (config !== "" && !cleConfigSignalee) {
-      cleConfigSignalee = true;
-      journalDe("encryption").warn(
-        "app.encryption_key de config.json ignorée : la clé vient de APP_ENCRYPTION_KEY_PATH (installation).",
-      );
-    }
-    return lireCleExplicite(explicite);
-  }
-  if (config === UNREADABLE) {
-    return critique(
-      "app.encryption_key de config.json n'est pas un texte : clé refusée (l'écrire entre guillemets).",
-    );
-  }
-  const json = texteDefini(config);
-  if (json) return keyOfText(json, "app.encryption_key (config.json)");
-  const fichier = source.fichierCle;
-  if (!isAbsolute(fichier)) return critique(`Chemin du fichier de clé non absolu, refusé : ${fichier}`);
-  const lue = lireCle(fichier);
-  if (!lue.absent && lue.texte) return coerceToFernetKey(lue.texte);
-  const dossier = dirname(fichier);
-  try {
-    mkdirSync(dossier, { recursive: true });
-  } catch (e) {
-    return critique(
-      `Impossible de créer ${dossier} pour persister la clé de chiffrement (${texteErreur(e)}) ` +
-        "— les secrets des connecteurs LLM ne pourront PAS être stockés. " +
-        "Définir APP_ENCRYPTION_KEY dans l'environnement.",
-    );
-  }
-  try {
-    return avecVerrouSync(`${fichier}.lock`, {}, () => {
-      const relue = relireSousVerrou(fichier);
-      return relue.absent ? creerCle(fichier) : cleOuRefus(fichier, relue);
-    });
-  } catch (e) {
-    if (!lue.absent) return refuser(fichier, lue.motif);
-    return critique(
-      `Échec d'écriture de la clé de chiffrement dans ${fichier} : ${texteErreur(e)}. ` +
-        "Les clés API des connecteurs LLM ne seront pas stockables. Définir APP_ENCRYPTION_KEY explicitement.",
-    );
-  }
-}
-
 let source: SourceCle | null = null;
-let chiffreur: Fernet | null = null;
-let resolu = false;
 let lecteur: Fernet | null = null;
 
 /** Source de la clé maître (démarrage, tests) ; la résolution reste paresseuse et mémorisée. */
 export function configurerChiffrement(s: SourceCle): void {
   source = s;
-  chiffreur = null;
-  resolu = false;
   lecteur = null;
 }
 
@@ -467,9 +279,8 @@ function cleExistante(s: SourceCle): string | null {
   return !lue.absent && lue.texte ? coerceToFernetKey(lue.texte) : null;
 }
 
-/** Chiffreur pour relire seulement : celui déjà résolu, sinon la clé existante ; jamais de clé neuve (elle rendrait tout illisible). */
+/** Cipher of the master key already set, kept once found until the source changes; never a new key (it would open no stored token). */
 function cipherExistant(): Fernet | null {
-  if (resolu) return chiffreur;
   if (source === null)
     throw new Error("chiffrement non configuré : appeler configurerChiffrement() au démarrage");
   if (lecteur === null) {
@@ -477,23 +288,6 @@ function cipherExistant(): Fernet | null {
     if (cle) lecteur = new Fernet(cle);
   }
   return lecteur;
-}
-
-function getCipher(): Fernet | null {
-  if (resolu) return chiffreur;
-  if (source === null)
-    throw new Error("chiffrement non configuré : appeler configurerChiffrement() au démarrage");
-  const cle = loadOrCreateKey(source);
-  chiffreur = cle ? new Fernet(cle) : null;
-  resolu = true;
-  return chiffreur;
-}
-
-export function encrypt(plaintext: string | null | undefined): string {
-  const f = getCipher();
-  if (f === null)
-    throw new EncryptionUnavailable("Clé de chiffrement indisponible — définir APP_ENCRYPTION_KEY.");
-  return f.encrypt(encodeUtf8Strict(plaintext || ""));
 }
 
 /** Une clé maître existe pour relire les anciens chiffrés (aucune n'est créée pour le savoir). */
@@ -509,18 +303,4 @@ export function decryptStrict(token: string): string {
   const plaintext = decodeUtf8Strict(f.decrypt(token));
   if (plaintext === undefined) throw new InvalidToken();
   return plaintext;
-}
-
-/** "" (et un avertissement) sur jeton invalide ou clé changée ; "" sans bruit si aucune clé n'existe. */
-export function decrypt(token: string | null | undefined): string {
-  const f = getCipher();
-  if (f === null) return "";
-  try {
-    const plaintext = decodeUtf8Strict(f.decrypt(token || ""));
-    if (plaintext !== undefined) return plaintext;
-  } catch (e) {
-    if (!(e instanceof InvalidToken)) throw e;
-  }
-  journalDe("encryption").warn("token Fernet invalide (clé tournée ?)");
-  return "";
 }

@@ -69,7 +69,15 @@ async function newConnector(label: string): Promise<number> {
   return (reply as { id: number }).id;
 }
 
-const PARSE_ERROR = (text: string) => [400, { detail: `Corps JSON invalide : ${text}` }];
+const UNREADABLE = [400, { detail: "Corps JSON invalide." }];
+const invalid = (loc: readonly (string | number)[], msg: string) => [
+  422,
+  { detail: [{ type: "invalid_type", loc: ["body", ...loc], msg, input: null }] },
+];
+const REQUIRED_BODY = invalid([], "champ requis");
+const NOT_OBJECT = invalid([], "type invalide (objet attendu)");
+const TEXT = (field: string) => invalid([field], "type invalide (texte attendu)");
+const BOOLEAN = (field: string) => invalid([field], "type invalide (booléen attendu)");
 
 describe("/api/llm request forms", () => {
   it("connector creation: body bytes and fields", async () => {
@@ -91,30 +99,24 @@ describe("/api/llm request forms", () => {
     });
     const ids = (r: [number, unknown]): unknown => (r[0] === 200 ? 200 : r);
     expect(Object.fromEntries(Object.entries(got).map(([k, v]) => [k, ids(v)]))).toEqual({
-      absent: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      empty: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      null: [500, "Internal Server Error"],
-      list: [500, "Internal Server Error"],
-      truncated: PARSE_ERROR("Expecting value: line 1 column 6 (char 5)"),
-      notUtf8: [500, "Internal Server Error"],
-      nan: [400, { detail: expect.stringContaining("provider_type invalide") }],
-      utf16: 200,
-      loneSurrogate: [
-        503,
-        {
-          detail:
-            "Stockage du connecteur impossible : 'utf-8' codec can't encode character '\\ud800' in position 0: surrogates not allowed",
-        },
-      ],
-      providerAbsent: [400, { detail: expect.stringContaining("provider_type invalide") }],
-      providerNull: [400, { detail: expect.stringContaining("provider_type invalide") }],
-      providerNumber: [400, { detail: expect.stringContaining("provider_type invalide") }],
+      absent: REQUIRED_BODY,
+      empty: REQUIRED_BODY,
+      null: NOT_OBJECT,
+      list: NOT_OBJECT,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      nan: UNREADABLE,
+      utf16: UNREADABLE,
+      loneSurrogate: UNREADABLE,
+      providerAbsent: invalid(["provider_type"], "champ requis"),
+      providerNull: TEXT("provider_type"),
+      providerNumber: TEXT("provider_type"),
       providerUnknown: [400, { detail: expect.stringContaining("provider_type invalide") }],
-      keyAbsent: [400, { detail: "Clé API requise pour un connecteur cloud" }],
+      keyAbsent: invalid(["api_key"], "champ requis"),
       keyBlank: [400, { detail: "Clé API requise pour un connecteur cloud" }],
-      keyNumber: [500, "Internal Server Error"],
-      labelNumber: 200,
-      labelNull: 200,
+      keyNumber: TEXT("api_key"),
+      labelNumber: TEXT("label"),
+      labelNull: TEXT("label"),
     });
   });
 
@@ -130,24 +132,24 @@ describe("/api/llm request forms", () => {
       keyNumber: '{"api_key":5}',
     });
     expect(got).toEqual({
-      absent: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      empty: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      null: [500, "Internal Server Error"],
-      list: [500, "Internal Server Error"],
-      truncated: PARSE_ERROR("Expecting value: line 1 column 6 (char 5)"),
-      notUtf8: [500, "Internal Server Error"],
-      nan: [404, { detail: "Connecteur introuvable ou rien à modifier" }],
+      absent: REQUIRED_BODY,
+      empty: REQUIRED_BODY,
+      null: NOT_OBJECT,
+      list: NOT_OBJECT,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      nan: UNREADABLE,
       emptyObject: [404, { detail: "Connecteur introuvable ou rien à modifier" }],
-      labelNumber: [200, { ok: true }],
-      enabledZero: [200, { ok: true }],
-      enabledText: [200, { ok: true }],
-      keyNumber: [500, "Internal Server Error"],
+      labelNumber: TEXT("label"),
+      enabledZero: BOOLEAN("enabled"),
+      enabledText: BOOLEAN("enabled"),
+      keyNumber: TEXT("api_key"),
     });
     const row = await core.base.get<{ label: string; enabled: number }>(
       "SELECT label, enabled FROM llm_connectors WHERE id=?",
       [id],
     );
-    expect(row).toEqual({ label: "5", enabled: 1 });
+    expect(row).toEqual({ label: "before", enabled: 1 });
     expect(
       await send("PUT", url, JSON.stringify({ label: " L ", default_model: " m ", api_key: " sk-new " })),
     ).toEqual([200, { ok: true }]);
@@ -156,12 +158,12 @@ describe("/api/llm request forms", () => {
     for (const form of [" 1", "%2B1", "1.0", "1_0", "abc", "9007199254740993"])
       paths[form] = (await send("DELETE", `/api/llm/connectors/${form}`))[0];
     expect(paths).toEqual({
-      " 1": 200,
-      "%2B1": 404,
-      "1.0": 404,
-      "1_0": 404,
+      " 1": 422,
+      "%2B1": 422,
+      "1.0": 422,
+      "1_0": 422,
       abc: 422,
-      "9007199254740993": 400,
+      "9007199254740993": 422,
     });
   });
 
@@ -176,18 +178,18 @@ describe("/api/llm request forms", () => {
         engineNumber: '{"model_path":"m","engine":5}',
       }),
     ).toEqual({
-      absent: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      empty: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
-      null: [500, "Internal Server Error"],
-      list: [500, "Internal Server Error"],
-      truncated: PARSE_ERROR("Expecting value: line 1 column 6 (char 5)"),
-      notUtf8: [500, "Internal Server Error"],
-      nan: [400, { detail: "model_path requis" }],
-      pathAbsent: [400, { detail: "model_path requis" }],
+      absent: REQUIRED_BODY,
+      empty: REQUIRED_BODY,
+      null: NOT_OBJECT,
+      list: NOT_OBJECT,
+      truncated: UNREADABLE,
+      notUtf8: UNREADABLE,
+      nan: UNREADABLE,
+      pathAbsent: invalid(["model_path"], "champ requis"),
       pathBlank: [400, { detail: "model_path requis" }],
-      pathNumber: [500, "Internal Server Error"],
+      pathNumber: TEXT("model_path"),
       engineUnknown: [404, { detail: "Serveur introuvable" }],
-      engineNumber: [404, { detail: "Serveur introuvable" }],
+      engineNumber: TEXT("engine"),
     });
     expect(
       await outcomes("POST", "/api/llm/models/unload", {
@@ -196,9 +198,9 @@ describe("/api/llm request forms", () => {
         engineUnknown: '{"model_id":"m","engine":"nope","force":"yes"}',
       }),
     ).toEqual({
-      idAbsent: [400, { detail: "model_id requis" }],
-      idNumber: [500, "Internal Server Error"],
-      engineUnknown: [404, { detail: "Serveur introuvable" }],
+      idAbsent: invalid(["model_id"], "champ requis"),
+      idNumber: TEXT("model_id"),
+      engineUnknown: BOOLEAN("force"),
     });
     expect(
       await outcomes("POST", "/api/llm/infill", {
@@ -208,14 +210,14 @@ describe("/api/llm request forms", () => {
         modelNumber: '{"input_prefix":"a","model":5}',
       }),
     ).toEqual({
-      absent: PARSE_ERROR("Expecting value: line 1 column 1 (char 0)"),
+      absent: REQUIRED_BODY,
       bothEmpty: [400, { detail: "input_prefix ou input_suffix requis" }],
       none: [400, { detail: "input_prefix ou input_suffix requis" }],
-      modelNumber: [500, "Internal Server Error"],
+      modelNumber: TEXT("model"),
     });
   });
 
-  it("query parameters: booleans read as 1 or true only, texts as sent, checked after the engine", async () => {
+  it("query parameters: boolean words, texts as sent, all parsed before the engine is looked up", async () => {
     const statuses: Record<string, number> = {};
     for (const url of [
       "/api/llm/connectors/999/models?fresh=abc",
@@ -235,18 +237,18 @@ describe("/api/llm request forms", () => {
       await send("POST", "/api/llm/connectors/999/test?sonde=abc")
     )[0];
     expect(statuses).toEqual({
-      "/api/llm/connectors/999/models?fresh=abc": 404,
+      "/api/llm/connectors/999/models?fresh=abc": 422,
       "/api/llm/connectors/999/models?fresh=yes": 404,
       "/api/llm/models?engine=nope": 404,
-      "/api/llm/models?engine=nope&fresh=abc": 404,
+      "/api/llm/models?engine=nope&fresh=abc": 422,
       "/api/llm/models/x/effective-params?task=bogus": 400,
-      "/api/llm/models/x/effective-params?task=chat&degraded=abc&engine=nope": 404,
+      "/api/llm/models/x/effective-params?task=chat&degraded=abc&engine=nope": 422,
       "/api/llm/models/x/props?engine=nope": 404,
       "/api/llm/models/x/other": 404,
       "/api/llm/models/load-progress": 400,
       "/api/llm/models/load-progress?model_id=%20": 400,
       "/api/llm/models/load-progress?model_id=m&engine=nope": 404,
-      "POST /api/llm/connectors/999/test?sonde=abc": 404,
+      "POST /api/llm/connectors/999/test?sonde=abc": 422,
     });
   });
 

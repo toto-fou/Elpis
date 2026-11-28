@@ -34,10 +34,10 @@ function ipv6Value(text: string): bigint {
 }
 
 /** `ip_address(text)` without raising: `isIP` validates; the zone (`%…`, non-empty, without `%` or `/`) is split off first, as CPython accepts any such zone. */
-export function adresseIpOuNul(texte: string): AdresseIp | null {
-  const cut = texte.indexOf("%");
-  const address = cut < 0 ? texte : texte.slice(0, cut);
-  const zone = cut < 0 ? null : texte.slice(cut + 1);
+export function adresseIpOuNul(text: string): AdresseIp | null {
+  const cut = text.indexOf("%");
+  const address = cut < 0 ? text : text.slice(0, cut);
+  const zone = cut < 0 ? null : text.slice(cut + 1);
   if (zone !== null && (zone === "" || /[%/]/u.test(zone))) return null;
   const version = isIP(address);
   if (version === 4 && zone === null) return { version: 4, valeur: octets(address), zone };
@@ -57,24 +57,24 @@ function prefixeDeMasque(v: bigint, version: 4 | 6): number | null {
   return null;
 }
 
-/** `ip_network(s, strict=False)`: decimal ASCII prefix, or (IPv4) dotted netmask or hostmask; host bits cleared. */
+/** `ip_network(s, strict=False)`: decimal ASCII prefix (at most 4,300 digits, as CPython reads it), or (IPv4) dotted netmask or hostmask; host bits cleared. */
 export function parseNetwork(s: string): Reseau | null {
-  const morceaux = s.split("/");
-  if (morceaux.length > 2) return null;
-  const [texte = "", suffixe] = morceaux;
-  const a = adresseIpOuNul(texte);
+  const parts = s.split("/");
+  if (parts.length > 2) return null;
+  const [text = "", suffix] = parts;
+  const a = adresseIpOuNul(text);
   if (a === null) return null;
   const bits = a.version === 4 ? 32 : 128;
-  let prefixe: number | null = suffixe === undefined ? bits : null;
-  if (suffixe !== undefined && CHIFFRES.test(suffixe)) {
-    if (suffixe.length <= 4300 && Number(suffixe) <= bits) prefixe = Number(suffixe);
-  } else if (suffixe !== undefined && a.version === 4) {
-    const m = adresseIpOuNul(suffixe);
-    if (m?.version === 4) prefixe = prefixeDeMasque(m.valeur, 4) ?? prefixeDeMasque(m.valeur ^ UNS[4], 4);
+  let prefix: number | null = suffix === undefined ? bits : null;
+  if (suffix !== undefined && CHIFFRES.test(suffix)) {
+    if (suffix.length <= 4300 && Number(suffix) <= bits) prefix = Number(suffix);
+  } else if (suffix !== undefined && a.version === 4) {
+    const m = adresseIpOuNul(suffix);
+    if (m?.version === 4) prefix = prefixeDeMasque(m.valeur, 4) ?? prefixeDeMasque(m.valeur ^ UNS[4], 4);
   }
-  if (prefixe === null) return null;
-  const mq = masqueIp(a.version, prefixe);
-  return { version: a.version, adresse: a.valeur & mq, masque: mq };
+  if (prefix === null) return null;
+  const mask = masqueIp(a.version, prefix);
+  return { version: a.version, adresse: a.valeur & mask, masque: mask };
 }
 
 export function dansReseau(a: AdresseIp, r: Reseau): boolean {

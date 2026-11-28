@@ -3,7 +3,6 @@
 import "../moteur-environnement";
 
 import { createUser } from "@elpis/auth";
-import { pyJsonDumps } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -65,9 +64,14 @@ describe("notifications store", () => {
       "read_at",
       "created_at",
     ]);
-    expect(pyJsonDumps(items.map((r) => [r["created_at"], r["read_at"]]))).toBe(
-      "[[1700000010.25, null], [1700000010.25, null], [1700000010.25, null], [1700000000.0, null]]",
-    );
+    // A whole instant is wrapped as a float (an object), a fractional one is a plain number.
+    expect(items.map((r) => [typeof r["created_at"], Number(r["created_at"])])).toEqual([
+      ["number", 1700000010.25],
+      ["number", 1700000010.25],
+      ["number", 1700000010.25],
+      ["object", 1700000000],
+    ]);
+    expect(items.map((r) => r["read_at"])).toEqual([null, null, null, null]);
   });
 
   it("a cursor continues after the quoted notification; a missing or foreign one falls back to the ids below it", async () => {

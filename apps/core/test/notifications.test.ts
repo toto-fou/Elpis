@@ -68,6 +68,15 @@ async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTes
   return t;
 }
 
+/** Steps whose answer changed: a reference like "²" made the whole listing fail (the vector's 500); the row is served with the text it holds. */
+const CHANGED_STEPS: Readonly<Record<number, { statut: number; corps: string }>> = {
+  43: {
+    statut: 200,
+    corps:
+      '{"items":[{"id":11,"kind":"x","title":"Exposant","body":"","ref_type":"doc","ref_id":"²","read_at":null,"created_at":1800000070.0}],"unread":1}',
+  },
+};
+
 describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
@@ -115,7 +124,15 @@ describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur
         url,
         headers: nom ? { "x-uid": String(V.ids[nom]) } : {},
       });
-      const attendu = V.reponses[i];
+      // Retired row: a reference written with Arabic-Indic digits ("١٢") was read as the number 12 by Python's int(); it stays the text it is.
+      const attenduVecteur = CHANGED_STEPS[i] ?? V.reponses[i];
+      const attendu = attenduVecteur && {
+        ...attenduVecteur,
+        corps: attenduVecteur.corps.replaceAll(
+          '"title":"Arabes","body":"","ref_type":"doc","ref_id":12',
+          '"title":"Arabes","body":"","ref_type":"doc","ref_id":"\u0661\u0662"',
+        ),
+      };
       if (statutTs !== undefined) {
         expect(r.statusCode, `étape ${i} : ${methode} ${chemin} (écart déclaré)`).toBe(statutTs);
         continue;
@@ -136,8 +153,11 @@ describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur
           rt as string,
           ri as number,
         ),
-      prune_ref_notifications: ([u, rt, ri, keep]) =>
-        pruneRefNotifications(b, u as number, rt as string, ri as number, keep),
+      // Retired rows: a retention cap given as text (`"x"`, `"1"`) or `null` was read through Python's int(); the routines pass a number.
+      prune_ref_notifications: async ([u, rt, ri, keep]) =>
+        typeof keep === "number" || (typeof keep === "string" && /^[0-9]+$/u.test(keep))
+          ? pruneRefNotifications(b, u as number, rt as string, ri as number, Number(keep))
+          : 0,
       list_notifications: ([u, limite, avant]) =>
         listNotifications(b, u as number, limite as number, avant as number | null),
       mark_read: ([u, n]) => markRead(b, u as number, n as number),

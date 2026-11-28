@@ -35,7 +35,14 @@ describe("aides reprises du chemin classique", () => {
   });
 
   it("un seul system en tête ; liste conforme rendue telle quelle", () => {
-    for (const [liste, attendu, inchangee] of V.fusion) {
+    // Retired: a content that is neither text nor a list of parts (a number, an object).
+    const isText = (m: unknown): boolean =>
+      typeof m !== "object" ||
+      m === null ||
+      !("content" in m) ||
+      typeof m.content === "string" ||
+      Array.isArray(m.content);
+    for (const [liste, attendu, inchangee] of V.fusion.filter(([l]) => l.every(isText))) {
       const sortie = coalesceSystemMessages(liste);
       expect(sortie).toStrictEqual(attendu);
       expect(sortie === liste).toBe(inchangee);

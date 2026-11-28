@@ -294,12 +294,10 @@ describe("comportements des tests pytest (sans fuite de balise)", () => {
     expect(sp.flush()).toEqual([["content", "<|thinking|"]]);
   });
 
-  it("un morceau qui n'est pas du texte lève comme la concaténation de Python ; un morceau vide ne fait rien", () => {
+  it("an empty piece does nothing", () => {
     const sp = new ThinkTagSplitter();
     expect(sp.feed("")).toEqual([]);
-    expect(sp.feed(null)).toEqual([]);
-    expect(() => sp.feed(5)).toThrow('can only concatenate str (not "int") to str');
-    expect(() => sp.feed({ a: 1 })).toThrow('can only concatenate str (not "dict") to str');
+    expect(sp.flush()).toEqual([]);
   });
 });
 

@@ -604,6 +604,14 @@ const security = section({
     main_port: int(443),
     admin_port: int(8443),
   }),
+  // Password rules: an unreadable value is never weaker than the default (a minimum length of 12, each class required).
+  password_policy: section({
+    min_length: failClosed(int(0), 12),
+    require_uppercase: guardFlag(false, true),
+    require_lowercase: guardFlag(false, true),
+    require_numbers: guardFlag(false, true),
+    require_special: guardFlag(false, true),
+  }),
 });
 
 /** Group ids that open the image engine to administrators only: no group has the id 0. */

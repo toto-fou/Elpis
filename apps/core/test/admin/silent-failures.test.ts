@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { createUser, dependancesParDefaut, ligneUtilisateur } from "@elpis/auth";
 import { brancherJournal, HttpError } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { httpsPorts, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { lireConfigJson } from "../../src/admin/config-sous-verrou";
 import { estFichier } from "../../src/admin/prompts-systeme";
 import { creerFamilleAdminComptes } from "../../src/admin/routes-comptes";
-import { portsHttps } from "../../src/admin/securite";
 import { appTest, journalMuet } from "../aides";
 
 describe("admin fallbacks are traced", () => {
@@ -49,8 +48,10 @@ describe("admin fallbacks are traced", () => {
   });
 
   it("invalid HTTPS ports fall back to the defaults with a warning", () => {
-    expect(portsHttps({ security: { https: { main_port: "abc" } } })).toEqual({ main: 443, admin: 8443 });
-    expect(avertissements.join("\n")).toContain("[admin] HTTPS ports unreadable");
+    writeFileSync(join(dossier, "config.json"), '{"security": {"https": {"main_port": "abc"}}}');
+    invalidateConfigCache();
+    expect(httpsPorts()).toEqual({ main: 443, admin: 8443 });
+    expect(avertissements.join("\n")).toContain("security.https.main_port");
   });
 
   it("a missing prompt file is an expected absence, not a warning", () => {

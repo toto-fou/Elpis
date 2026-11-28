@@ -12,6 +12,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { declaredHosts, manifestPath, oublierManifeste, stripMcpPath, substitute } from "@elpis/mcp";
+import type { HostDescriptor, Placement } from "@elpis/mcp";
 
 import { hostForUser, placementOf } from "./placement";
 
@@ -25,8 +26,8 @@ export interface SandboxHost {
 }
 
 export interface HotesDeclares {
-  readonly hotes: ReadonlyMap<string, Dict>;
-  readonly placement: Dict;
+  readonly hotes: ReadonlyMap<string, HostDescriptor>;
+  readonly placement: Placement;
   /** Hosts declared as objects that the manifest could not read: nothing may be sent to them, nor to another host in their place. */
   readonly unreadable: ReadonlySet<string>;
   /** Host keys in declaration order, readable or not. */

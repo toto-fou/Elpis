@@ -8,7 +8,8 @@ import { HttpError } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { assainirSeuilsDisque, DEFAUTS_DISQUE, seuilsDisque, seuilsDisqueDepuis } from "../src";
+import { assainirSeuilsDisque, DEFAUTS_DISQUE, seuilsDisque } from "../src";
+import { seuilsDisqueDepuis } from "../src/test";
 
 let dossier = "";
 let restaurer: () => void = () => undefined;

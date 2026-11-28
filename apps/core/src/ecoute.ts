@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { strPy, veritePy } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
+import { configFileOf, parseJsonPy } from "@elpis/config";
 
 import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
@@ -21,7 +21,7 @@ export function hotePourConfig(cfg: Record<string, unknown>): string {
   const https = veritePy(s["https"]) ? s["https"] : {};
   if (https === null || typeof https !== "object" || Array.isArray(https))
     throw new TypeError("section https illisible");
-  if (veritePy((https as Record<string, unknown>)["enabled"] ?? false)) return "127.0.0.1";
+  if (configFileOf({ security: { https } }).security.https.enabled) return "127.0.0.1";
   const listen = s["listen"];
   if (listen === undefined || listen === null) return "0.0.0.0";
   return strPy(listen).trim().toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";

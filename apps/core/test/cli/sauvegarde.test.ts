@@ -495,7 +495,19 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           fichiers,
           config: norm(readFileSync(join(racine, "config.json"), "utf8")),
         };
-        expect(vu, `route ${i} : ${methode} ${chemin}`).toEqual(V.routes[i]);
+        // Deviation: APP_MAX_RESTORE_MB that is not an integer is no override (the default ceiling applies, warned): the upload is read, and this one is not a ZIP.
+        const enregistres = V.routes[i]?.["entetes"];
+        const entetesEnregistres = typeof enregistres === "object" && enregistres !== null ? enregistres : {};
+        const attendu =
+          envEtape?.["APP_MAX_RESTORE_MB"] === "abc"
+            ? {
+                ...V.routes[i],
+                statut: 400,
+                entetes: { ...entetesEnregistres, "content-type": "application/json" },
+                corps: { detail: "Fichier ZIP invalide" },
+              }
+            : V.routes[i];
+        expect(vu, `route ${i} : ${methode} ${chemin}`).toEqual(attendu);
       }
       // Journal de sécurité : une ligne par action, aucun secret saisi (mot de passe rsync, clé privée).
       const vus = new Set(jDeTest.lignes().map((l) => l.action));

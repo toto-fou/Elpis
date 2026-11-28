@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin/etat-executeurs.test.ts — console › Sandbox : protections d'un profil ouvert (vue, enregistrement) et état des domaines des profils en liste blanche (résolutions gardées, plafonnées, délai, erreurs). */
-import { profilReseauDepuis } from "@elpis/sandbox";
+
 import type { ProfilReseau } from "@elpis/sandbox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,8 @@ import {
   reglagesEtatDomaines,
   vueExecuteurs,
 } from "../../src/admin/executeurs";
+import { DEFAUTS_JOBS } from "../../src/jobs/reglages";
+import { executorsSection, profilReseauDepuis } from "@elpis/sandbox/test";
 
 type Dict = Record<string, unknown>;
 
@@ -27,10 +29,13 @@ afterEach(() => {
 
 describe("vue des profils : protections rendues booléennes", () => {
   const vue = (profils: unknown[]): Dict[] =>
-    (vueExecuteurs({ executors: { network_profiles: profils } })["config"] as { network_profiles: Dict[] })
-      .network_profiles;
+    (
+      vueExecuteurs(executorsSection({ network_profiles: profils }), DEFAUTS_JOBS)["config"] as {
+        network_profiles: Dict[];
+      }
+    ).network_profiles;
 
-  it("valeurs lues telles quelles en booléens, champs absents laissés absents", () => {
+  it("valeurs lues en booléens comme la sandbox les lit, champs absents à leur défaut", () => {
     const [p, q, r, d] = vue([
       { id: "a", mode: "bridge", block_metadata: "oui", block_lan: 0, block_host: true },
       { id: "b", mode: "bridge" },
@@ -38,13 +43,13 @@ describe("vue des profils : protections rendues booléennes", () => {
       { id: "d", mode: "bridge", block_lan: "false", block_host: " ", block_metadata: "no" },
     ]) as [Dict, Dict, Dict, Dict];
     expect([p["block_metadata"], p["block_lan"], p["block_host"]]).toEqual([true, false, true]);
-    expect(Object.keys(q)).toEqual(["id", "mode"]);
+    expect([q["block_metadata"], q["block_lan"], q["block_host"]]).toEqual([false, false, false]);
     expect([r["block_metadata"], r["block_lan"], r["block_host"]]).toEqual([false, true, false]);
     expect([d["block_metadata"], d["block_lan"], d["block_host"]]).toEqual([false, false, true]);
   });
 
-  it("entrée qui n'est pas un profil : rendue telle quelle", () => {
-    expect(vue(["x", 5, null, ["y"]])).toEqual(["x", 5, null, ["y"]]);
+  it("entrée qui n'est pas un objet ou vide : un profil de valeurs par défaut (sans id)", () => {
+    expect(vue(["x", 5, null, ["y"]]).map((p) => p["id"])).toEqual(["", "", "", ""]);
   });
 });
 
@@ -201,8 +206,11 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
   const assainis = (profils: Dict[]): Dict[] => profilsAssainis({ network_profiles: profils }, []);
   const regle = (p: Dict): unknown => [p["git_access"], p["git_servers"]];
   const vue = (profils: unknown[]): Dict[] =>
-    (vueExecuteurs({ executors: { network_profiles: profils } })["config"] as { network_profiles: Dict[] })
-      .network_profiles;
+    (
+      vueExecuteurs(executorsSection({ network_profiles: profils }), DEFAUTS_JOBS)["config"] as {
+        network_profiles: Dict[];
+      }
+    ).network_profiles;
 
   it("absente ou null : tous les dépôts, serveurs vides, quel que soit le mode", () => {
     const profils = assainis([
@@ -294,7 +302,7 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
     ).toEqual(["accounts", []]);
   });
 
-  it("vue : règle relue comme à la lecture de config.json, clés absentes laissées absentes", () => {
+  it("vue : règle relue comme à la lecture de config.json, clés absentes à leur défaut", () => {
     const [a, b, c, d, e] = vue([
       { id: "a", mode: "bridge" },
       { id: "b", mode: "bridge", git_access: "servers", git_servers: ["GitHub.com/Acme", "a b"] },
@@ -302,7 +310,7 @@ describe("règle Git d'un profil : vue et enregistrement de la console", () => {
       { id: "d", mode: "bridge", git_access: null, git_servers: "x" },
       { id: "e", mode: "bridge", git_servers: ["Forge.lan"] },
     ]) as [Dict, Dict, Dict, Dict, Dict];
-    expect("git_access" in a || "git_servers" in a).toBe(false);
+    expect(regle(a)).toEqual(["all", []]);
     expect(regle(b)).toEqual(["servers", ["github.com/Acme"]]);
     expect(regle(c)).toEqual(["servers", []]);
     expect(regle(d)).toEqual(["all", []]);

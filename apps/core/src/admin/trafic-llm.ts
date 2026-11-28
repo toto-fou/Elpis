@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/trafic-llm.ts — lecture et purge des échanges capturés dans `llm_calls` pour la console « Trafic LLM » (shared_infra/llm/debug.py). */
-import { ErreurJsonPy, ErreurLecturePy, FlottantPy, intPy, pyJsonLoads, veritePy } from "@elpis/common";
+import { ErreurJsonPy, ErreurLecturePy, FlottantPy, intPy, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur, Valeur } from "@elpis/db";
 
@@ -43,7 +43,7 @@ export async function listLlmCalls(base: Executeur, f: FiltresTrafic): Promise<D
     params.push(f.chat_id);
   }
   const clause = where.length > 0 ? ` WHERE ${where.join(" AND ")}` : "";
-  const limite = Math.max(1, Math.min(intPy(veritePy(f.limit) ? f.limit : 100), 1000));
+  const limite = Math.max(1, Math.min(intPy(f.limit !== 0 ? f.limit : 100), 1000));
   const lignes = await base.all(
     `SELECT ${COLONNES_RESUME} FROM llm_calls${clause} ORDER BY id DESC LIMIT ?`,
     [...params, limite],
@@ -53,9 +53,9 @@ export async function listLlmCalls(base: Executeur, f: FiltresTrafic): Promise<D
 
 /** `_maybe_json` : colonne JSON relue comme `json.loads`, le texte brut s'il est illisible (ValueError), `null` si vide ; RecursionError remonte. */
 export function peutEtreJson(s: unknown): unknown {
-  if (!veritePy(s)) return null;
+  if (typeof s !== "string" || s === "") return null;
   try {
-    return pyJsonLoads(s as string);
+    return pyJsonLoads(s);
   } catch (e) {
     if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
       return s;
@@ -74,7 +74,7 @@ export async function getLlmCall(base: Executeur, callId: number): Promise<Dict 
 /** `clear_llm_calls` : vide la table et rend le nombre de lignes supprimées. */
 export async function clearLlmCalls(base: Executeur): Promise<number> {
   const ligne = await base.get<{ n: unknown }>("SELECT COUNT(*) AS n FROM llm_calls");
-  const n = intPy(ligne?.n ?? 0);
+  const n = Number(ligne?.n ?? 0);
   await base.run("DELETE FROM llm_calls");
   return n;
 }

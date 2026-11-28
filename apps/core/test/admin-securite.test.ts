@@ -222,7 +222,25 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
       }
       const recorded = V.sorties[i] as Sortie;
       // Deviation: a reload takes a key the file does not hold back to its default; the recording kept the values of an earlier file (step 94 follows a file without readable compression keys).
-      const vecteur: Sortie = i === 94 ? { ...recorded, corps: COMPRESSION_DEFAULTS_ENABLED } : recorded;
+      let vecteur: Sortie = i === 94 ? { ...recorded, corps: COMPRESSION_DEFAULTS_ENABLED } : recorded;
+      // Deviation: a security section that is not an object reads as the defaults (typed settings): the sessions screen answers instead of failing with a 500.
+      if (i === 95)
+        vecteur = {
+          ...recorded,
+          statut: 200,
+          corps:
+            '{"session_cfg":{"max_age_sec":86400,"idle_timeout_sec":0,"cookie_name":"mcpwebui_session","same_site":"lax","https_only":false,"global_min_ts":0.0},"revoked_user_count":2,"revoked_users":[{"user_id":2,"username":"bob","session_min_ts":1800000000.0},{"user_id":4,"username":"dave","session_min_ts":1800000000.0}]}',
+          entetes: { ...recorded.entetes, "content-type": "application/json; charset=utf-8" },
+        };
+      // Deviation: the same section read by the HTTPS screen: HTTPS off, default ports, and the listen mode the start-up reads (loopback for a section it cannot read).
+      if (i === 97)
+        vecteur = {
+          ...recorded,
+          statut: 200,
+          corps:
+            '{"enabled":false,"ports":{"main":443,"admin":8443},"caddy":{"main":true,"admin":true},"current_scheme":"http","urls":{"main":"http://testserver:8001/","admin":"http://testserver:8002/admin"},"listen":"local","client_local":false}',
+          entetes: { ...recorded.entetes, "content-type": "application/json; charset=utf-8" },
+        };
       const lu: Sortie = { ...vecteur, audit: (vecteur.audit as string[]).map(champsAuditV0) };
       const attendu: Sortie =
         e.m === "GET" && e.u?.startsWith("/api/admin/config-file") && lu.statut === 200

@@ -2,15 +2,9 @@
 /** packages/sandbox/test/regle-git.test.ts — règle Git d'un profil réseau : serveurs saisis mis en forme, règle lue de config.json (défaut, valeurs illisibles signalées), profil de repli. */
 import { describe, expect, it } from "vitest";
 
-import {
-  configBacDepuis,
-  profilParId,
-  profilReseauDepuis,
-  regleGitDepuis,
-  serveurGitCanonique,
-} from "../src/index";
+import { configBacDepuis, profilParId, serveurGitCanonique } from "../src/index";
 import type { Avertir } from "../src/index";
-import { executorsSection } from "../src/test";
+import { executorsSection, profilReseauDepuis, regleGitDepuis } from "../src/test";
 
 describe("serveurGitCanonique", () => {
   it.each([

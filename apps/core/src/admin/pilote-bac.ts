@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/pilote-bac.ts — pilote du bac de la console (PortBac) : bac d'un hôte distant mis de côté par cet hôte, conteneur et /work locaux par l'hôte de cette machine, jamais par Docker dans le core. */
-import { getOu, getPy, groupeDonnees, warnThrottled } from "@elpis/common";
+import { estDict, groupeDonnees, warnThrottled } from "@elpis/common";
 
 import { ClientHttp, delais } from "../llm/client-http";
 import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor } from "../relay/hotes";
 import type { SandboxHost } from "../relay/hotes";
 import { entetesRelais } from "../relay/identite";
 import type { PortBac } from "./bac";
+import { hostErrorDetail } from "./host-replies-schema";
 
 const DELAI_HOTE_S = 600;
 const CONNEXION_HOTE_S = 5;
@@ -68,18 +69,14 @@ export async function appelerHote(
       ...(options.json === undefined ? {} : { json: options.json }),
     });
     if (r.isSuccess) return r.json();
-    let detail: unknown = null;
+    let detail: string | null = null;
     try {
-      detail = getPy(r.json(), "detail");
-    } catch {
-      detail = null;
+      detail = hostErrorDetail(r.json());
+    } catch (e) {
+      warnThrottled("[admin] tool host error reply is not JSON", e);
     }
-    const raison = typeof detail === "string" && detail ? detail : `HTTP ${r.statusCode}`;
-    throw new ErreurHote(
-      `hôte d'outils ${hote.id} : ${raison}`,
-      r.statusCode,
-      typeof detail === "string" ? detail : "",
-    );
+    const raison = detail ? detail : `HTTP ${r.statusCode}`;
+    throw new ErreurHote(`hôte d'outils ${hote.id} : ${raison}`, r.statusCode, detail ?? "");
   } finally {
     await client.aclose();
   }
@@ -119,7 +116,7 @@ export function piloteBac(): PortBac {
         tolererSuspension: true,
         json: { stamp: horodatage },
       });
-      return getOu(r, "renamed", false) === true;
+      return estDict(r) && r["renamed"] === true;
     },
     async remettreSurHote(hote, uid, username, horodatage) {
       await appelerHote(hote, uid, username, "POST", "/api/internal/sandbox/restore", {
@@ -132,7 +129,7 @@ export function piloteBac(): PortBac {
         tolererSuspension: true,
         json: { stamp: horodatage },
       });
-      return getOu(r, "deleted", false) === true;
+      return estDict(r) && r["deleted"] === true;
     },
     async retirerConteneur(uid, username) {
       const hote = await hoteDeCetteMachine();

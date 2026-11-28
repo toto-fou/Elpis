@@ -9,24 +9,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   configBacDepuis,
-  configuredImage,
   definirFabriqueAgent,
   DEFAUTS_DISQUE,
   domainesEpingles,
   ExecError,
-  profilReseauDepuis,
-  regleGitDepuis,
   reglagesBac,
   reglagesMontages,
   reglagesNavigateurBac,
   sandboxAdminConfigDepuis,
-  seuilsDisqueDepuis,
   UserSandbox,
 } from "../src/index";
 import { gitRuleFrom, networkProfileFrom } from "../src/profils";
 import type { EtatBac } from "../src/index";
 import { lireEntree } from "../src/durcissement";
-import { executorsSection } from "../src/test";
+import {
+  configuredImage,
+  executorsSection,
+  profilReseauDepuis,
+  regleGitDepuis,
+  seuilsDisqueDepuis,
+} from "../src/test";
 import { dossierTemporaire, FauxCli } from "./aides";
 
 const mute = (): void => undefined;

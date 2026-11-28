@@ -9,11 +9,11 @@ import { compileOption } from "./compile-echarts";
 import type { Opt } from "./compile-echarts";
 import { buildSpec, SpecError } from "./spec";
 
-export { PARAM_DEFAULTS, PARAM_SCHEMAS, PER_TYPE, ROW_SCHEMA, toolDescription } from "./parametres";
+export { PARAM_DEFAULTS, PER_TYPE, toolDescription } from "./parametres";
 export { compileOption, echapperHtml } from "./compile-echarts";
 export type { Opt } from "./compile-echarts";
-export { buildSpec, SpecError } from "./spec";
-export { chartResource, chartsBase, chartsDir, pruneCharts, saveChartConfig, safeUsername } from "./cache";
+export { buildSpec } from "./spec";
+export { chartResource, saveChartConfig, safeUsername } from "./cache";
 
 const REFUS = new Map<string, number>();
 const REFUS_MAX = 4096;

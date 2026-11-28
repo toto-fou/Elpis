@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/relay/hotes.ts — hôtes d'outils déclarés dans mcp.json (`sandboxHosts`/`toolHosts`, `placement`) et hôte d'un compte. */
 import { hostname, urlsplit, journalDe, warnThrottled, trimEndChars } from "@elpis/common";
-import { declaredHosts, manifestPath, stripMcpPath, substitute } from "@elpis/mcp";
+import { declaredHosts } from "@elpis/mcp";
 import type { HostDescriptor, Placement } from "@elpis/mcp";
 
 import { hostForUser, placementOf } from "./placement";
-
-export { manifestPath, stripMcpPath, substitute as substituer };
 
 export interface SandboxHost {
   readonly id: string;

@@ -91,17 +91,20 @@ export const schemaReponseReglagesAgents = z.object({
     background_timeout_s: z.tuple([entier, entier]),
   }),
 });
-/** Corps du `POST` : toute clé absente garde sa valeur ; type ou mode inconnu, non-booléen, plafonds par tour ou budget de réflexion hors bornes : 400. */
+/** A number field of the console sent as `""` once cleared: the server answers it with the field's own 400. */
+const entierOuVide = z.union([entier, z.literal("")]);
+
+/** Corps du `POST` : toute clé absente garde sa valeur ; type ou mode inconnu, non-booléen : 422 ; plafonds par tour ou budget de réflexion vides ou hors bornes : 400. */
 export const schemaCorpsReglagesAgents = z.object({
   agents: z.object({
     read_only: z
       .object({ defaults: parType.partial().optional(), forced: parType.partial().optional() })
       .optional(),
-    max_tasks_per_turn: entier.optional(),
-    max_child_tokens_per_turn: entier.optional(),
+    max_tasks_per_turn: entierOuVide.optional(),
+    max_child_tokens_per_turn: entierOuVide.optional(),
     thinking: z.object({ defaults: parMode.partial().optional() }).optional(),
-    thinking_budget_tokens: entier.optional(),
-    background_timeout_s: entier.optional(),
+    thinking_budget_tokens: entierOuVide.optional(),
+    background_timeout_s: entierOuVide.optional(),
     user_browser_session_allowed: z.boolean().optional(),
   }),
 });

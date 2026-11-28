@@ -64,19 +64,9 @@
       "count": 5
     }
   },
-  "apps/core/src/admin/routes-agents.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/admin/routes-audit.ts": {
     "elpis/no-python-shim": {
       "count": 4
-    }
-  },
-  "apps/core/src/admin/routes-base.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
     }
   },
   "apps/core/src/admin/routes-comptes.ts": {
@@ -114,11 +104,6 @@
       "count": 8
     }
   },
-  "apps/core/src/admin/routes-rattachement.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/admin/routes-runs.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -136,7 +121,7 @@
   },
   "apps/core/src/admin/routes-skins.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/admin/routes-vue.ts": {

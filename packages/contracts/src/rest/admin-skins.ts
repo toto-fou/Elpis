@@ -46,7 +46,7 @@ export const schemaCorpsSkinEditeur = z.object({
   darkBase: z.boolean().optional(),
   swatch: z.array(z.string()),
   tokens: schemaJetonsSkin,
-  brand: dictionnaire.optional(),
+  brand: dictionnaire.nullable().optional(),
   css: z.string().optional(),
   editeur_css: z.string().optional(),
   update: z.boolean().optional(),

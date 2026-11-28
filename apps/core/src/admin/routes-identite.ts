@@ -6,9 +6,16 @@ import type { DependancesAuth } from "@elpis/auth";
 import { estDict, HttpError, poserCle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
-import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
+import {
+  REGEX_ID_FOURNISSEUR,
+  schemaCorpsCreationFournisseur,
+  schemaCorpsEssaiFournisseur,
+  schemaCorpsMajFournisseur,
+  schemaCorpsReglagesAuth,
+  schemaCorpsSecretFournisseur,
+} from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
-import { corpsJson, parametreChemin } from "@elpis/http";
+import { parametreChemin, parseBody } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import { auditer, lireConfigPourEcrire } from "./aides";
@@ -191,7 +198,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
   }
 
   async function reglages(req: FastifyRequest): Promise<unknown> {
-    const corps = corpsJson(req);
+    const corps = parseBody(req, schemaCorpsReglagesAuth);
     const [avant, apres] = await ecrire<[Dict, Dict]>(async (x, cfg) => {
       const { section } = sectionAEcrire(cfg);
       const actuels = reglagesAuthDepuis(section);
@@ -235,16 +242,19 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       throw new HttpError(400, "Champ « group_map.map.group_id » : ce groupe n'existe pas.");
   }
 
-  function sansConfirmation(req: FastifyRequest): { corps: unknown; confirme: boolean } {
-    const recu = corpsJson(req);
-    const { confirm_admin_mapping: confirmation, ...reste } = estDict(recu) ? recu : ({} as Dict);
+  /** Provider fields of the body and its `confirm_admin_mapping` confirmation (never stored). */
+  function sansConfirmation(
+    req: FastifyRequest,
+    schema: typeof schemaCorpsCreationFournisseur | typeof schemaCorpsMajFournisseur,
+  ): { corps: Dict; confirme: boolean } {
+    const { confirm_admin_mapping: confirmation, ...corps } = parseBody(req, schema);
     if (confirmation !== undefined && typeof confirmation !== "boolean")
       throw new HttpError(400, "Champ « confirm_admin_mapping » : vrai ou faux attendu.");
-    return { corps: estDict(recu) ? reste : recu, confirme: confirmation === true };
+    return { corps, confirme: confirmation === true };
   }
 
   async function creer(req: FastifyRequest): Promise<unknown> {
-    const { corps, confirme } = sansConfirmation(req);
+    const { corps, confirme } = sansConfirmation(req, schemaCorpsCreationFournisseur);
     const f = validerCreation(corps);
     await ecrire(async (x, cfg) => {
       const { providers } = sectionAEcrire(cfg);
@@ -271,7 +281,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
 
   async function modifier(req: FastifyRequest): Promise<unknown> {
     const id = parametreChemin(req);
-    const { corps, confirme } = sansConfirmation(req);
+    const { corps, confirme } = sansConfirmation(req, schemaCorpsMajFournisseur);
     const [avant, apres] = await ecrire<[Fournisseur, Fournisseur]>(async (x, cfg) => {
       const { providers } = sectionAEcrire(cfg);
       const { f: actuel, i } = fournisseurDuFichier(providers, id);
@@ -331,11 +341,8 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
 
   async function secret(req: FastifyRequest): Promise<unknown> {
     const id = parametreChemin(req);
-    const corps = corpsJson(req);
-    const valeur = estDict(corps) ? corps["secret"] : undefined;
-    if (typeof valeur !== "string" || Object.keys(corps as Dict).length !== 1)
-      throw new HttpError(400, "Champ « secret » : texte attendu.");
-    if (valeur.length > BORNES_AUTH.secret_max || !valeur.isWellFormed())
+    const { secret: valeur } = parseBody(req, schemaCorpsSecretFournisseur);
+    if (valeur.length > BORNES_AUTH.secret_max)
       throw new HttpError(400, `Champ « secret » : ${BORNES_AUTH.secret_max} caractères au plus.`);
     try {
       await ecrire(async (_x, cfg) => {
@@ -400,7 +407,7 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
 
   /** Test d'un fournisseur sous le plafond de deux à la fois pour l'instance : 429 au-delà, le créneau n'étant rendu qu'à la fin réelle du travail ; toujours 200 avec le résultat. */
   async function tester(req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
-    const corps = corpsJson(req);
+    const corps = parseBody(req, schemaCorpsEssaiFournisseur);
     if (testsEnCours >= TESTS_MAX)
       throw new HttpError(429, "Deux tests sont déjà en cours, réessayez dans un instant.", {
         "Retry-After": "5",
@@ -425,9 +432,8 @@ export function creerFamilleAdminIdentite(dep: DependancesAdminIdentite): Famill
       testsEnCours -= 1;
     });
     const r = await lance.resultat;
-    const brut = estDict(corps) ? corps : {};
-    const id = typeof brut["id"] === "string" && REGEX_ID_FOURNISSEUR.test(brut["id"]) ? brut["id"] : null;
-    const type = brut["type"] === "oidc" ? "oidc" : null;
+    const id = typeof corps["id"] === "string" && REGEX_ID_FOURNISSEUR.test(corps["id"]) ? corps["id"] : null;
+    const type = corps["type"] === "oidc" ? "oidc" : null;
     const targets = [...new Set(r.steps.flatMap((e) => (e.target === null ? [] : [e.target])))].slice(
       0,
       CIBLES_AUDIT_MAX,

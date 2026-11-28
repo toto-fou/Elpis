@@ -809,3 +809,456 @@ describe("correction texts given back to the model (English, Pydantic 2.13 wordi
       expect(await call(name, json), `${name} ${json}`).toEqual({ error: expected });
   });
 });
+
+const OWN_FAMILIES = new Set(["git", "office", "browser", "skill_run"]);
+const OWN_TOOLS = FAMILIES.filter(([f]) => OWN_FAMILIES.has(f)).flatMap(([, tools]) =>
+  tools.map((d) => d.nom),
+);
+
+describe("every tool of git, office, browser and skill_run", () => {
+  it("has 33 tools", () => {
+    expect(OWN_TOOLS).toHaveLength(33);
+  });
+
+  it("every argument follows the table of its kind (office: every argument is `Any`)", async () => {
+    let checked = 0;
+    for (const name of OWN_TOOLS) {
+      const base = requiredBase(name);
+      const props = Object.keys(
+        (DEFINITIONS.get(name)?.definition["inputSchema"] as Dict)["properties"] as Dict,
+      );
+      for (const param of props) {
+        const kind = kindOf(name, param);
+        if (typeof kind === "string") continue;
+        for (const [form, expected] of kind) {
+          expect(await outcome(name, base, param, form), `${name}.${param} = ${form}`).toStrictEqual(
+            expected,
+          );
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(CHECKED_OWN);
+  });
+
+  it("an enum takes its exact values only (git)", async () => {
+    let checked = 0;
+    for (const name of OWN_TOOLS) {
+      const base = requiredBase(name);
+      const props = (DEFINITIONS.get(name)?.definition["inputSchema"] as Dict)["properties"] as Dict;
+      for (const [param, p] of Object.entries(props)) {
+        if (kindOf(name, param) !== "enum") continue;
+        const values = (p as Dict)["enum"] as string[];
+        for (const v of values) expect(await outcome(name, base, param, JSON.stringify(v))).toBe(v);
+        const first = values[0] ?? "";
+        for (const form of [first.toUpperCase(), ` ${first}`, null, 1, true])
+          expect(
+            await outcome(name, base, param, JSON.stringify(form)),
+            `${name}.${param} = ${form}`,
+          ).toStrictEqual(refused("literal_error"));
+        checked++;
+      }
+    }
+    expect(checked).toBe(7);
+  });
+
+  it("list, object and optional arguments that no kind table covers", async () => {
+    const filesForms: Table = [
+      ['["a", 1]', ["a", 1]],
+      ["null", null],
+      ["[]", []],
+      ['"a"', refused("list_type")],
+      ['{"a": 1}', refused("list_type")],
+    ];
+    for (const [form, expected] of filesForms)
+      expect(await outcome("pw_act", requiredBase("pw_act"), "files", form), form).toStrictEqual(expected);
+    const mask: Table = [
+      ['["a"]', ["a"]],
+      ["null", null],
+      ["[]", []],
+      ["[1]", refused("string_type")],
+      ['"a"', refused("list_type")],
+    ];
+    for (const [form, expected] of mask)
+      expect(await outcome("pw_visual", requiredBase("pw_visual"), "mask", form), form).toStrictEqual(
+        expected,
+      );
+    const actions: Table = [
+      ['[{"do": "click", "n": 1.0}]', [{ do: "click", n: 1 }]],
+      ["[]", []],
+      ['["a"]', refused("dict_type")],
+      ["[1]", refused("dict_type")],
+      ['{"do": "click"}', refused("list_type")],
+      ['"[]"', refused("list_type")],
+      ["null", refused("list_type")],
+    ];
+    for (const [form, expected] of actions)
+      expect(await outcome("pw_chain", requiredBase("pw_chain"), "actions", form), form).toStrictEqual(
+        expected,
+      );
+    const position: Table = [
+      ['{"x": "1", "y": "2.5"}', { x: 1, y: 2.5 }],
+      ['{"x": true}', { x: 1 }],
+      ['{"x": "nan"}', { x: NaN }],
+      ["{}", {}],
+      ['"{}"', refused("dict_type")],
+      ["[]", refused("dict_type")],
+    ];
+    for (const [form, expected] of position)
+      expect(await outcome("pw_act", requiredBase("pw_act"), "position", form), form).toStrictEqual(expected);
+    const env: Table = [
+      ['{"A": "1", "B": true}', { A: "1", B: true }],
+      ['{"A": null}', { A: null }],
+      ['{"A": [1]}', { A: [1] }],
+    ];
+    for (const [form, expected] of env)
+      expect(
+        await outcome("skill_run_script", requiredBase("skill_run_script"), "env", form),
+        form,
+      ).toStrictEqual(expected);
+    for (const [form, expected] of [
+      ['[1, [2], {"a": 3}, null, true]', [1, [2], { a: 3 }, null, true]],
+      ['"a"', refused("list_type")],
+    ] as const)
+      expect(
+        await outcome("skill_run_script", requiredBase("skill_run_script"), "args", form),
+        form,
+      ).toStrictEqual(expected);
+  });
+
+  it("unknown arguments are refused by every tool, and a missing required argument too", async () => {
+    for (const name of OWN_TOOLS) {
+      const base = requiredBase(name);
+      expect(refusedTypes(await call(name, withParam(base, "zz_unknown", "1"))), name).toStrictEqual(
+        refused("unexpected_keyword_argument"),
+      );
+      const required = ((DEFINITIONS.get(name)?.definition["inputSchema"] as Dict)["required"] ??
+        []) as string[];
+      for (const k of required) {
+        const rest = JSON.stringify(
+          Object.fromEntries(Object.entries(JSON.parse(base) as Dict).filter(([key]) => key !== k)),
+        );
+        const types = refusedTypes(await call(name, rest)).refused;
+        expect(types.length, `${name} without ${k}`).toBe(1);
+        expect(types[0]).toMatch(/^missing_(keyword_only_)?argument$/u);
+      }
+    }
+  });
+
+  it("the raw form of the arguments of each family reaches its handler next to the values", async () => {
+    for (const [name, base, param, form, expected] of [
+      ["git_query", requiredBase("git_query"), "max_count", "5.0", "5.0"],
+      ["pw_wait", "{}", "seconds", "2.0", "2.0"],
+      ["skill_run_script", requiredBase("skill_run_script"), "timeout_sec", "30.0", "30.0"],
+      ["pw_act", requiredBase("pw_act"), "position", '{"x": 1.0}', '{"x":1.0}'],
+    ] as const)
+      expect(await rawOutcome(name, base, param, form), `${name}.${param}`).toBe(expected);
+  });
+
+  it("tool by tool, an absent argument takes the published default (defaults handed to the handler)", async () => {
+    const out: Record<string, unknown> = {};
+    for (const name of OWN_TOOLS) {
+      const r = await call(name, requiredBase(name));
+      out[name] = "received" in r ? plain(r.received.values) : r;
+    }
+    expect(out).toStrictEqual(OWN_DEFAULTS);
+  });
+
+  it("correction texts of one tool per family", async () => {
+    const got: Record<string, string> = {};
+    for (const [name, json] of [
+      ["git_query", '{"repo": "r", "action": "log", "max_count": "x"}'],
+      ["git_query", '{"repo": "r", "action": "LOG"}'],
+      ["git_commit", '{"repo": "r"}'],
+      ["pw_wait", '{"seconds": "abc", "zz": 1}'],
+      ["pw_act", '{"session_id": "s", "files": "a"}'],
+      ["skill_run_script", '{"name": "n", "script": "s", "env": {"A": 1}}'],
+      ["docx_read", '{"path": "p", "zz": [1]}'],
+    ] as const) {
+      const r = await call(name, json);
+      got[`${name} ${json}`] = "error" in r ? r.error : "accepted";
+    }
+    expect(got).toStrictEqual(CORRECTION_TEXTS);
+  });
+});
+
+function refusedTypes(r: { received: Received } | { error: string }): { refused: string[] } {
+  if (!("error" in r)) return { refused: [] };
+  return refused(...[...r.error.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
+}
+
+const CHECKED_OWN = 3238;
+const OWN_DEFAULTS: Record<string, unknown> = {
+  git_query: {
+    repo: "x",
+    action: "status",
+    target: "",
+    target2: "",
+    pattern: "",
+    max_count: 200,
+    ignore_case: true,
+    start_line: 1,
+    max_lines: 200,
+  },
+  git_write: {
+    repo: "x",
+    action: "write",
+    path: "x",
+    content: "",
+    find: "",
+    replace: "",
+    regex: false,
+    mode: "overwrite",
+    dry_run: false,
+  },
+  git_action: {
+    repo: "x",
+    action: "init",
+    branch: "",
+    paths: [],
+    create: false,
+    message: "",
+    target: "",
+    strategy: "ff-only",
+    dry_run: false,
+  },
+  git_rf: {
+    repo: "x",
+    action: "scan",
+    subfolder: "",
+    keyword_name: "",
+    keywords_used: [],
+    test_file_path: "",
+    suite_doc: "",
+    fuzzy: true,
+  },
+  git_inspect: { repo: "x" },
+  git_start_work: { repo: "x", branch_intent: "x", base: "" },
+  git_commit: { repo: "x", message: "x", scope: "auto", paths: [], allow_secrets: false },
+  git_submit: { repo: "x", title: "x", body: "", base: "", draft: true },
+  git_abandon: { repo: "x", keep_branch: false },
+  git_clone: { url: "x", into_path: "", branch: "" },
+  docx_create: {
+    path: "x",
+    content: "x",
+    title: null,
+    subtitle: null,
+    author: null,
+    date: null,
+    cover: null,
+    toc: null,
+    template: null,
+    theme: null,
+    page: null,
+    header: null,
+    footer: null,
+    page_numbers: null,
+    watermark: null,
+    lang: null,
+  },
+  docx_read: { path: "x", find: null, start: null, limit: null, table: null },
+  docx_edit: { path: "x", ops: [], save_as: null },
+  pptx_create: {
+    path: "x",
+    slides: null,
+    title: null,
+    author: null,
+    theme: null,
+    template: null,
+    size: null,
+    footer: null,
+    slide_numbers: null,
+    markdown: null,
+    lang: null,
+  },
+  pptx_read: { path: "x", slide: null, find: null },
+  pptx_edit: { path: "x", ops: [], save_as: null },
+  office_export: { path: "x", to: null, save_as: null },
+  pw_session: {
+    action: "x",
+    url: "",
+    session_id: "",
+    secret: "",
+    load_state_id: null,
+    record_har: false,
+    url_filter: "",
+    device: "",
+    viewport: "",
+    locale: "",
+    timezone: "",
+    color_scheme: "",
+    touch: null,
+    isolated: false,
+    trace: false,
+    record_video: false,
+  },
+  pw_find: {
+    session_id: "x",
+    target: "",
+    role: "",
+    name: "",
+    text: "",
+    label: "",
+    placeholder: "",
+    test_id: "",
+    css: "",
+    xpath: "",
+    alt: "",
+    title: "",
+    nth: -1,
+    max: 5,
+    max_items: 0,
+    include_frames: false,
+    selector: "",
+  },
+  pw_act: {
+    session_id: "x",
+    do: "",
+    target: "",
+    ref: "",
+    role: "",
+    name: "",
+    text: "",
+    label: "",
+    placeholder: "",
+    test_id: "",
+    css: "",
+    xpath: "",
+    alt: "",
+    title: "",
+    v: "",
+    url: "",
+    wait_after: "",
+    observe: true,
+    max_items: 25,
+    action: "",
+    value: "",
+    selector: "",
+    option_label: "",
+    option_value: "",
+    direction: "",
+    amount: 0,
+    to: "",
+    files: null,
+    strict: false,
+    position: null,
+  },
+  pw_page: {
+    session_id: "x",
+    op: "",
+    selector: "",
+    v: "",
+    index: -1,
+    max: 50,
+    level: "lite",
+    since_step: 0,
+    viewport_only: true,
+    max_items: 30,
+    skip_screenshot: false,
+    target: "",
+    full_page: false,
+    action: "",
+    value: "",
+    include_frames: false,
+    pierce_shadow: true,
+    switch: false,
+    offset: 0,
+  },
+  pw_dialog: { session_id: "x", action: "status", text: "", times: 1, sticky: false },
+  pw_wait: {
+    seconds: 0,
+    session_id: "",
+    target: "",
+    selector: "",
+    condition: "hidden",
+    expected_text: "",
+    attribute: "",
+    expected_value: "",
+    max_wait_s: 60,
+    poll_ms: 300,
+  },
+  pw_expect: {
+    session_id: "x",
+    assertion: "",
+    target: "",
+    value: "",
+    timeout_ms: 5000,
+    action: "",
+    selector: "",
+    v: "",
+  },
+  pw_chain: {
+    session_id: "x",
+    actions: [],
+    stop_on_error: true,
+    screenshot_on_fail: true,
+    observe: true,
+    max_items: 25,
+  },
+  pw_login: {
+    session_id: "x",
+    secret: "",
+    username_target: "",
+    password_target: "",
+    submit_target: "",
+    wait_for: "",
+  },
+  pw_mock: {
+    session_id: "x",
+    action: "x",
+    url_pattern: "",
+    status: 200,
+    body: "",
+    content_type: "application/json",
+    delay_ms: 0,
+    times: -1,
+    is_regex: false,
+  },
+  pw_recorder: { session_id: "x", action: "x", format: "playwright" },
+  pw_observe: {
+    session_id: "x",
+    mode: "indexed",
+    viewport_only: true,
+    max_items: 30,
+    since_step: 0,
+    action: "",
+    pierce_shadow: true,
+  },
+  pw_a11y: { session_id: "x", scope: "", selector: "", target: "" },
+  pw_visual: {
+    session_id: "x",
+    name: "default",
+    selector: "",
+    threshold: null,
+    update: false,
+    target: "",
+    mask: null,
+  },
+  pw_memory: {
+    op: "",
+    action: "",
+    site: "",
+    path: "",
+    to_path: "",
+    from_path: "",
+    query: "",
+    limit: 20,
+    max_depth: 6,
+  },
+  skill_run_script: { name: "x", script: "x", args: null, env: null, timeout_sec: null },
+};
+const CORRECTION_TEXTS: Record<string, string> = {
+  'git_query {"repo": "r", "action": "log", "max_count": "x"}':
+    "1 validation error for call[git_query]\nmax_count\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='x', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+  'git_query {"repo": "r", "action": "LOG"}':
+    "1 validation error for call[git_query]\naction\n  Input should be 'status', 'log', 'diff', 'show', 'blame', 'branches', 'tags', 'remotes', 'conflicts', 'grep', 'files', 'find_text', 'read' or 'repos' [type=literal_error, input_value='LOG', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/literal_error",
+  'git_commit {"repo": "r"}':
+    "1 validation error for call[git_commit]\nmessage\n  Missing required argument [type=missing_argument, input_value={'repo': 'r'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing_argument",
+  'pw_wait {"seconds": "abc", "zz": 1}':
+    "2 validation errors for call[wait]\nseconds\n  Input should be a valid number, unable to parse string as a number [type=float_parsing, input_value='abc', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/float_parsing\nzz\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/unexpected_keyword_argument",
+  'pw_act {"session_id": "s", "files": "a"}':
+    "1 validation error for call[act]\nfiles\n  Input should be a valid list [type=list_type, input_value='a', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/list_type",
+  'skill_run_script {"name": "n", "script": "s", "env": {"A": 1}}': "accepted",
+  'docx_read {"path": "p", "zz": [1]}':
+    "1 validation error for call[docx_read]\nzz\n  Unexpected keyword argument [type=unexpected_keyword_argument, input_value=[1], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.13/v/unexpected_keyword_argument",
+};

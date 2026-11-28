@@ -86,7 +86,6 @@ async function rejouer(base: Base, operations: Dict[]): Promise<Dict[]> {
             parentId: "dans" in c ? undefined : String(c["parent"] ?? ""),
             model: String(c["modele"] ?? ""),
             engine: String(c["moteur"] ?? ""),
-            sampleSandbox: false,
           },
           async (ex) => {
             toutes.push(ex);

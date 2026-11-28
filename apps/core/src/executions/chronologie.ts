@@ -107,7 +107,7 @@ export function argumentPrincipal(argumentsBruts: unknown): string {
   return safeSlice(jsonPy(args), 0, ARGUMENT_MAX);
 }
 
-/** `_appels_du_message` : `{call_id: {name, argument, result}}` d'après la `tool_history` du message qui porte `runId`; une entrée qui ne se lit pas est sautée. */
+/** `_appels_du_message`: `{call_id: {name, argument, result}}` from the `tool_history` of the message that carries `runId`; an entry that does not read is skipped. */
 async function appelsDuMessage(
   x: Executeur,
   userId: number,
@@ -147,7 +147,7 @@ async function appelsDuMessage(
   return rendu;
 }
 
-/** `timeline` : événements triés par instant (tours LLM, appels d'outils, filles), puis les exécutions filles; une ligne qui ne se lit pas est sautée. */
+/** `timeline`: events sorted by instant (LLM turns, tool calls, children), then the child runs; a row that does not read is skipped. */
 export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
   const view = viewOf(run);
   if (view === null) throw new Error("run row unreadable");
@@ -200,18 +200,18 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
   }
   const filles = await enfants(x, rid);
   for (const e of filles) {
-    const fille = viewOf(e);
-    if (fille === null) continue;
-    const debut = fille.started_at;
-    const fin = fille.ended_at || debut;
+    const child = viewOf(e);
+    if (child === null) continue;
+    const debut = child.started_at;
+    const fin = child.ended_at || debut;
     evenements.push({
       at: debut,
       event: {
         type: "child",
         at: versFlottantPy(debut),
-        run_id: fille.id,
-        kind: fille.kind,
-        status: fille.status,
+        run_id: child.id,
+        kind: child.kind,
+        status: child.status,
         duration_ms: Math.trunc((fin - debut) * 1000),
       },
     });

@@ -55,13 +55,6 @@ describe("counters of a run", () => {
     for (const ms of [250, -9, 40.6]) e.addWait(ms);
     expect(e.wait_ms).toBe(290);
   });
-
-  it("sandbox peaks keep the highest sample", () => {
-    const e = new Execution({ id: "chat-e", kind: "chat" });
-    e.noteSandbox(12.5, 64);
-    e.noteSandbox(3, 128);
-    expect([e.sandbox_cpu_peak, e.sandbox_mem_peak_mb]).toEqual([12.5, 128]);
-  });
 });
 
 describe("ownership of a run and its timeline", () => {

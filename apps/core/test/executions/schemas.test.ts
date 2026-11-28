@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/executions/schemas.test.ts — the timings, run, row and history schemas of the executions code: each form gives its reading, an item that does not read is skipped and traced, and a proof over 10,000 seeded values. */
+import { initialiserBase } from "@elpis/db";
+import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
 
-import { runAccessible } from "../../src/executions/chronologie";
-import { Execution } from "../../src/executions/registre";
+import { runAccessible, timeline } from "../../src/executions/chronologie";
+import { Execution, getRun, upsertRun } from "../../src/executions/registre";
 import {
   historyEntrySchema,
   readItems,
@@ -43,14 +45,6 @@ describe("engine timings", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("prompt_ms");
     expect(String(warn.mock.calls[0]?.[0])).not.toContain("secret-text");
-  });
-
-  it("a sandbox sample that is not finite is ignored and the peaks keep their value", () => {
-    const e = new Execution({ id: "chat-s", kind: "chat" });
-    e.noteSandbox(10, 20);
-    e.noteSandbox(Number.NaN, 99);
-    e.noteSandbox(5, Infinity);
-    expect([e.sandbox_cpu_peak, e.sandbox_mem_peak_mb]).toEqual([10, 20]);
   });
 
   it("a count that is not finite adds nothing", () => {
@@ -116,6 +110,42 @@ describe("tool history", () => {
       { function: null },
     ]);
     expect(calls.map((c) => c.id)).toEqual(["c1", undefined]);
+  });
+});
+
+describe("timeline rows that do not read", () => {
+  it("an unreadable usage row and an unreadable tool row are skipped, the other events are listed", async () => {
+    const t = ouvrirBaseDeTest("sqlite");
+    try {
+      await initialiserBase(t.base);
+      await upsertRun(
+        {
+          id: "chat-x",
+          kind: "chat",
+          status: "ok",
+          user_id: null,
+          chat_id: "",
+          started_at: 1.5,
+          ended_at: 2.5,
+        },
+        t.base,
+      );
+      const usage = "INSERT INTO usage_events(ts, source, run_id, duration_ms, model) VALUES(?,?,?,?,?)";
+      await t.base.run(usage, [10.5, "chat", "chat-x", 500, "m"]);
+      await t.base.run(usage, ["not-a-number", "chat", "chat-x", 500, "m"]);
+      const tool =
+        "INSERT INTO tool_call_metrics(run_id, user_id, tool_name, ts, duration_ms, call_id, status) VALUES(?,?,?,?,?,?,?)";
+      await t.base.run(tool, ["chat-x", 1, "shell", 20.5, 100, "c1", "success"]);
+      await t.base.run(tool, ["chat-x", 1, "shell", 21.5, "slow", "c2", "success"]);
+      const run = await getRun(t.base, "chat-x");
+      const events = (await timeline(t.base, run as NonNullable<typeof run>))["events"] as { type: string }[];
+      expect(events.map((e) => e.type)).toEqual(["llm", "tool"]);
+      expect(
+        warn.mock.calls.map((c) => String(c[0])).filter((l) => /usage row|tool call row/u.test(l)),
+      ).toHaveLength(2);
+    } finally {
+      await t.fermer();
+    }
   });
 });
 

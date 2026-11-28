@@ -4,12 +4,7 @@ import type { Base, Executeur } from "@elpis/db";
 
 import { upsertChat } from "../../src/chat/stockage";
 import type { MessageAIndexer } from "../../src/memory/sessions";
-import {
-  sessionIndexMessages,
-  sessionMessageByRef,
-  sessionSearchFts,
-  sessionSearchSnippets,
-} from "../../src/memory/sessions";
+import { sessionIndexMessages, sessionMessageByRef, sessionSearchSnippets } from "../../src/memory/sessions";
 
 export interface Recherche {
   type: "fts" | "snippets" | "ref";
@@ -33,8 +28,11 @@ const integerOrAbsent = (v: unknown): v is number | undefined => v === undefined
 
 /** The vector gives `limit` or `ref` as text, a float, a boolean, `null` or a list: no caller passes one (the tool only forwards integers), so these rows are retired. */
 export function retiredRow(r: Recherche): boolean {
+  // The full-text search of whole messages has no caller and is gone: its rows are not replayed.
   return (
-    !integerOrAbsent("limit" in r ? r.limit : undefined) || (r.type === "ref" && !Number.isInteger(r.ref))
+    r.type === "fts" ||
+    !integerOrAbsent("limit" in r ? r.limit : undefined) ||
+    (r.type === "ref" && !Number.isInteger(r.ref))
   );
 }
 
@@ -63,8 +61,7 @@ export async function rejouerRecherches(
     }
     const limit = "limit" in r && typeof r.limit === "number" ? r.limit : undefined;
     let valeur: unknown;
-    if (r.type === "fts") valeur = await sessionSearchFts(x, r.uid, r.query ?? "", limit);
-    else if (r.type === "snippets")
+    if (r.type === "snippets")
       valeur = await sessionSearchSnippets(x, r.uid, r.query ?? "", limit, r.roles ?? null);
     else valeur = await sessionMessageByRef(x, r.uid, typeof r.ref === "number" ? r.ref : 0);
     sortie.push({ valeur });

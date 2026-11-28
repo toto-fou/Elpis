@@ -6,7 +6,6 @@ import { appendFile, mkdir } from "node:fs/promises";
 import {
   estAlnumPy,
   FlottantPy,
-  floatPy,
   pyJsonDumps,
   reprPy,
   splitlinesPy,
@@ -15,7 +14,6 @@ import {
   texteOu,
   utf8Remplace,
   bestEffort,
-  ErreurPython,
   estErreurAnnulation,
   journalDe,
   safeSlice,
@@ -383,17 +381,12 @@ function messageDe(e: unknown): string {
   return e instanceof Error ? e.message : strPy(e);
 }
 
-/** `_iso_day` : jour local AAAA-MM-JJ d'un horodatage, `""` s'il n'en est pas un. */
-export function isoDay(ts: unknown): string {
-  try {
-    const d = new Date(floatPy(ts) * 1000);
-    if (Number.isNaN(d.getTime())) return "";
-    const deux = (n: number): string => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
-  } catch (e) {
-    if (e instanceof ErreurPython) return "";
-    throw e;
-  }
+/** `_iso_day`: local day YYYY-MM-DD of a timestamp in seconds, `""` when it is not a date. */
+export function isoDay(ts: number): string {
+  const d = new Date(ts * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  const deux = (n: number): string => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
 }
 
 /** Un entier qui n'est pas un booléen, comme `isinstance(v, int) and not isinstance(v, bool)`. */
@@ -401,13 +394,13 @@ function entierPur(v: unknown): v is number | bigint {
   return typeof v === "bigint" || (typeof v === "number" && Number.isInteger(v));
 }
 
-function correspondance(r: Dict): Dict {
+function correspondance(r: { ref: number; ts: number; title: string; role: string; excerpt: string }): Dict {
   return {
-    ref: r["ref"],
-    date: isoDay(r["ts"]),
-    chat: texteOu(r["title"], ""),
-    role: r["role"] ?? "",
-    excerpt: r["excerpt"],
+    ref: r.ref,
+    date: isoDay(r.ts),
+    chat: r.title,
+    role: r.role,
+    excerpt: r.excerpt,
   };
 }
 

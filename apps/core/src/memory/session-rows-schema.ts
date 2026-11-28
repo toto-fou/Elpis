@@ -4,16 +4,6 @@ import { z } from "zod";
 
 const whole = z.number().int();
 
-/** Row of the full-text and fallback searches that return whole messages (a `rank_score` column, when selected, is not read). */
-export const sessionMessageRowSchema = z.object({
-  app: z.string(),
-  session_id: z.string(),
-  scope_key: z.string(),
-  role: z.string(),
-  content: z.string(),
-  ts: z.number(),
-});
-
 /** Row of the snippet search (`snip` is the extract the engine built). */
 export const snippetRowSchema = z.object({
   id: whole,

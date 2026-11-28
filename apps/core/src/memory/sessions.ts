@@ -11,7 +11,6 @@ import { readRows } from "./read-rows";
 import {
   chatTitleRowSchema,
   passageRowSchema,
-  sessionMessageRowSchema,
   snippetRowSchema,
   titleOnlySchema,
 } from "./session-rows-schema";
@@ -87,16 +86,6 @@ export const MESSAGE_MAX_CHARS = 6000;
 export const PONCTUATION_FTS = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~«»‘’“”…–—·•";
 const PONCTUATION: ReadonlySet<string> = new Set(Array.from(PONCTUATION_FTS));
 
-/** Ligne de `session_search_fts` : le message entier. */
-export interface LigneSession {
-  app: string;
-  session_id: string;
-  scope_key: string;
-  role: string;
-  content: string;
-  ts: number;
-}
-
 /** Résultat de `session_search_snippets` : extrait autour des mots trouvés et titre du chat (`""` hors chat). */
 export interface ExtraitSession {
   ref: number;
@@ -136,34 +125,6 @@ export function ftsTerms(rawTokens: readonly string[], dialecte: Dialecte): stri
       .join(" or ");
   }
   return rawTokens.map((t) => `"${t.replaceAll('"', '""')}"`).join(" OR ");
-}
-
-/** `_fts_search_sql` : messages entiers, du mieux classé au moins bon (`bm25` croissant en FTS5, `ts_rank_cd` décroissant en PostgreSQL). */
-export function ftsSearchSql(
-  rawTokens: readonly string[],
-  userId: number,
-  lim: number,
-  dialecte: Dialecte,
-): [string, Valeur[]] {
-  const q = ftsTerms(rawTokens, dialecte);
-  if (dialecte === "postgres")
-    return [
-      "SELECT sm.app, sm.session_id, sm.scope_key, sm.role, sm.content, sm.ts, " +
-        "ts_rank_cd(sm.content_tsv, websearch_to_tsquery('elpis_simple', ?)) AS rank_score " +
-        "FROM session_messages sm " +
-        "WHERE sm.content_tsv @@ websearch_to_tsquery('elpis_simple', ?) AND sm.user_id = ? " +
-        "ORDER BY rank_score DESC LIMIT ?",
-      [q, q, userId, lim],
-    ];
-  return [
-    "SELECT sm.app, sm.session_id, sm.scope_key, sm.role, sm.content, sm.ts, " +
-      "bm25(session_messages_fts) AS rank_score " +
-      "FROM session_messages_fts " +
-      "JOIN session_messages sm ON sm.id = session_messages_fts.rowid " +
-      "WHERE session_messages_fts MATCH ? AND sm.user_id = ? " +
-      "ORDER BY rank_score LIMIT ?",
-    [q, userId, lim],
-  ];
 }
 
 /** `_fts_snippet_sql` : extraits (`snippet()` en FTS5, `ts_headline` en PostgreSQL), mots trouvés entre « ». */
@@ -206,36 +167,6 @@ export function ftsSnippetSql(
 /** `" ".join(texte.split())` : blancs de Python repliés. */
 function replier(texte: string): string {
   return splitPy(texte).join(" ");
-}
-
-/** `session_search_fts` : messages entiers de ce compte, du mieux classé au moins bon ; repli LIKE si le plein texte manque ou refuse la requête, `[]` si la requête est vide ou tout échoue. */
-export async function sessionSearchFts(
-  x: Executeur,
-  userId: number | null | undefined,
-  query: string,
-  limit = 10,
-): Promise<LigneSession[]> {
-  if (!query || !query.trim() || userId === null || userId === undefined) return [];
-  const lim = Math.max(1, Math.min(100, limit));
-  const brut = splitPy(query).filter((t) => t.trim());
-  if (!brut.length) return [];
-  try {
-    const [sql, params] = ftsSearchSql(brut, userId, lim, x.dialecte);
-    return readRows(sessionMessageRowSchema, await x.all(sql, params), "[memory] session search row");
-  } catch (e) {
-    warnThrottled("[memory] full-text session search", e);
-    try {
-      const rows = await x.all(
-        "SELECT app, session_id, scope_key, role, content, ts FROM session_messages " +
-          `WHERE user_id = ? AND ${ciLike("content", x.dialecte)} ORDER BY ts DESC LIMIT ?`,
-        [userId, `%${query.trim()}%`, lim],
-      );
-      return readRows(sessionMessageRowSchema, rows, "[memory] session search row");
-    } catch (e2) {
-      warnThrottled("[memory] session search", e2);
-      return [];
-    }
-  }
 }
 
 /** `_manual_excerpt` : repli sans plein texte, ~220 caractères autour de la première occurrence (positions de la forme repliée appliquées au texte, comme Python). */

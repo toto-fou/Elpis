@@ -22,12 +22,7 @@ import {
   records,
 } from "../../src/memory/journal";
 import type { MessageAIndexer } from "../../src/memory/sessions";
-import {
-  sessionIndexMessages,
-  sessionMessageByRef,
-  sessionSearchFts,
-  sessionSearchSnippets,
-} from "../../src/memory/sessions";
+import { sessionIndexMessages, sessionMessageByRef, sessionSearchSnippets } from "../../src/memory/sessions";
 
 const dirs: string[] = [];
 afterAll(async () => {
@@ -164,17 +159,16 @@ describe("session index: accounts, bounds and rows", () => {
   });
 
   it("a search only sees the calling account; an unknown account or an empty query finds nothing", async () => {
-    expect((await sessionSearchFts(t.base, 1, "alpha")).map((r) => r.content)).toEqual(["alpha nginx"]);
-    expect((await sessionSearchFts(t.base, 2, "alpha")).map((r) => r.content)).toEqual(["alpha secret"]);
-    expect(await sessionSearchFts(t.base, 3, "alpha")).toEqual([]);
-    expect(await sessionSearchFts(t.base, null, "alpha")).toEqual([]);
+    expect((await sessionSearchSnippets(t.base, 1, "alpha")).map((r) => r.session_id)).toEqual(["c1"]);
+    expect((await sessionSearchSnippets(t.base, 2, "alpha")).map((r) => r.session_id)).toEqual(["c2"]);
+    expect(await sessionSearchSnippets(t.base, 3, "alpha")).toEqual([]);
+    expect(await sessionSearchSnippets(t.base, null, "alpha")).toEqual([]);
     expect(await sessionSearchSnippets(t.base, undefined, "alpha")).toEqual([]);
     expect(await sessionSearchSnippets(t.base, 1, "  ")).toEqual([]);
   });
 
-  it("limits are clamped to 1..100 (full text) and 1..50 (snippets)", async () => {
+  it("limits are clamped to 1..50", async () => {
     for (const limit of [0, -3, 1, 1000]) {
-      expect((await sessionSearchFts(t.base, 1, "alpha", limit)).length).toBe(1);
       expect((await sessionSearchSnippets(t.base, 1, "alpha", limit)).length).toBe(1);
     }
   });

@@ -166,7 +166,7 @@ async function titresDesChats(base: Base, uid: number, ids: readonly string[]): 
   }
 }
 
-/** `_add_origins` : date, source et chat de chaque note ; le chat ajoute son titre et s'il existe encore. */
+/** `_add_origins`: date, source and chat of each note; a chat adds its title and whether it still exists. */
 async function ajouterOrigines(base: Base, uid: number, dossier: string, out: Dict): Promise<void> {
   const parMagasin: [Dict, (Origin | null)[]][] = [];
   const chats: string[] = [];

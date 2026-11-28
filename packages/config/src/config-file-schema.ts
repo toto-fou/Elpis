@@ -622,7 +622,7 @@ const imageGroups = failClosed(
     z
       .array(GROUP_ELEMENT, { error: "expected a list of group ids" })
       .transform((items) => {
-        const ids = [...new Set(items.slice(0, 200).filter((id) => id !== null && id > 0))];
+        const ids = [...new Set(items.slice(0, 200).flatMap((id) => (id !== null && id > 0 ? [id] : [])))];
         return items.length > 0 && ids.length === 0 ? ADMINS_ONLY : ids;
       })
       .default([]),

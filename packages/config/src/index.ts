@@ -5,7 +5,7 @@ import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
 export { bootRaw, config, racineDepot } from "./instance";
-export { parseConfigFile, UNREADABLE } from "./config-file-schema";
+export { decimalFromText, integerFromText, parseConfigFile, UNREADABLE } from "./config-file-schema";
 export { trimWhiteSpace } from "./white-space";
 export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config-file-schema";
 export { envFlag, envFloat, envInt, envText } from "./env";

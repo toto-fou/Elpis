@@ -9,7 +9,7 @@ import { clipResumeThinking } from "../loop/reprise-raisonnement";
 import { estCleArguments, userSuffixSig } from "../context/elagage";
 import { journal } from "../journal";
 import { marquerCiteesRag, sourcesRagPropres } from "../rag/sources-message";
-import { nonEmptyList, textOf } from "./fields";
+import { countOf, nonEmptyList, textOf } from "./fields";
 import {
   CANCEL_PLACEHOLDER,
   mergeContinueToolHistory,
@@ -53,10 +53,7 @@ export function mergeContinueMetrics(prev: unknown, cur: Dict): Dict {
     else out[k] = a?.[1] || b?.[1] ? versFlottantPy(arrondiPy(total, 2)) : total;
   }
   if (prev["thinking_tokens_estimated"] === true) out["thinking_tokens_estimated"] = true;
-  const segments = prev["segments"];
-  out["segments"] =
-    (typeof segments === "number" && Number.isFinite(segments) && segments !== 0 ? Math.trunc(segments) : 1) +
-    1;
+  out["segments"] = countOf(prev["segments"]) + 1;
   return out;
 }
 

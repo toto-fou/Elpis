@@ -9,7 +9,7 @@ import { AppelsParId, mergeUserSuffix, pruneKey, userSuffixSig } from "../contex
 import { isEmptyContent, partText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { copyFields } from "../images/messages";
 import { fusionnerSourcesRag, sourcesRagPropres } from "../rag/sources-message";
-import { nonEmptyList } from "./fields";
+import { nonEmptyList, nonEmptyText } from "./fields";
 import { erreurPropre, fusionnerMetaOutils, metaOutilsPropre } from "./journal-etapes";
 
 /** `_msg_text`: text of a content, the texts of the `text` parts of a list joined by a space; any other value holds no text. */
@@ -48,7 +48,6 @@ function nombre(v: unknown): number | null {
   return typeof v === "number" ? v : v instanceof FlottantPy ? v.valeur : null;
 }
 
-const nonEmptyText = (v: unknown): v is string => typeof v === "string" && v !== "";
 
 const estEntier = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
@@ -129,9 +128,7 @@ function cle(v: unknown): unknown {
 function entryText(v: unknown): string {
   if (typeof v === "string") return v;
   if (v === null || v === undefined) return "";
-  const json = JSON.stringify(v, (_k, x: unknown) =>
-    typeof x === "bigint" ? String(x) : x instanceof FlottantPy ? x.valeur : x,
-  );
+  const json = JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? String(x) : x));
   return json ?? "";
 }
 

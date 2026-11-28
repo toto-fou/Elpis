@@ -3,6 +3,7 @@
 import { estDict, splitPy, safeSlice } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
+import { idText } from "../context/history-message";
 import { TASK_RESUME_TTL_S } from "../llm/constantes";
 import { peekTs } from "../tools/builtin/task/magasin-reprise";
 import { textOf } from "./fields";
@@ -45,7 +46,7 @@ export function enfantsInterrompus(
         for (const ligne of lignes) {
           const e = ligne["e"];
           if (!estDict(e)) continue;
-          const [callId, childId] = [textOf(e["call_id"]), textOf(e["child_id"])];
+          const [callId, childId] = [idText(e["call_id"]) ?? "", textOf(e["child_id"])];
           if (e["type"] === "tool_call" && e["name"] === "task" && estDict(e["args"]) && callId)
             libelles.set(callId, textOf(e["args"]["description"]));
           else if (

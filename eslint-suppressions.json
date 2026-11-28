@@ -1443,7 +1443,7 @@
   },
   "apps/core/test/charts/moteur-cache.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/charts/moteur-graphiques.test.ts": {

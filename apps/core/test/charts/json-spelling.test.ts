@@ -12,11 +12,11 @@ import { chartResource } from "../../src/charts/moteur/cache";
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 describe("chart cache file read back", () => {
-  it("floats written with a point as wrappers, long integers exact, non-ASCII as is", () => {
+  it("plain JSON numbers (a long integer rounded), non-ASCII as is", () => {
     const cfg = chartConfigFromCache(
       bytes('{"title": "é", "max": 5.0, "id": 12345678901234567890}'),
     ) as Record<string, unknown>;
-    expect([cfg["title"], String(cfg["max"]), cfg["id"]]).toEqual(["é", "5.0", 12345678901234567890n]);
+    expect([cfg["title"], String(cfg["max"]), cfg["id"]]).toEqual(["é", "5", 12345678901234567000]);
   });
 
   it("text that is not JSON or not UTF-8 throws", () => {
@@ -38,9 +38,9 @@ describe("chart resource", () => {
     rmSync(base, { recursive: true, force: true });
   });
 
-  it("a chart that is not cached gives the not-found envelope with Python separators", () => {
+  it("a chart that is not cached gives the compact not-found envelope", () => {
     expect(chartResource("nobody-here", "0123456789ab")).toBe(
-      '{"ok": false, "error": "chart_not_found", "chart_id": "0123456789ab"}',
+      '{"ok":false,"error":"chart_not_found","chart_id":"0123456789ab"}',
     );
   });
 });

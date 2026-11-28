@@ -56,6 +56,19 @@ function ecrireCache(dossier: string, cache: Record<string, Record<string, strin
 /** Step of the recorded route answers whose chat stores `5` as its messages; the next step, a chat whose messages are text, answers 404 and so does this one. */
 const STEP_MESSAGES_NOT_A_LIST = 15;
 
+/** Step whose cache file holds a bare NaN: it does not parse, so it answers like an unreadable cache file (404 without a chat to fall back on) instead of a 500. */
+const STEP_CACHE_NAN = 14;
+
+/** A JSON text as `JSON.stringify` writes it (Python wrote `1.0`, `1e+16`, `-0.0` and kept integer-like keys in place), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
 describe.each(MOTEURS)("route du graphique rejouée contre le Python (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
@@ -92,8 +105,14 @@ describe.each(MOTEURS)("route du graphique rejouée contre le Python (%s)", (mot
       });
       // messages-not-a-list: a stored chat whose messages are not a list answers 404 like one whose messages are text.
       const attendu =
-        i === STEP_MESSAGES_NOT_A_LIST ? V.reponses[STEP_MESSAGES_NOT_A_LIST + 1] : V.reponses[i];
-      expect({ statut: r.statusCode, corps: r.body }, `étape ${i} : ${chemin}`).toEqual(attendu);
+        i === STEP_MESSAGES_NOT_A_LIST
+          ? V.reponses[STEP_MESSAGES_NOT_A_LIST + 1]
+          : i === STEP_CACHE_NAN
+            ? { statut: 404, corps: `{"detail":"chart 'aaaa00000000' not found"}` }
+            : V.reponses[i];
+      expect({ statut: r.statusCode, corps: asJson(r.body) }, `étape ${i} : ${chemin}`).toEqual(
+        attendu === undefined ? attendu : { ...attendu, corps: asJson(attendu.corps) },
+      );
     }
   });
 });

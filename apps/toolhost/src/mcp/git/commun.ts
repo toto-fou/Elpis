@@ -77,15 +77,6 @@ export const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
 ];
 export const INIT_SCAFFOLD_MSG = "chore: initialize repository";
 
-/** `ValueError` d'une garde : rendue par l'outil en `_err(str(e))`. */
-export function erreurValeur(message: string): ToolRefusal {
-  return new ToolRefusal(message);
-}
-
-export function estErreurValeur(e: unknown): e is ToolRefusal {
-  return e instanceof ToolRefusal;
-}
-
 /** `str(e)` d'une exception Python portée (AgentError : `code: message`). */
 export function strExc(e: unknown): string {
   return e instanceof Error ? strErreurAnglais(e) : strPy(e);
@@ -134,35 +125,35 @@ export function tronquer(s: string | null | undefined, n: number): [string, bool
 export function rejeter(jetons: readonly string[], libres: ReadonlySet<number> = new Set()): void {
   jetons.forEach((t, i) => {
     if (!libres.has(i) && [...t].some((c) => BAD_CHARS.includes(c)))
-      throw erreurValeur("Shell chars forbidden in git args");
+      throw new ToolRefusal("Shell chars forbidden in git args");
   });
 }
 
 /** `_safe_rel` : chemin relatif au dépôt, sans `/`, `~`, `:`, `..` ni tiret de tête ; forme normalisée. */
 export function cheminSur(rel: string): string {
   if (!rel)
-    throw erreurValeur(
+    throw new ToolRefusal(
       "path required — pass a path RELATIVE to the repo root, e.g. path='src/main.py' or path='README.md'",
     );
   const s = rel.trim().replaceAll("\\", "/");
   if (s.startsWith("/"))
-    throw erreurValeur(
+    throw new ToolRefusal(
       `Invalid path: ${reprPy(s)}. Use a path RELATIVE to the repo root, not absolute. Try path='${s.replace(/^\/+/u, "")}' instead.`,
     );
   if (s.startsWith("~"))
-    throw erreurValeur(
+    throw new ToolRefusal(
       `Invalid path: ${reprPy(s)}. Tilde expansion is not performed; pass a path relative to the repo root.`,
     );
   if (s.includes(":"))
-    throw erreurValeur(
+    throw new ToolRefusal(
       `Invalid path: ${reprPy(s)}. Colons are not permitted in paths (possible scheme prefix or Windows drive).`,
     );
   if (s.split("/").includes(".."))
-    throw erreurValeur(
+    throw new ToolRefusal(
       `Invalid path: ${reprPy(s)}. '..' (path traversal) is blocked. Use only paths inside the repo root.`,
     );
   if (s.startsWith("-"))
-    throw erreurValeur(
+    throw new ToolRefusal(
       `Invalid path: ${reprPy(s)}. Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './${s}' if the file genuinely starts with a dash.`,
     );
   return s;
@@ -170,9 +161,9 @@ export function cheminSur(rel: string): string {
 
 /** `_safe_ref` : alphanumériques, `/._-@~^`, jamais de tiret de tête. */
 export function refSure(ref: string): string {
-  if (!ref) throw erreurValeur("ref required");
-  if (!/^[A-Za-z0-9._/\-@~^]+$/u.test(ref)) throw erreurValeur(`Invalid ref: ${reprPy(ref)}`);
-  if (ref.startsWith("-")) throw erreurValeur("ref cannot start with '-'");
+  if (!ref) throw new ToolRefusal("ref required");
+  if (!/^[A-Za-z0-9._/\-@~^]+$/u.test(ref)) throw new ToolRefusal(`Invalid ref: ${reprPy(ref)}`);
+  if (ref.startsWith("-")) throw new ToolRefusal("ref cannot start with '-'");
   return ref;
 }
 
@@ -186,7 +177,7 @@ export function brancheValide(b: string): string {
     b.includes("~") ||
     b.includes(":")
   )
-    throw erreurValeur(`Invalid branch name: ${reprPy(b)}`);
+    throw new ToolRefusal(`Invalid branch name: ${reprPy(b)}`);
   return b;
 }
 
@@ -316,16 +307,16 @@ export async function jetonDisponible(c: CompteGit, uid: number, url: string): P
 /** `_safe_repo_path` : dépôt `repo` (relatif à /work, ou ancienne disposition `git_repos/`) contenant `.git`, vu par l'agent ; rend son chemin relatif à /work. */
 export async function depotSur(esp: Espace, repo: string): Promise<string> {
   if (!repo)
-    throw erreurValeur(
+    throw new ToolRefusal(
       "repo required — pass repo='<path>' (relative to sandbox root, e.g. 'myproject' or 'code/web-app'). Use git_query(action='repos') to discover existing repos.",
     );
   const { absolu, parties } = partiesPosix(etendreTilde(repo));
   if (absolu)
-    throw erreurValeur(
+    throw new ToolRefusal(
       `repo must be a RELATIVE path, not absolute. Got: ${reprPy(repo)}. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
     );
   if (parties.includes(".."))
-    throw erreurValeur(`repo path may not contain '..' (path traversal). Got: ${reprPy(repo)}.`);
+    throw new ToolRefusal(`repo path may not contain '..' (path traversal). Got: ${reprPy(repo)}.`);
   const posix = parties.join("/") || ".";
   const rel = parties.join("/");
   const ancien = `${USER_GIT_SUBDIR}/${posix}`;
@@ -334,7 +325,9 @@ export async function depotSur(esp: Espace, repo: string): Promise<string> {
     e = await esp.stats([rel, rel ? `${rel}/.git` : ".git", ancien, `${ancien}/.git`]);
   } catch (x) {
     if (!(x instanceof AgentError)) throw x;
-    throw erreurValeur(`repo_unavailable: ${x.code} — the sandbox could not be reached; retry in a moment`);
+    throw new ToolRefusal(
+      `repo_unavailable: ${x.code} — the sandbox could not be reached; retry in a moment`,
+    );
   }
   const genre = (i: number): unknown => e[i]?.["kind"];
   if (genre(0) === "dir" && (genre(1) === "dir" || genre(1) === "file")) return rel;
@@ -344,7 +337,7 @@ export async function depotSur(esp: Espace, repo: string): Promise<string> {
     );
     return parties.length ? `${USER_GIT_SUBDIR}/${rel}` : USER_GIT_SUBDIR;
   }
-  throw erreurValeur(
+  throw new ToolRefusal(
     `Repo not found: ${repo}. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path=${reprPy(repo)}) or via git_action(action='init', repo=${reprPy(repo)}).`,
   );
 }
@@ -354,7 +347,7 @@ export function fichierDuDepot(rp: string, rel: string): string {
   const s = cheminSur(rel);
   const r = normpathPosix(rp ? `${rp}/${s}` : s);
   if (r === "." || r === ".." || r.startsWith("../") || (rp && r !== rp && !r.startsWith(rp + "/")))
-    throw erreurValeur("path outside repo");
+    throw new ToolRefusal("path outside repo");
   return r;
 }
 
@@ -412,7 +405,7 @@ export async function executer(
   const timeout = o.timeout ?? TIMEOUT;
   const maxOut = o.maxOut ?? MAX_OUT;
   rejeter(cmd, o.libres);
-  if (!cmd.length || cmd[0] !== "git") throw erreurValeur("git command expected");
+  if (!cmd.length || cmd[0] !== "git") throw new ToolRefusal("git command expected");
   let r: GitResult;
   try {
     r = await c.esp.git(rel, cmd.slice(1), { timeoutS: timeout, maxOut: maxOut * 4 });
@@ -592,7 +585,7 @@ export async function politique(c: CompteGit, rp: string): Promise<Politique> {
     if (e instanceof AgentError) {
       if (["not_found", "is_dir", "not_file", "too_large", "denied", "outside_root"].includes(e.code))
         return pol;
-      throw erreurValeur(
+      throw new ToolRefusal(
         `policy_unreadable: ${e.code} — the branch policy of this repo could not be read; retry in a moment`,
       );
     }
@@ -640,14 +633,14 @@ export function slugIntention(brut: string): string {
 /** `_validate_intent_slug` : kebab-case, 3 à 41 caractères, après `slugIntention` ; un refus propose un slug valide s'il en existe un. */
 export function intentionValide(brut: string): string {
   if (!brut.trim())
-    throw erreurValeur(
+    throw new ToolRefusal(
       "branch_intent required — short kebab-case description of what you're about to do, e.g. 'fix-login-validation' or 'add-csv-export'. Must match: ^[a-z0-9][a-z0-9-]{2,40}$",
     );
   const slug = slugIntention(brut);
   if (/^[a-z0-9][a-z0-9-]{2,40}$/u.test(slug)) return slug;
   const court = slug.slice(0, 41).replace(/-+$/u, "");
   const idee = /^[a-z0-9][a-z0-9-]{2,40}$/u.test(court) ? ` Try branch_intent=${reprPy(court)}.` : "";
-  throw erreurValeur(
+  throw new ToolRefusal(
     `Invalid branch_intent ${reprPy(brut)} — normalized to ${reprPy(slug)}, which must start with a letter or digit, contain only [a-z0-9-] and be 3-41 characters long.${idee} Examples: 'fix-login-validation', 'add-csv-export'.`,
   );
 }

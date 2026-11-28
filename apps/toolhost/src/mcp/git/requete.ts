@@ -19,9 +19,7 @@ import {
   depotSur,
   echecGit,
   entierPy,
-  erreurValeur,
   errGit,
-  estErreurValeur,
   fichierDuDepot,
   lectureGit,
   MAX_FILE_READ,
@@ -33,6 +31,7 @@ import {
   USER_GIT_SUBDIR,
 } from "./commun";
 import type { CompteGit } from "./commun";
+import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 export interface ArgsRequete {
@@ -141,10 +140,10 @@ export async function octetsSous(esp: Espace, rel: string, maxOctets: number): P
     if (e["kind"] === "missing") throw new ErreurFichierGit("FileNotFoundError", "not_found");
     if (e["kind"] === "dir") throw new ErreurFichierGit("IsADirectoryError", "is_dir");
     const taille = intPy(e["size"] || 0);
-    if (taille > maxOctets) throw erreurValeur(`too_large: ${taille}B`);
+    if (taille > maxOctets) throw new ToolRefusal(`too_large: ${taille}B`);
     return (await esp.lire(rel, { maxBytes: maxOctets })).data;
   } catch (x) {
-    if (x instanceof AgentError) throw erreurValeur(x.code);
+    if (x instanceof AgentError) throw new ToolRefusal(x.code);
     throw x;
   }
 }
@@ -330,7 +329,7 @@ export async function gitQuery(c: CompteGit, a: ArgsRequete): Promise<Dict> {
     if (act === "repos") return await depots(c);
     return echecRequete(act, await requeteDepot(c, act, a));
   } catch (e) {
-    if (estErreurValeur(e)) return errGit(e.message);
+    if (e instanceof ToolRefusal) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }

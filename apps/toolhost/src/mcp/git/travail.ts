@@ -20,7 +20,6 @@ import {
   entierPy,
   errGit,
   estBrancheAgent,
-  estErreurValeur,
   estProtegee,
   executer,
   executerReseau,
@@ -38,6 +37,7 @@ import {
 } from "./commun";
 import type { CompteGit } from "./commun";
 import { secretsDuDiff } from "./secrets";
+import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 /** Diff indexé lu pour la recherche de secrets (caractères) ; au-delà, scan incomplet signalé. */
@@ -65,7 +65,7 @@ async function garder(f: () => Promise<Dict>): Promise<Dict> {
   try {
     return await f();
   } catch (e) {
-    if (estErreurValeur(e)) return errGit(e.message);
+    if (e instanceof ToolRefusal) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }
@@ -269,7 +269,7 @@ export function gitCommit(
         try {
           surs.push(cheminSur(p));
         } catch (e) {
-          if (!estErreurValeur(e)) throw e;
+          if ((!e) instanceof ToolRefusal) throw e;
           return errGit("bad_path", e.message, { path: p });
         }
       }

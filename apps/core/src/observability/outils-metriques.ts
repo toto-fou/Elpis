@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/outils-metriques.ts — table `tool_call_metrics` : une ligne par appel d'outil, best-effort, purge de rétention (shared_infra/observability/tool_metrics_store.py). */
-import { floatPy, intPy, strPy, veritePy, safeSlice } from "@elpis/common";
+import { intPy, strPy, veritePy, safeSlice } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 import { getUser } from "@elpis/auth";
 
@@ -49,11 +49,11 @@ export async function recordToolCallMetric(x: Executeur, a: AppelOutil): Promise
         a.toolName,
         a.serverName ?? null,
         a.status ?? "success",
-        intPy(veritePy(a.durationMs) ? a.durationMs : 0),
+        intPy((a.durationMs ?? 0) !== 0 ? a.durationMs : 0),
         a.errorShort ? safeSlice(a.errorShort, 0, 500) : null,
         Date.now() / 1000,
         veritePy(a.callId) ? safeSlice(strPy(a.callId), 0, 128) : null,
-        present(a.startedAt) ? floatPy(a.startedAt) : null,
+        present(a.startedAt) ? a.startedAt : null,
         a.category ? safeSlice(a.category, 0, 64) : null,
         present(a.exitCode) ? intPy(a.exitCode) : null,
         present(a.argsBytes) ? intPy(a.argsBytes) : null,

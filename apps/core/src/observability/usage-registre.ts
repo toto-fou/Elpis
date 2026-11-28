@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/usage-registre.ts — registre d'usage LLM, une ligne par tour : écriture best-effort, agrégats bornés dans le temps, purge (shared_infra/observability/usage_store.py). */
-import {
-  arrondiPy,
-  estErreurPython,
-  FlottantPy,
-  floatPy,
-  intPy,
-  strPy,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { arrondiPy, estErreurPython, FlottantPy, intPy, strPy, veritePy, safeSlice } from "@elpis/common";
 import { greatest } from "@elpis/db";
 import type { Dialecte, Executeur, Ligne, Valeur } from "@elpis/db";
 
@@ -156,7 +147,7 @@ export async function recordUsage(x: Executeur, l: LigneUsage): Promise<boolean>
         "cache_creation_tokens, duration_ms, iterations, status, error_kind, run_id, tool_tokens, " +
         "cache_reported_calls, cache_hit_calls) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       [
-        floatPy(l.ts ?? Date.now() / 1000),
+        l.ts ?? Date.now() / 1000,
         uid,
         (l.source || "unknown").trim() || "unknown",
         texte(l.originId),
@@ -196,10 +187,10 @@ function clauseWhere(
   filtres: FiltresUsage,
 ): [string, Valeur[]] {
   const sql = ["ts > ?"];
-  const params: Valeur[] = [floatPy(since)];
+  const params: Valeur[] = [since];
   if (until !== null && until !== undefined) {
     sql.push("ts <= ?");
-    params.push(floatPy(until));
+    params.push(until);
   }
   for (const [cle, val] of Object.entries(filtres)) {
     if (val === null || val === undefined || !Object.hasOwn(GROUP_COLUMNS, cle)) continue;
@@ -305,11 +296,11 @@ export async function deleteUsageEvents(
   const params: Valeur[] = [];
   if (fromTs !== null) {
     sql.push("ts >= ?");
-    params.push(floatPy(fromTs));
+    params.push(fromTs);
   }
   if (toTs !== null) {
     sql.push("ts <= ?");
-    params.push(floatPy(toTs));
+    params.push(toTs);
   }
   const r = await x.run(`DELETE FROM usage_events WHERE ${sql.join(" AND ")}`, params);
   return r.changes || 0;

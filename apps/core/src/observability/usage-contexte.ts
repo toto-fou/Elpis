@@ -157,7 +157,7 @@ function cleMoteur(): string {
 
 function explicite(v: number | null | undefined, defaut: number): number {
   if (v === null || v === undefined) return defaut;
-  return Math.max(0, intPy(veritePy(v) ? v : 0));
+  return Math.max(0, intPy(v !== 0 ? v : 0));
 }
 
 export interface TourUsage {

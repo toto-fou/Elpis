@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/fs-arguments-schema.ts — what each tool of the `fs` family accepts from the model, as `fs.golden.json` publishes it; the handlers receive the parsed values. */
-import { trimWhiteSpace } from "@elpis/config";
+import { trimWhiteSpace } from "@elpis/common";
 import { boolean, choice, forwarded, integer, list, text } from "@elpis/mcp-tools";
 import { z } from "zod";
 

@@ -15,7 +15,6 @@ import { decimalNumber, wholeNumber } from "./ooxml-numbers";
 import { AnalyseurXml, ErreurXml, nomLocal, parcourir } from "./xml";
 import type { ElementXml } from "./xml";
 
-export const NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}";
 export const NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}";
 export const SST_MAX_ITEMS = 2_000_000;
 export const SST_MAX_CHARS = 64 * 1024 * 1024;

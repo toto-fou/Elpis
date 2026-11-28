@@ -84,7 +84,7 @@ function traiterOffice(nom: string, journal: Journal) {
   };
 }
 
-/** Famille `office` de l'hôte : définitions des goldens, un worker Python partagé par tous les comptes ; les arguments vont tels que reçus au worker. */
+/** `office` family of the host: the golden definitions and one Python worker shared by every account; the arguments go to the worker as received. */
 export const familleOffice: FabriqueNative = ({ journal }) => {
   const tool = <S extends ToolArgumentsSchema>(name: string, schema: S) =>
     typedToolFromGolden(GOLDEN, name, { arguments: schema, traiter: traiterOffice(name, journal) });

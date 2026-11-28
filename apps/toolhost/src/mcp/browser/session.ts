@@ -45,9 +45,9 @@ function fenetre(viewport: string): Dict | null {
 async function secretDeSession(
   s: ServicesBrowser,
   url: string,
-  demande: unknown,
+  demande: string,
 ): Promise<{ refus: Dict } | { choix: SecretDeSession | null; avis?: string }> {
-  const nom = typeof demande === "string" && demande.trim() ? demande.trim() : null;
+  const nom = demande.trim() || null;
   const origine = origineExacte(url);
   if (!origine)
     return nom === null
@@ -270,7 +270,7 @@ export function pwSession(s: ServicesBrowser) {
     )
       return refusFermetureCompte(action);
     const sid = a.session_id;
-    if (action === "stop") oublier(client.owner, strPy(sid ?? ""));
+    if (action === "stop") oublier(client.owner, sid);
     if (action === "stop" || action === "trace_export" || action === "save_state")
       return client.req("POST", `/${action}`, { json: { session_id: sid } });
     if (action === "list") {

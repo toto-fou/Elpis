@@ -226,7 +226,7 @@ export function pwAct(s: ServicesBrowser) {
     const direction = a.direction;
     const amount = a.amount;
     const type =
-      geste === "scroll" && target && !direction && !veritePy(amount) ? "scroll_into_view" : GESTES[geste];
+      geste === "scroll" && target && !direction && amount === 0 ? "scroll_into_view" : GESTES[geste];
     const corps: Dict = { session_id: sid, type, ref: charge["ref"] };
     for (const by of BY_ACT) corps[by] = charge[by];
     Object.assign(corps, {
@@ -245,7 +245,7 @@ export function pwAct(s: ServicesBrowser) {
       corps["files"] = f.fichiers;
     }
     if (direction) corps["direction"] = direction;
-    if (veritePy(amount)) corps["amount"] = amount;
+    if (amount !== 0) corps["amount"] = amount;
     if (a.position !== null) corps["position"] = a.position;
     if (geste === "drag") {
       const vers = mergeTarget(a.to, "");
@@ -253,7 +253,7 @@ export function pwAct(s: ServicesBrowser) {
         corps["to"] = byNonNuls(vers);
         const selVers = dslToSelector(vers);
         if (selVers) corps["target_selector"] = selVers;
-      } else if (!(direction || veritePy(amount)))
+      } else if (!(direction || amount !== 0))
         return errPw("drag_destination_required", "", {
           message: "drag needs WHERE to drop.",
           fix: "pw_act(session_id, action='drag', target='css=#a', to='css=#b') — or direction=/amount= for an offset.",

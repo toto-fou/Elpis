@@ -148,9 +148,7 @@ describe("échantillonneur et cycle de vie", () => {
     expect(collectees["proc_scheduler_alive"]).toBe(1);
     const lignes = await t.base.valeurs("SELECT tags_json FROM metric_events WHERE event_type='proc_sample'");
     expect(lignes).toHaveLength(1);
-    expect(String(lignes[0]?.[0])).toMatch(
-      /^\{"pid": 77, "proc_active_chat_tasks": 3\.0, "proc_sqlite_wal_mb": /u,
-    );
+    expect(String(lignes[0]?.[0])).toMatch(/^\{"pid":77,"proc_active_chat_tasks":3,"proc_sqlite_wal_mb":/u);
     expect(await sampleOnce(t.base, [], 77)).toEqual({});
   });
 

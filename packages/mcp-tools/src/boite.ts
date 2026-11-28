@@ -57,7 +57,7 @@ export interface OptionsErr {
 
 let surchargesErreurs: ((code: string) => unknown) | null = null;
 
-/** `CTX.get("errors.<code>")` (context_config.json) : message et correctif éditables à froid. */
+/** Labels `errors.<code>` of context_config.json (message and fix), as the shared schema reads them. */
 export function brancherSurchargesErreurs(f: ((code: string) => unknown) | null): void {
   surchargesErreurs = f;
 }

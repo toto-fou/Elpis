@@ -45,7 +45,7 @@ export type StaleRow = z.output<typeof staleRowSchema>;
 
 const timingRowSchema = z.object({ duration_s: count, megapixels: count });
 
-export type TimingRow = z.output<typeof timingRowSchema>;
+type TimingRow = z.output<typeof timingRowSchema>;
 
 const pathsRowSchema = z.object({ rel_path: z.string().nullish(), thumb_rel_path: z.string().nullish() });
 
@@ -102,7 +102,7 @@ const paramsSchema = z.object({
   revised_prompt: lenient(z.string(), "image params revised_prompt"),
 });
 
-export type StoredParams = { seed: number | null; revisedPrompt: string };
+type StoredParams = { seed: number | null; revisedPrompt: string };
 
 /** What a row's `params_json` says of its seed and revised prompt; text that is not a JSON object has neither. */
 export function readParams(text: string): StoredParams {

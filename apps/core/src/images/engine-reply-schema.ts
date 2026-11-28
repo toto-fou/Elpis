@@ -12,7 +12,7 @@ const finiteNumber = z.number().refine(Number.isFinite);
 const wholeLimit = finiteNumber.transform(Math.trunc);
 
 /** What a sd-server says of its model: the first non-empty name, the mode it runs in, its limits and the defaults of the image mode (`limits` and `defaults` are handed on as the service sent them). */
-export type SdcppCapabilities = { model: string; mode: string; limits: Rec; defaults: Rec };
+type SdcppCapabilities = { model: string; mode: string; limits: Rec; defaults: Rec };
 
 const capabilitiesSchema = z.object({
   model: lenient(
@@ -46,7 +46,7 @@ export function parseSdcppCapabilities(decoded: unknown): SdcppCapabilities | nu
 }
 
 /** The bounds a sd-server announces; 0 is no bound (absent or unreadable). */
-export type EngineLimits = {
+type EngineLimits = {
   min_width: number;
   max_width: number;
   min_height: number;
@@ -85,7 +85,7 @@ export function parseJobId(decoded: unknown): string | null {
 }
 
 /** What a job poll says: the state text (`null` when the reply holds none), the position in the queue, the error text of a failure, the result of a finished job and the progress the job really reports. */
-export type JobState = {
+type JobState = {
   status: string | null;
   position: number | null;
   error: string;
@@ -146,7 +146,7 @@ function tail(s: string, n: number): string {
   return s.slice(i);
 }
 
-export type JobProgress = InfoProgres & { preview_key?: string };
+type JobProgress = InfoProgres & { preview_key?: string };
 
 /** The first of `keys` the object holds, whatever its value. */
 function firstKey(o: Rec, ...keys: string[]): unknown {
@@ -220,7 +220,7 @@ export function parseImagesData(decoded: unknown): unknown[] | null {
 }
 
 /** One entry of an images reply: the base64 of the image or its address (either may be empty), and the prompt the service says it used. */
-export type ImageEntry = { b64: string; url: string; revisedPrompt: string };
+type ImageEntry = { b64: string; url: string; revisedPrompt: string };
 
 const imageEntrySchema = z.object({
   b64_json: z.string().nullish(),

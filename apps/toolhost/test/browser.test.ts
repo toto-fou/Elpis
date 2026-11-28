@@ -264,6 +264,16 @@ describe("famille browser servie par l'hôte", () => {
     expect(c).not.toHaveProperty("mask");
   });
 
+  it("pw_visual: the threshold and the name as the service receives them", async () => {
+    const b = await client();
+    await b.appeler("pw_session", { action: "start", url: `${SITE}/` }, { username: "bob" });
+    faux.vues.length = 0;
+    await b.appeler("pw_visual", { session_id: SESSION, name: "été", threshold: 1 }, { username: "bob" });
+    expect(faux.vues.filter((v) => v.chemin === "/visual").map((v) => v.corps)).toEqual([
+      '{"session_id": "sessAAAA1111", "name": "\\u00e9t\\u00e9", "threshold": 1.0, "update": false, "owner": "bob"}',
+    ]);
+  });
+
   it("pw_act : délai dépassé sur une session à plusieurs onglets, onglet actif rappelé (lu sur /sessions) ; un seul onglet : message inchangé", async () => {
     const b = await client();
     await b.appeler("pw_session", { action: "start", url: `${SITE}/` }, { username: "bob" });

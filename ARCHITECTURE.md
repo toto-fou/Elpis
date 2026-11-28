@@ -73,7 +73,7 @@ A chat turn, from the request to the last event:
    go through that container's agent
    (`sandbox-agent/`, client `@elpis/fichiers`), under the same
    UID; network Git operations launched by Elpis go through the host's
-   authenticating relay (`packages/fichiers/src/relais-git.ts`).
+   authenticating relay (`apps/toolhost/src/files/relais-git.ts`).
 8. **End of turn.** The turn is recorded (`turn/persistance.ts` then
    `apps/core/src/chat/stockage.ts`, optimistic check on `updated_at`: a
    conflict is reported, nothing is overwritten), then the `kv_cache` and
@@ -210,8 +210,8 @@ there, through its agent (below), under the container's UID, the only one to
 write there (files 0644, folders 0755). The host neither reads nor writes `/work`
 (exceptions: `du` for the quota, account deletion, creation of
 `P/work`; see `docs/sandbox-gateway.md`). Git runs in the container, through the agent
-(`packages/fichiers/src/git.ts`); its network operations go through the host's
-authenticating relay (`packages/fichiers/src/relais-git.ts`): one ticket per operation,
+(`apps/toolhost/src/files/git.ts`); its network operations go through the host's
+authenticating relay (`apps/toolhost/src/files/relais-git.ts`): one ticket per operation,
 only the operation's repository reachable, the connector's credential added
 by the host, never in the sandbox.
 
@@ -220,7 +220,7 @@ Python, standard library) executes the operations on `/work` that the host asks 
 `/run/elpis/agent.sock` (mounted folder `<user>/.elpis-agent`), code mounted
 read-only from the application, started on demand under the container's
 UID, relaunched if it does not have the application's version. The tool host reaches it
-through `@elpis/fichiers` (`packages/fichiers/src/agent.ts`), which opens the socket
+through `@elpis/fichiers` (`apps/toolhost/src/files/agent.ts`), which opens the socket
 without following a link and treats every response as untrusted. The tool host is the only
 process that runs the `docker` client or reaches a container and its sockets: the core
 (main, console, `./elpis backup`) calls its internal routes (`/api/internal/…`, service

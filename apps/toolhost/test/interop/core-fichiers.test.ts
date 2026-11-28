@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { remplacerBase } from "../../../core/src/base";
 import { createConnector, listConnectors } from "../../../core/src/git/connecteurs";
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
+import { BacTest, PYTHON } from "../files/aides";
 import { arreterFilsCalcul } from "../../src/files/calcul-execution";
 import { configTest, hoteTest, SVC } from "../aides";
 import type { HoteTest } from "../aides";

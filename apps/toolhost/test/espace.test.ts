@@ -26,7 +26,7 @@ import {
   WorkChanges,
 } from "../src/mcp/changements";
 import { brancherRappelProfil, Espace, installerFabriqueEspace } from "../src/mcp/espace";
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 
 let racine: string;
 let nettoyer: () => void;

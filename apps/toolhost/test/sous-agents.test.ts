@@ -9,7 +9,7 @@ import { ouvrirEnMemoire, ServeurOutils } from "@elpis/mcp-tools";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { arreterRelais } from "@elpis/fichiers";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { outilsFs } from "../src/mcp/fs/famille";

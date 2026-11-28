@@ -18,7 +18,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
+import { BacTest, PYTHON } from "../files/aides";
 import { remplacerBase } from "../../../core/src/base";
 import { Espace, installerFabriqueEspace } from "../../src/mcp/espace";
 import { configTest, hoteTest, SVC } from "../aides";

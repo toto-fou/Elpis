@@ -23,8 +23,8 @@ import { AgentClient, arreterRelais, runNetwork } from "@elpis/fichiers";
 
 import { remplacerBase } from "../../../core/src/base";
 import { createConnector } from "../../../core/src/git/connecteurs";
-import { BacTest, PYTHON } from "../../../../packages/fichiers/test/aides";
-import { BASIC, demarrerAmont, git, JETON } from "../../../../packages/fichiers/test/amont-git";
+import { BacTest, PYTHON } from "../files/aides";
+import { BASIC, demarrerAmont, git, JETON } from "../files/amont-git";
 import { ClientRappel } from "../../src/rappel";
 import { configTest, hoteTest, journalMuet, SVC } from "../aides";
 import type { HoteTest } from "../aides";

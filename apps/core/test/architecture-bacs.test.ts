@@ -35,9 +35,9 @@ const FORBIDDEN_LEAVES = [
   "packages/sandbox/src/chargeur-image.ts",
   "packages/browser/src/index.ts",
   "packages/browser/src/mode.ts",
-  "packages/fichiers/src/index.ts",
-  "packages/fichiers/src/relais-git.ts",
-  "packages/fichiers/src/agent.ts",
+  "apps/toolhost/src/files/index.ts",
+  "apps/toolhost/src/files/relais-git.ts",
+  "apps/toolhost/src/files/agent.ts",
 ];
 const STATIC_IMPORT =
   /^(?:import|export)\s+(?!type\b)[^;"']*?\bfrom\s*["']([^"']+)["']|^import\s*["']([^"']+)["']/gmu;
@@ -186,7 +186,7 @@ describe("Docker et bacs réservés à l'hôte d'outils", () => {
   });
 
   it("the import-graph walker does see a forbidden module behind a root import", () => {
-    expect(staticClosure("packages/fichiers/src/agent.ts")).toContain("packages/sandbox/src/index.ts");
+    expect(staticClosure("apps/toolhost/src/files/agent.ts")).toContain("packages/sandbox/src/index.ts");
   });
 
   it.each(["sandbox", "browser", "fichiers"])("%s/shared exposes exactly the pinned names", async (pkg) => {

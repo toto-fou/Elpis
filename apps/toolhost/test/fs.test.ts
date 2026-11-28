@@ -22,7 +22,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ClientMcpHttp, pickToolPayload } from "../../core/src/tools/mcp/clients";
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
 import { demarrerTs } from "../../../packages/mcp-tools/test/differentiel";
 import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { errAgent, ERREURS_AGENT, INJOIGNABLE, typeAffiche } from "../src/mcp/fs/acces";

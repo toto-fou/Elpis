@@ -3349,32 +3349,32 @@
       "count": 1
     }
   },
-  "packages/fichiers/src/agent.ts": {
+  "apps/toolhost/src/files/agent.ts": {
     "elpis/no-python-shim": {
       "count": 4
     }
   },
-  "packages/fichiers/src/historique.ts": {
+  "apps/toolhost/src/files/historique.ts": {
     "elpis/no-python-shim": {
       "count": 3
     }
   },
-  "packages/fichiers/src/index.ts": {
+  "apps/toolhost/src/files/index.ts": {
     "elpis/no-python-shim": {
       "count": 4
     }
   },
-  "packages/fichiers/src/relais-git.ts": {
+  "apps/toolhost/src/files/relais-git.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "packages/fichiers/src/verrou-ecriture.ts": {
+  "apps/toolhost/src/files/verrou-ecriture.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "packages/fichiers/test/vecteurs.test.ts": {
+  "apps/toolhost/test/files/vecteurs.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
     }

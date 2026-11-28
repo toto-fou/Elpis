@@ -9,7 +9,7 @@ import type { EtatBac } from "@elpis/sandbox";
 import { AgentClient } from "@elpis/fichiers";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BacTest, PYTHON } from "../../../packages/fichiers/test/aides";
+import { BacTest, PYTHON } from "./files/aides";
 import { CycleDeVie } from "../src/cycle";
 import { configTest, dossierTemporaire, entetes, hoteTest, journalMuet } from "./aides";
 import type { HoteTest } from "./aides";

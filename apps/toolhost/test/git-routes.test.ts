@@ -12,9 +12,9 @@ import { AgentClient, arreterRelais, oublierAnciensVus } from "@elpis/fichiers";
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { BacTest, dossierTemporaire, PYTHON } from "../../../packages/fichiers/test/aides";
-import { BASIC, demarrerAmont, git, JETON } from "../../../packages/fichiers/test/amont-git";
-import type { Amont } from "../../../packages/fichiers/test/amont-git";
+import { BacTest, dossierTemporaire, PYTHON } from "./files/aides";
+import { BASIC, demarrerAmont, git, JETON } from "./files/amont-git";
+import type { Amont } from "./files/amont-git";
 import { creerAppToolhost } from "../src/app";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import type { RappelFichiers } from "../src/files/commun";

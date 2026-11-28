@@ -19,7 +19,7 @@ vi.mock("@elpis/config", async (original) => {
       get: (target, key, receiver) =>
         key === "DB_PATH" ? mockConfig.dbPath : Reflect.get(target, key, receiver),
     }),
-    configView: () => ({ database: { generation: 3 } }),
+    configFile: () => ({ database: { generation: 3 } }),
   };
 });
 

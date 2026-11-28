@@ -307,4 +307,40 @@ describe("secrets of config.json through the configuration routes", () => {
       for (const c of SECRETS_MASQUES) expect(dig(after, c), c.join(".")).toEqual(dig(fileWithSecrets(), c));
     });
   });
+
+  describe("a file that does not parse", () => {
+    const REFUSAL =
+      '{"detail":"config.json est illisible : corrigez-le avant d\'enregistrer, ou saisissez chaque secret masqué."}';
+
+    it("a save of the file page that carries a mask is refused while the stored file does not read, and nothing is written", async () => {
+      const broken = `{"rag": {"service_token": "${MARK}s", "embed": {"api_key": "${MARK}e"}}, "desktop": {"targets": [{"name": "w", "agent_token": "${MARK}t"}]}, "x": `;
+      write(broken);
+      const shown = (
+        (await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" })).json() as {
+          content: string;
+        }
+      ).content;
+      const repaired = `${shown}1}`;
+      for (const content of [
+        repaired,
+        repaired.replace(`"service_token": "${MASQUE_SECRET}"`, '"service_token": "typed"'),
+        JSON.stringify({ desktop: { targets: [{ name: "w", agent_token: MASQUE_SECRET }] } }),
+        JSON.stringify({ app: { note: MASQUE_SECRET } }),
+      ]) {
+        const r = await saveFile(content);
+        expect([r.statusCode, r.body], content).toEqual([409, REFUSAL]);
+        expect(disk()).toBe(broken);
+      }
+      write("[]");
+      expect((await saveFile(repaired)).body).toBe(REFUSAL);
+      expect(disk()).toBe("[]");
+    });
+
+    it("a save of the file page with every value typed replaces a file that does not parse", async () => {
+      write(`{"llama": {"api_key": "${MARK}k"}, "x": `);
+      const r = await saveFile(JSON.stringify({ llama: { api_key: "typed" }, x: 1 }));
+      expect([r.statusCode, r.body]).toEqual([200, '{"ok":true}']);
+      expect(stored()).toEqual({ llama: { api_key: "typed" }, x: 1 });
+    });
+  });
 });

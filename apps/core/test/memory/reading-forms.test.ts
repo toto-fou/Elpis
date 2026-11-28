@@ -11,7 +11,17 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 
-import * as journal from "../../src/memory/journal";
+import {
+  append,
+  diff,
+  get,
+  isUndone,
+  JOURNAL_NAME,
+  MAX_RECORDS,
+  origins,
+  records,
+} from "../../src/memory/journal";
+import type { MessageAIndexer } from "../../src/memory/sessions";
 import {
   sessionIndexMessages,
   sessionMessageByRef,
@@ -39,46 +49,46 @@ const REAL = {
 async function journalWith(lines: string[]): Promise<string> {
   const dir = await mkdtemp(path.join(os.tmpdir(), "elpis-memory-forms-"));
   dirs.push(dir);
-  await writeFile(path.join(dir, journal.JOURNAL_NAME), lines.join("\n") + "\n", "utf8");
+  await writeFile(path.join(dir, JOURNAL_NAME), lines.join("\n") + "\n", "utf8");
   return dir;
 }
 
 describe("journal lines (one JSON object per line)", () => {
-  const undo = { op: "bbbb2222", store: "user", source: "undo", undo_of: "aaaa1111", before: ["a", "b"], after: ["a"] };
-  const lines = [
-    JSON.stringify(REAL),
-    "not json",
-    "[1, 2]",
-    '{"ts": 1}',
-    "   ",
-    JSON.stringify(undo),
-  ];
+  const undo = {
+    op: "bbbb2222",
+    store: "user",
+    source: "undo",
+    undo_of: "aaaa1111",
+    before: ["a", "b"],
+    after: ["a"],
+  };
+  const lines = [JSON.stringify(REAL), "not json", "[1, 2]", '{"ts": 1}', "   ", JSON.stringify(undo)];
 
   it("keeps the readable objects that name an operation, in file order", async () => {
     const dir = await journalWith(lines);
-    expect((await journal.records(dir)).map((r) => r["op"])).toEqual(["aaaa1111", "bbbb2222"]);
+    expect((await records(dir)).map((r) => r.op)).toEqual(["aaaa1111", "bbbb2222"]);
   });
 
   it("finds an operation by its trimmed, lower-cased token and its undo line by `undo_of`", async () => {
     const dir = await journalWith(lines);
-    expect((await journal.get(dir, " AAAA1111 "))?.["after"]).toEqual(["a", "b"]);
-    expect(await journal.get(dir, "")).toBeNull();
-    expect(await journal.get(dir, "zzzz")).toBeNull();
-    expect((await journal.undoneBy(dir, "aaaa1111"))?.["op"]).toBe("bbbb2222");
-    expect(await journal.undoneBy(dir, "bbbb2222")).toBeNull();
+    expect((await get(dir, " AAAA1111 "))?.after).toEqual(["a", "b"]);
+    expect(await get(dir, "")).toBeNull();
+    expect(await get(dir, "zzzz")).toBeNull();
+    expect(await isUndone(dir, "aaaa1111")).toBe(true);
+    expect(await isUndone(dir, "bbbb2222")).toBe(false);
   });
 
   it("diff pairs equal entries and lists the rest in order", async () => {
     const dir = await journalWith(lines);
-    const rec = await journal.get(dir, "aaaa1111");
-    expect(journal.diff(rec as never)).toEqual({ added: ["b"], removed: [] });
-    const retire = await journal.get(dir, "bbbb2222");
-    expect(journal.diff(retire as never)).toEqual({ added: [], removed: ["b"] });
+    const rec = await get(dir, "aaaa1111");
+    expect(rec && diff(rec)).toEqual({ added: ["b"], removed: [] });
+    const retire = await get(dir, "bbbb2222");
+    expect(retire && diff(retire)).toEqual({ added: [], removed: ["b"] });
   });
 
   it("origins: the latest write that made an entry appear, a later undo line only as a fallback", async () => {
     const dir = await journalWith(lines);
-    const [b, a, inconnu] = await journal.origins(dir, "memory", ["b", "a", "zzz"]);
+    const [b, a, inconnu] = await origins(dir, "memory", ["b", "a", "zzz"]);
     expect(b).toEqual({ ts: 1700000000.5, source: "tool", chat_id: "c1", op: "aaaa1111" });
     expect(a).toBeNull();
     expect(inconnu).toBeNull();
@@ -86,35 +96,35 @@ describe("journal lines (one JSON object per line)", () => {
 
   it("append writes one line, drops nothing it could not read when it trims, and skips an unchanged write", async () => {
     const dir = await journalWith(lines);
-    expect(await journal.append(dir, { action: "add", store: "memory", before: ["a"], after: ["a"] })).toBeNull();
-    const op = await journal.append(dir, { action: "add", store: "memory", before: [], after: ["x"] });
+    expect(await append(dir, { action: "add", store: "memory", before: ["a"], after: ["a"] })).toBeNull();
+    const op = await append(dir, { action: "add", store: "memory", before: [], after: ["x"] });
     expect(op).toMatch(/^[0-9a-f]{8}$/u);
-    const texte = await readFile(path.join(dir, journal.JOURNAL_NAME), "utf8");
+    const texte = await readFile(path.join(dir, JOURNAL_NAME), "utf8");
     expect(texte.split("\n").filter((l) => l.trim() !== "")).toHaveLength(lines.length - 1 + 1);
     expect(texte).toContain("not json");
   });
 
   it("a file past the trim threshold keeps the last MAX_RECORDS lines, readable or not", async () => {
-    const many = Array.from({ length: journal.MAX_RECORDS + 60 }, (_v, i) =>
+    const many = Array.from({ length: MAX_RECORDS + 60 }, (_v, i) =>
       i % 7 === 0 ? `garbage ${i}` : JSON.stringify({ ...REAL, op: `op${String(i).padStart(6, "0")}` }),
     );
     const dir = await journalWith(many);
-    await journal.append(dir, { action: "add", store: "memory", before: [], after: ["y"] });
-    const kept = (await readFile(path.join(dir, journal.JOURNAL_NAME), "utf8")).split("\n").filter(Boolean);
-    expect(kept).toHaveLength(journal.MAX_RECORDS);
+    await append(dir, { action: "add", store: "memory", before: [], after: ["y"] });
+    const kept = (await readFile(path.join(dir, JOURNAL_NAME), "utf8")).split("\n").filter(Boolean);
+    expect(kept).toHaveLength(MAX_RECORDS);
     expect(kept.some((l) => l.startsWith("garbage"))).toBe(true);
   });
 
   it("a missing journal reads as empty", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "elpis-memory-forms-"));
     dirs.push(dir);
-    expect(await journal.records(dir)).toEqual([]);
+    expect(await records(dir)).toEqual([]);
   });
 });
 
 describe("session index: accounts, bounds and rows", () => {
   let t: BaseDeTest;
-  const row = (user_id: number, session_id: string, content: string, ts = 1700000000): Record<string, unknown> => ({
+  const row = (user_id: number, session_id: string, content: string, ts = 1700000000): MessageAIndexer => ({
     user_id,
     app: "chat",
     session_id,

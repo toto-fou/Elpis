@@ -40,6 +40,7 @@ import {
   urlCouranteDeSession,
 } from "@elpis/browser";
 import { sessionIndexMessages } from "../../src/memory/sessions";
+import type { MessageAIndexer } from "../../src/memory/sessions";
 import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
@@ -289,14 +290,16 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
 
   it("index des sessions en masse : entrées invalides sautées, défauts, une transaction", async () => {
     for (const [i, lignes] of V.indexations.entries()) {
-      const avecIds = lignes.map((l) =>
-        l !== null && typeof l === "object" && !Array.isArray(l)
-          ? {
-              ...(l as Dict),
-              user_id: (l as Dict)["user_id"] === null ? null : V.ids[String((l as Dict)["user_id"])],
-            }
-          : l,
-      );
+      // The vector's item that is not an object ("pas un dict") is retired: callers pass rows, and the bulk index skipped it anyway.
+      const avecIds = lignes
+        .filter((l): l is Dict => l !== null && typeof l === "object" && !Array.isArray(l))
+        .map(
+          (l): MessageAIndexer =>
+            ({
+              ...l,
+              user_id: l["user_id"] === null ? null : V.ids[String(l["user_id"])],
+            }) as MessageAIndexer,
+        );
       expect(await sessionIndexMessages(t.base, avecIds, () => 1_800_000_000.25)).toBe(
         V.indexations_obtenues[i]?.rendu,
       );

@@ -1,0 +1,546 @@
+// SPDX-License-Identifier: MIT
+/** apps/core/test/admin/rest-readers.test.ts — what the console reads from stored data: the saved database target, log lines, LLM call columns and the desktop machines of an account, for each stored form. */
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { definirAccesBureau } from "../../src/admin/comptes";
+import { lireEvenementsRecents } from "../../src/admin/journaux";
+import { saved } from "../../src/admin/routes-base";
+import { peutEtreJson } from "../../src/admin/trafic-llm";
+
+let dir: string;
+let restore: () => void;
+let n = 0;
+
+beforeAll(() => {
+  dir = mkdtempSync(path.join(tmpdir(), "elpis-rest-readers-"));
+  restore = surchargerConfig({
+    CONFIG_JSON_PATH: path.join(dir, "config.json"),
+    DB_PATH: path.join(dir, "app.db"),
+  });
+});
+afterAll(() => {
+  restore();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function store(file: unknown): void {
+  writeFileSync(path.join(dir, "config.json"), JSON.stringify(file) + " ".repeat(++n));
+  invalidateConfigCache();
+}
+
+/** What `fn` gives, or the name of the error it fails with. */
+async function outcome(fn: () => unknown): Promise<unknown> {
+  try {
+    return JSON.parse(
+      JSON.stringify(await fn(), (_k, v: unknown) => (typeof v === "bigint" ? Number(v) : v)),
+    );
+  } catch (e) {
+    return e instanceof Error ? e.name : "thrown";
+  }
+}
+
+/** Stored `database` section → the target the database screen shows (the password flag is left out). */
+const SAVED_ROWS: [unknown, unknown][] = [
+  [
+    undefined,
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    {},
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { backend: "postgres", host: "h", port: 5432, name: "n", user: "u", tls: "require" },
+    { backend: "postgres", host: "h", port: 5432, name: "n", user: "u", tls: "require", pending: false },
+  ],
+  [
+    { port: "5433" },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: 5433,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [{ port: "x" }, "ValueError"],
+  [
+    { port: 5432.7 },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: 5432,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { port: null },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { port: true },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: 1,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { tls: true },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: true,
+      pending: false,
+    },
+  ],
+  [
+    { tls: 5 },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: 5,
+      pending: false,
+    },
+  ],
+  [
+    { backend: "" },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { backend: 5 },
+    { backend: 5, host: "127.0.0.1", port: null, name: "elpis", user: "elpis", tls: "off", pending: false },
+  ],
+  [
+    { host: ["a"] },
+    { backend: "sqlite", host: ["a"], port: null, name: "elpis", user: "elpis", tls: "off", pending: false },
+  ],
+  [
+    { name: null },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  ["x", "TypeError"],
+  [
+    null,
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    [],
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { pending: { backend: "postgres", host: "p" } },
+    { backend: "postgres", host: "p", port: null, name: "elpis", user: "elpis", tls: "off", pending: true },
+  ],
+  [
+    { pending: { backend: "mysql", host: "p" } },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { pending: { backend: " MySQL ", host: "p" } },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { pending: {} },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [{ pending: "x" }, "TypeError"],
+  [
+    { pending: null },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { pending: [] },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: null,
+      name: "elpis",
+      user: "elpis",
+      tls: "off",
+      pending: false,
+    },
+  ],
+  [
+    { pending: { backend: 5 } },
+    { backend: 5, host: "127.0.0.1", port: null, name: "elpis", user: "elpis", tls: "off", pending: true },
+  ],
+  [{ pending: { port: "x" } }, "ValueError"],
+  [
+    { pending: { port: "6000", tls: "verify" } },
+    {
+      backend: "sqlite",
+      host: "127.0.0.1",
+      port: 6000,
+      name: "elpis",
+      user: "elpis",
+      tls: "verify",
+      pending: true,
+    },
+  ],
+];
+
+/** Log line → what each filter does with it: kept, dropped, or the name of the error the listing fails with. */
+const LOG_ROWS: [unknown, Record<string, string>][] = [
+  [
+    { service: "core", level: "INFO", category: "x", ts: 5 },
+    { none: "kept", services: "kept", levels: "kept", categories: "kept", since: "dropped" },
+  ],
+  [
+    { service: "Core", level: "warn", category: "x", ts: 6.5 },
+    { none: "kept", services: "kept", levels: "dropped", categories: "kept", since: "kept" },
+  ],
+  [
+    { service: 5, level: "INFO", ts: 7 },
+    { none: "kept", services: "AttributeError", levels: "kept", categories: "dropped", since: "kept" },
+  ],
+  [
+    { level: "INFO" },
+    { none: "kept", services: "dropped", levels: "kept", categories: "dropped", since: "dropped" },
+  ],
+  [
+    { service: "core", level: null, ts: 8 },
+    { none: "kept", services: "kept", levels: "AttributeError", categories: "dropped", since: "kept" },
+  ],
+  [
+    { service: "core", ts: "9" },
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "TypeError" },
+  ],
+  [
+    { service: "core", ts: null },
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "TypeError" },
+  ],
+  [
+    { service: "core", ts: true },
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "dropped" },
+  ],
+  [
+    'RAW:{"service":"core","ts":12345678901234567890}',
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "kept" },
+  ],
+  [
+    'RAW:{"service":"core","ts":2.0}',
+    { none: "kept", services: "kept", levels: "dropped", categories: "dropped", since: "dropped" },
+  ],
+  [
+    [],
+    {
+      none: "kept",
+      services: "AttributeError",
+      levels: "AttributeError",
+      categories: "AttributeError",
+      since: "AttributeError",
+    },
+  ],
+  [
+    "x",
+    {
+      none: "kept",
+      services: "AttributeError",
+      levels: "AttributeError",
+      categories: "AttributeError",
+      since: "AttributeError",
+    },
+  ],
+  [
+    5,
+    {
+      none: "kept",
+      services: "AttributeError",
+      levels: "AttributeError",
+      categories: "AttributeError",
+      since: "AttributeError",
+    },
+  ],
+  [
+    null,
+    {
+      none: "kept",
+      services: "AttributeError",
+      levels: "AttributeError",
+      categories: "AttributeError",
+      since: "AttributeError",
+    },
+  ],
+];
+
+/** Column text → what the LLM call screen shows. */
+const JSON_ROWS: [unknown, unknown][] = [
+  [null, null],
+  ["", null],
+  ["{}", {}],
+  ["[1]", [1]],
+  ["x", "x"],
+  ["nul", "nul"],
+  [5, 5],
+  [[], null],
+  [{}, null],
+  ["1e999", Infinity],
+];
+
+/** Desktop machine as stored → [names the change reports, the machine as written back] when `zed` is added to machine "a". */
+const DESKTOP_ROWS: [unknown, unknown][] = [
+  [
+    { name: "a", access: "list", allowed_users: ["bob"] },
+    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["bob", "zed"] } },
+  ],
+  [
+    { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] },
+    {
+      changed: ["a"],
+      written: { name: "a", access: "list", allowed_users: ["5", "None", "bob", "carol", "zed"] },
+    },
+  ],
+  [
+    { name: "a", access: "list" },
+    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["zed"] } },
+  ],
+  [
+    { name: "a", access: "list", allowed_users: null },
+    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["zed"] } },
+  ],
+  [
+    { name: "a", access: "list", allowed_users: "bob" },
+    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["b", "o", "zed"] } },
+  ],
+  [
+    { name: "a", access: "LIST", allowed_users: [] },
+    { changed: [], written: { name: "a", access: "LIST", allowed_users: [] } },
+  ],
+  [
+    { name: "a", access: "all", allowed_users: [] },
+    { changed: [], written: { name: "a", access: "all", allowed_users: [] } },
+  ],
+  [
+    { name: "a", access: 5, allowed_users: [] },
+    { changed: [], written: { name: "a", access: 5, allowed_users: [] } },
+  ],
+  [
+    { name: "a", access: null, allowed_users: [] },
+    { changed: [], written: { name: "a", access: null, allowed_users: [] } },
+  ],
+  [
+    { name: "a", access: "", allowed_users: [] },
+    { changed: [], written: { name: "a", access: "", allowed_users: [] } },
+  ],
+  [
+    { name: "a", access: "x", allowed_users: [] },
+    { changed: [], written: { name: "a", access: "x", allowed_users: [] } },
+  ],
+  [
+    { name: 5, access: "list", allowed_users: [] },
+    { changed: [], written: { name: 5, access: "list", allowed_users: [] } },
+  ],
+  [
+    { access: "list", allowed_users: [] },
+    { changed: [], written: { access: "list", allowed_users: [] } },
+  ],
+  [
+    { name: "a ", access: "list", allowed_users: [] },
+    { changed: [], written: { name: "a ", access: "list", allowed_users: [] } },
+  ],
+  ["x", { changed: [], written: "x" }],
+  [null, { changed: [], written: null }],
+];
+
+const DESKTOP_SHAPES: [unknown, unknown][] = [
+  ["x", "AttributeError"],
+  [null, []],
+  [[], []],
+  [{ targets: null }, []],
+  [{ targets: "x" }, []],
+  [{ targets: {} }, []],
+  [{ targets: { name: "a", access: "list" } }, []],
+];
+
+const FILTERS: [string, Record<string, unknown>][] = [
+  ["none", { limit: 10, sinceTs: null }],
+  ["services", { limit: 10, sinceTs: null, services: ["core"] }],
+  ["levels", { limit: 10, sinceTs: null, levels: ["info"] }],
+  ["categories", { limit: 10, sinceTs: null, categories: ["x"] }],
+  ["since", { limit: 10, sinceTs: 6 }],
+];
+
+describe("database screen: the saved target", () => {
+  it("each stored form of the database section", async () => {
+    const shown: unknown[] = [];
+    for (const [form] of SAVED_ROWS) {
+      store(form === undefined ? {} : { database: form });
+      const r = await outcome(() => saved({}));
+      shown.push(
+        typeof r === "string"
+          ? r
+          : Object.fromEntries(Object.entries(r as object).filter(([k]) => k !== "password_present")),
+      );
+    }
+    expect(shown).toEqual(SAVED_ROWS.map(([, e]) => e));
+  });
+});
+
+describe("log listing", () => {
+  it("each line shape under each filter", async () => {
+    const shown: unknown[] = [];
+    for (const [i, [line]] of LOG_ROWS.entries()) {
+      const file = path.join(dir, `app-${i}.log.jsonl`);
+      writeFileSync(
+        file,
+        typeof line === "string" && line.startsWith("RAW:")
+          ? line.slice(4) + "\n"
+          : JSON.stringify(line) + "\n",
+      );
+      const row: Record<string, string> = {};
+      for (const [name, f] of FILTERS) {
+        const r = await outcome(() => lireEvenementsRecents(file, f as never));
+        row[name] = typeof r === "string" ? r : (r as unknown[]).length === 1 ? "kept" : "dropped";
+      }
+      shown.push(row);
+    }
+    expect(shown).toEqual(LOG_ROWS.map(([, e]) => e));
+  });
+});
+
+describe("LLM call columns", () => {
+  it("a JSON column", () => {
+    const shown = JSON_ROWS.map(([form]) => {
+      try {
+        const v = peutEtreJson(form);
+        return typeof v === "object" && v !== null && "valeur" in v ? v.valeur : (v ?? null);
+      } catch (e) {
+        return e instanceof Error ? e.name : "thrown";
+      }
+    });
+    expect(shown).toEqual(JSON_ROWS.map(([, e]) => e));
+  });
+});
+
+describe("desktop machines of an account", () => {
+  it("each stored form of a machine", async () => {
+    const shown: unknown[] = [];
+    for (const [form] of DESKTOP_ROWS) {
+      store({ desktop: { targets: [form], keep: { k: [1, 2.5] } }, other: 1 });
+      const changed = await outcome(() => definirAccesBureau("zed", new Set(["a"])));
+      const file = JSON.parse(readFileSync(path.join(dir, "config.json"), "utf-8")) as {
+        desktop: { targets: unknown[] };
+      };
+      shown.push({ changed, written: file.desktop.targets[0] });
+    }
+    expect(shown).toEqual(DESKTOP_ROWS.map(([, e]) => e));
+  });
+
+  it("each shape of the desktop section", async () => {
+    const shown: unknown[] = [];
+    for (const [form] of DESKTOP_SHAPES) {
+      store({ desktop: form });
+      shown.push(await outcome(() => definirAccesBureau("zed", new Set(["a"]))));
+    }
+    expect(shown).toEqual(DESKTOP_SHAPES.map(([, e]) => e));
+  });
+});

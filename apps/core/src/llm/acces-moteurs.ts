@@ -41,9 +41,9 @@ export interface Acces {
   manage_source: string;
 }
 
-/** `ValueError` de Python : message lisible destiné à un 400. */
+/** Valeur refusée : message lisible destiné à un 400. */
 export class ValeurInvalide extends Error {
-  override name = "ValueError";
+  override name = "ValeurInvalide";
 }
 
 // ── Empreinte partagée entre processus (main et admin) ───────────────────────
@@ -149,13 +149,19 @@ export function invalidateCache(base?: Executeur, userId?: number | null): void 
 export function decodeRow(engineKeysRaw: unknown, manageRaw: unknown): Politique {
   let keys: string[] | null = null;
   if (engineKeysRaw !== null && engineKeysRaw !== undefined) {
-    try {
-      if (typeof engineKeysRaw !== "string") throw new TypeError("JSON object must be str");
-      const lu = parseStoredJson(engineKeysRaw);
-      keys = Array.isArray(lu) ? lu.filter((k): k is string => typeof k === "string") : [];
-    } catch (e) {
-      log.debug(`[engine_access] liste de serveurs illisible, aucun serveur retenu (${String(e)})`);
+    if (typeof engineKeysRaw !== "string") {
+      log.debug(
+        "[engine_access] liste de serveurs illisible, aucun serveur retenu (the stored value is not text)",
+      );
       keys = [];
+    } else {
+      try {
+        const lu = parseStoredJson(engineKeysRaw);
+        keys = Array.isArray(lu) ? lu.filter((k): k is string => typeof k === "string") : [];
+      } catch (e) {
+        log.debug(`[engine_access] liste de serveurs illisible, aucun serveur retenu (${String(e)})`);
+        keys = [];
+      }
     }
   }
   return {

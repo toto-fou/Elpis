@@ -80,24 +80,8 @@ const EXTRACT: Row[] = [
   ["_meta category object, name number", {"name": "x", "_meta": {"category": {"name": 5}}}, {"category": {"v": ["5", {"name": 5}]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["_meta category object, name null", {"name": "x", "_meta": {"category": {"name": null}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["_meta only fastmcp tags", {"name": "x", "_meta": {"fastmcp": {"tags": ["fs"]}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["_meta._fastmcp.category text", {"name": "x", "_meta": {"_fastmcp": {"category": "Chart"}}}, {"category": {"v": ["chart", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["_meta._fastmcp.category object", {"name": "x", "_meta": {"category": null, "_fastmcp": {"category": {"name": "Office", "hidden": true}}}}, {"category": {"v": ["office", {"name": "Office", "hidden": true}]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["_meta._fastmcp not an object", {"name": "x", "_meta": {"_fastmcp": "x", "category": ""}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["meta alias", {"name": "x", "meta": {"category": {"name": "git"}}}, {"category": {"v": ["git", {"name": "git"}]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["meta and _meta", {"name": "x", "meta": {"category": "a"}, "_meta": {"category": "b"}}, {"category": {"v": ["a", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["meta empty object, _meta set", {"name": "x", "meta": {}, "_meta": {"category": "desktop"}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["meta null, _meta set", {"name": "x", "meta": null, "_meta": {"category": "desktop"}}, {"category": {"v": ["desktop", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["meta text", {"name": "x", "meta": "texte", "tags": ["memory"]}, {"category": {"v": ["memory", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["_meta text", {"name": "x", "_meta": "texte"}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["_meta list", {"name": "x", "_meta": [1]}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags list", {"name": "x", "tags": ["memory", "git"]}, {"category": {"v": ["git", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags list, mixed items", {"name": "x", "tags": ["Zeta", " ", "alpha", "FS"]}, {"category": {"v": ["fs", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags list with null and number", {"name": "x", "tags": [null, 3, "b"]}, {"category": {"v": ["3", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags text", {"name": "x", "tags": "fs"}, {"category": {"v": ["f", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags object", {"name": "x", "tags": {"git": 1, "fs": 2}}, {"category": {"v": ["fs", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags number", {"name": "x", "tags": 5}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags empty", {"name": "x", "tags": []}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["tags known and unknown", {"name": "x", "tags": ["zz", "Browser"]}, {"category": {"v": ["browser", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["nothing", {"name": "x"}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["annotations title padded", {"name": "x", "annotations": {"title": "  Lire   un\tfichier\n "}}, {"category": {"v": [null, null]}, "annotations": {"v": {"title": "Lire un fichier"}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["annotations title long", {"name": "x", "annotations": {"title": "ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab "}}, {"category": {"v": [null, null]}, "annotations": {"v": {"title": "ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab ab"}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
@@ -119,9 +103,6 @@ const EXTRACT: Row[] = [
   ["readOnlyHint null", {"name": "x", "annotations": {"readOnlyHint": null}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["readOnlyHint empty list", {"name": "x", "annotations": {"readOnlyHint": []}}, {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": false}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": true}}}],
   ["readOnlyHint empty object", {"name": "x", "annotations": {"readOnlyHint": {}}}, {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": false}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": true}}}],
-  ["read_only_hint true", {"name": "x", "annotations": {"read_only_hint": true}}, {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": true}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": true, "m": false}}}],
-  ["readOnlyHint null, read_only_hint true", {"name": "x", "annotations": {"readOnlyHint": null, "read_only_hint": true}}, {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": true}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": true, "m": false}}}],
-  ["readOnlyHint false, read_only_hint true", {"name": "x", "annotations": {"readOnlyHint": false, "read_only_hint": true}}, {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": false}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": true}}}],
   ["annotations list", {"name": "x", "annotations": [1, 2]}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["annotations text", {"name": "x", "annotations": "x"}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["annotations null", {"name": "x", "annotations": null}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
@@ -166,17 +147,12 @@ const EXTRACT: Row[] = [
   ["policy unknown key", {"name": "x", "_meta": {"policy": {"junk": 1}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["policy empty", {"name": "x", "_meta": {"policy": {}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
   ["policy text", {"name": "x", "_meta": {"policy": "x"}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["policy null, _fastmcp.policy", {"name": "x", "_meta": {"policy": null, "_fastmcp": {"policy": {"serial": true}}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"serial": true}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
-  ["policy empty object, _fastmcp.policy", {"name": "x", "_meta": {"policy": {}, "_fastmcp": {"policy": {"serial": true}}}}, {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"serial": true}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}}],
 ];
 // prettier-ignore
 const EXTRACT_CHANGED: Record<string, unknown> = {
   // a category name that is not text is no name
   ["_meta category object, name number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
   // tags that are not a list of text are ignored, and a tag that is not text is skipped
-  ["tags list with null and number"]: {"category": {"v": ["b", null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
-  ["tags text"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
-  ["tags object"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
   // a title that is not text is ignored
   ["annotations title number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
   ["annotations title list"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
@@ -201,7 +177,10 @@ const EXTRACT_CHANGED: Record<string, unknown> = {
   ["policy deny_for object"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"deny_for": []}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
   ["policy deny_for number"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"deny_for": []}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
   // an empty policy object is a policy: the nested one is not used
-  ["policy empty object, _fastmcp.policy"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  // flags a server declares are JSON booleans; the Python-object spellings of a descriptor are not read; a label that is empty text stays empty; a description that is not text is absent
+  ["readOnlyHint 1"]: {"category": {"v": [null, null]}, "annotations": {"v": {"read_only": false}}, "policy": {"v": {}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": true}}},
+  ["policy serial 0"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"serial": true}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
+  ["policy replay_safe 1"]: {"category": {"v": [null, null]}, "annotations": {"v": {}}, "policy": {"v": {"replay_safe": false}}, "traits": {"v": {"s": false, "r": true, "ro": false, "m": false}}},
 };
 
 // canonical display descriptor of a category: label, [name, shipped], outcome
@@ -240,6 +219,8 @@ const NORMALIZE_CHANGED: Record<string, unknown> = {
   ["shipped label number"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
   ["shipped icon list"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
   ["shipped color true"]: {"v": {"name": "x", "label": "x", "icon": "ph-package", "color": "slate", "hidden": false, "tools": []}},
+  // flags a server declares are JSON booleans; the Python-object spellings of a descriptor are not read; a label that is empty text stays empty; a description that is not text is absent
+  ["shipped label empty"]: {"v": {"name": "fs", "label": "", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": []}},
 };
 
 // registry built from a descriptor list: label, list, registry and what is read back from it
@@ -257,7 +238,7 @@ const INGEST: Row[] = [
 // prettier-ignore
 const INGEST_CHANGED: Record<string, unknown> = {
   // a descriptor whose description is not text is skipped; white space collapses as in Unicode White_Space only
-  ["description forms"]: {"ingest": {"v": {"descriptors": {"fs": {"name": "fs", "label": "Fichiers", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": ["d1", "d2", "d4", "d5", "d6", "d8"]}}, "tool_to_category": {"d1": "fs", "d2": "fs", "d4": "fs", "d5": "fs", "d6": "fs", "d8": "fs"}, "tool_descriptions": {"d4": "", "d5": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é ", "d6": "a\u001cb c\ufeffd e"}, "tool_policy": {}, "tool_annotations": {}, "source": "live"}}, "hidden": {"v": []}, "denied": {"v": ["fb"]}, "traits": {"v": [["d1", false, true, false, false], ["d2", false, true, false, false], ["d3", false, true, false, false], ["d4", false, true, false, false], ["d5", false, true, false, false], ["d6", false, true, false, false], ["d7", false, true, false, false], ["d8", false, true, false, false]]}, "info": {"v": [{"name": "d1"}, {"name": "d2"}, {"name": "d3"}, {"name": "d4"}, {"name": "d5", "description": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é "}, {"name": "d6", "description": "a\u001cb c\ufeffd e"}, {"name": "d7"}, {"name": "d8"}]}},
+  ["description forms"]: {"ingest": {"v": {"descriptors": {"fs": {"name": "fs", "label": "Fichiers", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"]}}, "tool_to_category": {"d1": "fs", "d2": "fs", "d3": "fs", "d4": "fs", "d5": "fs", "d6": "fs", "d7": "fs", "d8": "fs"}, "tool_descriptions": {"d4": "", "d5": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é ", "d6": "a\u001cb c\ufeffd e"}, "tool_policy": {}, "tool_annotations": {}, "source": "live"}}, "hidden": {"v": []}, "denied": {"v": ["fb"]}, "traits": {"v": [["d1", false, true, false, false], ["d2", false, true, false, false], ["d3", false, true, false, false], ["d4", false, true, false, false], ["d5", false, true, false, false], ["d6", false, true, false, false], ["d7", false, true, false, false], ["d8", false, true, false, false]]}, "info": {"v": [{"name": "d1"}, {"name": "d2"}, {"name": "d3"}, {"name": "d4"}, {"name": "d5", "description": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é "}, {"name": "d6", "description": "a\u001cb c\ufeffd e"}, {"name": "d7"}, {"name": "d8"}]}},
   // a descriptor whose name is not a non-empty text is skipped
   ["name forms"]: {"ingest": {"v": {"descriptors": {"fs": {"name": "fs", "label": "Fichiers", "icon": "ph-folder", "color": "orange", "hidden": false, "tools": [" sp ", "ok"]}}, "tool_to_category": {" sp ": "fs", "ok": "fs"}, "tool_descriptions": {}, "tool_policy": {}, "tool_annotations": {}, "source": "live"}}, "hidden": {"v": []}, "denied": {"v": ["fb"]}, "traits": {"v": [["", false, false, false, false], [null, false, false, false, false], [null, false, false, false, false], [5, false, false, false, false], [" sp ", false, true, false, false], ["ok", false, true, false, false]]}, "info": {"v": [{"name": ""}, {"name": ""}, {"name": ""}, {"name": "5"}, {"name": " sp "}, {"name": "ok"}]}},
   // only a JSON true hides a category
@@ -280,9 +261,6 @@ const OPENAI: Row[] = [
   ["schema null", {"name": "a", "inputSchema": null}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {}}}}}],
   ["schema list", {"name": "a", "inputSchema": [1, 2]}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {}}}}}],
   ["schema text", {"name": "a", "inputSchema": "x"}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {}}}}}],
-  ["schema snake", {"name": "a", "input_schema": {"type": "object", "properties": {"x": true}}}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {"x": {}}}}}}],
-  ["schema both", {"name": "a", "inputSchema": {"properties": {"a": true}}, "input_schema": {"type": "x"}}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"properties": {"a": {}}, "type": "object"}}}}],
-  ["schema empty and snake", {"name": "a", "inputSchema": {}, "input_schema": {"type": "x"}}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "x", "properties": {}}}}}],
   ["schema type array", {"name": "a", "inputSchema": {"type": "array", "properties": null}}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "array", "properties": null}}}}],
   ["schema no type", {"name": "a", "inputSchema": {"properties": {"q": {"type": "number"}}}}, {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"properties": {"q": {"type": "number"}}, "type": "object"}}}}],
   ["schema proto param", JSON.parse("{\"name\": \"a\", \"inputSchema\": {\"type\": \"object\", \"properties\": {\"__proto__\": {\"type\": \"string\"}, \"constructor\": true}}}"), JSON.parse("{\"v\": {\"type\": \"function\", \"function\": {\"name\": \"a\", \"description\": \"\", \"parameters\": {\"type\": \"object\", \"properties\": {\"__proto__\": {\"type\": \"string\"}, \"constructor\": {}}}}}}")],
@@ -299,10 +277,9 @@ const OPENAI: Row[] = [
 // prettier-ignore
 const OPENAI_CHANGED: Record<string, unknown> = {
   // a descriptor whose description is not text is skipped
-  ["description number"]: {"v": "SKIPPED"},
-  ["description list"]: {"v": "SKIPPED"},
+  ["description number"]: {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {}}}}},
+  ["description list"]: {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {}}}}},
   // an empty inputSchema object is a schema: the snake-case alias is not read
-  ["schema empty and snake"]: {"v": {"type": "function", "function": {"name": "a", "description": "", "parameters": {"type": "object", "properties": {}}}}},
   // a descriptor without a readable name is skipped, never named "unknown"
   ["name absent"]: {"v": "SKIPPED"},
   ["name null"]: {"v": "SKIPPED"},
@@ -386,22 +363,22 @@ const COLLECT: Row[] = [
 // prettier-ignore
 const COLLECT_CHANGED: Record<string, unknown> = {
   // verdicts: `readOnlyHint` written as text is not read-only; a category is hidden only when it ships JSON true (hidden categories pass every filter); a server filter that is no list offers nothing and warns; a filter list with an item that is not text stays connected
-  ["no filter | readOnly"]: {"r": {"v": {"names": ["read_a", "one", "git_log"], "connected": ["srv"]}}, "events": []},
+  ["no filter | readOnly"]: {"r": {"v": {"names": ["read_a", "git_log"], "connected": ["srv"]}}, "events": []},
   ["no filter | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "git_log", "hid_true"], "connected": ["srv"]}}, "events": []},
-  ["null | readOnly"]: {"r": {"v": {"names": ["read_a", "one", "git_log"], "connected": ["srv"]}}, "events": []},
+  ["null | readOnly"]: {"r": {"v": {"names": ["read_a", "git_log"], "connected": ["srv"]}}, "events": []},
   ["null | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "git_log", "hid_true"], "connected": ["srv"]}}, "events": []},
-  ["fs | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
-  ["fs | readOnly"]: {"r": {"v": {"names": ["read_a", "one"], "connected": ["srv (fs)"]}}, "events": []},
-  ["fs | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | readOnly"]: {"r": {"v": {"names": ["read_a"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
   ["fs | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
-  ["fs | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
-  ["fs | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
-  ["fs git | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
-  ["fs git | readOnly"]: {"r": {"v": {"names": ["read_a", "one", "git_log"], "connected": ["srv (fs, git)"]}}, "events": []},
-  ["fs git | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_text", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
+  ["fs git | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_tool", "mem_text", "hid_true"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | readOnly"]: {"r": {"v": {"names": ["read_a", "git_log"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "hid_true"], "connected": ["srv (fs, git)"]}}, "events": []},
   ["fs git | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "git_log", "hid_true"], "connected": ["srv (fs, git)"]}}, "events": []},
-  ["fs git | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
-  ["fs git | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_text", "hid_true"], "connected": ["srv (fs, git)"]}}, "events": []},
+  ["fs git | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "git_log", "mem_tool", "mem_text", "hid_true"], "connected": ["srv (fs, git)"]}}, "events": []},
   ["empty list | default"]: {"r": {"v": {"names": ["mem_tool", "mem_text", "hid_true"], "connected": ["srv"]}}, "events": []},
   ["empty list | memory off"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv"]}}, "events": []},
   ["empty list | allowed fs tools"]: {"r": {"v": {"names": ["hid_true"], "connected": ["srv"]}}, "events": []},
@@ -418,12 +395,12 @@ const COLLECT_CHANGED: Record<string, unknown> = {
   ["text fs | allowed fs tools"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
   ["text fs | deny"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
   ["text fs | sub-agent"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
-  ["list with number | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
-  ["list with number | readOnly"]: {"r": {"v": {"names": ["read_a", "one"], "connected": ["srv (fs)"]}}, "events": []},
-  ["list with number | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | default"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | readOnly"]: {"r": {"v": {"names": ["read_a"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | memory off"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
   ["list with number | allowed fs tools"]: {"r": {"v": {"names": ["read_a", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
-  ["list with number | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
-  ["list with number | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true", "tagged"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | deny"]: {"r": {"v": {"names": ["write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_text", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
+  ["list with number | sub-agent"]: {"r": {"v": {"names": ["read_a", "write_a", "undeclared_a", "txt_false", "one", "null_ro", "mem_tool", "mem_text", "hid_true"], "connected": ["srv (fs)"]}}, "events": []},
   ["object | default"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
   ["object | readOnly"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
   ["object | memory off"]: {"r": {"e": "Impossible de se connecter aux serveurs MCP : srv. Vérifiez la configuration dans Paramètres → MCP."}, "events": ["Serveur d'outils « srv » injoignable — ses outils sont absents de ce t"]},
@@ -520,7 +497,7 @@ const FAMILY_TOOLS: Row[] = [
 // prettier-ignore
 const FAMILY_TOOLS_CHANGED: Record<string, unknown> = {
   // the descriptors are returned as the server sent them (`_meta` keeps its name)
-  ["fs"]: {"v": [{"name": "alpha", "_meta": {"category": "fs"}}, {"name": "meta_alias", "meta": {"category": "fs"}}, {"name": "tag_fs", "tags": ["fs"]}, {"name": "zeta", "_meta": {"category": "fs"}}]},
+  ["fs"]: {"v": [{"name": "alpha", "_meta": {"category": "fs"}}, {"name": "zeta", "_meta": {"category": "fs"}}]},
   ["skill_run"]: {"v": [{"name": "skill_run_a", "_meta": {"category": "skill"}}]},
   ["git"]: {"v": [{"name": "git_x", "_meta": {"category": "git"}}]},
 };

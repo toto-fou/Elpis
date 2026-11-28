@@ -6,7 +6,12 @@ import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readToolDescriptors, toolAnnotationsOf, toolMeta } from "../../src/tools/tool-descriptor-schema";
+import {
+  readToolDescriptors,
+  toolAnnotationsOf,
+  toolMeta,
+  toolText,
+} from "../../src/tools/tool-descriptor-schema";
 import type { ToolDescriptor } from "../../src/tools/tool-descriptor-schema";
 
 const warn = vi.fn();
@@ -31,7 +36,7 @@ describe("reading the descriptors of a server", () => {
     expect(readToolDescriptors([sdk], "s")).toEqual([kept]);
   });
 
-  it("skips the descriptors that do not read, keeps the others in order, and traces each skip without its content", () => {
+  it("skips the descriptors with no usable name, keeps the others in order, and traces without content", () => {
     const secret = "sk-secret-value-123456789";
     const list = [
       { name: "a", inputSchema: {} },
@@ -44,11 +49,46 @@ describe("reading the descriptors of a server", () => {
       { name: "d", title: secret, annotations: [1] },
     ];
     const read = readToolDescriptors(list, "files");
-    expect(read.map((t) => t.name)).toEqual(["a", "c", "d"]);
+    expect(read.map((t) => t.name)).toEqual(["a", "b", "c", "d"]);
     const lines = warn.mock.calls.map((c) => String(c[0]));
-    expect(lines).toHaveLength(5);
-    expect(lines.every((l) => l.includes("'files'") && !l.includes(secret))).toBe(true);
-    expect(lines.map((l) => /position (\d+)/u.exec(l)?.[1])).toEqual(["1", "2", "3", "4", "5"]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("'files'");
+    expect(lines[0]).toContain("position 1");
+    expect(lines.join("\n")).not.toContain(secret);
+  });
+
+  it("reads a title or description that is not text as absent, with one trace that names the field only", () => {
+    const [tool] = readToolDescriptors([{ name: "b", description: 5, title: ["x"] }], "s");
+    if (tool === undefined) throw new Error("the descriptor does not read");
+    expect(toolText(tool, "description")).toBeNull();
+    expect(toolText(tool, "title")).toBeNull();
+    expect(warn.mock.calls.map((c) => String(c[0])).join("\n")).not.toContain("5");
+  });
+
+  it("traces an unreadable flag without the tool's name or the value", () => {
+    const secret = "sk-secret-tool-name-123456";
+    const [tool] = readToolDescriptors(
+      [
+        {
+          name: secret,
+          annotations: { readOnlyHint: 1 },
+          _meta: { policy: { serial: 0, replay_safe: "yes" } },
+        },
+      ],
+      "s",
+    );
+    if (tool === undefined) throw new Error("the descriptor does not read");
+    expect(extractAnnotations(tool)).toEqual({ read_only: false });
+    expect(extractPolicy(tool)).toEqual({ serial: true, replay_safe: false });
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toContain(secret);
+  });
+
+  it("logs a bounded number of lines for 600 bad items over three listings", () => {
+    const bad = Array.from({ length: 200 }, (_, i) => ({ name: i }));
+    for (let listing = 0; listing < 3; listing++) readToolDescriptors(bad, "files");
+    expect(warn.mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   it("forwards the server's own schema object, key for key", () => {
@@ -62,13 +102,10 @@ describe("reading the descriptors of a server", () => {
     if (tool === undefined) throw new Error("the descriptor does not read");
     expect(toolMeta(tool)).toBeNull();
     expect(toolAnnotationsOf(tool)).toBeNull();
-    const [fastmcp] = readToolDescriptors(
-      [{ name: "x", meta: {}, _meta: { category: "fs" }, annotations: {} }],
-      "s",
-    );
-    if (fastmcp === undefined) throw new Error("the descriptor does not read");
-    expect(toolMeta(fastmcp)).toEqual({});
-    expect(toolAnnotationsOf(fastmcp)).toEqual({});
+    const [spec] = readToolDescriptors([{ name: "x", _meta: { category: "fs" }, annotations: {} }], "s");
+    if (spec === undefined) throw new Error("the descriptor does not read");
+    expect(toolMeta(spec)).toEqual({ category: "fs" });
+    expect(toolAnnotationsOf(spec)).toEqual({});
   });
 
   it("reads 10,000 arbitrary values without throwing or touching them", () => {
@@ -100,12 +137,9 @@ describe("reading the descriptors of a server", () => {
       "title",
       "description",
       "inputSchema",
-      "input_schema",
       "outputSchema",
       "annotations",
       "_meta",
-      "meta",
-      "tags",
       "other",
     ];
     for (let i = 0; i < 10_000; i++) {
@@ -117,9 +151,6 @@ describe("reading the descriptors of a server", () => {
       if (read.length === 1) {
         const [tool] = read;
         expect(typeof tool?.name === "string" && tool.name !== "").toBe(true);
-        expect(
-          [undefined, null].includes(tool?.description as never) || typeof tool?.description === "string",
-        ).toBe(true);
       }
     }
   });

@@ -75,21 +75,22 @@ const v = lireVecteurs<Vecteurs>("outils-categories");
 /** Recorded rows of canonical descriptors that pin Python's `str()` of a non-text label or colour and the truthiness of text for `hidden`; the outcome that replaces each recorded one is written here. */
 const RETIRED_DESCRIPTORS = new Map<string, unknown>([
   [
+    JSON.stringify({ color: "" }),
+    { name: "memory", label: "Mémoire", icon: "ph-brain", color: "", hidden: false, tools: [] },
+  ],
+  [
     JSON.stringify({ label: 0, icon: "ph-x", color: ["rouge"], hidden: "oui" }),
     { name: "inconnue", label: "inconnue", icon: "ph-x", color: "slate", hidden: false, tools: [] },
   ],
 ]);
 
 /** Recorded rows that pin a side effect of Python's coercion on a malformed value (text of a number, `str()` of a list, truthiness of text, `float("nan")`): the outcome that replaces each recorded one is written here. */
+const RETIRED_SPELLING_ROWS = 17;
+const RETIRED_SPELLING_TRAITS = 1;
 const RETIRED_EXTRACTIONS = new Map<string, { category?: unknown; annotations?: unknown; policy?: unknown }>(
   [
     // a category name that is a number was read as its text
     [{ name: "x", meta: { category: { name: 5 } } }, { category: [null, null] }],
-    // `tags` that is text or an object was iterated as characters or keys
-    [{ name: "x", tags: "fs" }, { category: [null, null] }],
-    [{ name: "x", tags: { git: 1, fs: 2 } }, { category: [null, null] }],
-    // a tag that is not text was read as its Python spelling
-    [{ name: "x", tags: [null, " ", "Zeta", "alpha", 3] }, { category: ["alpha", null] }],
     // a title that is a list was read as its Python spelling, and a read-only hint written as text was true
     [
       { name: "x", annotations: { title: ["a", "b"], readOnlyHint: "non" } },
@@ -121,13 +122,12 @@ const RETIRED_EXTRACTIONS = new Map<string, { category?: unknown; annotations?: 
         name: "x",
         meta: { policy: { timeout_s: 0, serial: 0, replay_safe: "", prune: 5, deny_for: "SubAgent" } },
       },
-      { policy: { serial: false, replay_safe: false, deny_for: ["subagent"] } },
+      { policy: { serial: true, replay_safe: false, deny_for: ["subagent"] } },
     ],
     [{ name: "x", meta: { policy: { timeout_s: "nan" } } }, { policy: {} }],
     [{ name: "x", meta: { policy: { timeout_s: "1e400" } } }, { policy: {} }],
     [{ name: "x", meta: { policy: { timeout_s: true } } }, { policy: {} }],
     [{ name: "x", meta: { policy: { timeout_s: " 1_5.5 " } } }, { policy: {} }],
-    [{ name: "x", meta: { policy: {}, _fastmcp: { policy: { serial: true } } } }, { policy: {} }],
     [{ name: "x", meta: { policy: { deny_for: { a: 1 } } } }, { policy: { deny_for: [] } }],
     [{ name: "x", meta: { policy: { replay_safe: [0], prune: null } } }, { policy: { replay_safe: false } }],
   ].map(([row, replacement]) => [JSON.stringify(row), replacement as never]),
@@ -143,9 +143,44 @@ function trie(ensemble: Set<string>): string[] {
 }
 
 /** The descriptor a vector row stands for (the row holds no name when the tool is only known by the name beside it). */
+/** A recorded descriptor as a server sends it: the vectors name `_meta` the way Python's tool objects do (`meta`). */
+function fromVector(row: unknown): unknown {
+  if (typeof row !== "object" || row === null) return row;
+  const { meta, tags, ...rest } = row as Dict;
+  const named = (c: unknown): boolean =>
+    (typeof c === "string" && c.trim() !== "") ||
+    (typeof c === "object" && c !== null && typeof (c as Dict)["name"] === "string");
+  const category = typeof meta === "object" && meta !== null ? (meta as Dict)["category"] : undefined;
+  // tags never counted beside a named category or when empty
+  const keepTags = tags !== undefined && !(Array.isArray(tags) && tags.length === 0) && !named(category);
+  // a single tag stood for the category of a tool that ships none
+  if (keepTags && Array.isArray(tags) && tags.length === 1 && typeof tags[0] === "string")
+    return {
+      ...rest,
+      _meta: { ...(typeof meta === "object" && meta !== null ? meta : {}), category: tags[0] },
+    };
+  return { ...rest, ...("meta" in row ? { _meta: meta } : {}), ...(keepTags ? { tags } : {}) };
+}
+
+/** Rows that only exercise a Python-object spelling no server sends (`tags`, `read_only_hint`, `_fastmcp`, a `meta` beside `_meta` or that is no object): retired. */
+function usesRemovedSpelling(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  const original = raw as Dict;
+  const row = fromVector(raw) as Dict;
+  const ann = row["annotations"];
+  const meta = row["_meta"];
+  return (
+    "tags" in row ||
+    ("meta" in original &&
+      ("_meta" in original || typeof original["meta"] !== "object" || original["meta"] === null)) ||
+    (typeof ann === "object" && ann !== null && "read_only_hint" in ann) ||
+    (typeof meta === "object" && meta !== null && "_fastmcp" in meta)
+  );
+}
+
 function descriptor(row: unknown, name = "x"): ToolDescriptor {
   const d = readToolDescriptors(
-    [typeof row === "object" && row !== null && "name" in row ? row : { name, ...(row as Dict) }],
+    [fromVector(typeof row === "object" && row !== null && "name" in row ? row : { name, ...(row as Dict) })],
     "vectors",
   )[0];
   if (d === undefined) throw new Error(`descriptor does not read: ${JSON.stringify(row)}`);
@@ -272,7 +307,12 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
   });
 
   it("extraction de catégorie, d'annotations et de politique", () => {
+    let retiredRows = 0;
     for (const e of v.extractions) {
+      if (usesRemovedSpelling(e.outil)) {
+        retiredRows++;
+        continue;
+      }
       const contexte = JSON.stringify(e.outil);
       const outil = descriptor(e.outil);
       const retired = RETIRED_EXTRACTIONS.get(contexte);
@@ -283,6 +323,7 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
         expect(extractAnnotations(outil), contexte).toEqual(retired?.annotations ?? decoder(e.annotations));
       expect(extractPolicy(outil), contexte).toEqual(retired?.policy ?? decoder(e.politique));
     }
+    expect(retiredRows).toBe(RETIRED_SPELLING_ROWS);
     expect(RETIRED_EXTRACTIONS.size).toBe(
       v.extractions.filter((e) => RETIRED_EXTRACTIONS.has(JSON.stringify(e.outil))).length,
     );
@@ -299,8 +340,12 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
 
   it("traits d'un objet de list_tools()", () => {
     reinitialiserRegistre({ cheminCache: path.join(DOSSIER_MOTEUR, "traits", "cache.json") });
-    for (const t of v.traits_objets)
+    for (const t of v.traits_objets.filter((x) => !usesRemovedSpelling(x.outil)))
       rejouer(() => traits(t.nom, t.outil as Dict | null), t, JSON.stringify(t.outil));
+  });
+
+  it("counts the trait rows retired for a Python-object spelling", () => {
+    expect(v.traits_objets.filter((t) => usesRemovedSpelling(t.outil)).length).toBe(RETIRED_SPELLING_TRAITS);
   });
 
   for (const scenario of v.scenarios.filter((x) => !RETIRED_SCENARIOS.has(x.nom))) {
@@ -311,7 +356,7 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
       for (const etat of scenario.etapes) {
         const etape = etat.etape;
         if (etape !== "initial" && etape[0] === "ingest") {
-          const retour = ingestTools(etape[1], etape[2]);
+          const retour = ingestTools(etape[1].map(fromVector), etape[2]);
           expect(retour, `${scenario.nom} › retour`).toEqual(
             decoder(adapt(scenario.nom, (etat.retour as { valeur: unknown }).valeur)),
           );
@@ -339,7 +384,7 @@ describe("vecteurs Python de llm_core/_mcp_categories.py et _tool_traits.py", ()
 });
 
 describe("cache disque partagé avec l'admin", () => {
-  const outil = (nom: string, cat: string): Dict => ({ name: nom, meta: { category: { name: cat } } });
+  const outil = (nom: string, cat: string): Dict => ({ name: nom, _meta: { category: { name: cat } } });
 
   it("écrit un JSON complet par renommage, sans temporaire laissé", () => {
     const dossier = path.join(DOSSIER_MOTEUR, "ecriture");
@@ -377,7 +422,7 @@ describe("cache disque partagé avec l'admin", () => {
 });
 
 describe("catégorie servie par deux services intégrés (écart au Python)", () => {
-  const outil = (nom: string, cat: string): Dict => ({ name: nom, meta: { category: { name: cat } } });
+  const outil = (nom: string, cat: string): Dict => ({ name: nom, _meta: { category: { name: cat } } });
 
   it("skill (familles du compte) et skill_run (hôte d'outils) : les outils des deux restent listés, quel que soit l'ordre", () => {
     for (const ordre of [
@@ -437,7 +482,19 @@ describe("cache file with values nothing writes", () => {
     }
   });
 
-  it("a timeout that is not a finite number empties the policy table", () => {
+  it("a policy entry that does not read is skipped, the other entries stay", () => {
+    const reg = readCache({
+      ...base,
+      tool_policy: {
+        good: { serial: true, deny_for: ["subagent"] },
+        bad: { serial: "false" },
+        nan: { timeout_s: NaN },
+      },
+    });
+    expect(reg.tool_policy).toEqual({ good: { serial: true, deny_for: ["subagent"] } });
+  });
+
+  it("a timeout that is not a finite number leaves no policy entry", () => {
     expect(
       readCache(
         '{"descriptors": {}, "tool_to_category": {"a": "fs"}, "tool_policy": {"a": {"timeout_s": NaN}}}',

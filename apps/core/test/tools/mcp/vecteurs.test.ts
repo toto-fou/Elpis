@@ -81,7 +81,13 @@ describe("schémas d'outils pour le LLM", () => {
   it("mcp_tool_to_openai : nom, description, schéma par défaut", () => {
     const cas = V["openai"] as Dict[];
     expect(cas.length).toBe(12);
+    let retiredSpelling = 0;
     for (const c of cas) {
+      // Retired: `input_schema` is the spelling of Python's tool objects; no server sends it.
+      if (typeof c["outil"] === "object" && c["outil"] !== null && "input_schema" in c["outil"]) {
+        retiredSpelling++;
+        continue;
+      }
       const [d] = readToolDescriptors([c["outil"]], "vectors");
       // Retired: a descriptor without a readable name (absent, null, empty) is not a tool: it is skipped, never given the name "unknown".
       if (d === undefined) {
@@ -93,6 +99,7 @@ describe("schémas d'outils pour le LLM", () => {
         JSON.stringify(c["outil"]),
       ).toEqual(c["out"]);
     }
+    expect(retiredSpelling).toBe(2);
   });
 });
 

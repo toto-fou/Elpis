@@ -62,9 +62,9 @@ beforeEach(async () => {
   reinitialiserRegistre({ cheminCache: join(racine, "cache.json") });
   const meta = (cat: string): Dict => ({ category: { name: cat } });
   ingestTools([
-    { name: "read_file", meta: meta("fs") },
-    { name: "web_search", meta: meta("browser") },
-    { name: "secret_tool", meta: { category: { name: "shell", hidden: true } } },
+    { name: "read_file", _meta: meta("fs") },
+    { name: "web_search", _meta: meta("browser") },
+    { name: "secret_tool", _meta: { category: { name: "shell", hidden: true } } },
   ]);
 });
 
@@ -294,7 +294,7 @@ describe("seconde barrière : corps forcé", () => {
 describe("refus en dur, registre alimenté de politiques (production)", () => {
   it("routine et sous-agent refusent ask_user et routine_save même sans politique qui les cite", () => {
     ingestTools([
-      { name: "todowrite", meta: { category: { name: "todo" }, policy: { deny_for: ["routine"] } } },
+      { name: "todowrite", _meta: { category: { name: "todo" }, policy: { deny_for: ["routine"] } } },
     ]);
     const routine = deniedForRoutine();
     expect(routine.has("todowrite")).toBe(true);

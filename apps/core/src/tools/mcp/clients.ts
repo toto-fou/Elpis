@@ -84,6 +84,9 @@ import { toolTraits } from "../traits";
 import { agentEpingle, CODE_REFUS, fetchPar, MESSAGE_REFUS } from "@elpis/http";
 import type { VerdictHote } from "@elpis/http";
 import type { Dict } from "@elpis/common";
+import { idText } from "../../context/history-message";
+import { toolText } from "../tool-descriptor-schema";
+import type { ToolDescriptor } from "../tool-descriptor-schema";
 
 const log = journal("mcp");
 
@@ -281,50 +284,46 @@ const CLES_LISTE_SCHEMAS = new Set(["prefixItems", "anyOf", "oneOf", "allOf"]);
 export function sanitizeSchemaForGrammar(node: unknown): unknown {
   if (typeof node === "boolean") return {};
   if (!estDict(node)) return node;
-  const out: Dict = {};
-  for (const [k, v] of Object.entries(node)) {
-    if (k === "additionalProperties")
-      poserCle(out, k, typeof v === "boolean" ? v : sanitizeSchemaForGrammar(v));
-    else if (CLES_SOUS_SCHEMA.has(k)) poserCle(out, k, sanitizeSchemaForGrammar(v));
-    else if (CLES_DICT_SCHEMAS.has(k) && estDict(v)) {
-      const d: Dict = {};
-      for (const [kk, vv] of Object.entries(v)) poserCle(d, kk, sanitizeSchemaForGrammar(vv));
-      poserCle(out, k, d);
-    } else if (CLES_LISTE_SCHEMAS.has(k) && Array.isArray(v))
-      poserCle(out, k, v.map(sanitizeSchemaForGrammar));
-    else poserCle(out, k, v);
-  }
-  return out;
+  return Object.fromEntries(
+    Object.entries(node).map(([k, v]): [string, unknown] => {
+      if (k === "additionalProperties") return [k, typeof v === "boolean" ? v : sanitizeSchemaForGrammar(v)];
+      if (CLES_SOUS_SCHEMA.has(k)) return [k, sanitizeSchemaForGrammar(v)];
+      if (CLES_DICT_SCHEMAS.has(k) && estDict(v))
+        return [
+          k,
+          Object.fromEntries(Object.entries(v).map(([kk, vv]) => [kk, sanitizeSchemaForGrammar(vv)])),
+        ];
+      if (CLES_LISTE_SCHEMAS.has(k) && Array.isArray(v))
+        return [k, v.map((x) => sanitizeSchemaForGrammar(x))];
+      return [k, v];
+    }),
+  );
 }
 
 /** Outil MCP → entrée `tools[]` OpenAI : schéma normalisé (`type`/`properties` par défaut), description surchargée par `context_config`. */
-export function mcpToolToOpenai(tool: unknown): Dict {
-  const d: Dict = estDict(tool) ? tool : {};
-  const name = Object.hasOwn(d, "name") ? d["name"] : "unknown";
-  let description = veritePy(lire(d, "description")) ? lire(d, "description") : "";
-  const brut = veritePy(lire(d, "inputSchema")) ? lire(d, "inputSchema") : lire(d, "input_schema");
-  let schema: unknown = veritePy(brut) ? brut : {};
-  if (!estDict(schema)) schema = {};
-  const propre = sanitizeSchemaForGrammar(schema) as Dict;
-  if (!Object.hasOwn(propre, "type")) poserCle(propre, "type", "object");
-  if (!Object.hasOwn(propre, "properties")) poserCle(propre, "properties", {});
-  if (veritePy(name) && name !== "unknown") {
+export function mcpToolToOpenai(tool: ToolDescriptor): Dict {
+  const schema = estDict(tool.inputSchema) ? tool.inputSchema : {};
+  const parameters = sanitizeSchemaForGrammar(schema);
+  const propre: Dict = estDict(parameters) ? { ...parameters } : {};
+  if (!Object.hasOwn(propre, "type")) propre["type"] = "object";
+  if (!Object.hasOwn(propre, "properties")) propre["properties"] = {};
+  let description = toolText(tool, "description") ?? "";
+  if (tool.name !== "unknown") {
     try {
-      description = CTX.toolDescription(strPy(name), strPy(description));
+      description = CTX.toolDescription(tool.name, description);
     } catch (e) {
       warnThrottled("[mcp] tool description override unreadable", e);
     }
   }
-  return { type: "function", function: { name, description, parameters: propre } };
+  return { type: "function", function: { name: tool.name, description, parameters: propre } };
 }
 
 // ── Routage des logs MCP vers l'appel qui les a produits ──────────────────────
 
 /** Jeton d'appel pour le routage : `log_token` du run, sinon `call_id`, sinon anonyme. */
-export function logCallToken(meta: unknown): string {
-  const tok = veritePy(lire(meta, "log_token")) ? lire(meta, "log_token") : lire(meta, "call_id");
-  if (veritePy(tok)) return strPy(tok);
-  return "_anon_" + randomBytes(6).toString("hex");
+export function logCallToken(meta: Dict | null | undefined): string {
+  const tok = idText(meta?.["log_token"]) ?? idText(meta?.["call_id"]);
+  return tok ?? "_anon_" + randomBytes(6).toString("hex");
 }
 
 /** Aiguille chaque notification de log vers son appel : identifiant dans la charge, appel unique, nom d'outil ; sinon jetée. */
@@ -353,13 +352,11 @@ export class RouteurJournal {
 
   /** Identifiant d'appel porté par la notification (charge structurée `extra`, ou `__shell_output__` sérialisé). */
   static callIdOf(params: unknown): string | null {
-    let data = lire(params, "data");
+    let data = estDict(params) ? params["data"] : undefined;
     if (estDict(data) && estDict(data["extra"])) {
       const x = data["extra"];
-      if (x["kind"] === "shell_output" || x["kind"] === "heartbeat") {
-        const cid = veritePy(x["log_token"]) ? x["log_token"] : x["call_id"];
-        return veritePy(cid) ? strPy(cid) : null;
-      }
+      if (x["kind"] === "shell_output" || x["kind"] === "heartbeat")
+        return idText(x["log_token"]) ?? idText(x["call_id"]);
     }
     if (estDict(data) && typeof data["msg"] === "string") data = data["msg"];
     if (typeof data !== "string" || !data.includes("__shell_output__")) return null;
@@ -372,8 +369,7 @@ export class RouteurJournal {
     }
     const inner = estDict(charge) ? charge["__shell_output__"] : null;
     if (!estDict(inner)) return null;
-    const cid = veritePy(inner["log_token"]) ? inner["log_token"] : inner["call_id"];
-    return veritePy(cid) ? strPy(cid) : null;
+    return idText(inner["log_token"]) ?? idText(inner["call_id"]);
   }
 
   resolve(params: unknown): SurJournal | null {
@@ -386,15 +382,15 @@ export class RouteurJournal {
     }
     const vivants = [...this.appels.values()];
     if (vivants.length === 1) return vivants[0]?.[1] ?? null;
-    const loggerNom = lire(params, "logger");
-    if (veritePy(loggerNom)) {
+    const loggerNom = estDict(params) ? params["logger"] : undefined;
+    if (typeof loggerNom === "string" && loggerNom !== "") {
       const trouves = vivants.filter(([nom]) => nom === loggerNom);
       if (trouves.length === 1) return trouves[0]?.[1] ?? null;
     }
     this.jetees++;
     if ([1, 10, 100, 1000].includes(this.jetees))
       log.debug(
-        `[mcp_wrapper] notification de log non attribuable (${vivants.length} appels en vol, logger=${strPy(loggerNom ?? null)}) — ` +
+        `[mcp_wrapper] notification de log non attribuable (${vivants.length} appels en vol, logger=${typeof loggerNom === "string" ? loggerNom : "?"}) — ` +
           `${this.jetees} ignorée(s) au total`,
       );
     return null;
@@ -403,11 +399,35 @@ export class RouteurJournal {
 
 // ── Clients réseau ─────────────────────────────────────────────────────────
 
-/** Réponse `tools/list` lue comme le SDK Python : `inputSchema` quelconque (schémas booléens compris), clés inconnues gardées. */
+/** Page `tools/list`: its tools are read one by one (see `listedTools`), unknown keys kept. */
 const ListeOutilsPermissive = z.looseObject({
-  tools: z.array(z.looseObject({ name: z.string(), inputSchema: z.record(z.string(), z.unknown()) })),
+  tools: z.array(z.unknown()),
   nextCursor: z.string().nullish(),
 });
+
+/** What a listed tool must hold: a name and an input schema that is an object (boolean sub-schemas inside are fine). */
+const ListedTool = z.looseObject({ name: z.string(), inputSchema: z.record(z.string(), z.unknown()) });
+
+/** The tools of a page that read, as the server sent them; each other one is skipped (one warning per server per minute, naming the position). */
+function listedTools(
+  page: readonly unknown[],
+  server: string,
+): { raw: Dict; name: string; outputSchema: unknown }[] {
+  const out: { raw: Dict; name: string; outputSchema: unknown }[] = [];
+  page.forEach((item, position) => {
+    const r = ListedTool.safeParse(item);
+    if (r.success && estDict(item))
+      out.push({ raw: item, name: r.data.name, outputSchema: item["outputSchema"] });
+    else
+      warnThrottled(
+        `[mcp] tool of '${server}' not listed`,
+        new Error(
+          `position ${position}, unreadable at ${r.success ? "(root)" : r.error.issues[0]?.path.join(".") || "(root)"}`,
+        ),
+      );
+  });
+  return out;
+}
 
 /** Validateur de sortie d'un outil, compilé au premier appel : schéma, texte (clé de réutilisation, `null` hors bornes), validateur (`null` : sortie non validée). */
 interface Sortie {
@@ -514,29 +534,28 @@ abstract class ClientMcpReseau implements ClientMcp {
         signal,
       );
     let res = await page();
-    const outils: OutilMcp[] = [...res.tools];
+    const outils = listedTools(res.tools, urlSansSecret(this.url));
     let curseur = res.nextCursor;
     let pages = 1;
     const vus = new Set<string>();
     while (curseur && !vus.has(curseur) && pages < LIST_TOOLS_MAX_PAGES && outils.length < LIST_TOOLS_MAX) {
       vus.add(curseur);
       res = await page(curseur);
-      outils.push(...res.tools);
+      outils.push(...listedTools(res.tools, urlSansSecret(this.url)));
       curseur = res.nextCursor;
       pages++;
     }
     const liste = outils.slice(0, LIST_TOOLS_MAX);
     for (const t of liste) {
-      const nom = String(t["name"]);
-      const schema = t["outputSchema"];
+      const schema = t.outputSchema;
       if (!estDict(schema)) {
-        this.sorties.delete(nom);
+        this.sorties.delete(t.name);
         continue;
       }
       const texte = texteSortie(schema);
-      if (this.sorties.get(nom)?.texte !== texte) this.sorties.set(nom, { schema, texte });
+      if (this.sorties.get(t.name)?.texte !== texte) this.sorties.set(t.name, { schema, texte });
     }
-    return liste;
+    return liste.map((t) => t.raw);
   }
 
   /** Appel d'outil : `_meta` transmis tel quel, progression et logs rendus à cet appel ; sortie structurée validée comme le SDK Python. */
@@ -545,7 +564,7 @@ abstract class ClientMcpReseau implements ClientMcp {
     const jeton = this.routeur.register(logCallToken(options.meta), nom, options.onLog ?? null);
     try {
       const params: { name: string; arguments: Dict; _meta?: Dict } = { name: nom, arguments: args };
-      if (veritePy(options.meta) && options.meta) params._meta = { ...options.meta };
+      if (options.meta && Object.keys(options.meta).length > 0) params._meta = { ...options.meta };
       const progression = options.onProgress;
       const resultat = await course(
         client.request({ method: "tools/call", params }, toolCallResultSchema, {
@@ -1294,35 +1313,33 @@ export function toolTimeoutJson(toolName: string, timeoutS: number): string {
   );
 }
 
+type ContentBlock = ToolCallResult["content"][number];
+type TextBlock = Extract<ContentBlock, { type: "text" }>;
+
+function isTextBlock(item: ContentBlock): item is TextBlock {
+  return item.type === "text";
+}
+
+/** Size in KB (rounded down) of the binary a base64 text stands for. */
+function base64Kilobytes(base64: string): number {
+  return Math.floor(Math.floor((base64.length * 3) / 4) / 1024);
+}
+
 /** Rendu texte d'un bloc non textuel : ressource texte, repère court pour un binaire (jamais la charge base64), lien. */
-export function contentBlockText(item: unknown): string {
-  const type = strPy(lire(item, "type") ?? "");
-  const nomType =
-    {
-      text: "TextContent",
-      image: "ImageContent",
-      audio: "AudioContent",
-      resource: "EmbeddedResource",
-      resource_link: "ResourceLink",
-    }[type] ?? "dict";
-  const res = lire(item, "resource");
-  if (res !== undefined && res !== null) {
-    const uri = strPy(veritePy(lire(res, "uri")) ? lire(res, "uri") : "");
-    const txt = lire(res, "text");
-    if (typeof txt === "string") return uri ? `[resource ${uri}]\n${txt}` : txt;
-    const blob = strPy(veritePy(lire(res, "blob")) ? lire(res, "blob") : "");
-    const mime = strPy(veritePy(lire(res, "mimeType")) ? lire(res, "mimeType") : "application/octet-stream");
-    return `[binary resource ${uri} (${mime}, ~${Math.floor(Math.floor((blob.length * 3) / 4) / 1024)} KB) — not shown]`;
+export function contentBlockText(item: Exclude<ContentBlock, TextBlock>): string {
+  switch (item.type) {
+    case "resource": {
+      const res = item.resource;
+      if ("text" in res) return res.uri ? `[resource ${res.uri}]\n${res.text}` : res.text;
+      const mime = res.mimeType || "application/octet-stream";
+      return `[binary resource ${res.uri} (${mime}, ~${base64Kilobytes(res.blob)} KB) — not shown]`;
+    }
+    case "image":
+    case "audio":
+      return `[${item.type} ${item.mimeType || "?"}, ~${base64Kilobytes(item.data)} KB — not shown]`;
+    case "resource_link":
+      return item.uri ? `[resource link: ${item.uri}]` : "[non-text content block: ResourceLink]";
   }
-  const data = lire(item, "data");
-  if (typeof data === "string") {
-    const mime = strPy(veritePy(lire(item, "mimeType")) ? lire(item, "mimeType") : "?");
-    const genre = nomType.startsWith("Image") ? "image" : nomType.startsWith("Audio") ? "audio" : "binary";
-    return `[${genre} ${mime}, ~${Math.floor(Math.floor((data.length * 3) / 4) / 1024)} KB — not shown]`;
-  }
-  const uri = lire(item, "uri");
-  if (veritePy(uri)) return `[resource link: ${strPy(uri)}]`;
-  return `[non-text content block: ${nomType}]`;
 }
 
 function jsonOuNul(texte: string): unknown {
@@ -1334,48 +1351,33 @@ function jsonOuNul(texte: string): unknown {
   }
 }
 
-function aTexte(item: unknown): boolean {
-  return estDict(item) && Object.hasOwn(item, "text") && item["text"] !== undefined;
-}
-
 /** Charge utile d'un `CallToolResult` : erreur protocolaire en `{ok: false}`, bloc texte unique décodé en JSON, multi-blocs concaténés. */
-export function pickToolPayload(resultat: unknown): unknown {
-  if (!estDict(resultat)) return resultat;
-  const contenu = resultat["content"];
-  if (veritePy(resultat["isError"])) {
-    const parties = (Array.isArray(contenu) ? contenu : [])
-      .filter(aTexte)
-      .map((i) => strPy((i as Dict)["text"]));
-    const txt = parties.join("\n\n").trim() || "erreur outil (MCP isError)";
+export function pickToolPayload(resultat: ToolCallResult): unknown {
+  const contenu = resultat.content;
+  if (resultat.isError === true) {
+    const txt =
+      contenu
+        .filter(isTextBlock)
+        .map((i) => i.text)
+        .join("\n\n")
+        .trim() || "erreur outil (MCP isError)";
     const decode = jsonOuNul(txt);
     if (estDict(decode) && (decode["ok"] === false || Object.hasOwn(decode, "error")))
       return { ...decode, ok: false };
     return { ok: false, error: safeSlice(txt, 0, 2000) };
   }
-  if (Object.hasOwn(resultat, "content")) {
-    if (Array.isArray(contenu) && contenu.length > 0) {
-      if (contenu.length === 1) {
-        const item: unknown = contenu[0];
-        if (aTexte(item)) {
-          const texte = strPy((item as Dict)["text"]);
-          try {
-            return parseJsonPy(texte);
-          } catch (e) {
-            if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
-            return texte;
-          }
-        }
-        return contentBlockText(item);
-      }
-      return contenu
-        .map((item: unknown) => (aTexte(item) ? strPy((item as Dict)["text"]) : contentBlockText(item)))
-        .join("\n\n");
+  const [first, ...rest] = contenu;
+  if (first === undefined) return resultat.structuredContent ?? contenu;
+  if (rest.length === 0) {
+    if (!isTextBlock(first)) return contentBlockText(first);
+    try {
+      return parseJsonPy(first.text);
+    } catch (e) {
+      if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy)) throw e;
+      return first.text;
     }
-    const sc = resultat["structuredContent"];
-    if (sc !== undefined && sc !== null && !veritePy(contenu)) return sc;
-    return contenu;
   }
-  return resultat;
+  return contenu.map((item) => (isTextBlock(item) ? item.text : contentBlockText(item))).join("\n\n");
 }
 
 export interface OptionsExecution {

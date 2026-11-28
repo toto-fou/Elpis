@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/evenements.ts — événements d'un enfant : relevé de ses appels, texte, messages du parent, consommation rapportée par le moteur, étapes vers l'interface (finale comprise). */
-import {
-  estDict,
-  estErreurAnnulation,
-  intPy,
-  safeSlice,
-  pyJsonDumps,
-  splitPy,
-  strPy,
-  texteOu,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { estErreurAnnulation, safeSlice, pyJsonDumps, warnThrottled } from "@elpis/common";
 import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
+import { idText } from "../../../context/history-message";
 import { resultIsToolFailure } from "../../../loop/contrat-resultat";
 import { emit } from "../../../loop/evenements";
 import type { SurEvenement } from "../../../loop/evenements";
@@ -33,9 +23,12 @@ export function preview(args: unknown, maxlen = 120): string {
   try {
     s = typeof args === "string" ? args : pyJsonDumps(args, { ensureAscii: false, separators: [",", ":"] });
   } catch {
-    s = strPy(args);
+    s = String(args);
   }
-  s = splitPy(s).join(" ");
+  s = s
+    .split(/\p{White_Space}+/u)
+    .filter((part) => part !== "")
+    .join(" ");
   return s.length <= maxlen ? s : safeSlice(s, 0, maxlen - 1) + "…";
 }
 
@@ -53,6 +46,16 @@ const echecSur = (r: unknown): boolean => {
     return false;
   }
 };
+
+/** A count the loop's events carry: a finite number cut to its integer part; anything else counts for nothing. */
+function eventCount(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0;
+}
+
+/** The text of an event field; none when it is not text. */
+function eventText(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
 
 const CONSO_VIDE: UsageRun = { entree: 0, sortie: 0, cache: 0, reflexion: 0 };
 
@@ -76,13 +79,13 @@ export function champsConso(u: UsageRun): ChampsConso {
 
 /** Consommation finale : la plus grande des métriques du run et de l'usage publié (qui compte aussi les requêtes coupées, et seul existe après un délai dur ou une annulation) ; réflexion seulement si le moteur la rapporte, jamais estimée. */
 export function consoFinale(metrics: Dict, u: UsageRun): ChampsConso {
-  const m = metrics || {};
+  const m = metrics;
   return champsConso({
-    entree: Math.max(intPy(m["input_tokens"] || 0), u.entree),
-    sortie: Math.max(intPy(m["output_tokens"] || 0), u.sortie),
-    cache: Math.max(intPy(m["cache_read_input_tokens"] || 0), u.cache),
+    entree: Math.max(eventCount(m["input_tokens"]), u.entree),
+    sortie: Math.max(eventCount(m["output_tokens"]), u.sortie),
+    cache: Math.max(eventCount(m["cache_read_input_tokens"]), u.cache),
     reflexion:
-      (veritePy(m["thinking_tokens_estimated"]) ? 0 : intPy(m["thinking_tokens"] || 0)) || u.reflexion,
+      (m["thinking_tokens_estimated"] === true ? 0 : eventCount(m["thinking_tokens"])) || u.reflexion,
   });
 }
 
@@ -183,19 +186,19 @@ export function surUsage(r: RunEnfant, u: UsageRun): void {
 /** Itération de l'enfant : jetons en cours du tour, point de reprise, étape et budget, contexte s'il n'est pas mesuré. */
 async function surIteration(r: RunEnfant, ev: Dict): Promise<void> {
   const enCours = r.t.compte.enCours;
-  const cumul = intPy(ev["tokens_used"] || 0);
+  const cumul = eventCount(ev["tokens_used"]);
   if (cumul > (enCours.get(r.childId) ?? 0)) enCours.set(r.childId, cumul);
   try {
     pointDeReprise(r);
   } catch (e) {
     log.warn(`[task_tool] point de reprise de ${r.childId} non posé (${String(e)})`);
   }
-  const n = intPy(ev["n"] || 0);
+  const n = eventCount(ev["n"]);
   if (n > 0) r.iters.n = n;
-  const m = intPy(ev["max"] || 0);
+  const m = eventCount(ev["max"]);
   if (m > 0) r.iters.max = m;
   if (!r.tok.reel) {
-    const c = intPy(ev["context_tokens"] || 0);
+    const c = eventCount(ev["context_tokens"]);
     if (c > 0) {
       r.tok.v = c;
       await tick(r);
@@ -208,11 +211,11 @@ async function surAppel(r: RunEnfant, ev: Dict): Promise<void> {
   await flushChat(r);
   const step = ++r.pas;
   r.appelsVus = step;
-  const nom = texteOu(ev["name"], "");
-  r.suivi.appel(nom, ev["args"], ev["call_id"] ? strPy(ev["call_id"]) : "");
+  const nom = eventText(ev["name"]);
+  r.suivi.appel(nom, ev["args"], idText(ev["call_id"]) ?? "");
   if (nom.startsWith("pw_")) r.navigateurUtilise = true;
   const cid = ev["call_id"] ?? null;
-  r.debutsAppels.set(cid ? strPy(cid) : nom, nom);
+  r.debutsAppels.set(idText(cid) ?? nom, nom);
   const args = apercuMasque(ev["args"] ?? null);
   if (r.transcript.length < 50)
     r.transcript.push({
@@ -254,15 +257,16 @@ async function surAppel(r: RunEnfant, ev: Dict): Promise<void> {
 async function surResultat(r: RunEnfant, ev: Dict): Promise<void> {
   r.points.resultats++;
   const st = echecSur(ev["result"]) ? "error" : "done";
-  const nom = texteOu(ev["name"], "");
-  const cid = ev["call_id"] ? strPy(ev["call_id"]) : "";
+  const nom = eventText(ev["name"]);
+  const cid = idText(ev["call_id"]) ?? "";
   const fichiers = r.sa.read_only || !Array.isArray(ev["files"]) ? [] : ev["files"];
   r.debutsAppels.delete(cid || nom);
   r.suivi.resultat(nom, ev["result"], st === "error", fichiers, cid);
   const apercu = apercuMasque(ev["result"] ?? null, 400);
   const correspond = (e: Dict): boolean => {
     if (e["status"] !== "running") return false;
-    if (cid && e["call_id"]) return strPy(e["call_id"]) === cid;
+    const runningId = idText(e["call_id"]);
+    if (cid && runningId !== null) return runningId === cid;
     return e["tool"] === (ev["name"] ?? null);
   };
   for (let i = r.transcript.length - 1; i >= 0; i--)
@@ -298,11 +302,10 @@ async function surResultat(r: RunEnfant, ev: Dict): Promise<void> {
 
 /** Événement de la boucle de l'enfant (son `onEvent`). */
 export async function surEvenementEnfant(r: RunEnfant, ev: Dict): Promise<void> {
-  if (!estDict(ev)) return;
   const t = ev["type"];
   if (r.conso.aJour && t !== "kv_cache") await tick(r);
   if (t === "kv_cache") {
-    const used = intPy(ev["used"] || 0);
+    const used = eventCount(ev["used"]);
     if (used > 0) {
       r.tok.v = used;
       r.tok.reel = true;
@@ -310,7 +313,7 @@ export async function surEvenementEnfant(r: RunEnfant, ev: Dict): Promise<void> 
     }
   } else if (t === "iteration") await surIteration(r, ev);
   else if (t === "content_token") {
-    if (r.tampon.length < 6000) r.tampon += texteOu(ev["text"], "");
+    if (r.tampon.length < 6000) r.tampon += eventText(ev["text"]);
   } else if (t === "tool_call") await surAppel(r, ev);
   else if (t === "tool_result") await surResultat(r, ev);
 }

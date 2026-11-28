@@ -512,10 +512,19 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
     }
   });
 
-  it("a repo or an into_path that starts with ~ is refused as a path that is not relative", async () => {
+  it("a repo or an into_path that starts with ~ is refused as a path that is not relative, whatever follows", async () => {
     const s = await session("git");
     try {
-      for (const repo of ["~", "~/x", "~/../x"]) {
+      for (const repo of [
+        "~",
+        "~/x",
+        "~/../x",
+        "~root",
+        "~root/x",
+        "~no_such_account_x",
+        "~no_such_account_x/p",
+        "~é",
+      ]) {
         const r = await s.call("git_query", { repo, action: "status" });
         expect(r.error, repo).toBe(true);
         expect(JSON.parse(r.text), repo).toEqual({
@@ -524,7 +533,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
           message: `repo must be a RELATIVE path, not absolute. Got: '${repo}'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
         });
       }
-      for (const into of ["~", "~/x"]) {
+      for (const into of ["~", "~/x", "~root", "~no_such_account_x", "~é/x"]) {
         const r = await s.call("git_clone", { url: "https://example.invalid/r.git", into_path: into });
         expect(r.error, into).toBe(true);
         expect(JSON.parse(r.text), into).toEqual({
@@ -534,6 +543,13 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
           fix: "into_path must be relative + no '..'.",
         });
       }
+      const inner = await s.call("git_query", { repo: "a/~b", action: "status" });
+      expect(JSON.parse(inner.text)).toEqual({
+        ok: false,
+        error: "repo_not_found",
+        message:
+          "Repo not found: a/~b. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path='a/~b') or via git_action(action='init', repo='a/~b').",
+      });
     } finally {
       await s.close();
     }
@@ -690,14 +706,18 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
     expect((await politique(account, "proj")).protected_branches).toContain("main");
   });
 
-  it("depotSur refuses a tilde repo of an unknown account with the plain Error of the home lookup", async () => {
+  it("depotSur refuses a repo that starts with ~ with the not-relative refusal", async () => {
     const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
+    const stats = vi.spyOn(space, "stats");
     const e = await depotSur(space, "~no_such_account_x/p").then(
       () => null,
-      (x: unknown) => x as Error,
+      (x: unknown) => x,
     );
-    expect(e?.message).toBe("Could not determine home directory.");
-    expect(e?.constructor.name).toBe("Error");
+    expect(e).toBeInstanceOf(ToolRefusal);
+    expect((e as Error).message).toBe(
+      "repo must be a RELATIVE path, not absolute. Got: '~no_such_account_x/p'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.",
+    );
+    expect(stats).not.toHaveBeenCalled();
   });
 
   it("an unreachable agent while locating the repo is repo_unavailable with its code", async () => {

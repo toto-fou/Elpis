@@ -535,3 +535,419 @@ describe("todowrite: item model, then the status reading of the todo list", () =
     for (const [json, expected] of table) expect(await call("todowrite", json), json).toStrictEqual(expected);
   });
 });
+
+const refused = (...types: string[]): { refused: string[] } => ({ refused: types });
+type Table = readonly (readonly [string, unknown])[];
+
+const INTEGER: Table = [
+  ["5", 5],
+  ["-3", -3],
+  ["5.0", 5],
+  ["5.5", refused("int_from_float")],
+  ["1e2", 100],
+  ["12345678901234567890", 12345678901234567000],
+  ['"5"', 5],
+  ['" 5 "', 5],
+  ['"+5"', 5],
+  ['"05"', 5],
+  ['"5.0"', 5],
+  ['"5.5"', refused("int_parsing")],
+  ['"1_000"', 1000],
+  ['"\\u0665"', refused("int_parsing")],
+  ['"0x10"', refused("int_parsing")],
+  ['"1e3"', refused("int_parsing")],
+  ['""', refused("int_parsing")],
+  ['"abc"', refused("int_parsing")],
+  ["true", 1],
+  ["false", 0],
+  ["null", refused("int_type")],
+  ["[5]", refused("int_type")],
+  ['{"v": 5}', refused("int_type")],
+  ["NaN", refused("int_type")],
+  ["Infinity", refused("int_type")],
+];
+
+const OPTIONAL_INTEGER: Table = [
+  ["30", 30],
+  ["null", null],
+  ['"30"', 30],
+  ["30.0", 30],
+  ["30.5", refused("int_from_float")],
+  ['"abc"', refused("int_parsing")],
+  ['""', refused("int_parsing")],
+  ["true", 1],
+];
+
+const BOOLEAN: Table = [
+  ["true", true],
+  ["false", false],
+  ['"true"', true],
+  ['"false"', false],
+  ['"True"', true],
+  ['"FALSE"', false],
+  ['"yes"', true],
+  ['"no"', false],
+  ['"y"', true],
+  ['"n"', false],
+  ['"t"', true],
+  ['"f"', false],
+  ['"on"', true],
+  ['"off"', false],
+  ['"1"', true],
+  ['"0"', false],
+  ['" true "', refused("bool_parsing")],
+  ['"oui"', refused("bool_parsing")],
+  ['""', refused("bool_parsing")],
+  ["1", true],
+  ["0", false],
+  ["2", refused("bool_parsing")],
+  ["1.0", true],
+  ["0.5", refused("bool_type")],
+  ["null", refused("bool_type")],
+  ["[]", refused("bool_type")],
+  ["{}", refused("bool_type")],
+];
+
+const TEXT: Table = [
+  ['"a.txt"', "a.txt"],
+  ['""', ""],
+  ['"\\"a.txt\\""', '"a.txt"'],
+  ['" a.txt "', " a.txt "],
+  ["5", refused("string_type")],
+  ["5.0", refused("string_type")],
+  ["true", refused("string_type")],
+  ["null", refused("string_type")],
+  ['["a"]', refused("string_type")],
+  ['{"a": 1}', refused("string_type")],
+];
+
+const OPTIONAL_TEXT: Table = [
+  ['"src"', "src"],
+  ["null", null],
+  ['""', ""],
+  ["5", refused("string_type")],
+  ["true", refused("string_type")],
+  ['["a"]', refused("string_type")],
+];
+
+const OPTIONAL_TEXT_LIST: Table = [
+  ['["a", "b"]', ["a", "b"]],
+  ["null", null],
+  ["[]", []],
+  ['"a"', refused("list_type")],
+  ['"[\\"a\\"]"', refused("list_type")],
+  ["[1]", refused("string_type")],
+  ["[null]", refused("string_type")],
+  ['{"a": "b"}', refused("list_type")],
+];
+
+/** An argument whose declared type is `Any`: every JSON value is handed over as received. */
+const ANY: Table = [
+  ['"a.txt"', "a.txt"],
+  ["5", 5],
+  ["5.0", 5],
+  ["true", true],
+  ["null", null],
+  ['["a"]', ["a"]],
+  ['{"a": 1}', { a: 1 }],
+];
+
+const OWN_TOOLS = [
+  ...outilsMemoire({ base: database.base, comptes: { idUtilisateur: async () => 1 } }),
+  ...outilsSkill(),
+  ...outilsChart(),
+].map((d) => d.nom);
+const OWN_DEFINITIONS = new Map(
+  [
+    ...outilsMemoire({ base: database.base, comptes: { idUtilisateur: async () => 1 } }),
+    ...outilsSkill(),
+    ...outilsChart(),
+  ].map((d) => [d.nom, d.definition] as const),
+);
+
+/** Table of an argument as the tool reads it today: the published type, except the chart options, which are `Any` apart from `title` and the three booleans. */
+function kindOf(name: string, param: string): Table | "enum" | "other" {
+  const definition = OWN_DEFINITIONS.get(name);
+  if (definition === undefined) throw new Error(name);
+  if (name.startsWith("chart_")) {
+    if (param === "title") return TEXT;
+    return ["horizontal", "show_values", "trend"].includes(param) ? BOOLEAN : ANY;
+  }
+  const p = ((definition["inputSchema"] as Dict)["properties"] as Dict)[param] as Dict;
+  if (Array.isArray(p["enum"])) return "enum";
+  const any = JSON.stringify(p["anyOf"] ?? null);
+  if (any === '[{"type":"integer"},{"type":"null"}]') return OPTIONAL_INTEGER;
+  if (any === '[{"type":"string"},{"type":"null"}]') return OPTIONAL_TEXT;
+  if (any === '[{"items":{"type":"string"},"type":"array"},{"type":"null"}]') return OPTIONAL_TEXT_LIST;
+  if (p["type"] === "integer") return INTEGER;
+  if (p["type"] === "string") return TEXT;
+  return "other";
+}
+
+/** Only the required arguments, with a valid value each (the first choice of an enum). */
+function requiredBase(name: string): string {
+  const s = OWN_DEFINITIONS.get(name)?.["inputSchema"] as Dict;
+  const props = s["properties"] as Dict;
+  const required = (s["required"] as string[] | undefined) ?? [];
+  const value = (k: string): unknown => {
+    const p = props[k] as Dict;
+    if (Array.isArray(p["enum"])) return p["enum"][0];
+    return p["type"] === "array" ? [{ a: 1 }] : "x";
+  };
+  return JSON.stringify(Object.fromEntries(required.map((k) => [k, value(k)])));
+}
+
+const withParam = (base: string, param: string, form: string): string =>
+  base === "{}" ? `{"${param}": ${form}}` : `${base.slice(0, -1)}, "${param}": ${form}}`;
+
+/** The value handed to the tool for `param`, or the error types of the refusal. */
+async function outcome(name: string, base: string, param: string, form: string): Promise<unknown> {
+  const r = (await call(name, withParam(base, param, form))) as { values?: Dict; error?: string };
+  if (r.error !== undefined)
+    return refused(...[...r.error.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
+  return (r.values as Dict)[param];
+}
+
+describe("every tool of memory, skill and chart", () => {
+  it("has 36 tools", () => {
+    expect(OWN_TOOLS).toHaveLength(36);
+  });
+
+  it("every argument follows the table of its kind", async () => {
+    let checked = 0;
+    for (const name of OWN_TOOLS) {
+      const base = requiredBase(name);
+      const props = Object.keys((OWN_DEFINITIONS.get(name)?.["inputSchema"] as Dict)["properties"] as Dict);
+      for (const param of props) {
+        const kind = kindOf(name, param);
+        if (typeof kind === "string") continue;
+        for (const [form, expected] of kind) {
+          expect(await outcome(name, base, param, form), `${name}.${param} = ${form}`).toStrictEqual(
+            expected,
+          );
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBe(CHECKED_OWN);
+  });
+
+  it("an enum takes its exact values only (memory, session and chart options)", async () => {
+    let checked = 0;
+    for (const name of OWN_TOOLS) {
+      const base = requiredBase(name);
+      const props = (OWN_DEFINITIONS.get(name)?.["inputSchema"] as Dict)["properties"] as Dict;
+      for (const [param, p] of Object.entries(props)) {
+        if (kindOf(name, param) !== "enum") continue;
+        const values = (p as Dict)["enum"] as string[];
+        for (const v of values) expect(await outcome(name, base, param, JSON.stringify(v))).toBe(v);
+        const first = values[0] ?? "";
+        for (const form of [first.toUpperCase(), ` ${first}`, null, 1, true])
+          expect(
+            await outcome(name, base, param, JSON.stringify(form)),
+            `${name}.${param} = ${form}`,
+          ).toStrictEqual(refused("literal_error"));
+        checked++;
+      }
+    }
+    expect(checked).toBe(2);
+  });
+
+  it("unknown arguments are refused by every tool, and a missing required argument too", async () => {
+    for (const name of OWN_TOOLS) {
+      const base = requiredBase(name);
+      const unknown = (await call(name, withParam(base, "zz_unknown", "1"))) as { error?: string };
+      expect(unknown.error, name).toContain("unexpected_keyword_argument");
+      const required = ((OWN_DEFINITIONS.get(name)?.["inputSchema"] as Dict)["required"] ?? []) as string[];
+      for (const k of required) {
+        const rest = JSON.stringify(
+          Object.fromEntries(Object.entries(JSON.parse(base) as Dict).filter(([key]) => key !== k)),
+        );
+        const r = (await call(name, rest)) as { error?: string };
+        expect(r.error, `${name} without ${k}`).toMatch(/\[type=missing_(keyword_only_)?argument/u);
+      }
+    }
+  });
+
+  it("the raw form of the arguments reaches the handler next to the values", async () => {
+    const forms: readonly (readonly [string, string, string])[] = [
+      ["session_search", '{"limit": 5.0, "ref": "7"}', '{"limit":5.0,"ref":"7"}'],
+      [
+        "chart_bar",
+        '{"data": [{"a": 1.0}], "top": 3.0, "y": ["b"]}',
+        '{"data":[{"a":1.0}],"top":3.0,"y":["b"]}',
+      ],
+      [
+        "skill_save",
+        '{"name": "n", "description": "d", "body": "b", "tags": ["t"]}',
+        '{"name":"n","description":"d","body":"b","tags":["t"]}',
+      ],
+    ];
+    for (const [name, json, expected] of forms)
+      expect(((await call(name, json)) as { raw: string }).raw, name).toBe(expected);
+  });
+
+  it("tool by tool, an absent argument takes the published default (defaults handed to the handler)", async () => {
+    const out: Record<string, unknown> = {};
+    for (const name of OWN_TOOLS)
+      out[name] = ((await call(name, requiredBase(name))) as { values: Dict }).values;
+    expect(out).toStrictEqual(OWN_DEFAULTS);
+  });
+});
+
+const CHECKED_OWN = 1542;
+const OWN_DEFAULTS: Record<string, unknown> = {
+  memory: { action: "add", store: "memory", content: null, target: null, old_text: null, title: null },
+  session_search: { query: "", limit: 5, ref: null },
+  skill_save: { name: "x", description: "x", body: "x", tags: null, domain: null },
+  skill_add_file: { name: "x", path: "x", content: "x" },
+  skill_get: { name: "x" },
+  skill_read_file: { name: "x", path: "x" },
+  chart_bar: {
+    data: [{ a: 1 }],
+    title: "",
+    x: null,
+    y: null,
+    group: null,
+    unit: "",
+    stack: "none",
+    horizontal: false,
+    sort: "none",
+    top: null,
+    show_values: false,
+    highlight: null,
+    lines: null,
+    trend: false,
+  },
+  chart_line: {
+    data: [{ a: 1 }],
+    title: "",
+    x: null,
+    y: null,
+    group: null,
+    unit: "",
+    lines: null,
+    trend: false,
+    show_values: false,
+  },
+  chart_area: {
+    data: [{ a: 1 }],
+    title: "",
+    x: null,
+    y: null,
+    group: null,
+    unit: "",
+    stack: "none",
+    lines: null,
+  },
+  chart_stream: { data: [{ a: 1 }], title: "", x: null, y: null, group: null, unit: "" },
+  chart_radar: { data: [{ a: 1 }], title: "", x: null, y: null, group: null },
+  chart_polar_bar: { data: [{ a: 1 }], title: "", x: null, y: null, group: null, unit: "", stack: "none" },
+  chart_waterfall: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "" },
+  chart_pie: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "", top: null, highlight: null },
+  chart_donut: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "", top: null, highlight: null },
+  chart_rose: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "", top: null },
+  chart_treemap: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "" },
+  chart_sunburst: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "" },
+  chart_funnel: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "" },
+  chart_histogram: { data: [{ a: 1 }], title: "", y: null, group: null, unit: "" },
+  chart_boxplot: { data: [{ a: 1 }], title: "", x: null, y: null, group: null, unit: "", lines: null },
+  chart_scatter: {
+    data: [{ a: 1 }],
+    title: "",
+    x: null,
+    y: null,
+    group: null,
+    unit: "",
+    trend: false,
+    lines: null,
+  },
+  chart_bubble: { data: [{ a: 1 }], title: "", x: null, y: null, group: null, size: null, unit: "" },
+  chart_heatmap: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "" },
+  chart_calendar: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "" },
+  chart_parallel: { data: [{ a: 1 }], title: "", y: null, group: null },
+  chart_sankey: { data: [{ a: 1 }], title: "", unit: "" },
+  chart_chord: { data: [{ a: 1 }], title: "", unit: "" },
+  chart_graph: { data: [{ a: 1 }], title: "", group: null },
+  chart_tree: { data: [{ a: 1 }], title: "", x: null },
+  chart_gantt: { data: [{ a: 1 }], title: "", x: null, group: null },
+  chart_candlestick: { data: [{ a: 1 }], title: "", x: null, trend: false },
+  chart_gauge: { data: [{ a: 1 }], title: "", unit: "" },
+  chart_progress: { data: [{ a: 1 }], title: "", x: null, y: null, unit: "" },
+  chart_kpi: { data: [{ a: 1 }], title: "", unit: "" },
+  chart_table: { data: [{ a: 1 }], title: "" },
+};
+
+describe("todowrite: every form of the list, of an item, of its content and of its status", () => {
+  const item = (content: string, status: string): Dict => ({ content, status, priority: "medium" });
+  /** Types of the refusal, or the list written. */
+  async function todos(json: string): Promise<unknown> {
+    const r = (await call("todowrite", json)) as { error?: string; written?: unknown };
+    if (r.error === undefined) return r.written;
+    return refused(...[...r.error.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
+  }
+
+  it("the list: a list of items, nothing else", async () => {
+    const table: Table = [
+      ['{"todos": []}', []],
+      ['{"todos": null}', refused("list_type")],
+      ['{"todos": {}}', refused("list_type")],
+      ['{"todos": {"content": "a"}}', refused("list_type")],
+      ['{"todos": 5}', refused("list_type")],
+      ['{"todos": [], "x": 1}', refused("unexpected_keyword_argument")],
+      ['{"todos": [], "priority": "high"}', refused("unexpected_keyword_argument")],
+    ];
+    for (const [json, expected] of table) expect(await todos(json), json).toStrictEqual(expected);
+  });
+
+  it("an item: a text is its content, an object needs a text content, other keys are ignored", async () => {
+    const table: Table = [
+      ['{"todos": ["a"]}', [item("a", "pending")]],
+      ['{"todos": [""]}', []],
+      ['{"todos": [{"content": "a"}]}', [item("a", "pending")]],
+      ['{"todos": [{"content": "a", "x": 1, "priority": "high", "id": 3}]}', [item("a", "pending")]],
+      ['{"todos": [null]}', refused("model_type")],
+      ['{"todos": [5]}', refused("model_type")],
+      ['{"todos": [true]}', refused("model_type")],
+      ['{"todos": [["a"]]}', refused("model_type")],
+      ['{"todos": [{}]}', refused("missing")],
+      ['{"todos": [{"status": "done"}]}', refused("missing")],
+      ['{"todos": [{"content": null}]}', refused("string_type")],
+      ['{"todos": [{"content": 5}]}', refused("string_type")],
+      ['{"todos": [{"content": true}]}', refused("string_type")],
+      ['{"todos": [{"content": ["a"]}]}', refused("string_type")],
+      ['{"todos": ["a", 5]}', refused("model_type")],
+    ];
+    for (const [json, expected] of table) expect(await todos(json), json).toStrictEqual(expected);
+  });
+
+  it("a status: any text or null is read by the todo list (synonyms, case, separators); another type is refused", async () => {
+    const forms: Table = [
+      ['"pending"', "pending"],
+      ['"in_progress"', "in_progress"],
+      ['"completed"', "completed"],
+      ['"cancelled"', "cancelled"],
+      ['"done"', "completed"],
+      ['"DONE"', "completed"],
+      ['" done "', "completed"],
+      ['"in-progress"', "in_progress"],
+      ['"in progress"', "in_progress"],
+      ['"WIP"', "in_progress"],
+      ['"todo"', "pending"],
+      ['"canceled"', "cancelled"],
+      ['"bogus"', "pending"],
+      ['""', "pending"],
+      ["null", "pending"],
+      ["5", refused("string_type")],
+      ["true", refused("string_type")],
+      ['["done"]', refused("string_type")],
+      ['{"a": 1}', refused("string_type")],
+    ];
+    for (const [form, expected] of forms) {
+      const json = `{"todos": [{"content": "a", "status": ${form}}]}`;
+      expect(await todos(json), json).toStrictEqual(
+        typeof expected === "string" ? [item("a", expected)] : expected,
+      );
+    }
+  });
+});

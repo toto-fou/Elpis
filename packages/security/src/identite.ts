@@ -24,7 +24,6 @@ import { traceFailure } from "./trace";
 
 export const IDENTITY_HEADER = "x-elpis-identity";
 export const MAX_SKEW_S = 60;
-export const DELEGATION_HEADER = "x-elpis-mcp-client";
 export const DELEGATION_AUDIENCE = "elpis-mcp";
 export const REGISTRY_MAX = 2048;
 

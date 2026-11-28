@@ -240,21 +240,20 @@ export async function watchLoad(
             log.debug(`model event line is not JSON: ${String(e).slice(0, 120)}`);
             continue;
           }
-          const evenement = parseModelEvent(evt);
-          if (evenement === null || evenement.model !== model) continue;
-          const pertinent =
-            evenement.event === "download_progress" || STATUS_EVENTS.includes(evenement.event ?? "");
-          if (pertinent && evenement.dataMalformed) {
+          const event = parseModelEvent(evt);
+          if (event === null || event.model !== model) continue;
+          const relevant = event.event === "download_progress" || STATUS_EVENTS.includes(event.event ?? "");
+          if (relevant && event.dataMalformed) {
             log.debug(`watch of the load of ${model} stopped: the data of an event is not an object`);
             return null;
           }
-          if (evenement.event === "download_progress") {
-            const p = downloadPct(evenement.progress);
+          if (event.event === "download_progress") {
+            const p = downloadPct(event.progress);
             if (onProgress) await onProgress("download", p === null ? null : p * 100.0, ["download"]);
             continue;
           }
-          if (!pertinent) continue;
-          const statut = evenement.status ?? "";
+          if (!relevant) continue;
+          const statut = event.status ?? "";
           if (statut === "loaded") {
             cacheV.ts = 0.0;
             return true;
@@ -265,12 +264,10 @@ export async function watchLoad(
           }
           if (statut !== "loading") continue;
           if (!onProgress) continue;
-          const progression = parseLoadProgress(evenement.progress);
-          await onProgress(
-            progression.step,
-            progression.value === undefined ? null : progression.value * 100.0,
-            [...progression.stages],
-          );
+          const loading = parseLoadProgress(event.progress);
+          await onProgress(loading.step, loading.value === undefined ? null : loading.value * 100.0, [
+            ...loading.stages,
+          ]);
         }
         return null;
       },

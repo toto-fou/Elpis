@@ -186,6 +186,15 @@ class FauxFlux implements FluxSse {
   }
 }
 
+/** Recorded streams whose content is not text: the reader refuses the chunk as malformed, where the recording pins the Python reader's TypeError. */
+function refusedNonTextContent(name: string): { type: string; message: string } | null {
+  if (!["contenu_entier", "contenu_liste", "contenu_dict"].includes(name)) return null;
+  return {
+    type: "ProviderEventError",
+    message: "OpenAI-compatible stream chunk is malformed at choices.0.delta.content",
+  };
+}
+
 describe("flux SSE consommés avec le vrai découpeur (branché sur `consumeLlamaSse`)", () => {
   for (const f of V.flux) {
     it(f.nom, async () => {
@@ -205,7 +214,7 @@ describe("flux SSE consommés avec le vrai découpeur (branché sur `consumeLlam
       } catch (e) {
         erreur = { type: (e as Error).name, message: (e as Error).message };
       }
-      expect(erreur).toEqual(f.erreur);
+      expect(erreur).toEqual(refusedNonTextContent(f.nom) ?? f.erreur);
       expect(evenements).toEqual(f.evenements);
       expect({
         content: puits.content(),

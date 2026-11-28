@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { journal } from "../journal";
 import { currentTarget } from "./cible";
-import { integerForms, parseByField } from "./engine-replies-schema";
+import { count, parseByField } from "./engine-replies-schema";
 import { monotonic } from "./llama-http";
 import { getModelContextSize } from "./modeles";
 import { engineForTarget, useEngine } from "./moteurs";
@@ -90,8 +90,7 @@ export function fromKnownFamily(modelId: string | null | undefined): number {
   return Number.isSafeInteger(taille) ? taille : 0;
 }
 
-const windowCount = z.preprocess((v) => (v === null || v === "" ? undefined : v), integerForms.optional());
-const windowFields = { context_window: windowCount, n_ctx: windowCount, ctx_size: windowCount };
+const windowFields = { context_window: count, n_ctx: count, ctx_size: count };
 const connectorWindowSchema = z.object({
   ...windowFields,
   meta: z.preprocess((v) => (v === null ? undefined : v), z.object(windowFields).optional()),

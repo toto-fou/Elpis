@@ -151,8 +151,10 @@ describe("a field that does not parse reads as absent, its neighbours stay", () 
     expect(firstPositive(undefined, 0)).toBe(0);
   });
 
-  it("/slots: a flag that is not a boolean, a number or text reads as absent and the state decides", () => {
-    expect(parseSlotEntry({ id: 1, is_processing: [1], state: 1 })).toEqual({ id: 1, busy: true });
+  it("/slots: a flag that cannot be read counts as busy, whatever the state", () => {
+    expect(parseSlotEntry({ id: 1, is_processing: [1], state: 0 })).toEqual({ id: 1, busy: true });
+    expect(parseSlotEntry({ id: 1, is_processing: {} })).toEqual({ id: 1, busy: true });
+    expect(parseSlotEntry({ id: 1, is_processing: Number.NaN })).toEqual({ id: 1, busy: true });
     expect(parseSlotEntry({ id: 1, is_processing: false, state: 1 })).toEqual({ id: 1, busy: false });
     expect(parseSlotEntry({ id: "x", is_processing: true })).toBeNull();
     expect(parseSlotEntry({ is_processing: true })).toBeNull();
@@ -170,7 +172,12 @@ describe("a field that does not parse reads as absent, its neighbours stay", () 
           "x",
         ],
       }),
-    ).toMatchObject([{ id: "a" }, { id: "7" }]);
+    ).toMatchObject([{ id: "a" }]);
+    const failed = (failedValue: unknown) =>
+      parseModelList({ data: [{ id: "a", status: { value: "unloaded", failed: failedValue } }] })?.[0]?.status
+        ?.failed;
+    expect([true, false, 0, 1, null].map(failed)).toEqual([true, false, false, true, false]);
+    expect(["yes", [1], {}, Number.NaN].map(failed)).toEqual([true, true, true, true]);
     expect(parseModelList({ data: "x" })).toBeNull();
     expect(parseModelList([])).toBeNull();
   });
@@ -181,12 +188,20 @@ describe("a field that does not parse reads as absent, its neighbours stay", () 
         a: { done: 1, total: 2 },
         b: { done: "x", total: 4 },
         c: "z",
-        d: { done: "3", total: "4" },
+        d: { done: 3, total: 4 },
+        e: { done: 1.5, total: 4 },
       }),
     ).toEqual([
       { done: 1, total: 2 },
       { done: 3, total: 4 },
     ]);
+    // Model files are larger than 2 GiB: bytes are any whole number up to 2^53 - 1, single file or split.
+    expect(parseDownloadParts({ u: { done: 1.2e9, total: 4.7e9 } })).toEqual([{ done: 1.2e9, total: 4.7e9 }]);
+    expect(parseDownloadParts({ a: { done: 3e9, total: 4e9 }, b: { done: 1e9, total: 4e9 } })).toEqual([
+      { done: 3e9, total: 4e9 },
+      { done: 1e9, total: 4e9 },
+    ]);
+    expect(parseDownloadParts({ u: { done: 2 ** 53, total: 2 ** 53 } })).toEqual([]);
     expect(parseDownloadParts({})).toBeNull();
     expect(parseLoadProgress("x")).toEqual({ value: undefined, stages: [], step: "" });
     expect(parseLoadProgress({ value: 0.2, stages: ["a", 1], current: 5, stage: "s" })).toEqual({
@@ -339,7 +354,7 @@ describe("proof over 10,000 arbitrary values per parse function", () => {
         if (m.status !== undefined) expect(typeof m.status.failed, before).toBe("boolean");
       }
       for (const part of parseDownloadParts(raw) ?? [])
-        expect(isCount(part.done) && isCount(part.total), before).toBe(true);
+        expect(Number.isSafeInteger(part.done) && Number.isSafeInteger(part.total), before).toBe(true);
       const progress = parseLoadProgress(raw);
       expect(progress.value === undefined || Number.isFinite(progress.value), before).toBe(true);
       expect(

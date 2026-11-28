@@ -129,9 +129,9 @@ describe("argument text of a native tool call", () => {
       ["\n", invalidJson("Expecting value: line 2 column 1 (char 1)")],
       [null, decoded("{}")],
       [undefined, decoded("{}")],
-      [0, decoded("{}")],
-      [false, decoded("{}")],
-      [[], decoded("{}")],
+      [0, notObject("0")],
+      [false, notObject("false")],
+      [[], notObject("[]")],
       [{ a: 1.5 }, decoded('{"a":1.5}')],
       ["{bad", invalidJson("Expecting property name enclosed in double quotes: line 1 column 2 (char 1)")],
       [
@@ -144,10 +144,10 @@ describe("argument text of a native tool call", () => {
         '\uFEFF{"a": 1}',
         invalidJson("Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"),
       ],
-      // Changed: arguments that are neither text nor an object (no engine sends them: the readers refuse them) are no arguments.
-      [5, decoded("{}")],
-      [true, decoded("{}")],
-      [[1], decoded("{}")],
+      // Changed: arguments that are neither text nor an object (no engine sends them: the readers refuse them) get the correction.
+      [5, notObject("5")],
+      [true, notObject("true")],
+      [[1], notObject("[1]")],
     ];
     for (const [raw, expected] of table)
       expect(await nativeArguments(raw), JSON.stringify(raw)).toStrictEqual(expected);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/adresse-ip.ts — `ipaddress` de CPython 3.13 : analyse stricte, forme canonique, prédicats et réseaux. */
-import { ErreurPython, reprPy } from "./python";
+import { isIP } from "node:net";
 
 export interface AdresseIp {
   version: 4 | 6;
@@ -15,92 +15,37 @@ export interface Reseau {
 }
 
 const CHIFFRES = /^[0-9]+$/u;
-const HEXA = /^[0-9a-fA-F]*$/u;
 const UNS = { 4: (1n << 32n) - 1n, 6: (1n << 128n) - 1n } as const;
 
-/** `IPv4Address._ip_int_from_string` : quatre octets décimaux ASCII, sans zéro de tête. */
-export function ipv4Py(s: string): bigint | null {
-  const octets = s.split(".");
-  if (!s || s.includes("/") || octets.length !== 4) return null;
-  let n = 0n;
-  for (const o of octets) {
-    if (!CHIFFRES.test(o) || o.length > 3 || (o !== "0" && o.startsWith("0")) || Number(o) > 255) return null;
-    n = (n << 8n) | BigInt(o);
-  }
-  return n;
+const octets = (text: string): bigint => text.split(".").reduce((n, o) => (n << 8n) | BigInt(o), 0n);
+
+/** Value of an IPv6 text that `isIP` accepted: hextets around at most one `::`, the last 32 bits possibly dotted. */
+function ipv6Value(text: string): bigint {
+  const cut = text.lastIndexOf(":") + 1;
+  const v4 = text.includes(".") ? octets(text.slice(cut)) : null;
+  const hex =
+    v4 === null ? text : `${text.slice(0, cut)}${(v4 >> 16n).toString(16)}:${(v4 & 0xffffn).toString(16)}`;
+  const [head = "", rest] = hex.split("::");
+  const words = (s: string): string[] => (s ? s.split(":") : []);
+  const left = words(head);
+  const right = rest === undefined ? [] : words(rest);
+  const fill = Array<string>(8 - left.length - right.length).fill("0");
+  return [...left, ...fill, ...right].reduce((n, h) => (n << 16n) | BigInt(`0x${h}`), 0n);
 }
 
-/** `IPv6Address` : portée `%…` séparée, `::` unique, suffixe IPv4, hextets de 1 à 4 chiffres hexadécimaux. */
-function ipv6AvecZone(brut: string): { valeur: bigint; zone: string | null } | null {
-  if (brut.includes("/")) return null;
-  const pourcent = brut.indexOf("%");
-  const s = pourcent < 0 ? brut : brut.slice(0, pourcent);
-  const zone = pourcent < 0 ? null : brut.slice(pourcent + 1);
-  if (zone !== null && (!zone || zone.includes("%"))) return null;
-  if (!s || Array.from(s).length > 45) return null;
-  const parts = s.split(":");
-  if (parts.length < 3) return null;
-  if ((parts[parts.length - 1] ?? "").includes(".")) {
-    const v4 = ipv4Py(parts.pop() ?? "");
-    if (v4 === null) return null;
-    parts.push((v4 >> 16n).toString(16), (v4 & 0xffffn).toString(16));
-  }
-  if (parts.length > 9) return null;
-  let saut: number | null = null;
-  for (let i = 1; i < parts.length - 1; i++) {
-    if (parts[i]) continue;
-    if (saut !== null) return null;
-    saut = i;
-  }
-  let hauts: number;
-  let bas: number;
-  let sautes: number;
-  if (saut !== null) {
-    hauts = saut;
-    bas = parts.length - saut - 1;
-    if (!parts[0] && --hauts) return null;
-    if (!parts[parts.length - 1] && --bas) return null;
-    sautes = 8 - (hauts + bas);
-    if (sautes < 1) return null;
-  } else {
-    if (parts.length !== 8 || !parts[0] || !parts[parts.length - 1]) return null;
-    [hauts, bas, sautes] = [parts.length, 0, 0];
-  }
-  let n = 0n;
-  const hextet = (h: string): bigint | null => (h && HEXA.test(h) && h.length <= 4 ? BigInt(`0x${h}`) : null);
-  for (const h of [
-    ...parts.slice(0, hauts),
-    ...Array<string>(sautes).fill("0"),
-    ...parts.slice(parts.length - bas),
-  ]) {
-    const v = hextet(h);
-    if (v === null) return null;
-    n = (n << 16n) | v;
-  }
-  return { valeur: n, zone };
-}
-
-export function ipv6Py(brut: string): bigint | null {
-  return ipv6AvecZone(brut)?.valeur ?? null;
-}
-
-/** `ip_address(texte)` sans lever : IPv4 d'abord, IPv6 ensuite. */
+/** `ip_address(text)` without raising: `isIP` validates; the zone (`%…`, non-empty, without `%` or `/`) is split off first, as CPython accepts any such zone. */
 export function adresseIpOuNul(texte: string): AdresseIp | null {
-  const v4 = ipv4Py(texte);
-  if (v4 !== null) return { version: 4, valeur: v4, zone: null };
-  const v6 = ipv6AvecZone(texte);
-  return v6 === null ? null : { version: 6, valeur: v6.valeur, zone: v6.zone };
+  const cut = texte.indexOf("%");
+  const address = cut < 0 ? texte : texte.slice(0, cut);
+  const zone = cut < 0 ? null : texte.slice(cut + 1);
+  if (zone !== null && (zone === "" || /[%/]/u.test(zone))) return null;
+  const version = isIP(address);
+  if (version === 4 && zone === null) return { version: 4, valeur: octets(address), zone };
+  if (version === 6) return { version: 6, valeur: ipv6Value(address), zone };
+  return null;
 }
 
-/** `ipaddress.ip_address(texte)` : ValueError comme CPython. */
-export function adresseIpPy(texte: string): AdresseIp {
-  const a = adresseIpOuNul(texte);
-  if (a === null)
-    throw new ErreurPython("ValueError", `${reprPy(texte)} does not appear to be an IPv4 or IPv6 address`);
-  return a;
-}
-
-export function masqueIp(version: 4 | 6, prefixe: number): bigint {
+function masqueIp(version: 4 | 6, prefixe: number): bigint {
   const bits = BigInt(version === 4 ? 32 : 128);
   return UNS[version] ^ ((1n << (bits - BigInt(prefixe))) - 1n);
 }
@@ -112,27 +57,24 @@ function prefixeDeMasque(v: bigint, version: 4 | 6): number | null {
   return null;
 }
 
-/** `ip_network(s, strict=False)` : préfixe décimal ASCII, ou (IPv4) masque ou masque inverse pointé ; bits d'hôte effacés. */
+/** `ip_network(s, strict=False)`: decimal ASCII prefix, or (IPv4) dotted netmask or hostmask; host bits cleared. */
 export function reseauPy(s: string): Reseau | null {
   const morceaux = s.split("/");
   if (morceaux.length > 2) return null;
   const [texte = "", suffixe] = morceaux;
-  for (const version of [4, 6] as const) {
-    const adresse = version === 4 ? ipv4Py(texte) : ipv6Py(texte);
-    if (adresse === null) continue;
-    const bits = version === 4 ? 32 : 128;
-    let prefixe: number | null = suffixe === undefined ? bits : null;
-    if (suffixe !== undefined && CHIFFRES.test(suffixe) && suffixe.length <= 4300 && Number(suffixe) <= bits)
-      prefixe = Number(suffixe);
-    else if (suffixe !== undefined && version === 4 && !CHIFFRES.test(suffixe)) {
-      const m = ipv4Py(suffixe);
-      if (m !== null) prefixe = prefixeDeMasque(m, 4) ?? prefixeDeMasque(m ^ UNS[4], 4);
-    }
-    if (prefixe === null) continue;
-    const mq = masqueIp(version, prefixe);
-    return { version, adresse: adresse & mq, masque: mq };
+  const a = adresseIpOuNul(texte);
+  if (a === null) return null;
+  const bits = a.version === 4 ? 32 : 128;
+  let prefixe: number | null = suffixe === undefined ? bits : null;
+  if (suffixe !== undefined && CHIFFRES.test(suffixe)) {
+    if (suffixe.length <= 4300 && Number(suffixe) <= bits) prefixe = Number(suffixe);
+  } else if (suffixe !== undefined && a.version === 4) {
+    const m = adresseIpOuNul(suffixe);
+    if (m?.version === 4) prefixe = prefixeDeMasque(m.valeur, 4) ?? prefixeDeMasque(m.valeur ^ UNS[4], 4);
   }
-  return null;
+  if (prefixe === null) return null;
+  const mq = masqueIp(a.version, prefixe);
+  return { version: a.version, adresse: a.valeur & mq, masque: mq };
 }
 
 export function dansReseau(a: AdresseIp, r: Reseau): boolean {
@@ -260,7 +202,7 @@ export function estReserveeIp(a: AdresseIp): boolean {
   return selonMappee(a, estReserveeIp, () => dansUn(a, V6.reservees));
 }
 
-/** `str(adresse)` : IPv4 pointée ; IPv6 compressée (plus longue suite de zéros, au moins deux), IPv4 encapsulée en clair, zone. */
+/** `str(address)`: dotted IPv4; IPv6 as the WHATWG serializer writes it (the compression CPython uses), a mapped IPv4 dotted; then the zone. */
 export function texteIp(a: AdresseIp): string {
   if (a.version === 4) return [24n, 16n, 8n, 0n].map((d) => String((a.valeur >> d) & 0xffn)).join(".");
   const zone = a.zone ? `%${a.zone}` : "";
@@ -269,19 +211,5 @@ export function texteIp(a: AdresseIp): string {
   const hextets = Array.from({ length: 8 }, (_, i) =>
     ((a.valeur >> BigInt(112 - 16 * i)) & 0xffffn).toString(16),
   );
-  let [meilleurDebut, meilleureLongueur, debut, longueur] = [-1, 0, -1, 0];
-  hextets.forEach((h, i) => {
-    if (h === "0") {
-      longueur++;
-      if (debut === -1) debut = i;
-      if (longueur > meilleureLongueur) [meilleurDebut, meilleureLongueur] = [debut, longueur];
-    } else [debut, longueur] = [-1, 0];
-  });
-  if (meilleureLongueur > 1) {
-    const fin = meilleurDebut + meilleureLongueur;
-    const tete = hextets.slice(0, meilleurDebut).join(":");
-    const queue = hextets.slice(fin).join(":");
-    return `${tete}::${queue}${zone}`;
-  }
-  return hextets.join(":") + zone;
+  return `${new URL(`http://[${hextets.join(":")}]/`).hostname.slice(1, -1)}${zone}`;
 }

@@ -179,7 +179,6 @@ export {
 export type { DateHeureZip, EntreeZipEcrite, MembreZip, TypeErreurZip } from "./zip";
 export {
   adresseIpOuNul,
-  adresseIpPy,
   dansReseau,
   estBoucleIp,
   estGlobaleIp,
@@ -189,9 +188,6 @@ export {
   estPriveeIp,
   estReserveeIp,
   ipv4Mappee,
-  ipv4Py,
-  ipv6Py,
-  masqueIp,
   reseauPy,
   texteIp,
 } from "./adresse-ip";

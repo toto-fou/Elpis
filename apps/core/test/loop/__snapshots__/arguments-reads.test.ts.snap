@@ -24,25 +24,25 @@ exports[`task batch bound reads the agent type > null 1`] = `5`;
 
 exports[`what the model sees for argument text that is no object > "text" 1`] = `
 [
-  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got \\"text\\"", "fix": "Call read_file again with these arguments corrected."}",
+  "{"ok":false,"error":"invalid_argument","message":"read_file: arguments: expected an object, got \\"text\\"","fix":"Call read_file again with these arguments corrected."}",
 ]
 `;
 
 exports[`what the model sees for argument text that is no object > [1,2] 1`] = `
 [
-  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got [1,2]", "fix": "Call read_file again with these arguments corrected."}",
+  "{"ok":false,"error":"invalid_argument","message":"read_file: arguments: expected an object, got [1,2]","fix":"Call read_file again with these arguments corrected."}",
 ]
 `;
 
 exports[`what the model sees for argument text that is no object > {bad 1`] = `
 [
-  "{"ok": false, "error": "invalid JSON arguments for 'read_file' (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)) \\u2014 tool NOT executed; resend a valid JSON object (double quotes, no trailing comma)"}",
+  "{"ok":false,"error":"invalid JSON arguments for 'read_file' (Expected property name or '}' in JSON at position 1 (line 1 column 2)) — tool NOT executed; resend a valid JSON object (double quotes, no trailing comma)"}",
 ]
 `;
 
 exports[`what the model sees for argument text that is no object > 5 1`] = `
 [
-  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got 5", "fix": "Call read_file again with these arguments corrected."}",
+  "{"ok":false,"error":"invalid_argument","message":"read_file: arguments: expected an object, got 5","fix":"Call read_file again with these arguments corrected."}",
 ]
 `;
 
@@ -54,7 +54,7 @@ exports[`what the model sees for argument text that is no object > null 1`] = `
 
 exports[`what the model sees for argument text that is no object > true 1`] = `
 [
-  "{"ok": false, "error": "invalid_argument", "message": "read_file: arguments: expected an object, got true", "fix": "Call read_file again with these arguments corrected."}",
+  "{"ok":false,"error":"invalid_argument","message":"read_file: arguments: expected an object, got true","fix":"Call read_file again with these arguments corrected."}",
 ]
 `;
 

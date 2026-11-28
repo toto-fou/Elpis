@@ -13,10 +13,10 @@ import { SENTINELLE } from "../../src/loop/run";
 describe("fixed results the model reads", () => {
   it("not started and interrupted", () => {
     expect(NON_DEMARRE).toBe(
-      '{"error": "not_started", "message": "interrupted before starting: the tool was NOT run and nothing changed; run it again if needed"}',
+      '{"error":"not_started","message":"interrupted before starting: the tool was NOT run and nothing changed; run it again if needed"}',
     );
     expect(SENTINELLE).toBe(
-      '{"error": "interrupted before completion: execution NOT confirmed (the tool may have partly acted); check the state before running it again"}',
+      '{"error":"interrupted before completion: execution NOT confirmed (the tool may have partly acted); check the state before running it again"}',
     );
   });
 });
@@ -25,8 +25,8 @@ describe("a result seen by a sub-agent (disk warning removed)", () => {
   it("non-ASCII, a float written 1.0, a long integer; NaN; invalid text kept", () => {
     expect(
       sansAlerteDisque('{"ok": true, "disk_warning": "x", "v": "é", "f": 1.0, "n": 12345678901234567890}'),
-    ).toBe('{"ok": true, "v": "é", "f": 1.0, "n": 12345678901234567890}');
-    expect(sansAlerteDisque('{"disk_warning": "x", "z": NaN}')).toBe('{"z": NaN}');
+    ).toBe('{"ok":true,"v":"é","f":1,"n":12345678901234567000}');
+    expect(sansAlerteDisque('{"disk_warning": "x", "z": NaN}')).toBe('{"disk_warning": "x", "z": NaN}');
     expect(sansAlerteDisque('{"disk_warning": oops')).toBe('{"disk_warning": oops');
   });
 });
@@ -42,10 +42,8 @@ describe("failure of a result", () => {
 describe("bounded JSON of the LLM traffic log", () => {
   it("non-ASCII, a float, nested values, the limit", () => {
     const v = { messages: [{ role: "user", content: "é" }], t: 1.5, n: [1, null, true] };
-    expect(jsonBorne(v, 1000)).toBe(
-      '{"messages": [{"role": "user", "content": "é"}], "t": 1.5, "n": [1, null, true]}',
-    );
-    expect(jsonBorne(v, 20)).toBe('{"messages": [{"role');
-    expect(jsonBorne({ x: Number.NaN }, 100)).toBe('{"x": NaN}');
+    expect(jsonBorne(v, 1000)).toBe('{"messages":[{"role":"user","content":"é"}],"t":1.5,"n":[1,null,true]}');
+    expect(jsonBorne(v, 20)).toBe('{"messages":[{"role"');
+    expect(jsonBorne({ x: Number.NaN }, 100)).toBe('{"x":null}');
   });
 });

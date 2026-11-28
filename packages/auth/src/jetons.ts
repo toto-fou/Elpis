@@ -9,12 +9,14 @@ import {
   bestEffort,
   comparePointsDeCode,
   intPy,
+  readEach,
+  readOne,
   strPy,
   safeSlice,
   veritePy,
 } from "@elpis/common";
 
-import { ownedTokenRowSchema, readRow, readRows, tokenRowSchema } from "./account-rows-schema";
+import { ownedTokenRowSchema, tokenRowSchema } from "./account-rows-schema";
 import type { TokenRow as Row } from "./account-rows-schema";
 import { accesPerimeDe, COLONNES_IDENTITE, compteSuspendu, JOINTURE_IDENTITE } from "./etat-compte";
 import type { PorteFraicheur } from "./etat-compte";
@@ -280,7 +282,7 @@ export async function resoudreJeton(
     return null;
   }
   if (!r) return null;
-  const lue = readRow(ownedTokenRowSchema, r, "personal token");
+  const lue = readOne(ownedTokenRowSchema, r, "[auth] personal token row refused");
   if (lue === null || lue.kind !== type || compteSuspendu(r)) return null;
   if (await accesPerimeDe(dep, r, maintenant(dep))) return null;
   const l = toToken(lue);
@@ -304,10 +306,10 @@ export async function resoudreJeton(
 
 export async function listerJetons(x: Executeur, userId: number, avecMasques = false): Promise<Jeton[]> {
   const sql = `SELECT ${COLONNES} FROM tool_tokens WHERE user_id=?${avecMasques ? "" : " AND kind<>'vision'"}`;
-  return readRows(
+  return readEach(
     tokenRowSchema,
     await x.all(`${sql} ORDER BY created_at DESC, id DESC`, [userId]),
-    "personal token",
+    "[auth] personal token row refused",
   ).map(toToken);
 }
 
@@ -316,7 +318,7 @@ export async function lireJeton(x: Executeur, userId: number, id: number): Promi
     id,
     userId,
   ]);
-  const lue = r ? readRow(tokenRowSchema, r, "personal token") : null;
+  const lue = r ? readOne(tokenRowSchema, r, "[auth] personal token row refused") : null;
   return lue === null ? null : toToken(lue);
 }
 

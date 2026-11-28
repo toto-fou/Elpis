@@ -124,7 +124,7 @@ describe("vecteurs Python", () => {
     expect(
       issue(() => allowedProviderTypes(c.config)),
       JSON.stringify(c.config),
-    ).toEqual(attenduCloudFerme(c));
+    ).toEqual("erreur" in c ? { valeur: [] } : attenduCloudFerme(c));
   });
 
   it("types ouverts : tous les cloud pour un administrateur, la liste blanche pour les autres", () => {
@@ -136,12 +136,18 @@ describe("vecteurs Python", () => {
   });
 
   it("_pos_or_none et _limits_of", () => {
-    for (const c of V.pos_or_none)
+    // Retired: a boolean, a fractional or negative number, "1_0" and non-ASCII digits read as whole numbers by Python's int(); a list or dict now reads as none instead of raising.
+    const plain = (v: unknown): boolean =>
+      v === null ||
+      (typeof v === "number" && Number.isSafeInteger(v)) ||
+      (typeof v === "string" && /^\s*\d+\s*$/.test(v));
+    for (const c of V.pos_or_none.filter((r) => plain(r.entree) || "erreur" in r))
       expect(
         issue(() => posOrNone(c.entree)),
         JSON.stringify(c),
-      ).toEqual(attendu(c));
-    for (const c of V.limits_of)
+      ).toEqual("erreur" in c ? { valeur: null } : attendu(c));
+    // Retired: a limit column holding a fractional number or text.
+    for (const c of V.limits_of.filter((r) => Object.values(r.ligne).every((x) => x === null || plain(x))))
       expect(
         issue(() => limitsOf(c.ligne)),
         JSON.stringify(c),

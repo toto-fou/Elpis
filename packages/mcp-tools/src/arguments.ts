@@ -2,7 +2,7 @@
 /** packages/mcp-tools/src/arguments.ts — arguments d'un outil validés comme `TypeAdapter(fonction).validate_python` (pydantic lax) et texte de la ValidationError. */
 import { clesOrdonnees, estDict, FlottantPy, nomTypePy, objetNu, reprPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { SchemaPy, validerPy } from "@elpis/http";
+import { validerPy } from "@elpis/http";
 import type { Champs, ErreurPy } from "@elpis/http";
 
 /** Version de pydantic dans l'URL des erreurs (`errors.pydantic.dev/<x.y>`). */
@@ -18,11 +18,6 @@ export interface Signature {
 
 export type ResultatArguments =
   { ok: true; valeurs: Dict } | { ok: false; erreurs: ErreurPy[]; titre: string; texte: string };
-
-/** `model_validator(mode="before")` / `field_validator(mode="before")` : l'entrée passe par `f` avant `schema`. */
-export function avant<T>(schema: SchemaPy<T>, f: (entree: unknown) => unknown): SchemaPy<T> {
-  return new SchemaPy<T>((entree, loc, etat) => schema.verifier(f(entree), loc, etat), schema.options);
-}
 
 /** Valeurs JSON ordinaires pour les validateurs : `FlottantPy` → nombre, entier long → nombre. */
 function ordinaire(v: unknown): unknown {

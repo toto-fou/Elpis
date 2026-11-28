@@ -4,6 +4,7 @@ import { readdir, stat } from "node:fs/promises";
 
 import { bestEffort, comparePointsDeCode, isErrno, safeSlice, strPy, warnThrottled } from "@elpis/common";
 import { config, pyJoin, racineDepot } from "@elpis/config";
+import type { TextPath } from "@elpis/config";
 import { FAMILY_CATEGORY, load as chargerManifeste } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
@@ -79,7 +80,7 @@ export function reglerSystemePourTests(remplacement: Partial<typeof reglages>): 
 }
 
 /** `CTX.override(chemin, défaut)`, défaut en cas d'erreur. */
-function surcharge(chemin: string, defaut: string): string {
+function surcharge(chemin: TextPath, defaut: string): string {
   return bestEffort("[prompts] context override", () => CTX.override(chemin, defaut)) ?? defaut;
 }
 

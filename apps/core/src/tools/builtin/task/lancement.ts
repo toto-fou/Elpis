@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/lancement.ts — appel `task` : lecture et refus avant lancement, cadre de l'enfant (lecture seule, session web, échéances), inscription parmi les runs actifs, puis run attendu ou détaché en fond. */
-import { estDict, estErreurAnnulation, intPy, pyJsonDumps, strPy, texteOu, safeSlice } from "@elpis/common";
+import { estErreurAnnulation, intPy, pyJsonDumps, strPy, safeSlice } from "@elpis/common";
+import { parseToolArguments } from "@elpis/mcp-tools";
 import type { SessionNavigateur } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -10,8 +11,6 @@ import { TASK_CHILD_TIMEOUT_S } from "../../../llm/constantes";
 import type { Priorite } from "../../../llm/scheduler";
 import type { AppelIntegre } from "../../catalogue";
 import { err } from "../../erreur-outil";
-import { lireArgsTache } from "./arguments";
-import type { ArgsTache } from "./arguments";
 import { bilanRefus } from "./bilan";
 import type { Bilan } from "./bilan";
 import { debutTrace } from "./concurrence";
@@ -29,6 +28,8 @@ import { pruneResumeStore, resumeLookup } from "./reprise";
 import type { AgentSpec } from "./roster";
 import { legendeSousLesYeux, plafondAtteint } from "./tour";
 import type { TourTaches } from "./tour";
+import { taskArgumentsSchema, taskIdentitySchema } from "./task-arguments-schema";
+import type { TaskArguments } from "./task-arguments-schema";
 
 /** Ce que l'appel demande, lu sans rien valider encore ; `agentType` devient celui de l'agent repris. */
 interface Demande {
@@ -44,21 +45,26 @@ interface Demande {
   readonly prioriteRun: Priorite;
 }
 
-/** Lecture brute de l'appel (entrée dans `task` en temps monotone et mural, champs texte, fond). */
-function lireDemande(t: TourTaches, args: Dict, appel: AppelIntegre | undefined): Demande {
+/** What the call asks for: entry into `task` (monotonic and wall clock), its text fields trimmed, background or not. */
+function lireDemande(
+  t: TourTaches,
+  a: Pick<TaskArguments, "description" | "prompt" | "subagent_type" | "task_id"> & {
+    readonly background?: boolean;
+  },
+  appel: AppelIntegre | undefined,
+): Demande {
   const debutMs = performance.now();
   const debutS = Date.now() / 1000;
-  const brut = estDict(args) ? args : {};
-  const agentType = texteOu(brut["subagent_type"], "").trim();
-  const fond = brut["background"] === true;
+  const agentType = a.subagent_type.trim();
+  const fond = a.background ?? false;
   return {
     debutMs,
     debutS,
     callId: appel?.callId ?? null,
     agentType,
-    prompt: texteOu(brut["prompt"], "").trim(),
-    taskId: texteOu(brut["task_id"], "").trim(),
-    description: safeSlice(texteOu(brut["description"], "").trim(), 0, 90) || agentType,
+    prompt: a.prompt.trim(),
+    taskId: (a.task_id ?? "").trim(),
+    description: safeSlice(a.description.trim(), 0, 90) || agentType,
     fond,
     delaiMaxS: fond ? reglagesAgents().background_timeout_s : TASK_CHILD_TIMEOUT_S,
     prioriteRun: fond ? "low" : t.priority,
@@ -122,16 +128,16 @@ function refusBudget(t: TourTaches, d: Demande, raison: string): Promise<string>
 }
 
 /** Cadre de l'enfant : lecture seule (celle du lancement pour une reprise), session web du compte si le réglage actuel de l'agent et l'administrateur la permettent (une reprise ne fait que la resserrer), budget, échéances depuis l'entrée dans `task`. */
-function cadrer(t: TourTaches, d: Demande, s: AgentSpec, lus: ArgsTache, resumed: Dict | null): Cadre {
+function cadrer(t: TourTaches, d: Demande, s: AgentSpec, lus: TaskArguments, resumed: Dict | null): Cadre {
   const o = t.o;
   const lectureSeule = lectureSeuleEffective(typeReglable(d.agentType), {
-    task: resumed !== null ? resumed["read_only"] === true : lus.readOnly,
+    task: resumed !== null ? resumed["read_only"] === true : lus.read_only,
     utilisateur: s.readOnlyUser,
   });
   const sessionCompte = s.userBrowser && (resumed === null || resumed["browser_session"] === "user");
   const sessionNavigateur: SessionNavigateur =
     sessionCompte && reglagesAgents().user_browser_session_allowed ? "user" : "isolated";
-  const dureeMax = Math.min(d.delaiMaxS, lus.maxSeconds ?? d.delaiMaxS);
+  const dureeMax = Math.min(d.delaiMaxS, lus.max_seconds ?? d.delaiMaxS);
   const echeanceDureMs = d.debutMs + dureeMax * 1000;
   const reserveS = reserveSouple(dureeMax);
   const signalTour = d.fond ? undefined : o.signal;
@@ -240,12 +246,13 @@ async function lancer(
   return lancerEnFond(r, () => executer(r));
 }
 
-/** Handler de `task` : refus avant lancement, cadre et préparation de l'enfant, puis son lancement. */
+/** The `task` handler: arguments read by their schema, refusals before launch, the child's frame and preparation, then its launch. */
 export async function handleTask(t: TourTaches, args: Dict, appel?: AppelIntegre): Promise<string> {
-  const d = lireDemande(t, args, appel);
+  const parsed = parseToolArguments("task", taskArgumentsSchema, args);
+  const d = lireDemande(t, parsed.ok ? parsed.value : taskIdentitySchema.parse(args), appel);
   t.legende.vue ??= legendeSousLesYeux(appel);
   const o = t.o;
-  if (!estDict(args)) return refusSimple(t, d, "bad_args", "task expects an object argument");
+  if (!parsed.ok) return refuser(t, d, parsed.refusal, bilanRefus("error"));
   if (!d.prompt)
     return refusSimple(t, d, "empty_prompt", "the task prompt is empty", {
       fix: "pass a complete, autonomous brief in `prompt`",
@@ -278,11 +285,9 @@ export async function handleTask(t: TourTaches, args: Dict, appel?: AppelIntegre
       fix: "pick one of the listed agent types",
       valid_choices: [...t.agents.keys()],
     });
-  const lus = lireArgsTache(args, { maxSecondsCap: d.delaiMaxS });
-  if ("erreur" in lus) return refusSimple(t, d, "bad_args", lus.erreur, { fix: lus.fix });
   const plein = plafondAtteint(t, resumed === null ? null : d.taskId);
   if (plein !== null) return refusBudget(t, d, plein);
-  const c = cadrer(t, d, s, lus, resumed);
+  const c = cadrer(t, d, s, parsed.value, resumed);
   if (d.agentType === "web") {
     const refus = await refusNavigateur(c, d);
     if (refus !== null) return refus;

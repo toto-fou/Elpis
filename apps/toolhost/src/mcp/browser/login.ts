@@ -15,6 +15,10 @@ import { dureeLiaisonMs, lierAuRelais, relaisDe } from "./bac";
 import { liaison } from "./liaisons";
 import type { LiaisonSession } from "./liaisons";
 import { applicables, conseilSecret, HORS_APPLICATION, refusSecret, resolutionDifferee } from "./secrets";
+import type { pwLoginArgumentsSchema } from "./browser-arguments-schema";
+import type { z } from "zod";
+
+type LoginArgs = z.output<typeof pwLoginArgumentsSchema>;
 
 /** Clés de cible que le service accepte pour une connexion (jamais xpath). */
 const CLES_CIBLE = [
@@ -93,8 +97,8 @@ async function secretDeConnexion(
 
 /** `pw_login` : pré-contrôle sans valeur, secret contrôlé contre le TLS de la session liée, puis connexion par le relais ; le modèle ne reprend la main qu'après le remplacement des onglets qui ont reçu le secret, la valeur n'est jamais rendue. */
 export function pwLogin(s: ServicesBrowser) {
-  return async (a: Dict, ctx: ContexteAppel): Promise<unknown> => {
-    const sid = typeof a["session_id"] === "string" ? a["session_id"].trim() : "";
+  return async (a: LoginArgs, ctx: ContexteAppel): Promise<unknown> => {
+    const sid = a.session_id.trim();
     if (!sid)
       return errPw("session_id_required", "", {
         message: "pw_login needs the session_id of a session opened for a secret.",
@@ -110,12 +114,12 @@ export function pwLogin(s: ServicesBrowser) {
         "This session was not opened for a vault secret by Elpis (no attached secret covered its start URL, or it was opened before a restart): pw_login needs the TLS policy of the secret's own session.",
         'Open the login page with pw_session(action="start", url=..., secret="<name>"), then call pw_login in that session.',
       );
-    const demande = typeof a["secret"] === "string" && a["secret"].trim() ? a["secret"].trim() : null;
+    const demande = a.secret.trim() || null;
     const nom = demande ?? (lien.kind === "web-login" ? lien.secret : null);
     const charge: Dict = { session_id: sid };
     for (const k of CIBLES) {
       const brut = a[k];
-      if (typeof brut !== "string" || !brut.trim()) continue;
+      if (!brut.trim()) continue;
       const c = cible(brut);
       if (c === null)
         return refusSecret(

@@ -14,11 +14,8 @@ import {
   pyParent,
   pyPath,
   realpathPy,
-  strPy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-
-import { trimWhiteSpace } from "./white-space";
 
 export { pyJoin, pyParent, pyPath, realpathPy };
 
@@ -78,13 +75,6 @@ export function withFallback<T>(
     expected,
   );
   return done ? (value as T) : fallback;
-}
-
-/** `None` and blank text mean absent; kept for the reader of context_config.json outside this package (apps/core/src/context/config-contexte.ts) until its schema. */
-export function asStr(v: unknown, defaut: string): string {
-  if (v === null || v === undefined) return defaut;
-  if (typeof v === "string") return trimWhiteSpace(v) ? v : defaut;
-  return strPy(v);
 }
 
 /** `_resolve_rel` : absolu gardé tel quel (normalisé, `..` compris), relatif résolu sous la racine. */

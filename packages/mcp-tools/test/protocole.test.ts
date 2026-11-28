@@ -2,12 +2,10 @@
 /** packages/mcp-tools/test/protocole.test.ts — scénarios protocolaires enregistrés sur local_mcp_server.py (vecteurs) rejoués sur le service TS (le Python d'origine est retiré). */
 import { existsSync, readdirSync } from "node:fs";
 
-import { validerPy } from "@elpis/http";
-import type { SchemaPy } from "@elpis/http";
 import { FAMILY_NAMES } from "@elpis/mcp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { ecartsSignature, schemaDAnnotation, signatureDuGolden } from "../src/goldens";
+import { ecartsSignature } from "../src/goldens";
 import { construireTable, VerificateurJetons } from "../src/jetons";
 import { ServeurOutils } from "../src/serveur";
 import type { Etape } from "./differentiel";
@@ -78,36 +76,6 @@ describe("goldens tools/list des familles", () => {
     expect(ecartsSignature(lireGolden("memory"), "session_search", sansLimite)).toEqual([
       "session_search : paramètres query,ref ≠ query,limit,ref",
     ]);
-  });
-
-  it("signatureDuGolden : paramètres, requis et défauts identiques à l'inputSchema publié par le Python (flottant `$f`, `None`, listes de dictionnaires)", () => {
-    const g = lireGolden("browser");
-    for (const d of g.outils) {
-      const nom = d["name"] as string;
-      const publie = d["inputSchema"] as {
-        properties: Record<string, Record<string, unknown>>;
-        required?: string[];
-      };
-      const sig = signatureDuGolden(g, nom);
-      expect(Object.keys(sig), nom).toEqual(Object.keys(publie.properties));
-      expect(
-        Object.keys(sig).filter((k) => !sig[k]?.options.defaut),
-        nom,
-      ).toEqual(publie.required ?? []);
-      for (const [k, schema] of Object.entries(sig))
-        if (schema.options.defaut)
-          expect(schema.options.defaut(), `${nom}.${k}`).toEqual(publie.properties[k]?.["default"]);
-    }
-    const wait = signatureDuGolden(g, "pw_wait");
-    expect([wait["seconds"]?.options.defaut?.(), wait["max_wait_s"]?.options.defaut?.()]).toEqual([0, 60]);
-    expect(signatureDuGolden(g, "pw_session")["load_state_id"]?.options.defaut?.()).toBeNull();
-    expect(signatureDuGolden(g, "pw_session")["username"]).toBeUndefined();
-    expect(
-      validerPy(signatureDuGolden(g, "pw_chain")["actions"] as SchemaPy<unknown>, [{ a: 1.5 }, "x"]).ok,
-    ).toBe(false);
-    expect(() => schemaDAnnotation("Tuple[int]")).toThrow(
-      "annotation Python non prise en charge : Tuple[int]",
-    );
   });
 });
 

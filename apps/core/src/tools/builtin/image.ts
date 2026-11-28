@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/image.ts — outil `generate_image` du tour : le modèle génère des images, plafonnées par tour, rangées comme celles du tour « Images » (llm_core/tools/image_tool.py). */
-import { bestEffort, intPy, pyJsonDumps, strPy, veritePy } from "@elpis/common";
+import { pyJsonDumps, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
+import { parseToolArguments } from "@elpis/mcp-tools";
 
 import type { SurEvenement } from "../../loop/evenements";
 import { journal } from "../../journal";
@@ -21,6 +22,8 @@ import { readBytes, validId } from "../../images/magasin";
 import type { RefImage } from "../../images/magasin";
 import { buildRequest, capabilities, generateAndStore, ProgressTracker } from "../../images/service";
 import type { OutilIntegre } from "../catalogue";
+import { generateImageArgumentsSchema } from "./image-arguments-schema";
+import { checkBuiltinArguments } from "./published-arguments";
 
 const log = journal("image");
 
@@ -57,6 +60,8 @@ export function definitionOutilImage(maxN: number): Dict {
   };
 }
 
+checkBuiltinArguments(definitionOutilImage(1), generateImageArgumentsSchema);
+
 /** Taille demandée : format × côté préféré, ou la taille fixe du moteur au format le plus proche. */
 export function tailleOutil(cfg: ConfigImage, ratio: string, side: number): string {
   const [w, h] = sizeForRatio(ratio, Math.min(side, cfg.max_side));
@@ -91,7 +96,11 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
   const appels = { n: 0, images: 0 };
   const emettre = async (ev: Dict): Promise<void> => void (await o.onEvent?.(ev));
 
-  const run = async (brut: unknown): Promise<string> => {
+  const run = async (brut: Dict): Promise<string> => {
+    const parsed = parseToolArguments(TOOL_NAME, generateImageArgumentsSchema, brut);
+    if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+    const { aspect_ratio: ratio, ref_image_id: ref } = parsed.value;
+    const prompt = parsed.value.prompt.trim();
     const live = getImageConfig();
     if (!imageReady(live)) return refus("Image engine disabled.");
     appels.n += 1;
@@ -99,32 +108,19 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
       return refus(
         `Limit reached: at most ${live.tool_max_calls} image generations per turn. Show the user what you have.`,
       );
-    const args: Dict =
-      brut !== null && typeof brut === "object" && !Array.isArray(brut) ? (brut as Dict) : {};
-    const prompt = strPy(veritePy(args["prompt"]) ? args["prompt"] : "").trim();
-    let ratio = strPy(veritePy(args["aspect_ratio"]) ? args["aspect_ratio"] : "1:1");
-    if (!(RATIOS as readonly string[]).includes(ratio)) ratio = "1:1";
-    let n: number;
-    n =
-      bestEffort(
-        "[tools] image count invalid, using 1",
-        () => intPy(veritePy(args["n"]) ? args["n"] : 1),
-        () => true,
-      ) ?? 1;
     const reste = effectiveMaxN(live) - appels.images;
     if (reste <= 0)
       return refus(
         `Limit reached: at most ${effectiveMaxN(live)} images per turn. Show the user what you have.`,
       );
-    n = Math.max(1, Math.min(n, reste));
+    const n = Math.max(1, Math.min(parsed.value.n, reste));
     appels.images += n;
     const t0 = performance.now();
     let refs: RefImage[];
     let meta: Dict;
     try {
       let source: Uint8Array | null = null;
-      const ref = args["ref_image_id"];
-      if (veritePy(ref)) {
+      if (ref) {
         if (!validId(ref)) throw new ImageError("Unknown ref_image_id.", { code: "invalid" });
         source = await readBytes(o.base, o.userId, ref);
         if (source === null)

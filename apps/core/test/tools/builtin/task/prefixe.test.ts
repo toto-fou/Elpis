@@ -356,7 +356,7 @@ describe("héritage d'un enfant `inherit` : valeurs choisies du parent, données
       expect(
         JSON.parse(await appeler({ subagent_type: "explore", prompt: "x", inherit: "oui" })),
       ).toMatchObject({
-        error: "bad_args",
+        error: "invalid_argument",
       });
     } finally {
       installerManifesteMcp(null);

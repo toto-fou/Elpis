@@ -232,15 +232,15 @@ describe("typage des arguments", () => {
     const mauvais: Dict[] = [
       { tool_categories: "fs" },
       { tool_categories: { fs: true } },
-      { thinking_mode: "false" },
-      { thinking_mode: 0 },
+      { thinking_mode: "maybe" },
+      { thinking_mode: 2 },
       { skills: "deploy" },
       { notify_on: ["all"] },
     ];
     for (const m of mauvais)
       expect(await appeler("bob", { ...BON, ...m }), JSON.stringify(m)).toMatchObject({ ok: false });
     expect(String((await appeler("bob", { ...BON, tool_categories: "fs" }))["message"])).toContain(
-      "must be a list",
+      'tool_categories: expected a list, got "fs"',
     );
     expect(await t.base.get("SELECT id FROM editor_routines")).toBeFalsy();
     expect(await appeler("bob", { ...BON, thinking_mode: true, skills: ["deploy"] })).toMatchObject({
@@ -272,19 +272,18 @@ describe("typage des arguments", () => {
 });
 
 describe("seconde barrière : corps forcé", () => {
-  it("jamais de routine active ni de champs réservés, sans passer par la liste CHAMPS", () => {
-    const corps = corpsForce(
-      {
-        ...BON,
-        enabled: true,
-        connector_id: 5,
-        trigger_after_id: 1,
-        mcp_servers: [{ type: "stdio", name: "x", command: "rm" }],
-        model: "gros-modele",
-        agents_enabled: true,
-      },
-      [],
-    );
+  it("jamais de routine active ni de champs réservés, sans passer par le schéma des arguments", () => {
+    const reserved = {
+      ...BON,
+      tool_categories: [],
+      enabled: true,
+      connector_id: 5,
+      trigger_after_id: 1,
+      mcp_servers: [{ type: "stdio", name: "x", command: "rm" }],
+      model: "gros-modele",
+      agents_enabled: true,
+    };
+    const corps = corpsForce(reserved, []);
     expect(corps["enabled"]).toBe(false);
     expect(corps["mcp_servers"]).toEqual([]);
     for (const k of ["connector_id", "trigger_after_id", "model", "agents_enabled"])

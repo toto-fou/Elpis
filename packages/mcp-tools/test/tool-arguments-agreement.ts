@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/tool-arguments-agreement.ts — checks a tool's argument schema against the JSON Schema published to the model (names, values of each published type and enum, defaults, required and unknown arguments, `null` where published; values of the other types, `null` elsewhere and text outside an enum refused; the lax forms accepted); the tests of each family call it. */
+/** packages/mcp-tools/test/tool-arguments-agreement.ts — checks a tool's argument schema against the JSON Schema published to the model (names, values of each published type and enum, defaults, required and unknown arguments, `null` where published; values of the other types, numbers outside the published bounds, `null` elsewhere and text outside an enum refused; the lax forms accepted); the tests of each family call it. */
 import { isDeepStrictEqual } from "node:util";
 
 import type { Dict } from "@elpis/common";
@@ -103,6 +103,11 @@ export function argumentsDisagreements(published: unknown, schema: ToolArguments
     const refusedForms: unknown[] = [];
     if (types.size > 0 && !types.has("null")) refusedForms.push(null);
     for (const [type, probe] of PROBES) if (types.size > 0 && !allowed(type, types)) refusedForms.push(probe);
+    for (const b of variants(p).filter((x) => x["type"] === "integer" || x["type"] === "number")) {
+      const step = b["type"] === "integer" ? 1 : 0.5;
+      if (typeof b["minimum"] === "number") refusedForms.push(b["minimum"] - step);
+      if (typeof b["maximum"] === "number") refusedForms.push(b["maximum"] + step);
+    }
     const items = isObject(p["items"]) ? typesOf(p["items"]) : new Set<string>();
     if (types.has("array") && items.size > 0)
       refusedForms.push(...PROBES.filter(([type]) => !allowed(type, items)).map(([, probe]) => [probe]));

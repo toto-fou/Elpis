@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: MIT
+/** packages/config/test/context-config-agreement.ts — forms of context_config.json on which the core and the tool host agree: for each file, the tools it switches off and the spill-over floor in tokens; the tests of each app check their own readers against it. */
+
+/** Tools the forms switch: each app's test serves or names these. */
+export const AGREEMENT_TOOLS: readonly string[] = ["x", "read_file", "_name", "_note"];
+
+const forms = (name: string, template: string, values: readonly string[]): [string, string][] =>
+  values.map((v) => [`${name} ${v}`, template.replaceAll("$F", v)]);
+
+/** Label and text of each file. */
+export const AGREEMENT_FILES: readonly (readonly [string, string])[] = [
+  ["empty file", "{}"],
+  ...forms("switch", '{"tools": {"x": {"enabled": $F}, "read_file": {"enabled": true}}}', [
+    "false",
+    "0",
+    "null",
+    '"false"',
+    '""',
+    '"off"',
+    '"x"',
+    "true",
+    "1",
+    '"oui"',
+  ]),
+  ["switch absent", '{"tools": {"x": {}}}'],
+  ...forms("entry", '{"tools": {"x": $F}}', [
+    "true",
+    "false",
+    '"false"',
+    "0",
+    "1",
+    "null",
+    '""',
+    '"x"',
+    "[]",
+    '"oui"',
+  ]),
+  ...forms("tools", '{"tools": $F}', [
+    '{"_name": {"enabled": false}, "_note": "a comment"}',
+    '{"_name": false, "_note": false}',
+    '"x"',
+    "[]",
+    "5",
+    "true",
+    "null",
+  ]),
+  ...forms("floor", '{"budgets": {"emit_cap_min_tokens": $F}}', [
+    "100",
+    "99.9",
+    '"100"',
+    "true",
+    '"1_000"',
+    '"\\u0661\\u0662"',
+    "1e20",
+    "Infinity",
+    "NaN",
+    '"x"',
+    "-5",
+    "null",
+  ]),
+];
+
+/** What both apps read from each file: the tools of `AGREEMENT_TOOLS` it switches off (sorted) and the floor in tokens. */
+export const AGREED: Readonly<Record<string, { readonly off: readonly string[]; readonly cap: number }>> = {
+  "empty file": { off: [], cap: 2400 },
+  "switch false": { off: ["x"], cap: 2400 },
+  "switch 0": { off: ["x"], cap: 2400 },
+  "switch null": { off: ["x"], cap: 2400 },
+  'switch "false"': { off: ["x"], cap: 2400 },
+  'switch ""': { off: ["x"], cap: 2400 },
+  'switch "off"': { off: ["x"], cap: 2400 },
+  'switch "x"': { off: ["x"], cap: 2400 },
+  "switch true": { off: [], cap: 2400 },
+  "switch 1": { off: [], cap: 2400 },
+  'switch "oui"': { off: [], cap: 2400 },
+  "switch absent": { off: [], cap: 2400 },
+  "entry true": { off: [], cap: 2400 },
+  "entry false": { off: ["x"], cap: 2400 },
+  'entry "false"': { off: ["x"], cap: 2400 },
+  "entry 0": { off: ["x"], cap: 2400 },
+  "entry 1": { off: [], cap: 2400 },
+  "entry null": { off: [], cap: 2400 },
+  'entry ""': { off: [], cap: 2400 },
+  'entry "x"': { off: ["x"], cap: 2400 },
+  "entry []": { off: ["x"], cap: 2400 },
+  'entry "oui"': { off: [], cap: 2400 },
+  'tools {"_name": {"enabled": false}, "_note": "a comment"}': { off: ["_name"], cap: 2400 },
+  'tools {"_name": false, "_note": false}': { off: [], cap: 2400 },
+  'tools "x"': { off: [], cap: 2400 },
+  "tools []": { off: [], cap: 2400 },
+  "tools 5": { off: [], cap: 2400 },
+  "tools true": { off: [], cap: 2400 },
+  "tools null": { off: [], cap: 2400 },
+  "floor 100": { off: [], cap: 100 },
+  "floor 99.9": { off: [], cap: 99 },
+  'floor "100"': { off: [], cap: 100 },
+  "floor true": { off: [], cap: 2400 },
+  'floor "1_000"': { off: [], cap: 2400 },
+  'floor "\\u0661\\u0662"': { off: [], cap: 2400 },
+  "floor 1e20": { off: [], cap: 2400 },
+  "floor Infinity": { off: [], cap: 2400 },
+  "floor NaN": { off: [], cap: 2400 },
+  'floor "x"': { off: [], cap: 2400 },
+  "floor -5": { off: [], cap: -5 },
+  "floor null": { off: [], cap: 2400 },
+};

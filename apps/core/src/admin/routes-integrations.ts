@@ -1,25 +1,15 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-integrations.ts — `/api/admin` des intégrations (tests du service RAG et du moteur vocal), des prompts système et du manifeste MCP (shared_infra/routes/admin/integrations.py, system_prompts.py, shared_infra/mcp/panel.py). */
-import {
-  bestEffort,
-  encodeUtf8Strict,
-  ErreurPython,
-  estDict,
-  estErreurPython,
-  estErreurValeur,
-  floatPy,
-  getPy,
-  HttpError,
-  JSONDecodeError,
-  maxPy,
-  minPy,
-  nomTypePy,
-  strPy,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, encodeUtf8Strict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import {
+  schemaCorpsEssaiRag,
+  schemaCorpsEssaiVoix,
+  schemaCorpsModelesVoix,
+  schemaCorpsPromptSysteme,
+} from "@elpis/contracts";
 import { httpsEnabled } from "@elpis/config";
+import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import {
   exportServers,
   invaliderMcp,
@@ -50,7 +40,6 @@ import { assembleSystemMessages, listKnownCategories, preview } from "../prompts
 import { ping, RagServiceError } from "../rag/client";
 import { hostFromSpec } from "../relay/hotes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { corpsJsonValeurs, entrees, nonFinisEnNul, py } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export interface DependancesAdminIntegrations {
@@ -65,59 +54,21 @@ function messageDe(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** `await request.json()` sous `except Exception` : corps illisible = `{}`. */
-function corpsTolere(req: FastifyRequest): unknown {
-  try {
-    return corpsJsonValeurs(req);
-  } catch (e) {
-    if (!(
-      e instanceof HttpError ||
-      e instanceof SyntaxError ||
-      e instanceof JSONDecodeError ||
-      estErreurValeur(e)
-    ))
-      throw e;
-    return {};
-  }
-}
-
 // ── Intégrations (integrations.py) ──────────────────────────────────────────
 
 /** `POST /api/admin/rag-service/test` : URL, jeton et délai du formulaire (sinon enregistrés), toujours 200. */
 async function testerRag(dep: DependancesAdminIntegrations, req: FastifyRequest): Promise<unknown> {
-  const data = corpsTolere(req);
-  const brute = getPy(data, "url");
-  const url = veritePy(brute) ? brute : "";
-  if (typeof url !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(url)}' object has no attribute 'strip'`);
-  const envoye = getPy(data, "token");
-  const jeton = envoye === MASQUE_SECRET ? null : envoye;
-  let delai = 5.0;
+  const data = parseBody(req, schemaCorpsEssaiRag.optional()) ?? {};
+  const jeton = data.token === MASQUE_SECRET ? null : (data.token ?? null);
+  const delai = Math.max(0.5, Math.min(data.timeout || 5.0, 30.0));
   try {
-    const t = getPy(data, "timeout");
-    delai = floatPy(veritePy(t) ? t : 5.0);
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-  }
-  delai = maxPy(0.5, minPy(delai, 30.0));
-  try {
-    const sante = await ping(
-      url.trim() || null,
-      jeton === null ? null : veritePy(jeton) ? strPy(jeton) : "",
-      delai,
-    );
-    return nonFinisEnNul({ ok: true, status: sante });
+    const sante = await ping((data.url ?? "").trim() || null, jeton, delai);
+    return { ok: true, status: sante };
   } catch (e) {
     if (e instanceof RagServiceError) return { ok: false, error: e.message };
     dep.journal.error({ err: e }, "[admin/rag-service/test] unexpected error");
     return { ok: false, error: `Erreur interne: ${messageDe(e)}` };
   }
-}
-
-/** Corps d'un test vocal : autre chose qu'un objet vaut `{}`. */
-function corpsVoix(req: FastifyRequest): Dict {
-  const data = corpsTolere(req);
-  return estDict(data) ? data : {};
 }
 
 // ── Prompts système (system_prompts.py) ─────────────────────────────────────
@@ -132,11 +83,11 @@ async function compterJetons(texte: string): Promise<[number, boolean]> {
 }
 
 async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
-  const { categories, user_prompt, query } = entrees(req, {
+  const { categories, user_prompt, query } = parseParams(req, {
     query: {
-      categories: py.str().defaut(""),
-      user_prompt: py.str().defaut(""),
-      query: py.str().defaut(""),
+      categories: textParam().default(""),
+      user_prompt: textParam().default(""),
+      query: textParam().default(""),
     },
   }).query;
   const actives = categories
@@ -161,7 +112,7 @@ async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
 }
 
 function lireCategorie(req: FastifyRequest): Dict {
-  const { category } = entrees(req, { path: { category: py.str() } }).path;
+  const { category } = parseParams(req, { path: { category: textParam() } }).path;
   const p = resoudreCategorie(category);
   if (!estFichier(p)) throw new HttpError(404, `${category}.md not found`);
   return lirePrompt(p, category);
@@ -169,11 +120,10 @@ function lireCategorie(req: FastifyRequest): Dict {
 
 /** `PUT …/{category}` : catégorie existante seulement (404 comme le GET), texte non vide gardé tel que saisi avec un `\n` final, 50 000 octets au plus, écriture atomique sans verrou. */
 async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
-  const { category } = entrees(req, { path: { category: py.str() } }).path;
+  const { category } = parseParams(req, { path: { category: textParam() } }).path;
   const p = resoudreCategorie(category);
   if (!estFichier(p)) throw new HttpError(404, `${category}.md not found`);
-  const brut = getPy(corpsJsonValeurs(req), "content");
-  if (typeof brut !== "string") throw new HttpError(400, "body.content must be a string");
+  const { content: brut } = parseBody(req, schemaCorpsPromptSysteme);
   if (!brut.trim())
     throw new HttpError(400, "content is empty — use DELETE if you really want to remove this category");
   if (encodeUtf8Strict(brut).length > MAX_FILE_BYTES)
@@ -212,13 +162,13 @@ async function vueManifeste(): Promise<Dict> {
 
 /** `GET …/export` : bloc `mcpServers` prêt à coller ; le jeton de service seulement sur `with_token=1` ; `omis` = entrées sans ce transport, en SSE d'après le `/manifest` de l'hôte (écarts : absents en Python). */
 async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
-  const q = entrees(req, {
+  const q = parseParams(req, {
     query: {
-      transport: py.str().defaut("http"),
-      base_url: py.str().defaut(""),
-      scope: py.str().defaut("toolhost"),
-      with_token: py.int().defaut(0),
-      prefix: py.str().defaut(""),
+      transport: textParam().default("http"),
+      base_url: textParam().default(""),
+      scope: textParam().default("toolhost"),
+      with_token: intParam().default(0),
+      prefix: textParam().default(""),
     },
   }).query;
   const m = load();
@@ -263,10 +213,10 @@ export function creerFamilleAdminIntegrations(dep: DependancesAdminIntegrations)
     routes: [
       route("POST", "/api/admin/rag-service/test", (req) => testerRag(dep, req)),
       route("POST", "/api/admin/voice/test", async (req) =>
-        nonFinisEnNul(await testerVoix(corpsVoix(req), httpsEnabled(), dep.journal)),
+        testerVoix(parseBody(req, schemaCorpsEssaiVoix.optional()) ?? {}, httpsEnabled(), dep.journal),
       ),
       route("POST", "/api/admin/voice/models", async (req) =>
-        nonFinisEnNul(await modelesVoix(corpsVoix(req), dep.journal)),
+        modelesVoix(parseBody(req, schemaCorpsModelesVoix.optional()) ?? {}, dep.journal),
       ),
       route("GET", "/api/admin/system-prompts", () => listerPromptsSysteme()),
       route("GET", "/api/admin/system-prompts/_template", () => {

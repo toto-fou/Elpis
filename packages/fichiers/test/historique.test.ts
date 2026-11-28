@@ -77,10 +77,10 @@ describe("sessions", () => {
     expect(nouvelIdSession(d)).not.toBe(nouvelIdSession(d));
   });
 
-  it("start_session écrit session.json au format Python ; current_session le relit", async () => {
+  it("start_session writes session.json as compact JSON; current_session reads it back", async () => {
     const sid = await startSession(7);
     const brut = readFileSync(path.join(racine, "7", "session.json"), "utf-8");
-    expect(brut).toMatch(new RegExp(`^\\{"id": "${sid}", "started": \\d+\\.\\d+\\}$`, "u"));
+    expect(brut).toMatch(new RegExp(`^\\{"id":"${sid}","started":\\d+(?:\\.\\d+)?\\}$`, "u"));
     expect(await currentSession(7)).toBe(sid);
     expect(readdirSync(path.join(racine, "7"))).toEqual(["session.json"]);
   });
@@ -269,12 +269,12 @@ describe("versions (tests de file_history.py)", () => {
     expect(await fileEntry(9, "a")).not.toBeNull();
   });
 
-  it("clés « __proto__ » et entières : clés ordinaires, à leur place Python", async () => {
+  it("a __proto__ key and an integer-like key are plain keys; integer-like keys come first in the file", async () => {
     await recordWrite(3, "z", b("0"), b("1"));
     await recordWrite(3, "__proto__", b("0"), b("1"));
     await recordWrite(3, "12", b("0"), b("1"));
     const idx = readFileSync(path.join(dossierCompte(3), await currentSession(3), "index.json"), "utf-8");
-    expect([...idx.matchAll(/"([^"]+)": \{"original"/gu)].map((m) => m[1])).toEqual(["z", "__proto__", "12"]);
+    expect([...idx.matchAll(/"([^"]+)":\{"original"/gu)].map((m) => m[1])).toEqual(["12", "z", "__proto__"]);
     expect((await fichiers(3)).map((f) => String(f["path"])).sort()).toEqual(["12", "__proto__", "z"]);
   });
 

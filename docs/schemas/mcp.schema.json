@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elpis.local/schemas/mcp.schema.json",
-  "title": "Manifeste mcp.json — serveurs d'outils par défaut (Elpis)",
-  "description": "Format des clients MCP courants (mcpServers) + extension x-elpis par entrée. Une famille d'outils = une entrée = un endpoint par transport. Voir docs/mcp-endpoints-par-serveur-design-2026-09-12.md.",
+  "title": "mcp.json manifest — default tool servers (Elpis)",
+  "description": "MCP clients' mcpServers format plus an x-elpis extension per entry. One tool family = one entry = one endpoint per transport. At least one of mcpServers and servers is expected.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -10,7 +10,8 @@
     },
     "version": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 1,
+      "maximum": 9007199254740991
     },
     "mcpServers": {
       "$ref": "#/$defs/servers"
@@ -20,6 +21,9 @@
     },
     "sandboxHosts": {
       "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
       "additionalProperties": {
         "type": "object",
         "properties": {
@@ -30,8 +34,8 @@
             "type": "string"
           },
           "relay": {
-            "type": "boolean",
-            "description": "main relaie /api/sandbox/*, /api/terminal/*, /ws/terminal*, captures et trames vers cet hôte, même en loopback"
+            "description": "main relays /api/sandbox/*, /api/terminal/*, /ws/terminal*, captures and frames to this host, even on loopback",
+            "type": "boolean"
           },
           "families": {
             "$ref": "#/$defs/familyList"
@@ -39,8 +43,35 @@
           "serve": {
             "$ref": "#/$defs/serve"
           }
-        },
-        "additionalProperties": true
+        }
+      }
+    },
+    "toolHosts": {
+      "description": "Tool hosts (alias of sandboxHosts): origin, service token, serve block.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          },
+          "relay": {
+            "description": "main relays /api/sandbox/*, /api/terminal/*, /ws/terminal*, captures and frames to this host, even on loopback",
+            "type": "boolean"
+          },
+          "families": {
+            "$ref": "#/$defs/familyList"
+          },
+          "serve": {
+            "$ref": "#/$defs/serve"
+          }
+        }
       }
     },
     "placement": {
@@ -57,82 +88,14 @@
         "host": {
           "type": "string"
         }
-      },
-      "additionalProperties": true
-    },
-    "toolHosts": {
-      "description": "Hôtes d'outils (alias de sandboxHosts) : origine, jeton de service, bloc serve.",
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "url": {
-            "type": "string"
-          },
-          "token": {
-            "type": "string"
-          },
-          "families": {
-            "$ref": "#/$defs/familyList"
-          },
-          "serve": {
-            "$ref": "#/$defs/serve"
-          }
-        },
-        "additionalProperties": true
       }
     }
   },
-  "oneOf": [
-    {
-      "required": [
-        "mcpServers"
-      ]
-    },
-    {
-      "required": [
-        "servers"
-      ]
-    }
-  ],
-  "additionalProperties": true,
   "$defs": {
-    "familyName": {
-      "type": "string",
-      "enum": [
-        "fs",
-        "shell",
-        "git",
-        "chart",
-        "office",
-        "memory",
-        "skill",
-        "skill_run",
-        "todo",
-        "browser",
-        "desktop"
-      ]
-    },
-    "familyList": {
-      "oneOf": [
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/familyName"
-          }
-        },
-        {
-          "type": "string",
-          "description": "grammaire all / a,b / all,-x"
-        },
-        {
-          "type": "boolean"
-        }
-      ]
-    },
     "servers": {
       "type": "object",
       "propertyNames": {
+        "type": "string",
         "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
       },
       "additionalProperties": {
@@ -147,9 +110,12 @@
           "enum": [
             "http",
             "streamable-http",
+            "streamable_http",
+            "streamablehttp",
             "sse",
             "stdio",
             "inprocess",
+            "in-process",
             "remote",
             "local"
           ]
@@ -159,8 +125,15 @@
         },
         "headers": {
           "type": "object",
-          "additionalProperties": {
+          "propertyNames": {
             "type": "string"
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ]
           }
         },
         "command": {
@@ -169,13 +142,23 @@
         "args": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": [
+              "string",
+              "number"
+            ]
           }
         },
         "env": {
           "type": "object",
-          "additionalProperties": {
+          "propertyNames": {
             "type": "string"
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "null"
+            ]
           }
         },
         "description": {
@@ -215,16 +198,13 @@
               "type": "string"
             },
             "fallback": {
-              "description": "Repli stdio. Absent sur une entrée toolhost réseau = dérivé (node apps/toolhost/dist/main.mjs --stdio --families …) ; false = aucun repli.",
-              "oneOf": [
+              "anyOf": [
                 {
                   "type": "object",
                   "properties": {
                     "type": {
                       "type": "string",
-                      "enum": [
-                        "stdio"
-                      ]
+                      "const": "stdio"
                     },
                     "command": {
                       "type": "string"
@@ -232,13 +212,23 @@
                     "args": {
                       "type": "array",
                       "items": {
-                        "type": "string"
+                        "type": [
+                          "string",
+                          "number"
+                        ]
                       }
                     },
                     "env": {
                       "type": "object",
-                      "additionalProperties": {
+                      "propertyNames": {
                         "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": [
+                          "string",
+                          "number",
+                          "null"
+                        ]
                       }
                     }
                   },
@@ -251,17 +241,21 @@
                   "type": "boolean",
                   "const": false
                 }
-              ]
+              ],
+              "description": "Stdio fallback. Absent on a network toolhost entry = derived; false = none."
             },
             "prompt_fragments": {
               "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
               "additionalProperties": {
                 "type": "string"
               }
             },
             "host": {
-              "type": "string",
-              "description": "Clé dans toolHosts / sandboxHosts."
+              "description": "Key in toolHosts / sandboxHosts.",
+              "type": "string"
             },
             "serve": {
               "$ref": "#/$defs/serve"
@@ -269,8 +263,24 @@
           },
           "additionalProperties": false
         }
-      },
-      "additionalProperties": true
+      }
+    },
+    "familyList": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "string",
+          "description": "grammar all / a,b / all,-x"
+        },
+        {
+          "type": "boolean"
+        }
+      ]
     },
     "serve": {
       "type": "object",
@@ -293,6 +303,7 @@
           "maximum": 65535
         },
         "transports": {
+          "description": "Transports served simultaneously by the host (default: http + sse).",
           "type": "array",
           "items": {
             "type": "string",
@@ -301,8 +312,7 @@
               "streamable-http",
               "sse"
             ]
-          },
-          "description": "Transports servis simultanément par l'hôte (défaut : http + sse)."
+          }
         }
       },
       "additionalProperties": false

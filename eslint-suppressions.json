@@ -1192,7 +1192,7 @@
   },
   "apps/core/src/relay/hotes.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/src/relay/http-routes.ts": {
@@ -4241,17 +4241,12 @@
   },
   "packages/mcp/src/invalidation.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/mcp/src/manifeste.ts": {
     "elpis/no-python-shim": {
-      "count": 10
-    }
-  },
-  "packages/mcp/src/origines.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
+      "count": 3
     }
   },
   "packages/mcp/src/outils.ts": {
@@ -4262,11 +4257,6 @@
   "packages/mcp/src/pool.ts": {
     "elpis/no-python-shim": {
       "count": 7
-    }
-  },
-  "packages/mcp/src/registre-local.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
     }
   },
   "packages/mcp/src/schema-json.ts": {

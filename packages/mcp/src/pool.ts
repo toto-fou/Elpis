@@ -28,6 +28,7 @@ import {
 import { BUILTIN_SENTINEL } from "./manifeste";
 import type { ConfigMcp } from "./manifeste";
 import { deConfiance, journalDe } from "./ports";
+import type { ToolCallResult } from "./tool-result";
 
 export { estAnnulationDemandee as estAnnulation };
 
@@ -64,7 +65,7 @@ export interface ClientMcp {
   readonly correle: boolean;
   connecter(signal: AbortSignal): Promise<void>;
   listerOutils(signal: AbortSignal): Promise<OutilMcp[]>;
-  appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<unknown>;
+  appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<ToolCallResult>;
   fermer(): Promise<void>;
   /** Liste partielle (une famille d'un hôte d'outils manque) : relistée après `relisteIncompletS`, sans attendre le TTL. */
   incomplet?(): boolean;
@@ -441,7 +442,12 @@ export class PoolMcp {
   }
 
   /** Appel d'outil : garde bornée (file), exécution bornée, reconnexion sur rupture de tuyau seulement, rejeu si sûr. */
-  async callTool(cfg: ConfigMcp, toolName: string, args: Dict, options: OptionsAppel = {}): Promise<unknown> {
+  async callTool(
+    cfg: ConfigMcp,
+    toolName: string,
+    args: Dict,
+    options: OptionsAppel = {},
+  ): Promise<ToolCallResult> {
     const key = makeKey(cfg);
     const { signal, queueTimeoutS } = options;
     const nom = nomCfg(cfg, "?");
@@ -539,7 +545,7 @@ export class PoolMcp {
     toolName: string,
     args: Dict,
     options: OptionsAppel,
-  ): Promise<unknown> {
+  ): Promise<ToolCallResult> {
     const delai = options.execTimeoutS;
     const borne = signalBorne(options.signal, delai === null || delai === undefined ? null : delai * 1000);
     try {

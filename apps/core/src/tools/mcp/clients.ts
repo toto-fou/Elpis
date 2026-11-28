@@ -54,15 +54,23 @@ import {
   ROLE_APP,
   ROLE_TOOLHOST,
   sharedId,
+  toolCallResultSchema,
 } from "@elpis/mcp";
-import type { ClientMcp, ConfigMcp, OptionsAppelClient, OutilMcp, SurJournal } from "@elpis/mcp";
+import type {
+  ClientMcp,
+  ConfigMcp,
+  OptionsAppelClient,
+  OutilMcp,
+  SurJournal,
+  ToolCallResult,
+} from "@elpis/mcp";
 import { blockRemoteUrlReason } from "@elpis/security";
 import type { Resolveur } from "@elpis/security";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport, SseError } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { CallToolResultSchema, LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
 import * as z from "zod/v4";
 
 import { CTX } from "../../context/config-contexte";
@@ -401,11 +409,6 @@ const ListeOutilsPermissive = z.looseObject({
   nextCursor: z.string().nullish(),
 });
 
-/** `CallToolResult` du SDK, `structuredContent: null` accepté comme pydantic. */
-const ResultatAppelPermissif = CallToolResultSchema.extend({
-  structuredContent: z.record(z.string(), z.unknown()).nullish(),
-});
-
 /** Validateur de sortie d'un outil, compilé au premier appel : schéma, texte (clé de réutilisation, `null` hors bornes), validateur (`null` : sortie non validée). */
 interface Sortie {
   schema: Dict;
@@ -537,7 +540,7 @@ abstract class ClientMcpReseau implements ClientMcp {
   }
 
   /** Appel d'outil : `_meta` transmis tel quel, progression et logs rendus à cet appel ; sortie structurée validée comme le SDK Python. */
-  async appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<unknown> {
+  async appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<ToolCallResult> {
     const client = this.exiger();
     const jeton = this.routeur.register(logCallToken(options.meta), nom, options.onLog ?? null);
     try {
@@ -545,7 +548,7 @@ abstract class ClientMcpReseau implements ClientMcp {
       if (veritePy(options.meta) && options.meta) params._meta = { ...options.meta };
       const progression = options.onProgress;
       const resultat = await course(
-        client.request({ method: "tools/call", params }, ResultatAppelPermissif, {
+        client.request({ method: "tools/call", params }, toolCallResultSchema, {
           timeout: SANS_DELAI_MS,
           ...(this.annulable && options.signal ? { signal: options.signal } : {}),
           ...(progression
@@ -871,7 +874,7 @@ export class ClientMcpParFamille implements ClientMcp {
   }
 
   /** Appel routé vers la connexion de sa famille ; une coupure rouvre cette famille seule, rejoue si la requête n'est pas partie ou si l'outil le permet, sinon rend une erreur de famille. */
-  async appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<unknown> {
+  async appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<ToolCallResult> {
     const f = this.route.get(nom);
     const c = this.familles.find(([x]) => x === f)?.[1];
     if (f === undefined || c === undefined) {

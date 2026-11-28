@@ -425,6 +425,8 @@ const llm = section({
   detach_run_on_disconnect: flag(false),
   ctx_image_token_cost: int(1500),
   scheduling_mode: text("auto"),
+  /** Cap of one run journal, in MB (1 MB at least). */
+  run_journal_max_mb: decimal(64),
   /** Provider types an account that is not an administrator may add as a personal connector; absent or unreadable: none. */
   allowed_provider_types: list(TEXT_FORM, "expected text"),
   compression: section({

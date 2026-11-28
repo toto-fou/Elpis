@@ -23,16 +23,14 @@ import {
   bestEffort,
   estAlnumPy,
   estDict,
-  floatPy,
   isErrno,
   pyJsonDumps,
   pyJsonLoads,
-  veritePy,
   versFlottantPy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configView } from "@elpis/config";
+import { configFile } from "@elpis/config";
 
 import { journal } from "../journal";
 import { cheminExecution } from "../llm/acces-moteurs";
@@ -157,18 +155,10 @@ function joinParts(ev: EnAttente): Dict {
   return out;
 }
 
-/** `llm.run_journal_max_mb` (64 Mo par défaut, 1 Mo au moins). */
+/** `llm.run_journal_max_mb` (64 MB by default, 1 MB at least). */
 function maxBytes(): number {
   if (reglages.maxBytes !== null) return reglages.maxBytes();
-  let mb: number;
-  try {
-    const llm = configView()["llm"];
-    if (veritePy(llm) && !estDict(llm)) throw new TypeError("llm");
-    const v = estDict(llm) && "run_journal_max_mb" in llm ? llm["run_journal_max_mb"] : 64;
-    mb = floatPy(veritePy(v) ? v : 64);
-  } catch {
-    mb = 64;
-  }
+  const mb = configFile().llm.run_journal_max_mb;
   return Math.trunc((mb > 1 ? mb : 1) * 1024 * 1024);
 }
 

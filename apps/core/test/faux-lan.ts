@@ -101,11 +101,7 @@ export class FauxLan {
   }
 }
 
-/** Adresse d'un port qui n'écoute plus (connexion refusée). */
+/** Address where nothing listens (connection refused): port 1 is privileged, so no test running in parallel can bind it. */
 export async function portFerme(): Promise<string> {
-  const s = createServer();
-  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
-  const port = (s.address() as AddressInfo).port;
-  await new Promise<void>((ok) => s.close(() => ok()));
-  return `http://127.0.0.1:${port}`;
+  return "http://127.0.0.1:1";
 }

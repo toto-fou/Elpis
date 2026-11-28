@@ -2,7 +2,6 @@
 /** apps/toolhost/src/office/xlsx.ts — classeur .xlsx lu en flux (sandbox/office_xlsx.py) : feuilles, `<dimension>`, chaînes partagées, formats, valeurs « telles qu'affichées ». */
 import {
   arrondiEntierPy,
-  ErreurPython,
   fixePy,
   journalDe,
   pyJoin,
@@ -65,6 +64,11 @@ const EPOQUE_1904 = 695_056;
 const ORDINAL_1970 = 719_163;
 const ORDINAL_MAX = 3_652_059;
 const log = journalDe("office");
+
+/** A number a cell holds that has no integer or date form (not finite, or beyond the day range); the cell is then shown as written. */
+class SpreadsheetNumberError extends Error {
+  override name = "SpreadsheetNumberError";
+}
 
 /** `XlsxError` : classeur illisible (partie absente, entités refusées). */
 export class ErreurXlsx extends Error {
@@ -482,11 +486,9 @@ export function compileFormats(codes: readonly string[]): Format[] {
   });
 }
 
-/** `int(x)` exact d'un flottant fini (sinon ValueError / OverflowError). */
+/** Exact integer of a finite float; a non-finite one is refused. */
 function entierExact(x: number): bigint {
-  if (Number.isNaN(x)) throw new ErreurPython("ValueError", "cannot convert float NaN to integer");
-  if (!Number.isFinite(x))
-    throw new ErreurPython("OverflowError", "cannot convert float infinity to integer");
+  if (!Number.isFinite(x)) throw new SpreadsheetNumberError(`cannot convert ${x} to an integer`);
   return BigInt(Math.trunc(x));
 }
 
@@ -524,7 +526,6 @@ function modf(x: number): [number, number] {
 
 /** Microsecondes de `timedelta(days=x)` (C : partie entière exacte, fraction en double, reste arrondi au pair). */
 export function microsDeJours(jours: number): bigint {
-  if (Number.isNaN(jours)) throw new ErreurPython("ValueError", "cannot convert float NaN to integer");
   const [frac, ent] = modf(jours);
   let x = entierExact(ent) * US_JOUR;
   if (frac !== 0) {
@@ -542,7 +543,7 @@ export function microsDeJours(jours: number): bigint {
   }
   const j = x >= 0n ? x / US_JOUR : -((-x + US_JOUR - 1n) / US_JOUR);
   if (j > 999_999_999n || j < -999_999_999n)
-    throw new ErreurPython("OverflowError", "days must have magnitude <= 999999999");
+    throw new SpreadsheetNumberError("days must have magnitude <= 999999999");
   return x;
 }
 
@@ -560,8 +561,7 @@ export function fmtDate(serial: number, fmt: Format, date1904: boolean): string 
   try {
     us = microsDeJours(serial);
   } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "OverflowError" || e.type === "ValueError"))
-      return fmtNumber(serial, GENERAL);
+    if (e instanceof SpreadsheetNumberError) return fmtNumber(serial, GENERAL);
     throw e;
   }
   const jourUs = us >= 0n ? us / US_JOUR : -((-us + US_JOUR - 1n) / US_JOUR);
@@ -594,7 +594,7 @@ export function formatValue(
   try {
     return f.isDate ? fmtDate(valeur, f, date1904) : fmtNumber(valeur, f);
   } catch (e) {
-    if (e instanceof ErreurPython) return raw;
+    if (e instanceof SpreadsheetNumberError) return raw;
     throw e;
   }
 }

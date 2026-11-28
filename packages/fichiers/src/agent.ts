@@ -107,6 +107,8 @@ export const reglagesAgent = {
   echecS: 30.0,
   /** `hello`, lecture comprise. */
   sondeS: 2.0,
+  /** Wait for the old agent to go away after a version relaunch request. */
+  relanceS: 5.0,
   /** Une opération, flux compris. */
   delaiTotalS: 600.0,
   /** Silence toléré en lisant une réponse. */
@@ -1482,7 +1484,8 @@ export class AgentClient implements AgentBac {
           `[agent] ${this.socketPath} : version ${tronquerPy(version ?? "inconnue", 32)}, attendue ${attendue} → relance`,
         );
         await this.arreterAgent(version);
-        for (let i = 0; i < 100; i++) {
+        const echeance = performance.now() / 1000 + reglagesAgent.relanceS;
+        while (performance.now() / 1000 < echeance) {
           if ((await this.sonder())[0] === null) break;
           await dormir(50);
         }

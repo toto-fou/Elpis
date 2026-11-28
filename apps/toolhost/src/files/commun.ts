@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
 import { bacDuCompte } from "@elpis/sandbox";
-import { comparePointsDeCode, ErreurPython } from "@elpis/common";
+import { comparePointsDeCode } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import { AgentClient, AgentError, parAgent as parAgentFichiers } from "@elpis/fichiers";
 import type { GrepFileHit, GrepHit, ListEntry, SourceGit, StatEntry } from "@elpis/fichiers";
@@ -78,16 +78,11 @@ export function parAgent<T>(libelle: string, op: () => Promise<T>): Promise<T> {
   return parAgentFichiers(undefined, libelle, op);
 }
 
-/** `(e,) = await agent.stat([rel], …)` : une entrée exactement (sinon ValueError de Python, panne 500). */
+/** The one entry of a stat answer; an agent that answers another count is a failure (500). */
 export function une(entrees: readonly StatEntry[]): StatEntry {
   const [e] = entrees;
   if (entrees.length !== 1 || e === undefined)
-    throw new ErreurPython(
-      "ValueError",
-      entrees.length > 1
-        ? "too many values to unpack (expected 1)"
-        : `not enough values to unpack (expected 1, got ${entrees.length})`,
-    );
+    throw new Error(`stat of the agent: ${entrees.length} entries for one requested`);
   return e;
 }
 

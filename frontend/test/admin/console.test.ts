@@ -1148,6 +1148,36 @@ describe("setupAdmin", () => {
     });
   });
 
+  it("one machine written alone is a list of one: shown, kept when a machine is added, and saved with the page's starting values", async () => {
+    const sent: { changes: { path: string; from?: unknown; to?: unknown }[] }[] = [];
+    const alone = { name: "solo", os: "win", agent_url: "http://10.0.0.5:8765", agent_token: "********" };
+    const { A } = monter((url, init) => {
+      if (url.startsWith("/api/admin/config-file"))
+        return json({ content: JSON.stringify({ desktop: { targets: alone } }) });
+      if (url === "/api/admin/config" && init?.method === "PATCH") sent.push(JSON.parse(String(init.body)));
+      return json({ ok: true, applied: 1 });
+    });
+    await A.loadAdminConfig("main");
+    A.adminTab.value = "vision";
+    const form = A.configForm.value as unknown as { desktop: { targets: Record<string, unknown>[] } };
+    expect(form.desktop.targets).toEqual([alone]);
+    expect(A.adminPageChanges.value).toEqual([]);
+    A.addDesktopTarget();
+    Object.assign(form.desktop.targets[1] ?? {}, {
+      name: "new",
+      agent_url: "http://10.0.0.6:8765",
+      agent_token: "typed",
+    });
+    expect(await A.saveAdminPage()).toBe(true);
+    const added = [alone, { ...form.desktop.targets[1] }];
+    (form.desktop.targets[0] ?? {}).os = "linux";
+    expect(await A.saveAdminPage()).toBe(true);
+    expect(sent.map((s) => s.changes)).toEqual([
+      [{ path: "desktop.targets", from: alone, to: added }],
+      [{ path: "desktop.targets", from: added, to: [{ ...alone, os: "linux" }, added[1]] }],
+    ]);
+  });
+
   it("une page sans modification ne propose rien à enregistrer ; la garde de sortie laisse partir", async () => {
     const { A } = monter(() => json({}));
     expect(A.adminDirtyCount.value).toBe(0);

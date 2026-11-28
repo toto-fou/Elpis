@@ -13,15 +13,17 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/mcp-tools";
+import { ErreurCheminBac } from "@elpis/security";
 
 import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
 import { compilePattern, PatternError } from "./pattern";
 import { redactedCause } from "../../redacted-cause";
+import { ToolRefusal } from "../../tool-refusal";
 
-/** `ValueError` levée par le moteur (message lu par `_edit_err`). */
-export class ErreurEdition extends Error {
-  override readonly name = "ValueError";
+/** Refusal of the edit engine (message read by `_edit_err`). */
+export class ErreurEdition extends ToolRefusal {
+  override name = "ErreurEdition";
 
   readonly extra: Dict;
 
@@ -56,14 +58,14 @@ function lignesMessage(d: Dict): string {
   return `lines ${occ.map((o) => o.line).join(", ")}${(d["total"] as number) > occ.length ? ", …" : ""}`;
 }
 
-/** `ValueError` de Python : du moteur, ou d'un `int()` sur une valeur reçue. */
+/** A failure the fs tools answer with its message: a refusal, a coercion failure of a received value (intPy), an unreadable JSON, a codec error other than an unknown codec, a path that cannot be resolved. */
 export function estValueError(e: unknown): e is Error {
   return (
-    e instanceof ErreurEdition ||
+    e instanceof ToolRefusal ||
     (e instanceof ErreurPython && e.type === "ValueError") ||
     (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
-    (e instanceof ErreurCodec && e.name !== "LookupError") ||
-    (e instanceof Error && e.name === "SandboxPathError")
+    (e instanceof ErreurCodec && e.kind !== "lookup") ||
+    e instanceof ErreurCheminBac
   );
 }
 
@@ -462,11 +464,10 @@ function action(ed: unknown): string {
   return texteOuVide(ed["action"], "strip").trim().toLowerCase();
 }
 
-/** `(x or "")` d'une chaîne attendue ; un autre type lève l'AttributeError de la méthode appelée ensuite. */
+/** `(x or "")` d'une chaîne attendue ; un autre type lève un `TypeError` au texte de la méthode appelée ensuite. */
 function texteOuVide(v: unknown, methode = "lower"): string {
   if (v === null || v === undefined || v === "" || v === false || v === 0) return "";
-  if (typeof v !== "string")
-    throw new ErreurPython("AttributeError", `'${nomType(v)}' object has no attribute '${methode}'`);
+  if (typeof v !== "string") throw new TypeError(`'${nomType(v)}' object has no attribute '${methode}'`);
   return v;
 }
 
@@ -483,8 +484,7 @@ function entierOu(ed: Dict, cle: string, defaut: number): number {
 }
 
 /** `_norm_edit_crlf` : champs texte d'une édition de `multi` ramenés en LF. */
-export function normEditionCrlf(ed: unknown): unknown {
-  if (!estDict(ed)) return ed;
+export function normEditionCrlf(ed: Dict): Dict {
   const sortie: Dict = { ...ed };
   for (const k of ["old_str", "new_str", "content", "replacement", "anchor_str"])
     if (typeof sortie[k] === "string") sortie[k] = (sortie[k] as string).replaceAll("\r\n", "\n");
@@ -499,9 +499,9 @@ function strEdit(x: unknown): string {
 }
 
 /** `_order_multi_edits` : éditions par ligne de bas en haut (sur le fichier lu), puis éditions par contenu dans l'ordre. */
-export function ordonnerMulti(edits: readonly unknown[]): [number, unknown][] {
-  const parLigne: [number, number, Dict, number, number][] = [];
-  const autres: [number, unknown][] = [];
+export function ordonnerMulti<T>(edits: readonly T[]): [number, T][] {
+  const parLigne: [number, number, Dict, number, number, T][] = [];
+  const autres: [number, T][] = [];
   edits.forEach((ed, i) => {
     const act = estDict(ed) ? action(ed) : "";
     if (!ADRESSEES.includes(act)) {
@@ -521,7 +521,7 @@ export function ordonnerMulti(edits: readonly unknown[]): [number, unknown][] {
     }
     if (act === "insert") {
       const cle = s === -1 ? Infinity : Math.max(s, 0);
-      parLigne.push([cle, i, d, cle, cle]);
+      parLigne.push([cle, i, d, cle, cle, ed]);
     } else {
       let e: number;
       try {
@@ -531,7 +531,7 @@ export function ordonnerMulti(edits: readonly unknown[]): [number, unknown][] {
         if (x instanceof ErreurPython && (x.type === "TypeError" || x.type === "ValueError")) e = s;
         else throw x;
       }
-      parLigne.push([s, i, d, s, Math.max(e, s)]);
+      parLigne.push([s, i, d, s, Math.max(e, s), ed]);
     }
   });
   const plages = parLigne
@@ -558,7 +558,7 @@ export function ordonnerMulti(edits: readonly unknown[]): [number, unknown][] {
   }
   const ins = (ed: Dict): number => (action(ed) === "insert" ? 0 : 1);
   parLigne.sort((a, b) => b[0] - a[0] || ins(b[2]) - ins(a[2]) || b[1] - a[1]);
-  return [...parLigne.map(([, i, ed]) => [i, ed] as [number, unknown]), ...autres];
+  return [...parLigne.map(([, i, , , , ed]) => [i, ed] as [number, T]), ...autres];
 }
 
 function lire(ed: Dict, cle: string, defaut: unknown): unknown {
@@ -567,7 +567,7 @@ function lire(ed: Dict, cle: string, defaut: unknown): unknown {
 
 function texteExige(v: unknown, quoi: string): string {
   if (typeof v === "string") return v;
-  throw new ErreurPython("TypeError", `${quoi} must be str, not ${nomType(v)}`);
+  throw new TypeError(`${quoi} must be str, not ${nomType(v)}`);
 }
 
 /** `_apply_one_edit` : (nouveau texte, info) ou `ErreurEdition` avec l'indice de correction ; motifs exécutés dans `fil`. */

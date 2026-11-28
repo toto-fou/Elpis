@@ -6,7 +6,6 @@ import {
   ErreurPython,
   estDict,
   exigerDict,
-  floatPy,
   intPy,
   nomTypePy,
   strPy,
@@ -460,7 +459,7 @@ export class ConversationCompressor {
     const usable = o.usableTokens ?? null;
     if (!o.force && usable && usable > 0) {
       const ratio =
-        bestEffort("[context] partial target ratio", () => floatPy(config.COMPACTION_PARTIAL_TARGET_RATIO)) ??
+        bestEffort("[context] partial target ratio", () => config.COMPACTION_PARTIAL_TARGET_RATIO) ??
         PARTIAL_TARGET_RATIO;
       targetAfter = intPy(usable * ratio);
       const excess = tokensBefore + extraFixed - targetAfter;
@@ -807,9 +806,7 @@ export async function maybeCompressConversation(
   try {
     resynchroniser(logPrefix);
     const autoOn =
-      o.autoEnabled === null || o.autoEnabled === undefined
-        ? veritePy(config.COMPRESSION_ENABLED)
-        : o.autoEnabled;
+      o.autoEnabled === null || o.autoEnabled === undefined ? config.COMPRESSION_ENABLED : o.autoEnabled;
     if (!autoOn && !manual) return [messages, { compressed: false, reason: "disabled" }];
     const compressor = new ConversationCompressor(o.llamaChatFn, {
       keepRecentTurns: config.COMPRESSION_KEEP_RECENT,

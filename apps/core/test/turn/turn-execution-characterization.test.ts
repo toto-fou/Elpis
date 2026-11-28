@@ -12,6 +12,7 @@ import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
+import { createShared } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -35,7 +36,7 @@ import { prepareTurn } from "../../src/turn/preparation";
 import { verrousChat, viderEtatPourTests } from "../../src/turn/etat";
 import { evenementsDuRun, preparerSuivi } from "../../src/turn/suivi-run";
 
-/** JSON text of a value, big integers included (a float wrapper shows as its `valeur`). */
+/** JSON text of a value, big integers included (a float wrapper shows in Python's spelling, `2.0`). */
 const dump = (v: unknown): string =>
   JSON.stringify(v ?? null, (_k, x: unknown) =>
     typeof x === "bigint" ? `${x}n` : x instanceof Uint8Array ? `bytes:${x.length}` : x,
@@ -706,6 +707,34 @@ describe("gates a stored chat and the posted servers open", () => {
     invalidateCache(t.base);
     await t.fermer();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("a shared server whose categories are text, not a list, opens no skills block", async () => {
+    const id = await createShared(
+      t.base,
+      { name: "Shared", type: "http", url: "http://127.0.0.1:1/mcp" },
+      { userId: null, username: null },
+    );
+    await mergeUserSettings(t.base, 1, (r) => void Object.assign(r, { shared_mcp_visible: [`shared:${id}`] }));
+    let n = 0;
+    const system = async (cats: unknown): Promise<number[]> => {
+      const chat = `shared${(n += 1)}`;
+      await upsertChat(t.base, 1, chat, "T", [], 1_700_000_000);
+      const [p] = await prepareTurn(
+        { base: t.base },
+        {
+          chat_id: chat,
+          messages: [{ role: "user", content: "x" }],
+          active_mcp_servers: [{ id: `shared:${id}`, filter_categories: cats }],
+        },
+        1,
+        chat,
+      );
+      return p.msgsForLlm.filter((m) => m["role"] === "system").map((m) => String(m["content"]).length);
+    };
+    const [listed, other, text] = [await system(["skill"]), await system(["fs"]), await system("skill")];
+    expect(listed).not.toEqual(other);
+    expect(text).toEqual(other);
   });
 
   it("plan mode of the stored chat and the categories of the local tools", async () => {

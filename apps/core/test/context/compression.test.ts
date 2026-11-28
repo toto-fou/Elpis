@@ -50,7 +50,7 @@ const TRUE_EQUALS_ONE = 5;
 /** A META line in non-ASCII digits (read by `\d` and `int()`): its counts are unreadable, so the carrier gives no state. */
 const NON_ASCII_META = 2;
 /** Retired: a state whose covered-turn count is text (`"4"` read by `int()`); callers build the state with integers. */
-const textCount = (etat: Dict | null): boolean => typeof etat?.["covered_turns"] === "string";
+const textCount = (state: Dict | null): boolean => typeof state?.["covered_turns"] === "string";
 
 afterEach(() => {
   vi.restoreAllMocks();

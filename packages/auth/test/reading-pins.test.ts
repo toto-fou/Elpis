@@ -149,6 +149,7 @@ const CONFIG_FORMS: Record<string, readonly string[]> = {
   ],
   idle_timeout_sec: [
     "600",
+    "600.5",
     "5",
     '"5"',
     '"1_0"',

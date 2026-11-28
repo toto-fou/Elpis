@@ -65,23 +65,23 @@ describe("lecture et protections appliquées", () => {
     expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([true, true, true]);
   });
 
-  it.each([[false], [0], [""], [null]])("case non cochée %j : lue fausse", (v) => {
+  it.each([[false], [0], [null]])("case non cochée %j : lue fausse", (v) => {
     const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });
     expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([false, false, false]);
   });
 
-  it.each([["false"], ["0"], [" no "], [" "]])(
-    "written off as a config.json boolean (%j): unchecked",
+  it.each([["false"], ["0"], [" no "]])("written off as a config.json boolean (%j): unchecked", (v) => {
+    const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });
+    expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([false, false, false]);
+  });
+
+  it.each([[[]], [{}], [2], ["vrai"], [""], [" "]])(
+    "not a boolean (%j): checked, the restrictive value",
     (v) => {
       const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });
-      expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([false, false, false]);
+      expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([true, true, true]);
     },
   );
-
-  it.each([[[]], [{}], [2], ["vrai"]])("not a boolean (%j): checked, the restrictive value", (v) => {
-    const p = ouvert({ block_metadata: v, block_lan: v, block_host: v });
-    expect([p.block_metadata, p.block_lan, p.block_host]).toEqual([true, true, true]);
-  });
 
   it("champs absents : fausses ; profil isolé de repli : fausses", () => {
     const p = ouvert();

@@ -73,11 +73,11 @@ describe("profilReseauDepuis : entrées invalides", () => {
     );
     expect([p.ips, p.dns, p.ports]).toEqual([["10.0.0.0/24", "1.2.3.4"], ["9.9.9.9"], [443, 80, 65535]]);
     expect(avis).toEqual([
-      "profil réseau 'web' : ips 'fe80::1' ignoré (IPv4 attendue)",
-      "profil réseau 'web' : ips '-j' ignoré (IPv4 attendue)",
-      "profil réseau 'web' : dns 'dns.local' ignoré (IPv4 attendue)",
-      "profil réseau 'web' : dns '::1' ignoré (IPv4 attendue)",
-      "profil réseau 'web' : dns '10.0.0.0/24' ignoré (IPv4 attendue)",
+      "network profile 'web': ips 'fe80::1' ignored (IPv4 expected)",
+      "network profile 'web': ips '-j' ignored (IPv4 expected)",
+      "network profile 'web': dns 'dns.local' ignored (IPv4 expected)",
+      "network profile 'web': dns '::1' ignored (IPv4 expected)",
+      "network profile 'web': dns '10.0.0.0/24' ignored (IPv4 expected)",
     ]);
   });
 

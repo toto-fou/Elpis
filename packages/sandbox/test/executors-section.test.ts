@@ -14,8 +14,6 @@ import {
   DEFAUTS_DISQUE,
   domainesEpingles,
   ExecError,
-  gitRuleFrom,
-  networkProfileFrom,
   profilReseauDepuis,
   regleGitDepuis,
   reglagesBac,
@@ -25,6 +23,7 @@ import {
   seuilsDisqueDepuis,
   UserSandbox,
 } from "../src/index";
+import { gitRuleFrom, networkProfileFrom } from "../src/profils";
 import type { EtatBac } from "../src/index";
 import { lireEntree } from "../src/durcissement";
 import { executorsSection } from "../src/test";
@@ -118,6 +117,29 @@ describe("an isolation setting that cannot be read creates no container", () => 
   });
 });
 
+describe("profile entries kept or dropped", () => {
+  it("an entry whose id reads stays a profile, named by its id, when its name is whitespace or not text; an empty name drops it", () => {
+    const cfg = configBacDepuis(
+      executorsSection({
+        network_profiles: [
+          { id: "web", name: 5, mode: "bridge", git_access: "servers", git_servers: ["git.lan"] },
+          { id: "lan", name: " ", mode: "allowlist_ip", ips: ["10.0.0.0/24"] },
+          { id: 7, name: "Seven" },
+          { id: "gone", name: 0, mode: "bridge" },
+          { id: "empty", name: "", mode: "bridge" },
+        ],
+      }),
+      mute,
+    );
+    expect(cfg.network_profiles.map((p) => [p.id, p.name, p.mode, p.git_access, p.git_servers])).toEqual([
+      ["isolated", "Isolé total", "none", "all", []],
+      ["web", "web", "bridge", "servers", ["git.lan"]],
+      ["lan", "lan", "allowlist_ip", "all", []],
+      ["7", "Seven", "none", "all", []],
+    ]);
+  });
+});
+
 describe("raw entry points of the console read like config.json", () => {
   const entries: unknown[] = [
     {
@@ -153,7 +175,8 @@ describe("raw entry points of the console read like config.json", () => {
 
   it("seuilsDisqueDepuis and configuredImage read their key as config.json does", () => {
     expect(seuilsDisqueDepuis({ warn_pct: "50", refuse_pct: 60 })).toEqual({ warn_pct: 50, refuse_pct: 60 });
-    expect(seuilsDisqueDepuis({ warn_pct: 50.5 })).toEqual(DEFAUTS_DISQUE);
+    expect(seuilsDisqueDepuis({ warn_pct: 50.5 })).toEqual({ warn_pct: 50, refuse_pct: 97 });
+    expect(seuilsDisqueDepuis({ warn_pct: "50.5" })).toEqual(DEFAUTS_DISQUE);
     expect(seuilsDisqueDepuis("x")).toEqual(DEFAUTS_DISQUE);
     expect([configuredImage(" autre/image:1 "), configuredImage(5), configuredImage(null)]).toEqual([
       "autre/image:1",

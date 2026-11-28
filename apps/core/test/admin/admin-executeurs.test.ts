@@ -705,11 +705,12 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     expect([p?.["git_access"], p?.["git_servers"]]).toEqual(["servers", ["git.lan:3000", "github.com/Acme"]]);
   });
 
-  it("vue des exécuteurs : allow_sudo vrai seulement pour true, un autre type est rendu faux", () => {
+  it("executors view: allow_sudo shown as the sandbox reads it (a boolean form as written, null and anything else refused)", () => {
     const vue = (executors: Dict): unknown => (vueExecuteurs({ executors })["config"] as Dict)["allow_sudo"];
     expect(
-      [{}, { allow_sudo: true }, { allow_sudo: false }, { allow_sudo: "true" }, { allow_sudo: 1 }].map(vue),
-    ).toEqual([true, true, false, false, false]);
+      [true, false, "true", 1, "oui", "non", null, "", " ", "abc", []].map((v) => vue({ allow_sudo: v })),
+    ).toEqual([true, false, true, true, true, false, false, false, false, false, false]);
+    expect(vue({})).toBe(true);
   });
 
   describe("conteneurs périmés selon allow_sudo", () => {

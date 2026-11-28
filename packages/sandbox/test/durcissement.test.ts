@@ -921,8 +921,8 @@ describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils",
     (ports) => {
       const p = web({ ips: ["10.0.0.5"], domains: ["pypi.org"], dns: ["9.9.9.9"], ports });
       expect([p.ips, p.domains, p.ports, p.dns]).toEqual([[], [], [], ["9.9.9.9"]]);
-      expect(avis.filter((a) => a.includes("aucun port valide"))).toEqual([
-        "profil réseau 'web' : aucun port valide, aucune destination gardée",
+      expect(avis.filter((a) => a.includes("no valid port"))).toEqual([
+        "network profile 'web': no valid port, no destination kept",
       ]);
     },
   );
@@ -952,7 +952,7 @@ describe("lot 2 bis : script de démarrage illisible, reconfiguration, profils",
       network_allowlist: ["10.0.0.7/24", "fe80::1", "-j", "1.2.3.4/32"],
     });
     expect(p?.ips).toEqual(["10.0.0.0/24", "1.2.3.4"]);
-    expect(avertis.filter((a) => a.includes("ignoré"))).toHaveLength(2);
+    expect(avertis.filter((a) => a.includes("ignored"))).toHaveLength(2);
   });
 });
 
@@ -1039,11 +1039,12 @@ describe("sudo refusé : réglage allow_sudo", () => {
     [1, true],
     ["false", false],
     [0, false],
+    [null, false],
   ])("value %j read as a config.json boolean: sudo %s", (valeur, sudo) => {
     expect(lire({ allow_sudo: valeur })).toMatchObject({ sudo, avis: [] });
   });
 
-  it.each([[null], [""], [" "], [[]], [{}], ["abc"], [5]])(
+  it.each([[""], [" "], [[]], [{}], ["abc"], [5]])(
     "value %j not a boolean: sudo refused, the key named",
     (valeur) => {
       const { file, fallbacks } = parseConfigFile({ executors: { allow_sudo: valeur } });

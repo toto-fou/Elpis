@@ -396,7 +396,7 @@ describe("relais WebSocket : session revalidée par main", () => {
   it("revalidation en échec : session_expired puis 4001, comme une session révoquée", async () => {
     const c = await ouvrirWs(banc, "/ws/terminal/s1", { cookie });
     await attendreQue(() => c.messages.length === 1);
-    banc.config["security"] = { session: { max_age_sec: "abc" } };
+    banc.config["security"] = { session: { global_min_ts: "abc" } };
     expect(await c.fermeture).toEqual({ code: 4001, raison: "session expired" });
     expect(c.messages.at(-1)).toBe('{"type": "session_expired"}');
     expect(await hote.ws[0]?.fermeture).toEqual({ code: 4001, raison: "session expired" });
@@ -431,9 +431,11 @@ describe("relais WebSocket : session revalidée par main", () => {
     expect(revalidations).toBe(apres);
   });
 
-  it("erreur pendant la revalidation (réglage illisible) : session close, jamais gardée", async () => {
+  it("an error during revalidation closes the session, never keeps it", async () => {
     const c = await ouvrirWs(banc, "/ws/terminal/s1", { cookie });
-    banc.config["security"] = { session: { max_age_sec: "abc" } };
+    banc.dep.config = () => {
+      throw new Error("settings unavailable");
+    };
     expect((await c.fermeture).code).toBe(4001);
   });
 

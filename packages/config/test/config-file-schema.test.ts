@@ -104,6 +104,7 @@ describe("accepted forms", () => {
     for (const [value, expected] of [
       [42, 42],
       [" 42 ", 42],
+      ["\t42\r\n", 42],
       ["+7", 7],
       ["-3", -3],
       [30.0, 30],
@@ -112,8 +113,11 @@ describe("accepted forms", () => {
       expect(read({ llama: { timeout_sec: value } }).file.llama.timeout_sec).toBe(expected);
     }
     for (const value of [
-      30.9,
       2 ** 53,
+      "\ufeff42",
+      "42\u00a0",
+      "\u200042",
+      "\u000b42",
       1e20,
       "1_000",
       "١٢",
@@ -133,6 +137,22 @@ describe("accepted forms", () => {
     }
   });
 
+  it("integers: a finite fraction reads as its integer part, traced; the same fraction written as text falls back", () => {
+    for (const [value, expected] of [
+      [30.9, 30],
+      [-2.5, -2],
+      [0.5, 0],
+    ] as const) {
+      const { file, fallbacks } = read({ llama: { timeout_sec: value } });
+      expect([file.llama.timeout_sec, fallbacks]).toEqual([
+        expected,
+        [{ path: "llama.timeout_sec", reason: "a fraction is read as its integer part", restrictive: false }],
+      ]);
+    }
+    expect(read({ llama: { timeout_sec: "30.9" } }).file.llama.timeout_sec).toBe(600);
+    expect(read({ llm: { task: { max_iters: { custom: 7.5 } } } }).file.llm.task.max_iters.custom).toBe(7);
+  });
+
   it("numbers: finite JSON numbers or decimal text; nan, inf and their spellings fall back", () => {
     for (const [value, expected] of [
       [1.5, 1.5],
@@ -142,7 +162,17 @@ describe("accepted forms", () => {
     ] as const) {
       expect(read({ database: { timeout: value } }).file.database.timeout).toBe(expected);
     }
-    for (const value of [Number.NaN, Infinity, "nan", "inf", "-inf", "1_0.5", false, "9".repeat(400)]) {
+    for (const value of [
+      Number.NaN,
+      Infinity,
+      "nan",
+      "inf",
+      "-inf",
+      "1_0.5",
+      false,
+      "9".repeat(400),
+      "\u00a02.5",
+    ]) {
       expect(read({ database: { timeout: value } }).file.database.timeout).toBe(60);
     }
   });
@@ -167,10 +197,7 @@ describe("accepted forms", () => {
 describe("keys that guard a protection fail closed", () => {
   /** [path, default, restrictive value, an unreadable value]. */
   const GUARDED: readonly (readonly [string, unknown, unknown, unknown])[] = [
-    ["security.session.https_only", false, true, "maybe"],
     ["security.session.same_site", "lax", "strict", "laxiste"],
-    ["security.https.enabled", false, true, 2],
-    ["desktop.disable_shell", false, true, "peut-être"],
     ["database.tls", "off", "require", 5],
   ];
 
@@ -192,34 +219,87 @@ describe("keys that guard a protection fail closed", () => {
     });
   }
 
-  it.each([
+  type File = ReturnType<typeof read>["file"];
+  /** [traced path (a list entry: the list), default, restrictive value, the file that holds a value there, the value read]. */
+  const GUARD_FLAGS: readonly (readonly [
+    string,
+    boolean,
+    boolean,
+    (v: unknown) => unknown,
+    (f: File) => unknown,
+  ])[] = [
     [
-      "llm.debug.enabled",
-      (f: ReturnType<typeof read>["file"]): boolean => f.llm.debug.enabled,
-      (v: unknown) => ({ llm: { debug: { enabled: v } } }),
+      "executors.network_profiles",
+      false,
+      true,
+      (v) => ({ executors: { network_profiles: [{ id: "web", name: "W", block_lan: v }] } }),
+      (f) => f.executors.network_profiles[0]?.block_lan,
     ],
     [
       "executors.allow_sudo",
-      (f: ReturnType<typeof read>["file"]): boolean => f.executors.allow_sudo,
-      (v: unknown) => ({ executors: { allow_sudo: v } }),
+      true,
+      false,
+      (v) => ({ executors: { allow_sudo: v } }),
+      (f) => f.executors.allow_sudo,
     ],
-  ] as const)(
-    "%s: only an absent key gives true; null, blank and unreadable values give false (traced)",
-    (path, value, file) => {
-      expect(value(read({}).file)).toBe(true);
+    [
+      "llm.debug.enabled",
+      true,
+      false,
+      (v) => ({ llm: { debug: { enabled: v } } }),
+      (f) => f.llm.debug.enabled,
+    ],
+    [
+      "security.session.https_only",
+      false,
+      true,
+      (v) => ({ security: { session: { https_only: v } } }),
+      (f) => f.security.session.https_only,
+    ],
+    [
+      "security.https.enabled",
+      false,
+      true,
+      (v) => ({ security: { https: { enabled: v } } }),
+      (f) => f.security.https.enabled,
+    ],
+    [
+      "desktop.disable_shell",
+      false,
+      true,
+      (v) => ({ desktop: { disable_shell: v } }),
+      (f) => f.desktop.disable_shell,
+    ],
+    [
+      "mcp.tokens.tools_enabled",
+      true,
+      false,
+      (v) => ({ mcp: { tokens: { tools_enabled: v } } }),
+      (f) => f.mcp.tokens.tools_enabled,
+    ],
+  ];
+
+  it.each(GUARD_FLAGS)(
+    "%s: absent gives the default, null false, a boolean form as written, anything else the restrictive value (traced)",
+    (path, fallback, restrictive, file, value) => {
+      expect(value(read(file(undefined)).file)).toBe(fallback);
+      expect(read(file(null))).toMatchObject({ fallbacks: [] });
+      expect(value(read(file(null)).file)).toBe(false);
       for (const [v, expected] of [
         [true, true],
         ["oui", true],
+        [" YES ", true],
         [1, true],
         [false, false],
         ["off", false],
+        [0, false],
       ] as const)
-        expect([v, value(read(file(v)).file)]).toEqual([v, expected]);
-      for (const v of [null, "", " ", "maybe", 2, []]) {
+        expect([v, value(read(file(v)).file), read(file(v)).fallbacks]).toEqual([v, expected, []]);
+      for (const v of ["", " ", "maybe", 2, [], {}]) {
         const { file: f, fallbacks } = read(file(v));
         expect([v, value(f), fallbacks.map((x) => [x.path, x.restrictive])]).toEqual([
           v,
-          false,
+          restrictive,
           [[path, true]],
         ]);
       }
@@ -459,6 +539,48 @@ describe("executors: the sandbox section", () => {
   const executors = (section: unknown) => read({ executors: section });
   const profile = (entry: unknown) => executors({ network_profiles: [entry] });
 
+  it("a profile id is text or a non-zero integer, trimmed of ASCII whitespace only", () => {
+    const id = (v: unknown) => profile({ id: v, name: "N" }).file.executors.network_profiles[0]?.id;
+    expect([" web\t\n", 7, -3, "\u00a0web", "\ufeffweb", 0, 1.5, true, null].map(id)).toEqual([
+      "web",
+      "7",
+      "-3",
+      "\u00a0web",
+      "\ufeffweb",
+      "",
+      "",
+      "",
+      "",
+    ]);
+  });
+
+  it("a profile name: text as written; an empty value of another kind is no name; any other value is UNREADABLE, traced", () => {
+    const name = (v: unknown) => profile({ id: "web", name: v });
+    for (const [v, expected] of [
+      [" Web ", " Web "],
+      [" ", " "],
+      ["", ""],
+      [null, ""],
+      [0, ""],
+      [false, ""],
+      [[], ""],
+      [{}, ""],
+    ] as const)
+      expect([v, name(v).file.executors.network_profiles[0]?.name, name(v).fallbacks]).toEqual([
+        v,
+        expected,
+        [],
+      ]);
+    for (const v of [5, true, ["W"], { a: 1 }]) {
+      const { file, fallbacks } = name(v);
+      expect([v, file.executors.network_profiles[0]?.name, fallbacks]).toEqual([
+        v,
+        UNREADABLE,
+        [{ path: "executors.network_profiles", reason: "expected text", restrictive: true }],
+      ]);
+    }
+  });
+
   it("an unset section reads as the shipped defaults", () => {
     for (const section of [undefined, null, {}, "x", 5, [1]]) {
       const { file } = executors(section);
@@ -615,7 +737,7 @@ describe("session settings and token policy keys (read by packages/auth)", () =>
 
   it("session guards: a missing key takes the default; null, blank text or an unreadable value take the restrictive value, traced", () => {
     expect(read({}).file.security.session).toMatchObject({ idle_timeout_sec: 0, global_min_ts: 0 });
-    for (const value of [null, "", " ", "abc", true, [1], 1.5]) {
+    for (const value of [null, "", " ", "abc", true, [1], "1800.5"]) {
       const idle = session("idle_timeout_sec", value);
       expect(idle.file.security.session.idle_timeout_sec).toBe(1);
       expect(idle.fallbacks.map((f) => [f.path, f.restrictive])).toEqual([
@@ -628,23 +750,28 @@ describe("session settings and token policy keys (read by packages/auth)", () =>
       expect(floor.fallbacks.map((f) => f.restrictive)).toEqual([true]);
     }
     expect(session("idle_timeout_sec", "600").file.security.session.idle_timeout_sec).toBe(600);
+    const fraction = session("idle_timeout_sec", 1800.5);
+    expect([
+      fraction.file.security.session.idle_timeout_sec,
+      fraction.fallbacks.map((f) => f.restrictive),
+    ]).toEqual([1800, [false]]);
+    expect(session("max_age_sec", 3600.5).file.security.session.max_age_sec).toBe(3600);
     expect(session("global_min_ts", 1700000000.5).file.security.session.global_min_ts).toBe(1700000000.5);
     expect(session("global_min_ts", "1700000000").file.security.session.global_min_ts).toBe(1700000000);
   });
 
-  it("token policy: defaults, null is unset, unreadable values take the restrictive value", () => {
+  it("token policy: defaults, a limit null or blank is unset, unreadable values take the restrictive value", () => {
     expect(read({}).file.mcp.tokens).toEqual({
       tools_enabled: true,
       tools_families: null,
       max_days: 90,
       max_per_user: 20,
     });
-    expect(
-      read({
-        mcp: { tokens: { tools_enabled: null, tools_families: null, max_days: null, max_per_user: null } },
-      }).file.mcp.tokens,
-    ).toEqual(read({}).file.mcp.tokens);
-    for (const value of ["maybe", "", [], 2])
+    for (const limit of [null, "", " "])
+      expect(
+        read({ mcp: { tokens: { tools_families: null, max_days: limit, max_per_user: limit } } }),
+      ).toMatchObject({ file: { mcp: { tokens: read({}).file.mcp.tokens } }, fallbacks: [] });
+    for (const value of ["maybe", "", [], 2, null])
       expect(tokens("tools_enabled", value).file.mcp.tokens.tools_enabled).toBe(false);
     for (const value of ["no", "off", "0", false, 0])
       expect(tokens("tools_enabled", value).fallbacks).toEqual([]);
@@ -655,17 +782,24 @@ describe("session settings and token policy keys (read by packages/auth)", () =>
     expect(tokens("tools_families", " fs , shell ,").file.mcp.tokens.tools_families).toEqual(["fs", "shell"]);
     expect(tokens("tools_families", ["fs", " git "]).file.mcp.tokens.tools_families).toEqual(["fs", "git"]);
     expect(tokens("tools_families", "").file.mcp.tokens.tools_families).toEqual([]);
-    for (const value of [1.5, true, "x", [1], ""]) {
+    for (const value of ["1.5", true, "x", [1]]) {
       expect(tokens("max_days", value).file.mcp.tokens.max_days).toBe(1);
       expect(tokens("max_per_user", value).file.mcp.tokens.max_per_user).toBe(1);
     }
+    expect(tokens("max_days", 30.5).file.mcp.tokens.max_days).toBe(30);
     expect(tokens("max_days", "30").file.mcp.tokens.max_days).toBe(30);
   });
 
-  it("configFileOf types a given raw object and parses it once", () => {
-    const raw = { security: { session: { idle_timeout_sec: 7 } } };
-    const first = configFileOf(raw);
+  it("configFileOf parses a frozen view once, and a mutable object at each call", () => {
+    const frozen = Object.freeze({
+      security: Object.freeze({ session: Object.freeze({ idle_timeout_sec: 7 }) }),
+    });
+    const first = configFileOf(frozen);
     expect(first.security.session.idle_timeout_sec).toBe(7);
-    expect(configFileOf(raw)).toBe(first);
+    expect(configFileOf(frozen)).toBe(first);
+    const raw = { security: { session: { idle_timeout_sec: 7 } } };
+    expect(configFileOf(raw).security.session.idle_timeout_sec).toBe(7);
+    raw.security.session.idle_timeout_sec = 8;
+    expect(configFileOf(raw).security.session.idle_timeout_sec).toBe(8);
   });
 });

@@ -382,7 +382,8 @@ const SECTION_RULES = {
   "D-2a": "a config.json boolean is a JSON boolean, 0/1 or a boolean word; any other value takes the default",
   "D-4":
     "an integer is a safe integer or integer text: a fraction, a boolean, 1_000, NaN or Infinity takes the default",
-  "D-5": "a text key holds text: a number or a boolean takes the default (an id: the entry is not a profile)",
+  "D-5":
+    "a text key holds text: a number or a boolean takes the default (an id that is neither text nor an integer: the entry is not a profile)",
   "integer port":
     "a port is a safe integer or integer text: any other element is left out; ports written as anything but a list close the profile",
   lists:
@@ -390,6 +391,10 @@ const SECTION_RULES = {
   "unreadable isolation":
     "runtime or extra_run_args that does not read keeps no option and is listed in unreadableKeys: no container is created",
   entries: "an entry without an id or a name, and an unknown mode, are warned",
+  "named by id":
+    "an entry whose id reads stays a profile when its name is a value other than text, named by its id; an integer id reads as its digits",
+  "ASCII space":
+    "only ASCII space, tab, CR and LF are trimmed around an id: an id edged with another space is not a valid id",
   "built-in isolated":
     "the network of the built-in profile isolated is fixed (no network): the network settings of its entry are not read, with a warning",
 } as const;
@@ -418,7 +423,7 @@ const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
   // {"limits": [1]}
   9: { rules: ["shape"] },
   // {"limits": {"memory_mb": "4096", "cpu_quota_pct": 50.9, "pids_max": true, "timeout_s": " 7_0 "}, "id
-  10: { rules: ["D-4","D-2a","unreadable isolation"], warningsRemoved: ["[sandbox] executors.extra_run_args : --a 5 (option non permise) ignoré","[sandbox] executors.extra_run_args : ['x'] None (option non permise) ignoré"], settings: {"cpu_quota_pct":100,"pids_max":512,"timeout_s":600,"force_user_docker":false,"unreadableKeys":["executors.extra_run_args"]} },
+  10: { rules: ["D-4","D-2a","unreadable isolation"], warningsRemoved: ["[sandbox] executors.extra_run_args : --a 5 (option non permise) ignoré","[sandbox] executors.extra_run_args : ['x'] None (option non permise) ignoré"], settings: {"pids_max":512,"timeout_s":600,"force_user_docker":false,"unreadableKeys":["executors.extra_run_args"]} },
   // {"limits": {"memory_mb": "abc"}}
   11: { rules: ["D-4"] },
   // {"limits": {"timeout_s": null}}
@@ -438,11 +443,11 @@ const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
   // {"network_profiles": [{"id": "lan", "name": "LAN", "mode": "allowlist_ip", "ips": ["10.0.0.0/24", " 
   20: { rules: ["integer port","lists"], warningsRemoved: ["[sandbox] profil réseau 'lan' : ips '7' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips '1.5' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips 'None' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips 'False' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips \"['a']\" ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips \"{'k': 1}\" ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : domaine '5' ignoré (invalide)","[sandbox] profil réseau 'lan' : domaine 'none' ignoré (invalide)"], profiles: {"lan":{"ports":[443,80,22]}} },
   // {"network_profiles": [{"id": "a", "name": "A", "ports": [Infinity]}]}
-  21: { rules: ["integer port"], warningsAdded: ["[sandbox] profil réseau 'a' : aucun port valide, aucune destination gardée"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
+  21: { rules: ["integer port"], warningsAdded: ["[sandbox] network profile 'a': no valid port, no destination kept"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
   // {"network_profiles": [{"id": "a", "name": "A", "ports": "443", "ips": "10.1", "dns": {"x": 1}}]}
-  22: { rules: ["integer port","lists"], warningsRemoved: ["[sandbox] profil réseau 'a' : ips '1' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '0' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '.' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : dns 'x' ignoré (IPv4 attendue)"], warningsAdded: ["[sandbox] profil réseau 'a' : aucun port valide, aucune destination gardée"], profiles: {"a":{"ports":[]}} },
+  22: { rules: ["integer port","lists"], warningsRemoved: ["[sandbox] profil réseau 'a' : ips '1' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '0' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '.' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : dns 'x' ignoré (IPv4 attendue)"], warningsAdded: ["[sandbox] network profile 'a': no valid port, no destination kept"], profiles: {"a":{"ports":[]}} },
   // {"network_profiles": [{"id": "a", "name": "A", "ports": 5}]}
-  23: { rules: ["integer port"], warningsAdded: ["[sandbox] profil réseau 'a' : aucun port valide, aucune destination gardée"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
+  23: { rules: ["integer port"], warningsAdded: ["[sandbox] network profile 'a': no valid port, no destination kept"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
   // {"network_profiles": [{"id": "a", "name": "A", "ips": true}]}
   24: { rules: ["lists"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
   // {"network_profiles": [{"id": "a", "name": "A", "domains": "a.com"}]}
@@ -450,7 +455,7 @@ const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
   // {"network_profiles": [{"id": "a", "name": "A", "domains": 7}]}
   26: { rules: ["lists"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
   // {"network_profiles": [{"id": "Lan", "name": "L"}, {"id": " lan ", "name": " Le LAN ", "mode": "BRIDG
-  27: { rules: ["D-5","entries"], warningsRemoved: ["[sandbox] profil réseau ignoré : identifiant de profil invalide : 'True'"], warningsAdded: ["[sandbox] network profile 'lan': unknown mode 'BRIDGE', no network","[sandbox] network profile ignored: no id or no name"], ids: ["isolated","lan","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","lan","a","web"], lookups: [["5","isolated"]] },
+  27: { rules: ["D-5","entries","named by id","ASCII space"], warningsRemoved: ["[sandbox] profil réseau ignoré : identifiant de profil invalide : 'True'"], warningsAdded: ["[sandbox] network profile 'lan': unknown mode 'BRIDGE', no network","[sandbox] network profile ignored: no id or no name","[sandbox] network profile ignored: invalid profile id 'a\\u2028'"], ids: ["isolated","lan","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","5","lan","web"], profiles: {"5":{"name":"5"}}, lookups: [["a","isolated"]] },
   // {"network_profiles": [{"id": "isolated", "name": "Isol\u00e9 maison", "mode": "bridge"}, {"id": "z", "name": "Z"}]}
   28: { rules: ["built-in isolated"], warningsAdded: ["[sandbox] config.json › executors.network_profiles: the network of the built-in profile isolated is fixed (no network), these keys of its entry are not read: mode"], profiles: {"isolated":{"mode":"none"}} },
   // {"network_profiles": 4}
@@ -513,18 +518,51 @@ function sectionNow(
     const base = profiles.filter((p) => p["id"] === id)[n] ?? emptyProfile(id);
     return { ...base, ...d?.profiles?.[n === 0 ? id : `${id}#${n}`] };
   });
-  const removed = d?.warningsRemoved ?? [];
+  const removed = (d?.warningsRemoved ?? []).map(inSandboxWords);
   const lookups = c.profils?.map(([id, p]): [string, string] => [
     id,
     d?.lookups?.find(([x]) => x === id)?.[1] ?? p,
   ]);
   return {
-    warnings: [...c.avertissements.filter((w) => !removed.includes(w)), ...(d?.warningsAdded ?? [])],
+    warnings: [
+      ...c.avertissements.map(inSandboxWords).filter((w) => !removed.includes(w)),
+      ...(d?.warningsAdded ?? []),
+    ],
     warningsInAnyOrder: removed.length > 0 || (d?.warningsAdded ?? []).length > 0,
     config: { ...recorded, unreadableKeys: [], ...d?.settings, network_profiles },
     ...(lookups === undefined ? {} : { lookups }),
   };
 }
+
+/** The recording's profile warnings in the words the sandbox writes them (English). */
+const RECORDED_WORDS: readonly (readonly [RegExp, string])[] = [
+  [
+    /^\[sandbox\] profil réseau ignoré : identifiant de profil invalide : (.*)$/su,
+    "[sandbox] network profile ignored: invalid profile id $1",
+  ],
+  [
+    /^\[sandbox\] profil réseau (.*?) : (ips|dns) (.*) ignoré \(IPv4 attendue\)$/su,
+    "[sandbox] network profile $1: $2 $3 ignored (IPv4 expected)",
+  ],
+  [
+    /^\[sandbox\] profil réseau (.*?) : domaine (.*) ignoré \(invalide\)$/su,
+    "[sandbox] network profile $1: domain $2 ignored (invalid)",
+  ],
+  [
+    /^\[sandbox\] profil réseau (.*?) : aucun port valide, aucune destination gardée$/su,
+    "[sandbox] network profile $1: no valid port, no destination kept",
+  ],
+  [
+    /^\[sandbox\] profil réseau (.*?) : git_access (.*) illisible, serveurs listés seuls$/su,
+    "[sandbox] network profile $1: git_access $2 unreadable, listed servers only",
+  ],
+  [
+    /^\[sandbox\] profil réseau (.*?) : serveur Git (.*) ignoré \(hôte\[:port\]\[\/organisation\] attendu\)$/su,
+    "[sandbox] network profile $1: Git server $2 ignored (host[:port][/organization] expected)",
+  ],
+];
+const inSandboxWords = (w: string): string =>
+  RECORDED_WORDS.reduce((text, [french, english]) => text.replace(french, english), w);
 
 /** Deviation: a profile name is cut at 60 UTF-16 units and a description at 200, the recording cut in code points; only astral text differs. */
 function profileTextCutInUnits(config: Record<string, unknown>): Record<string, unknown> {

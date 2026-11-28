@@ -257,7 +257,7 @@ const RULES = {
     "a config.json boolean is a JSON boolean, 0/1 or a boolean word (as_bool and its opposites); anything else takes the default",
   "D-2d": "an env boolean word decides on its own, on or off; other text does not override config.json",
   "D-4":
-    "a number is a finite JSON number (an integer: a safe integer) or plain decimal text; nan, inf, 1_000, other digits, fractions on an integer key and booleans take the default",
+    "a number is a finite JSON number (an integer key reads a fraction as its integer part) or plain decimal text with ASCII digits and only ASCII spaces around; nan, inf, an unsafe integer, 1_000, other digits or spaces, a fraction written as text on an integer key and booleans take the default",
   "D-5": "a text key holds text: a number, a boolean, a list or an object takes the default",
   unset: "null or blank text means unset: the default, without a trace",
   shape: "a section that is not an object takes its defaults",
@@ -299,6 +299,8 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
   },
   entiers_en_texte: {
     "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
+    "LLAMA_MAX_TOKENS_CHAT": [16384, "D-4"],
+    "LLAMA_REASONING_SOFT_BUDGET_TOKENS": [0, "D-4"],
     "LLAMA_RETRIES": [3, "D-4"],
     "LLAMA_THINKING_BUDGET_TOKENS": [8192, "D-4"],
     "LLAMA_TOOL_TIMEOUT_S": [300, "D-4"],
@@ -309,15 +311,12 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
     "boot reads": [["app.db_path", "desktop.frame_strict_owner", "llama.resumable_stream", "llama.return_progress", "llm.debug.enabled", "llm.detach_run_on_disconnect", "mcp.servers_dir"], "env decides"],
     "COMPACTION_PARTIAL_TARGET_RATIO": [0.6, "D-4"],
     "COMPRESSION_ENABLED": [false, "D-2a"],
-    "DB_POOL_MAX": [8, "D-4"],
     "DB_TIMEOUT": [60, "D-4"],
     "DESKTOP_EXPOSE_RAW_TOOLS": [false, "D-2a"],
     "LLAMA_LOADING_WAIT_S": [90, "D-4"],
     "LLAMA_MAX_TOOL_ITERATIONS": [200, "D-4"],
-    "LLAMA_RETRIES": [3, "D-4"],
     "LLAMA_RETRY_BACKOFF_CAP_S": [15, "D-4"],
     "LLAMA_THINKING_OUTPUT_UNCAPPED": [true, "D-2a"],
-    "LLAMA_TIMEOUT_SEC": [600, "D-4"],
     "LLAMA_TOOL_TIMEOUT_S": [300, "D-4"],
     "PRUNE_ENABLED": [true, "unset"],
     "SKILLS_MIN_SCORE": [1, "D-4"],
@@ -399,7 +398,6 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
   compression_compaction: {
     "boot reads": [["app.db_path", "llm.compression.endpoint_url", "mcp.servers_dir"], "env decides"],
     "PRUNE_ENABLED": [true, "D-2a"],
-    "PRUNE_MIN_TOKENS": [0, "D-4"],
     "reload.COMPRESSION_KEEP_RECENT": [6, "reload"],
     "reload.COMPRESSION_KEEP_BRIDGE": [3, "reload"],
     "reload.COMPRESSION_EXTERNAL_MODEL": ["", "reload"],
@@ -411,7 +409,6 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
   taches: {
     "AGENTS_ENABLED": [true, "unset"],
     "boot reads": [["app.db_path", "mcp.servers_dir"], "env decides"],
-    "TASK_MAX_ITERS_VERIFY": [60, "D-4"],
     "TASK_MAX_ITERS_WEB": [60, "D-4"],
   },
   mcp_local: {
@@ -461,7 +458,7 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
     LOCAL_MCP_URL: ["http://127.0.0.1:8765/mcp", "D-4"],
   },
   "mcp montage nombre": {
-    "LOCAL_MCP_URL": ["http://127.0.0.1:8765/mcp", "D-5", "D-4"],
+    "LOCAL_MCP_URL": ["http://127.0.0.1:1/mcp", "D-5"],
   },
   "détache on": {
     "DETACH_RUN_ON_DISCONNECT": [true, "D-2d"],

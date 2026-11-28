@@ -220,7 +220,7 @@ export const EXCLUDED_CALLS: readonly CallExclusion[] = [
   },
   // K13: exact-integer values of the sandbox agent (size, mtime_ns, ino) and the ETag computed from them.
   {
-    file: /^packages\/fichiers\/src\/agent\.ts$/,
+    file: /^apps\/toolhost\/src\/files\/agent\.ts$/,
     functions: ["objetJson", "entierBorne", "entreeValide"],
     helpers: COERCIONS,
     reason: "canonical-K13",
@@ -232,7 +232,7 @@ export const EXCLUDED_CALLS: readonly CallExclusion[] = [
     reason: "canonical-K13",
   },
   {
-    file: /^packages\/fichiers\/src\/ecritures\.ts$/,
+    file: /^apps\/toolhost\/src\/files\/ecritures\.ts$/,
     functions: ["sandboxStatMtime"],
     helpers: COERCIONS,
     reason: "canonical-K13",

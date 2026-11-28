@@ -2,7 +2,7 @@
 /** apps/core/test/turn/historique.test.ts — fonctions pures du tour contre les vecteurs Python : payload client, greffe, expansion vers le modèle, messages persistés (complet, partiel, « Continuer »), admission, drain coalescé, champs « image ». */
 import { readFileSync } from "node:fs";
 
-import { pyJsonLoads } from "@elpis/common";
+import { estDict, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -38,6 +38,7 @@ import {
   planModeShouldEnd,
   suffixeQuestion,
 } from "../../src/turn/persistance";
+import type { ContextUsageSnapshot } from "../../src/turn/persistance";
 
 type L = Dict[];
 const V = pyJsonLoads(
@@ -180,6 +181,12 @@ describe("expansion vers le modèle", () => {
   });
 });
 
+/** The context snapshot of a vector row: the vectors carry the gauge figures only. */
+const snapshotOf = (v: unknown): ContextUsageSnapshot | null =>
+  estDict(v)
+    ? { used: Number(v["used"]), total: Number(v["total"]), pct: Number(v["pct"]), model: "", ts: 0 }
+    : null;
+
 describe("messages persistés", () => {
   it("tour complet : pied, contexte, fichiers, jalons, élagage ; fusion d'un « Continuer » ; limite d'outils", () => {
     const obtenu = (E["continues"] as Dict[]).map((c) => {
@@ -191,7 +198,7 @@ describe("messages persistés", () => {
         c["metrics"] as Dict,
         {
           execId: "chat-e",
-          ctxSnap: (c["ctx"] as Dict | null) ?? null,
+          ctxSnap: snapshotOf(c["ctx"]),
           taskUsage: { runs: [{ id: "t2", tools: [1] }] },
           filesChanged: acc,
           compactions: (c["compactions"] as Dict[]).map(compactionPourMessage),
@@ -277,7 +284,15 @@ describe("messages persistés", () => {
         ),
       ),
     ).toStrictEqual(S["finals"]);
-    expect((E["jauges"] as unknown[]).map(kvGaugeUsedTokens)).toStrictEqual(S["jauges"]);
+    /** Recorded gauge rows that pin Python's int() of numeric text (`"40"`) and of a boolean (`true` as 1), by index. */
+    const retiredGauges = new Set([3, 7]);
+    const keptGauge = (_v: unknown, i: number): boolean => !retiredGauges.has(i);
+    expect((E["jauges"] as unknown[]).filter(keptGauge).map(kvGaugeUsedTokens)).toStrictEqual(
+      S["jauges"]!.filter(keptGauge),
+    );
+    expect(
+      [{ last_prompt_tokens: 0, input_tokens: "40" }, { last_prompt_tokens: true }].map(kvGaugeUsedTokens),
+    ).toEqual([0, 0]);
     expect(
       (E["detaches"] as boolean[][]).map(([a, b, c, d]) =>
         shouldDetachRun({ detachEnabled: a!, taskDone: b!, userStopped: c!, toolsRan: d! }),

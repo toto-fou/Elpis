@@ -20,7 +20,6 @@ import {
   Execution,
   getRun,
   installerBaseExecutions,
-  installerEchantillonneurBac,
   markLostRuns,
   purgeRuns,
   reglerExecutionsPourTests,
@@ -37,7 +36,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   installerBaseExecutions(null);
-  installerEchantillonneurBac(null);
   installerExecutionCourante(null);
   installerExecutions(null);
   installerPorteeExecution(null);
@@ -96,27 +94,6 @@ describe("mesures d'une exécution", () => {
 });
 
 describe("portée d'exécution", () => {
-  it("sandbox échantillonnée pour une exécution de premier niveau d'un compte, jamais pour ses filles", async () => {
-    const vus: number[] = [];
-    installerEchantillonneurBac(async (uid) => (vus.push(uid), { cpu_pct: vus.length * 10, mem_mb: 64 }));
-    reglerExecutionsPourTests({ dormir: () => new Promise((ok) => setImmediate(ok)) });
-    let fille: Execution | null = null;
-    const e = await runScope("chat", { userId: 7 }, async (ex) => {
-      await runScope("subagent", { userId: 7 }, async (f) => {
-        fille = f;
-        await new Promise((ok) => setTimeout(ok, 20));
-      });
-      return ex;
-    });
-    expect(vus.length).toBeGreaterThan(0);
-    expect(new Set(vus)).toEqual(new Set([7]));
-    expect([e.sandbox_cpu_peak, e.sandbox_mem_peak_mb]).toEqual([vus.length * 10, 64]);
-    expect([fille!.parent_id, fille!.sandbox_cpu_peak]).toEqual([e.id, null]);
-    const n = vus.length;
-    await new Promise((ok) => setTimeout(ok, 20));
-    expect(vus.length).toBe(n);
-  });
-
   it("ligne « running » écrite une fois, finale relancée jusqu'à trois fois, dans l'ordre", async () => {
     const ecrits: string[] = [];
     let echecs = 2;
@@ -158,30 +135,26 @@ describe("branchements", () => {
     brancherExecutions(t.base);
     expect(executionEnCours()).toBeNull();
     let sousAgent: Execution | null = null;
-    const e = await runScope(
-      "chat",
-      { runId: "chat-b", userId: 1, chatId: "c1", sampleSandbox: false },
-      async (ex) => {
-        executionEnCours()!.ajouterAttente(250);
-        executionEnCours()!.ajouterAppelOutil("fs", "success");
-        executionEnCours()!.ajouterFichiers([{ path: "x.py" }]);
-        executions().ajouterAppelLlm({ prompt_ms: 3 });
-        await dansPorteeExecution(
-          {
-            genre: "subagent",
-            userId: 1,
-            chatId: "c1#task-1",
-            model: "m",
-            engine: "builtin",
-            parentId: "c1",
-          },
-          async () => {
-            sousAgent = currentRun();
-          },
-        );
-        return ex;
-      },
-    );
+    const e = await runScope("chat", { runId: "chat-b", userId: 1, chatId: "c1" }, async (ex) => {
+      executionEnCours()!.ajouterAttente(250);
+      executionEnCours()!.ajouterAppelOutil("fs", "success");
+      executionEnCours()!.ajouterFichiers([{ path: "x.py" }]);
+      executions().ajouterAppelLlm({ prompt_ms: 3 });
+      await dansPorteeExecution(
+        {
+          genre: "subagent",
+          userId: 1,
+          chatId: "c1#task-1",
+          model: "m",
+          engine: "builtin",
+          parentId: "c1",
+        },
+        async () => {
+          sousAgent = currentRun();
+        },
+      );
+      return ex;
+    });
     expect(executionEnCours()).toBeNull();
     expect([e.wait_ms, e.tool_calls, e.filesChanged, e.llm_calls, e.prefill_ms]).toEqual([250, 1, 1, 1, 3]);
     expect([sousAgent!.parent_id, sousAgent!.chat_id, sousAgent!.kind, sousAgent!.engine]).toEqual([

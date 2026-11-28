@@ -687,11 +687,6 @@
       "count": 1
     }
   },
-  "apps/core/src/notifications/stockage.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/observability/echantillonneur.ts": {
     "elpis/no-python-shim": {
       "count": 2

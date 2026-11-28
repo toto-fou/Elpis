@@ -4131,7 +4131,7 @@
   },
   "packages/security/src/audit.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 2
     }
   },
   "packages/security/src/confinement.ts": {

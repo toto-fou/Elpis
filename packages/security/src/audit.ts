@@ -29,7 +29,6 @@ import {
   FlottantPy,
   modePartage,
   reprFlottant,
-  strPy,
 } from "@elpis/common";
 
 import { journalDe } from "./ports";
@@ -501,13 +500,13 @@ export function auditEvent(e: EvenementAudit): void {
     };
     let octets: Buffer;
     try {
-      const details = e.details ?? {};
-      octets = ligneV1(r, jsonDetails(details), s.cleHmac, s.kid);
+      const detailsText = jsonDetails(e.details ?? {});
+      octets = ligneV1(r, detailsText, s.cleHmac, s.kid);
       if (octets.length > PIPE_BUF) {
         const resumes = {
           _truncated: true,
           _orig_len: octets.length,
-          summary: texteBorne(strPy(propre(details)), 500),
+          summary: texteBorne(detailsText, 500),
         };
         octets = ligneV1(r, canonicalJson(resumes), s.cleHmac, s.kid);
       }

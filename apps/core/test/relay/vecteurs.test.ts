@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { ErreurPython, safeSlice, urlsplit } from "@elpis/common";
 import { parseJsonPy } from "@elpis/config";
+import type { HostDescriptor } from "@elpis/mcp";
 import { identityToDict } from "@elpis/security";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -32,20 +33,14 @@ import {
   urlAmont,
   wsUrl,
 } from "../../src/relay/chemins";
-import {
-  hostFromSpec,
-  isLoopback,
-  lireHotes,
-  oublierHotes,
-  sandboxHostFor,
-  stripMcpPath,
-} from "../../src/relay/hotes";
+import { hostFromSpec, isLoopback, lireHotes, sandboxHostFor, stripMcpPath } from "../../src/relay/hotes";
 import { identiteRelais, resolveNetworkProfileId } from "../../src/relay/identite";
 import { SESSION_RECHECK_MS } from "../../src/relay/index";
 import { leastLoaded } from "../../src/relay/placement";
 import { decouperCible } from "@elpis/http";
 import { configBacDepuis, DOMAIN_RE, PROFILE_ID_RE, profilParId } from "@elpis/sandbox";
 import { executorsSection } from "@elpis/sandbox/test";
+import { oublierManifeste } from "@elpis/mcp";
 
 type Paires = [string, string][];
 type Resultat<T> = { valeur: T } | { erreur: string };
@@ -185,13 +180,20 @@ describe("jeton d'aperçu", () => {
     }
   });
 
-  it.each(V.apercu.controles.map((c) => [`${c.jeton} @${c.maintenant}`, c] as const))(
-    "contrôle %s",
-    (_n, c) => {
-      const r = resultat(() => checkPreviewToken(c.jeton, options(c.maintenant)));
-      expect(r).toEqual("valeur" in c ? { valeur: c.valeur } : { erreur: c.erreur });
-    },
-  );
+  // Retired rows: an owner or expiry field the signature does not cover as written (`+7`, ` 7`, `07`, non-ASCII digits) was read by Python's int(); no issued token has that form.
+  const canonicalFields = (jeton: string): boolean =>
+    jeton
+      .split("-")
+      .slice(0, 2)
+      .every((f) => /^(?:0|[1-9][0-9]*)$/u.test(f));
+  it.each(
+    V.apercu.controles
+      .filter((c) => !("valeur" in c && c.valeur !== null) || canonicalFields(c.jeton))
+      .map((c) => [`${c.jeton} @${c.maintenant}`, c] as const),
+  )("contrôle %s", (_n, c) => {
+    const r = resultat(() => checkPreviewToken(c.jeton, options(c.maintenant)));
+    expect(r).toEqual("valeur" in c ? { valeur: c.valeur } : { erreur: c.erreur });
+  });
 
   it("propriétaire d'un chemin d'aperçu", () => {
     for (const c of V.apercu.chemins) {
@@ -257,13 +259,24 @@ describe("hôtes d'outils", () => {
       }
     };
     for (const l of V.loopback) expect(isLoopback(l.url), l.url).toBe(illisible(l.url) ? false : l.loopback);
-    for (const s of V.specs) {
+    // Retired rows: a url or token that is not text, and a relay that is not a boolean, were read through Python's str() and truthiness; the manifest reader refuses such a host.
+    const readable = (s: { spec: Record<string, unknown> }): boolean =>
+      ["url", "token"].every(
+        (k) => s.spec[k] === undefined || s.spec[k] === null || typeof s.spec[k] === "string",
+      ) &&
+      (s.spec["relay"] === undefined || typeof s.spec["relay"] === "boolean");
+    for (const s of V.specs.filter(readable)) {
       const url = typeof s.spec["url"] === "string" ? s.spec["url"] : "";
       const attendu =
         illisible(url) && typeof s.spec["relay"] !== "boolean" && s.hote !== null
           ? { ...s.hote, relay: true }
           : s.hote;
-      expect(hostFromSpec("h", s.spec), JSON.stringify(s.spec)).toEqual(attendu);
+      const spec: HostDescriptor = {
+        ...(typeof s.spec["url"] === "string" ? { url: s.spec["url"] } : {}),
+        ...(typeof s.spec["token"] === "string" ? { token: s.spec["token"] } : {}),
+        ...(typeof s.spec["relay"] === "boolean" ? { relay: s.spec["relay"] } : {}),
+      };
+      expect(hostFromSpec("h", spec), JSON.stringify(s.spec)).toEqual(attendu);
     }
     for (const s of V.strip_mcp_path) {
       expect(resultat(() => stripMcpPath(s.url))).toEqual(
@@ -309,7 +322,7 @@ describe("hôtes d'outils", () => {
 
     afterAll(() => {
       restaurer();
-      oublierHotes();
+      oublierManifeste();
       rmSync(dossier, { recursive: true, force: true });
     });
 
@@ -318,7 +331,7 @@ describe("hôtes d'outils", () => {
       writeFileSync(chemin, m.texte.replaceAll("<dossier>", dossier), "utf-8");
       for (const v of variables) delete process.env[v];
       Object.assign(process.env, m.env, { APP_MCP_MANIFEST: chemin });
-      oublierHotes();
+      oublierManifeste();
       const declares = lireHotes();
       const remplacer = (v: unknown): unknown =>
         JSON.parse(JSON.stringify(v).replaceAll(dossier, "<dossier>"));
@@ -348,7 +361,7 @@ describe("hôtes d'outils", () => {
 
   describe("moins chargé (placement by_user)", () => {
     it("compte par hôte, ordre de déclaration pour départager, défaut sans URL", async () => {
-      const hotes = new Map<string, Record<string, unknown>>([
+      const hotes = new Map<string, HostDescriptor>([
         ["a", { url: "http://a" }],
         ["b", { url: "http://b" }],
         ["c", { url: " " }],

@@ -6,10 +6,11 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brancherJournal } from "@elpis/common";
+import { oublierManifeste } from "@elpis/mcp";
 import type { Base } from "@elpis/db";
 
 import { remplacerBase } from "../../src/base";
-import { isLoopback, lireHotes, oublierHotes, sandboxHostFor } from "../../src/relay/hotes";
+import { isLoopback, lireHotes, sandboxHostFor } from "../../src/relay/hotes";
 import { countsByHost, placementOf } from "../../src/relay/placement";
 
 const warn = vi.fn();
@@ -23,10 +24,10 @@ function manifeste(contenu: string): void {
   const chemin = join(dossier, `mcp-${Math.random().toString(16).slice(2)}.json`);
   writeFileSync(chemin, contenu, "utf-8");
   process.env["APP_MCP_MANIFEST"] = chemin;
-  oublierHotes();
+  oublierManifeste();
 }
 
-beforeEach(() => oublierHotes());
+beforeEach(() => oublierManifeste());
 afterEach(() => {
   warn.mockClear();
   error.mockClear();
@@ -35,7 +36,7 @@ afterEach(() => {
 afterAll(() => {
   if (precedent === undefined) delete process.env["APP_MCP_MANIFEST"];
   else process.env["APP_MCP_MANIFEST"] = precedent;
-  oublierHotes();
+  oublierManifeste();
   rmSync(dossier, { recursive: true, force: true });
 });
 

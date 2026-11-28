@@ -29,10 +29,10 @@ describe("preview token: how the owner is read from the text", () => {
   // form of the owner text (same expiry and signature) -> owner
   const FORMS: [string, number | null][] = [
     ["7", 7],
-    ["+7", 7],
-    [" 7", 7],
-    ["07", 7],
-    ["٧", 7],
+    ["+7", null],
+    [" 7", null],
+    ["07", null],
+    ["٧", null],
     ["7_0", null],
     ["8", null],
     ["-7", null],
@@ -46,8 +46,8 @@ describe("preview token: how the owner is read from the text", () => {
 
   const EXPIRY_FORMS: [string, number | null][] = [
     [String(exp), 7],
-    [`+${exp}`, 7],
-    [`0${exp}`, 7],
+    [`+${exp}`, null],
+    [`0${exp}`, null],
     [String(exp + 1), null],
     ["x", null],
     ["", null],
@@ -95,7 +95,7 @@ describe("tool host entry: the host a manifest entry describes", () => {
 
 describe("placement rows", () => {
   let fermer: () => Promise<void>;
-  let run: (sql: string, params?: unknown[]) => Promise<unknown>;
+  let run: (sql: string, params?: (string | number)[]) => Promise<unknown>;
 
   beforeEach(async () => {
     const t = ouvrirBaseDeTest("sqlite");
@@ -183,9 +183,9 @@ describe("registered sandbox choice (reply of POST /api/sandbox/me)", () => {
   // ok value -> is the choice registered
   const OK_FORMS: [unknown, boolean][] = [
     [true, true],
-    [1, true],
-    ["yes", true],
-    [[1], true],
+    [1, false],
+    ["yes", false],
+    [[1], false],
     [false, false],
     [0, false],
     ["", false],
@@ -238,9 +238,9 @@ describe("history session reply", () => {
   // reply body -> session id
   const FORMS: [string, string | null][] = [
     ['{"ok": true, "id": "s1"}', "s1"],
-    ['{"ok": 1, "id": "s1"}', "s1"],
-    ['{"ok": "yes", "id": "s1"}', "s1"],
-    ['{"ok": true, "id": 5}', "5"],
+    ['{"ok": 1, "id": "s1"}', null],
+    ['{"ok": "yes", "id": "s1"}', null],
+    ['{"ok": true, "id": 5}', null],
     ['{"ok": true, "id": ""}', null],
     ['{"ok": true, "id": null}', null],
     ['{"ok": true}', null],

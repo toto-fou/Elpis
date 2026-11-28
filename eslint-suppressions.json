@@ -972,12 +972,12 @@
   },
   "apps/core/src/relay/http.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/relay/identite.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/relay/index.ts": {
@@ -987,7 +987,7 @@
   },
   "apps/core/src/relay/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/core/src/relay/services.ts": {

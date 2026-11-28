@@ -2,7 +2,6 @@
 /** apps/core/src/relay/http.ts — relais HTTP en flux vers l'hôte d'outils (`_relay_http`) : corps jamais tamponnés, contre-pression des deux côtés. */
 import type { ServerResponse } from "node:http";
 
-import { pyJsonDumps } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { request } from "undici";
 import type { Dispatcher } from "undici";
@@ -32,9 +31,9 @@ export interface ContexteHttp {
 /** Session du navigateur toujours valide ? (`undefined` : flux jamais revalidé, cas d'un aperçu). */
 export type Revalidation = (() => Promise<boolean>) | undefined;
 
-/** Refus du relais comme `_reject` : `{"detail": …}` écrit par `json.dumps` (espace après « : », ASCII). */
+/** A refusal of the relay: `{"detail": …}` as JSON. */
 export function refuser(reponse: FastifyReply, statut: number, detail: string): FastifyReply {
-  return reponse.code(statut).type("application/json; charset=utf-8").send(pyJsonDumps({ detail }));
+  return reponse.code(statut).type("application/json; charset=utf-8").send(JSON.stringify({ detail }));
 }
 
 export function decrire(erreur: unknown): string {

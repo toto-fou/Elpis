@@ -8,19 +8,15 @@ import Database from "better-sqlite3";
 import {
   bestEffort,
   comparePointsDeCode,
-  ErreurPython,
-  floatPy,
   FlottantPy,
   formatValeur,
   hostname,
-  intPy,
   port,
   reprPy,
-  strPy,
   urlsplit,
   trimChars,
 } from "@elpis/common";
-import { dbPassword } from "@elpis/config";
+import { dbPassword, decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/config";
 import {
   BASELINE_COVERS,
   bytesOrder,
@@ -193,7 +189,7 @@ export async function serverVersion(x: Executeur): Promise<string> {
 }
 
 async function compter(x: Executeur, table: string): Promise<number> {
-  return intPy((await x.valeurs(`SELECT COUNT(*) FROM ${q(table)}`))[0]?.[0] ?? 0);
+  return cellInteger((await x.valeurs(`SELECT COUNT(*) FROM ${q(table)}`))[0]?.[0]);
 }
 
 export function orderKey(t: Table): string[] {
@@ -216,11 +212,18 @@ export function colKind(t: Table, nom: string, d: Dialecte): "int" | "real" | "t
 
 export class ErreurCoercition extends Error {}
 
-/** Texte `str(v)` d'une valeur relue en base : octets décodés, flottant JS entier écrit comme un entier. */
+/** An integer cell of a count or a maximum: `null` and absent are 0, a number or bigint is itself, anything else raises (a migration never counts an unreadable cell as 0). */
+function cellInteger(v: unknown): number {
+  if (v === null || v === undefined) return 0;
+  if ((typeof v === "number" && Number.isFinite(v)) || typeof v === "bigint") return Number(v);
+  throw new ErreurCoercition("entier attendu");
+}
+
+/** Text of a cell read back from the database: bytes decoded, numbers as digits. */
 function textePy(v: unknown): string {
   if (v instanceof Uint8Array) return Buffer.from(v).toString("utf8");
   if (typeof v === "string") return v;
-  return strPy(v);
+  return String(v);
 }
 
 /** `_coerce` : valeur source vers le type de la colonne cible ; une valeur inconvertible lève (ligne rejetée). */
@@ -232,22 +235,20 @@ export function coerce(v: unknown, kind: "int" | "real" | "text"): Valeur {
       if (typeof v === "bigint") return v;
       if (typeof v === "number" && Number.isInteger(v)) return v;
       if (v instanceof Uint8Array) throw new ErreurCoercition(`entier attendu : ${reprPy(textePy(v))}`);
-      const s = textePy(v).trim();
-      try {
-        return intPy(s);
-      } catch (e) {
-        if (!(e instanceof ErreurPython)) throw e;
-        const f = floatPy(s);
-        if (!Number.isInteger(f)) throw new ErreurCoercition(`entier attendu : ${reprPy(v)}`);
-        return f;
-      }
+      const s = trimWhiteSpace(textePy(v));
+      const n = integerFromText(s) ?? decimalFromText(s);
+      if (n === undefined || !Number.isInteger(n))
+        throw new ErreurCoercition(`entier attendu : ${reprPy(v)}`);
+      return n;
     }
     if (kind === "real") {
       if (typeof v === "number") return new FlottantPy(v) as unknown as Valeur;
       if (typeof v === "bigint") return new FlottantPy(Number(v)) as unknown as Valeur;
       if (v instanceof FlottantPy) return new FlottantPy(v.valeur) as unknown as Valeur;
       if (v instanceof Uint8Array) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
-      return new FlottantPy(floatPy(textePy(v).trim())) as unknown as Valeur;
+      const f = decimalFromText(trimWhiteSpace(textePy(v)));
+      if (f === undefined) throw new ErreurCoercition(`réel attendu : ${reprPy(textePy(v))}`);
+      return new FlottantPy(f) as unknown as Valeur;
     }
     return textePy(v);
   } catch (e) {
@@ -409,7 +410,7 @@ async function recalerIdentite(dst: Base, t: Table): Promise<void> {
   const id = t.cols.find((c) => c.type === "id");
   if (!id || dst.dialecte !== "postgres") return;
   const haut = (await dst.valeurs(`SELECT MAX(${q(id.name)}) FROM ${q(t.name)}`))[0]?.[0];
-  const suivant = intPy(haut ?? 0) + 1;
+  const suivant = cellInteger(haut) + 1;
   await dst.valeurs(`SELECT setval(pg_get_serial_sequence(?, ?), ${suivant}, false)`, [q(t.name), id.name]);
 }
 

@@ -31,15 +31,10 @@ import {
   estDict,
   estErreurAnnulation,
   FlottantPy,
-  floatPy,
-  getPy,
   gidGroupeCle,
-  intPy,
   isErrno,
   modePartage,
-  ouPy,
   pyJsonDumps,
-  strPy,
   veritePy,
   warnThrottled,
   safeSlice,
@@ -49,10 +44,12 @@ import type { Dict } from "@elpis/common";
 import {
   config,
   lireConfigDisque,
-  liveConfigValue,
+  configFile,
+  configFileOf,
   pyJoin,
   readJsonFile,
   sousVerrouConfigJson,
+  trimWhiteSpace,
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
@@ -63,6 +60,8 @@ import type { CycleDeVie } from "../cycle";
 import type { Journal } from "../journal";
 import { lireConfigPourEcrire } from "../admin/aides";
 import { estErreurOs } from "./erreurs-os";
+import { readLastSend } from "./last-send-schema";
+import type { LastSend } from "./last-send-schema";
 import { mkdirParentsPy } from "./restauration";
 import { backupIncomplete, creerTemporaire, estPortee, makeBackupZip, SCOPES } from "./sauvegarde";
 
@@ -141,89 +140,111 @@ function get(d: Dict, cle: string, defaut: unknown): unknown {
   return Object.hasOwn(d, cle) ? d[cle] : defaut;
 }
 
-/** `normalize_remote_config` : défauts et coercions de `backup.remote`, sans secret. */
-export function normalizeRemoteConfig(brut: unknown): Dict {
-  const r: Dict = estDict(brut) ? brut : {};
-  const s = (k: string, d = ""): string => {
-    const v = get(r, k, d);
-    return v !== null && v !== undefined ? strPy(v).trim() : d;
-  };
-  const entier = (k: string, d: number): number => {
-    try {
-      return intPy(ouPy(get(r, k, d), d));
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-      return d;
-    }
-  };
-  const port = entier("port", 22);
-  const every = entier("schedule_every", 1);
-  const unit = s("schedule_unit", "days") || "days";
-  const last: Dict = estDict(get(r, "last_send", null)) ? (r["last_send"] as Dict) : {};
-  return {
-    enabled: veritePy(get(r, "enabled", false)),
-    connector: s("connector", "sftp") || "sftp",
-    scope: s("scope", "full") || "full",
-    host: s("host"),
-    port: Math.max(1, Math.min(65535, port)),
-    user: s("user"),
-    remote_path: s("remote_path"),
-    dest_path: s("dest_path"),
-    strict_host_key_checking: veritePy(get(r, "strict_host_key_checking", true)),
-    schedule_enabled: veritePy(get(r, "schedule_enabled", false)),
-    schedule_every: Math.max(1, Math.min(999, every)),
+/** `backup.remote` as the operations code reads it: trimmed, clamped, with its defaults; no secret. */
+export type RemoteConfig = {
+  enabled: boolean;
+  connector: string;
+  scope: string;
+  host: string;
+  port: number;
+  user: string;
+  remote_path: string;
+  dest_path: string;
+  strict_host_key_checking: boolean;
+  schedule_enabled: boolean;
+  schedule_every: number;
+  schedule_unit: string;
+  key_path: string;
+  known_hosts: string;
+  timeout_sec: number;
+  last_send: Pick<LastSend, "at" | "ok" | "ok_at" | "trigger" | "filename" | "error">;
+};
+
+type UnreadableKey = "connector" | "scope" | "known_hosts" | "key_path";
+const UNREADABLE_KEYS: readonly UnreadableKey[] = ["connector", "scope", "known_hosts", "key_path"];
+
+/** Text keys that were present and not text, per normalized configuration: the configuration is invalid while any is listed (never a guessed default). Kept off the object so it is neither stored nor shown. */
+const unreadableOf = new WeakMap<RemoteConfig, readonly UnreadableKey[]>();
+
+const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
+
+/** `normalize_remote_config` : `backup.remote` (config.json or an incoming form) through the config schema, then trimmed and clamped. */
+export function normalizeRemoteConfig(raw: unknown): RemoteConfig {
+  const r = configFileOf({ backup: { remote: raw } }).backup.remote;
+  const last = readLastSend(estDict(raw) ? raw["last_send"] : undefined);
+  const unit = trimWhiteSpace(r.schedule_unit) || "days";
+  const unreadable = UNREADABLE_KEYS.filter(
+    (k) => estDict(raw) && raw[k] !== null && raw[k] !== undefined && typeof raw[k] !== "string",
+  );
+  const normalized: RemoteConfig = {
+    enabled: r.enabled,
+    connector: trimWhiteSpace(r.connector) || "sftp",
+    scope: trimWhiteSpace(r.scope) || "full",
+    host: trimWhiteSpace(r.host),
+    port: r.port === 0 ? 22 : clamp(r.port, 1, 65535),
+    user: trimWhiteSpace(r.user),
+    remote_path: trimWhiteSpace(r.remote_path),
+    dest_path: trimWhiteSpace(r.dest_path),
+    strict_host_key_checking: r.strict_host_key_checking,
+    schedule_enabled: r.schedule_enabled,
+    schedule_every: r.schedule_every === 0 ? 1 : clamp(r.schedule_every, 1, 999),
     schedule_unit: Object.hasOwn(SCHEDULE_UNITS, unit) ? unit : "days",
-    key_path: s("key_path") || defaultKeyPath(),
-    known_hosts: s("known_hosts") || defaultKnownHosts(),
-    timeout_sec: Math.max(10, Math.min(3600, entier("timeout_sec", 300))),
+    key_path: trimWhiteSpace(r.key_path) || defaultKeyPath(),
+    known_hosts: trimWhiteSpace(r.known_hosts) || defaultKnownHosts(),
+    timeout_sec: r.timeout_sec === 0 ? 300 : clamp(r.timeout_sec, 10, 3600),
     last_send: {
-      at: get(last, "at", 0),
-      ok: get(last, "ok", null),
-      ok_at: get(last, "ok_at", 0),
-      trigger: get(last, "trigger", ""),
-      filename: get(last, "filename", ""),
-      error: get(last, "error", ""),
+      at: last.at,
+      ok: last.ok,
+      ok_at: last.ok_at,
+      trigger: last.trigger,
+      filename: last.filename,
+      error: last.error,
     },
   };
+  unreadableOf.set(normalized, unreadable);
+  return normalized;
 }
 
 /** `next_run_at` : prochain envoi automatique (secondes), `null` hors planification. */
-export function nextRunAt(cfg: Dict, now: number | null = null): number | null {
-  if (!(veritePy(getPy(cfg, "enabled")) && veritePy(getPy(cfg, "schedule_enabled")))) return null;
+export function nextRunAt(cfg: RemoteConfig, now: number | null = null): number | null {
+  if (!(cfg.enabled && cfg.schedule_enabled)) return null;
   const t = now ?? horloge();
-  const unite = strPy(ouPy(getPy(cfg, "schedule_unit"), "days"));
-  const intervalle =
-    intPy(ouPy(getPy(cfg, "schedule_every"), 1)) *
-    (Object.hasOwn(SCHEDULE_UNITS, unite) ? (SCHEDULE_UNITS[unite] as number) : 86400);
-  const last = ouPy(getPy(cfg, "last_send"), {});
-  const at = floatPy(ouPy(getPy(last, "at"), 0));
+  const intervalle = cfg.schedule_every * (SCHEDULE_UNITS[cfg.schedule_unit] ?? 86400);
+  const at = cfg.last_send.at;
   if (!at) return t;
-  if (getPy(last, "ok") === false && !veritePy(getPy(last, "incomplete")))
-    return at + Math.min(intervalle, RETRY_AFTER_FAIL_S);
+  if (cfg.last_send.ok === false) return at + Math.min(intervalle, RETRY_AFTER_FAIL_S);
   return at + intervalle;
 }
 
 /** `get_remote_config` : `backup.remote` relu et normalisé (dernier envoi du fichier d'état), présence de la clé et du mot de passe, prochaine échéance. */
-export function getRemoteConfig(): Dict {
+function currentRemoteConfig(): RemoteConfig {
   const brut = remoteBrut();
-  const cfg = normalizeRemoteConfig({ ...brut, last_send: lireDernierEnvoi(brut) });
-  const cle = cfg["key_path"] as string;
-  cfg["key_present"] = Boolean(cle) && existeOs(cle);
-  cfg["password_present"] = existeOs(rsyncPasswordPath());
+  return normalizeRemoteConfig({ ...brut, last_send: lireDernierEnvoi(brut) });
+}
+
+export function getRemoteConfig(): Dict {
+  const cfg = currentRemoteConfig();
   const prochain = nextRunAt(cfg);
-  cfg["next_run_at"] = prochain === null ? null : new FlottantPy(prochain);
-  return cfg;
+  return {
+    ...cfg,
+    key_present: Boolean(cfg.key_path) && existeOs(cfg.key_path),
+    password_present: existeOs(rsyncPasswordPath()),
+    next_run_at: prochain === null ? null : new FlottantPy(prochain),
+  };
 }
 
 /** `validate_remote_config` : (ok, message) selon le connecteur. */
-export function validateRemoteConfig(cfg: Dict): [boolean, string] {
-  const v = (k: string): string => {
-    const x = getPy(cfg, k);
-    return typeof x === "string" ? x : "";
-  };
-  const connecteur = getPy(cfg, "connector");
-  if (!(CONNECTORS as readonly unknown[]).includes(connecteur)) return [false, "Connecteur invalide"];
-  if (!(SCOPES as readonly unknown[]).includes(getPy(cfg, "scope"))) return [false, "Scope invalide"];
+export function validateRemoteConfig(cfg: RemoteConfig): [boolean, string] {
+  const v = (k: "host" | "user" | "remote_path" | "known_hosts" | "dest_path"): string => cfg[k];
+  const connecteur = cfg.connector;
+  const unreadable = unreadableOf.get(cfg) ?? [];
+  if (!(CONNECTORS as readonly string[]).includes(connecteur)) return [false, "Connecteur invalide"];
+  if (!(SCOPES as readonly string[]).includes(cfg.scope)) return [false, "Scope invalide"];
+  if (unreadable.includes("connector")) return [false, "Connecteur invalide"];
+  if (unreadable.includes("scope")) return [false, "Scope invalide"];
+  if (connecteur !== "mounted" && unreadable.includes("known_hosts"))
+    return [false, "Chemin known_hosts invalide"];
+  if (connecteur === "sftp" && unreadable.includes("key_path")) return [false, "Chemin de clé invalide"];
   if (connecteur === "rsync") {
     if (!v("host") || !HOST_RE.test(v("host")))
       return [false, "Adresse invalide (caractères autorisés : lettres, chiffres, . _ -)"];
@@ -246,21 +267,24 @@ export function validateRemoteConfig(cfg: Dict): [boolean, string] {
 /** `save_remote_config` : champs entrants fusionnés sous `backup.remote`, `last_send` existant préservé ; la réponse porte le dernier envoi du fichier d'état. */
 export async function saveRemoteConfig(entrant: unknown): Promise<Dict> {
   const cfg = normalizeRemoteConfig(entrant);
+  const unreadable = unreadableOf.get(cfg) ?? [];
   await sousVerrouConfigJson(() => {
     const complet = lireConfigPourEcrire();
     const backup: Dict = estDict(complet["backup"]) ? complet["backup"] : {};
     const prec: Dict = estDict(backup["remote"]) ? backup["remote"] : {};
-    if (estDict(prec["last_send"])) cfg["last_send"] = prec["last_send"];
-    backup["remote"] = cfg;
+    const written: Dict = { ...cfg };
+    if (estDict(entrant)) for (const k of unreadable) written[k] = entrant[k];
+    if (estDict(prec["last_send"])) written["last_send"] = prec["last_send"];
+    backup["remote"] = written;
     complet["backup"] = backup;
     writeConfigJson(complet);
   });
   const etat = readJsonFile(lastSendPath());
-  const cle = cfg["key_path"] as string;
+  const withState: Dict = { ...cfg, ...(Object.keys(etat).length ? { last_send: etat } : {}) };
+  const key = cfg.key_path;
   return {
-    ...cfg,
-    ...(Object.keys(etat).length ? { last_send: etat } : {}),
-    key_present: Boolean(cle) && existeOs(cle),
+    ...withState,
+    key_present: Boolean(key) && existeOs(key),
     password_present: existeOs(rsyncPasswordPath()),
   };
 }
@@ -295,9 +319,9 @@ function ecrireSecretSauvegarde(chemin: string, corps: Buffer): void {
 }
 
 /** `known_hosts` absent sous le groupe de clé : créé vide (groupe de clé, 0660) avant qu'OpenSSH y ajoute un hôte, hors de portée de l'hôte d'outils ; au mieux. */
-function assurerKnownHosts(cfg: Dict): void {
+function assurerKnownHosts(cfg: RemoteConfig): void {
   const gid = gidGroupeCle();
-  const chemin = strPy(cfg["known_hosts"]);
+  const chemin = cfg.known_hosts;
   if (gid === null || !chemin) return;
   const ouvert = bestEffort(
     "[backup] create known_hosts",
@@ -324,7 +348,7 @@ function assurerKnownHosts(cfg: Dict): void {
 
 /** `store_ssh_key` : clé privée en fichier secret (`ecrireSecretSauvegarde`) ; rend son chemin. */
 export function storeSshKey(contenu: string, keyPath?: string): string {
-  const chemin = keyPath || (getRemoteConfig()["key_path"] as string);
+  const chemin = keyPath || currentRemoteConfig().key_path;
   mkdirParentsPy(path.dirname(chemin));
   const corps = encoderTexte(contenu.endsWith("\n") ? contenu : `${contenu}\n`);
   ecrireSecretSauvegarde(chemin, corps);
@@ -412,7 +436,7 @@ export async function executerCommande(
 export async function keyFingerprint(keyPath?: string): Promise<string | null> {
   return (
     (await bestEffort("[backup] key fingerprint", async () => {
-      const chemin = keyPath || (getRemoteConfig()["key_path"] as string);
+      const chemin = keyPath || currentRemoteConfig().key_path;
       if (!chemin || !existeOs(chemin)) return null;
       const sortie = await lancer(["ssh-keygen", "-lf", chemin], 10);
       if (sortie === null) return null;
@@ -421,19 +445,15 @@ export async function keyFingerprint(keyPath?: string): Promise<string | null> {
   );
 }
 
-function sshOpts(cfg: Dict): string[] {
-  const strict = veritePy(
-    Object.hasOwn(cfg, "strict_host_key_checking") ? cfg["strict_host_key_checking"] : true,
-  )
-    ? "accept-new"
-    : "no";
+function sshOpts(cfg: RemoteConfig): string[] {
+  const strict = cfg.strict_host_key_checking ? "accept-new" : "no";
   return [
     "-o",
     "BatchMode=yes",
     "-o",
     `StrictHostKeyChecking=${strict}`,
     "-o",
-    `UserKnownHostsFile=${strPy(cfg["known_hosts"])}`,
+    `UserKnownHostsFile=${cfg.known_hosts}`,
     "-o",
     "ConnectTimeout=10",
     "-o",
@@ -441,13 +461,13 @@ function sshOpts(cfg: Dict): string[] {
     "-o",
     "IdentitiesOnly=yes",
     "-i",
-    strPy(cfg["key_path"]),
+    cfg.key_path,
   ];
 }
 
 /** `f` avec une config dont la clé est privée : celle de la config si elle l'est déjà (0600), sinon une copie 0600 dans un dossier 0700 du temporaire (OpenSSH refuse une clé lisible par le groupe), retirée après l'appel. */
-async function avecClePrivee<T>(cfg: Dict, f: (cfg: Dict) => Promise<T>): Promise<T> {
-  const cle = strPy(cfg["key_path"]);
+async function avecClePrivee<T>(cfg: RemoteConfig, f: (cfg: RemoteConfig) => Promise<T>): Promise<T> {
+  const cle = cfg.key_path;
   const mode = bestEffort(
     "[backup] stat ssh key",
     () => statSync(cle).mode,
@@ -468,37 +488,33 @@ function rstripBarres(s: string): string {
   return trimEndChars(s, "/");
 }
 
-export function buildTestArgv(cfg: Dict): string[] {
-  const rp = strPy(cfg["remote_path"]);
+export function buildTestArgv(cfg: RemoteConfig): string[] {
+  const rp = cfg.remote_path;
   return [
     "ssh",
     ...sshOpts(cfg),
     "-p",
-    strPy(cfg["port"]),
-    `${strPy(cfg["user"])}@${strPy(cfg["host"])}`,
+    String(cfg.port),
+    `${cfg.user}@${cfg.host}`,
     `test -d ${rp} && test -w ${rp}`,
   ];
 }
 
-export function buildSendArgv(cfg: Dict, local: string, nom: string): string[] {
-  const dest = `${strPy(cfg["user"])}@${strPy(cfg["host"])}:${rstripBarres(strPy(cfg["remote_path"]))}/${nom}`;
-  return ["scp", "-q", ...sshOpts(cfg), "-P", strPy(cfg["port"]), local, dest];
+export function buildSendArgv(cfg: RemoteConfig, local: string, nom: string): string[] {
+  const dest = `${cfg.user}@${cfg.host}:${rstripBarres(cfg.remote_path)}/${nom}`;
+  return ["scp", "-q", ...sshOpts(cfg), "-P", String(cfg.port), local, dest];
 }
 
-function rsyncSshCmd(cfg: Dict): string {
-  const strict = veritePy(
-    Object.hasOwn(cfg, "strict_host_key_checking") ? cfg["strict_host_key_checking"] : true,
-  )
-    ? "accept-new"
-    : "no";
+function rsyncSshCmd(cfg: RemoteConfig): string {
+  const strict = cfg.strict_host_key_checking ? "accept-new" : "no";
   return [
     "ssh",
     "-p",
-    strPy(cfg["port"]),
+    String(cfg.port),
     "-o",
     `StrictHostKeyChecking=${strict}`,
     "-o",
-    `UserKnownHostsFile=${strPy(cfg["known_hosts"])}`,
+    `UserKnownHostsFile=${cfg.known_hosts}`,
     "-o",
     "ConnectTimeout=10",
     "-o",
@@ -512,14 +528,14 @@ function rsyncSshCmd(cfg: Dict): string {
   ].join(" ");
 }
 
-export function buildRsyncTestArgv(cfg: Dict): string[] {
-  const dest = `${strPy(cfg["user"])}@${strPy(cfg["host"])}:${rstripBarres(strPy(cfg["remote_path"]))}/`;
+export function buildRsyncTestArgv(cfg: RemoteConfig): string[] {
+  const dest = `${cfg.user}@${cfg.host}:${rstripBarres(cfg.remote_path)}/`;
   return ["rsync", "--timeout=20", "-e", rsyncSshCmd(cfg), "--list-only", "--", dest];
 }
 
-export function buildRsyncSendArgv(cfg: Dict, local: string, nom: string): string[] {
-  const dest = `${strPy(cfg["user"])}@${strPy(cfg["host"])}:${rstripBarres(strPy(cfg["remote_path"]))}/${nom}`;
-  const delai = Math.max(10, intPy(ouPy(cfg["timeout_sec"], 300)));
+export function buildRsyncSendArgv(cfg: RemoteConfig, local: string, nom: string): string[] {
+  const dest = `${cfg.user}@${cfg.host}:${rstripBarres(cfg.remote_path)}/${nom}`;
+  const delai = Math.max(10, cfg.timeout_sec);
   return ["rsync", `--timeout=${delai}`, "-e", rsyncSshCmd(cfg), "-t", "--", local, dest];
 }
 
@@ -604,26 +620,25 @@ function dossierInscriptible(d: string): boolean {
 
 /** `run_test` : connexion ou destination testée selon le connecteur. */
 export async function runTest(): Promise<Dict> {
-  const cfg = getRemoteConfig();
+  const cfg = currentRemoteConfig();
   const [ok, err] = validateRemoteConfig(cfg);
   if (!ok) return { ok: false, error: err };
-  if (cfg["connector"] === "mounted") {
-    const d = cfg["dest_path"] as string;
+  if (cfg.connector === "mounted") {
+    const d = cfg.dest_path;
     const estDossier = bestEffort("[backup] stat destination", () => statSync(d).isDirectory(), estErreurOs);
     if (estDossier !== true) return { ok: false, error: "Dossier introuvable (monté ?)" };
     if (!dossierInscriptible(d)) return { ok: false, error: "Dossier non inscriptible" };
     return { ok: true, error: "" };
   }
   assurerKnownHosts(cfg);
-  if (cfg["connector"] === "rsync") {
+  if (cfg.connector === "rsync") {
     return avecMotDePasse(async (env) => {
       if (env === null) return { ok: false, error: "Mot de passe absent — enregistrez-le d'abord." };
       const [ok2, msg] = await executerCommande(buildRsyncTestArgv(cfg), 40, env);
       return { ok: ok2, error: sshError(msg) };
     });
   }
-  if (!existeOs(cfg["key_path"] as string))
-    return { ok: false, error: "Clé SSH absente — téléverse-la d'abord." };
+  if (!existeOs(cfg.key_path)) return { ok: false, error: "Clé SSH absente — téléverse-la d'abord." };
   const [ok2, msg] = await avecClePrivee(cfg, (c) => executerCommande(buildTestArgv(c), 20));
   return { ok: ok2, error: msg };
 }
@@ -647,7 +662,7 @@ export async function recordLastSend(
       error: erreur,
       trigger,
       incomplete,
-      ok_at: new FlottantPy(ok ? now : floatPy(ouPy(get(prec, "ok_at", null), 0))),
+      ok_at: new FlottantPy(ok ? now : readLastSend(prec).ok_at),
     };
     const chemin = lastSendPath();
     writeTextAtomic(chemin, `${pyJsonDumps(etat, { ensureAscii: false })}\n`);
@@ -663,7 +678,7 @@ export interface OptionsEnvoi {
 }
 
 /** `run_send` : un envoi à la fois entre les process (verrou de fichier pris sans attente), archive toujours supprimée. */
-export async function runSend(base: Base, scope: unknown, options: OptionsEnvoi = {}): Promise<Dict> {
+export async function runSend(base: Base, scope: unknown, options: OptionsEnvoi = {}): Promise<SendResult> {
   const verrou = new VerrouFichier(sendLockPath(), { battement: true });
   let pris: boolean;
   try {
@@ -685,22 +700,25 @@ export async function runSend(base: Base, scope: unknown, options: OptionsEnvoi 
   }
 }
 
-async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Journal): Promise<Dict> {
-  const cfg = getRemoteConfig();
+/** The outcome of one send: `incomplete` when the archive was written without some account's /work. */
+type SendResult = { ok: boolean; error: string; filename?: string; incomplete?: boolean };
+
+async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Journal): Promise<SendResult> {
+  const cfg = currentRemoteConfig();
   const [ok, err] = validateRemoteConfig(cfg);
   if (!ok) return { ok: false, error: err };
-  const portee = veritePy(scope) ? scope : cfg["scope"];
+  const portee = veritePy(scope) ? scope : cfg.scope;
   if (!estPortee(portee)) return { ok: false, error: "Scope invalide" };
   // Envoi planifié : le journal de sécurité n'y part que sur demande (sa copie de référence est celle du collecteur).
-  const inclureAudit = veritePy(liveConfigValue("backup.remote.include_audit", false));
+  const inclureAudit = configFile().backup.remote.include_audit;
   const { chemin, nom } = await makeBackupZip(base, portee, {
     ...(journal ? { journal } : {}),
     inclureAudit,
   });
-  let res: Dict;
+  let res: SendResult;
   try {
-    if (cfg["connector"] === "mounted") {
-      const dest = cfg["dest_path"] as string;
+    if (cfg.connector === "mounted") {
+      const dest = cfg.dest_path;
       if (!dossierInscriptible(dest)) res = { ok: false, error: "Dossier de destination indisponible" };
       else {
         const final = path.join(dest, nom);
@@ -717,30 +735,30 @@ async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Jo
         }
         res = { ok: true, error: "", filename: nom };
       }
-    } else if (cfg["connector"] === "rsync") {
+    } else if (cfg.connector === "rsync") {
       assurerKnownHosts(cfg);
       res = await avecMotDePasse(async (env) => {
         if (env === null) return { ok: false, error: "Mot de passe absent" };
         const [ok2, msg] = await executerCommande(
           buildRsyncSendArgv(cfg, chemin, nom),
-          (cfg["timeout_sec"] as number) + 30,
+          cfg.timeout_sec + 30,
           env,
         );
         return { ok: ok2, error: sshError(msg), filename: ok2 ? nom : "" };
       });
-    } else if (!existeOs(cfg["key_path"] as string)) {
+    } else if (!existeOs(cfg.key_path)) {
       res = { ok: false, error: "Clé SSH absente" };
     } else {
       assurerKnownHosts(cfg);
       const [ok2, msg] = await avecClePrivee(cfg, (c) =>
-        executerCommande(buildSendArgv(c, chemin, nom), cfg["timeout_sec"] as number),
+        executerCommande(buildSendArgv(c, chemin, nom), cfg.timeout_sec),
       );
       res = { ok: ok2, error: msg, filename: ok2 ? nom : "" };
     }
   } finally {
     rmSync(chemin, { force: true });
   }
-  if (veritePy(res["ok"]) && backupIncomplete(nom))
+  if (res.ok && backupIncomplete(nom))
     res = {
       ...res,
       ok: false,
@@ -749,20 +767,13 @@ async function envoyer(base: Base, scope: unknown, trigger: string, journal?: Jo
         "Sauvegarde incomplète : /work d'au moins un compte non sauvegardé " +
         "(sandboxes indisponibles ?) — voir backup-warnings.txt",
     };
-  await recordLastSend(
-    veritePy(res["ok"]),
-    strPy(get(res, "filename", "")),
-    strPy(get(res, "error", "")),
-    trigger,
-    veritePy(get(res, "incomplete", false)),
-    journal,
-  );
+  await recordLastSend(res.ok, res.filename ?? "", res.error, trigger, res.incomplete === true, journal);
   return res;
 }
 
 /** `due_now` : un envoi planifié est dû (configuration relue et valide). */
 export function dueNow(now: number | null = null): boolean {
-  const cfg = getRemoteConfig();
+  const cfg = currentRemoteConfig();
   const [ok] = validateRemoteConfig(cfg);
   if (!ok) return false;
   const prochain = nextRunAt(cfg, now);
@@ -773,9 +784,8 @@ export function dueNow(now: number | null = null): boolean {
 export async function runIfDue(base: Base, journal: Journal): Promise<boolean> {
   if (!dueNow()) return false;
   const res = await runSend(base, null, { trigger: "schedule", journal });
-  if (veritePy(res["ok"]))
-    journal.info(`[backup] envoi planifié réussi : ${strPy(get(res, "filename", ""))}`);
-  else journal.warn(`[backup] envoi planifié en échec : ${strPy(get(res, "error", ""))}`);
+  if (res.ok) journal.info(`[backup] envoi planifié réussi : ${res.filename ?? ""}`);
+  else journal.warn(`[backup] envoi planifié en échec : ${res.error}`);
   return true;
 }
 

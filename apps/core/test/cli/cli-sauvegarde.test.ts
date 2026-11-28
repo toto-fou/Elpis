@@ -340,6 +340,21 @@ describe("flux de l'hôte d'outils", () => {
     ]);
   });
 
+  it("an entry or a note of the host that does not read leaves the account incomplete, the readable files are kept", async () => {
+    servir([
+      trame("J", { entry: "ok.txt", size: 1, mtime_ns: 0, mode: 0o644 }),
+      trame("D", Buffer.from("x")),
+      trame("J", { entry: 5, size: 1, mtime_ns: 0, mode: 0o644 }),
+      trame("D", Buffer.from("y")),
+      trame("J", { fin: { done: true } }),
+    ]);
+    const r = await lire(join(d, "t.zip"));
+    expect(r.ok).toBe(false);
+    expect(r.membres.map((m) => m[0])).toEqual(["w/ok.txt"]);
+    servir([trame("J", { fin: { done: true, skipped: [{ path: 1 }] } })]);
+    expect((await lire(join(d, "t2.zip"))).ok).toBe(false);
+  });
+
   it("flux coupé avant le bilan : /work non sauvegardé", async () => {
     servir([trame("J", { entry: "a.txt", size: 1, mtime_ns: 0, mode: 0o644 }), trame("D", Buffer.from("x"))]);
     const r = await lire(join(d, "t.zip"));

@@ -10,7 +10,7 @@ import {
   bestEffort,
   ecrireSecret,
   ErreurPython,
-  floatPy,
+  FlottantPy,
   groupeDonnees,
   isErrno,
   modePartage,
@@ -18,7 +18,7 @@ import {
   pyJsonLoads,
   versFlottantPy,
 } from "@elpis/common";
-import { config, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
+import { config, decimalFromText, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
 import { initialiserBase, prendreVerrouSchema } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
@@ -207,13 +207,14 @@ export async function fermerToutesSessions(chemin: string, ts: number = Date.now
     const cfg = objet(pyJsonLoads(texte.trim() || "{}"));
     const securite = objet(cfg["security"]);
     const session = objet(securite["session"]);
-    let actuel = 0;
-    try {
-      const v = floatPy(session["global_min_ts"] ?? 0);
-      if (Number.isFinite(v)) actuel = v;
-    } catch (e) {
-      if (!(e instanceof ErreurPython)) throw e;
-    }
+    const stored = session["global_min_ts"];
+    const parsed =
+      typeof stored === "string"
+        ? decimalFromText(stored)
+        : stored instanceof FlottantPy
+          ? stored.valeur
+          : stored;
+    const actuel = typeof parsed === "number" && Number.isFinite(parsed) ? parsed : 0;
     session["global_min_ts"] = versFlottantPy(Math.max(actuel, ts));
     securite["session"] = session;
     cfg["security"] = securite;

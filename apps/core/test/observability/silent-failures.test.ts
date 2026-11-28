@@ -48,10 +48,15 @@ describe("observability tolerated failures", () => {
   it("a malformed stored value yields the fallback without a warning", async () => {
     expect(dateToRefId("not-a-date")).toBeNull();
     expect(dateToRefId("2026-11-25")).toBe(20261125);
-    expect(fmtTokens("abc")).toBe("0");
     const x = { get: async () => ({ payload_json: "{broken" }) } as unknown as Executeur;
     expect(await getDailyReport(x, "2026-11-25")).toBeNull();
     expect(warns()).toEqual([]);
+  });
+
+  it("a token figure that is not a number reads 0 and is traced once, without the value", () => {
+    expect(fmtTokens("abc")).toBe("0");
+    expect(warns().join("\n")).toContain("[observability] unreadable token figure");
+    expect(warns().join("\n")).not.toContain("abc");
   });
 
   it("a failing sampler is skipped and traced, the other gauges are still written", async () => {

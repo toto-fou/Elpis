@@ -57,6 +57,9 @@ const reasoningCounts = z.object({
 const usageReportSchema = z.object({
   prompt_tokens: count("prompt_tokens"),
   completion_tokens: count("completion_tokens"),
+  input_tokens: count("input_tokens"),
+  output_tokens: count("output_tokens"),
+  tool_input_tokens: count("tool_input_tokens"),
   cache_read_input_tokens: count("cache_read_input_tokens"),
   cache_creation_input_tokens: count("cache_creation_input_tokens"),
   prompt_tokens_details: nested(z.object({ cached_tokens: count("cached_tokens") })),
@@ -72,6 +75,11 @@ export interface ReportedUsage {
   readonly completion: number;
   readonly cacheRead: number;
   readonly cacheCreation: number;
+  /** `input_tokens` and `output_tokens`, the Anthropic spelling the usage record falls back on when `prompt_tokens` / `completion_tokens` are 0. */
+  readonly input: number;
+  readonly output: number;
+  /** `tool_input_tokens`, the part of the input the tools produced. */
+  readonly toolInput: number;
   /** `prompt_tokens_details.cached_tokens`, the cached part of the input as vLLM, SGLang and OpenAI name it. */
   readonly cachedTokens: number;
   /** Reasoning tokens the engine declared (the details of the output first, then the flat keys); a declared 0 is an answer. */
@@ -93,6 +101,9 @@ const NO_USAGE: ReportedUsage = {
   completion: 0,
   cacheRead: 0,
   cacheCreation: 0,
+  input: 0,
+  output: 0,
+  toolInput: 0,
   cachedTokens: 0,
   reasoning: null,
   cacheReported: false,
@@ -129,6 +140,9 @@ export function readReportedUsage(report: unknown): ReportedUsage {
     completion: figure(parsed.completion_tokens),
     cacheRead: figure(parsed.cache_read_input_tokens),
     cacheCreation: figure(parsed.cache_creation_input_tokens),
+    input: figure(parsed.input_tokens),
+    output: figure(parsed.output_tokens),
+    toolInput: figure(parsed.tool_input_tokens),
     cachedTokens: figure(parsed.prompt_tokens_details?.cached_tokens),
     reasoning: declaredReasoning([
       parsed.completion_tokens_details,

@@ -5,7 +5,6 @@ import {
   comparePointsDeCode,
   estErreurAnnulation,
   estErreurPython,
-  strPy,
   safeSlice,
 } from "@elpis/common";
 
@@ -45,12 +44,12 @@ export function record(tag: string, e: unknown): void {
     compte.n += 1;
     compte.last_ts = Date.now() / 1000;
     compte.last_type = nomType(e);
-    compte.last_msg = safeSlice(e instanceof Error ? e.message : strPy(e), 0, 200);
+    compte.last_msg = safeSlice(e instanceof Error ? e.message : String(e), 0, 200);
   });
 }
 
 function journaliser(tag: string, e: unknown, niveau: "debug" | "warn"): void {
-  log[niveau]({ err: e }, `[swallow] ${tag} : ${e instanceof Error ? e.message : strPy(e)}`);
+  log[niveau]({ err: e }, `[swallow] ${tag} : ${e instanceof Error ? e.message : String(e)}`);
 }
 
 /** `swallow` (synchrone) : avale l'erreur de `fn` en la comptant ; une annulation remonte telle quelle. */

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/contracts/admin-metriques.test.ts — contrats de la supervision (tableau de bord, jeton de collecte, purge, rapport quotidien, observabilité) rejoués contre le core TS réel en process admin ; l'export CSV et la collecte Prometheus, qui ne sont pas du JSON, sont vérifiés à part. */
+import { writeFileSync } from "node:fs";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { config, invalidateConfigCache } from "@elpis/config";
 
 import {
   CONTRATS_REST,
@@ -80,6 +84,20 @@ describe("contrats REST : tableau de bord et collecte (core réel)", () => {
     });
     await core.appeler("GET", "/api/admin/metrics/scrape-token", { cookie: cookieModerateur });
     await core.appeler("POST", "/api/admin/metrics/scrape-token", { cookie: cookieModerateur, corps: {} });
+  });
+
+  it("a scrape token that is not text leaves the scrape closed: the number is no credential", async () => {
+    writeFileSync(config.CONFIG_JSON_PATH, JSON.stringify({ metrics: { scrape_token: 123 } }));
+    invalidateConfigCache();
+    try {
+      for (const headers of [{ authorization: "Bearer 123" }, { authorization: "Bearer " }]) {
+        const resp = await core.app.inject({ method: "GET", url: "/api/admin/metrics/prometheus", headers });
+        expect(resp.statusCode).toBe(401);
+      }
+    } finally {
+      writeFileSync(config.CONFIG_JSON_PATH, "{}");
+      invalidateConfigCache();
+    }
   });
 
   it("export CSV des métriques : cible inconnue refusée, en-tête de téléchargement", async () => {

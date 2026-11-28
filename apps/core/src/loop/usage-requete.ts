@@ -2,7 +2,7 @@
 /** apps/core/src/loop/usage-requete.ts — usage d'une requête coupée au moteur (échéance, délai dur, annulation) : seulement ce que le moteur a rapporté (usage, timings par jeton de llama.cpp, progression du préremplissage), jamais d'estimation. */
 import type { Dict } from "@elpis/common";
 
-import { cacheReported, readPromptProgress, readReportedTimings, readReportedUsage } from "../llm/usage";
+import { readPromptProgress, readReportedTimings, readReportedUsage } from "../llm/usage";
 
 /** Ce que le flux a reçu d'une requête coupée (`OptionsFlux.surFluxCoupe`) : usage, `timings` et `prompt_progress` du dernier morceau. */
 export interface FluxCoupe {
@@ -21,11 +21,6 @@ export interface UsageRequete {
 /** Usage cumulé d'un run (`OptionsRun.surUsage`) : requêtes abouties et requêtes coupées rapportées par le moteur, réflexion seulement si le moteur la compte (zéro sinon). */
 export interface UsageRun extends UsageRequete {
   readonly reflexion: number;
-}
-
-/** `cacheReported` of a raw usage report and timings, for callers that still hold them unread (the usage record of a turn). */
-export function cacheRapporte(usage: unknown, timings: unknown = null): boolean {
-  return cacheReported(readReportedUsage(usage), readReportedTimings(timings));
 }
 
 /** Usage d'une requête coupée tel que le moteur l'a rapporté : son usage s'il est arrivé, sinon les `timings` par jeton (llama.cpp), sinon la progression du préremplissage ; rien rapporté : zéro. */

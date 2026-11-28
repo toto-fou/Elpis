@@ -2,8 +2,8 @@
 /** apps/core/src/ops/entretien.ts — passe d'entretien quotidienne de main (purges, balayages, checkpoint WAL, digest), boucle de fond résiliente (shared_infra/ops/maintenance.py). */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import { estErreurAnnulation, intPy, reprPy, veritePy } from "@elpis/common";
-import { config, liveConfigValue } from "@elpis/config";
+import { estErreurAnnulation, reprPy } from "@elpis/common";
+import { config, configFile } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
@@ -93,7 +93,7 @@ export async function runMaintenanceOnce(
     const f = purges.get(nom);
     if (!f) return;
     try {
-      out[cle] = intPy(await f(retention));
+      out[cle] = await f(retention);
     } catch (e) {
       journal?.debug({ err: e }, `[maintenance] ${nom} failed`);
     }
@@ -101,7 +101,7 @@ export async function runMaintenanceOnce(
   if (config.METRICS_RETENTION_DAYS > 0)
     await tenter("metric_events", "metric_events", config.METRICS_RETENTION_DAYS);
   const usage = purges.get("usage_events");
-  if (usage) out["usage_events"] = intPy(await usage(config.USAGE_EVENTS_RETENTION_DAYS));
+  if (usage) out["usage_events"] = await usage(config.USAGE_EVENTS_RETENTION_DAYS);
   out["runs"] = await purgeRuns(base, config.USAGE_EVENTS_RETENTION_DAYS);
   out["runs_lost"] = await markLostRuns(base);
   await tenter("tool_call_metrics", "tool_call_metrics", config.TOOL_METRICS_RETENTION_DAYS);
@@ -132,15 +132,7 @@ export async function runMaintenanceOnce(
 
 /** `_maybe_run_daily_digest` : `maintenance.daily_digest_enabled` relu sur disque (vrai par défaut), jamais d'exception. */
 export async function maybeRunDailyDigest(journal?: Journal): Promise<void> {
-  const section = liveConfigValue("maintenance", {});
-  const actif =
-    section !== null && typeof section === "object" && !Array.isArray(section)
-      ? veritePy(
-          Object.hasOwn(section, "daily_digest_enabled")
-            ? (section as Record<string, unknown>)["daily_digest_enabled"]
-            : true,
-        )
-      : true;
+  const actif = configFile().maintenance.daily_digest_enabled;
   if (!actif || digest === null) return;
   try {
     await digest();

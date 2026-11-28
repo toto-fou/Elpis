@@ -4,7 +4,7 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootRaw, config, racineDepot } from "./instance";
+export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
 export {
   absentWhenNull,
   absentWhenUnset,
@@ -63,7 +63,6 @@ export {
 } from "./reglages";
 export type { CibleDesktop, Reglages } from "./reglages";
 export {
-  deepGet,
   gelerProfond,
   parseJsonPy,
   pyJoin,

@@ -166,30 +166,68 @@ export const SECRETS_MASQUES: readonly (readonly string[])[] = CHEMINS_SECRETS_C
 );
 export const MASQUE_SECRET = "********";
 
-/** Repli d'un `config.json` illisible : toute valeur non vide d'une clé de secret est masquée au texte. */
-export const CLES_SECRETES_TEXTE = new RegExp(
-  `("(?:${[...new Set(SECRETS_MASQUES.map((c) => c.at(-1)))].join("|")})"\\s*:\\s*")(?:[^"\\\\]|\\\\.)+(")`,
+/** A secret key and its colon in the text of a `config.json` that is not valid JSON. */
+const SECRET_KEY_TEXT = new RegExp(
+  `"(?:${[...new Set(SECRETS_MASQUES.map((c) => c.at(-1)))].join("|")})"\\s*:\\s*`,
   "gu",
 );
 
-/** Secrets rangés dans un objet (jetons clients du pont MCP) : l'objet entier, sans accolade imbriquée, est masqué au texte. */
-const OBJETS_SECRETS_TEXTE = /("local_client_tokens"\s*:\s*)\{[^{}]*\}/gu;
+/** Values that hold no secret, kept as written. */
+const EMPTY_VALUE_TEXTS: ReadonlySet<string> = new Set(['""', "null", "[]", "{}"]);
 
-/** Texte d'un `config.json` illisible avec les valeurs de secrets masquées, chaînes comme objets. */
-export function masquerSecretsTexte(contenu: string): string {
-  return contenu
-    .replace(CLES_SECRETES_TEXTE, `$1${MASQUE_SECRET}$2`)
-    .replace(OBJETS_SECRETS_TEXTE, `$1"${MASQUE_SECRET}"`);
+/** End of the JSON-like value at `start`: a string, a bracketed value (its strings and nesting counted), or a bare token. */
+function valueEnd(text: string, start: number): number {
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') {
+        inString = false;
+        if (depth === 0) return i + 1;
+      }
+    } else if (c === '"') inString = true;
+    else if (c === "[" || c === "{") depth++;
+    else if (c === "]" || c === "}") {
+      if (depth === 0) return i;
+      depth--;
+      if (depth === 0) return i + 1;
+    } else if (depth === 0 && (c === "," || /\s/u.test(c ?? ""))) return i;
+  }
+  return text.length;
 }
 
-/** Copie où chaque secret masqué non vide vaut `MASQUE_SECRET` (seul le chemin est copié : flottants et grands entiers intacts). */
+/** Text of a `config.json` that is not valid JSON, with the non-empty value of every secret key masked, whatever its form. */
+export function masquerSecretsTexte(contenu: string): string {
+  let out = "";
+  let from = 0;
+  for (const m of contenu.matchAll(SECRET_KEY_TEXT)) {
+    const start = m.index + m[0].length;
+    if (start < from) continue;
+    const end = valueEnd(contenu, start);
+    const value = contenu.slice(start, end);
+    out +=
+      contenu.slice(from, start) +
+      (EMPTY_VALUE_TEXTS.has(value) || value === "" ? value : `"${MASQUE_SECRET}"`);
+    from = end;
+  }
+  return out + contenu.slice(from);
+}
+
+/** A secret value worth masking: anything but `null`, empty text, an empty list or an empty object. */
+function holdsSecret(value: unknown): boolean {
+  if (value === null || value === "") return false;
+  if (Array.isArray(value)) return value.length > 0;
+  return !estDict(value) || Object.keys(value).length > 0;
+}
+
+/** Copy where every non-empty secret, whatever its form, is `MASQUE_SECRET` (only its path is copied: floats and big integers stay intact). */
 export function masquerSecrets(cfg: Dict): [Dict, boolean] {
   let sortie = cfg;
   for (const chemin of SECRETS_MASQUES) {
     const [trouve, valeur] = dig(sortie, chemin);
-    const garni =
-      typeof valeur === "string" ? valeur !== "" : estDict(valeur) && Object.keys(valeur).length > 0;
-    if (trouve && garni) sortie = avecValeur(sortie, chemin, MASQUE_SECRET);
+    if (trouve && holdsSecret(valeur)) sortie = avecValeur(sortie, chemin, MASQUE_SECRET);
   }
   return [sortie, sortie !== cfg];
 }

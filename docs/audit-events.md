@@ -52,7 +52,7 @@ that variable (development, tests) a missing key stays quiet.
 Text fields are made well-formed (lone UTF-16 surrogates become U+FFFD), non-finite numbers become
 `null`, and `action`, `username` and `ip` are cut to 256 characters. A line over 4096 bytes is
 rewritten with `details` replaced by
-`{"_truncated": true, "_orig_len": n, "summary": "<first 500 characters>"}`. An event that cannot be
+`{"_truncated": true, "_orig_len": n, "summary": "<first 500 characters of the details as JSON>"}`. An event that cannot be
 serialised at all is written as `audit.event.lost` (`details`: `action`, `error`), so it still
 takes a `seq` number.
 

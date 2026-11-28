@@ -591,6 +591,8 @@ const app = section({
   sandbox_dir: text("user_sandboxes"),
   cors_origins: originList(),
   session_secret: text(""),
+  /** Legacy Fernet master key text, as written (its derivation trims it); a value that is not text is unreadable: the key is refused, never replaced by the key file. */
+  encryption_key: unreadableMarked(textAsWritten(""), "expected text"),
   sandbox_import_max_pct: int(SANDBOX_IMPORT_MAX_PCT_DEFAULT),
   /** Snapshots kept per account (the oldest are pruned beyond it; the reader clamps it to 1..50): a value that does not read keeps the most, never prunes more. */
   sandbox_max_snapshots: failClosed(int(10), 50),

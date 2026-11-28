@@ -111,6 +111,18 @@ const SCHEMA_DIFFERENCES: {
     True: ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
   },
   steps: {
+    71: [
+      { statut: 200, corps: '{"containers":[],"count":0}' },
+      "a docker listing line without a container name is skipped with a trace instead of failing the whole listing (docker always prints the name)",
+    ],
+    73: [
+      { statut: 200, corps: '{"containers":[],"count":0}' },
+      "a docker listing line that is not an object is skipped with a trace instead of failing the whole listing",
+    ],
+    75: [
+      { statut: 200, corps: '{"containers":[],"count":0}' },
+      "a docker listing line whose name is not text is skipped with a trace instead of failing the whole listing",
+    ],
     48: [
       { statut: 400, corps: '{"detail":"extra_run_args doit être une liste de chaînes"}' },
       "the options stored in a form the sandbox cannot read are not emptied by the empty list the screen showed: the save is refused",

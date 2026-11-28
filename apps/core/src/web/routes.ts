@@ -3,9 +3,9 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-import { HttpError, quotePy, veritePy, ErreurPython, warnThrottled } from "@elpis/common";
+import { HttpError, quotePy, veritePy, warnThrottled } from "@elpis/common";
 import { config, configView, httpsEnabled, httpsPorts } from "@elpis/config";
-import { urlsafeB64Decode } from "@elpis/security";
+import { Base64DecodeError, urlsafeB64Decode } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import {
@@ -102,7 +102,7 @@ function imageDataUri(brut: unknown): ImageStockee | undefined {
   try {
     octets = urlsafeB64Decode(brut.slice(virgule + 1).replace(/[-_]/g, ""));
   } catch (e) {
-    if (e instanceof ErreurPython) return undefined;
+    if (e instanceof Base64DecodeError) return undefined;
     throw e;
   }
   return { type, octets, empreinte: createHash("sha256").update(octets).digest("hex").slice(0, 16) };

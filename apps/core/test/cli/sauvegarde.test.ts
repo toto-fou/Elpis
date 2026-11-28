@@ -335,6 +335,63 @@ afterAll(async () => {
 
 const RETIRED_NORMALISATIONS = new Set([5, 6]);
 
+/** Console routes whose recorded outcome the native HTTP layer refuses (D1, D3): reason, new status and reply, and the empty form a client sends to leave the state the recording left. */
+const REFUS_NATIFS: Readonly<
+  Record<number, { raison: string; attendu: [number, unknown]; rejoue?: string }>
+> = {
+  3: {
+    raison: "restore without a file field: the 422 list (was a Pydantic 'missing')",
+    attendu: [
+      422,
+      { detail: [{ type: "invalid_type", loc: ["body", "file"], msg: "champ requis", input: null }] },
+    ],
+  },
+  14: {
+    raison: "body that is not an object: 422 (Python read [] as an empty form and reset the settings)",
+    attendu: [
+      422,
+      {
+        detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
+      },
+    ],
+    rejoue: "{}",
+  },
+  15: {
+    raison: "unreadable body: the one 400 text",
+    attendu: [400, { detail: "Corps JSON invalide." }],
+  },
+  17: {
+    raison: "key body that is not an object: 422 (was 500)",
+    attendu: [
+      422,
+      {
+        detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
+      },
+    ],
+  },
+  19: {
+    raison: "password is a text: the 422 list (was a 400 text)",
+    attendu: [
+      422,
+      {
+        detail: [
+          {
+            type: "invalid_type",
+            loc: ["body", "password"],
+            msg: "type invalide (texte attendu)",
+            input: null,
+          },
+        ],
+      },
+    ],
+  },
+  33: {
+    raison: "unreadable body: the one 400 text (was swallowed and sent the default scope)",
+    attendu: [400, { detail: "Corps JSON invalide." }],
+    rejoue: "{}",
+  },
+};
+
 describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () => {
   it("archives des quatre périmètres : mêmes membres, dates, droits, avertissements, base, nom et traces", async () => {
     for (const scope of V.entree.scopes) {
@@ -469,12 +526,21 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
         }
         const configAvant = readFileSync(join(racine, "config.json"), "utf8");
         const debut = Date.now() / 1000;
-        const r = await app.inject({
+        let r = await app.inject({
           method: methode as "GET",
           url: chemin,
           headers,
           ...(payload === undefined ? {} : { payload }),
         });
+        const refus = REFUS_NATIFS[i];
+        if (refus !== undefined) {
+          expect([r.statusCode, r.json()], `route ${i} : ${refus.raison}`).toEqual(refus.attendu);
+          expect(readFileSync(join(racine, "config.json"), "utf8"), `route ${i} : config intacte`).toBe(
+            configAvant,
+          );
+          if (refus.rejoue === undefined) continue;
+          r = await app.inject({ method: methode as "GET", url: chemin, headers, payload: refus.rejoue });
+        }
         const entetes: Record<string, string> = {};
         for (const k of ["content-type", "content-disposition", "x-backup-incomplete", "cache-control"]) {
           const v = r.headers[k];

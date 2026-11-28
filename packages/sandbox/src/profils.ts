@@ -14,7 +14,7 @@ import {
   safeSlice,
   trimEndChars,
 } from "@elpis/common";
-import { configFile, UNREADABLE } from "@elpis/config";
+import { configFile, trimWhiteSpace, UNREADABLE } from "@elpis/config";
 import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 
 import { pinnedAddressesSchema } from "./docker-inspect-schema";
@@ -39,7 +39,7 @@ const HOTE_GIT =
 
 /** Serveur Git saisi par l'administrateur, en forme : `hôte[:port]` (tout le serveur) ou `hôte[:port]/organisation[/…]`, hôte sans la casse et chemin tel quel, `.git` et barres des bords retirés ; `null` s'il ne se lit pas. */
 export function serveurGitCanonique(texte: string): string | null {
-  let t = texte.trim().replace(/^https?:\/\//iu, "");
+  let t = trimWhiteSpace(texte).replace(/^https?:\/\//iu, "");
   t = trimEndChars(t, "/");
   if (t.toLowerCase().endsWith(".git")) t = t.slice(0, -4);
   const [brutHote = "", ...segments] = t.split("/");
@@ -127,7 +127,7 @@ function profilIsole(): ProfilReseau {
 
 /** Adresse ou réseau IPv4 en forme canonique (`a.b.c.d` ou `a.b.c.d/n`, bits d'hôte effacés) ; `null` pour toute autre saisie, IPv6 comprise : le filtre du conteneur est IPv4. */
 export function ipv4Canonique(texte: string): string | null {
-  const r = reseauPy(texte.trim());
+  const r = reseauPy(trimWhiteSpace(texte));
   if (r === null || r.version !== 4) return null;
   let prefixe = 0;
   for (let m = r.masque; m > 0n; m >>= 1n) prefixe += Number(m & 1n);
@@ -137,7 +137,7 @@ export function ipv4Canonique(texte: string): string | null {
 
 /** Résolveur DNS d'un profil : une adresse IPv4 seule, rendue en forme canonique ; `null` sinon. */
 export function resolveurValide(texte: string): string | null {
-  const a = adresseIpOuNul(texte.trim());
+  const a = adresseIpOuNul(trimWhiteSpace(texte));
   return a !== null && a.version === 4 && a.zone === null ? texteIp(a) : null;
 }
 
@@ -150,7 +150,7 @@ function addresses(
   warn: Avertir,
 ): string[] {
   const out: string[] = [];
-  for (const text of texts.map((x) => x.trim()).filter((x) => x !== "")) {
+  for (const text of texts.map((x) => trimWhiteSpace(x)).filter((x) => x !== "")) {
     const v = valid(text);
     if (v !== null) out.push(v);
     else warn(`network profile ${reprPy(id)}: ${key} ${reprPy(text)} ignored (IPv4 expected)`);
@@ -162,7 +162,7 @@ function addresses(
 function validDomains(texts: readonly string[], id: string, warn: Avertir): string[] {
   const out: string[] = [];
   for (const text of texts) {
-    const dom = trimEndChars(text.trim().toLowerCase(), ".");
+    const dom = trimEndChars(trimWhiteSpace(text).toLowerCase(), ".");
     if (dom && DOMAIN_RE.test(dom)) out.push(dom);
     else if (dom) warn(`network profile ${reprPy(id)}: domain ${reprPy(dom)} ignored (invalid)`);
   }
@@ -182,7 +182,7 @@ export function gitRuleFrom(
       `network profile ${reprPy(id)}: git_access ${reprPy(entry.git_access)} unreadable, listed servers only`,
     );
   const servers: string[] = [];
-  for (const text of entry.git_servers.map((x) => x.trim()).filter((x) => x !== "")) {
+  for (const text of entry.git_servers.map((x) => trimWhiteSpace(x)).filter((x) => x !== "")) {
     const v = serveurGitCanonique(text);
     if (v !== null) servers.push(v);
     else
@@ -231,7 +231,7 @@ export function networkProfileFrom(
     warn(`network profile ignored: invalid profile id ${reprPy(id)}`);
     return null;
   }
-  const written = entry.name === UNREADABLE ? "" : safeSlice(entry.name.trim(), 0, 60);
+  const written = entry.name === UNREADABLE ? "" : safeSlice(trimWhiteSpace(entry.name), 0, 60);
   const name = written === "" ? id : written;
   if (id === FALLBACK_PROFILE_ID) return fallbackProfileFrom(entry, name, warn);
   let mode: ProfilReseau["mode"] = "none";
@@ -259,7 +259,7 @@ export function networkProfileFrom(
 
 /** Options `docker run` de l'administrateur : celles hors de la liste permise sont retirées et signalées (config.json édité à la main). */
 function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
-  const { gardes, refus } = argsRunPermis(args.filter((x) => x.trim() !== ""));
+  const { gardes, refus } = argsRunPermis(args.filter((x) => trimWhiteSpace(x) !== ""));
   for (const r of refus) avertir(`executors.extra_run_args : ${r} ignoré`);
   return gardes;
 }
@@ -268,7 +268,7 @@ function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
 export const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const EXEC_USER_DEFAUT = "10001:10001";
 function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
-  const texte = brut.trim();
+  const texte = trimWhiteSpace(brut);
   if (!EXEC_USER_RE.test(texte)) {
     avertir(`executors.exec_user ${reprPy(texte)} ignoré (uid:gid numérique attendu)`);
     return EXEC_USER_DEFAUT;
@@ -315,7 +315,7 @@ export function configBacDepuis(s: ExecutorsSection, avertir: Avertir = signaler
     force_user_docker: s.force_user_docker,
     idle_kill_hours: s.idle_kill_hours,
     network_profiles: profils,
-    runtime: s.runtime === UNREADABLE ? "" : s.runtime.trim(),
+    runtime: s.runtime === UNREADABLE ? "" : trimWhiteSpace(s.runtime),
     extra_run_args: s.extra_run_args === UNREADABLE ? [] : optionsPermises(s.extra_run_args, avertir),
     allow_sudo: s.allow_sudo,
     unreadableKeys: [

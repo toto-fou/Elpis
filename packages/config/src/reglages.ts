@@ -43,6 +43,7 @@ import {
 import type { Env } from "./brut";
 import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./config-file-schema";
 import type { ConfigFile, DesktopTargetEntry, LocalToolsOverride } from "./config-file-schema";
+import { trimWhiteSpace } from "./white-space";
 import { envFlag, envFloat, envInt, envText } from "./env";
 import { reportConfigFallbacks } from "./report";
 
@@ -103,12 +104,12 @@ const ALIAS_MOTEUR_LLAMA: ReadonlyMap<string, string> = new Map([
 
 /** Type de moteur d'un `llama.engine` (alias compris) : `llamacpp`, `vllm`, `sglang`, sinon `generic`. */
 export function typeMoteurLlama(brut: string): string {
-  return ALIAS_MOTEUR_LLAMA.get(brut.trim().toLowerCase()) ?? "generic";
+  return ALIAS_MOTEUR_LLAMA.get(trimWhiteSpace(brut).toLowerCase()) ?? "generic";
 }
 
 /** URL `…/v1/chat/completions` d'un `llama.url` donné en base (`http://h:p`), en `…/v1` ou déjà complet ; vide si vide. */
 export function urlChatLlama(brut: string): string {
-  const u = trimEndChars(brut.trim(), "/");
+  const u = trimEndChars(trimWhiteSpace(brut), "/");
   if (!u || u.endsWith("/chat/completions")) return u;
   return u.endsWith("/v1") ? `${u}/chat/completions` : `${u}/v1/chat/completions`;
 }
@@ -153,16 +154,16 @@ function clamp(low: number, high: number, x: number): number {
 /** `_coerce_desktop_targets` on parsed entries: an entry without a name or a URL is ignored, users trimmed, deduplicated and sorted. */
 export function normalizeDesktopTargets(entries: readonly DesktopTargetEntry[]): CibleDesktop[] {
   return entries.flatMap((t) => {
-    const name = t.name.trim();
-    const url = t.agent_url.trim();
+    const name = trimWhiteSpace(t.name);
+    const url = trimWhiteSpace(t.agent_url);
     if (!name || !url) return [];
-    const users = new Set(t.allowed_users.map((u) => u.trim()).filter((u) => u !== ""));
+    const users = new Set(t.allowed_users.map((u) => trimWhiteSpace(u)).filter((u) => u !== ""));
     return [
       {
         name,
-        os: t.os.trim().toLowerCase() || "linux",
+        os: trimWhiteSpace(t.os).toLowerCase() || "linux",
         agent_url: trimEndChars(url, "/"),
-        agent_token: t.agent_token.trim(),
+        agent_token: trimWhiteSpace(t.agent_token),
         default: t.default,
         access: t.access,
         allowed_users: [...users].sort(comparePointsDeCode),
@@ -177,18 +178,19 @@ export function parseClientTokens(
   cfgVal: Readonly<Record<string, string>>,
 ): Record<string, string> {
   const jetons = Object.create(null) as Record<string, string>;
-  if (envVal !== undefined && envVal.trim()) {
+  if (envVal !== undefined && trimWhiteSpace(envVal)) {
     for (const partie of envVal.split(",")) {
       const deuxPoints = partie.indexOf(":");
       if (deuxPoints < 0) continue;
-      const jeton = partie.slice(0, deuxPoints).trim();
-      const compte = (partie.slice(deuxPoints + 1).split(":", 1)[0] ?? "").trim();
+      const jeton = trimWhiteSpace(partie.slice(0, deuxPoints));
+      const compte = trimWhiteSpace(partie.slice(deuxPoints + 1).split(":", 1)[0] ?? "");
       if (jeton && compte) jetons[jeton] = compte;
     }
     return jetons;
   }
   for (const [jeton, compte] of Object.entries(cfgVal)) {
-    if (jeton.trim() && compte.trim()) jetons[jeton.trim()] = (compte.split(":", 1)[0] ?? "").trim();
+    if (trimWhiteSpace(jeton) && trimWhiteSpace(compte))
+      jetons[trimWhiteSpace(jeton)] = trimWhiteSpace(compte.split(":", 1)[0] ?? "");
   }
   return jetons;
 }
@@ -197,8 +199,8 @@ function familles(spec: string): string[] {
   return spec
     .replaceAll(",", "+")
     .split("+")
-    .filter((f) => f.trim() !== "")
-    .map((f) => f.trim().toLowerCase());
+    .filter((f) => trimWhiteSpace(f) !== "")
+    .map((f) => trimWhiteSpace(f).toLowerCase());
 }
 
 /** `_parse_client_token_families` : troisième segment `tok:user:fam1+fam2` (env) ou `"user:fam1+fam2"` (config). */
@@ -207,9 +209,9 @@ export function parseClientTokenFamilies(
   cfgVal: Readonly<Record<string, string>>,
 ): Record<string, string[]> {
   const parJeton = Object.create(null) as Record<string, string[]>;
-  if (envVal !== undefined && envVal.trim()) {
+  if (envVal !== undefined && trimWhiteSpace(envVal)) {
     for (const partie of envVal.split(",")) {
-      const bouts = partie.split(":").map((x) => x.trim());
+      const bouts = partie.split(":").map((x) => trimWhiteSpace(x));
       const [jeton = "", , spec = ""] = bouts;
       if (bouts.length >= 3 && jeton && spec) parJeton[jeton] = familles(spec);
     }
@@ -218,7 +220,7 @@ export function parseClientTokenFamilies(
   for (const [jeton, compte] of Object.entries(cfgVal)) {
     if (!compte.includes(":")) continue;
     const liste = familles(compte.slice(compte.indexOf(":") + 1));
-    if (liste.length > 0) parJeton[jeton.trim()] = liste;
+    if (liste.length > 0) parJeton[trimWhiteSpace(jeton)] = liste;
   }
   return parJeton;
 }
@@ -238,7 +240,7 @@ export function builtinLocalMcpDepuis(
   port: number,
   override: LocalToolsOverride | undefined,
 ): BuiltinLocalMcp {
-  const t = (override?.transport ?? "streamable-http").trim().toLowerCase();
+  const t = trimWhiteSpace(override?.transport ?? "streamable-http").toLowerCase();
   const transport = ["http", "streamable-http", "streamable_http"].includes(t)
     ? "streamable-http"
     : t === "sse"
@@ -250,7 +252,7 @@ export function builtinLocalMcpDepuis(
     transport,
     host: override?.host ?? (hote || "127.0.0.1"),
     port: override?.port ?? (port || 8765),
-    mount: mount.trim() ? mount : transport === "sse" ? "/sse" : "/mcp",
+    mount: trimWhiteSpace(mount) ? mount : transport === "sse" ? "/sse" : "/mcp",
   };
 }
 
@@ -302,7 +304,7 @@ function chargerPrompt(chemin: string): string {
 }
 
 function avertirSecretFaible(secret: string, source: string): void {
-  const s = secret.trim();
+  const s = trimWhiteSpace(secret);
   if (!WEAK_SESSION_SECRETS.has(s.toLowerCase()) && s.length >= 32) return;
   process.stderr.write(
     `\n[CRITICAL] Elpis SESSION_SECRET FAIBLE/PAR DÉFAUT (source=${source}, len=${s.length}) — cookies de ` +
@@ -435,7 +437,11 @@ function resoudreSecretSession(env: Env, sessionJson: string, dbPath: string): s
     process.stderr.write(
       "[WARNING] app.session_secret de config.json ignoré : le secret de session vient de APP_SESSION_SECRET_FILE (installation).\n",
     );
-  } else if (sessionJson && !explicite && !WEAK_SESSION_SECRETS.has(sessionJson.trim().toLowerCase())) {
+  } else if (
+    sessionJson &&
+    !explicite &&
+    !WEAK_SESSION_SECRETS.has(trimWhiteSpace(sessionJson).toLowerCase())
+  ) {
     avertirSecretFaible(sessionJson, "config.json");
     return sessionJson;
   }
@@ -463,10 +469,11 @@ function resoudreSecretSession(env: Env, sessionJson: string, dbPath: string): s
 export function desktopHotSettings(env: Env, file: ConfigFile) {
   const { vision, desktop } = file;
   return {
-    VISION_ENDPOINT_URL: (envText(env, "APP_VISION_ENDPOINT_URL") ?? vision.endpoint_url).trim(),
-    VISION_FORMAT: (envText(env, "APP_VISION_FORMAT") ?? vision.format).trim().toLowerCase() || "omniparser",
+    VISION_ENDPOINT_URL: trimWhiteSpace(envText(env, "APP_VISION_ENDPOINT_URL") ?? vision.endpoint_url),
+    VISION_FORMAT:
+      trimWhiteSpace(envText(env, "APP_VISION_FORMAT") ?? vision.format).toLowerCase() || "omniparser",
     VISION_PROMPT: envText(env, "APP_VISION_PROMPT") ?? vision.prompt,
-    VISION_MODEL: (envText(env, "APP_VISION_MODEL") ?? vision.model).trim(),
+    VISION_MODEL: trimWhiteSpace(envText(env, "APP_VISION_MODEL") ?? vision.model),
     VISION_PASSES: clamp(1, 3, envInt(env, "APP_VISION_PASSES") ?? vision.passes),
     VISION_TIMEOUT_SEC: clamp(5, 300, envInt(env, "APP_VISION_TIMEOUT_SEC") ?? vision.timeout_sec),
     VISION_A11Y_SKIP_MIN: Math.max(0, envInt(env, "APP_VISION_A11Y_SKIP_MIN") ?? vision.a11y_skip_min),
@@ -486,8 +493,9 @@ export function desktopHotSettings(env: Env, file: ConfigFile) {
       envInt(env, "APP_DESKTOP_STALE_FRAME_HAM") ?? desktop.stale_frame_ham,
     ),
     DESKTOP_SCREENSHOT_FORMAT:
-      (envText(env, "APP_DESKTOP_SCREENSHOT_FORMAT") ?? desktop.screenshot_format).trim().toLowerCase() ||
-      "png",
+      trimWhiteSpace(
+        envText(env, "APP_DESKTOP_SCREENSHOT_FORMAT") ?? desktop.screenshot_format,
+      ).toLowerCase() || "png",
     DESKTOP_SCREENSHOT_QUALITY: clamp(
       40,
       95,
@@ -515,13 +523,15 @@ export function compressionHotSettings(env: Env, file: ConfigFile) {
     COMPRESSION_ENABLED: compression.enabled,
     COMPRESSION_KEEP_RECENT: clamp(2, 50, compression.keep_recent_turns),
     COMPRESSION_KEEP_BRIDGE: clamp(0, 20, compression.keep_bridge_turns),
-    COMPRESSION_EXTERNAL_MODEL: (envText(env, "APP_COMPRESSION_MODEL") ?? compression.external_model).trim(),
-    COMPRESSION_ENDPOINT_URL: normaliserUrlCompression(
-      (envText(env, "APP_COMPRESSION_ENDPOINT_URL") ?? compression.endpoint_url).trim(),
+    COMPRESSION_EXTERNAL_MODEL: trimWhiteSpace(
+      envText(env, "APP_COMPRESSION_MODEL") ?? compression.external_model,
     ),
-    COMPRESSION_ENDPOINT_MODEL: (
-      envText(env, "APP_COMPRESSION_ENDPOINT_MODEL") ?? compression.endpoint_model
-    ).trim(),
+    COMPRESSION_ENDPOINT_URL: normaliserUrlCompression(
+      trimWhiteSpace(envText(env, "APP_COMPRESSION_ENDPOINT_URL") ?? compression.endpoint_url),
+    ),
+    COMPRESSION_ENDPOINT_MODEL: trimWhiteSpace(
+      envText(env, "APP_COMPRESSION_ENDPOINT_MODEL") ?? compression.endpoint_model,
+    ),
     COMPRESSION_ENDPOINT_TIMEOUT_SEC: clamp(
       10,
       600,
@@ -580,7 +590,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const LLAMA_URL =
     urlChatLlama(envText(env, "LLAMA_URL") ?? llama.url) ||
     `http://${LLAMA_IP}:${LLAMA_PORT}/v1/chat/completions`;
-  const LLAMA_API_KEY = (envText(env, "LLAMA_API_KEY") ?? llama.api_key).trim();
+  const LLAMA_API_KEY = trimWhiteSpace(envText(env, "LLAMA_API_KEY") ?? llama.api_key);
   const LLAMA_MODEL = envText(env, "LLAMA_MODEL") ?? llama.model;
   const LLAMA_PROVIDER_TYPE = typeMoteurLlama(envText(env, "LLAMA_ENGINE") ?? llama.engine);
   const LLAMA_ENGINE = LLAMA_PROVIDER_TYPE;
@@ -649,9 +659,9 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     10000,
     envInt(env, "APP_DESKTOP_STUDIO_ACT_SETTLE_MS") ?? desktop.studio_act_settle_ms,
   );
-  let DESKTOP_OBSERVE_SCOPE = (envText(env, "APP_DESKTOP_OBSERVE_SCOPE") ?? desktop.observe_scope)
-    .trim()
-    .toLowerCase();
+  let DESKTOP_OBSERVE_SCOPE = trimWhiteSpace(
+    envText(env, "APP_DESKTOP_OBSERVE_SCOPE") ?? desktop.observe_scope,
+  ).toLowerCase();
   if (!["focus", "monitor", "desktop"].includes(DESKTOP_OBSERVE_SCOPE)) DESKTOP_OBSERVE_SCOPE = "focus";
   const DESKTOP_TOOL_RESULT_MAX_TOKENS = Math.max(
     0,
@@ -670,17 +680,19 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   if (!baseDuJeton.startsWith("/")) baseDuJeton = pyJoin(racine, baseDuJeton);
   const LOCAL_MCP_TOKEN_FILE = realpathPy(pyJoin(pyParent(baseDuJeton), ".local_mcp_token"));
   const LOCAL_MCP_TOKEN =
-    (envText(env, "LOCAL_MCP_TOKEN") ?? mcp.local_token).trim() || lireJetonLocal(LOCAL_MCP_TOKEN_FILE);
+    trimWhiteSpace(envText(env, "LOCAL_MCP_TOKEN") ?? mcp.local_token) ||
+    lireJetonLocal(LOCAL_MCP_TOKEN_FILE);
   const descripteurIntegre = builtinLocalMcpDepuis(
     LOCAL_MCP_HOST,
     LOCAL_MCP_PORT,
     LOCAL_MCP_SERVERS_RAW?.["local-tools"],
   );
-  const LOCAL_MCP_TRANSPORT = envText(env, "LOCAL_MCP_TRANSPORT")?.trim() || descripteurIntegre.transport;
-  const LOCAL_MCP_URL_EXPLICIT = (envText(env, "LOCAL_MCP_URL") ?? mcp.local_url).trim();
+  const LOCAL_MCP_TRANSPORT =
+    trimWhiteSpace(envText(env, "LOCAL_MCP_TRANSPORT") ?? "") || descripteurIntegre.transport;
+  const LOCAL_MCP_URL_EXPLICIT = trimWhiteSpace(envText(env, "LOCAL_MCP_URL") ?? mcp.local_url);
   const LOCAL_MCP_URL = LOCAL_MCP_URL_EXPLICIT || builtinLocalMcpUrlDepuis(descripteurIntegre);
   const LOCAL_MCP_TOOL_FAMILIES =
-    (envText(env, "LOCAL_MCP_TOOL_FAMILIES") ?? mcp.local_tool_families).trim() || "all";
+    trimWhiteSpace(envText(env, "LOCAL_MCP_TOOL_FAMILIES") ?? mcp.local_tool_families) || "all";
   const tokensEnv = envText(env, "LOCAL_MCP_CLIENT_TOKENS");
   const tokensFile = tokensEnv === undefined ? mcp.local_client_tokens : {};
   const LOCAL_MCP_CLIENT_TOKENS = parseClientTokens(tokensEnv, tokensFile);
@@ -695,7 +707,8 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   );
   creerDossierTolerant(MCP_SERVERS_DIR);
 
-  let DB_BACKEND = (envText(env, "APP_DB_BACKEND") ?? database.backend).trim().toLowerCase() || "sqlite";
+  let DB_BACKEND =
+    trimWhiteSpace(envText(env, "APP_DB_BACKEND") ?? database.backend).toLowerCase() || "sqlite";
   DB_BACKEND = ALIAS_BASE.get(DB_BACKEND) ?? DB_BACKEND;
   if (!["sqlite", "postgres"].includes(DB_BACKEND) && !DB_BACKENDS_RETIRED.includes(DB_BACKEND)) {
     process.stderr.write(`[config] database.backend=${reprPy(DB_BACKEND)} inconnu — SQLite utilisé.\n`);
@@ -824,7 +837,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     racine,
   );
   const MEMORY_DIR = resolvePath(
-    (envText(env, "APP_MEMORY_DIR") ?? app.memory_dir).trim(),
+    trimWhiteSpace(envText(env, "APP_MEMORY_DIR") ?? app.memory_dir),
     "user_db/memoire",
     racine,
   );

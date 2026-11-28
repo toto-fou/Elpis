@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { gelerProfond } from "./brut";
+import { trimWhiteSpace } from "./white-space";
 
 /** Configuration text read as a boolean, trimmed and in any case: the words `deploy/configure.py` `as_bool` accepts, and their opposites. */
 const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
@@ -20,29 +21,31 @@ const BOOLEAN_WORDS: ReadonlyMap<string, boolean> = new Map([
   ["off", false],
 ]);
 
-/** Numbers written as text, with ASCII digits; only ASCII space, tab, CR and LF may surround them (U+FEFF and the other spaces are not read as whitespace). */
-const INTEGER_TEXT = /^[ \t\r\n]*[+-]?[0-9]+[ \t\r\n]*$/;
-const DECIMAL_TEXT = /^[ \t\r\n]*[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[ \t\r\n]*$/;
+/** Bare numbers, with ASCII digits (read after `trimWhiteSpace`). */
+const INTEGER_TEXT = /^[+-]?[0-9]+$/;
+const DECIMAL_TEXT = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
 
 /** `null` or blank text: the key is unset and takes its default, without a trace. */
 export function isUnset(v: unknown): boolean {
-  return v === null || (typeof v === "string" && v.trim() === "");
+  return v === null || (typeof v === "string" && trimWhiteSpace(v) === "");
 }
 
 /** Safe integer written with ASCII digits and an optional sign ("8080", " 12 "); no "_", no other digits, no "1e3". */
 export function integerFromText(text: string): number | undefined {
-  const n = Number(text);
-  return INTEGER_TEXT.test(text) && Number.isSafeInteger(n) ? n : undefined;
+  const bare = trimWhiteSpace(text);
+  const n = Number(bare);
+  return INTEGER_TEXT.test(bare) && Number.isSafeInteger(n) ? n : undefined;
 }
 
 /** Finite decimal ("0.6", ".5", "1e3"); no "nan", no "inf", no "_", no 400-digit overflow. */
 export function decimalFromText(text: string): number | undefined {
-  const n = Number(text);
-  return DECIMAL_TEXT.test(text) && Number.isFinite(n) ? n : undefined;
+  const bare = trimWhiteSpace(text);
+  const n = Number(bare);
+  return DECIMAL_TEXT.test(bare) && Number.isFinite(n) ? n : undefined;
 }
 
 export function booleanFromText(text: string): boolean | undefined {
-  return BOOLEAN_WORDS.get(text.trim().toLowerCase());
+  return BOOLEAN_WORDS.get(trimWhiteSpace(text).toLowerCase());
 }
 
 /** What a key tells the parse: its restrictive value (a key that guards a protection), that it is a section, or a table whose keys the file chooses. */
@@ -57,16 +60,23 @@ function tableRole<T extends z.core.$ZodType>(schema: T): T {
 const absentWhenUnset = (v: unknown): unknown => (isUnset(v) ? undefined : v);
 const emptyWhenUnset = (v: unknown): unknown => (v === undefined || isUnset(v) ? {} : v);
 
+/** Text read by `parse` (which trims its white space), or the issue `error` when it does not read. */
+function textAs<T>(parse: (text: string) => T | undefined, error: string) {
+  return z.string({ error }).transform((s, ctx) => {
+    const v = parse(s);
+    if (v !== undefined) return v;
+    ctx.addIssue({ code: "custom", message: error, input: s });
+    return z.NEVER;
+  });
+}
+
 /** Accepted forms of each kind; every branch carries the message a trace gives (never the value). */
 const BOOLEAN_ERROR = { error: "expected a boolean" };
 const BOOLEAN_FORMS = z.union(
   [
     z.boolean(BOOLEAN_ERROR),
     z.literal([0, 1], BOOLEAN_ERROR).transform((n) => n === 1),
-    z
-      .string(BOOLEAN_ERROR)
-      .refine((s) => booleanFromText(s) !== undefined, BOOLEAN_ERROR)
-      .transform((s) => booleanFromText(s) === true),
+    textAs(booleanFromText, BOOLEAN_ERROR.error),
   ],
   BOOLEAN_ERROR,
 );
@@ -88,23 +98,14 @@ const INTEGER_FORMS = z.preprocess(
   z.union(
     [
       z.number(INTEGER_ERROR).refine(Number.isSafeInteger, INTEGER_ERROR),
-      z
-        .string(INTEGER_ERROR)
-        .refine((s) => integerFromText(s) !== undefined, INTEGER_ERROR)
-        .transform(Number),
+      textAs(integerFromText, INTEGER_ERROR.error),
     ],
     INTEGER_ERROR,
   ),
 );
 const DECIMAL_ERROR = { error: "expected a number" };
 const DECIMAL_FORMS = z.union(
-  [
-    z.number(DECIMAL_ERROR),
-    z
-      .string(DECIMAL_ERROR)
-      .refine((s) => decimalFromText(s) !== undefined, DECIMAL_ERROR)
-      .transform(Number),
-  ],
+  [z.number(DECIMAL_ERROR), textAs(decimalFromText, DECIMAL_ERROR.error)],
   DECIMAL_ERROR,
 );
 const TEXT_FORM = z.string({ error: "expected text" });
@@ -143,7 +144,7 @@ const TEXT_LIST_FORMS = z
     [z.array(z.string(LIST_ERROR), LIST_ERROR), z.string(LIST_ERROR).transform((s) => s.split(","))],
     LIST_ERROR,
   )
-  .transform((items) => items.map((item) => item.trim()).filter((item) => item !== ""));
+  .transform((items) => items.map(trimWhiteSpace).filter((item) => item !== ""));
 
 function flag(fallback: boolean) {
   return z.preprocess(absentWhenUnset, BOOLEAN_FORMS.default(fallback));
@@ -177,7 +178,7 @@ function choice<const V extends readonly [string, ...string[]]>(values: V, fallb
   const error = `expected one of ${values.join(", ")}`;
   const forms = z
     .string({ error })
-    .transform((s) => s.trim().toLowerCase())
+    .transform((s) => trimWhiteSpace(s).toLowerCase())
     .pipe(z.enum(values, { error }));
   return z.preprocess(absentWhenUnset, forms.default(fallback));
 }
@@ -233,7 +234,7 @@ function textAsWritten(fallback: string) {
   return z.preprocess(absentWhenNull, TEXT_FORM.default(fallback));
 }
 
-/** A profile id: text, or a non-zero safe integer as its digits; trimmed of ASCII space, tab, CR and LF only. */
+/** A profile id: text, or a non-zero safe integer as its digits; without its surrounding white space. */
 const PROFILE_ID = z
   .union(
     [
@@ -245,7 +246,7 @@ const PROFILE_ID = z
     ],
     { error: "expected text" },
   )
-  .transform((s) => s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ""));
+  .transform(trimWhiteSpace);
 
 /** An empty value that is not text (0, false, [], {}): a cleared name. */
 function isEmptyNonText(v: unknown): boolean {
@@ -266,14 +267,7 @@ const PROFILE_NAME = unreadableMarked(
 /** A port as written: a safe integer or integer text; an element in any other form stays in place as null, so that its reader still sees a port was asked. */
 const PORT_ELEMENT = failClosed(
   z.union(
-    [
-      z.number().refine(Number.isSafeInteger),
-      z
-        .string()
-        .refine((s) => integerFromText(s) !== undefined)
-        .transform(Number),
-      z.null(),
-    ],
+    [z.number().refine(Number.isSafeInteger), textAs(integerFromText, "expected a port number"), z.null()],
     { error: "expected a port number" },
   ),
   null,
@@ -387,7 +381,7 @@ function originList() {
       TEXT_FORM.transform((s) =>
         s
           .split(",")
-          .map((x) => x.trim())
+          .map(trimWhiteSpace)
           .filter((x) => x !== ""),
       ),
       list(TEXT_FORM, "expected text"),
@@ -494,7 +488,8 @@ const desktop = section({
   transport_retries: int(1),
   replay_self_heal_max: int(10),
   stale_frame_ham: int(10),
-  frame_strict_owner: flag(true),
+  // Frames of an unknown owner refused: an unreadable value keeps the check.
+  frame_strict_owner: guardFlag(true, true),
   act_settle_quiet_ms: int(350),
   act_settle_poll_ms: int(200),
   screenshot_format: text("png"),

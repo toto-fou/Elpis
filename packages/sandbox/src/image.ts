@@ -2,7 +2,7 @@
 /** packages/sandbox/src/image.ts — image des conteneurs : image livrée, image tierce de config.json, archive hors ligne (`_user_sandbox.py`, `_image_loader.py`). */
 import { statSync } from "node:fs";
 
-import { pyJoin, pyPath, racineDepot } from "@elpis/config";
+import { pyJoin, pyPath, racineDepot, trimWhiteSpace } from "@elpis/config";
 
 /** Image livrée avec cette version d'Elpis (`deploy/docker/sandbox`). */
 export const DEFAULT_IMAGE = "elpis/sandbox:1.8.0";
@@ -16,7 +16,7 @@ function imageRepo(ref: string): string {
 
 /** `configured_image` : l'image de config.json si elle est TIERCE, sinon l'image livrée. */
 export function effectiveImage(configured: string): string {
-  const image = configured.trim();
+  const image = trimWhiteSpace(configured);
   return image && imageRepo(image) !== imageRepo(DEFAULT_IMAGE) ? image : DEFAULT_IMAGE;
 }
 

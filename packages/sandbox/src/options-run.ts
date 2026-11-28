@@ -6,7 +6,7 @@ import path from "node:path";
 import { trimEndChars } from "@elpis/common";
 
 import { warnUnlessAbsent } from "./absence";
-import { config, pyPath } from "@elpis/config";
+import { config, pyPath, trimWhiteSpace } from "@elpis/config";
 
 /** Options à valeur admises telles quelles. */
 const SIMPLES = new Set([
@@ -115,7 +115,7 @@ function champsMount(valeur: string): Map<string, string> | null {
   const champs = new Map<string, string>();
   for (const brut of valeur.split(",")) {
     const egal = brut.indexOf("=");
-    const cle = alias[(egal < 0 ? brut : brut.slice(0, egal)).trim().toLowerCase()];
+    const cle = alias[trimWhiteSpace(egal < 0 ? brut : brut.slice(0, egal)).toLowerCase()];
     if (cle === undefined || champs.has(cle)) return null;
     champs.set(cle, egal < 0 ? "" : brut.slice(egal + 1));
   }
@@ -125,7 +125,7 @@ function champsMount(valeur: string): Map<string, string> | null {
 /** Option admise (forme rendue à Docker) ou motif de refus. */
 function examiner(option: string, valeur: string): { args: string[] } | { motif: string } {
   if (option === "--ulimit")
-    return ULIMITS.has((valeur.split("=", 1)[0] ?? "").trim().toLowerCase())
+    return ULIMITS.has(trimWhiteSpace(valeur.split("=", 1)[0] ?? "").toLowerCase())
       ? { args: [`--ulimit=${valeur}`] }
       : { motif: "limite non permise (nofile, stack ou memlock)" };
   if (SIMPLES.has(option)) return valeur ? { args: [`${option}=${valeur}`] } : { motif: "valeur manquante" };
@@ -178,7 +178,7 @@ export function argsRunPermis(args: readonly string[]): { gardes: string[]; refu
   const refuses: string[] = [];
   let admises = 0;
   for (let i = 0; i < args.length; i++) {
-    const brut = (args[i] ?? "").trim();
+    const brut = trimWhiteSpace(args[i] ?? "");
     if (!brut) continue;
     if (brut.length > LONGUEUR_MAX || /[\r\n\0]/u.test(brut)) {
       refuses.push(`${nomOption(brut)} (argument invalide : une ligne, 200 caractères au plus)`);
@@ -195,7 +195,7 @@ export function argsRunPermis(args: readonly string[]): { gardes: string[]; refu
     }
     option = COURTES[option] ?? option;
     if (valeur === null) {
-      const suivant = (args[i + 1] ?? "").trim();
+      const suivant = trimWhiteSpace(args[i + 1] ?? "");
       if (
         suivant &&
         !suivant.startsWith("-") &&

@@ -5,14 +5,7 @@ import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
 export { bootRaw, config, racineDepot } from "./instance";
-export {
-  booleanFromText,
-  decimalFromText,
-  integerFromText,
-  isUnset,
-  parseConfigFile,
-  UNREADABLE,
-} from "./config-file-schema";
+export { decimalFromText, integerFromText, parseConfigFile, UNREADABLE } from "./config-file-schema";
 export {
   BUDGET_DEFAUTS,
   errorLabelOf,
@@ -55,7 +48,6 @@ export {
 } from "./reglages";
 export type { CibleDesktop, Reglages } from "./reglages";
 export {
-  asStr,
   deepGet,
   gelerProfond,
   parseJsonPy,

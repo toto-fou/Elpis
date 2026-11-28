@@ -9,6 +9,8 @@ import { parseStoredSettings } from "@elpis/auth";
 import type * as Auth from "@elpis/auth";
 import { CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { readRoutine } from "../../src/routines/rows-schema";
+import type { Routine, RoutineRun } from "../../src/routines/rows-schema";
 import { config } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { brancherGardeUrl, oublierVerdictsUrl } from "@elpis/mcp";
@@ -110,7 +112,7 @@ function planif(runner: Runner, sur: Partial<P.DependancesPlanificateur> = {}): 
   });
 }
 
-async function routine(sur: Partial<R.ChampsRoutine> = {}, uid = 1): Promise<Dict> {
+async function routine(sur: Partial<R.ChampsRoutine> = {}, uid = 1): Promise<Routine> {
   const id = await R.createRoutine(b, uid, {
     name: "Veille",
     cron_expr: "* * * * *",
@@ -120,19 +122,23 @@ async function routine(sur: Partial<R.ChampsRoutine> = {}, uid = 1): Promise<Dic
     mcp_servers: [],
     ...sur,
   });
-  return (await R.getRoutineInternal(b, id)) as Dict;
+  const r = await R.getRoutineInternal(b, id);
+  if (r === null) throw new Error("routine not found");
+  return r;
 }
 
-async function admettre(r: Dict): Promise<number> {
-  return (await R.admitAndInsertRun(b, Number(r["id"]), Number(r["owner_user_id"]), {
+async function admettre(r: Routine): Promise<number> {
+  return (await R.admitAndInsertRun(b, r.id, r.owner_user_id, {
     trigger: "manual",
     cap: 10,
     workerBootId: "t",
   })) as number;
 }
 
-async function ligne(runId: number, uid = 1): Promise<Dict> {
-  return (await R.getRun(b, runId, uid)) as Dict;
+async function ligne(runId: number, uid = 1): Promise<RoutineRun> {
+  const run = await R.getRun(b, runId, uid);
+  if (run === null) throw new Error("run not found");
+  return run;
 }
 
 const ok = (texte = "ok", metriques: Dict = { input_tokens: 1, output_tokens: 1 }): Runner => {
@@ -557,7 +563,7 @@ describe("exécuteur", () => {
       "réponse partielle",
       40,
       12,
-      '["/work/a.txt"]',
+      ["/work/a.txt"],
       "génération interrompue (erreur LLM) — réponse partielle conservée",
     ]);
     expect(aval.mock.calls).toEqual([
@@ -766,8 +772,8 @@ describe("évaluation des routines à connecteur", () => {
 describe("notifications de fin de run", () => {
   it("politique notify_on et plafond notify_keep (purge après l'émission, par routine)", async () => {
     const p = planif(ok());
-    const a = { id: 7, owner_user_id: 1, name: "A", notify_keep: 2 };
-    const c = { id: 8, owner_user_id: 1, name: "B" };
+    const a = readRoutine({ id: 7, owner_user_id: 1, name: "A", notify_keep: 2 });
+    const c = readRoutine({ id: 8, owner_user_id: 1, name: "B" });
     await p.notifierFin({ ...a, notify_on: "none" }, 1, true, "");
     await p.notifierFin({ ...a, notify_on: "error" }, 1, true, "");
     expect(await listNotifications(b, 1, 50)).toEqual([]);
@@ -776,7 +782,12 @@ describe("notifications de fin de run", () => {
     const items = await listNotifications(b, 1, 50);
     expect(items.filter((n) => n["ref_id"] === 7).map((n) => n["body"])).toEqual(["4", "3"]);
     expect(items.filter((n) => n["ref_id"] === 8).length).toBe(3);
-    await p.notifierFin({ ...c, notify_keep: "abc" }, 1, true, "x");
+    await p.notifierFin(
+      readRoutine({ id: 8, owner_user_id: 1, name: "B", notify_keep: "abc" }),
+      1,
+      true,
+      "x",
+    );
     expect((await listNotifications(b, 1, 50)).filter((n) => n["ref_id"] === 8).length).toBe(4);
     const titres = (await listNotifications(b, 1, 50)).map((n) => n["title"]);
     expect(titres).toContain("Routine « A » en échec");

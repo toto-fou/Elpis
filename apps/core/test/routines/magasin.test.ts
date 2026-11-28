@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNotification, listNotifications } from "../../src/notifications/stockage";
 import * as R from "../../src/routines/magasin";
+import { KEEP_MAX } from "../../src/routines/rows-schema";
 
 /** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
 configurerCoffre({
@@ -183,7 +184,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
       "travail partiel",
       40,
       12,
-      '["/work/a.txt"]',
+      ["/work/a.txt"],
     ]);
     const id2 = await R.admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
     expect(await R.markRunError(b, id2 as number, { error: "boum" })).toBe(true);
@@ -257,8 +258,8 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     await R.updateRoutine(b, rid, 1, { runs_keep: 25, notify_on: "ERROR", notify_keep: 3 });
     expect(await h(rid)).toEqual([25, "error", 3]);
     await R.updateRoutine(b, rid, 1, { runs_keep: 99999, notify_on: "maybe", notify_keep: -4 });
-    expect(await h(rid)).toEqual([R.KEEP_MAX, "all", 0]);
-    await R.updateRoutine(b, rid, 1, { runs_keep: true, notify_keep: "12" });
+    expect(await h(rid)).toEqual([KEEP_MAX, "all", 0]);
+    await R.updateRoutine(b, rid, 1, { runs_keep: true, notify_keep: 12 });
     expect((await h(rid)).filter((_v, i) => i !== 1)).toEqual([0, 12]);
     const rid2 = await R.createRoutine(
       b,
@@ -417,19 +418,16 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     const second = await R.insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
     const items = await R.listRoutines(b, 1);
     expect(items.map((r) => r["id"])).toEqual([c, a]);
-    const A = items[1] ?? {};
-    expect([(A["last_run"] as Record<string, unknown>)["status"], A["running_count"]]).toEqual([
-      "skipped",
-      1,
-    ]);
-    expect(Object.keys(A["last_run"] as object)).toEqual([
+    const A = items[1];
+    expect([A?.last_run?.status, A?.running_count]).toEqual(["skipped", 1]);
+    expect(Object.keys(A?.last_run ?? {})).toEqual([
       "routine_id",
       "status",
       "started_at",
       "ended_at",
       "duration_ms",
     ]);
-    expect([items[0]?.["last_run"], items[0]?.["running_count"]]).toEqual([null, 0]);
+    expect([items[0]?.last_run, items[0]?.running_count]).toEqual([null, 0]);
     expect([premier, second].every((x) => typeof x === "number")).toBe(true);
     expect(await R.listRoutines(b, 2)).toEqual([]);
   });

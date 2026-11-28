@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as Magasin from "../../src/routines/magasin";
+import { readRoutine } from "../../src/routines/rows-schema";
 
 const etat = vi.hoisted(() => ({
   trace: null as unknown[][] | null,
@@ -52,6 +53,9 @@ const V = JSON.parse(
   traces: { nom: string; trace: unknown[][] }[];
 };
 
+/** The identity every routine row has; the other columns take their defaults. */
+const ROW = { id: 1, owner_user_id: 1 };
+
 const tzAvant = process.env["TZ"];
 
 beforeAll(() => {
@@ -97,9 +101,9 @@ describe("fonctions pures du planificateur (vecteurs Python)", () => {
     expect(V.fichiers_ecrits.map((c) => P.filesWritten(c.entree))).toEqual(
       V.fichiers_ecrits.map((c) => c.sortie),
     );
-    expect(V.notifier.map((c) => P.notifyWanted(c.entree[0], c.entree[1]))).toEqual(
-      V.notifier.map((c) => c.sortie),
-    );
+    expect(
+      V.notifier.map((c) => P.notifyWanted(readRoutine({ ...ROW, ...c.entree[0] }), c.entree[1])),
+    ).toEqual(V.notifier.map((c) => c.sortie));
     expect(V.cles_run.map(([r, n]) => P.runChatKey(r, n))).toEqual(V.cles_run.map((c) => c[2]));
   });
 

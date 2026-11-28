@@ -6,20 +6,18 @@ import { HttpError, pyJsonDumps } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { validateCron } from "../../src/routines/cron";
+import { MCP_SECRET_KEYS, routineNotificationTitle, stripMcpSecrets } from "../../src/routines/magasin";
 import {
   KEEP_MAX,
-  MCP_SECRET_KEYS,
   normKeep,
   normNotifyOn,
   NOTIFY_ON_VALUES,
-  routineNotificationTitle,
-  rowToRoutine,
+  readRoutine,
   RUN_FILE_PATH_MAX,
   RUN_FILES_MAX,
   sanitizeRunFiles,
   sanitizeSkills,
-  stripMcpSecrets,
-} from "../../src/routines/magasin";
+} from "../../src/routines/rows-schema";
 import { sansAgentsDeRoutine } from "../ecart-routines-sans-agents";
 import { astral } from "../vecteurs-moteur";
 
@@ -76,7 +74,9 @@ describe("validate_cron", () => {
 describe("normalisations du magasin", () => {
   it("skills, compteurs, politique de notification, titres", () => {
     expect(V.skills.map((c) => sanitizeSkills(c.entree))).toEqual(V.skills.map((c) => c.sortie));
-    expect(V.keep.map((c) => normKeep(c.entree))).toEqual(V.keep.map((c) => c.sortie));
+    // Retired: counts written as text (`"12"`, `"1_000"`, `"١٢"`…) never reach the store, an INTEGER column holds no text and the request validation converts first.
+    const counts = V.keep.filter((c) => typeof c.entree !== "string");
+    expect(counts.map((c) => normKeep(c.entree))).toEqual(counts.map((c) => c.sortie));
     expect(V.notify_on.map((c) => normNotifyOn(c.entree))).toEqual(V.notify_on.map((c) => c.sortie));
     expect(V.titres.map((c) => routineNotificationTitle(c.entree[0], c.entree[1], c.entree[2]))).toEqual(
       V.titres.map((c) => c.sortie),
@@ -89,14 +89,28 @@ describe("normalisations du magasin", () => {
     expect(V.serveurs.map((c) => texte(stripMcpSecrets(c.entree)))).toEqual(V.serveurs.map((c) => c.sortie));
   });
 
-  it(`${V.lignes.length} lignes désérialisées comme _row_to_routine (ordre des clés, flottants, secret retiré)`, () => {
+  /** Rows retired from the recorded matrix, by position: the form pins a side effect of Python's coercion, the float wrapper of the old reader, or a table that lacks columns. */
+  const RETIRED_ROWS = new Set([
+    1, // thinking_mode 2: Python truthiness of a count, a flag column holds 0 or 1
+    3, // mcp_snapshot "null": the snapshot is always a list
+    5, // mcp_snapshot holding 1.0 and a 30-digit integer: float wrapper and bigint of the old "values" reader
+    8, // connector_id "7": text in an INTEGER column
+    9, // notify_keep "12": text in an INTEGER column
+    15, // a row of a table without the columns added later: key order of the appended columns
+  ]);
+
+  it("rows read like `_row_to_routine` (key order, secret removed)", () => {
     // Écart voulu : le secret que le Python gardait en clair est chiffré par le coffre (`webhook_secret_enc`).
     const chiffree = (l: Record<string, unknown>): Record<string, unknown> =>
       Object.hasOwn(l, "webhook_secret")
         ? { ...l, webhook_secret: null, webhook_secret_enc: l["webhook_secret"] }
         : l;
+    const kept = V.lignes.filter((_c, i) => !RETIRED_ROWS.has(i));
+    expect(kept.length).toBe(V.lignes.length - RETIRED_ROWS.size);
+    // The recorded text writes whole floats as `1700000000.0`: compared as JSON values, key order included.
+    const asJson = (text: string): string => JSON.stringify(JSON.parse(text));
     expect(
-      V.lignes.map((c) => texte(rowToRoutine(chiffree(JSON.parse(c.entree) as Record<string, unknown>)))),
-    ).toEqual(V.lignes.map((c) => sansAgentsDeRoutine(c.sortie)));
+      kept.map((c) => JSON.stringify(readRoutine(chiffree(JSON.parse(c.entree) as Record<string, unknown>)))),
+    ).toEqual(kept.map((c) => asJson(sansAgentsDeRoutine(c.sortie))));
   });
 });

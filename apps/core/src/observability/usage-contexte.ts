@@ -5,11 +5,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { bestEffort } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
-import { cacheRapporte } from "../loop/usage-requete";
+import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { currentEngine } from "../llm/moteurs";
 import { entierPositif, recordUsage } from "./usage-registre";
-import { parseUsageReport } from "./usage-report-schema";
 
 const log = journal("usage");
 
@@ -83,14 +82,14 @@ export interface UsageNormalise {
 
 /** `normalize_usage` : compteurs réels d'un `usage` (forme OpenAI ou Anthropic) ; cache et outils restent des sous-ensembles de l'entrée. */
 export function normalizeUsage(usage: unknown): UsageNormalise {
-  const u = parseUsageReport(usage);
+  const u = readReportedUsage(usage);
   return {
-    input_tokens: u.prompt_tokens || u.input_tokens,
-    output_tokens: u.completion_tokens || u.output_tokens,
-    cache_read_tokens: u.cache_read_input_tokens,
-    cache_creation_tokens: u.cache_creation_input_tokens,
-    tool_tokens: u.tool_input_tokens,
-    thinking_tokens: u.completion_tokens_details.reasoning_tokens,
+    input_tokens: u.prompt || u.input,
+    output_tokens: u.completion || u.output,
+    cache_read_tokens: u.cacheRead,
+    cache_creation_tokens: u.cacheCreation,
+    tool_tokens: u.toolInput,
+    thinking_tokens: u.reasoning ?? 0,
   };
 }
 
@@ -167,7 +166,7 @@ export function recordTurnUsage(x: Executeur, t: TourUsage): Promise<boolean> {
     let thinkT = explicite(t.thinkingTokens, norm.thinking_tokens);
     if (outT) thinkT = Math.min(thinkT, outT);
     const toolT = Math.min(norm.tool_tokens, inT);
-    const mesurees = explicite(t.cacheReportedCalls, inT > 0 && cacheRapporte(t.usage) ? 1 : 0);
+    const mesurees = explicite(t.cacheReportedCalls, inT > 0 && cacheReported(readReportedUsage(t.usage), readReportedTimings(null)) ? 1 : 0);
     const servies = Math.min(explicite(t.cacheHitCalls, norm.cache_read_tokens > 0 ? 1 : 0), mesurees);
     const status = t.status ?? "ok";
     const errorKind = t.errorKind ?? "";

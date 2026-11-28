@@ -23,7 +23,6 @@ import {
   PLAGES_LOCALES,
   PLAGES_METADONNEES,
   plagesRefusees,
-  profilReseauDepuis,
   protectionsDe,
   reglagesBac,
   reglagesMontages,
@@ -37,7 +36,7 @@ import { profilFiltre } from "../src/durcissement";
 import { empreinteDemarrage } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
-import { executorsSection } from "../src/test";
+import { executorsSection, profilReseauDepuis } from "../src/test";
 
 const ip = (t: string): AdresseIp => adresseIpOuNul(t) as AdresseIp;
 const machine = (adresses: string[], diffusions?: string[]): HoteMachine => ({

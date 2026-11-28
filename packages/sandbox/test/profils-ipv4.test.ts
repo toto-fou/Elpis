@@ -2,7 +2,8 @@
 /** packages/sandbox/test/profils-ipv4.test.ts — profils réseau IPv4 seulement : formes canoniques, résolveurs, entrées invalides ignorées avec un avertissement, empreinte stable. */
 import { describe, expect, it } from "vitest";
 
-import { ipv4Canonique, netcfgHash, profilReseauDepuis, resolveurValide } from "../src/index";
+import { ipv4Canonique, netcfgHash, resolveurValide } from "../src/index";
+import { profilReseauDepuis } from "../src/test";
 
 describe("ipv4Canonique", () => {
   it.each([

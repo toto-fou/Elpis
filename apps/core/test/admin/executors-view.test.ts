@@ -57,28 +57,21 @@ const config = (executors: unknown): Dict => {
   const r = show({ executors });
   return typeof r === "string" ? { thrown: r } : (r["config"] as Dict);
 };
-/** One key of the view for each stored form of that key. */
-const field = (key: string, view: string, forms: unknown[]): unknown[] =>
-  forms.map((v) => {
-    const c = config({ [key]: v });
-    return "thrown" in c ? "throws" : c[view];
-  });
-
 /** Key of the view → rows of [stored form, what the view shows]; "throws" is a failed reply. */
 const ROWS: Record<string, [unknown, unknown][]> = {
   force_user_docker: [
     [true, true],
     [false, false],
-    ["false", true],
-    ["off", true],
-    ["0", true],
+    ["false", false],
+    ["off", false],
+    ["0", false],
     ["yes", true],
     [1, true],
     [0, false],
     [null, false],
-    ["maybe", true],
+    ["maybe", false],
     [[], false],
-    [[1], true],
+    [[1], false],
     ["", false],
     [{}, false],
   ],
@@ -87,49 +80,43 @@ const ROWS: Record<string, [unknown, unknown][]> = {
     ["12", 12],
     [12.7, 12],
     [0, 0],
-    [null, "throws"],
-    ["x", "throws"],
-    ["", "throws"],
-    [true, 1],
-    [[], "throws"],
-    ["12.5", "throws"],
+    [null, 24],
+    ["x", 24],
+    ["", 24],
+    [true, 24],
+    [[], 24],
+    ["12.5", 24],
   ],
   exec_user: [
     ["1:2", "1:2"],
-    [" 5:6 ", " 5:6 "],
-    [5, "5"],
+    [" 5:6 ", "5:6"],
+    [5, "10001:10001"],
     [null, "10001:10001"],
     ["", "10001:10001"],
-    ["root", "root"],
+    ["root", "10001:10001"],
     [false, "10001:10001"],
-    [["a"], "['a']"],
+    [["a"], "10001:10001"],
   ],
   runtime: [
     ["runc", "runc"],
-    [" kata ", " kata "],
-    [5, "5"],
+    [" kata ", "kata"],
+    [5, ""],
     [null, ""],
     ["", ""],
-    [true, "True"],
-    [["a"], "['a']"],
+    [true, ""],
+    [["a"], ""],
     [0, ""],
   ],
   extra_run_args: [
-    [
-      ["--shm-size", "2g"],
-      ["--shm-size", "2g"],
-    ],
-    [["--privileged"], ["--privileged"]],
-    [
-      ["a", " ", 1, null],
-      ["a", "1", "None"],
-    ],
-    ["x", ["x"]],
+    [["--shm-size", "2g"], ["--shm-size=2g"]],
+    [["--privileged"], []],
+    [["a", " ", 1, null], []],
+    ["x", []],
     [null, []],
     [[], []],
     [{}, []],
-    [5, "throws"],
-    [["--shm-size"], ["--shm-size"]],
+    [5, []],
+    [["--shm-size"], []],
   ],
   allow_sudo: [
     [true, true],
@@ -301,17 +288,17 @@ const ROWS: Record<string, [unknown, unknown][]> = {
     ],
   ],
   limits: [
-    [{ memory_mb: 512 }, { memory_mb: 512 }],
+    [{ memory_mb: 512 }, { memory_mb: 512, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 }],
     [
       { memory_mb: "512", cpu_quota_pct: 50.5, extra: 1 },
-      { memory_mb: "512", cpu_quota_pct: 50.5, extra: 1 },
+      { memory_mb: 512, cpu_quota_pct: 50, pids_max: 512, timeout_s: 600 },
     ],
     [{}, { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 }],
     [null, { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 }],
-    ["x", "x"],
+    ["x", { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 }],
     [[], { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 }],
-    [{ memory_mb: null }, { memory_mb: null }],
-    [{ pids_max: "x" }, { pids_max: "x" }],
+    [{ memory_mb: null }, { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 }],
+    [{ pids_max: "x" }, { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 }],
   ],
 };
 
@@ -341,7 +328,7 @@ describe("executors view: what each stored form of a key shows", () => {
     });
   }
 
-  it("network_profiles: entries as stored, protections read as the sandbox reads them, Git rule as applied", () => {
+  it("network_profiles: the typed entry, protections read as the sandbox reads them, Git rule as applied", () => {
     const rows: [unknown, unknown][] = [
       [
         {
@@ -360,36 +347,184 @@ describe("executors view: what each stored form of a key shows", () => {
             name: "A",
             mode: "bridge",
             ips: ["10.0.0.1"],
-            ports: [80, "443", 1.5, null, "x"],
+            description: "",
+            domains: [],
+            ports: [80, 443, null, null, null],
+            dns: [],
+            block_metadata: false,
             block_lan: false,
+            block_host: false,
             git_access: "servers",
             git_servers: ["git.lan:3000"],
           },
         ],
       ],
-      [{ id: "b" }, [{ id: "b" }]],
+      [
+        { id: "b" },
+        [
+          {
+            id: "b",
+            name: "",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: false,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
+      ],
       [
         { id: " c ", name: 5, mode: 7, ips: "10.0.0.1", domains: [1, " "], dns: null, description: 5 },
-        [{ id: " c ", name: 5, mode: 7, ips: "10.0.0.1", domains: [1, " "], dns: null, description: 5 }],
+        [
+          {
+            id: "c",
+            name: "c",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: false,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
       ],
       [
         { id: "isolated", name: "I", mode: "bridge", ips: ["1.1.1.1"], block_host: true },
-        [{ id: "isolated", name: "I", mode: "bridge", ips: ["1.1.1.1"], block_host: true }],
+        [
+          {
+            id: "isolated",
+            name: "I",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: false,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
       ],
       [
         { id: 5, name: ["x"], block_metadata: null, block_host: " " },
-        [{ id: 5, name: ["x"], block_metadata: false, block_host: true }],
+        [
+          {
+            id: "5",
+            name: "5",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: true,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
       ],
-      ["x", ["x"]],
-      [null, [null]],
-      [{}, [{}]],
-      [[], [[]]],
+      [
+        "x",
+        [
+          {
+            id: "",
+            name: "",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: false,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
+      ],
+      [
+        null,
+        [
+          {
+            id: "",
+            name: "",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: false,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
+      ],
+      [
+        {},
+        [
+          {
+            id: "",
+            name: "",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: false,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
+      ],
+      [
+        [],
+        [
+          {
+            id: "",
+            name: "",
+            mode: "none",
+            ips: [],
+            description: "",
+            domains: [],
+            ports: [],
+            dns: [],
+            block_metadata: false,
+            block_lan: false,
+            block_host: false,
+            git_access: "all",
+            git_servers: [],
+          },
+        ],
+      ],
     ];
     const shown = rows.map(([form]) => config({ network_profiles: [form] })["network_profiles"]);
     expect(shown).toEqual(rows.map(([, expected]) => expected));
   });
 
-  it("network_profiles: none stored (absent, empty, null, empty object) shows the built-in isolated profile; text is shown as is", () => {
+  it("network_profiles: none stored (absent, empty, null, empty object) shows the built-in isolated profile", () => {
     const shown = [
       {},
       { network_profiles: [] },
@@ -397,6 +532,6 @@ describe("executors view: what each stored form of a key shows", () => {
       { network_profiles: "x" },
       { network_profiles: {} },
     ].map((e) => config(e)["network_profiles"]);
-    expect(shown).toEqual([[ISOLATED], [ISOLATED], [ISOLATED], "x", [ISOLATED]]);
+    expect(shown).toEqual([[ISOLATED], [ISOLATED], [ISOLATED], [ISOLATED], [ISOLATED]]);
   });
 });

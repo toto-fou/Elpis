@@ -19,7 +19,6 @@ import {
   MONTAGES_NAVIGATEUR,
   netcfgHash,
   configBacDepuis,
-  profilReseauDepuis,
   PATH_COMPTE,
   reglagesBac,
   reglagesMontages,
@@ -41,7 +40,7 @@ import { empreinteDemarrage, SCRIPT_DEMARRAGE } from "../src/montages";
 import { dossierTemporaire, FauxCli } from "./aides";
 import type { Regle } from "./aides";
 import type { EtatBac, ImageLoadState } from "../src/index";
-import { executorsSection } from "../src/test";
+import { executorsSection, profilReseauDepuis } from "../src/test";
 
 const PROFILS = [
   { id: "isolated", name: "Isolé", mode: "none", ips: [] },

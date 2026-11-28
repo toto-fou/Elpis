@@ -9,7 +9,7 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { plant, SECRETS_MASQUES } from "../../src/admin/config";
+import { MASQUE_SECRET, plant, SECRETS_MASQUES } from "../../src/admin/config";
 import { creerFamilleAdminConfig } from "../../src/admin/routes-config";
 import { appTest, journalMuet } from "../aides";
 
@@ -24,6 +24,22 @@ function fileWithSecrets(): Dict {
   return cfg;
 }
 
+/** A desktop machine whose token is a marker numbered `n`. */
+const machine = (name: string, n: number): Dict => ({
+  name,
+  os: "win",
+  agent_url: `http://10.0.0.${n}:8765`,
+  agent_token: `${MARK}agent-${n}`,
+  default: false,
+  access: "all",
+  allowed_users: [],
+});
+
+const withMachines = (...targets: Dict[]): Dict => ({ ...fileWithSecrets(), desktop: { targets } });
+
+const tokensOf = (cfg: Dict): unknown[] =>
+  ((cfg["desktop"] as { targets: Dict[] }).targets ?? []).map((t) => [t["name"], t["agent_token"]]);
+
 describe("secrets of config.json through the configuration routes", () => {
   let app: FastifyInstance;
   let folder: string;
@@ -35,6 +51,19 @@ describe("secrets of config.json through the configuration routes", () => {
     invalidateConfigCache();
   };
   const disk = (): string => readFileSync(file, "utf8");
+  const view = async (): Promise<{ body: string; cfg: Dict }> => {
+    const r = await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" });
+    expect(r.statusCode).toBe(200);
+    return { body: r.body, cfg: JSON.parse((r.json() as { content: string }).content) as Dict };
+  };
+  const saveFile = (cfg: Dict | string) =>
+    app.inject({
+      method: "POST",
+      url: "/api/admin/config-file",
+      headers: { "content-type": "application/json" },
+      payload: JSON.stringify({ type: "main", content: typeof cfg === "string" ? cfg : JSON.stringify(cfg) }),
+    });
+  const stored = (): Dict => JSON.parse(disk()) as Dict;
   const patch = (changes: Dict[], force?: boolean) =>
     app.inject({
       method: "PATCH",
@@ -85,6 +114,145 @@ describe("secrets of config.json through the configuration routes", () => {
       write(fileWithSecrets());
       const r = await patch([{ path: `mcp.local_client_tokens.${MARK}client`, from: "stale", to: "x" }]);
       expect([r.statusCode, r.body.includes(`${MARK}mapping`)]).toEqual([409, false]);
+    });
+  });
+
+  describe("secrets inside lists", () => {
+    const targetsOf = (cfg: Dict): Dict[] => (cfg["desktop"] as { targets: Dict[] }).targets;
+
+    it("the file page masks a secret-named key inside a list, at any depth, and shows an empty one", async () => {
+      write({
+        ...withMachines(machine("win-01", 1), { ...machine("win-02", 2), agent_token: "" }),
+        extra: {
+          grid: [[{ password: `${MARK}deep` }]],
+          hosts: [{ name: "h", auth: { api_token: `${MARK}nested` } }],
+        },
+      });
+      const { body, cfg } = await view();
+      expect(body).not.toContain(MARK);
+      expect(tokensOf(cfg)).toEqual([
+        ["win-01", MASQUE_SECRET],
+        ["win-02", ""],
+      ]);
+      expect(cfg["extra"]).toEqual({
+        grid: [[{ password: MASQUE_SECRET }]],
+        hosts: [{ name: "h", auth: { api_token: MASQUE_SECRET } }],
+      });
+      expect(cfg["metrics"]).toEqual({ scrape_token: "shown" });
+    });
+
+    it("the page of a file that does not parse masks a secret-named key inside a list, and no new key outside lists", async () => {
+      write(
+        `{"desktop": {"targets": [{"name": "w", "agent_token": "${MARK}t", "os": "win"}]}, "metrics": {"scrape_token": "shown"}, "x": `,
+      );
+      const r = await app.inject({ method: "GET", url: "/api/admin/config-file?type=main" });
+      expect((r.json() as { content: string }).content).toBe(
+        '{"desktop": {"targets": [{"name": "w", "agent_token": "********", "os": "win"}]}, "metrics": {"scrape_token": "shown"}, "x": ',
+      );
+    });
+
+    it("a save of the file page keeps each machine's token by its name, whatever the list became", async () => {
+      write(withMachines(machine("win-01", 1), machine("win-02", 2), machine("win-03", 3)));
+      const { cfg } = await view();
+      const [one, two] = targetsOf(cfg);
+      (cfg["desktop"] as Dict)["targets"] = [
+        two,
+        { ...machine("win-04", 4), agent_token: "typed" },
+        { ...one, agent_url: "http://10.0.0.9:8765" },
+      ];
+      expect((await saveFile(cfg)).statusCode).toBe(200);
+      expect(tokensOf(stored())).toEqual([
+        ["win-02", `${MARK}agent-2`],
+        ["win-04", "typed"],
+        ["win-01", `${MARK}agent-1`],
+      ]);
+      expect(disk()).not.toContain(MASQUE_SECRET);
+    });
+
+    it("a masked token of a renamed machine, or of a machine with no stored token, is refused and nothing is written", async () => {
+      write(withMachines(machine("win-01", 1), { ...machine("win-02", 2), agent_token: "" }));
+      const before = disk();
+      for (const edit of [
+        (t: Dict[]) => [{ ...t[0], name: "win-01b" }, t[1]],
+        (t: Dict[]) => [t[0], { ...t[1], agent_token: MASQUE_SECRET }],
+        (t: Dict[]) => [...t, { ...machine("win-05", 5), agent_token: MASQUE_SECRET }],
+      ]) {
+        const { cfg } = await view();
+        (cfg["desktop"] as Dict)["targets"] = edit(targetsOf(cfg));
+        const r = await saveFile(cfg);
+        expect(r.statusCode).toBe(400);
+        expect((r.json() as { detail: string }).detail).toMatch(
+          /^Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : desktop\.targets\.[0-2]\.agent_token\.$/u,
+        );
+        expect(disk()).toBe(before);
+      }
+    });
+
+    it("machines without a unique name keep their token only when the list and the machine are unchanged", async () => {
+      const unnamed = { ...machine("", 7) };
+      write(withMachines(machine("dup", 1), machine("dup", 2), unnamed));
+      const { cfg } = await view();
+      expect((await saveFile(cfg)).statusCode).toBe(200);
+      expect(tokensOf(stored())).toEqual([
+        ["dup", `${MARK}agent-1`],
+        ["dup", `${MARK}agent-2`],
+        ["", `${MARK}agent-7`],
+      ]);
+      const before = disk();
+      const [a, b, c] = targetsOf(cfg);
+      for (const targets of [
+        [b, a, c],
+        [a, { ...b, agent_url: "http://10.0.0.8:8765" }, c],
+        [a, b, { ...c, os: "linux" }],
+        [a, b],
+      ]) {
+        (cfg["desktop"] as Dict)["targets"] = targets;
+        expect((await saveFile(cfg)).statusCode).toBe(400);
+        expect(disk()).toBe(before);
+      }
+    });
+
+    it("a field-by-field change of the machine list keeps each token, its starting value read on the masked view", async () => {
+      write(withMachines(machine("win-01", 1), machine("win-02", 2)));
+      const shown = targetsOf((await view()).cfg);
+      const moved = [{ ...shown[1], agent_url: "http://10.0.0.9:8765" }, shown[0]];
+      const r = await patch([{ path: "desktop.targets", from: shown, to: moved }]);
+      expect([r.statusCode, r.body]).toEqual([200, '{"ok":true,"applied":1}']);
+      expect(tokensOf(stored())).toEqual([
+        ["win-02", `${MARK}agent-2`],
+        ["win-01", `${MARK}agent-1`],
+      ]);
+      const elsewhere = stored();
+      targetsOf(elsewhere)[1] = { ...targetsOf(elsewhere)[1], agent_token: `${MARK}changed` };
+      write(elsewhere);
+      const again = await patch([{ path: "desktop.targets", from: moved, to: [moved[1], moved[0]] }]);
+      expect(again.statusCode, again.body).toBe(200);
+      expect(tokensOf(stored())).toEqual([
+        ["win-01", `${MARK}changed`],
+        ["win-02", `${MARK}agent-2`],
+      ]);
+    });
+
+    it("a field-by-field change that leaves a masked token without its machine is refused", async () => {
+      write(withMachines(machine("win-01", 1)));
+      const before = disk();
+      const shown = targetsOf((await view()).cfg);
+      const r = await patch([{ path: "desktop", to: { targets: [{ ...shown[0], name: "other" }] } }]);
+      expect([r.statusCode, r.body]).toEqual([
+        400,
+        '{"detail":"Secret masqué sans valeur enregistrée correspondante, à saisir de nouveau : desktop.targets.0.agent_token.","paths":["desktop.targets.0.agent_token"]}',
+      ]);
+      expect(disk()).toBe(before);
+    });
+
+    it("a conflict on the machine list answers with every token masked", async () => {
+      write(withMachines(machine("win-01", 1), machine("win-02", 2)));
+      for (const path of ["desktop.targets", "desktop"]) {
+        const r = await patch([{ path, from: "stale", to: [] }]);
+        expect(r.statusCode).toBe(409);
+        expect(r.body).not.toContain(MARK);
+        expect(r.body).toContain(`"agent_token":"${MASQUE_SECRET}"`);
+      }
     });
   });
 });

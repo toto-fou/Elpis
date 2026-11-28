@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/orchestrateur.ts — la boucle agentique (seule fonction de chat, E23) : prélude, itérations LLM ↔ outils, budgets, sorties. */
+import type { ConfigMcp } from "@elpis/mcp";
 import { config } from "@elpis/config";
 import {
   bestEffort,
@@ -136,7 +137,7 @@ export interface CanalParent {
 
 export interface OptionsRun {
   messages: readonly unknown[];
-  mcpConfigs?: readonly unknown[] | null;
+  mcpConfigs?: readonly ConfigMcp[] | null;
   onEvent?: SurEvenement;
   username?: string;
   model?: string | null;

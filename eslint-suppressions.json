@@ -1252,7 +1252,7 @@
   },
   "apps/core/src/tools/mcp/clients.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 8
     }
   },
   "apps/core/src/tools/mcp/en-processus.ts": {

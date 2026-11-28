@@ -49,7 +49,7 @@ import {
   UrlNotAllowed,
   StdioRefused,
 } from "@elpis/mcp";
-import type { ActeurMcp, EtatSecrets, FusionPerso, StoredServer } from "@elpis/mcp";
+import type { ActeurMcp, ConfigMcp, EtatSecrets, FusionPerso, StoredServer } from "@elpis/mcp";
 import { isDeepStrictEqual } from "node:util";
 
 import { resolveSkinCompte } from "../appearance/comptes-perso";
@@ -298,8 +298,8 @@ async function secretsDesEntrees(
 async function configsPerso(
   liste: readonly (StoredServer | null)[],
   valeur: (e: StoredServer, i: number) => EtatSecrets["valeur"] | null,
-): Promise<Dict[]> {
-  const out: Dict[] = [];
+): Promise<ConfigMcp[]> {
+  const out: ConfigMcp[] = [];
   for (const [i, e] of liste.entries())
     out.push(e === null ? {} : await personalToConfig(e, { confiance: true, secrets: valeur(e, i) }));
   return out;

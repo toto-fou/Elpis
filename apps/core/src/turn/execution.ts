@@ -581,10 +581,7 @@ export async function* runTurn(
       await persisterQuestion();
       const parts: string[] = [];
       if (plan.activeMcpServers.length)
-        parts.push(
-          "MCP: " +
-            plan.activeMcpServers.map((s) => (typeof s["name"] === "string" ? s["name"] : "?")).join(", "),
-        );
+        parts.push("MCP: " + plan.activeMcpServers.map((s) => s.name ?? "?").join(", "));
       if (plan.rag) parts.push("Documents");
       if (plan.imageToolOn) parts.push("Images");
       await onEvent({ type: "mode", text: parts.length ? parts.join(" + ") : "Génération en cours…" });

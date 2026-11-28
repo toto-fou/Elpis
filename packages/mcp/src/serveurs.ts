@@ -21,6 +21,7 @@ import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/secur
 import { coffreMcp, estVide, SecretMcpIndisponible, secretsVides, serveurDePortee } from "./coffre";
 import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } from "./coffre";
 import { BUILTIN_SENTINEL } from "./manifeste";
+import type { ConfigMcp } from "./manifeste";
 import { texte } from "./outils";
 import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
 import { vaultSecretSchema } from "./vault-secret-schema";
@@ -815,26 +816,26 @@ export async function deleteShared(base: Base, rid: number, acteur: ActeurMcp): 
 // ── Résolution côté serveur (secret inclus : jamais sérialisée vers HTTP) ────
 
 /** Pose le créneau d'auth principal ; le mode prime sur un en-tête homonyme de la liste. */
-function appliquerModeAuth(cfg: Dict, mode: unknown, user: unknown, secret: string): void {
+function appliquerModeAuth(cfg: ConfigMcp, mode: unknown, user: unknown, secret: string): void {
   const m = texte(mode);
   const u = texte(user);
   if (!secret) return;
-  if (m === "basic" && u) cfg["basic_auth"] = { username: u, token: secret };
-  else if (m === "bearer") cfg["authorization"] = `Bearer ${secret}`;
-  else if (m === "raw") cfg["authorization"] = secret;
+  if (m === "basic" && u) cfg.basic_auth = { username: u, token: secret };
+  else if (m === "bearer") cfg.authorization = `Bearer ${secret}`;
+  else if (m === "raw") cfg.authorization = secret;
   else if (m === "header") {
     const nom = u.trim() || DEFAULT_HEADER_NAME;
     if (headerNameOk(nom)) {
-      const h: Dict = estDict(cfg["headers"]) ? { ...cfg["headers"] } : {};
+      const h: Record<string, string> = { ...cfg.headers };
       poserCle(h, nom, secret);
-      cfg["headers"] = h;
+      cfg.headers = h;
     }
   }
 }
 
 /** Ligne → config MCP de confiance, secrets lus au coffre, paires revérifiées. */
-export function ligneEnConfig(r: SharedServerRow, secrets: SecretsServeur = secretsVides()): Dict {
-  const cfg: Dict = marquerConfiance({
+export function ligneEnConfig(r: SharedServerRow, secrets: SecretsServeur = secretsVides()): ConfigMcp {
+  const cfg: ConfigMcp = marquerConfiance({
     id: publicId(r.id),
     name: r.name,
     type: r.type,
@@ -843,17 +844,21 @@ export function ligneEnConfig(r: SharedServerRow, secrets: SecretsServeur = secr
   });
   if (!estHttp(r.type)) {
     const env = pairesEnDict(secrets.env, "env");
-    if (Object.keys(env).length > 0) cfg["env"] = env;
+    if (Object.keys(env).length > 0) cfg.env = env;
     return cfg;
   }
   const headers = pairesEnDict(secrets.headers, "headers");
-  if (Object.keys(headers).length > 0) cfg["headers"] = headers;
+  if (Object.keys(headers).length > 0) cfg.headers = headers;
   appliquerModeAuth(cfg, r.auth_mode, r.auth_user, normalizeSecret(r.auth_mode, secrets.auth));
   return cfg;
 }
 
 /** Ligne → config, secret lu au coffre ; illisible, retiré ou refusé : `null` (serveur ignoré, signalé). */
-async function ligneResolue(base: Base, brut: Ligne, contexte?: ContexteSecretMcp): Promise<Dict | null> {
+async function ligneResolue(
+  base: Base,
+  brut: Ligne,
+  contexte?: ContexteSecretMcp,
+): Promise<ConfigMcp | null> {
   const r = readSharedRow(brut);
   if (r === null) return null;
   const etat = await secretsPartage(base, brut, contexte);
@@ -868,7 +873,7 @@ export async function resolveConfig(
   base: Base,
   serverId: number,
   contexte?: ContexteSecretMcp,
-): Promise<Dict | null> {
+): Promise<ConfigMcp | null> {
   const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=? AND enabled=1", [serverId]);
   return r ? ligneResolue(base, r, contexte) : null;
 }
@@ -878,7 +883,7 @@ export async function resolveMany(
   base: Base,
   publicIds: unknown,
   contexte?: ContexteSecretMcp,
-): Promise<Dict[]> {
+): Promise<ConfigMcp[]> {
   const rids: number[] = [];
   for (const pid of Array.isArray(publicIds) ? publicIds : []) {
     const rid = sharedId(pid);
@@ -895,7 +900,7 @@ export async function resolveMany(
     const row = readSharedRow(r);
     if (row !== null) parId.set(row.id, r);
   }
-  const out: Dict[] = [];
+  const out: ConfigMcp[] = [];
   for (const rid of rids) {
     const r = parId.get(rid);
     const cfg = r ? await ligneResolue(base, r, contexte) : null;
@@ -979,28 +984,25 @@ export async function prechaufferGardeUrl(
 export async function personalToConfig(
   e: StoredServer,
   options: { confiance?: boolean; secrets?: SecretsServeur | null },
-): Promise<Dict> {
+): Promise<ConfigMcp> {
   const confiance = options.confiance ?? false;
   if ((e.type ?? "").toLowerCase() === "stdio" && !confiance) return {};
   if (estHttp(e.type) && !confiance && (await personalUrlBlockReason(e.url ?? "")) !== null) return {};
-  const cfg: Dict = confiance ? marquerConfiance({}) : {};
-  const fields = {
-    id: e.id,
-    name: e.name,
-    type: e.type,
-    url: e.url,
-    command: e.command,
-    auth_mode: e.auth_mode,
-    auth_user: e.auth_user,
-  };
-  for (const [k, v] of Object.entries(fields)) if (v !== undefined) cfg[k] = v;
+  const cfg: ConfigMcp = confiance ? marquerConfiance({}) : {};
+  if (e.id !== undefined) cfg.id = e.id;
+  if (e.name !== undefined) cfg.name = e.name;
+  if (e.type !== undefined) cfg.type = e.type;
+  if (e.url !== undefined) cfg.url = e.url;
+  if (e.command !== undefined) cfg.command = e.command;
+  if (e.auth_mode !== undefined) cfg.auth_mode = e.auth_mode;
+  if (e.auth_user !== undefined) cfg.auth_user = e.auth_user;
   const secrets = options.secrets ?? secretsVides();
   if (e.type === "stdio") {
     const envMap = pairesEnDict(secrets.env, "env");
-    if (Object.keys(envMap).length > 0) cfg["env"] = envMap;
+    if (Object.keys(envMap).length > 0) cfg.env = envMap;
   } else if (estHttp(e.type)) {
     const enTetes = pairesEnDict(secrets.headers, "headers");
-    if (Object.keys(enTetes).length > 0) cfg["headers"] = enTetes;
+    if (Object.keys(enTetes).length > 0) cfg.headers = enTetes;
     appliquerModeAuth(cfg, e.auth_mode, e.auth_user, normalizeSecret(e.auth_mode, secrets.auth));
   }
   return cfg;
@@ -1160,15 +1162,16 @@ export async function appliquerSecretsPerso(
 }
 
 /** Entrée « outils locaux » reçue d'un client → sentinelle reconstruite (nom et catégories seulement). */
-export function clientBuiltinRef(raw: unknown): Dict | null {
+export function clientBuiltinRef(raw: unknown): ConfigMcp | null {
   if (!estDict(raw) || raw["command"] !== BUILTIN_SENTINEL) return null;
-  const cfg: Dict = {
+  const cfg: ConfigMcp = {
     type: "stdio",
     name: prefixe(texte(veritePy(raw["name"]) ? raw["name"] : "Outils Locaux"), 120),
     command: BUILTIN_SENTINEL,
   };
   const cats = raw["filter_categories"];
-  if (Array.isArray(cats)) cfg["filter_categories"] = cats.filter((c) => typeof c === "string").slice(0, 64);
+  if (Array.isArray(cats))
+    cfg.filter_categories = cats.filter((c): c is string => typeof c === "string").slice(0, 64);
   return cfg;
 }
 
@@ -1184,7 +1187,7 @@ async function persoResolue(
   proprietaire: number | null,
   e: StoredServer,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp },
-): Promise<Dict | null> {
+): Promise<ConfigMcp | null> {
   const etat = await secretsPerso(base, proprietaire, e, options.contexte);
   const motif = etat.erreur ?? drapeauSecret(e);
   if (motif !== null) {
@@ -1202,7 +1205,7 @@ export async function resolvePersonal(
   userSettings: PersonalServerSettings,
   serverId: unknown,
   options: { confiance?: boolean; contexte?: ContexteSecretMcp } = {},
-): Promise<Dict | null> {
+): Promise<ConfigMcp | null> {
   if (typeof serverId !== "string" && typeof serverId !== "number") return null;
   const wanted = String(serverId);
   for (const e of readStoredServers(userSettings.mcp_servers))
@@ -1215,8 +1218,8 @@ export async function resolveForAgents(
   base: Base,
   userSettings: PersonalServerSettings,
   options: { confiance?: boolean; proprietaire?: number | null; contexte?: ContexteSecretMcp } = {},
-): Promise<Dict[]> {
-  const propres: Dict[] = [];
+): Promise<ConfigMcp[]> {
+  const propres: ConfigMcp[] = [];
   for (const e of readStoredServers(userSettings.mcp_servers)) {
     const cfg = await persoResolue(base, options.proprietaire ?? null, e, options);
     if (cfg !== null) propres.push(cfg);

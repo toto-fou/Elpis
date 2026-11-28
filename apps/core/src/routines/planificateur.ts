@@ -38,7 +38,7 @@ import {
   sharedId,
   signalerServeurIgnore,
 } from "@elpis/mcp";
-import type { StoredServer } from "@elpis/mcp";
+import type { ConfigMcp, StoredServer } from "@elpis/mcp";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { extractThinking } from "../loop/chat-commun";
@@ -233,7 +233,7 @@ export async function rehydrateMcpSecrets(
   reglages: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible"> | null,
   confiance = false,
   proprietaire: number | null = null,
-): Promise<Dict[]> {
+): Promise<ConfigMcp[]> {
   const serveurs = readStoredServers(reglages?.mcp_servers);
   const visibles = new Set(
     (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).filter(
@@ -249,7 +249,7 @@ export async function rehydrateMcpSecrets(
     if (s.url) parUrl.set(s.url, s);
     if (s.name) parNom.set(s.name, s);
   }
-  const out: Dict[] = [];
+  const out: ConfigMcp[] = [];
   for (const item of snapshot) {
     if (!estDict(item)) continue;
     const cfg: Dict = { ...item };
@@ -278,7 +278,7 @@ export async function rehydrateMcpSecrets(
     if (!id && manifest) {
       const mcfg = resolveExternalCfg(manifest);
       if (mcfg) {
-        if (Array.isArray(cfg["filter_categories"])) mcfg["filter_categories"] = cfg["filter_categories"];
+        if (Array.isArray(cfg["filter_categories"])) mcfg.filter_categories = cfg["filter_categories"];
         out.push(mcfg);
       }
       continue;

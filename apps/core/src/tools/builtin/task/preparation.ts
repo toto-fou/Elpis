@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/preparation.ts — ce qu'un enfant reçoit à son départ : sources d'outils, messages (neuf ou repris), échantillonnage et réflexion fixés à son lancement. */
-import { estDict, estErreurAnnulation, strPy } from "@elpis/common";
+import type { ConfigMcp } from "@elpis/mcp";
+import { estErreurAnnulation, strPy } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -39,10 +40,10 @@ async function reflexionEnfant(mode: ModeReflexion, parent: boolean, model: stri
 const REGLAGES_REFLEXION = ["reasoning_effort", "thinking_budget_tokens", "preserve_reasoning"] as const;
 
 /** Sources d'outils de l'enfant : le serveur local filtré par les catégories de son type, ses serveurs MCP du compte, sinon le socle. */
-function configsMcpEnfant(c: Cadre): unknown[] {
+function configsMcpEnfant(c: Cadre): ConfigMcp[] {
   const { s, agentType } = c;
   const userMcp = c.t.o.userMcpConfigs;
-  const configs: unknown[] = [];
+  const configs: ConfigMcp[] = [];
   if (s.filterCategories === null || s.filterCategories.length)
     configs.push({
       type: "stdio",
@@ -52,7 +53,7 @@ function configsMcpEnfant(c: Cadre): unknown[] {
     });
   if (s.mcpServerIds && s.mcpServerIds.length && userMcp && userMcp.length) {
     const voulus = new Set(s.mcpServerIds);
-    configs.push(...userMcp.filter((m) => estDict(m) && voulus.has(strPy(m["id"]))));
+    configs.push(...userMcp.filter((m) => voulus.has(String(m.id))));
   }
   if (!configs.length) {
     log.warn(

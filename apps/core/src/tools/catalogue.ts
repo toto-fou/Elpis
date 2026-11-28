@@ -72,55 +72,50 @@ export function applyMemoryGate<T extends { readonly name: string }>(
 
 /** Serveur d'outils intégré (sentinelle développée ou hôte d'outils du manifeste), jamais un serveur tiers. */
 function serveurIntegre(cfg: ConfigMcp): boolean {
-  return cfg["command"] === BUILTIN_SENTINEL || cfg["identity"] === "meta";
+  return cfg.command === BUILTIN_SENTINEL || cfg.identity === "meta";
 }
 
 /** Name of a server for the messages that name it. */
 function serverName(cfg: ConfigMcp, fallback: string): string {
-  return typeof cfg["name"] === "string" ? cfg["name"] : fallback;
+  return cfg.name ?? fallback;
 }
 
 /** Categories a server may offer (`filter_categories`): null without a filter; a filter that is no list of names is unreadable. */
 function allowedCategories(cfg: ConfigMcp): { declared: number; names: string[] } | null {
-  const filtre = cfg["filter_categories"];
+  const filtre = cfg.filter_categories;
   if (filtre === null || filtre === undefined) return null;
   if (!Array.isArray(filtre)) throw new TypeError("filter_categories must be a list of category names");
   return { declared: filtre.length, names: filtre.filter((c): c is string => typeof c === "string") };
 }
 
-function estSentinelle(cfg: unknown): cfg is ConfigMcp {
-  if (!estDict(cfg)) return false;
-  const type = Object.hasOwn(cfg, "type") ? cfg["type"] : "sse";
-  return type === "stdio" && (Object.hasOwn(cfg, "command") ? cfg["command"] : "") === BUILTIN_SENTINEL;
-}
+const estSentinelle = (cfg: ConfigMcp): boolean =>
+  (cfg.type ?? "sse") === "stdio" && cfg.command === BUILTIN_SENTINEL;
 
 /** Développe chaque sentinelle en une config par entrée intégrée du manifeste (dédoublonnées par nom d'entrée). */
-export function expandBuiltinConfigs(configs: readonly unknown[] | null | undefined): ConfigMcp[] {
+export function expandBuiltinConfigs(configs: readonly ConfigMcp[] | null | undefined): ConfigMcp[] {
   const out: ConfigMcp[] = [];
   const vus = new Set<string>();
   for (const cfg of configs ?? []) {
     if (!estSentinelle(cfg)) {
-      out.push(cfg as ConfigMcp);
+      out.push(cfg);
       continue;
     }
     let developpees: ConfigMcp[];
     try {
-      const filtre = cfg["filter_categories"];
+      const filtre = cfg.filter_categories;
       developpees = builtinClientCfgs(Array.isArray(filtre) ? filtre : null);
     } catch (e) {
       warnThrottled("[tools] built-in category expansion failed, keeping the entry as is", e);
       developpees = [cfg];
     }
-    const seule = developpees.filter((e) => e["command"] === BUILTIN_SENTINEL).length === 1;
+    const seule = developpees.filter((e) => e.command === BUILTIN_SENTINEL).length === 1;
     for (let e of developpees) {
-      const entryKey = [e["manifest"], e["command"]].find((v) => typeof v === "string" && v !== "");
-      const cle = typeof entryKey === "string" ? entryKey : "";
+      const cle = [e.manifest, e.command].find((v) => v !== undefined && v !== "") ?? "";
       if (vus.has(cle)) continue;
       vus.add(cle);
-      if (e["command"] === BUILTIN_SENTINEL) {
+      if (e.command === BUILTIN_SENTINEL) {
         e = { ...cfg, ...e };
-        if (seule)
-          e["name"] = typeof cfg["name"] === "string" && cfg["name"] !== "" ? cfg["name"] : e["name"];
+        if (seule) e.name = cfg.name !== undefined && cfg.name !== "" ? cfg.name : e.name;
       }
       out.push(e);
     }
@@ -218,7 +213,7 @@ function estAbandon(e: unknown): boolean {
 
 /** Connecte chaque serveur (en parallèle), filtre leurs outils et ajoute les intégrés ; un serveur en panne est un avertissement, pas une erreur de tour. */
 export async function collectMcpTools(
-  configs: readonly unknown[] | null | undefined,
+  configs: readonly ConfigMcp[] | null | undefined,
   builtinTools: ReadonlyMap<string, OutilIntegre> | Readonly<Record<string, OutilIntegre>> | null | undefined,
   surEvenement: SurEvenement,
   options: OptionsCatalogue = {},

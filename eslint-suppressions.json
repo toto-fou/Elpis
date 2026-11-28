@@ -1427,7 +1427,7 @@
   },
   "apps/core/src/web/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/core/src/web/urls-publiques.ts": {
@@ -4134,24 +4134,9 @@
       "count": 4
     }
   },
-  "packages/security/src/base64.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "packages/security/src/chiffrement.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
   "packages/security/src/confinement.ts": {
     "elpis/no-python-shim": {
       "count": 3
-    }
-  },
-  "packages/security/src/identite.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
     }
   },
   "packages/security/src/index.ts": {
@@ -4167,11 +4152,6 @@
   "packages/security/src/mots-de-passe.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "packages/security/src/outils.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "packages/security/test/aides.ts": {

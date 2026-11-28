@@ -122,7 +122,7 @@ export async function ouvrirPrPourHote(
           fin({
             ok: false,
             error_code: "pr_api_timeout",
-            error: `TimeoutError: the PR API did not answer within ${Math.round((o.echeanceMs ?? ECHEANCE_MS) / 1000)}s`,
+            error: `Timeout: the PR API did not answer within ${Math.round((o.echeanceMs ?? ECHEANCE_MS) / 1000)}s`,
             status: null,
           }),
         o.echeanceMs ?? ECHEANCE_MS,

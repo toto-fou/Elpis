@@ -141,7 +141,7 @@ const CASES: readonly (readonly [string, Reply, Record<string, unknown>])[] = [
     {
       outcome: "failed",
       error_code: "gitea_api_error",
-      error: "RemoteDisconnected: Remote end closed connection without response",
+      error: "Connection closed by the server: no response received",
       status: 0,
       api_response: "",
     },

@@ -2034,11 +2034,6 @@
       "count": 1
     }
   },
-  "apps/core/test/routines/webhooks.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/scheduler/etat.test.ts": {
     "elpis/no-python-shim": {
       "count": 1

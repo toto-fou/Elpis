@@ -11,6 +11,7 @@ import {
   createRoutine,
   markRunError,
   markRunOk,
+  setRoutineWebhook,
   updateRoutine,
 } from "../../src/routines/magasin";
 import { resumeEvenement } from "../../src/routines/webhooks";
@@ -49,8 +50,25 @@ describe.each(ENGINES)("stored JSON columns (%s)", (engine) => {
     });
     const sql = "SELECT skills AS v FROM editor_routines WHERE id=?";
     expect(await column(sql, rid)).toEqual(["équipe/déployer", "日本"]);
+    expect((await b.get<{ v: string }>(sql, [rid]))?.v).toBe('["équipe/déployer","日本"]');
     await updateRoutine(b, rid, 1, { skills: ["ü"] });
     expect(await column(sql, rid)).toEqual(["ü"]);
+  });
+
+  it("webhook filter: compact JSON text", async () => {
+    const rid = await createRoutine(b, 1, {
+      name: "r",
+      cron_expr: "* * * * *",
+      model: null,
+      system_prompt: "",
+      task_prompt: "x",
+      mcp_servers: [],
+    });
+    await setRoutineWebhook(b, rid, 1, { filter: { events: ["push"], branch: "main", repo: "Org/Été" } });
+    const row = await b.get<{ v: string }>("SELECT webhook_filter AS v FROM editor_routines WHERE id=?", [
+      rid,
+    ]);
+    expect(row?.v).toBe('{"events":["push"],"branch":"main","repo":"Org/Été"}');
   });
 
   it.each(["ok", "error"] as const)("run files written by markRun%s: non-ASCII paths kept", async (kind) => {
@@ -90,6 +108,9 @@ describe("webhook summary read by the model", () => {
     expect(summary.startsWith("- type: custom\n- payload:\n```json\n")).toBe(true);
     expect(block(summary)).toEqual(payload);
     expect(summary).toContain("déploiement terminé");
+    expect(resumeEvenement("custom", { a: "é", n: 1, f: 0.5 })).toBe(
+      '- type: custom\n- payload:\n```json\n{\n  "a": "é",\n  "n": 1,\n  "f": 0.5\n}\n```',
+    );
   });
 
   it("a payload is quoted indented, then cut at 1800 characters", () => {

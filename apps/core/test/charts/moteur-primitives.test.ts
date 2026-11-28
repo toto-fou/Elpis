@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/charts/moteur-primitives.test.ts — lecture tolérante, spécification et arithmétique du moteur de graphiques rejouées contre le Python (vecteurs). */
-import { ErreurPython, FlottantPy, versFlottantPy } from "@elpis/common";
+import { FlottantPy, versFlottantPy } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { getCloseMatches } from "@elpis/common";
-import { divEntierePy } from "../../src/charts/moteur/compile/statistiques";
+import { floorDivide } from "../../src/charts/moteur/compile/statistiques";
 import {
   ALIAS_OPTIONS,
   AMBIGUOUS,
@@ -25,19 +25,19 @@ import {
   toolDescription,
 } from "../../src/charts/moteur/parametres";
 import {
+  arithmeticMean,
   enFlottant,
   entier,
+  exactSum,
   flottant,
-  fmeanPy,
-  fsumPy,
-  medianePy,
+  median,
   plancherLog10,
   puissance10,
   quartilesExclusifs,
   quartilesInclusifs,
   sommeTermes,
-} from "../../src/charts/moteur/py";
-import type { Terme } from "../../src/charts/moteur/py";
+} from "../../src/charts/moteur/numerics";
+import type { Terme } from "../../src/charts/moteur/numerics";
 import {
   ARG_ALIASES,
   buildSpec,
@@ -47,16 +47,22 @@ import {
   SpecError,
 } from "../../src/charts/moteur/spec";
 import { dureeFois, dureeJours } from "../../src/charts/moteur/temps";
+import { RetiredRows, ruleOfCall, ruleOfFalsyValue } from "./retired-rows";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ecrit, nombre, sansEcartsVoulus, V } from "./vecteurs-moteur";
 
-/** Nom Python de l'exception levée par `f`. */
-function nomException(f: () => unknown): string {
+/** Rows of the recorded vectors retired per rule (see retired-rows.ts). */
+const RETIRED_FOLD = { truthiness: 2 };
+const RETIRED_NUMBERS = { "bool-as-count": 2, "non-ascii-digits": 27 };
+const RETIRED_DATES = { "non-ascii-digits": 3 };
+const RETIRED_SPECS = { "bool-as-count": 2, "python-spelling": 1 };
+
+/** The message of the error `f` raises, "aucune" when it raises none. */
+function exceptionMessage(f: () => unknown): string {
   try {
     f();
   } catch (e) {
-    if (e instanceof ErreurPython) return e.type;
-    if (e instanceof Error) return e.name;
+    if (e instanceof Error) return e.message;
     return String(e);
   }
   return "aucune";
@@ -91,10 +97,14 @@ describe("tables du moteur", () => {
 
 describe("pliage, nombres, dates et types", () => {
   it("fold", () => {
-    for (const { entree, plie } of V.plis as any[]) expect(fold(entree), String(entree)).toBe(plie);
+    const retired = new RetiredRows();
+    for (const { entree, plie } of V.plis as any[])
+      retired.run(ruleOfFalsyValue(entree), () => expect(fold(entree), String(entree)).toBe(plie));
+    expect(retired.counts).toEqual(RETIRED_FOLD);
   });
 
   it("toNumber", () => {
+    const retired = new RetiredRows();
     for (const { entree, num } of V.nombres as any[]) {
       const obtenu = ((): unknown => {
         try {
@@ -105,31 +115,38 @@ describe("pliage, nombres, dates et types", () => {
             coerced: r.coerced,
           };
         } catch (e) {
-          return { exception: { type: e instanceof ErreurPython ? e.type : String(e) } };
+          return { exception: { message: e instanceof Error ? e.message : String(e) } };
         }
       })();
       const attendu = num.exception
-        ? { exception: { type: num.exception.type } }
+        ? { exception: { message: num.exception.message } }
         : {
             value: num.value === null ? null : versFlottantPy(nombre(num.value)),
             unit: num.unit,
             coerced: num.coerced,
           };
-      expect(ecrit(obtenu), ecrit(entree)).toBe(ecrit(attendu));
+      retired.run(ruleOfCall({ data: [entree] }), () =>
+        expect(ecrit(obtenu), ecrit(entree)).toBe(ecrit(attendu)),
+      );
     }
+    expect(retired.counts).toEqual(RETIRED_NUMBERS);
   });
 
   it("toDate et monthKey", () => {
+    const retired = new RetiredRows();
     for (const { entree, date, mois } of V.dates as any[]) {
-      expect(toDate(entree), `date ${ecrit(entree)}`).toBe(date);
-      expect(monthKey(entree), `mois ${ecrit(entree)}`).toBe(mois);
+      retired.run(ruleOfCall({ data: [entree] }), () => {
+        expect(toDate(entree), `date ${ecrit(entree)}`).toBe(date);
+        expect(monthKey(entree), `mois ${ecrit(entree)}`).toBe(mois);
+      });
     }
+    expect(retired.counts).toEqual(RETIRED_DATES);
   });
 
   it("resolveKind", () => {
     for (const e of V.types as any[]) {
       if (e.exception) {
-        expect(nomException(() => resolveKind(e.entree))).toBe(e.exception.type);
+        expect(exceptionMessage(() => resolveKind(e.entree))).toBe(e.exception.message);
         continue;
       }
       const [type, options, note] = resolveKind(e.entree);
@@ -169,13 +186,11 @@ describe("lecture des lignes", () => {
         };
       } catch (err) {
         obtenu = {
-          exception: {
-            type: err instanceof ErreurPython ? err.type : err instanceof Error ? err.name : String(err),
-          },
+          exception: { message: err instanceof Error ? err.message : String(err) },
         };
       }
       const attendu = e.exception
-        ? { exception: { type: e.exception.type } }
+        ? { exception: { message: e.exception.message } }
         : { lignes: e.lignes, fixes: e.fixes, warnings: e.warnings };
       expect(ecrit(obtenu), ecrit(e.data).slice(0, 80)).toBe(ecrit(attendu));
     }
@@ -184,6 +199,7 @@ describe("lecture des lignes", () => {
 
 describe("spécification canonique", () => {
   it("buildSpec : colonnes, rôles, options et notes", () => {
+    const retired = new RetiredRows();
     for (const e of V.specs as any[]) {
       let obtenu: unknown;
       try {
@@ -229,12 +245,13 @@ describe("spécification canonique", () => {
         obtenu =
           err instanceof SpecError
             ? { specError: { message: err.message, fix: err.fix, example: err.example } }
-            : { exception: { type: err instanceof ErreurPython ? err.type : String(err) } };
+            : { exception: { message: err instanceof Error ? err.message : String(err) } };
       }
       const { nom: _nom, args: _args, ...attendu } = e;
-      const a = ecrit(attendu.exception ? { exception: { type: attendu.exception.type } } : attendu);
-      expect(ecrit(sansEcartsVoulus(obtenu, true)), e.nom).toBe(a);
+      const a = ecrit(attendu.exception ? { exception: { message: attendu.exception.message } } : attendu);
+      retired.run(ruleOfCall(e.args), () => expect(ecrit(sansEcartsVoulus(obtenu, true)), e.nom).toBe(a));
     }
+    expect(retired.counts).toEqual(RETIRED_SPECS);
   });
 });
 
@@ -257,7 +274,7 @@ describe("arithmétique à la Python", () => {
 
   it("math.fsum", () => {
     for (const e of V.maths.fsomme as any[])
-      expect(egalNombre(fsumPy(e.termes.map(nombre)), nombre(e.fsum)), ecrit(e.termes)).toBe(true);
+      expect(egalNombre(exactSum(e.termes.map(nombre)), nombre(e.fsum)), ecrit(e.termes)).toBe(true);
   });
 
   it("statistics : quartiles, médiane, moyenne", () => {
@@ -266,8 +283,8 @@ describe("arithmétique à la Python", () => {
       const egal = (a: number[], b: unknown[]): boolean => a.every((x, i) => egalNombre(x, nombre(b[i])));
       expect(egal([...quartilesInclusifs(valeurs)], e.inclusif)).toBe(true);
       expect(egal([...quartilesExclusifs(valeurs)], e.exclusif)).toBe(true);
-      expect(egalNombre(medianePy(valeurs), nombre(e.mediane))).toBe(true);
-      expect(egalNombre(fmeanPy(valeurs), nombre(e.moyenne))).toBe(true);
+      expect(egalNombre(median(valeurs), nombre(e.mediane))).toBe(true);
+      expect(egalNombre(arithmeticMean(valeurs), nombre(e.moyenne))).toBe(true);
     }
   });
 
@@ -286,15 +303,13 @@ describe("arithmétique à la Python", () => {
 
   it("a // b sur des flottants", () => {
     for (const e of V.maths.divisions as any[])
-      expect(egalNombre(divEntierePy(nombre(e.a), nombre(e.b)), nombre(e.div)), `${e.a} // ${e.b}`).toBe(
-        true,
-      );
+      expect(egalNombre(floorDivide(nombre(e.a), nombre(e.b)), nombre(e.div)), `${e.a} // ${e.b}`).toBe(true);
   });
 
   it("timedelta(days=…) et timedelta * 0,02", () => {
     for (const e of V.maths.durees as any[]) {
       if (e.exception) {
-        expect(nomException(() => dureeJours(nombre(e.jours)))).toBe(e.exception.type);
+        expect(exceptionMessage(() => dureeJours(nombre(e.jours)))).toBe(e.exception.message);
         continue;
       }
       expect(dureeJours(nombre(e.jours)), String(e.jours)).toBe(BigInt(e.us));

@@ -9,6 +9,11 @@ export const V = pyJsonLoads(
   readFileSync(new URL("../vecteurs/graphiques-moteur.json", import.meta.url), "utf-8"),
 ) as any;
 
+/** Decodes JSON the way tool input is decoded: a decimal written with a point keeps its float type. */
+export function decodeJson(text: string): unknown {
+  return pyJsonLoads(text);
+}
+
 /** Écriture canonique de comparaison : types Python (`1` ≠ `1.0`) et ordre des clés conservés. */
 export function ecrit(v: unknown): string {
   return pyJsonDumps(v, { ensureAscii: false });

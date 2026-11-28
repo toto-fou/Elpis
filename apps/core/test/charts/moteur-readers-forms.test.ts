@@ -3,7 +3,6 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { runChart } from "../../src/charts/moteur/index";
@@ -16,15 +15,23 @@ import {
   toNumber,
   toRecords,
 } from "../../src/charts/moteur/normalise";
+import { RULES } from "./retired-rows";
+import { decodeJson, ecrit } from "./vecteurs-moteur";
+import type { Rule } from "./retired-rows";
 
-/** Section name -> [input as JSON text, outcome] rows, recorded from the engine. */
+/** Section name -> [input as JSON text, rule, outcome] rows whose recorded outcome pinned a side effect of Python's coercion: the rule names it, the outcome is the one the readers give. */
+const CHANGES = JSON.parse(
+  readFileSync(new URL("./readers-forms-changes.json", import.meta.url), "utf-8"),
+) as Record<string, [string, Rule, string][]>;
+
+/** Section name -> [input as JSON text, outcome] rows: the recorded outcome of each form (the rows listed in CHANGES have another outcome). */
 const FORMS = JSON.parse(readFileSync(new URL("./readers-forms.json", import.meta.url), "utf-8")) as Record<
   string,
   [string, string][]
 >;
 
-const dump = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
-const load = (text: string): unknown => pyJsonLoads(text);
+const dump = ecrit;
+const load = decodeJson;
 const digest = (text: string): string => createHash("sha1").update(text).digest("hex").slice(0, 8);
 
 function outcome(f: () => unknown): string {
@@ -128,6 +135,29 @@ describe("forms the chart engine reads", () => {
     it(`${section}: ${rows.length} forms`, () => {
       const run = RUNNERS[section];
       if (run === undefined) throw new Error(`no runner for ${section}`);
-      for (const [input, expected] of rows) expect(run(input), `${section} ${input}`).toBe(expected);
+      const changed = new Map((CHANGES[section] ?? []).map(([input, , outcome]) => [input, outcome]));
+      for (const [input, recorded] of rows)
+        expect(run(input), `${section} ${input}`).toBe(changed.get(input) ?? recorded);
     });
+
+  it("every changed outcome belongs to a rule, and the rows are counted per rule", () => {
+    const counts: Record<string, number> = {};
+    for (const [section, rows] of Object.entries(CHANGES))
+      for (const [input, rule] of rows) {
+        expect(Object.keys(RULES), `${section} ${input}`).toContain(rule);
+        expect(
+          FORMS[section]?.some(([recorded]) => recorded === input),
+          `${section} ${input}`,
+        ).toBe(true);
+        counts[rule] = (counts[rule] ?? 0) + 1;
+      }
+    expect(counts).toEqual({
+      "bool-as-count": 10,
+      "non-ascii-digits": 7,
+      "c0-separators": 1,
+      truthiness: 21,
+      "python-spelling": 129,
+      "unhashable-lists": 4,
+    });
+  });
 });

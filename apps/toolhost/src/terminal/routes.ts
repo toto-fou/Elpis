@@ -8,10 +8,8 @@ import {
   HttpError,
   intPy,
   nomTypePy,
-  pyJsonLoads,
   reprPy,
   strPy,
-  texteJsonPy,
   utf8Remplace,
   veritePy,
   warnThrottled,
@@ -34,7 +32,7 @@ import { nomBorne, nomParDefaut, sidValide } from "./sessions";
 import type { SessionsTerminal } from "./sessions";
 import { abandonner, boucleWs, fermer, tamponner } from "./ws";
 import { redactedCause } from "../redacted-cause";
-import { isJsonParseError } from "../json-error";
+import { parseUtf8Json } from "../utf8-json";
 
 export interface ContexteTerminal {
   readonly terminaux: Terminaux;
@@ -58,7 +56,7 @@ async function entree(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  const texte = getPy(corpsPy(requete), "data", "");
+  const texte = getPy(jsonBody(requete), "data", "");
   if (!veritePy(texte)) return reponseJson(reponse, { ok: true });
   const term = await ctx.terminaux.obtenir(uid);
   if (typeof texte !== "string") throw attributManquant(texte, "encode");
@@ -79,7 +77,7 @@ async function taille(
   reponse: FastifyReply,
 ): Promise<FastifyReply> {
   const uid = uidDe(requete);
-  const [lignes, colonnes] = lireTaille(corpsPy(requete));
+  const [lignes, colonnes] = lireTaille(jsonBody(requete));
   const term = await ctx.terminaux.obtenir(uid);
   term.redimensionner(lignes, colonnes);
   return reponseJson(reponse, { ok: true });
@@ -194,17 +192,17 @@ async function creerSession(
   return reponseJson(reponse, { ok: true, session: ligne, max: MAX_SESSIONS_PER_USER });
 }
 
-/** `await request.json()` : `json.loads` du corps (`1.0` reste un flottant) ; illisible : l'erreur remonte (500 du toolhost). */
-function corpsPy(requete: FastifyRequest): unknown {
-  return pyJsonLoads(texteJsonPy(requete.corpsBrut));
+/** The request body as JSON; a body that does not read throws (a 500 of the host). */
+function jsonBody(requete: FastifyRequest): unknown {
+  return parseUtf8Json(requete.corpsBrut);
 }
 
-/** `await request.json()` sous `try` : corps illisible = `{}`. */
+/** The request body as JSON, `{}` when it does not read. */
 function corpsOuVide(requete: FastifyRequest): unknown {
   try {
-    return corpsPy(requete);
+    return jsonBody(requete);
   } catch (e) {
-    if (!isJsonParseError(e)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     return {};
   }
 }
@@ -238,7 +236,7 @@ async function renommer(
   const uid = uidDe(requete);
   const sid = sidDe(requete);
   if (!sidValide(sid)) throw new HttpError(400, "invalid sid");
-  const corps = corpsPy(requete);
+  const corps = jsonBody(requete);
   let nom = "";
   if (estDict(corps)) {
     const donne = getPy(corps, "name", null);

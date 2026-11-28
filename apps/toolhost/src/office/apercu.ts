@@ -644,8 +644,8 @@ export async function ensureSheetBuilt(
   }
   try {
     m = (await readManifest(d)) ?? m;
-    const feuilleLue = m.sheets?.[feuille];
-    if (feuilleLue === undefined || feuilleLue === null || feuilleLue.complete) return m;
+    const sheetRead = m.sheets?.[feuille];
+    if (sheetRead === undefined || sheetRead === null || sheetRead.complete) return m;
     const t0 = monotone();
     const stats = await buildXlsxSheet(src, path.join(d, "grid"), source, feuille, {
       ...(o.maxRows !== undefined ? { maxRows: o.maxRows } : {}),
@@ -654,12 +654,12 @@ export async function ensureSheetBuilt(
     log.info(
       `[office] feuille ${feuille} : ${stats.rows} lignes en ${(monotone() - t0).toFixed(2)} s (${partielle ? "tête" : "complète"}) clé=${cle.slice(0, 8)}`,
     );
-    const sh = feuilleLue.raw;
+    const sh = sheetRead.raw;
     for (const [k, v] of Object.entries(stats)) sh[k] = v;
     if (partielle) {
       sh["complete"] = false;
       sh["truncated"] = false;
-      sh["rows"] = Math.max(feuilleLue.rows, stats.rows);
+      sh["rows"] = Math.max(sheetRead.rows, stats.rows);
     } else sh["rows"] = Math.max(stats.rows, 0);
     writeManifest(d, m.raw);
     return parseManifest(m.raw) ?? m;
@@ -710,7 +710,7 @@ function toucher(d: string): void {
   }
 }
 
-/** `_payload` : manifeste rendu au front pour une vue ; the page count, the kind, size, date and grid go out as the manifest holds them. */
+/** The manifest as the front receives it for a view; the page count, kind, size, date and grid go out as the manifest holds them. */
 export function payload(m: Manifest, vue: string): Dict {
   const nom = radical(m.rel) || "document";
   let pages: Dict | null = null;
@@ -806,9 +806,11 @@ function normalizeView(kind: string, vue: string | null): string {
   return "pages";
 }
 
-/** The manifest holds the view asked for (`pages` or `grid`). */
-function possede(m: Manifest, vue: string): boolean {
-  return vue === "pages" ? m.pages !== null : m.sheets !== null;
+/** The manifest holds the view asked for (`pages` or `grid`); a grid with a sheet or a source that cannot be read is not held, so the preview is rebuilt. */
+function holdsView(m: Manifest, vue: string): boolean {
+  return vue === "pages"
+    ? m.pages !== null
+    : m.sheets !== null && m.sheets.every((s) => s !== null) && m.sources.every((s) => s !== null);
 }
 
 /** `prepare` : manifeste de l'aperçu demandé, converti au besoin (une conversion par clé à la fois). */
@@ -826,7 +828,7 @@ export async function prepare(o: {
   const v = normalizeView(src.kind, o.vue);
   const d = path.join(userCacheDir(o.userDir), cle);
   const deja = await readManifest(d);
-  if (deja && possede(deja, v)) {
+  if (deja && holdsView(deja, v)) {
     toucher(d);
     return payload(deja, v);
   }
@@ -836,7 +838,7 @@ export async function prepare(o: {
   try {
     [cleFd] = await acquireFirst([`key-${cle}`], echeance + intCfg("timeout_s", 5, 600));
     const m = await readManifest(d);
-    if (m && possede(m, v)) return payload(m, v);
+    if (m && holdsView(m, v)) return payload(m, v);
     return await build(o.uid, o.userDir, src, cle, v, d, m?.raw ?? null, monotone() + waitS);
   } finally {
     releaseLock(cleFd);
@@ -851,7 +853,7 @@ function newJobDir(userDir: string, cle: string): string {
 }
 
 /** A manifest built here, read as a later request reads it. */
-function lu(raw: Dict): Manifest {
+function readBack(raw: Dict): Manifest {
   const m = parseManifest(raw);
   if (m === null) throw new Error("preview manifest without its document");
   return m;
@@ -906,7 +908,7 @@ async function build(
       renameSync(entree, path.join(job, PDF_NAME));
       manifeste["pages"] = { count: null, truncated: false };
       publish(job, d, manifeste, [PDF_NAME]);
-      return payload(lu(manifeste), v);
+      return payload(readBack(manifeste), v);
     }
     if (src.kind === "xlsx" && v === "grid") {
       await checkOoxml(entree, src.kind);
@@ -939,15 +941,15 @@ async function build(
       publish(job, d, manifeste, [XLSX_SRC, "grid"]);
       await maybePruneUser(userDir);
       if (!f.complete) scheduleSheetBuild(userDir, cle, premiere);
-      return payload(lu(manifeste), v);
+      return payload(readBack(manifeste), v);
     }
     const soffice = sofficeBin();
     if (!soffice) throw new ErreurOffice("soffice_missing", 503, "LibreOffice absent du serveur");
     const isolation = await isolationMode();
     await checkOoxml(entree, src.kind);
-    const reglages = officePreview();
-    const plafond = src.kind === "xlsx" ? reglages.xlsx_max_pages : reglages.max_pages;
-    const tete = Math.max(1, Math.min(plafond, reglages.first_pages));
+    const settings = officePreview();
+    const plafond = src.kind === "xlsx" ? settings.xlsx_max_pages : settings.max_pages;
+    const tete = Math.max(1, Math.min(plafond, settings.first_pages));
     const demandees = src.kind === "docx" || src.kind === "pptx" ? tete : plafond;
     const outPdf = await convertToPdf({
       uid,
@@ -976,7 +978,7 @@ async function build(
     publish(job, d, manifeste, artefacts);
     await maybePruneUser(userDir);
     if (partiel) scheduleFullPdf(uid, userDir, cle, src.kind, src.ext);
-    return payload(lu(manifeste), v);
+    return payload(readBack(manifeste), v);
   } finally {
     rmSync(job, { recursive: true, force: true });
   }
@@ -1180,9 +1182,9 @@ async function buildFullPdf(
     const isolation = await isolationMode();
     const inName = `in${ext}`;
     await copyFile(source, path.join(job, inName));
-    const reglages = officePreview();
-    const plafond = kind === "xlsx" ? reglages.xlsx_max_pages : reglages.max_pages;
-    const timeoutS = reglages.full_timeout_s;
+    const settings = officePreview();
+    const plafond = kind === "xlsx" ? settings.xlsx_max_pages : settings.max_pages;
+    const timeoutS = settings.full_timeout_s;
     const outPdf = await convertToPdf({
       uid,
       job,

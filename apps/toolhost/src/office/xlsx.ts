@@ -3,7 +3,6 @@
 import {
   arrondiEntierPy,
   ErreurPython,
-  estChiffresPy,
   fixePy,
   journalDe,
   pyJoin,
@@ -238,11 +237,11 @@ export function colIndex(lettres: string): number {
   return Math.max(0, n - 1);
 }
 
-/** `_col_of` : colonne d'une référence `B7` (préfixe avant le premier chiffre au sens de `isdigit`). */
+/** `_col_of` : colonne d'une référence `B7` (préfixe avant le premier chiffre ASCII). */
 export function colOf(ref: string): number {
   let lettres = "";
   for (const c of ref) {
-    if (estChiffresPy(c)) break;
+    if (c >= "0" && c <= "9") break;
     lettres += c;
   }
   let col = COLONNES.get(lettres);

@@ -161,7 +161,7 @@ function textePara(p: ElementXml): string {
 }
 
 /** A table whose merged cells do not line up: its row is read without the merge. */
-class ErreurTableau extends Error {}
+class MalformedTable extends Error {}
 
 /** `CT_DecimalNumber.val`, or `null` when the attribute is missing or is not a whole number. */
 function valeurDecimale(el: ElementXml): number | null {
@@ -190,7 +190,7 @@ function cellules(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
   const dessus = (ligne: ElementXml, tc: ElementXml): ElementXml => {
     const i = lignes.indexOf(ligne);
     const avant = lignes[i - 1];
-    if (i <= 0 || avant === undefined) throw new ErreurTableau("no tr above topmost tr in w:tbl");
+    if (i <= 0 || avant === undefined) throw new MalformedTable("no tr above topmost tr in w:tbl");
     const tcs = enfants(ligne, W + "tc");
     const decalage = gridBefore(ligne) + tcs.slice(0, tcs.indexOf(tc)).reduce((n, c) => n + gridSpan(c), 0);
     let reste = decalage - gridBefore(avant);
@@ -199,7 +199,7 @@ function cellules(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
       if (reste === 0) return c;
       reste -= gridSpan(c);
     }
-    throw new ErreurTableau(`no \`tc\` element at grid_offset=${decalage}`);
+    throw new MalformedTable(`no \`tc\` element at grid_offset=${decalage}`);
   };
   const parCellule = (ligne: ElementXml, tc: ElementXml): void => {
     if (vMerge(tc) === "continue") {
@@ -214,11 +214,11 @@ function cellules(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
 }
 
 /** The cells of a row; a row whose merges do not line up gives its own cells, once each. */
-function celluleDeLigne(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
+function rowCells(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
   try {
     return cellules(tr, lignes);
   } catch (e) {
-    if (!(e instanceof ErreurTableau)) throw e;
+    if (!(e instanceof MalformedTable)) throw e;
     return enfants(tr, W + "tc");
   }
 }
@@ -239,7 +239,7 @@ export function texteDocx(donnees: Buffer): string {
     const trs = enfants(tbl, W + "tr");
     for (const tr of trs)
       lignes.push(
-        celluleDeLigne(tr, trs)
+        rowCells(tr, trs)
           .map((tc) =>
             enfants(tc, W + "p")
               .map(textePara)

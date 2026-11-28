@@ -242,6 +242,25 @@ function valueEnd(text: string, start: number): number {
   return text.length;
 }
 
+/** The written value of a command key in a text that does not parse: a JSON text or list of texts with its secret options masked, a number, boolean or null as written, anything else masked whole. */
+function commandText(written: string): string {
+  if (EMPTY_VALUE_TEXTS.has(written) || written === "") return written;
+  let value: unknown;
+  try {
+    value = JSON.parse(written);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return `"${MASQUE_SECRET}"`;
+  }
+  if (typeof value === "string" || isTextList(value)) {
+    const shown = shownText(value, ["command"]);
+    return shown === value ? written : JSON.stringify(shown);
+  }
+  return value === null || typeof value === "number" || typeof value === "boolean"
+    ? written
+    : `"${MASQUE_SECRET}"`;
+}
+
 /** Masking level of a key in a text that does not parse, read from its name alone (the scrape token left readable). */
 function textLevel(key: string): 0 | 1 | 2 {
   if (isSecretContainer(key) || isSecretKeyName(key)) return key === "scrape_token" ? 0 : 2;
@@ -253,13 +272,15 @@ export function masquerSecretsTexte(contenu: string): string {
   let out = "";
   let from = 0;
   for (const m of contenu.matchAll(KEY_TEXT)) {
-    const level = textLevel(keyName(m[1] ?? m[2] ?? ""));
+    const key = keyName(m[1] ?? m[2] ?? "");
+    const level = textLevel(key);
     const start = m.index + m[0].length;
-    if (level === 0 || start < from) continue;
+    if ((level === 0 && !isCommandKey(key)) || start < from) continue;
     const end = valueEnd(contenu, start);
     const value = contenu.slice(start, end);
     const keep = EMPTY_VALUE_TEXTS.has(value) || value === "" || (level === 1 && !/^["'[{]/u.test(value));
-    out += contenu.slice(from, start) + (keep ? value : `"${MASQUE_SECRET}"`);
+    out +=
+      contenu.slice(from, start) + (level === 0 ? commandText(value) : keep ? value : `"${MASQUE_SECRET}"`);
     from = end;
   }
   return sansParametresSecrets((out + contenu.slice(from)).replace(URL_TEXT, sansIdentifiants));

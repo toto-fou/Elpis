@@ -59,6 +59,25 @@ type GraineRun = [
   number | null,
   number | null,
 ];
+/** Run requests whose parameter is not ASCII digits: not replayed; admin/http-inputs-characterization.test.ts pins the native 422. */
+const RETIRED_RUN_REQUESTS: ReadonlyMap<number, string> = new Map([
+  [8, "`hours=abc`: a 422 in the native shape"],
+  [9, "`hours=2.5`: a 422 in the native shape"],
+  [12, "empty `hours`: a 422 in the native shape"],
+  [32, "`user_id=abc`: a 422 in the native shape"],
+  [33, "empty `user_id`: a 422 in the native shape"],
+  [39, "`limit=x`: a 422 in the native shape"],
+  [43, "`hours=abc&limit=x`: a 422 in the native shape"],
+]);
+
+/** Run requests whose parameter Python read as an integer: replayed with the digits a client sends. */
+const NATIVE_RUN_URLS: ReadonlyMap<number, string> = new Map([
+  [11, "/api/admin/runs/accounts?hours=2"],
+  [13, "/api/admin/runs/accounts?hours=3"],
+  [14, "/api/admin/runs/accounts?hours=2"],
+  [15, "/api/admin/runs/accounts?hours=10"],
+]);
+
 const TEXTE = readFileSync(new URL("../vecteurs/admin-skins-runs.json", import.meta.url), "utf-8");
 const V = pyJsonLoads(TEXTE, { mode: "natif" }) as {
   skins_ops: OpSkin[];
@@ -308,7 +327,9 @@ for (const moteur of ["sqlite", "postgres"] as const) {
 
     it("agrégats, liste filtrée, chronologie et export (chronologie de B1-20b) comme le Python", async () => {
       const jDeTest = journalDeTest("admin");
-      for (const [i, [qui, chemin]] of V.req_runs.entries()) {
+      for (const [i, [qui, recorded]] of V.req_runs.entries()) {
+        if (RETIRED_RUN_REQUESTS.has(i)) continue;
+        const chemin = NATIVE_RUN_URLS.get(i) ?? recorded;
         const headers: Record<string, string> = qui === "anonyme" ? {} : { "x-uid": String(V.ids[qui]) };
         // Écart voulu : les lectures tracées de la console exigent son en-tête (jamais envoyé par la référence Python).
         if (/^\/api\/admin\/runs\/[^/]+\/export/u.test(chemin)) headers["x-elpis-console"] = "1";

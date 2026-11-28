@@ -52,6 +52,34 @@ type Etape = [string, string, string, unknown, number?];
 const TEXTE_V = readFileSync(new URL("../vecteurs/admin-integrations.json", import.meta.url), "utf-8");
 /** Corps des étapes relus sans perte (`2.0` reste un flottant, comme dans le script Python). */
 const CORPS = (pyJsonLoads(TEXTE_V) as { etapes: Etape[] }).etapes.map((e) => e[3]);
+
+/** Steps of a malformed form that changes nothing on either side: not replayed; admin/http-inputs-characterization.test.ts pins what the native layer answers. */
+const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
+  [13, "`url` a number: a 422, not a 500"],
+  [14, "body `[1]`: a 422, not a 500"],
+  [15, "body `null`: a 422, not a 500"],
+  [26, "`section` outside the enum: a 422"],
+  [28, "body `[1]`: a 422"],
+  [63, "`content` a number: a 422"],
+  [65, "`content` absent: a 422"],
+  [66, "body `[1]`: a 422, not a 500"],
+  [67, "body `null`: a 422, not a 500"],
+  [68, "unreadable body: the one 400"],
+  [69, "a lone surrogate: the one 400, not a 500"],
+  [87, "`with_token=abc`: a 422 in the native shape"],
+]);
+
+/** Steps of a malformed form Python coerced into an effect (a probe sent): replayed with the body a client sends for that effect. */
+const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
+  [3, {}],
+  [8, { url: " {h}/r3 ", token: "5" }],
+  [9, { url: "{h}/r4", token: "", timeout: 0 }],
+  [10, { url: "{h}/r1", token: "2.0" }],
+  [11, { url: "{h}/r1", token: "True", timeout: 1e9 }],
+  [19, {}],
+  [20, {}],
+  [25, { section: "tts", endpoint_url: "http://tts.lan/", format: "OpenAI" }],
+]);
 const V = JSON.parse(TEXTE_V) as {
   comptes: [string, number][];
   config: Dict;
@@ -371,7 +399,8 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       for (const [i, [nom, methode, chemin, , statutTs]] of V.etapes.entries()) {
-        const corps = CORPS[i];
+        if (RETIRED_STEPS.has(i)) continue;
+        const corps = NATIVE_BODIES.has(i) ? NATIVE_BODIES.get(i) : CORPS[i];
         vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
         if (["CONFIG", "MCP", "FICHIERS", "RENOMMER"].includes(methode)) {
           preparer(methode, corps);

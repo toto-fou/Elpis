@@ -23,7 +23,8 @@ describe("égalités", () => {
   it("`_same_value` : True et 1 différents, nombres en flottants, le reste en JSON trié", () => {
     expect(sameValue(true, 1)).toBe(false);
     expect(sameValue(true, true)).toBe(true);
-    expect(sameValue(3600, new FlottantPy(3600))).toBe(true);
+    expect(sameValue(3600, 3600)).toBe(true);
+    expect(sameValue(0.5, 0.25)).toBe(false);
     expect(sameValue({ b: 1, a: 2 }, { a: 2, b: 1 })).toBe(true);
     expect(sameValue([1, 2], [2, 1])).toBe(false);
     expect(sameValue(null, null)).toBe(true);

@@ -110,6 +110,18 @@ const LOG_BODIES: Readonly<Record<number, string>> = {
   32: '{"logs":[{"id":1.0,"message":"12:00:00 - INFO - m","level":"INFO"},{"id":2.5,"message":"x","level":"WARNING"}],"events":[{"ts":1799999500.0,"service":"main","level":"DEBUG","category":"system","message":"ancien"}],"filters_applied":{"limit":500,"services":["main"],"levels":null,"categories":null,"since_ts":null},"available_services":["main","admin"],"available_levels":["DEBUG","INFO","WARNING","ERROR","CRITICAL"],"available_categories":["http","auth","admin","security","system","app"]}',
 };
 
+/** Route steps of a malformed parameter that change nothing: not replayed; admin/http-inputs-characterization.test.ts pins the native 422. */
+const RETIRED_ROUTES: ReadonlyMap<number, string> = new Map([
+  [6, "`refresh=abc`: a 422 in the native shape"],
+  [26, "`since_ts=nan`: a 422, not a 500"],
+]);
+
+/** Route steps whose malformed parameter Python read as its default or as digits: replayed with the URL a client sends for that reading. */
+const NATIVE_URLS: ReadonlyMap<number, string> = new Map([
+  [20, "/api/admin/logs/recent?services=,%20,"],
+  [25, "/api/admin/logs/recent?limit=10"],
+]);
+
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 /** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0`), or the text itself when it is not JSON. */
@@ -315,6 +327,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
   it("rejoue les routes : rôles, cache partagé de 15 s, rafraîchissement admin, journaux filtrés, terminaux (vecteurs)", async () => {
     const journal = join(dossier, "user_db", "logs", "app.log.jsonl");
     for (const [i, e] of V.etapes_routes.entries()) {
+      if (RETIRED_ROUTES.has(i)) continue;
       if (e.avancer !== undefined) {
         horloge += e.avancer;
         continue;
@@ -327,7 +340,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
       const avant = compteur.n;
       const r = await app.inject({
         method: "GET",
-        url: e.u ?? "",
+        url: NATIVE_URLS.get(i) ?? e.u ?? "",
         headers: e.compte ? { "x-uid": String(V.ids[e.compte]) } : {},
       });
       const cache = r.headers["cache-control"];

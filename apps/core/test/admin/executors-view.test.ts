@@ -37,21 +37,13 @@ function show(file: unknown): Dict | string {
   invalidateConfigCache();
   const family = creerFamilleAdminExecuteurs({ base: db.base, journal: journalMuet });
   const route = family.routes.find((r) => r.methode === "GET" && r.chemin === "/api/admin/executors");
-  let body = "";
-  const reply = {
-    headers: () => reply,
-    type: () => reply,
-    send: (text: string) => {
-      body = text;
-      return reply;
-    },
-  };
+  let body: string | undefined;
   try {
-    void route?.traiter({} as FastifyRequest, reply as unknown as FastifyReply);
+    body = JSON.stringify(route?.traiter({} as FastifyRequest, {} as FastifyReply));
   } catch (e) {
     return e instanceof Error ? e.name : "thrown";
   }
-  return JSON.parse(body) as Dict;
+  return JSON.parse(body ?? "null") as Dict;
 }
 const config = (executors: unknown): Dict => {
   const r = show({ executors });

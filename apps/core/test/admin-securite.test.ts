@@ -76,6 +76,45 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-securite.json", impo
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
+/** Steps of a malformed form that changes nothing on either side: not replayed; admin/http-inputs-characterization.test.ts pins what the native layer answers. */
+const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
+  [6, "path id `abc`: a 422 in the native shape"],
+  [26, "body `[1]`: a 422, not a 500"],
+  [32, "`listen` outside the enum: a 422"],
+  [33, "`listen` absent: a 422"],
+  [34, "unreadable body: the one 400"],
+  [35, "`listen` a number: a 422"],
+  [40, "unreadable body: the one 400"],
+  [45, "`external_model` a number: a 422, not a 500"],
+  [47, "body `[1]`: a 422, not a 500"],
+  [48, "bare Infinity: the one 400"],
+  [51, "`type` absent: a 422 in the native shape"],
+  [55, "`content` null: a 422, not a 500"],
+  [56, "`type` other than main: a 422"],
+  [73, "invalid path: the refusal quotes it as JSON"],
+  [74, "invalid path: the refusal quotes it as JSON"],
+  [75, "`path` null: a 422"],
+  [76, "invalid path: the refusal quotes it as JSON"],
+  [79, "a change that is a number: a 422"],
+  [81, "`changes` a text: a 422"],
+  [83, "body `[1]`: a 422"],
+]);
+
+/** Steps of a malformed form Python coerced into an effect: replayed with the body a client sends for that effect. */
+const NATIVE_BODIES: ReadonlyMap<number, string> = new Map([
+  [21, '{"enabled": true}'],
+  [25, '{"enabled": false}'],
+  [27, '{"enabled": false}'],
+  [28, '{"listen": "lan"}'],
+  [
+    41,
+    '{"enabled": false, "keep_recent_turns": 100, "keep_bridge_turns": 1, "external_model": "  petit ", "endpoint_url": " http://h:8081/ ", "endpoint_model": "m", "endpoint_timeout_sec": 30, "max_per_chat": 7, "buffer_tokens": -5, "partial_target_ratio": 0.5, "threshold_pct": 10, "threshold_tokens": 1000}',
+  ],
+  [43, '{"endpoint_url": "http://h/V1/Chat/Completions", "threshold_pct": 0, "threshold_tokens": 5000000}'],
+  [44, '{"partial_target_ratio": 0.9, "threshold_pct": -5}'],
+  [70, '{"changes": [{"path": "metrics.scrape_token", "delete": true}, {"path": "x.y", "delete": true}]}'],
+]);
+
 /** Écart voulu au Python : la console ne reçoit pas les secrets de config.json, le vecteur Python les porte en clair. */
 function avecSecretsMasques(corps: string | undefined): string | undefined {
   if (corps === undefined) return undefined;
@@ -197,8 +236,10 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
     const avant: Record<"config" | "bak", string | null> = { config: null, bak: null };
     const bak = join(dossier, "config.json.bak");
     for (const [i, e] of V.etapes.entries()) {
+      if (RETIRED_STEPS.has(i)) continue;
       evenements.length = 0;
       const res: Partial<Sortie> = {};
+      const corps = NATIVE_BODIES.get(i) ?? e.corps;
       if (e.config !== undefined || e.config_brut !== undefined) {
         writeFileSync(configJson, e.config_brut ?? JSON.stringify(e.config, null, 2));
         invalidateConfigCache();
@@ -208,14 +249,14 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
       } else if (e.sql) await t.base.run(e.sql[0], e.sql[1]);
       else {
         const entetes: Record<string, string> = { host: "testserver", ...(e.entetes ?? {}) };
-        if (e.corps !== undefined) entetes["content-type"] = "application/json";
+        if (corps !== undefined) entetes["content-type"] = "application/json";
         if (e.compte) entetes["x-uid"] = String(V.ids[e.compte]);
         const r = await app.inject({
           method: e.m as "GET",
           url: e.u ?? "",
           headers: entetes,
           remoteAddress: e.local ? "127.0.0.1" : "testclient",
-          ...(e.corps !== undefined ? { payload: Buffer.from(e.corps) } : {}),
+          ...(corps !== undefined ? { payload: Buffer.from(corps) } : {}),
         });
         const vusEntetes: Record<string, string> = {};
         for (const k of V.entetes) {
@@ -336,7 +377,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
       });
     const avant = (await appel("GET")).json();
     const r = await appel("POST", { enabled: !avant.enabled, keep_recent_turns: 7, external_model: 1 });
-    expect(r.statusCode).toBe(500);
+    expect(r.statusCode).toBe(422);
     expect((await appel("GET")).json()).toEqual(avant);
   });
 });

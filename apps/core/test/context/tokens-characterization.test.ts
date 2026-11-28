@@ -8,7 +8,27 @@ import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { getChat } from "../../src/chat/stockage";
-import * as T from "../../src/context/tokens";
+import {
+  approxPromptTokens,
+  countImageBlocks,
+  countMessagesTokensPerMsgEx,
+  countTokensForMessages,
+  estTokensMessage,
+  estTokensMessageMeasured,
+  imageForfaitTokens,
+  measuredCharsPerToken,
+  measuredPromptTokens,
+  measuredRatio,
+  measuredRequestTokens,
+  messageTextForTokenize,
+  messagesTextOnly,
+  noteRealUsage,
+  payloadChars,
+  shortTokenMemo,
+  tokenizeCache,
+  tokenizeDownUntil,
+  toolPromptTokens,
+} from "../../src/context/tokens";
 import { corpsJsonSortant } from "../../src/llm/client-http";
 
 vi.mock("../../src/llm/llama-http", async (importOriginal) => ({
@@ -34,10 +54,10 @@ afterAll(async () => {
   await db.fermer();
 });
 beforeEach(() => {
-  T.measuredRatio.clear();
-  T.tokenizeCache.clear();
-  T.tokenizeDownUntil.clear();
-  T.shortTokenMemo.clear();
+  measuredRatio.clear();
+  tokenizeCache.clear();
+  tokenizeDownUntil.clear();
+  shortTokenMemo.clear();
 });
 
 /** Each JSON text decoded by the stored-chat reader (`getChat`). */
@@ -87,11 +107,6 @@ function pin(name: string, actual: unknown, expected: unknown): void {
   expect(actual, name).toStrictEqual(expected);
 }
 
-function dicts(v: unknown): Dict[] {
-  if (!Array.isArray(v) || !v.every(estDict)) throw new Error("not a list of objects");
-  return v;
-}
-
 const FORMS: readonly [string, string][] = [
   ["absent", ""],
   ["null", "null"],
@@ -124,20 +139,20 @@ function withForm(template: string, form: string): string {
 async function counts(h: unknown[]): Promise<string> {
   const objects = h.filter(estDict);
   const out = [
-    await attempt(() => T.payloadChars(h)),
-    await attempt(() => T.countImageBlocks(h)),
-    await attempt(() => objects.map((m) => T.estTokensMessageMeasured(m))),
-    await attempt(() => objects.map((m) => T.estTokensMessage(m))),
-    await attempt(() => T.measuredPromptTokens(h, { extraFixed: 3 })),
-    await attempt(() => T.approxPromptTokens(h)),
-    await attempt(() => T.toolPromptTokens(h, null, { defsTokens: 5 })),
-    await attempt(() => T.measuredRequestTokens(h, [{ type: "function" }])),
-    await attempt(() => T.imageForfaitTokens(h)),
-    await attempt(() => objects.map((m) => T.messageTextForTokenize(m))),
-    await attempt(() => T.messagesTextOnly(objects)),
-    await attempt(() => T.countMessagesTokensPerMsgEx(objects)),
-    await attempt(() => T.countMessagesTokensPerMsgEx(objects)),
-    await attempt(() => T.countTokensForMessages(h)),
+    await attempt(() => payloadChars(h)),
+    await attempt(() => countImageBlocks(h)),
+    await attempt(() => objects.map((m) => estTokensMessageMeasured(m))),
+    await attempt(() => objects.map((m) => estTokensMessage(m))),
+    await attempt(() => measuredPromptTokens(h, { extraFixed: 3 })),
+    await attempt(() => approxPromptTokens(h)),
+    await attempt(() => toolPromptTokens(h, null, { defsTokens: 5 })),
+    await attempt(() => measuredRequestTokens(h, [{ type: "function" }])),
+    await attempt(() => imageForfaitTokens(h)),
+    await attempt(() => objects.map((m) => messageTextForTokenize(m))),
+    await attempt(() => messagesTextOnly(objects)),
+    await attempt(() => countMessagesTokensPerMsgEx(objects)),
+    await attempt(() => countMessagesTokensPerMsgEx(objects)),
+    await attempt(() => countTokensForMessages(h)),
   ];
   return out.join(" ¦ ");
 }
@@ -188,9 +203,9 @@ describe("a history in the writers' shapes", () => {
       '{"role": "user", "content": "unavailable tokenizer here"}',
     ]);
     pin("writer", await counts(h), EXPECTED["writer"]);
-    T.noteRealUsage("m", 600, 150, 0);
-    T.noteRealUsage("m", 600, 150, 2);
-    pin("measured", [T.measuredCharsPerToken("m"), await counts(h)], EXPECTED["measured"]);
+    noteRealUsage("m", 600, 150, 0);
+    noteRealUsage("m", 600, 150, 2);
+    pin("measured", [measuredCharsPerToken("m"), await counts(h)], EXPECTED["measured"]);
   });
 });
 

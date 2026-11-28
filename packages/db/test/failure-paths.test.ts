@@ -184,3 +184,25 @@ describe("generationPubliee", () => {
     expect(lines.some((l) => l.startsWith("WARNING") && l.includes("switchover flag unreadable"))).toBe(true);
   });
 });
+
+describe("generationPubliee with a flag that is not written as the switchover writes it", () => {
+  let flagDir: string;
+  beforeEach(() => {
+    flagDir = mkdtempSync(join(tmpdir(), "elpis-db-flag-"));
+    mockConfig.dbPath = join(flagDir, "app.db");
+  });
+  afterEach(() => {
+    rmSync(flagDir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["no published key", { generation: 5 }, 3],
+    ["published as text", { generation: 5, published: "true" }, 3],
+    ["published as 1", { generation: 5, published: 1 }, 3],
+    ["generation as text", { generation: "5", published: true }, 3],
+    ["published and written", { generation: 5, published: true }, 5],
+  ])("%s", (_label, flag, expected) => {
+    writeFileSync(join(flagDir, ".db_maintenance"), JSON.stringify(flag));
+    expect(generationPubliee()).toBe(expected);
+  });
+});

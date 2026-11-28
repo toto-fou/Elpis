@@ -82,6 +82,12 @@ describe("browser.url_allowlist", () => {
     ["empty object", `{"browser": {"url_allowlist": {}}}`, NO_LOCAL],
     ["list of hosts", `{"browser": {"url_allowlist": ["intranet.lan"]}}`, ONLY_INTRANET],
     ["list with case and spaces", `{"browser": {"url_allowlist": [" Intranet.LAN "]}}`, ONLY_INTRANET],
+    // U+0085 is white space for the project's one definition (Unicode White_Space): the host the administrator wrote is read, not left padded.
+    [
+      "list entry padded with U+0085",
+      `{"browser": {"url_allowlist": ["intranet.lan\\u0085"]}}`,
+      ONLY_INTRANET,
+    ],
     ["list with a null", `{"browser": {"url_allowlist": ["intranet.lan", null]}}`, ONLY_INTRANET],
     ["list with a blank", `{"browser": {"url_allowlist": ["intranet.lan", " "]}}`, ONLY_INTRANET],
     ["list of a blank only", `{"browser": {"url_allowlist": [" "]}}`, OPEN],

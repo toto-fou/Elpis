@@ -20,6 +20,20 @@ afterEach(() => {
   vi.resetModules();
 });
 
+describe("error text overrides", () => {
+  it("an override that is not text is ignored and traced, naming the code and the field", () => {
+    brancherSurchargesErreurs(() => ({ message: 5, fix: "F" }));
+    try {
+      const e = err("trace_code", "orig");
+      expect(e["message"]).toBe("orig");
+      expect(e["fix"]).toBe("F");
+      expect(warnings.some((w) => w.includes("trace_code.message is not text"))).toBe(true);
+    } finally {
+      brancherSurchargesErreurs(null);
+    }
+  });
+});
+
 describe("environment limits", () => {
   it("an unreadable value falls back to the default and is logged", async () => {
     vi.stubEnv("MCP_TOOL_RATE_LIMIT_RPS", "not-a-number");

@@ -120,6 +120,14 @@ function versTs(r: unknown): unknown {
   return typeof e === "string" && Object.hasOwn(CODES_TS, e) ? { ...(r as Dict), error: CODES_TS[e] } : r;
 }
 
+/** Retired rows: the recorded `partial` text is Python's repr of the clipped result, which the model reads and nothing parses; it is now JSON text, so only its presence as a JSON text is compared. */
+function withoutPartial(r: unknown): unknown {
+  if (r === null || typeof r !== "object" || Array.isArray(r) || !("partial" in r)) return r;
+  const { partial, ...rest } = r as Dict;
+  expect(typeof partial === "string" && partial.startsWith("{")).toBe(true);
+  return rest;
+}
+
 describe("vecteurs Python de firefox_tools", () => {
   it("_err : code dérivé du message, message, correctif (indice ou fix) ; code fixe pour un message porteur de données (écart)", () => {
     for (const c of v.erreurs) {
@@ -197,7 +205,7 @@ describe("vecteurs Python de firefox_tools", () => {
   });
 
   it(`résultats rognés au budget (${v.budget} caractères JSON), enveloppe partielle au-delà du double`, () => {
-    for (const c of v.clips) expect(clipResult(c.obj)).toEqual(c.valeur);
+    for (const c of v.clips) expect(withoutPartial(clipResult(c.obj))).toEqual(withoutPartial(c.valeur));
   });
 
   it("clipResult measures a long field in UTF-16 units and cuts it outside a surrogate pair", () => {
@@ -332,7 +340,9 @@ describe("transport contre un faux service navigateur", () => {
         params: c.appel.params,
         timeout: c.appel.timeout,
       });
-      expect(r, JSON.stringify(c.appel)).toEqual(c.appel.ferme ? SERVICE_ABSENT : versTs(c.resultat));
+      expect(withoutPartial(r), JSON.stringify(c.appel)).toEqual(
+        c.appel.ferme ? SERVICE_ABSENT : withoutPartial(versTs(c.resultat)),
+      );
       const attendu = c.recu.map((x) =>
         typeof x.json === "object" && x.json !== null
           ? { ...x, json: { ...(x.json as Dict), owner: "alice" } }

@@ -316,6 +316,13 @@ export function parseTemplate(repl: string, p: Pick<ModelPattern, "groups" | "na
   return pieces;
 }
 
+/** An index between the two halves of a surrogate pair, where V8 can report an empty match of a lookaround-only pattern such as \B (the standard scan never stops there). */
+function insidePair(text: string, i: number): boolean {
+  const low = text.charCodeAt(i);
+  const high = text.charCodeAt(i - 1);
+  return low >= 0xdc00 && low <= 0xdfff && high >= 0xd800 && high <= 0xdbff;
+}
+
 /** Replaces the first `count` matches (all when 0) with the parsed template; the text and the number of replacements. */
 export function substitute(
   p: ModelPattern,
@@ -327,6 +334,7 @@ export function substitute(
   let pos = 0;
   let n = 0;
   for (const m of text.matchAll(toRegExp(p))) {
+    if (m[0] === "" && insidePair(text, m.index)) continue;
     out += text.slice(pos, m.index);
     for (const piece of pieces) {
       if (typeof piece === "string") out += piece;

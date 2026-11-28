@@ -178,6 +178,12 @@ describe("glob, replis, jumeaux, titres, chats, JSON pydantic (vecteurs)", () =>
   it("pydantic_core.to_json", () => {
     for (const j of V.json) expect(jsonPydantic(detaguer(j.v)), j.texte).toBe(j.texte);
     expect(() => jsonPydantic("\ud800")).toThrow(ErreurPython);
+    expect(() => jsonPydantic("\ud800")).toThrow(
+      "'utf-8' codec can't encode character: surrogates not allowed",
+    );
+    expect(() => jsonPydantic({ a: ["x\udfff"] })).toThrow(
+      "'utf-8' codec can't encode character: surrogates not allowed",
+    );
   });
 });
 

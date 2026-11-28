@@ -17,7 +17,10 @@ import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { ecrireZip } from "@elpis/common";
+
 import { writeDatabaseConfig } from "../../src/ops/bascule";
+import { restoreFromZip } from "../../src/ops/restauration";
 import { makeBackupZip } from "../../src/ops/sauvegarde";
 import {
   rsyncPasswordPath,
@@ -133,5 +136,53 @@ describe("backup of a file with an impossible date", () => {
       "timestamp out of range for platform time_t",
     );
     expect(readdirSync(dossier)).toEqual([]);
+  });
+});
+
+describe("restore of entries whose names hold a NUL or a lone surrogate", () => {
+  it("a NUL cuts the name and a lone surrogate becomes U+FFFD at read: every entry is restored, nothing is refused", async () => {
+    const entree = (
+      nom: string,
+      d: string,
+    ): {
+      nom: string;
+      donnees: Buffer;
+      dateHeure: [number, number, number, number, number, number];
+      attributsExternes: number;
+    } => ({
+      nom,
+      donnees: Buffer.from(d),
+      dateHeure: [2020, 1, 1, 0, 0, 0],
+      attributsExternes: 0o600 << 16,
+    });
+    const z = join(root, "r.zip");
+    writeFileSync(
+      z,
+      ecrireZip([
+        entree("user_db/a\0b", "x"),
+        entree("user_db/c\ud800d", "y"),
+        entree("user_db/bon.txt", "z"),
+      ]),
+    );
+    const r = await restoreFromZip(
+      z,
+      "db",
+      {
+        dbPath: join(root, "user_db", "app.db"),
+        userDbDir: join(root, "user_db"),
+        sandboxDir: join(root, "sb"),
+        memoryDir: join(root, "memoire"),
+        mcpDir: join(root, "mcp"),
+        skinsDir: join(root, "skins"),
+        skillsDir: join(root, "skills"),
+      },
+      base,
+    );
+    expect([r.restored, r.errors]).toEqual([["user_db/a", "user_db/c\ufffdd", "user_db/bon.txt"], []]);
+    expect(
+      readdirSync(join(root, "user_db"))
+        .filter((n) => n !== "app.db" && !n.startsWith("app.db-"))
+        .sort(),
+    ).toEqual(["a", "bon.txt", "c\ufffdd"]);
   });
 });

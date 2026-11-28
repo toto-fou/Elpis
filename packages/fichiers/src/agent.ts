@@ -1257,6 +1257,7 @@ export class AgentClient implements AgentBac {
     const couper = (): void => void flux.fermer();
     o.arret?.addEventListener("abort", couper, { once: true });
     const events: JobEvent[] = [];
+    const filesLog = journalDe("files");
     let seen = 0;
     try {
       if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
@@ -1271,7 +1272,7 @@ export class AgentClient implements AgentBac {
         }
         if (++seen > JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
         // The events are read back from a file of the sandbox: one that does not parse is skipped, the cursor moves on with the end frame.
-        const e = readOne(jobEventSchema, obj, "[files] agent job event skipped");
+        const e = readOne(jobEventSchema, obj, "[files] agent job event skipped", filesLog);
         if (e !== null) events.push(e);
       }
     } catch (e) {
@@ -1538,7 +1539,7 @@ type Hello = { readonly version: string | null };
 
 /** The job cards that parse: they come back from files the sandbox can rewrite, so one bad card must not fail the list. */
 function readCards(items: readonly unknown[]): JobCard[] {
-  return readEach(jobCardSchema, items, "[files] agent job card skipped");
+  return readEach(jobCardSchema, items, "[files] agent job card skipped", journalDe("files"));
 }
 
 function readHello(d: Dict | null): Hello | null {

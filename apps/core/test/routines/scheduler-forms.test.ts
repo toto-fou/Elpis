@@ -3,13 +3,13 @@
 import { randomBytes } from "node:crypto";
 
 import { parseStoredSettings } from "@elpis/auth";
-import { pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { brancherGardeUrl, oublierVerdictsUrl } from "@elpis/mcp";
 import { configurerCoffre } from "@elpis/security";
+import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OptionsRun } from "../../src/loop/orchestrateur";
@@ -21,7 +21,9 @@ import {
   listRuns,
   setRoutineWebhook,
 } from "../../src/routines/magasin";
-import * as P from "../../src/routines/planificateur";
+import { readWebhookFilter } from "../../src/routines/rows-schema";
+import { Planificateur, rehydrateMcpSecrets } from "../../src/routines/planificateur";
+import type { REGLAGES } from "../../src/routines/planificateur";
 import { creerFamilleWebhooks } from "../../src/routines/routes-webhooks";
 import { brancheDe, resumeEvenement } from "../../src/routines/webhooks";
 import { appTest } from "../aides";
@@ -37,7 +39,7 @@ afterEach(() => {
 });
 
 /** `REGLAGES` as a fresh load of the module computes them with `name` set to `form`. */
-async function reglagesWith(name: string, form: string): Promise<typeof P.REGLAGES> {
+async function reglagesWith(name: string, form: string): Promise<typeof REGLAGES> {
   vi.resetModules();
   const before = process.env[name];
   process.env[name] = form;
@@ -50,17 +52,17 @@ async function reglagesWith(name: string, form: string): Promise<typeof P.REGLAG
 }
 
 describe("settings read from the environment", () => {
-  it("ROUTINES_PER_USER_CAP: form → cap (default 5, minimum 1)", async () => {
+  it("ROUTINES_PER_USER_CAP: form → cap (default 5, minimum 1; a text that is not a whole number reads as unset)", async () => {
     const forms: [string, number][] = [
       ["7", 7],
       [" 7 ", 7],
       ["abc", 5],
       ["", 5],
-      ["1_0", 10],
+      ["1_0", 5],
       ["5.0", 5],
       ["-3", 1],
       ["0", 1],
-      ["٣", 3],
+      ["\u0663", 5],
       ["+4", 4],
       ["0x10", 5],
     ];
@@ -72,14 +74,14 @@ describe("settings read from the environment", () => {
   it("ROUTINES_RUN_RETRY_BACKOFF_S: form → seconds (default 3, minimum 0)", async () => {
     const forms: [string, string][] = [
       ["2.5", "2.5"],
-      ["nan", "NaN"],
-      ["inf", "Infinity"],
-      ["-inf", "0"],
+      ["nan", "3"],
+      ["inf", "3"],
+      ["-inf", "3"],
       ["-1", "0"],
       ["", "3"],
       ["abc", "3"],
-      ["1_0.5", "10.5"],
-      ["1e999", "Infinity"],
+      ["1_0.5", "3"],
+      ["1e999", "3"],
       ["  4  ", "4"],
       [".5", "0.5"],
       ["1e-3", "0.001"],
@@ -118,18 +120,14 @@ describe("MCP servers of the snapshot against the entries of the account", () =>
     parseStoredSettings({ mcp_servers: servers, shared_mcp_visible: visible }).settings;
 
   it("snapshot form × account entries → ids of the servers kept", async () => {
-    const cases: [string, unknown, ReturnType<typeof account>, unknown][] = [
-      ["snapshot string", "abc", account([entry()]), []],
-      ["snapshot dict", { id: "h1" }, account([entry()]), []],
-      ["snapshot null", null, account([entry()]), []],
-      ["snapshot number", 5, account([entry()]), "throws"],
+    const cases: [string, unknown[], ReturnType<typeof account>, unknown][] = [
       ["id", [{ id: "h1" }], account([entry()]), ["h1"]],
-      ["id as number on both sides", [{ id: 5 }], account([entry({ id: 5 })]), [5]],
-      ["id as number against a text id", [{ id: 5 }], account([entry({ id: "5" })]), ["5"]],
+      ["id as number on both sides", [{ id: 5 }], account([entry({ id: 5 })]), []],
+      ["id as number against a text id", [{ id: 5 }], account([entry({ id: "5" })]), []],
       ["url", [{ url: "http://wiki.example.com/mcp" }], account([entry()]), ["h1"]],
-      ["url as number", [{ url: 5 }], account([entry({ url: 5 })]), ["h1"]],
+      ["url as number", [{ url: 5 }], account([entry({ url: 5 })]), []],
       ["name", [{ name: "Wiki" }], account([entry()]), ["h1"]],
-      ["name as number", [{ name: 5 }], account([entry({ name: 5 })]), ["h1"]],
+      ["name as number", [{ name: 5 }], account([entry({ name: 5 })]), []],
       ["empty id then name", [{ id: "", name: "Wiki" }], account([entry()]), ["h1"]],
       ["unknown id then url", [{ id: "zz", url: "http://wiki.example.com/mcp" }], account([entry()]), ["h1"]],
       ["account id as number", [{ id: "h1" }], account([entry({ id: 7 })]), []],
@@ -140,44 +138,28 @@ describe("MCP servers of the snapshot against the entries of the account", () =>
     ];
     const got: unknown[] = [];
     for (const [, snapshot, settings] of cases) {
-      try {
-        const kept = await P.rehydrateMcpSecrets(t.base, snapshot, settings, false, 1);
-        got.push(kept.map((c) => c["id"] ?? c["name"]));
-      } catch (e) {
-        if (!(e instanceof Error)) throw e;
-        got.push("throws");
-      }
+      const kept = await rehydrateMcpSecrets(t.base, snapshot, settings, false, 1);
+      got.push(kept.map((c) => c["id"] ?? c["name"]));
     }
     expect(got).toEqual(cases.map(([, , , expected]) => expected));
   });
 });
 
 describe("webhook payload fields", () => {
-  const summary = (event: string, text: string): [string, string | null] | "throws" => {
-    const payload = pyJsonLoads(text) as Dict;
-    try {
-      return [resumeEvenement(event, payload), brancheDe(event, payload)];
-    } catch {
-      return "throws";
-    }
+  const summary = (event: string, text: string): [string, string | null] => {
+    const payload = JSON.parse(text) as Dict;
+    return [resumeEvenement(event, payload), brancheDe(event, payload)];
   };
   const pr = (extra: string): string => `{"pull_request":{${extra}},"action":"opened"}`;
 
   it("pull request number and action: form → line", () => {
     const forms: [string, string][] = [
       [pr('"number":12,"title":"T"'), "- type: push\n- pull request #12: T\n- action: opened"],
-      [pr('"number":null,"title":"T"'), "- type: push\n- pull request #None: T\n- action: opened"],
-      [pr('"number":true,"title":"T"'), "- type: push\n- pull request #True: T\n- action: opened"],
+      [pr('"number":null,"title":"T"'), "- type: push\n- pull request #?: T\n- action: opened"],
+      [pr('"number":true,"title":"T"'), "- type: push\n- pull request #?: T\n- action: opened"],
       [pr('"number":"7","title":"T"'), "- type: push\n- pull request #7: T\n- action: opened"],
-      [pr('"number":1.0,"title":"T"'), "- type: push\n- pull request #1.0: T\n- action: opened"],
-      [
-        '{"pull_request":{"number":12,"title":"T"},"action":5}',
-        "- type: push\n- pull request #12: T\n- action: 5",
-      ],
-      [
-        '{"pull_request":{"number":12,"title":"T"},"action":true}',
-        "- type: push\n- pull request #12: T\n- action: True",
-      ],
+      ['{"pull_request":{"number":12,"title":"T"},"action":5}', "- type: push\n- pull request #12: T"],
+      ['{"pull_request":{"number":12,"title":"T"},"action":true}', "- type: push\n- pull request #12: T"],
       ['{"pull_request":{"number":12,"title":"T"},"action":""}', "- type: push\n- pull request #12: T"],
     ];
     expect(forms.map(([text]) => summary("push", text))).toEqual(forms.map(([, line]) => [line, null]));
@@ -187,16 +169,16 @@ describe("webhook payload fields", () => {
     const forms: [string, string][] = [
       ['"first\\nsecond"', "- type: push\n- last commit: first"],
       ['""', "- type: push"],
-      ["5", "- type: push\n- last commit: 5"],
-      ["true", "- type: push\n- last commit: True"],
+      ["5", "- type: push"],
+      ["true", "- type: push"],
       ["null", "- type: push"],
-      ['["x"]', "- type: push\n- last commit: ['x']"],
+      ['["x"]', "- type: push"],
       ['"  \\n x"', "- type: push\n- last commit: x"],
     ];
     expect(forms.map(([m]) => summary("push", `{"head_commit":{"message":${m}}}`))).toEqual(
       forms.map(([, line]) => [line, null]),
     );
-    expect(summary("push", '{"head_commit":{"message":"   "}}')).toBe("throws");
+    expect(summary("push", '{"head_commit":{"message":"   "}}')).toEqual(["- type: push", null]);
   });
 
   it("repository, ref, author and base branch: form → summary and branch", () => {
@@ -230,7 +212,7 @@ describe("stored webhook filter against a delivery", () => {
     const uid = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('a','s','h',0,0)",
     );
-    const planificateur = new P.Planificateur({
+    const planificateur = new Planificateur({
       base: t.base,
       meneur: { tenu: false, essayer: async () => false, rendre: async () => undefined },
     });
@@ -238,28 +220,29 @@ describe("stored webhook filter against a delivery", () => {
     const app = await appTest({ familles: [creerFamilleWebhooks({ base: t.base, planificateur })] });
     const PASSES = [202, '{"ok":true,"skipped":true}'];
     const EVENT = [202, `{"ok":true,"filtered":true,"reason":"event 'push' hors filtre"}`];
-    const SERVER_ERROR = [500, "Internal Server Error"];
+    const BRANCH = [202, '{"ok":true,"filtered":true,"reason":"branche hors filtre"}'];
+    const REPO = [202, '{"ok":true,"filtered":true,"reason":"dépôt hors filtre"}'];
     const forms: [unknown, unknown[]][] = [
       [{}, PASSES],
       [{ events: ["push"] }, PASSES],
       [{ events: ["Push "] }, PASSES],
       [{ events: [5] }, EVENT],
       [{ events: "push" }, EVENT],
-      [{ events: 5 }, SERVER_ERROR],
+      [{ events: 5 }, EVENT],
       [{ events: null }, PASSES],
       [{ events: [] }, PASSES],
       [{ events: ["", "  "] }, PASSES],
       [{ events: [null, "push"] }, PASSES],
       [{ branch: "main" }, PASSES],
       [{ branch: " main " }, PASSES],
-      [{ branch: 5 }, SERVER_ERROR],
+      [{ branch: 5 }, BRANCH],
       [{ branch: null }, PASSES],
-      [{ branch: ["m"] }, SERVER_ERROR],
-      [{ branch: true }, SERVER_ERROR],
+      [{ branch: ["m"] }, BRANCH],
+      [{ branch: true }, BRANCH],
       [{ repo: "o/r" }, PASSES],
       [{ repo: "O/R " }, PASSES],
-      [{ repo: 5 }, SERVER_ERROR],
-      [{ repo: false }, PASSES],
+      [{ repo: 5 }, REPO],
+      [{ repo: false }, REPO],
     ];
     const got: unknown[][] = [];
     try {
@@ -320,7 +303,7 @@ describe("figures of the loop written to the run", () => {
     const routine = await getRoutineInternal(t.base, rid);
     if (routine === null) throw new Error("routine not found");
     const runner = async (_o: OptionsRun): Promise<SortieRun> => ["ok", [], metrics];
-    const planificateur = new P.Planificateur({
+    const planificateur = new Planificateur({
       base: t.base,
       meneur: { tenu: true, essayer: async () => true, rendre: async () => undefined },
       horloge: {
@@ -350,16 +333,16 @@ describe("figures of the loop written to the run", () => {
   it("input_tokens form → run", async () => {
     const forms: [unknown, unknown[]][] = [
       [12, ["ok", 12, 0, 0, null]],
-      ["12", ["ok", 12, 0, 0, null]],
+      ["12", ["ok", 0, 0, 0, null]],
       [-3, ["ok", 0, 0, 0, null]],
       [1.5, ["ok", 1, 0, 0, null]],
       [null, ["ok", 0, 0, 0, null]],
       [0, ["ok", 0, 0, 0, null]],
-      [true, ["ok", 1, 0, 0, null]],
+      [true, ["ok", 0, 0, 0, null]],
       [[], ["ok", 0, 0, 0, null]],
-      [NaN, ["error", 0, 0, 0, "ValueError: cannot convert float NaN to integer"]],
-      [Infinity, ["error", 0, 0, 0, "OverflowError: cannot convert float infinity to integer"]],
-      ["abc", ["error", 0, 0, 0, "ValueError: invalid literal for int() with base 10: 'abc'"]],
+      [NaN, ["ok", 0, 0, 0, null]],
+      [Infinity, ["ok", 0, 0, 0, null]],
+      ["abc", ["ok", 0, 0, 0, null]],
     ];
     const got: unknown[][] = [];
     for (const [form] of forms) got.push(await outcome({ input_tokens: form }));
@@ -369,22 +352,16 @@ describe("figures of the loop written to the run", () => {
   it("tool_limit_reached and ended_with_error form → run", async () => {
     const forms: [Dict, unknown[]][] = [
       [{ tool_limit_reached: true }, ["ok", 0, 0, 1, null]],
-      [{ tool_limit_reached: 1 }, ["ok", 0, 0, 1, null]],
-      [{ tool_limit_reached: "x" }, ["ok", 0, 0, 1, null]],
+      [{ tool_limit_reached: 1 }, ["ok", 0, 0, 0, null]],
+      [{ tool_limit_reached: "x" }, ["ok", 0, 0, 0, null]],
       [{ tool_limit_reached: 0 }, ["ok", 0, 0, 0, null]],
       [{ tool_limit_reached: null }, ["ok", 0, 0, 0, null]],
       [
         { ended_with_error: true },
         ["error", 0, 0, 0, "génération interrompue (erreur LLM) — réponse partielle conservée"],
       ],
-      [
-        { ended_with_error: 1 },
-        ["error", 0, 0, 0, "génération interrompue (erreur LLM) — réponse partielle conservée"],
-      ],
-      [
-        { ended_with_error: "x" },
-        ["error", 0, 0, 0, "génération interrompue (erreur LLM) — réponse partielle conservée"],
-      ],
+      [{ ended_with_error: 1 }, ["ok", 0, 0, 0, null]],
+      [{ ended_with_error: "x" }, ["ok", 0, 0, 0, null]],
       [{ ended_with_error: 0 }, ["ok", 0, 0, 0, null]],
     ];
     const got: unknown[][] = [];
@@ -395,5 +372,57 @@ describe("figures of the loop written to the run", () => {
   it("the list of runs of a routine reads back what was written", async () => {
     await outcome({ input_tokens: 4 });
     expect((await listRuns(t.base, 1, 1)).map((r) => r.input_tokens)).toEqual([4]);
+  });
+});
+
+describe("unreadable forms are traced without their value", () => {
+  let warnings: string[];
+  beforeEach(() => {
+    warnings = [];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 72_000_000);
+    brancherJournal(() => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (...a: unknown[]) => void warnings.push(a.join(" ")),
+      error: () => undefined,
+    }));
+  });
+  afterEach(() => {
+    brancherJournal(null);
+    vi.useRealTimers();
+  });
+
+  it("an MCP entry of the snapshot whose field is not text is skipped, naming no value", async () => {
+    const t = ouvrirBaseDeTest("sqlite");
+    await initialiserBase(t.base);
+    try {
+      const settings = parseStoredSettings({
+        mcp_servers: [{ id: "h1", name: "Wiki", type: "http", url: "http://w.example.com/m" }],
+      }).settings;
+      expect(
+        await rehydrateMcpSecrets(t.base, [{ id: "h1", url: ["SECRET-FORM"] }], settings, false, 1),
+      ).toEqual([]);
+      expect(warnings.join("\n")).toContain("MCP entry of the snapshot skipped");
+      expect(warnings.join("\n")).not.toContain("SECRET-FORM");
+    } finally {
+      await t.fermer();
+    }
+  });
+
+  it("a stored webhook filter key of another form is reported by its key", () => {
+    expect(readWebhookFilter({ events: [7], branch: ["SECRET-FORM"], repo: 5 })).toEqual({
+      events: [],
+      eventsDeclared: true,
+      branch: undefined,
+      repo: undefined,
+    });
+    const text = warnings.join("\n");
+    expect([
+      text.includes("webhook_filter.events"),
+      text.includes("webhook_filter.branch"),
+      text.includes("webhook_filter.repo"),
+    ]).toEqual([true, true, true]);
+    expect(text).not.toContain("SECRET-FORM");
   });
 });

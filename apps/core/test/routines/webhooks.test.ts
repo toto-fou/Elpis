@@ -4,7 +4,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
 
-import { ErreurPython, pyJsonLoads } from "@elpis/common";
+import { pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -60,11 +60,22 @@ describe("résumé d'événement et branche (vecteurs purs)", () => {
     const payload = pyJsonLoads(texte) as Dict;
     const attendu = V.resultats_resumes[i];
     if (astral(texte)) return;
-    if (attendu && "erreur" in attendu) {
-      expect(() => resumeEvenement(event, payload)).toThrow(ErreurPython);
+    const lu = { resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) };
+    // Fields of the wrong type read as absent: the recorded Python spellings (`None`, `True`, `1.0`, `1.5`) are retired, and a blank commit message adds no line instead of failing.
+    const CHANGED: Record<number, (recorded: string) => string> = {
+      4: (r) => r.replace("pull request #None:", "pull request #?:").replace("\n- action: {'a': [1]}", ""),
+      6: () => "- type: push",
+      8: (r) => r.replace("#1.0:", "#?:"),
+      9: (r) => r.replace("#True:", "#?:"),
+      10: () => "- type: push",
+    };
+    const change = CHANGED[i];
+    if (change !== undefined) {
+      expect(lu.resume).toBe(change(attendu && "resume" in attendu ? attendu.resume : ""));
+      if (attendu && "branche" in attendu) expect(lu.branche).toBe(attendu.branche);
       return;
     }
-    expect({ resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) }).toEqual(attendu);
+    expect(attendu && "resume" in attendu ? lu : "erreur").toEqual(attendu);
   });
 });
 
@@ -241,7 +252,7 @@ describe("livraison : cas hors vecteurs", () => {
     }
   });
 
-  it("résumé qui lève (message de commit blanc) : 500 sans marque de dédup, la relivraison n'est pas « duplicate »", async () => {
+  it("blank commit message: delivery accepted without a last-commit line, the redelivery is a duplicate", async () => {
     const banc = await monterBanc("sqlite");
     try {
       const brut = Buffer.from(JSON.stringify({ head_commit: { message: "  " } }));
@@ -255,8 +266,13 @@ describe("livraison : cas hors vecteurs", () => {
           headers: { "x-gitea-signature": sig, "x-gitea-delivery": "d-x" },
           payload: brut,
         });
-      expect([(await livrer()).statusCode, (await livrer()).statusCode]).toEqual([500, 500]);
-      expect(await banc.t.base.valeurs("SELECT delivery_id FROM editor_webhook_deliveries")).toEqual([]);
+      const [premiere, seconde] = [await livrer(), await livrer()];
+      expect([premiere.statusCode, seconde.statusCode, seconde.json()]).toEqual([
+        202,
+        202,
+        { ok: true, duplicate: true },
+      ]);
+      expect(banc.lancements.map(([, , contexte]) => contexte)).toEqual(["- type: unknown"]);
     } finally {
       await banc.app.close();
       await banc.t.fermer();

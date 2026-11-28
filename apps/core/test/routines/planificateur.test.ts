@@ -239,7 +239,7 @@ describe("lancement", () => {
         source: "webhook",
         userId: 1,
         routineId: Number(r["id"]),
-        chatId: P.runChatKey(r["id"], runId),
+        chatId: P.runChatKey(r.id, runId as number),
         model: "m1",
       },
     ]);
@@ -327,7 +327,7 @@ describe("exécuteur", () => {
       null,
       slot,
       null,
-      P.runChatKey(r["id"], runId),
+      P.runChatKey(r.id, runId),
       config.LLAMA_MODEL,
       false,
     ]);
@@ -851,7 +851,7 @@ describe("réhydratation des serveurs MCP du snapshot", () => {
     expect(await P.rehydrateMcpSecrets(b, sentinelle, parseStoredSettings({}).settings)).toEqual([
       { type: "stdio", name: "Outils Locaux", command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
     ]);
-    expect(await P.rehydrateMcpSecrets(b, null, null)).toEqual([]);
+    expect(await P.rehydrateMcpSecrets(b, [], null)).toEqual([]);
   });
 
   it("serveur perso apparié par id, puis url, puis nom (secret relu au coffre et ré-injecté)", async () => {

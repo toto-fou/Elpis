@@ -114,11 +114,16 @@ describe("fonctions pures du planificateur (vecteurs Python)", () => {
     expect(keys.map(([r, n]) => P.runChatKey(r as number, n as number))).toEqual(keys.map((c) => c[2]));
   });
 
-  it("minutes non évaluées : arithmétique murale naïve, clé illisible refusée", () => {
-    expect(P.minutesNonEvaluees(new Date(2026, 5, 12, 10, 3, 0, 50), "2026-06-12T09:59")).toBe(3);
-    expect(P.minutesNonEvaluees(new Date(2026, 5, 12, 10, 0, 0, 50), "2026-06-12T09:59")).toBe(0);
-    expect(P.minutesNonEvaluees(new Date(2026, 5, 12, 9, 58, 0, 50), "2026-06-12T09:59")).toBe(-2);
-    expect(() => P.minutesNonEvaluees(new Date(), "2026-06-12 09:59")).toThrow(/does not match format/u);
+  it("minutes non évaluées : arithmétique murale naïve", () => {
+    expect(P.minutesNonEvaluees(new Date(2026, 5, 12, 10, 3, 0, 50), new Date(2026, 5, 12, 9, 59, 20))).toBe(
+      3,
+    );
+    expect(P.minutesNonEvaluees(new Date(2026, 5, 12, 10, 0, 0, 50), new Date(2026, 5, 12, 9, 59, 20))).toBe(
+      0,
+    );
+    expect(P.minutesNonEvaluees(new Date(2026, 5, 12, 9, 58, 0, 50), new Date(2026, 5, 12, 9, 59, 20))).toBe(
+      -2,
+    );
     expect(P.cleMinute(new Date(2026, 0, 2, 3, 4, 5))).toBe("2026-01-02T03:04");
     expect([P.delaiProchainTick(1_781_251_139.99), P.delaiProchainTick(1_781_251_110.25)]).toEqual([
       1.05, 29.8,

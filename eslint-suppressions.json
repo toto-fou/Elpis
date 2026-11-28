@@ -1297,7 +1297,7 @@
   },
   "apps/core/src/voice/client.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/core/src/voice/config.ts": {
@@ -1312,7 +1312,7 @@
   },
   "apps/core/src/voice/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 9
     }
   },
   "apps/core/src/voice/texte.ts": {

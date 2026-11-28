@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/reprise-raisonnement.ts — reprise in-run d'un raisonnement ou d'une rédaction coupés par le plafond : décisions, queue de messages, usage cumulé (pur). */
-import { ErreurPython, veritePy, poserCle, estDict, intPy, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -63,15 +63,12 @@ export interface EtatReprise {
   hadToolCalls?: boolean;
   resumesDone?: number;
   ctxSize?: number | null;
-  windowTokens?: number | null;
+  windowTokens?: number;
 }
 
 /** Refus si l'occupation réelle mesurée plus la marge atteint la fenêtre ; rien n'est refusé sur une mesure absente. */
-function fenetrePleine(
-  ctxSize: number | null | undefined,
-  windowTokens: number | null | undefined,
-): string | null {
-  const fenetre = intPy(veritePy(windowTokens) ? windowTokens : 0);
+function fenetrePleine(ctxSize: number | null | undefined, windowTokens: number | undefined): string | null {
+  const fenetre = Math.trunc(windowTokens ?? 0);
   if (ctxSize && ctxSize > 0 && fenetre > 0 && fenetre + RESUME_HEADROOM_TOKENS >= ctxSize)
     return `fenêtre d'inférence pleine (${fenetre} + ${RESUME_HEADROOM_TOKENS} ≥ n_ctx=${ctxSize})`;
   return null;
@@ -124,29 +121,4 @@ export function shouldAutoResume(
   if (pleine) return [false, pleine];
   const suffixe = e.partial ? " — après coupure transport" : "";
   return [true, `reprise ${resumesDone + 1}/${LLAMA_THINK_RESUME_MAX}${suffixe}`];
-}
-
-function entierOuZero(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
-}
-
-/** Usage cumulé des segments : `completion_tokens` et `total_tokens` s'additionnent, le reste (prompt…) vient du dernier segment. */
-export function mergeSegmentUsage<A>(acc: A, seg: unknown): A | Dict {
-  if (!estDict(seg) || Object.keys(seg).length === 0) return acc;
-  if (!estDict(acc) || Object.keys(acc).length === 0) return { ...seg };
-  const sortie: Dict = { ...acc };
-  for (const [k, v] of Object.entries(seg)) {
-    if (k !== "completion_tokens" && k !== "total_tokens") {
-      poserCle(sortie, k, v);
-      continue;
-    }
-    try {
-      poserCle(sortie, k, entierOuZero(Object.hasOwn(sortie, k) ? sortie[k] : null) + entierOuZero(v));
-    } catch (err) {
-      if (!(err instanceof ErreurPython) || (err.type !== "TypeError" && err.type !== "ValueError"))
-        throw err;
-      poserCle(sortie, k, v);
-    }
-  }
-  return sortie;
 }

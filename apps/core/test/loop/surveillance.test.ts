@@ -9,6 +9,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import type { Dict } from "@elpis/common";
 
+import { readReportedTimings, readReportedUsage } from "../../src/llm/usage";
 import { recordLlmCall, report, watchLlmCall, watchToolCall } from "../../src/loop/surveillance";
 import { lireVecteurs } from "../vecteurs-moteur";
 
@@ -40,8 +41,8 @@ const versAppel = (a: Appel) => ({
   model: a.model,
   messages: a.messages,
   toolsPayload: a.tools_payload,
-  usage: a.usage,
-  timings: a.timings,
+  usage: readReportedUsage(a.usage),
+  timings: readReportedTimings(a.timings),
   fit: a.fit,
 });
 
@@ -51,10 +52,15 @@ const RETIRED_CALLS = new Set([
   114, 125, 126, 138, 139, 140, 143, 147, 149, 151, 156, 159,
 ]);
 
+const hasFractionalCount = (t: Dict | null): boolean =>
+  t !== null &&
+  Object.entries(t).some(([k, v]) => k.endsWith("_n") && typeof v === "number" && !Number.isInteger(v));
+
 describe("traceur contexte/perf", () => {
   it("enregistrement d'un appel identique au Python (extraits, marqueurs, cache KV)", () => {
     V.appels.forEach((a, i) => {
-      if (RETIRED_CALLS.has(i)) return;
+      // Retired: a token count with a fractional part (llama-server sends integers).
+      if (RETIRED_CALLS.has(i) || hasFractionalCount(a.timings)) return;
       process.env["LLAMA_WATCH_FULL"] = a.full ? "1" : "";
       expect(recordLlmCall(versAppel(a))).toStrictEqual(V.enregistrements[i]);
     });
@@ -65,7 +71,8 @@ describe("traceur contexte/perf", () => {
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));
     const f = path.join(d, "watch.ndjson");
     writeFileSync(f, V.lignes.map((l) => JSON.stringify(l)).join("\n") + "\n");
-    expect(report([f, path.join(d, "absent.ndjson")])).toBe(V.rapport);
+    // A missing iteration is written as JSON null, not as Python's None.
+    expect(report([f, path.join(d, "absent.ndjson")])).toBe(V.rapport.replaceAll("iter=None", "iter=null"));
     expect(report([])).toBe("aucun record (fichiers vides ou LLAMA_WATCH inactif)");
   });
 

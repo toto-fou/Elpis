@@ -16,13 +16,13 @@ import type { Dict } from "@elpis/common";
 import type { LlamaChatFn } from "../context/compresseur";
 import type { Priorite } from "../llm/scheduler";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
+import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { splitOrphanThinkClose } from "./chat-commun";
 import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";
 import { fileLlm, recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
-import { cacheRapporte } from "./usage-requete";
 
 const log = journal("boucle.appels-uniques");
 
@@ -102,6 +102,7 @@ export async function llamaChatStreamTokens(
   const choix = ((reponse["choices"] as Dict[] | undefined) ?? [{}])[0] ?? {};
   const message = (choix["message"] || {}) as Dict;
   const usage = (reponse["usage"] || {}) as Dict;
+  const reported = readReportedUsage(usage);
   const finish = choix["finish_reason"] ?? "";
   const brut = pensees.join("");
   let pensee = brut.trim();
@@ -124,13 +125,13 @@ export async function llamaChatStreamTokens(
   recordTurnUsage({
     model: modele,
     path: "classic",
-    inputTokens: Number(usage["prompt_tokens"] ?? 0),
-    outputTokens: Number(usage["completion_tokens"] ?? 0),
-    submittedTokens: Number(usage["prompt_tokens"] ?? 0),
+    inputTokens: reported.prompt,
+    outputTokens: reported.completion,
+    submittedTokens: reported.prompt,
     thinkingTokens: 0,
     usage,
     cacheReportedCalls:
-      Number(usage["prompt_tokens"] ?? 0) > 0 && cacheRapporte(usage, reponse["timings"]) ? 1 : 0,
+      reported.prompt > 0 && cacheReported(reported, readReportedTimings(reponse["timings"])) ? 1 : 0,
     durationMs: Math.trunc(performance.now() - debut),
     iterations: 1,
     status: partiel ? "aborted" : "ok",

@@ -11,11 +11,9 @@ import {
   clesOrdonnees,
   decoderJsonPy,
   ErreurJsonPy,
-  ErreurPython,
   estDict,
   estErreurAnnulation,
   formatGabarit,
-  intPy,
   jsonLoads,
   nomTypePy,
   normpathPy,
@@ -43,6 +41,7 @@ import {
 } from "../context/elagage";
 import { currentEngine } from "../llm/moteurs";
 import { reflexionDuTourRendue } from "../llm/parametres";
+import type { ReportedUsage } from "../llm/usage";
 import { noterObservation, outilsEnTexteDeclares } from "../llm/sonde-moteur";
 import { journal } from "../journal";
 import { isJsonReadError } from "./json-errors";
@@ -345,21 +344,10 @@ export function detectActionCycle(buffer: string[], signature: string, threshold
 }
 
 /** Fenêtre pleine (`true`), plafond de sortie (`false`) ou indécidable (`null`) pour une coupe `length`. */
-export function lengthCutIsCtxFull(usage: unknown, ctxSize: number | null | undefined): boolean | null {
-  let pt: number;
-  let ct: number;
-  let nCtx: number;
-  try {
-    const u = estDict(usage) ? usage : {};
-    pt = intPy(u["prompt_tokens"] || 0);
-    ct = intPy(u["completion_tokens"] || 0);
-    nCtx = intPy(ctxSize || 0);
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return null;
-  }
-  if (nCtx <= 0 || pt <= 0) return null;
-  return pt + ct >= Math.trunc(nCtx * CTX_FULL_RATIO);
+export function lengthCutIsCtxFull(usage: ReportedUsage, ctxSize: number | null | undefined): boolean | null {
+  const window = typeof ctxSize === "number" && ctxSize > 0 ? Math.trunc(ctxSize) : 0;
+  if (usage.unreadable || window <= 0 || usage.prompt <= 0) return null;
+  return usage.prompt + usage.completion >= Math.trunc(window * CTX_FULL_RATIO);
 }
 
 export class CycleGuard {
@@ -682,7 +670,7 @@ export class TruncationGuard {
     ctx: RunContext,
     rec: RunRecord,
     workingMessages: Dict[],
-    o: { usage: Dict; iterClean: string; iteration: number; citationPossible?: boolean },
+    o: { usage: ReportedUsage; iterClean: string; iteration: number; citationPossible?: boolean },
   ): Promise<boolean> {
     const plein = lengthCutIsCtxFull(o.usage, rec.ctxSize);
     await handleTruncatedToolCall(ctx, workingMessages, o.iterClean, o.iteration, {

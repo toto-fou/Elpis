@@ -5,6 +5,7 @@ import "./environnement-fournisseurs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type * as ModuleTokens from "../../src/context/tokens";
+import { readReportedUsage } from "../../src/llm/usage";
 import { lireVecteurs } from "../vecteurs-moteur";
 import { FauxServeur, portFerme } from "./faux-serveur";
 import { moteurFrais, urlLlama } from "./moteur-frais";
@@ -16,7 +17,6 @@ vi.mock("../../src/context/tokens", async (importOriginal) => {
 });
 
 interface VecteursRaisonnement {
-  entiers: { valeur: unknown; entier: number | null }[];
   natifs: { usage: unknown; tokens: number | null }[];
   estimations: { ratio: number | null; texte: string | null; modele: string | null; tokens: number }[];
   mesures: {
@@ -51,10 +51,9 @@ afterEach(() => {
 
 describe("tokens de réflexion (vecteurs Python)", () => {
   it("entier positif, usage déclaré (niché puis plat), estimation au ratio mesuré", () => {
-    for (const c of V.entiers)
-      expect(m.raisonnement.posInt(c.valeur), JSON.stringify(c.valeur)).toBe(c.entier);
-    for (const c of V.natifs)
-      expect(m.raisonnement.nativeReasoningTokens(c.usage), JSON.stringify(c.usage)).toBe(c.tokens);
+    // Retired: a count written with a fractional part (the recorded value is its integer part).
+    for (const c of V.natifs.filter((c) => !/\d\.\d/u.test(JSON.stringify(c.usage))))
+      expect(readReportedUsage(c.usage).reasoning, JSON.stringify(c.usage)).toBe(c.tokens);
     // Retired: estimates of astral text, recorded in code points (UTF-16 units now).
     for (const c of V.estimations.filter((c) => !/[\u{10000}-\u{10ffff}]/u.test(c.texte ?? ""))) {
       m.tokens.measuredRatio.clear();
@@ -77,8 +76,8 @@ describe("tokens de réflexion (vecteurs Python)", () => {
       const r = await m.cible.useLlmTarget(cible, () =>
         m.raisonnement.measureThinkingTokens(c.texte, {
           modelId: "m",
-          usage: c.usage,
-          outputTokens: c.sortie,
+          reasoning: readReportedUsage(c.usage).reasoning,
+          outputTokens: typeof c.sortie === "number" ? c.sortie : undefined,
         }),
       );
       expect(r, JSON.stringify({ ...c, texte: c.texte?.slice(0, 20), mesure: undefined })).toEqual(c.mesure);

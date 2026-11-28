@@ -517,7 +517,7 @@ describe("paramètres du parent et bloc du harnais", () => {
     for (const cle of ["writable_paths", "missing_fields", "allow_submit"])
       expect(meta).not.toHaveProperty(cle);
     const n = recus.length;
-    // `inherit: 1` is read as true now (the lax boolean): 2 stays refused.
+    // `inherit: 1` reads as true (the lax boolean): 2 is refused.
     for (const args of [{ max_seconds: 5 }, { read_only: "oui" }, { inherit: 2 }])
       expect(
         JSON.parse(await appeler({ subagent_type: "implement", prompt: "x", ...args })),

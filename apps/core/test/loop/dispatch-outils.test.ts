@@ -127,10 +127,10 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
 
   it("préparation des lots natif (arguments, erreurs exactes) et texte (ids legacy, appels synthétiques)", async () => {
     /** Argument text that decodes to JSON that is no object (an array, a number, text or a boolean). */
-    const nonObjectText = (brut: unknown): boolean => {
-      if (typeof brut !== "string") return false;
+    const nonObjectText = (raw: unknown): boolean => {
+      if (typeof raw !== "string") return false;
       try {
-        const v: unknown = JSON.parse(brut);
+        const v: unknown = JSON.parse(raw);
         return v !== null && (typeof v !== "object" || Array.isArray(v));
       } catch (e) {
         if (!(e instanceof SyntaxError)) throw e;
@@ -138,7 +138,7 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
       }
     };
     for (const r of V.rounds) {
-      // Retired: such text, and on the text channel a decoded value that is no object, now get the correction instead of running with no argument (the characterization pins them).
+      // Retired rows: such text, and on the text channel a decoded value that is no object, get the correction (the characterization pins them).
       const nativeRetired = nonObjectText(r.brut);
       const textRetired =
         nativeRetired || (typeof r.brut !== "string" && r.brut !== null && !estDict(r.brut));

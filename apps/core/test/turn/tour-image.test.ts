@@ -347,8 +347,8 @@ async function jouer(sc: Scenario, idsPar: Map<string, string[]>): Promise<Dict>
   };
 }
 
-/** A recorded call in the form that makes the same call now (decision 4 refuses the recorded one; the characterization pins that): an image count "deux" is 1, 2.7 is 2, a ratio not listed is the default, arguments that are no object are an empty prompt. */
-function sameCallNow(a: unknown): Dict {
+/** A recorded call in the form the tool reads as the recorded call was read (decision 4 refuses the recorded form; the characterization pins that): an image count "deux" is 1, 2.7 is 2, a ratio not listed is the default, arguments that are no object are an empty prompt. */
+function equivalentCall(a: unknown): Dict {
   if (!estDict(a)) return { prompt: "" };
   const out: Dict = { ...a };
   if (out["n"] === "deux") out["n"] = 1;
@@ -380,7 +380,7 @@ async function essayerOutil(cas: Cas): Promise<Dict> {
         ecrireConfig({ ...(cas.config ?? {}), ...(a[1] as Dict) });
         continue;
       }
-      resultats.push(await g.handler(sameCallNow(a)));
+      resultats.push(await g.handler(equivalentCall(a)));
     }
   return {
     definition: g ? fil(g.definition) : null,

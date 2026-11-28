@@ -31,7 +31,7 @@ import {
 
 const parameters = (definition: Readonly<Dict>): unknown => (definition["function"] as Dict)["parameters"];
 
-/** Read as absent when null, as each of these tools did before its schema. */
+/** Arguments these tools read as absent when null (their reading kept, see decisions-4.4.md). */
 const nullAsAbsent = (...names: string[]): string[] => names.map((n) => `${n}: null accepted, not published`);
 
 describe("built-in tools: argument schemas agree with their published definitions", () => {
@@ -46,7 +46,7 @@ describe("built-in tools: argument schemas agree with their published definition
       "ask_user",
       definitionOutilQuestion(),
       askUserArgumentsSchema,
-      // A list written as text or a single question reads as a list (kept as before; the questions are then read by the tool).
+      // A list written as text or a single question reads as a list (decision 9); the questions are then read by the tool.
       ['"__probe__"', "7", "1.5", "true", "{}"].map((v) => `questions: ${v} accepted, not published`),
     ],
     [

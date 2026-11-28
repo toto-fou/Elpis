@@ -441,7 +441,7 @@ describe("task and its channel", () => {
     fix(`max_seconds: expected an integer of at least 30, got ${got}`);
   const ARGS = '"subagent_type": "implement", "prompt": "x", "description": "d"';
 
-  // Retired: a non-text value spelled as Python would; an absent or null prompt now names the argument instead of empty_prompt.
+  // Retired: a non-text value spelled as Python would; an absent or null prompt gets the schema's correction, not empty_prompt.
   it("description, prompt, subagent_type, task_id: text, trimmed (absent or null description and agent type empty); an exact agent type", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       [`{${ARGS}}`, launched()],
@@ -499,7 +499,7 @@ describe("task and its channel", () => {
     for (const [json, expected] of table) expect(await task(json), json).toStrictEqual(expected);
   });
 
-  // Changed: read_only, inherit and background read the lax boolean words and 0/1 (background="true" no longer runs in the foreground).
+  // Changed: read_only, inherit and background read the lax boolean words and 0/1 (background="true" starts a background run).
   it("read_only, inherit, background: true or false (lax forms), null or absent false; anything else refused", async () => {
     const NO_BACKGROUND = refusal(
       "not_available_here",

@@ -146,7 +146,7 @@ describe("agent_save", () => {
       expect(r, message).toMatchObject({ ok: false, error: "invalid_argument", retryable: true });
       expect(String(r["message"])).toContain(message);
     }
-    // The schema's corrections: the envelope of every tool ("yes" is now read as true).
+    // The schema's corrections: the envelope of every tool ("yes" reads as true, "maybe" is refused).
     const schema: [Dict, string][] = [
       [{ ...BON, enabled: true }, "enabled: unknown argument (accepted: name, description, prompt,"],
       [{ ...BON, max_iters: 0 }, "max_iters: expected an integer from 1 to 200, got 0"],

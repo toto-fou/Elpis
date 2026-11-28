@@ -2,7 +2,7 @@
 /** packages/http/src/corps-borne.ts — corps lu en flux avant tout analyseur, borné, après les contrôles que Python fait avant de le lire. */
 import { Readable } from "node:stream";
 
-import { HttpError } from "@elpis/common";
+import { HttpError, integerFromText } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 export interface Borne {
@@ -37,7 +37,7 @@ export function crochetBorne(
 ): (requete: FastifyRequest, reponse: FastifyReply, charge: AsyncIterable<unknown>) => Promise<Readable> {
   return async (requete, reponse, charge) => {
     const brute = requete.headers["content-length"];
-    const annonce = brute !== undefined && /^\d+$/u.test(brute) ? Number(brute) : null;
+    const annonce = integerFromText(brute ?? "", { trim: false, sign: "none", unbounded: true }) ?? null;
     if ((await borne.avant?.(requete, reponse)) === false) {
       lus.set(requete, Buffer.alloc(0));
       delete requete.headers["content-length"];

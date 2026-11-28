@@ -75,9 +75,9 @@ function avecSecretsMasques(corps: string | undefined): string | undefined {
 }
 
 /** The file text of a config-file reply in one spelling (see `configSpelling`); any other reply as is. */
-function configFileReply(e: { m?: string; u?: string }, statut: number, corps: string): string {
-  if (e.m !== "GET" || !e.u?.startsWith("/api/admin/config-file") || statut !== 200) return corps;
-  const { content } = JSON.parse(corps) as { content: string };
+function configFileReply(e: { m?: string; u?: string }, status: number, body: string): string {
+  if (e.m !== "GET" || !e.u?.startsWith("/api/admin/config-file") || status !== 200) return body;
+  const { content } = JSON.parse(body) as { content: string };
   return JSON.stringify({ content: configSpelling(content) });
 }
 

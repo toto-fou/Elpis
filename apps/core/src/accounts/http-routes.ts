@@ -23,7 +23,6 @@ import {
   getPy,
   HttpError,
   pyJsonDumps,
-  pyJsonLoads,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -77,11 +76,11 @@ export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): 
   return uid;
 }
 
-/** `read_config_json()` en valeurs Python : objet de config.json, `{}` s'il manque, est illisible ou n'est pas un objet. */
+/** `read_config_json()`: the object of config.json, `{}` when it is missing, unreadable or not an object. */
 export async function lireConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
   if (!(await existe(chemin))) return {};
   try {
-    const v = pyJsonLoads(await lireTextePy(chemin));
+    const v: unknown = JSON.parse(await lireTextePy(chemin));
     return estDict(v) ? v : {};
   } catch (e) {
     warnThrottled("[accounts] config.json unreadable, using {}", e);
@@ -92,7 +91,7 @@ export async function lireConfigInstance(chemin: string = config.CONFIG_JSON_PAT
 const PEREMPTION_MS = 1000;
 let cacheInstance: { cle: string; valeur: Dict; a: number } | null = null;
 
-/** `config_view()` en valeurs Python : relu si la clé `stat` change ou après une seconde ; vue partagée, jamais modifiée. */
+/** `config_view()`: re-read when the `stat` key changes or after a second; a shared view, never modified. */
 export async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
   let st: BigIntStats;
   try {
@@ -114,14 +113,14 @@ export async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH
 export async function lireJsonFichier(chemin: string): Promise<unknown> {
   if (!(await existe(chemin))) return {};
   try {
-    return pyJsonLoads(await lireTextePy(chemin));
+    return JSON.parse(await lireTextePy(chemin)) as unknown;
   } catch (e) {
     warnThrottled("[accounts] JSON file unreadable, using {}", e);
     return {};
   }
 }
 
-/** `_write_json_atomic` : `json.dumps(indent=2, ensure_ascii=False)` dans `<fichier>.tmp` puis renommage. */
+/** `_write_json_atomic`: `<file>.tmp` then a rename; the account config sent by the browser is decoded with float wrappers and long integers, so it is written by the serializer paired with that decoder. */
 export function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
   const octets = encodeUtf8Strict(pyJsonDumps(valeur, { ensureAscii: false, indent: 2 }));
   mkdirSync(dirname(chemin), { recursive: true });

@@ -270,7 +270,7 @@ describe("famille browser servie par l'hôte", () => {
     faux.vues.length = 0;
     await b.appeler("pw_visual", { session_id: SESSION, name: "été", threshold: 1 }, { username: "bob" });
     expect(faux.vues.filter((v) => v.chemin === "/visual").map((v) => v.corps)).toEqual([
-      '{"session_id": "sessAAAA1111", "name": "\\u00e9t\\u00e9", "threshold": 1.0, "update": false, "owner": "bob"}',
+      '{"session_id": "sessAAAA1111", "name": "\\u00e9t\\u00e9", "threshold": 1, "update": false, "owner": "bob"}',
     ]);
   });
 

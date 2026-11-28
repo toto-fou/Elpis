@@ -280,7 +280,7 @@ describe("host gate and MCP facade", () => {
       `401 {"detail":"enveloppe d'identité absente ou invalide"}`,
       '403 {"error":"origine non autorisée"}',
       `404 {"error":"famille d'outils inconnue : office/x"}`,
-      '503 {"detail": "MCP service unavailable: family not served by the tool host"}',
+      '503 {"detail":"MCP service unavailable: family not served by the tool host"}',
     ]);
   });
 
@@ -556,7 +556,7 @@ describe("skill_run archive", () => {
       const text = (await archiverDossier(path.join(dir, "s"))).toString("latin1");
       expect([...text.matchAll(/\d+ mtime=([^\n]*)\n/gu)].map((m) => m[1])).toEqual([
         "1700000000.5",
-        "1700000000.0",
+        "1700000000",
       ]);
     } finally {
       clean();

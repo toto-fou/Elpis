@@ -3,7 +3,7 @@
 import { AsyncResource } from "node:async_hooks";
 
 import { ipDuClient } from "@elpis/auth";
-import { pyJsonDumps, trimEndChars, trimStartChars } from "@elpis/common";
+import { trimEndChars, trimStartChars } from "@elpis/common";
 import { cheminDecode, premierEntete } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
 import {
@@ -53,21 +53,21 @@ export function estAscii(texte: string): boolean {
   return [...texte].every((c) => c.charCodeAt(0) < 0x80);
 }
 
-/** Réponse de refus comme `_reject` : `json.dumps` (UTF-8 brut), `WWW-Authenticate: Bearer` sur un 401. */
+/** Refusal reply `{"detail"}` as compact JSON in UTF-8, with `WWW-Authenticate: Bearer` on a 401. */
 function rejeter(reponse: FastifyReply, statut: number, detail: string): FastifyReply {
   if (statut === 401) void reponse.header("www-authenticate", "Bearer");
   return reponse
     .code(statut)
     .type("application/json; charset=utf-8")
-    .send(pyJsonDumps({ detail }, { ensureAscii: false }));
+    .send(JSON.stringify({ detail }));
 }
 
-/** 403 `{"error"}` (McpGateASGI) ou 404 `{"error"}` (FamilyScopeASGI), écrits comme `json.dumps`. */
+/** 403 `{"error"}` (origin refused) or 404 `{"error"}` (unknown family), as compact JSON. */
 function refusMcp(reponse: FastifyReply, statut: number, erreur: string): FastifyReply {
   return reponse
     .code(statut)
     .type("application/json; charset=utf-8")
-    .send(pyJsonDumps({ error: erreur }, { ensureAscii: false }));
+    .send(JSON.stringify({ error: erreur }));
 }
 
 /** Ce que le montage `/` du service MCP répond à un chemin sans route : 404 en texte. */

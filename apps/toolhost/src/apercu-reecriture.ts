@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-reecriture.ts — références absolues-racine d'une page en aperçu (preview_rewrite.py) : réécrites vers le résolveur `~r/d<dossier>/<chemin>` du jeton. */
-import { BLANC_PY, motifPy, pyJsonDumps, quotePy, trimChars } from "@elpis/common";
+import { BLANC_PY, motifPy, quotePy, trimChars } from "@elpis/common";
 import { desechapper } from "@elpis/http";
 
 export const RESOLVER = "~r";
@@ -53,7 +53,7 @@ function finDeTete(t: string): number {
 /** Attributs, CSS, puis le script qui redirige `fetch`/`XMLHttpRequest`, juste après `<head…>` (sinon en tête). */
 export function rewriteHtml(texte: string, base: string): string {
   const t = rewriteCss(prefixer(texte, ATTR, base), base);
-  const shim = SHIM.replace("%s", () => pyJsonDumps(base));
+  const shim = SHIM.replace("%s", () => JSON.stringify(base));
   const fin = finDeTete(t);
   return fin < 0 ? shim + t : t.slice(0, fin) + shim + t.slice(fin);
 }

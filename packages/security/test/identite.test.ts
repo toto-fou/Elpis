@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/security/test/identite.test.ts — enveloppes Python vérifiées, reproduites à l'octet près du type ajouté ; audience refusée ; registre. */
+import { createHmac } from "node:crypto";
+
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -12,6 +14,7 @@ import {
   identityAsRow,
   identityFromDict,
   identityToDict,
+  MissingServiceTokenError,
   remember,
   resolveForcedNetworkProfileId,
   resolveNetworkProfileId,
@@ -350,6 +353,36 @@ describe("comportement porté des tests pytest", () => {
     expect(verifyClaims(tok, "cle", { aud: DELEGATION_AUDIENCE, now: Date.now() / 1000 + 600 })).toBeNull();
     expect(verifyClaims(tok, "cle", { aud: "elpis-sandbox" })).toBeNull();
     expect(() => signClaims({}, "", { aud: "x" })).toThrow(/jeton de service absent/);
+  });
+});
+
+/** `<payload>.<mac>` MACed with `key` as given, without the signer's refusal of an empty key. */
+function envelopeMacedWith(key: string, payload: Record<string, unknown>): string {
+  const body = Buffer.from(JSON.stringify(payload), "utf8");
+  const mac = createHmac("sha256", key).update(body).digest();
+  return `${body.toString("base64url")}.${mac.toString("base64url")}`;
+}
+
+describe("empty service token", () => {
+  const ts = Date.now() / 1000;
+  const identity = { user_id: 7, username: "hugo", typ: "identite", ts };
+  const claims = { sub: "alice", aud: DELEGATION_AUDIENCE, ts };
+
+  it("an envelope MACed with an empty key never verifies, whatever form the missing key takes", () => {
+    // The same construction verifies under a real key: the refusals below come from the empty key alone.
+    expect(verify(envelopeMacedWith("svc", identity), "svc")?.username).toBe("hugo");
+    expect(verifyClaims(envelopeMacedWith("svc", claims), "svc", { aud: DELEGATION_AUDIENCE })?.["sub"]).toBe(
+      "alice",
+    );
+    for (const key of ["", null, undefined]) {
+      expect(verify(envelopeMacedWith("", identity), key), String(key)).toBeNull();
+      expect(verifyClaims(envelopeMacedWith("", claims), key, { aud: DELEGATION_AUDIENCE }), String(key)).toBeNull();
+    }
+  });
+
+  it("signing with an empty key is refused", () => {
+    expect(() => sign(creerIdentite({ user_id: 7, username: "hugo" }), "")).toThrow(MissingServiceTokenError);
+    expect(() => signClaims({ sub: "alice" }, "", { aud: DELEGATION_AUDIENCE })).toThrow(MissingServiceTokenError);
   });
 });
 

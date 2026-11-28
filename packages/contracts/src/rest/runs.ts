@@ -122,10 +122,13 @@ export const schemaReponseAnnulation = z.object({ status: z.literal("cancelled")
 export const schemaCorpsAnnulationTache = z.object({ child_id: z.string() });
 export const schemaReponseAnnulationTache = z.object({ status: z.literal("cancelled"), active: z.boolean() });
 
-export const schemaCorpsFinRaisonnement = z.object({ chat_id: z.string() });
+/** An absent or empty `chat_id` answers `no_chat`. */
+export const schemaCorpsFinRaisonnement = z.object({ chat_id: z.string().optional() });
 /** `reason` vide si `ok` ; sinon `no_chat`, `disabled`, `no_active_completion`, `unsupported` ou `engine_refused`. */
 export const schemaReponseFinRaisonnement = z.object({ ok: z.boolean(), reason: z.string() });
 
+/** The obsolete route echoes `messages` as sent (an absent key echoes `[]`). */
+export const schemaCorpsCompressionObsolete = z.object({ messages: z.unknown().optional() });
 /** Route obsolète : les messages reviennent tels quels, la compression se fait pendant le flux. */
 export const schemaReponseCompressionObsolete = z.object({
   ok: z.literal(true),

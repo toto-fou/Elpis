@@ -25,5 +25,11 @@ export const routes: readonly ContratRoute[] = [
     runs.schemaReponseFinRaisonnement,
     runs.schemaCorpsFinRaisonnement,
   ),
-  c("runs", "POST", "/api/chat/compress", runs.schemaReponseCompressionObsolete),
+  c(
+    "runs",
+    "POST",
+    "/api/chat/compress",
+    runs.schemaReponseCompressionObsolete,
+    runs.schemaCorpsCompressionObsolete,
+  ),
 ];

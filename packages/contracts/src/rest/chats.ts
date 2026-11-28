@@ -31,8 +31,6 @@ export type MetaOutils = z.infer<typeof schemaMetaOutils>;
 
 /** `error` d'un message assistant dont le tour a échoué : message, détail technique, genre (`kind` de l'événement `error`). */
 export const schemaErreurTour = z.object({ text: z.string(), detail: z.string(), kind: z.string() });
-/** Message tel que le front l'enregistre ; à valider un par un : le serveur garde tel quel ce qu'il reçoit. */
-export const schemaMessageStocke = z.looseObject({ role: z.string() });
 export const schemaChat = z.object({
   id: z.string(),
   title: z.string(),
@@ -70,8 +68,9 @@ export const schemaCorpsOutilsChat = z.object({ tools: z.array(z.string()) });
 export const schemaCorpsModePlan = z.object({ plan_mode: z.boolean() });
 export const schemaReponseModePlan = z.object({ ok: z.literal(true), plan_mode: z.boolean() });
 
+/** Each message is stored as sent: an item is never parsed into a copy (key order and values of the history stay as they are). */
 export const schemaCorpsSauvegardeMessages = z.object({
-  messages: z.array(schemaMessageStocke),
+  messages: z.array(z.unknown()),
   title: z.string().optional(),
 });
 /** `skipped` : un run tient le chat, le chat n'existe plus, ou le contenu reçu est plus court que le stocké. */
@@ -84,3 +83,9 @@ export const schemaReponseSuppressions = z.object({ ok: z.literal(true), deleted
 export const schemaReponseArchivages = z.object({ ok: z.literal(true), archived: entier });
 
 export const schemaReponseBoiteReception = z.object({ count: entier, prompts: entier });
+
+/** `POST /api/chat/:chat_id/compress`: the composer's model and connector (its id as the selector holds it, digits; empty, 0 or null for the built-in engine). */
+export const schemaCorpsCompressionChat = z.object({
+  model: z.string().nullable().optional(),
+  connector_id: z.union([z.string().regex(/^[0-9]*$/), entier.min(0), z.null()]).optional(),
+});

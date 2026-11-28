@@ -3,7 +3,6 @@
 import {
   arrondiEntierPy,
   clesOrdonnees,
-  copieDict,
   ErreurCle,
   ErreurPython,
   estDict,
@@ -12,7 +11,6 @@ import {
   nomTypePy,
   poserCle,
   parseStoredJson,
-  pyJsonDumps,
   reprPy,
   strPy,
   veritePy,
@@ -164,25 +162,24 @@ export async function listChats(x: Executeur, uid: number, archived: number): Pr
   return archived === 0 ? out.slice(0, maxRecentChats()) : out;
 }
 
-/** `{k: v for k, v in d.items() if k != sauf}`, dans l'ordre Python des clés. */
-function sansCle(d: Dict, sauf: string): Dict {
-  const out = copieDict(d);
-  delete out[sauf];
+/** `d` without its `key`, or `d` itself when it has none. */
+function withoutKey(d: Dict, key: string): Dict {
+  if (!Object.hasOwn(d, key)) return d;
+  const out = { ...d };
+  delete out[key];
   return out;
 }
 
-/** Le raisonnement n'est gardé que pour l'affichage en direct : ni `thinking`, ni `metrics.thinking` en base. */
-function sansRaisonnement(messages: unknown): unknown[] {
-  return iterExige(messages).map((m) => {
-    let message = m;
-    if (estDict(message) && Object.hasOwn(message, "thinking")) message = sansCle(message, "thinking");
-    const metriques = estDict(message) ? message["metrics"] : null;
-    if (estDict(message) && estDict(metriques) && Object.hasOwn(metriques, "thinking")) {
-      const avec = copieDict(message);
-      poserCle(avec, "metrics", sansCle(metriques, "thinking"));
-      message = avec;
-    }
-    return message;
+/** Reasoning is kept for the live view only: neither `thinking` nor `metrics.thinking` is stored; any other item is stored as it is. */
+function withoutReasoning(messages: unknown): unknown[] {
+  if (!Array.isArray(messages)) throw new TypeError(`chat messages must be a list, not ${typeof messages}`);
+  return messages.map((m: unknown) => {
+    if (!estDict(m)) return m;
+    const message = withoutKey(m, "thinking");
+    const metrics = message["metrics"];
+    return estDict(metrics) && Object.hasOwn(metrics, "thinking")
+      ? { ...message, metrics: withoutKey(metrics, "thinking") }
+      : message;
   });
 }
 
@@ -209,7 +206,7 @@ export async function upsertChat(
   updatedAt: number,
   expectedUpdatedAt: number | null = null,
 ): Promise<boolean> {
-  const mj = pyJsonDumps(sansRaisonnement(messages), { ensureAscii: false });
+  const mj = JSON.stringify(withoutReasoning(messages));
   const r =
     expectedUpdatedAt === null
       ? await x.run(

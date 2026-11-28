@@ -17,9 +17,8 @@ import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { masquerSecretsTexte } from "../src/admin/config";
 import { caddyEcoute, redemarrerApp } from "../src/admin/securite";
-import { creerFamilleAdminConfig } from "../src/admin/routes-config";
+import { creerFamilleAdminConfig, shownFileText } from "../src/admin/routes-config";
 import { creerFamilleAdminSecurite } from "../src/admin/routes-securite";
 import { appTest, champsAuditV0, journalMuet, sansActionsTs } from "./aides";
 
@@ -61,7 +60,7 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 function avecSecretsMasques(corps: string | undefined): string | undefined {
   if (corps === undefined) return undefined;
   const { content } = JSON.parse(corps) as { content: string };
-  return JSON.stringify({ content: masquerSecretsTexte(content) });
+  return JSON.stringify({ content: shownFileText(content) });
 }
 
 function sansCharset(entetes: Record<string, string>): Record<string, string> {

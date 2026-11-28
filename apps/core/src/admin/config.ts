@@ -166,79 +166,6 @@ export const SECRETS_MASQUES: readonly (readonly string[])[] = CHEMINS_SECRETS_C
 );
 export const MASQUE_SECRET = "********";
 
-/** A secret key and its colon in the text of a `config.json` that is not valid JSON. */
-const SECRET_KEY_TEXT = new RegExp(
-  `"(?:${[...new Set(SECRETS_MASQUES.map((c) => c.at(-1)))].join("|")})"\\s*:\\s*`,
-  "gu",
-);
-
-/** Values that hold no secret, kept as written. */
-const EMPTY_VALUE_TEXTS: ReadonlySet<string> = new Set(['""', "null", "[]", "{}"]);
-
-/** End of the JSON-like value at `start`: a string, a bracketed value (its strings and nesting counted), or a bare token. */
-function valueEnd(text: string, start: number): number {
-  let depth = 0;
-  let inString = false;
-  for (let i = start; i < text.length; i++) {
-    const c = text[i];
-    if (inString) {
-      if (c === "\\") i++;
-      else if (c === '"') {
-        inString = false;
-        if (depth === 0) return i + 1;
-      }
-    } else if (c === '"') inString = true;
-    else if (c === "[" || c === "{") depth++;
-    else if (c === "]" || c === "}") {
-      if (depth === 0) return i;
-      depth--;
-      if (depth === 0) return i + 1;
-    } else if (depth === 0 && (c === "," || /\s/u.test(c ?? ""))) return i;
-  }
-  return text.length;
-}
-
-/** Text of a `config.json` that is not valid JSON, with the non-empty value of every secret key masked, whatever its form. */
-export function masquerSecretsTexte(contenu: string): string {
-  let out = "";
-  let from = 0;
-  for (const m of contenu.matchAll(SECRET_KEY_TEXT)) {
-    const start = m.index + m[0].length;
-    if (start < from) continue;
-    const end = valueEnd(contenu, start);
-    const value = contenu.slice(start, end);
-    out +=
-      contenu.slice(from, start) +
-      (EMPTY_VALUE_TEXTS.has(value) || value === "" ? value : `"${MASQUE_SECRET}"`);
-    from = end;
-  }
-  return out + contenu.slice(from);
-}
-
-/** A secret value worth masking: anything but `null`, empty text, an empty list or an empty object. */
-function holdsSecret(value: unknown): boolean {
-  if (value === null || value === "") return false;
-  if (Array.isArray(value)) return value.length > 0;
-  return !estDict(value) || Object.keys(value).length > 0;
-}
-
-/** Copy where every non-empty secret, whatever its form, is `MASQUE_SECRET` (only its path is copied: floats and big integers stay intact). */
-export function masquerSecrets(cfg: Dict): [Dict, boolean] {
-  let sortie = cfg;
-  for (const chemin of SECRETS_MASQUES) {
-    const [trouve, valeur] = dig(sortie, chemin);
-    if (trouve && holdsSecret(valeur)) sortie = avecValeur(sortie, chemin, MASQUE_SECRET);
-  }
-  return [sortie, sortie !== cfg];
-}
-
-function avecValeur(d: Dict, chemin: readonly string[], valeur: unknown): Dict {
-  const [tete = "", ...reste] = chemin;
-  const copie: Dict = { ...d };
-  poserCle(copie, tete, reste.length ? avecValeur(copie[tete] as Dict, reste, valeur) : valeur);
-  return copie;
-}
-
 /** Clés de la plateforme, posées par l'installation (un compte par service : remises par systemd) : jamais choisies par la console. */
 export const CHEMINS_GERES_INSTALLATION: readonly (readonly string[])[] = [
   "app.session_secret",
@@ -258,6 +185,17 @@ export function cheminsGeresChanges(entrant: Dict, disque: Dict): string[] {
   }).map((c) => c.join("."));
 }
 
+/** A path strictly above a masked secret or an installation-managed key: a change there would replace them with their section. */
+export function isAboveProtectedKey(parts: readonly string[]): boolean {
+  return [...SECRETS_MASQUES, ...CHEMINS_GERES_INSTALLATION].some(
+    (p) => p.length > parts.length && parts.every((x, i) => x === p[i]),
+  );
+}
+
+/** Refusal of a change to whole sections that hold such keys (text for the administrator). */
+export const wholeSectionRefusal = (paths: readonly string[]): string =>
+  `Section entière refusée : ${paths.join(", ")}. Modifiez les réglages un par un.`;
+
 /** Refus de la console pour ces clés (texte pour l'administrateur). */
 export const refusGereInstallation = (chemins: readonly string[]): string =>
   `Géré par l'installation, pas par la console : ${chemins.join(", ")}.`;
@@ -265,15 +203,4 @@ export const refusGereInstallation = (chemins: readonly string[]): string =>
 /** Chemin d'un secret masqué ? */
 export function estSecretMasque(parties: readonly string[]): boolean {
   return SECRETS_MASQUES.some((c) => c.length === parties.length && c.every((p, i) => p === parties[i]));
-}
-
-/** Secret revenu masqué de la console : la valeur du disque est gardée (supprimé si le disque n'en a pas). */
-export function restaurerSecretsMasques(entrant: Dict, disque: Dict): void {
-  for (const chemin of SECRETS_MASQUES) {
-    const [trouve, valeur] = dig(entrant, chemin);
-    if (!trouve || valeur !== MASQUE_SECRET) continue;
-    const [surDisque, ancienne] = dig(disque, chemin);
-    if (surDisque) plant(entrant, chemin, ancienne);
-    else removePath(entrant, chemin);
-  }
 }

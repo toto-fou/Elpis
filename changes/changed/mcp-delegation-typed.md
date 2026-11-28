@@ -1,0 +1,1 @@
+- MCP: the delegated client of a `dlg_` token is typed (name, user id, kind, families), a shared server's public id reads ASCII digits only (`shared:1_0` is no id), the `_meta` username is read as text only, and `MCP_HANDSHAKE_TIMEOUT_S` that is not a number is ignored with one warning instead of stopping the start.

@@ -18,7 +18,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt, racineDepot } from "@elpis/config";
-import { compilerSchema, FAMILY_NAMES, meilleureErreur } from "@elpis/mcp";
+import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
 import { avecIdentite, creerIdentite, fromMeta, restaurerArgsOutil } from "@elpis/security";
 import type { Identity } from "@elpis/security";
 import { Protocol } from "@modelcontextprotocol/sdk/shared/protocol.js";
@@ -36,7 +36,7 @@ import { parseToolArguments } from "./tool-arguments-schema";
 import type { ToolArgumentsSchema } from "./tool-arguments-schema";
 import { avecJeton, NIVEAUX_JOURNAL } from "./contexte";
 import type { ContexteAppel, JetonAcces, NiveauJournal, OptionsJournal } from "./contexte";
-import { metaText, tokenIdentity } from "./boite";
+import { tokenIdentity } from "./boite";
 import { parseTokenClaims } from "./token-claims-schema";
 import { ErreurOutil, LimiteConcurrence, LimiteDebit } from "./limites";
 import { estEnveloppeErreur } from "./modeles";

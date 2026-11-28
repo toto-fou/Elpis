@@ -6,7 +6,6 @@ import {
   comparePointsDeCode,
   ErreurPython,
   estAnnulationDemandee,
-  floatPy,
   fixePy,
   pyJsonDumps,
   strPy,
@@ -15,6 +14,7 @@ import {
   lire,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { envFloat } from "@elpis/config";
 
 import {
   course,
@@ -32,9 +32,9 @@ import type { ToolCallResult } from "./tool-result";
 
 export { estAnnulationDemandee as estAnnulation };
 
-/** Borne du handshake (connexion + initialize + list_tools), relue de l'environnement au chargement comme en Python. */
+/** Handshake bound in seconds (connection, initialize, list_tools): `MCP_HANDSHAKE_TIMEOUT_S` read at load; unset or unreadable: 30 (warned once when unreadable). */
 const RELISTE_INCOMPLET_S = 15;
-export const MCP_HANDSHAKE_TIMEOUT_S = floatPy(process.env["MCP_HANDSHAKE_TIMEOUT_S"] ?? "30");
+export const MCP_HANDSHAKE_TIMEOUT_S = envFloat(process.env, "MCP_HANDSHAKE_TIMEOUT_S") ?? 30;
 /** Bornes de Python : inactivité avant fermeture, période du nettoyage, drainage avant fermeture, exclusivité tentée par le nettoyage. */
 export const IDLE_TIMEOUT_SEC = 600;
 export const CLEANUP_INTERVAL_SEC = 120;
@@ -291,13 +291,14 @@ export function makeKey(cfg: ConfigMcp): string {
 }
 
 function nomCfg(cfg: ConfigMcp, defaut: string): string {
-  return strPy(Object.hasOwn(cfg, "name") ? cfg["name"] : defaut);
+  return String(Object.hasOwn(cfg, "name") ? cfg["name"] : defaut);
 }
 
-/** `_username_of(meta)` : le compte porté par le `_meta` d'appel, sinon `None`. */
-export function utilisateurDuMeta(meta: Dict | null | undefined): string | null {
-  const u = lire(meta, "username");
-  return veritePy(u) ? strPy(u) : null;
+/** A text field of a call's `_meta`, `null` when it is missing, empty or not text. */
+export function metaText(meta: Dict | null | undefined, champ: string): string | null {
+  if (!estDict(meta) || !Object.hasOwn(meta, champ)) return null;
+  const v = meta[champ];
+  return typeof v === "string" && v !== "" ? v : null;
 }
 
 export interface OptionsPool {
@@ -451,7 +452,7 @@ export class PoolMcp {
     const key = makeKey(cfg);
     const { signal, queueTimeoutS } = options;
     const nom = nomCfg(cfg, "?");
-    const utilisateur = utilisateurDuMeta(options.meta);
+    const utilisateur = metaText(options.meta, "username");
     let entree = this.pool.get(key);
     if (entree === undefined || !entree.healthy) {
       await this.borneFile(
@@ -550,7 +551,8 @@ export class PoolMcp {
     const borne = signalBorne(options.signal, delai === null || delai === undefined ? null : delai * 1000);
     try {
       const appel: OptionsAppelClient = { signal: borne.signal };
-      if (veritePy(options.meta)) appel.meta = options.meta ?? null;
+      if (options.meta !== undefined && options.meta !== null && Object.keys(options.meta).length > 0)
+        appel.meta = options.meta;
       if (options.onProgress) appel.onProgress = options.onProgress;
       if (options.onLog) appel.onLog = options.onLog;
       return await course(client.appelerOutil(toolName, args, appel), borne.signal);
@@ -714,7 +716,7 @@ export class PoolMcp {
     const t = maintenant();
     const integree = estConfigIntegree(cfg);
     const conc = client.correle ? Math.max(1, Math.trunc(this.options.parallelisme())) : 1;
-    const libelle = `'${nomCfg(cfg, "?")}' (${strPy(Object.hasOwn(cfg, "type") ? cfg["type"] : "sse")})`;
+    const libelle = `'${nomCfg(cfg, "?")}' (${String(Object.hasOwn(cfg, "type") ? cfg["type"] : "sse")})`;
     this.pool.set(key, {
       key,
       libelle,
@@ -899,5 +901,5 @@ export function nomErreur(e: unknown): string {
 /** `str(e)` : message de l'erreur (jamais ses en-têtes ni son contexte de requête). */
 export function messageErreur(e: unknown): string {
   if (e instanceof Error) return e.message;
-  return strPy(e);
+  return String(e);
 }

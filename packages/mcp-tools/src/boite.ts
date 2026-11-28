@@ -15,6 +15,7 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envFloat, envInt, safeSandboxName } from "@elpis/config";
+import { metaText } from "@elpis/mcp";
 
 import { getAccessToken } from "./contexte";
 import type { ContexteAppel } from "./contexte";
@@ -130,13 +131,6 @@ export function safeUsername(username: string | null | undefined): string {
 
 function safeChatId(chatId: string): string {
   return chatId.replace(/[^A-Za-z0-9_-]/gu, "") || "default";
-}
-
-/** A text field of a call's `_meta`, `null` when it is missing, empty or not text. */
-export function metaText(meta: Dict | null | undefined, champ: string): string | null {
-  if (!estDict(meta) || !Object.hasOwn(meta, champ)) return null;
-  const v = meta[champ];
-  return typeof v === "string" && v !== "" ? v : null;
 }
 
 /** `ctx.request_context.meta[field]` as text, `null` when missing or empty. */

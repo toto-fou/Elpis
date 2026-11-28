@@ -4009,11 +4009,6 @@
       "count": 1
     }
   },
-  "packages/mcp/src/delegation.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
   "packages/mcp/src/familles.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -4041,7 +4036,7 @@
   },
   "packages/mcp/src/pool.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 6
     }
   },
   "packages/mcp/src/schema-json.ts": {

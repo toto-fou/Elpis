@@ -15,7 +15,7 @@ import {
   texteNet,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
+import { integerFromText, parseJsonPy } from "@elpis/config";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/security";
 
@@ -202,14 +202,8 @@ export function publicId(rowId: unknown): string {
 
 /** `"shared:3"` → 3 ; toute autre forme → `null`. */
 export function sharedId(publicValue: unknown): number | null {
-  const s = texte(publicValue);
-  if (!s.startsWith(ID_PREFIX)) return null;
-  try {
-    return intPy(s.slice(ID_PREFIX.length));
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return null;
-    throw e;
-  }
+  if (typeof publicValue !== "string" || !publicValue.startsWith(ID_PREFIX)) return null;
+  return integerFromText(publicValue.slice(ID_PREFIX.length)) ?? null;
 }
 
 /** Secret nettoyé avant stockage ; en mode `bearer`, le jeton nu (« Bearer eyJ… » collé tel quel est retaillé). */
@@ -678,10 +672,10 @@ export async function listShared(
 
 export async function getShared(
   base: Base,
-  serverId: unknown,
+  serverId: number,
   options: { admin?: boolean } = {},
 ): Promise<Dict | null> {
-  const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=?", [intPy(serverId)]);
+  const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=?", [serverId]);
   if (!r) return null;
   const admin = options.admin ?? false;
   return vuePublique(r, admin, admin ? await secretsPartage(base, r) : null);
@@ -744,19 +738,18 @@ export async function createShared(base: Base, f: ChampsPartage, acteur: ActeurM
 }
 
 /** Ligne brute (`secret_id`, champs hérités) : côté serveur seulement (bouton « Tester », fusion « vide = inchangé »). */
-export async function rawShared(base: Base, serverId: unknown): Promise<Dict | null> {
-  const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=?", [intPy(serverId)]);
+export async function rawShared(base: Base, serverId: number): Promise<Dict | null> {
+  const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=?", [serverId]);
   return r ? { ...r } : null;
 }
 
 /** Mise à jour partielle : champ absent inchangé, secret vide inchangé, `auth_mode=""` retire le jeton ; secret illisible gardé tel quel sans nouvelle saisie. */
 export async function updateShared(
   base: Base,
-  serverId: unknown,
+  rid: number,
   f: ChampsPartage,
   acteur: ActeurMcp,
 ): Promise<boolean> {
-  const rid = intPy(serverId);
   return base.ecriture(async (x) => {
     const r = await x.get("SELECT * FROM mcp_shared_servers WHERE id=?", [rid]);
     if (!r) return false;
@@ -812,8 +805,7 @@ export async function updateShared(
 }
 
 /** Retrait : la ligne et son secret d'instance, dans une même transaction. */
-export async function deleteShared(base: Base, serverId: unknown, acteur: ActeurMcp): Promise<boolean> {
-  const rid = intPy(serverId);
+export async function deleteShared(base: Base, rid: number, acteur: ActeurMcp): Promise<boolean> {
   return base.ecriture(async (x) => {
     const r = await x.get("SELECT secret_id FROM mcp_shared_servers WHERE id=?", [rid]);
     if (!r) return false;
@@ -876,10 +868,10 @@ async function ligneResolue(base: Base, r: Ligne, contexte?: ContexteSecretMcp):
 /** Config prête pour le client MCP, en-tête d'auth compris ; `null` si l'entrée est inconnue, désactivée, ou son secret illisible. */
 export async function resolveConfig(
   base: Base,
-  serverId: unknown,
+  serverId: number,
   contexte?: ContexteSecretMcp,
 ): Promise<Dict | null> {
-  const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=? AND enabled=1", [intPy(serverId)]);
+  const r = await base.get("SELECT * FROM mcp_shared_servers WHERE id=? AND enabled=1", [serverId]);
   return r ? ligneResolue(base, r, contexte) : null;
 }
 

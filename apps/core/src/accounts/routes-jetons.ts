@@ -5,7 +5,6 @@ import {
   bestEffort,
   estDict,
   estErreurValeur,
-  FlottantPy,
   HttpError,
   strPy,
   veritePy,
@@ -97,21 +96,6 @@ async function outilsDeFamille(family: string): Promise<Dict[]> {
   return items;
 }
 
-type DatesJeton = { created_at: number; expires_at: number | null; last_used_at: number | null };
-
-/** `_row` de tokens.py : dates en `float` Python, écrites `1.0` et non `1`. */
-function itemPy<T extends DatesJeton>(
-  j: T,
-): Omit<T, keyof DatesJeton> & Record<keyof DatesJeton, FlottantPy | null> {
-  const f = (v: number | null): FlottantPy | null => (v === null ? null : new FlottantPy(v));
-  return {
-    ...j,
-    created_at: new FlottantPy(j.created_at),
-    expires_at: f(j.expires_at),
-    last_used_at: f(j.last_used_at),
-  };
-}
-
 /** `_json` : un corps illisible ou qui n'est pas un objet vaut `{}`. */
 function corpsTolerant(requete: FastifyRequest): Record<string, unknown> {
   try {
@@ -145,7 +129,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
             libelles = {};
           }
           return {
-            tokens: tokens.map(itemPy),
+            tokens,
             policy: {
               ...pol,
               families: pol.tools_families.map((f) => ({
@@ -185,7 +169,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
               type: item.kind,
               expires_at: item.expires_at,
             });
-            return { token, item: itemPy(item) };
+            return { token, item };
           } catch (e) {
             if (e instanceof ErreurJeton) throw new HttpError(422, e.message);
             throw e;
@@ -209,7 +193,7 @@ export function creerFamilleJetons(dep: DependancesComptes): Famille {
           }
           if (!sortie) throw new HttpError(404, "Jeton introuvable.");
           auditerRequete(req, "token.regenerate", { token_id, new_token_id: sortie[1].id });
-          return { token: sortie[0], item: itemPy(sortie[1]) };
+          return { token: sortie[0], item: sortie[1] };
         },
       },
       {

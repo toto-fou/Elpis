@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/conclusion.ts — conclusion d'un enfant : bloc du harnais (statut corrigé, branche relue, rapport masqué, plafonné et sauvé s'il déborde) et enveloppe rendue au modèle selon son état. */
-import { estErreurAnnulation, pyJsonDumps } from "@elpis/common";
+import { estErreurAnnulation } from "@elpis/common";
 import { toContainer } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -110,7 +110,7 @@ function bilanInstantane(r: RunEnfant, status: Statut): Bilan {
 
 /** Enveloppe `task_cancelled` : `task_id` à reprendre si l'enfant a de quoi l'être ; `tourArrete` : le tour entier a été arrêté (Stop), sinon cet agent seul. */
 function enveloppeAnnulee(r: RunEnfant, bilan: Bilan, reprenable: boolean, tourArrete: boolean): string {
-  return pyJsonDumps(
+  return JSON.stringify(
     err("task_cancelled", `sub-agent '${r.agentType}' was cancelled by the user`, {
       nextAction:
         tourArrete && reprenable
@@ -139,7 +139,7 @@ export function enveloppeFinale(r: RunEnfant, bilan: Bilan, rapport: string): st
   const { agentType, dureeMax, etat, stopReason, finalText, erreurMessage } = r;
   if (etat === "completed") return rendreTache(r.childId, "completed", meta, rapport);
   if (etat === "incomplete")
-    return pyJsonDumps(
+    return JSON.stringify(
       err(
         "task_incomplete",
         stopReason === "wrap_up"
@@ -157,7 +157,7 @@ export function enveloppeFinale(r: RunEnfant, bilan: Bilan, rapport: string): st
       ),
     );
   if (etat === "timeout")
-    return pyJsonDumps(
+    return JSON.stringify(
       err(
         "task_timeout",
         `sub-agent '${agentType}' exceeded ${dureeMax}s before its final report was complete; the limit counts ` +
@@ -171,7 +171,7 @@ export function enveloppeFinale(r: RunEnfant, bilan: Bilan, rapport: string): st
       ),
     );
   if (etat === "cancelled") return enveloppeAnnulee(r, meta, avecReprise(r), false);
-  return pyJsonDumps(
+  return JSON.stringify(
     err(
       "task_failed",
       erreurMessage || `sub-agent '${agentType}' stopped on a model error before finishing`,

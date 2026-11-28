@@ -2,7 +2,7 @@
 /** apps/core/src/tools/builtin/agent-save.ts — outil `agent_save` du tour : enregistre un agent personnel toujours désactivé, par la validation partagée des réglages (`custom_agents`). */
 import type { ConfigMcp } from "@elpis/mcp";
 import { mergeUserSettings } from "@elpis/auth";
-import { estDict, pyJsonDumps, Utf8EncodeError } from "@elpis/common";
+import { estDict, Utf8EncodeError } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { err, ok, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
@@ -230,8 +230,8 @@ const REFUS_REVEIL =
 /** `{agent_save}` construit pour un tour, au nom du compte de la session. */
 export function buildAgentBuiltinTool(o: OptionsOutilAgent): Record<string, OutilIntegre> {
   const handler = async (brut: Dict): Promise<string> => {
-    if (o.reveil) return pyJsonDumps(err("unavailable", REFUS_REVEIL), { ensureAscii: false });
-    return pyJsonDumps(await agentSave(o.base, o.userId, brut, o.serveurs), { ensureAscii: false });
+    if (o.reveil) return JSON.stringify(err("unavailable", REFUS_REVEIL));
+    return JSON.stringify(await agentSave(o.base, o.userId, brut, o.serveurs));
   };
   return { [TOOL_NAME]: { definition: definitionOutilAgent(), handler } };
 }

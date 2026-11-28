@@ -389,7 +389,7 @@ describe("composition du core", () => {
     c.evenements.systemEvents.clients.set(file, { staff: false, uid: 1 });
     try {
       expect(await pousserNotification(t.base, 1, "routine_ok", "Fini")).not.toBeNull();
-      expect(String(file.retirer())).toContain('"type": "notification"');
+      expect(String(file.retirer())).toContain('"type":"notification"');
     } finally {
       installerPublicationNotifications(null);
     }

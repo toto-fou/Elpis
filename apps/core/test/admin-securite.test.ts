@@ -45,6 +45,26 @@ interface Sortie {
   bak: string | null;
 }
 
+/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0`), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
+/** The JSON texts of a step (body, config.json and its copy) compared as values. */
+function asValues(s: Partial<Sortie>): Partial<Sortie> {
+  return {
+    ...s,
+    ...(typeof s.corps === "string" ? { corps: asJson(s.corps) } : {}),
+    ...(typeof s.config === "string" ? { config: asJson(s.config) } : {}),
+    ...(typeof s.bak === "string" ? { bak: asJson(s.bak) } : {}),
+  };
+}
+
 const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-securite.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
   t0: number;
@@ -216,7 +236,9 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
         ["bak", bak],
       ] as const) {
         const texte = lire(chemin);
-        res[cle] = texte !== avant[cle] && !ecrit ? texte : null;
+        const prev = avant[cle];
+        const changed = texte === null || prev === null ? texte !== prev : asJson(texte) !== asJson(prev);
+        res[cle] = changed && !ecrit ? texte : null;
         avant[cle] = texte;
       }
       const recorded = V.sorties[i] as Sortie;
@@ -245,8 +267,8 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
         e.m === "GET" && e.u?.startsWith("/api/admin/config-file") && lu.statut === 200
           ? { ...lu, corps: avecSecretsMasques(lu.corps) as string }
           : lu;
-      expect(res, `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(
-        attendu.entetes ? { ...attendu, entetes: sansCharset(attendu.entetes) } : attendu,
+      expect(asValues(res), `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(
+        asValues(attendu.entetes ? { ...attendu, entetes: sansCharset(attendu.entetes) } : attendu),
       );
     }
   });

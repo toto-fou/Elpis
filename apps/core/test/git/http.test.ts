@@ -178,7 +178,7 @@ describe("httpJson en POST (redirections d'urllib)", () => {
         url: "/creer",
         auth: "Bearer secret",
         type: "application/json",
-        corps: '{"title": "\\u00e9", "draft": true}',
+        corps: '{"title":"é","draft":true}',
       },
     ]);
   });
@@ -188,9 +188,9 @@ describe("httpJson en POST (redirections d'urllib)", () => {
     expect((await poster("/p302"))["status"]).toBe(200);
     expect((await poster("/p303-autre"))["status"]).toBe(200);
     expect(recus.map((r) => [r.methode, r.url, r.auth, r.type, r.corps])).toEqual([
-      ["POST", "/p302", "Bearer secret", "application/json", '{"title": "\\u00e9", "draft": true}'],
+      ["POST", "/p302", "Bearer secret", "application/json", '{"title":"é","draft":true}'],
       ["GET", "/fin", "Bearer secret", "", ""],
-      ["POST", "/p303-autre", "Bearer secret", "application/json", '{"title": "\\u00e9", "draft": true}'],
+      ["POST", "/p303-autre", "Bearer secret", "application/json", '{"title":"é","draft":true}'],
       ["GET", "/fin", "", "", ""],
     ]);
   });

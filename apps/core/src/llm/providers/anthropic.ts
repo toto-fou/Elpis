@@ -2,7 +2,6 @@
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
 import {
   intPy,
-  pyJsonDumps,
   strPy,
   veritePy,
   estDict,
@@ -11,7 +10,6 @@ import {
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
@@ -114,9 +112,9 @@ export function contentToAnthropicBlocks(content: unknown): Dict[] {
   return blocs;
 }
 
-/** `json.dumps(v, ensure_ascii=False)` ; `undefined` s'écrit `null`. */
-function ecrireJsonPy(v: unknown): string {
-  return pyJsonDumps(v === undefined ? null : v, { ensureAscii: false });
+/** JSON text of a value; `undefined` is written `null`. */
+function jsonText(v: unknown): string {
+  return JSON.stringify(v === undefined ? null : v);
 }
 
 /** `[system, messages]` Anthropic depuis l'historique OpenAI (pure) ; sans outils, appels et résultats rendus en texte. */
@@ -139,7 +137,7 @@ export function toAnthropicMessages(
     }
     if (role === "tool" && !avecOutils) {
       let res = getPy(m, "content");
-      if (typeof res !== "string") res = ecrireJsonPy(res);
+      if (typeof res !== "string") res = jsonText(res);
       if (((res as string) || "").trim()) {
         const nom = getPy(m, "name");
         sortie.push({
@@ -163,7 +161,7 @@ export function toAnthropicMessages(
           {
             type: "tool_result",
             tool_use_id: veritePy(id) ? id : "",
-            content: typeof c === "string" ? c : ecrireJsonPy(c),
+            content: typeof c === "string" ? c : jsonText(c),
           },
         ],
       });
@@ -180,7 +178,7 @@ export function toAnthropicMessages(
         let args = getPy(fn, "arguments");
         if (typeof args === "string") {
           try {
-            args = args.trim() ? parseJsonPy(args) : {};
+            args = args.trim() ? (JSON.parse(args) as unknown) : {};
           } catch {
             args = { _raw: args };
           }
@@ -189,7 +187,7 @@ export function toAnthropicMessages(
         if (!avecOutils) {
           blocs.push({
             type: "text",
-            text: `[appel d'outil ${strPy(veritePy(nom) ? nom : "")}] ${ecrireJsonPy(args)}`,
+            text: `[appel d'outil ${strPy(veritePy(nom) ? nom : "")}] ${jsonText(args)}`,
           });
           continue;
         }
@@ -363,7 +361,7 @@ export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGene
     if (!line || line === "[DONE]") continue;
     let value: unknown;
     try {
-      value = parseJsonPy(line);
+      value = JSON.parse(line) as unknown;
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       warnThrottled("[llm] anthropic stream line is not JSON, skipped", e, log);
@@ -524,7 +522,7 @@ async function applyDelta(
 function toolCall(r: Reading, block: Extract<Block, { kind: "tool_use" }>): ToolCall {
   let args = block.json.trim() || "{}";
   try {
-    parseJsonPy(args);
+    JSON.parse(args);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     r.truncatedArgs = true;
@@ -594,7 +592,7 @@ function streamError(error: EventOf<"error">["error"], raw: unknown, url: string
   const status = Object.hasOwn(STREAM_ERROR_STATUS, error.type)
     ? (STREAM_ERROR_STATUS[error.type] ?? 500)
     : 500;
-  return providerHttpError(status, ecrireJsonPy(raw), {
+  return providerHttpError(status, jsonText(raw), {
     url,
     message: `Anthropic stream error (${error.type || status}): ${error.message}`,
   });

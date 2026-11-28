@@ -2,7 +2,7 @@
 /** apps/core/src/cli/lanceur.ts — réglages que `./elpis` lisait par des scripts Python intégrés (écoute, HTTPS, PostgreSQL local, sauvegarde par SSH, unité de la base, dossiers d'écriture hors du dépôt, chemins de config.json) : config.json et environnement, sans charger la configuration de l'app. */
 import { readFileSync } from "node:fs";
 
-import { bestEffort, estDict, existePy, isErrno, pyJsonLoads, strPy, veritePy } from "@elpis/common";
+import { bestEffort, estDict, existePy, isErrno, strPy, veritePy } from "@elpis/common";
 
 export const QUESTIONS = [
   "ecoute",
@@ -37,9 +37,9 @@ function cheminConfig(env: NodeJS.ProcessEnv): string {
   return env["APP_CONFIG_PATH"] || "config.json";
 }
 
-/** `json.load(open(p))` : UTF-8 strict, BOM refusé comme par le module json. */
+/** config.json: strict UTF-8, a leading BOM refused by `JSON.parse`. */
 function charger(env: NodeJS.ProcessEnv): unknown {
-  return pyJsonLoads(
+  return JSON.parse(
     new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(cheminConfig(env))),
   );
 }

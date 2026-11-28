@@ -2,16 +2,11 @@
 /** apps/core/src/admin/routes-images.ts — console du moteur d'images : test et modèles sur les valeurs du formulaire, état et enregistrement de la clé, rangée dans le coffre pour l'origine du moteur (shared_infra/routes/admin/image.py). */
 import {
   encodeUtf8Strict,
-  ErreurJsonPy,
-  ErreurLecturePy,
   estDict,
   getOu,
   HttpError,
   safeSlice,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
   strPy,
-  texteJsonPy,
   veritePy,
   trimEndChars,
 } from "@elpis/common";
@@ -44,16 +39,16 @@ const KEY_MAX = 4096;
 const CA_MAX = 64 * 1024;
 const SANS_ADRESSE = "Aucune adresse renseignée.";
 const ERREUR_INTERNE = "Erreur interne (voir le journal).";
+/** Request bodies: strict UTF-8, a leading BOM dropped. */
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
-/** `_body` : JSON illisible ou autre chose qu'un objet = `{}`. */
+/** The request body as an object: text that is not UTF-8 JSON, or another value than an object, gives `{}`. */
 function corpsObjet(req: FastifyRequest): Dict {
   let data: unknown;
   try {
-    pyJsonLoadsOctets(req.corpsBrut);
-    data = pyJsonLoads(texteJsonPy(req.corpsBrut));
+    data = JSON.parse(UTF8.decode(req.corpsBrut));
   } catch (e) {
-    if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-      return {};
+    if (e instanceof SyntaxError || e instanceof TypeError) return {};
     throw e;
   }
   return estDict(data) ? data : {};

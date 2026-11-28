@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/image.ts — outil `generate_image` du tour : le modèle génère des images, plafonnées par tour, rangées comme celles du tour « Images » (llm_core/tools/image_tool.py). */
-import { pyJsonDumps, veritePy } from "@elpis/common";
+import { veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { parseToolArguments } from "@elpis/mcp-tools";
@@ -85,8 +85,7 @@ export interface OptionsOutilImage {
   readonly prefs: unknown;
 }
 
-const refus = (error: string, ascii = true): string =>
-  pyJsonDumps({ ok: false, error }, { ensureAscii: ascii });
+const refus = (error: string): string => JSON.stringify({ ok: false, error });
 
 /** `{generate_image}` construit pour un tour, ou `{}` si le moteur n'est pas prêt ; appels et images comptés AVANT l'attente (appels parallèles compris). */
 export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, OutilIntegre> {
@@ -98,7 +97,7 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
 
   const run = async (brut: Dict): Promise<string> => {
     const parsed = parseToolArguments(TOOL_NAME, generateImageArgumentsSchema, brut);
-    if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+    if (!parsed.ok) return JSON.stringify(parsed.refusal);
     const { aspect_ratio: ratio, ref_image_id: ref } = parsed.value;
     const prompt = parsed.value.prompt.trim();
     const live = getImageConfig();
@@ -146,7 +145,7 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
       appels.images -= n;
       if (e.detail) log.warn(`outil : ${e.message} — ${e.detail}`);
       await emettre({ type: "image_error", source: "tool", ...e.payload() });
-      return refus(e.message, false);
+      return refus(e.message);
     }
     const images = (
       Array.isArray(o.sink["images"]) ? o.sink["images"] : (o.sink["images"] = [])
@@ -159,14 +158,11 @@ export function buildImageBuiltinTool(o: OptionsOutilImage): Record<string, Outi
         .slice(0, 12)
         .join("")} : ${refs.length} image(s) en ${((performance.now() - t0) / 1000).toFixed(1)} s`,
     );
-    return pyJsonDumps(
-      {
-        ok: true,
-        images: refs.map((r) => ({ id: r.id, width: r.width ?? null, height: r.height ?? null })),
-        note: "Displayed to the user under your message.",
-      },
-      { ensureAscii: false },
-    );
+    return JSON.stringify({
+      ok: true,
+      images: refs.map((r) => ({ id: r.id, width: r.width ?? null, height: r.height ?? null })),
+      note: "Displayed to the user under your message.",
+    });
   };
 
   return {

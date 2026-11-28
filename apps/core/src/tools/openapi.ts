@@ -2,7 +2,7 @@
 /** apps/core/src/tools/openapi.ts — façade OpenAPI des outils du service partagé (mcp/openapi.py) : spec tirée de tools/list, appel au nom du propriétaire du jeton. */
 import { randomBytes } from "node:crypto";
 
-import { comparePointsDeCode, estDict, pyJsonDumps, pyJsonLoads, safeSlice } from "@elpis/common";
+import { comparePointsDeCode, estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   compilerSchema,
@@ -309,7 +309,7 @@ export function responseValue(res: ToolCallResult, outil: ToolDescriptor): unkno
   }
   const val = pickToolPayload(res);
   if (estDict(val) || Array.isArray(val)) return val;
-  return { text: typeof val === "string" ? val : pyJsonDumps(val ?? null, { ensureAscii: false }) };
+  return { text: typeof val === "string" ? val : JSON.stringify(val ?? null) };
 }
 
 /** Appel au nom du propriétaire du jeton ; un délai dépassé est un échec d'OUTIL, la file pleine `ServiceSaturated`, le transport `FamilyUnavailable`. */
@@ -338,7 +338,7 @@ export async function callTool(
       queueTimeoutS: TOOL_QUEUE_WAIT_S,
     });
   } catch (e) {
-    if (e instanceof DelaiDepasse) return pyJsonLoads(toolTimeoutJson(nom, delai), { mode: "valeurs" });
+    if (e instanceof DelaiDepasse) return JSON.parse(toolTimeoutJson(nom, delai)) as unknown;
     if (e instanceof McpFileSaturee) throw new ServiceSaturated(e.message);
     if (e instanceof FamilyUnavailable || estErreurTransport(e)) {
       log.warn({ err: e }, `appel ${family}/${nom} en échec de transport`);

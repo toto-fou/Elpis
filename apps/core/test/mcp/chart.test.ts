@@ -344,7 +344,7 @@ describe("service MCP en mémoire", () => {
       "result"
     ] as Dict;
     expect(((absent["contents"] as Dict[])[0] as Dict)["text"]).toBe(
-      '{"ok": false, "error": "chart_not_found", "chart_id": "zzzzzzzzzzzz"}',
+      '{"ok":false,"error":"chart_not_found","chart_id":"zzzzzzzzzzzz"}',
     );
     await b.requete("resources/read", { uri: "chart://carol/zzzzzzzzzzzz" });
     expect(existsSync(join(racine, "cache", "carol"))).toBe(false);
@@ -373,7 +373,7 @@ describe("service MCP en mémoire", () => {
       return ((r["contents"] as Dict[])[0] as Dict)["text"] as string;
     };
     const bob = await client(jeton("bob"));
-    expect(await lire(bob, "alice")).toBe(`{"ok": false, "error": "chart_not_found", "chart_id": "${id}"}`);
+    expect(await lire(bob, "alice")).toBe(`{"ok":false,"error":"chart_not_found","chart_id":"${id}"}`);
     const alice = await client(jeton("alice"));
     expect(await lire(alice, "alice")).toContain('"series"');
     expect(await lire(service, "alice")).toContain('"series"');

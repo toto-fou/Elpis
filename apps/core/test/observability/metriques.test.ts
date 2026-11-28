@@ -106,9 +106,14 @@ function horloge(t: number): void {
   vi.setSystemTime(Math.round(t * 1000));
 }
 
-/** Texte JSON Python relu puis réécrit : la référence d'un widget isolé, dans l'écriture de pyJsonDumps. */
+/** A summary text with a whole float written as JS writes a number (Python wrote `6.0`). */
+function wholeFloatsAsJs(text: string): string {
+  return text.replace(/(\d)\.0(?!\d)/gu, "$1");
+}
+
+/** A Python JSON text read back with plain numbers (Python wrote a whole float `1.0`): the reference of a widget. */
 function reecrit(texte: string): Dict {
-  return pyJsonLoads(texte) as Dict;
+  return pyJsonLoads(texte, { mode: "natif" }) as Dict;
 }
 
 /** Classements `ORDER BY n DESC LIMIT k` : l'ordre des ex aequo n'est pas défini par SQL et diffère entre SQLite et PostgreSQL. */
@@ -165,8 +170,9 @@ function comparerWidgets(
     } else expect.soft(o, `${id} (${nom})`).toBe(r);
   }
   if (exAequo) return;
-  if (ecart) expect(masquerWidgets(pyJsonDumps(obtenu)), nom).toBe(masquerWidgets(texte));
-  else expect(pyJsonDumps(obtenu), nom).toBe(texte);
+  const expectedText = pyJsonDumps(attendu);
+  if (ecart) expect(masquerWidgets(pyJsonDumps(obtenu)), nom).toBe(masquerWidgets(expectedText));
+  else expect(pyJsonDumps(obtenu), nom).toBe(expectedText);
 }
 
 function contexte(t: BaseDeTest): ContexteMetriques {
@@ -314,7 +320,7 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
     horloge(E.t0);
     const rapport = await buildDailyReport(ctx, 24, "2027-01-15", registre);
     comparerWidgets(rapport, S.rapport, "widgets", "rapport", moteur);
-    expect(summaryText(rapport)).toBe(S.resume);
+    expect(summaryText(rapport)).toBe(wholeFloatsAsJs(S.resume));
     expect(
       summaryText({
         widgets: {
@@ -337,14 +343,16 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
     horloge(E.t0 + 120);
     dates.push(await generateAndStoreDailyDigest(t.base, ctx));
     expect(dates).toEqual(S.digest);
-    expect(pyJsonDumps(await listDailyReports(t.base))).toBe(S.liste);
+    expect(pyJsonDumps(await listDailyReports(t.base))).toBe(pyJsonDumps(reecrit(S.liste)));
     comparerWidgets((await getDailyReport(t.base, "2027-01-15")) as Dict, S.relu, "widgets", "relu", moteur);
     expect(await getDailyReport(t.base, "1999-01-01")).toBeNull();
     const notifs = await t.base.valeurs(
       "SELECT owner_user_id, kind, title, body, ref_type, ref_id FROM notifications ORDER BY id",
     );
     expect(notifs.map((n) => n.map((v, i) => (i === 5 && v !== null ? Number(v) : v)))).toEqual(
-      S.notifications,
+      S.notifications.map((n) =>
+        n.map((v, i) => (i === 3 && typeof v === "string" ? wholeFloatsAsJs(v) : v)),
+      ),
     );
     horloge(E.t0 + 401 * 86400);
     const purges = [];
@@ -376,7 +384,9 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués contre le Python (%
     const [ligne] = await t.base.valeurs(
       "SELECT event_type, value, tags_json, created_at FROM metric_events ORDER BY id DESC LIMIT 1",
     );
-    expect(ligne).toEqual(S.echantillon_ligne);
+    const tagsAsValue = (l: readonly unknown[] | undefined): unknown =>
+      l?.map((v, i) => (i === 2 && typeof v === "string" ? (JSON.parse(v) as unknown) : v));
+    expect(tagsAsValue(ligne)).toEqual(tagsAsValue(S.echantillon_ligne));
   });
 
   it("purge_old_metrics : rétention en jours, 0 = tout ce qui précède l'instant", async () => {

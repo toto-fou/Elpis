@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/auth/src/groupes.ts — groupes de comptes : création, liste, appartenance et vue d'administration (accounts/groups.py). */
-import { readEach, readOne, versFlottantPy } from "@elpis/common";
+import { readEach, readOne } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { groupConcat } from "@elpis/db";
 import type { Base, Executeur } from "@elpis/db";
@@ -37,7 +37,7 @@ export async function listGroups(x: Executeur): Promise<Dict[]> {
     id: r.id,
     name: r.name,
     description: r.description,
-    created_at: versFlottantPy(r.created_at),
+    created_at: r.created_at,
     member_count: r.member_count,
   }));
 }
@@ -47,7 +47,7 @@ export async function getGroup(x: Executeur, groupId: number): Promise<Dict | nu
   const r = await x.get('SELECT id, name, description, created_at FROM "groups" WHERE id=?', [groupId]);
   const g = r ? readOne(groupRowSchema, r, "[auth] group row refused") : null;
   if (g === null) return null;
-  return { id: g.id, name: g.name, description: g.description, created_at: versFlottantPy(g.created_at) };
+  return { id: g.id, name: g.name, description: g.description, created_at: g.created_at };
 }
 
 export async function updateGroup(
@@ -107,9 +107,9 @@ export async function getAllUsersWithGroups(x: Executeur): Promise<Dict[]> {
     id: r.id,
     username: r.username,
     is_admin: r.is_admin,
-    created_at: versFlottantPy(r.created_at),
+    created_at: r.created_at,
     avatar: r.avatar,
-    suspended_at: versFlottantPy(r.suspended_at),
+    suspended_at: r.suspended_at,
     suspended_by: r.suspended_by,
     group_names: r.group_names,
     group_ids: r.group_ids,

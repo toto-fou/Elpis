@@ -2,7 +2,7 @@
 /** packages/config/src/config-json.ts — lire-modifier-écrire de config.json sous `config.json.lock` (elpis.verrou.v1.1), relecture sur disque. */
 import { basename, dirname, join } from "node:path";
 
-import { ErreurJsonPy, estDict, estErreurValeur, existePy, lireTextePy, pyJsonLoads } from "@elpis/common";
+import { estDict, estErreurValeur, existePy, lireTextePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { avecVerrou, cheminVerrou } from "@elpis/locks";
 
@@ -32,9 +32,9 @@ export async function mettreAJourConfigJson(
     if (existePy(chemin)) {
       const texte = lireTextePy(chemin) || "{}";
       try {
-        disque = pyJsonLoads(texte);
+        disque = JSON.parse(texte);
       } catch (e) {
-        if (e instanceof ErreurJsonPy)
+        if (e instanceof SyntaxError)
           throw illisible("config.json est illisible : corrigez-le avant d'enregistrer.");
         throw e;
       }
@@ -53,9 +53,9 @@ export function lireConfigDisque(stricte = false): Dict | null {
   try {
     const texte = lireTextePy(chemin);
     if (stricte && !texte.trim()) return null;
-    valeur = pyJsonLoads(stricte ? texte : texte || "{}");
+    valeur = JSON.parse(stricte ? texte : texte || "{}");
   } catch (e) {
-    if (estErreurValeur(e)) return null;
+    if (e instanceof SyntaxError || estErreurValeur(e)) return null;
     throw e;
   }
   return estDict(valeur) ? valeur : stricte ? null : {};

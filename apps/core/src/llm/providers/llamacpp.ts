@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import { intPy, pyJsonDumps, strPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
-import { config, parseJsonPy } from "@elpis/config";
+import { intPy, strPy, veritePy, estDict, getPy, warnThrottled } from "@elpis/common";
+import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../journal";
@@ -203,7 +203,7 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
 /** Stream error event → `ProviderError` with the `{"error": …}` body the taxonomy reads. */
 export function sseError(event: unknown): ProviderError {
   const e = readStreamError(event);
-  return providerHttpError(e.status, pyJsonDumps({ error: e.fields }, { ensureAscii: false }), {
+  return providerHttpError(e.status, JSON.stringify({ error: e.fields }), {
     message: `erreur du fournisseur en cours de flux (${e.status}) : ${[...e.text].slice(0, 300).join("")}`,
   });
 }
@@ -329,7 +329,7 @@ function lineValue(line: string): unknown {
     const sent = line.slice(6).trim();
     let value: unknown;
     try {
-      value = parseJsonPy(sent);
+      value = JSON.parse(sent) as unknown;
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;
       throw sseError(sent);
@@ -341,7 +341,7 @@ function lineValue(line: string): unknown {
   else if (SSE_FIELD.test(line)) return NO_VALUE;
   if (!payload || payload === "[DONE]") return NO_VALUE;
   try {
-    return parseJsonPy(payload);
+    return JSON.parse(payload) as unknown;
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     warnThrottled("[llm] stream line is not JSON, skipped", e, log);
@@ -349,11 +349,11 @@ function lineValue(line: string): unknown {
   }
 }
 
-/** Text of a fragment's arguments: text as sent, an object as the Python-spaced JSON of the decoded value (as recorded), an empty object as nothing. */
+/** Text of a fragment's arguments: text as sent, an object as its JSON text, an empty object as nothing. */
 function argumentsText(args: string | Readonly<Dict> | null | undefined): string {
   if (typeof args === "string") return args;
   if (args === null || args === undefined || Object.keys(args).length === 0) return "";
-  return pyJsonDumps(args, { ensureAscii: false });
+  return JSON.stringify(args);
 }
 
 /** One tool call fragment into its call (state machine of `appelPour`), shown as it arrives. */

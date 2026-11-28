@@ -7,17 +7,15 @@ import {
   ErreurCle,
   ErreurPython,
   estDict,
-  FlottantPy,
   getOu,
   iterExige,
   nomTypePy,
   poserCle,
+  parseStoredJson,
   pyJsonDumps,
-  pyJsonLoads,
   reprPy,
   strPy,
   veritePy,
-  versFlottantPy,
   safeSlice,
   Utf8EncodeError,
   warnThrottled,
@@ -108,7 +106,7 @@ async function apresSuppression(base: Base, uid: number, ids: readonly string[])
 export function metaDe(brut: unknown): Dict {
   if (typeof brut !== "string" || brut === "") return {};
   try {
-    const d = pyJsonLoads(brut);
+    const d = parseStoredJson(brut);
     return estDict(d) ? d : {};
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
@@ -145,7 +143,7 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
     title: row.title,
     updated_at: row.updated_at,
     archived: row.archived,
-    messages: pyJsonLoads(row.messages_json === "" ? "[]" : row.messages_json),
+    messages: parseStoredJson(row.messages_json === "" ? "[]" : row.messages_json),
     tools: meta.tools,
     plan_mode: meta.plan_mode,
     todos: meta.todos,
@@ -247,7 +245,7 @@ export async function mergeMetaJson(
     const meta = metaDe(r.meta_json);
     muter(meta);
     const u = await tx.run("UPDATE chats SET meta_json=? WHERE id=? AND user_id=?", [
-      pyJsonDumps(meta, { ensureAscii: false }),
+      JSON.stringify(meta),
       chatId,
       uid,
     ]);
@@ -312,28 +310,25 @@ export async function addChatPrunedKeys(
   return mergeMetaJson(base, uid, chatId, (meta) => fusionnerClesElaguees(meta, cles, cap));
 }
 
-/** A figure of a usage report as its number: a whole one may come as a float wrapper. */
-const figure = (v: unknown): unknown => (v instanceof FlottantPy ? v.valeur : v);
-
 /** `clean_ctx_usage`: `{used, total, pct, model, ts}` of a context usage report (real occupancy, only `pct` bounded), `null` when it cannot be used; an absent, zero or non-finite instant becomes now. */
 export function cleanCtxUsage(brut: unknown): Dict | null {
   if (!estDict(brut)) return null;
-  const used = wholeNumber(figure(brut["used"]));
-  const total = wholeNumber(figure(brut["total"]));
+  const used = wholeNumber(brut["used"]);
+  const total = wholeNumber(brut["total"]);
   if (used === null || total === null || used <= 0 || total <= 0) return null;
-  const given = wholeNumber(figure(brut["pct"]));
+  const given = wholeNumber(brut["pct"]);
   const pct =
     given !== null && given >= 0 && given <= 100
       ? given
       : Math.min(100, arrondiEntierPy((used / total) * 100));
-  const ts = finiteNumber(figure(brut["ts"]));
+  const ts = finiteNumber(brut["ts"]);
   const model = brut["model"];
   return {
     used,
     total,
     pct,
     model: typeof model === "string" && model ? safeSlice(model, 0, 120) : "",
-    ts: versFlottantPy(ts !== null && ts !== 0 ? ts : maintenant()),
+    ts: ts !== null && ts !== 0 ? ts : maintenant(),
   };
 }
 

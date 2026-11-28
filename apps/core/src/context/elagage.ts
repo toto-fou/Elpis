@@ -10,9 +10,7 @@ import {
   poserCle,
   safeSlice,
   splitPy,
-  pyJsonDumps,
   suffixSignatureJson,
-  pyJsonLoads,
   strPy,
   utf8Remplace,
   veritePy,
@@ -20,8 +18,6 @@ import {
   lire,
   splitlinesPy,
   bestEffort,
-  ErreurJsonPy,
-  ErreurLecturePy,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/mcp-tools";
@@ -66,12 +62,12 @@ function keyEdges(s: string): { length: number; head: string; tail: string } {
   return { length: pts.length, head: pts.slice(0, 48).join(""), tail: pts.slice(-48).join("") };
 }
 
-/** `json.loads` sans lever : `{ok: false}` sur toute erreur de lecture. */
+/** JSON of a history text without throwing: `{ok: false}` for a text that is not JSON. */
 export function chargerJson(texte: string): { ok: true; valeur: unknown } | { ok: false } {
   try {
-    return { ok: true, valeur: pyJsonLoads(texte) };
+    return { ok: true, valeur: JSON.parse(texte) as unknown };
   } catch (e) {
-    if (!(e instanceof ErreurJsonPy || e instanceof ErreurLecturePy)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     return { ok: false };
   }
 }
@@ -247,10 +243,9 @@ const argsCondenses = new WeakMap<object, string>();
 /** Arguments condensés (JSON valide, mêmes clés) : chaque long champ de contenu devient taille + sha256 court. */
 export function condenseWriteArguments(args: string): string {
   const lu = chargerJson(args);
-  if (!lu.ok || !estDict(lu.valeur))
-    return pyJsonDumps({ content: contenuElide(args) }, { ensureAscii: false });
+  if (!lu.ok || !estDict(lu.valeur)) return JSON.stringify({ content: contenuElide(args) });
   eliderChamps(lu.valeur);
-  return pyJsonDumps(lu.valeur, { ensureAscii: false });
+  return JSON.stringify(lu.valeur);
 }
 
 /** tool_calls dont les arguments marqués sont condensés ; le tableau d'origine si rien ne change. */
@@ -575,7 +570,7 @@ export function compactDesktopElements(contentStr: unknown): unknown {
   const out: Dict = {};
   for (const k of clesOrdonnees(data)) if (!DESKTOP_FRAME_DROP.has(k)) poserCle(out, k, data[k]);
   out["elements"] = slim;
-  return pyJsonDumps(out, { ensureAscii: false });
+  return JSON.stringify(out);
 }
 
 const VISION_FRAME_PLACEHOLDER =
@@ -653,7 +648,7 @@ function stripModelDiff(content: string): string {
     poserCle(d, "diff_stat", `${splitlinesPy(strPy(diff)).length} diff lines`);
   }
   poserCle(d, "diff_note", "full diff shown to the user; re-read the file if you need the exact content");
-  return pyJsonDumps(d, { ensureAscii: false });
+  return JSON.stringify(d);
 }
 
 /** Lien ou fichier spécial relevé (harnais B-10) : `symlink -> cible`, et ce qu'il était (`was …`). */
@@ -689,7 +684,7 @@ function compactFilesChanged(content: string): string {
     out.push(`${strPy(e["path"])} (${bits.join(", ")})`);
   }
   d["files_changed"] = out;
-  return pyJsonDumps(d, { ensureAscii: false });
+  return JSON.stringify(d);
 }
 
 /** Note d'un résultat coupé à l'émission : qui coupe, combien, et comment lire le reste (écart voulu au Python, qui ne donnait que le nombre de caractères omis). */
@@ -778,7 +773,7 @@ export function sanitizeMessageHistory(messages: unknown[]): unknown[] {
         if (!estDict(tc) || fn === null || name === null) continue;
         const args = fn["arguments"];
         const argsText = estDict(args)
-          ? pyJsonDumps(args, { ensureAscii: false })
+          ? JSON.stringify(args)
           : typeof args === "string" && argumentsValides(args)
             ? args
             : "{}";

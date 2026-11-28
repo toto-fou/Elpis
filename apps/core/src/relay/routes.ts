@@ -2,16 +2,7 @@
 /** apps/core/src/relay/routes.ts — relais MCP sous l'origine de l'app (mcp/bridge.py) : client authentifié, délégation signée, flux non tamponné. */
 import { resoudreJeton, verifyAccessToken } from "@elpis/auth";
 import type { DependancesJetons, DependancesOAuth } from "@elpis/auth";
-import {
-  decoderUtf8Py,
-  ErreurJsonPy,
-  ErreurLecturePy,
-  estDict,
-  HttpError,
-  pyJsonLoadsOctets,
-  trimEndChars,
-  trimStartChars,
-} from "@elpis/common";
+import { decoderUtf8Py, estDict, HttpError, trimEndChars, trimStartChars } from "@elpis/common";
 import {
   delegationToken,
   isFamilyName,
@@ -177,15 +168,20 @@ function entetesSortants(amont: Dispatcher.ResponseData["headers"]): Record<stri
   return sortants;
 }
 
-/** `_is_initialize` : POST JSON-RPC `initialize` (corps illisible : non ; trop imbriqué : panne comme `json.loads`). */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true });
+
+/** `_is_initialize`: a JSON-RPC `initialize` POST; a body that is not UTF-8 JSON is not one. */
 function estInitialize(requete: FastifyRequest): boolean {
   if (requete.method !== "POST") return false;
+  const corps = corpsLu(requete);
   let msg: unknown;
   try {
-    const corps = corpsLu(requete);
-    msg = pyJsonLoadsOctets(corps.length > 0 ? corps : Buffer.from("{}"));
+    msg = corps.length > 0 ? JSON.parse(STRICT_UTF8.decode(corps)) : {};
   } catch (e) {
-    if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
+    if (
+      e instanceof SyntaxError ||
+      (e instanceof TypeError && "code" in e && e.code === "ERR_ENCODING_INVALID_ENCODED_DATA")
+    )
       return false;
     throw e;
   }

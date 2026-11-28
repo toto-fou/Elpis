@@ -95,15 +95,16 @@ const notObject = (got: string): { args: string; error: string } => ({
 });
 
 describe("argument text of a native tool call", () => {
-  it('decoded in "valeurs" mode: floats written with a point stay floats, long integers become bigint', async () => {
+  // Changed: arguments are read by JSON.parse: `5.0` is the number 5, a long integer the nearest double, NaN and Infinity no JSON.
+  it("decoded by JSON.parse: a float written with a point is a number, a long integer the nearest double", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"n": 5}', decoded('{"n":5}')],
-      ['{"n": 5.0}', decoded('{"n":5.0}')],
+      ['{"n": 5.0}', decoded('{"n":5}')],
       ['{"n": 5.5}', decoded('{"n":5.5}')],
-      ['{"n": -0.0}', decoded('{"n":-0.0}')],
-      ['{"n": 12345678901234567890}', decoded('{"n":"12345678901234567890n"}')],
-      ['{"n": NaN}', decoded('{"n":"NaN"}')],
-      ['{"n": Infinity}', decoded('{"n":"Infinity"}')],
+      ['{"n": -0.0}', decoded('{"n":0}')],
+      ['{"n": 12345678901234567890}', decoded('{"n":12345678901234567000}')],
+      ['{"n": NaN}', invalidJson('Unexpected token \'N\', "{"n": NaN}" is not valid JSON')],
+      ['{"n": Infinity}', invalidJson('Unexpected token \'I\', "{"n": Infinity}" is not valid JSON')],
       ['{"a": "\\ud800"}', decoded('{"a":"\\ud800"}')],
       ['{"__proto__": {"x": 1}, "a": 1}', decoded('{"__proto__":{"x":1},"a":1}')],
       ['{"_username": "eve", "_chat_id": "z", "a": 1}', decoded('{"a":1}')],
@@ -125,25 +126,26 @@ describe("argument text of a native tool call", () => {
       ["[]", notObject("[]")],
       ['"x"', notObject('"x"')],
       ['""', notObject('""')],
-      ["  ", invalidJson("Expecting value: line 1 column 3 (char 2)")],
-      ["\n", invalidJson("Expecting value: line 2 column 1 (char 1)")],
+      // Changed: the parse error is JSON.parse's message (it was Python's json.loads one).
+      ["  ", invalidJson("Unexpected end of JSON input")],
+      ["\n", invalidJson("Unexpected end of JSON input")],
       [null, decoded("{}")],
       [undefined, decoded("{}")],
       [0, notObject("0")],
       [false, notObject("false")],
       [[], notObject("[]")],
       [{ a: 1.5 }, decoded('{"a":1.5}')],
-      ["{bad", invalidJson("Expecting property name enclosed in double quotes: line 1 column 2 (char 1)")],
+      ["{bad", invalidJson("Expected property name or '}' in JSON at position 1 (line 1 column 2)")],
+      ["{'a': 1}", invalidJson("Expected property name or '}' in JSON at position 1 (line 1 column 2)")],
       [
-        "{'a': 1}",
-        invalidJson("Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"),
+        '{"a": 1,}',
+        invalidJson("Expected double-quoted property name in JSON at position 8 (line 1 column 9)"),
       ],
-      ['{"a": 1,}', invalidJson("Illegal trailing comma before end of object: line 1 column 8 (char 7)")],
-      ['{"a": 1} trailing', invalidJson("Extra data: line 1 column 10 (char 9)")],
       [
-        '\uFEFF{"a": 1}',
-        invalidJson("Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"),
+        '{"a": 1} trailing',
+        invalidJson("Unexpected non-whitespace character after JSON at position 9 (line 1 column 10)"),
       ],
+      ['\uFEFF{"a": 1}', invalidJson('Unexpected token \'\uFEFF\', "\uFEFF{"a": 1}" is not valid JSON')],
       // Changed: arguments that are neither text nor an object (no engine sends them: the readers refuse them) get the correction.
       [5, notObject("5")],
       [true, notObject("true")],

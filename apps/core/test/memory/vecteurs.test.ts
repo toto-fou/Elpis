@@ -81,7 +81,19 @@ interface Vecteurs {
 const V = pyJsonLoads(
   readFileSync(new URL("../vecteurs/memoire.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
-const json = (x: unknown): string => pyJsonDumps(x);
+/** A recorded value with its float wrappers as plain numbers: the recording spells a whole float `1.0`, the store writes `1`. */
+function plain(x: unknown): unknown {
+  if (x instanceof FlottantPy) return x.valeur;
+  if (Array.isArray(x)) return x.map(plain);
+  if (x !== null && typeof x === "object")
+    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v)]));
+  return x;
+}
+/** JSON text compared on values (the recording is Python's spelling). */
+const json = (x: unknown): string => JSON.stringify(plain(x));
+/** The lines of a JSONL file compared on values, the final newline included. */
+const jsonLines = (text: string): string[] =>
+  text.split("\n").map((l) => (l === "" ? l : json(JSON.parse(l))));
 const dossiers: string[] = [];
 
 async function dossierTemporaire(): Promise<string> {
@@ -143,7 +155,7 @@ describe("magasin : découpage, ids, normalisation (vecteurs Python)", () => {
   it("résout les cibles (id, extrait, plus proche) au score près", () => {
     for (const { entries, cible, ...attendu } of V.cibles) {
       const r = resolveTarget(entries, cible);
-      expect(json({ ...r, closest_score: new FlottantPy(r.closest_score) }), json([entries, cible])).toBe(
+      expect(json(r), json([entries, cible])).toBe(
         json({
           index: attendu["index"],
           matched_by: attendu["matched_by"],
@@ -224,10 +236,14 @@ describe("journal (vecteurs Python)", () => {
       for (const a of V.journal_ecrit.ajouts)
         ops.push(await journalMemoire.append(d, a as unknown as Ecriture));
       expect(ops).toEqual(V.journal_ecrit.ops);
-      expect(await readFile(journalMemoire.journalPath(d), "utf8")).toBe(V.journal_ecrit.fichier);
+      expect(jsonLines(await readFile(journalMemoire.journalPath(d), "utf8"))).toEqual(
+        jsonLines(V.journal_ecrit.fichier),
+      );
       for (let i = 0; i < 251; i++)
         await journalMemoire.append(d, { action: "add", store: "memory", before: [], after: [`n${i}`] });
-      expect(await readFile(journalMemoire.journalPath(d), "utf8")).toBe(V.journal_ecrit.rogne);
+      expect(jsonLines(await readFile(journalMemoire.journalPath(d), "utf8"))).toEqual(
+        jsonLines(V.journal_ecrit.rogne),
+      );
       const purges = [
         await journalMemoire.purge(d),
         await journalMemoire.purge(d),

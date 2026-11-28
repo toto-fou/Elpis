@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, pyJsonLoads, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 import type { Reglages } from "@elpis/config";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -24,7 +24,7 @@ import {
 } from "../../src/loop/journal-llm";
 import type { EchangeLlm } from "../../src/loop/journal-llm";
 import { installerContexteUsage } from "../../src/loop/ports";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 
 interface Vecteurs {
   comptes: [number, string][];
@@ -118,12 +118,9 @@ const FEUILLES: unknown[] = [
   Infinity,
   -Infinity,
   3.5,
-  new FlottantPy(1),
-  new FlottantPy(2.5),
   true,
   false,
   null,
-  12n,
   new Date(0),
   new Map([[1, 2]]),
   new Set([1]),
@@ -156,12 +153,12 @@ function valeurAleatoire(r: () => number, profondeur: number, dansConteneur: boo
 }
 
 describe("sérialisation bornée du journal (au plus `limite` unités UTF-16 écrites)", () => {
-  it("identique au préfixe de pyJsonDumps complet, à chaque limite (3 000 valeurs aléatoires reproductibles)", () => {
+  it("identique au préfixe de JSON.stringify complet, à chaque limite (3 000 valeurs aléatoires reproductibles)", () => {
     const r = alea(17);
     let essais = 0;
     for (let n = 0; n < 3000; n++) {
       const v = valeurAleatoire(r, 4, false);
-      const complet = pyJsonDumps(v, { ensureAscii: false });
+      const complet = JSON.stringify(v);
       const total = complet.length;
       const limites = new Set([0, 1, 2, 3, total - 1, total, total + 1]);
       for (let i = 0; i < 6; i++) limites.add(Math.floor(r() * (total + 2)));
@@ -179,17 +176,15 @@ describe("sérialisation bornée du journal (au plus `limite` unités UTF-16 éc
     const lignes = Array.from({ length: 1000 }, (_, i) => ({
       toJSON: () => (appels++, { role: "user", n: i }),
     }));
-    expect(jsonBorne({ messages: lignes }, 60)).toBe(
-      safeSlice(pyJsonDumps({ messages: lignes }, { ensureAscii: false }), 0, 60),
-    );
+    expect(jsonBorne({ messages: lignes }, 60)).toBe(safeSlice(JSON.stringify({ messages: lignes }), 0, 60));
     appels = 0;
     jsonBorne({ messages: lignes }, 60);
     expect(appels).toBeLessThan(5);
     const long = "é".repeat(2_000_000);
-    expect(jsonBorne({ content: long }, 100)).toBe('{"content": "' + "é".repeat(87));
+    expect(jsonBorne({ content: long }, 100)).toBe('{"content":"' + "é".repeat(88));
   });
 
-  it("racine non sérialisable et référence circulaire : TypeError comme pyJsonDumps", () => {
+  it("racine non sérialisable et référence circulaire : TypeError", () => {
     expect(() => jsonBorne(undefined, 10)).toThrow(TypeError);
     const o: Record<string, unknown> = {};
     o["moi"] = o;
@@ -214,6 +209,20 @@ describe("durée tirée des timings (vecteurs Python : float(), chaînes, boolé
 
 /** Recorded capture retired by index: its request JSON is cut at 1000 units around an astral character, the recorded cut is in code points. */
 const RETIRED_CAPTURE = 17;
+
+/** Captured rows whose request and response texts compare on parsed values (they differ from the recorded ones only by JSON spelling). */
+function textsRespelled(rows: unknown): unknown {
+  if (!Array.isArray(rows)) return rows;
+  return rows.map((r: unknown) =>
+    typeof r === "object" && r !== null && !Array.isArray(r)
+      ? {
+          ...r,
+          request_json: nativeJsonSpelling((r as Record<string, unknown>)["request_json"]),
+          response_json: nativeJsonSpelling((r as Record<string, unknown>)["response_json"]),
+        }
+      : r,
+  );
+}
 
 /** Recorded captures retired by index: an account id that is a boolean, a fraction, NaN, Infinity, decimal text or non-ASCII digits (9-13, 31, 32); token counts that are text, a fraction, a boolean or an object (19-21); durations that are text, negative or infinite (22, 23, 25, 26, 33); a finish reason or chat id that is a number (28). */
 const RETIRED_FORMS = new Set([9, 10, 11, 12, 13, 19, 20, 21, 22, 23, 25, 26, 28, 31, 32, 33]);
@@ -248,8 +257,10 @@ describe("lignes llm_calls écrites par la capture : identiques au Python (SQLit
       const remettre = surchargerConfig(c.reglages);
       ctx = c.ctx;
       const avant = await dernierId(t.base);
-      await captureLlmExchange(echange(pyJsonLoads(c.kwargs_json) as Dict));
-      expect(await lignesApres(t.base, avant), c.kwargs_json.slice(0, 120)).toEqual(c.lignes);
+      await captureLlmExchange(echange(JSON.parse(c.kwargs_json) as Dict));
+      expect(textsRespelled(await lignesApres(t.base, avant)), c.kwargs_json.slice(0, 120)).toEqual(
+        textsRespelled(c.lignes),
+      );
       remettre();
     }
   });

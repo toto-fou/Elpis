@@ -2,15 +2,7 @@
 /** apps/core/src/llm/llama-http.ts — appels courts au serveur d'inférence (client d'administration partagé) : GET, POST, DELETE, routes par modèle d'un routeur. */
 import { setTimeout as attendre } from "node:timers/promises";
 
-import {
-  quotePy,
-  raisonAnnulation,
-  estDict,
-  bestEffort,
-  warnThrottled,
-  ErreurLecturePy,
-  safeSlice,
-} from "@elpis/common";
+import { quotePy, raisonAnnulation, estDict, bestEffort, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -130,7 +122,7 @@ export async function llamaGet(
       try {
         return r.json();
       } catch (e) {
-        if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy || e instanceof RangeError)) throw e;
+        if (!(e instanceof SyntaxError)) throw e;
         return { _raw: safeSlice(r.text, 0, 2000) };
       }
     }
@@ -173,7 +165,7 @@ function reponseDict(statut: number, lire: () => unknown, texte: () => string): 
     const d = lire();
     if (estDict(d)) return { _status: statut, ...d };
   } catch (e) {
-    if (!(e instanceof SyntaxError || e instanceof ErreurLecturePy || e instanceof RangeError)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
   }
   return { _status: statut, text: safeSlice(texte(), 0, 300) };
 }

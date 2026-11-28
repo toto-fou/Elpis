@@ -94,7 +94,7 @@ describe("configuration routes: ordinary files", () => {
 
   it("the file page re-serializes a file holding secrets with each secret masked", async () => {
     const r = await call("GET", "/api/admin/config-file?type=main");
-    expect([r.statusCode, r.body]).toEqual([200, JSON.stringify({ content: MASKED_VIEW })]);
+    expect([r.statusCode, r.body]).toEqual([200, JSON.stringify({ content: `${MASKED_VIEW}\n` })]);
   });
 
   it("the file page masks the secret keys of a file that does not parse", async () => {
@@ -119,7 +119,7 @@ describe("configuration routes: ordinary files", () => {
     ]);
     expect([r.statusCode, r.body]).toEqual([200, '{"ok":true,"applied":3}']);
     expect(disk()).toBe(
-      WRITTEN_BACK.replace('"model": "m1"', '"model": "m2"').replace('"marker-stt"', '"marker-typed"'),
+      `${WRITTEN_BACK.replace('"model": "m1"', '"model": "m2"').replace('"marker-stt"', '"marker-typed"')}\n`,
     );
     expect(j.derniere("admin.config.patch").details).toEqual({
       force: false,
@@ -168,7 +168,7 @@ describe("configuration routes: ordinary files", () => {
   it("a save of the file page keeps every masked secret from the disk and audits what changed", async () => {
     const r = await saveFile(MASKED_VIEW.replace('"max_upload_mb": 50', '"max_upload_mb": 60'));
     expect([r.statusCode, r.body]).toEqual([200, '{"ok":true}']);
-    expect(disk()).toBe(WRITTEN_BACK.replace('"max_upload_mb": 50', '"max_upload_mb": 60'));
+    expect(disk()).toBe(`${WRITTEN_BACK.replace('"max_upload_mb": 50', '"max_upload_mb": 60')}\n`);
     expect(j.derniere("admin.config.file_save").details).toEqual({
       changes: [{ path: "app.max_upload_mb", before: 50, after: 60 }],
     });
@@ -184,6 +184,6 @@ describe("configuration routes: ordinary files", () => {
     ]);
     const s = await saveFile('{"llama": {"api_key": "marker-retyped", "url": "http://x"}}');
     expect([s.statusCode, s.body]).toEqual([200, '{"ok":true}']);
-    expect(disk()).toBe('{\n  "llama": {\n    "api_key": "marker-retyped",\n    "url": "http://x"\n  }\n}');
+    expect(disk()).toBe('{\n  "llama": {\n    "api_key": "marker-retyped",\n    "url": "http://x"\n  }\n}\n');
   });
 });

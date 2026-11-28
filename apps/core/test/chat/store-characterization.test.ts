@@ -141,7 +141,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
         "plan=false todos=0",
         "200 {"id":"t5","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=true todos=0",
-        "200 {"id":"t6","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[1.0],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"t6","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[1],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=false todos=1",
       ]
     `);
@@ -164,14 +164,14 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
     expect(out).toMatchInlineSnapshot(`
       [
         "200 {"id":"x0","title":"T","updated_at":1700000100.5,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "200 {"id":"x1","title":"T","updated_at":1700000100.0,"archived":true,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "500 Internal Server Error",
-        "200 {"id":"x3","title":"T","updated_at":1700000100.0,"archived":false,"messages":{},"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x1","title":"T","updated_at":1700000100,"archived":true,"messages":[],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x2","title":"T","updated_at":1700000100.5,"archived":true,"messages":[1,2,18446744073709551616,null,0,10000000000000000],"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
+        "200 {"id":"x3","title":"T","updated_at":1700000100,"archived":false,"messages":{},"tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "200 {"id":"x4","title":"T","updated_at":1700000100.5,"archived":true,"messages":"abc","tools":null,"plan_mode":false,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "500 Internal Server Error",
-        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false},{"id":"x3","title":"T","updated_at":1700000100.0,"archived":false}]}",
-        "200 {"items":[{"id":"x4","title":"T","updated_at":1700000100.5,"archived":true},{"id":"x1","title":"T","updated_at":1700000100.0,"archived":true}]}",
-        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false},{"id":"x3","title":"T","updated_at":1700000100.0,"archived":false}]}",
+        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false},{"id":"x3","title":"T","updated_at":1700000100,"archived":false}]}",
+        "200 {"items":[{"id":"x4","title":"T","updated_at":1700000100.5,"archived":true},{"id":"x1","title":"T","updated_at":1700000100,"archived":true}]}",
+        "200 {"items":[{"id":"x0","title":"T","updated_at":1700000100.5,"archived":false},{"id":"x3","title":"T","updated_at":1700000100,"archived":false}]}",
       ]
     `);
   });
@@ -270,11 +270,11 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
     }
     expect(out).toMatchInlineSnapshot(`
       [
-        "pruned: {"zz": 1, "ctx_pruned_keys": ["a", "b", "c"], "llm_user_suffixes": {"0:aa": "s0", "1:bb": "s1", "2:cc": "s2", "x:dd": "sx"}, "rag": {"collections": ["c"]}}",
-        "tools: {"zz": 1, "ctx_pruned_keys": ["a", "b", "c"], "llm_user_suffixes": {"0:aa": "s0", "1:bb": "s1", "2:cc": "s2", "x:dd": "sx"}, "rag": {"collections": ["c"]}, "tools": ["fs", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}",
-        "suffixes: {"zz": 1, "ctx_pruned_keys": ["a", "b", "c"], "llm_user_suffixes": {"0:aa": "s0", "x:dd": "sx", "3:dd": "new"}, "rag": {"collections": ["c"]}, "tools": ["fs", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}",
-        "usage: {"zz": 1, "ctx_pruned_keys": ["a", "b", "c"], "llm_user_suffixes": {"0:aa": "s0", "x:dd": "sx", "3:dd": "new"}, "rag": {"collections": ["c"]}, "tools": ["fs", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"], "ctx_usage": {"used": 10, "total": 40, "pct": 25, "model": "m", "ts": 1700000000.5}}",
-        "plan off: {"zz": 1, "ctx_pruned_keys": ["a", "b", "c"], "llm_user_suffixes": {"0:aa": "s0", "x:dd": "sx", "3:dd": "new"}, "rag": {"collections": ["c"]}, "tools": ["fs", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"], "ctx_usage": {"used": 10, "total": 40, "pct": 25, "model": "m", "ts": 1700000000.5}, "plan_mode": false}",
+        "pruned: {"zz":1,"ctx_pruned_keys":["a","b","c"],"llm_user_suffixes":{"0:aa":"s0","1:bb":"s1","2:cc":"s2","x:dd":"sx"},"rag":{"collections":["c"]}}",
+        "tools: {"zz":1,"ctx_pruned_keys":["a","b","c"],"llm_user_suffixes":{"0:aa":"s0","1:bb":"s1","2:cc":"s2","x:dd":"sx"},"rag":{"collections":["c"]},"tools":["fs","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}",
+        "suffixes: {"zz":1,"ctx_pruned_keys":["a","b","c"],"llm_user_suffixes":{"0:aa":"s0","x:dd":"sx","3:dd":"new"},"rag":{"collections":["c"]},"tools":["fs","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}",
+        "usage: {"zz":1,"ctx_pruned_keys":["a","b","c"],"llm_user_suffixes":{"0:aa":"s0","x:dd":"sx","3:dd":"new"},"rag":{"collections":["c"]},"tools":["fs","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],"ctx_usage":{"used":10,"total":40,"pct":25,"model":"m","ts":1700000000.5}}",
+        "plan off: {"zz":1,"ctx_pruned_keys":["a","b","c"],"llm_user_suffixes":{"0:aa":"s0","x:dd":"sx","3:dd":"new"},"rag":{"collections":["c"]},"tools":["fs","xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"],"ctx_usage":{"used":10,"total":40,"pct":25,"model":"m","ts":1700000000.5},"plan_mode":false}",
         "odd pruned list: true",
       ]
     `);
@@ -337,27 +337,27 @@ describe("context usage report", () => {
     await t.fermer();
     expect(out).toMatchInlineSnapshot(`
       [
-        "{"ctx_usage": {"used": 50, "total": 100, "pct": 50, "model": "m", "ts": 1700000000.5}}",
-        "{"ctx_usage": {"used": 50, "total": 100, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 150, "total": 100, "pct": 100, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 3, "total": 7, "pct": 43, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage":{"used":50,"total":100,"pct":50,"model":"m","ts":1700000000.5}}",
+        "{"ctx_usage":{"used":50,"total":100,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":150,"total":100,"pct":100,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":3,"total":7,"pct":43,"model":"","ts":1800000000.5}}",
         "{}",
         "{}",
         "{}",
         "{}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 30, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": -3.0}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1700000000.0}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
-        "{"ctx_usage": {"used": 5, "total": 10, "pct": 50, "model": "", "ts": 1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":30,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":-3}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1700000000}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
+        "{"ctx_usage":{"used":5,"total":10,"pct":50,"model":"","ts":1800000000.5}}",
         "{}",
         "{}",
         "{}",

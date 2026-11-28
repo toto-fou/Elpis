@@ -172,11 +172,16 @@ describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
     }
   }
 
+  /** A recorded result text with plain numbers (1.0 read as 1), as the account and group readers return them. */
+  const plainNumbers = (text: string): string => pyJsonDumps(JSON.parse(text), { ensureAscii: false });
+
   it("rejoue le scénario et rend les mêmes résultats et le même état des tables (vecteurs)", async () => {
     for (const [i, e] of V.etapes.entries()) {
       const recorded = V.sorties[i];
       const attendu =
-        e.op === "tous" && recorded && "r" in recorded ? { r: withoutRawSettings(recorded.r) } : recorded;
+        recorded && "r" in recorded
+          ? { r: plainNumbers(e.op === "tous" ? withoutRawSettings(recorded.r) : recorded.r) }
+          : recorded;
       let obtenu: unknown;
       try {
         const lu = await executer(e);
@@ -186,7 +191,7 @@ describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
         // Écart voulu : l'état de suspension (absent du Python) est retiré avant comparaison, à sa valeur par défaut exacte.
         obtenu = {
           r: pyJsonDumps(r ?? null, { ensureAscii: false }).replaceAll(
-            ', "suspended_at": 0.0, "suspended_by": null',
+            ', "suspended_at": 0, "suspended_by": null',
             "",
           ),
         };

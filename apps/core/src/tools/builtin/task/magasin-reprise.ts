@@ -19,15 +19,7 @@ import {
 import { open, rename, unlink, utimes } from "node:fs/promises";
 import path from "node:path";
 
-import {
-  clesOrdonnees,
-  estDict,
-  pyJsonDumps,
-  pyJsonLoads,
-  warnThrottled,
-  isErrno,
-  ErreurLecturePy,
-} from "@elpis/common";
+import { estDict, warnThrottled, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
@@ -95,7 +87,7 @@ export function put(username: string, childId: string, record: Dict): boolean {
   if (!dossierSur(true)) return false;
   let blob: Buffer;
   try {
-    blob = Buffer.from(pyJsonDumps(record, { ensureAscii: false }), "utf8");
+    blob = Buffer.from(JSON.stringify(record), "utf8");
   } catch (e) {
     log.warn(`[task_resume] enregistrement non sérialisable (${String(e)})`);
     return false;
@@ -153,57 +145,6 @@ function borneBasse(record: Dict): number {
   return n;
 }
 
-/** Tranche de calcul (ms) au-delà de laquelle la sérialisation rend la main à la boucle d'événements. */
-const TRANCHE_MS = 4;
-/** Taille (caractères) des tampons assemblés pendant la sérialisation : jamais de concaténation ni d'encodage du fichier entier d'un coup. */
-const TAILLE_TAMPON = 256 * 1024;
-/** Rend la main à la boucle d'événements entre deux tranches. */
-const ceder = (): Promise<void> => new Promise((ok) => setImmediate(ok));
-
-/** `pyJsonDumps(record, { ensureAscii: false })` octet pour octet, en tampons, message par message en rendant la main entre deux tranches ; `null` dès que le plafond est dépassé. */
-async function serialiser(record: Dict): Promise<Buffer[] | null> {
-  const options = { ensureAscii: false } as const;
-  const tampons: Buffer[] = [];
-  let lot: string[] = [];
-  let longueur = 0;
-  let octets = 0;
-  let depuis = performance.now();
-  const vider = (): void => {
-    if (lot.length) tampons.push(Buffer.from(lot.join(""), "utf8"));
-    lot = [];
-    longueur = 0;
-  };
-  const ajouter = async (s: string): Promise<boolean> => {
-    octets += Buffer.byteLength(s, "utf8");
-    if (octets > MAX_BYTES) return false;
-    lot.push(s);
-    longueur += s.length;
-    if (longueur >= TAILLE_TAMPON) vider();
-    if (performance.now() - depuis > TRANCHE_MS) {
-      await ceder();
-      depuis = performance.now();
-    }
-    return true;
-  };
-  if (!(await ajouter("{"))) return null;
-  let premier = true;
-  for (const cle of clesOrdonnees(record)) {
-    const valeur = record[cle];
-    if (valeur === undefined) continue;
-    if (!(await ajouter(`${premier ? "" : ", "}${pyJsonDumps(cle, options)}: `))) return null;
-    premier = false;
-    if (cle === "messages" && Array.isArray(valeur) && valeur.length > 0) {
-      if (!(await ajouter("["))) return null;
-      for (const [i, m] of valeur.entries())
-        if (!(await ajouter((i ? ", " : "") + pyJsonDumps(m, options)))) return null;
-      if (!(await ajouter("]"))) return null;
-    } else if (!(await ajouter(pyJsonDumps(valeur, options)))) return null;
-  }
-  if (!(await ajouter("}"))) return null;
-  vider();
-  return tampons;
-}
-
 /** Supprime un fichier du magasin sans bloquer, sans échec. */
 async function supprimerAsync(chemin: string): Promise<void> {
   try {
@@ -213,7 +154,7 @@ async function supprimerAsync(chemin: string): Promise<void> {
   }
 }
 
-/** Même écriture que `put`, sans bloquer la boucle d'événements : sérialisation par tranches, `O_NOFOLLOW`, `.tmp` puis rename atomique ; jamais ne lève. */
+/** The write of `put`, the file written without blocking: `O_NOFOLLOW`, `.tmp` then an atomic rename; never throws. */
 async function ecrireAsync(username: string, childId: string, record: Dict): Promise<boolean> {
   if (!dossierSur(true)) return false;
   if (borneBasse(record) > MAX_BYTES) {
@@ -222,14 +163,14 @@ async function ecrireAsync(username: string, childId: string, record: Dict): Pro
     );
     return false;
   }
-  let tampons: Buffer[] | null;
+  let blob: Buffer;
   try {
-    tampons = await serialiser(record);
+    blob = Buffer.from(JSON.stringify(record), "utf8");
   } catch (e) {
     log.warn(`[task_resume] enregistrement non sérialisable (${String(e)})`);
     return false;
   }
-  if (tampons === null) {
+  if (blob.length > MAX_BYTES) {
     log.info(`[task_resume] ${username}/${childId} : > ${MAX_BYTES} octets — reprise limitée à la mémoire`);
     return false;
   }
@@ -242,7 +183,7 @@ async function ecrireAsync(username: string, childId: string, record: Dict): Pro
       0o600,
     );
     try {
-      for (const t of tampons) await fd.writeFile(t);
+      await fd.writeFile(blob);
     } finally {
       await fd.close();
     }
@@ -314,9 +255,9 @@ export function get(username: string, childId: string, ttlS: number): Dict | nul
   }
   let rec: unknown;
   try {
-    rec = pyJsonLoads(new TextDecoder("utf-8", { fatal: true }).decode(octets), { mode: "natif" });
+    rec = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(octets));
   } catch (e) {
-    if (!(e instanceof SyntaxError || e instanceof TypeError || e instanceof ErreurLecturePy)) throw e;
+    if (!(e instanceof SyntaxError || e instanceof TypeError)) throw e;
     log.warn(`[task_resume] enregistrement corrompu supprimé (${e.name})`);
     supprimer(p);
     return null;

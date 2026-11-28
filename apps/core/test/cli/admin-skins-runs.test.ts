@@ -34,6 +34,7 @@ import { journalDeTest } from "../audit-log/aides-journal";
 import { sansFusion } from "../ecart-fusion-skins";
 import { sansEnteteSpdx } from "../ecart-spdx-css";
 import { comptesDeTest, formulaire, gardesDeTest } from "./aides";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 interface Vue {
@@ -158,6 +159,13 @@ function vue(r: { statusCode: number; headers: Dict; rawPayload: Buffer; body: s
   return { statut: r.statusCode, entetes, corps };
 }
 
+/** The recorded export is Python's two-space JSON (whole floats spelled `1.0`); the console writes the same document as native two-space JSON. */
+function nativeExport(v: Vue | undefined): Vue | undefined {
+  const texte = v?.corps.texte;
+  if (v === undefined || v.corps.json === undefined || typeof texte !== "string") return v;
+  return { ...v, corps: { ...v.corps, texte: JSON.stringify(JSON.parse(texte), null, 2) } };
+}
+
 function sansRevision(v: unknown): unknown {
   return JSON.parse(JSON.stringify(v).replace(/\?v=[0-9a-f]{10}/gu, "?v=<rev>"));
 }
@@ -244,7 +252,9 @@ describe("routes /api/admin/skins (vecteurs du routeur admin Python)", () => {
       const libelle = `opération ${i} : ${methode} ${chemin.slice(0, 60)} ${JSON.stringify(corps).slice(0, 60)}`;
       const { config: configAttendue, arbre: arbreAttendu, ...reponse } = attendu as Vue;
       expect(sansFusion(v), libelle).toEqual(sansFusion(reponse));
-      expect(readFileSync(config, "utf-8"), `${libelle} : config.json`).toBe(configAttendue);
+      expect(jsonInOneSpelling(readFileSync(config, "utf-8")), `${libelle} : config.json`).toBe(
+        configAttendue === undefined ? undefined : jsonInOneSpelling(configAttendue),
+      );
       expect(arbre(racine), `${libelle} : fichiers`).toEqual(arbreAttendu);
     }
   });
@@ -303,7 +313,7 @@ for (const moteur of ["sqlite", "postgres"] as const) {
         // Écart voulu : les lectures tracées de la console exigent son en-tête (jamais envoyé par la référence Python).
         if (/^\/api\/admin\/runs\/[^/]+\/export/u.test(chemin)) headers["x-elpis-console"] = "1";
         const r = await app.inject({ method: "GET", url: chemin, headers });
-        expect(vue(r), `requête ${i} : ${qui} ${chemin}`).toEqual(V.runs[i]);
+        expect(vue(r), `requête ${i} : ${qui} ${chemin}`).toEqual(nativeExport(V.runs[i]));
       }
       // Journal de sécurité : seul l'export réussi (admin, exécution connue) laisse une ligne.
       expect(jDeTest.de("admin.runs.export").map((l) => l.details)).toEqual([{ run_id: "chat-aaa" }]);

@@ -7,9 +7,11 @@ import { normalizeRemoteConfig, validateRemoteConfig } from "../../src/ops/sauve
 import { readUploadReply, readWorkEntry, readWorkSummary } from "../../src/ops/work-reply-schema";
 
 describe("/work entries and summaries", () => {
-  it("an entry reads with a bigint time, a bad one is left out", () => {
+  it("an entry reads with a nanosecond time above 2^53, a bad one is left out", () => {
     expect(
-      readWorkEntry({ entry: "a/b.txt", size: 3, mtime_ns: 1_700_000_000_000_000_000n, mode: 0o644 }),
+      readWorkEntry(
+        JSON.parse('{"entry": "a/b.txt", "size": 3, "mtime_ns": 1700000000000000001, "mode": 420}'),
+      ),
     ).toEqual({
       entry: "a/b.txt",
       size: 3,
@@ -22,6 +24,7 @@ describe("/work entries and summaries", () => {
       { entry: "x", size: -1, mtime_ns: 0, mode: 0 },
       { entry: "x", size: "1", mtime_ns: 0, mode: 0 },
       { entry: "x" },
+      { entry: "x", size: 1, mtime_ns: 1n, mode: 0 },
       null,
       [],
     ])

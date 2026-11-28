@@ -4,15 +4,12 @@ import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 
 import {
-  ErreurJsonPy,
-  ErreurLecturePy,
   ErreurValidation,
   estDict,
   estErreurAnnulation,
   HttpError,
   intPy,
   lire,
-  pyJsonLoads,
   reprPy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -43,6 +40,9 @@ export interface DependancesWebhooks {
 
 const CHEMIN = "/api/webhooks/routines/:routine_id";
 const TROP_GROS = { ok: false, error: "payload trop volumineux" };
+const TOO_DEEP = { ok: false, error: "payload trop imbriqué" };
+/** Nesting a delivered payload may have: no forge nests near it, and the summary could not quote a deeper one. */
+const PAYLOAD_DEPTH_MAX = 1000;
 const log = journal("webhooks");
 
 /** Réponse décidée avant la lecture du corps (débit, taille) : écrite telle quelle par le gestionnaire de la famille. */
@@ -87,16 +87,30 @@ function idDuChemin(req: FastifyRequest): number | null {
   }
 }
 
-/** `json.loads(raw.decode("utf-8", errors="replace")) or {}`, `{}` hors dict ou sur ValueError. */
-function lirePayload(brut: Buffer): Dict {
+/** True when arrays or objects nest deeper than `max` levels (iterative, so any depth is measured). */
+function deeperThan(root: unknown, max: number): boolean {
+  const stack: [unknown, number][] = [[root, 1]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [v, depth] = top;
+    if (v === null || typeof v !== "object") continue;
+    if (depth > max) return true;
+    const children: unknown[] = Array.isArray(v) ? v : Object.values(v);
+    for (const child of children) stack.push([child, depth + 1]);
+  }
+  return false;
+}
+
+/** The delivered JSON object (bytes decoded with replacement); text that is not JSON, or not an object, is `{}`; `null` when it nests deeper than `PAYLOAD_DEPTH_MAX`. */
+function lirePayload(brut: Buffer): Dict | null {
+  let v: unknown;
   try {
-    const v = pyJsonLoads(brut.toString("utf8"));
-    return estDict(v) ? v : {};
+    v = JSON.parse(brut.toString("utf8"));
   } catch (e) {
-    if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
-      return {};
+    if (e instanceof SyntaxError) return {};
     throw e;
   }
+  if (deeperThan(v, PAYLOAD_DEPTH_MAX)) return null;
+  return estDict(v) ? v : {};
 }
 
 /** Reason the routine's filter refuses the delivery, `null` when it passes; a filter that cannot be read lets nothing through. */
@@ -188,6 +202,10 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
       .trim()
       .toLowerCase();
     const payload = lirePayload(brut);
+    if (payload === null) {
+      log.warn(`[webhooks] payload nested too deep routine=${id} ip=${ip}`);
+      return reponseJsonPy(rep.code(400), TOO_DEEP);
+    }
     const champEvent = lire(payload, "event");
     if (!event && typeof champEvent === "string") event = champEvent.trim().toLowerCase();
     const raison = horsFiltre(r, event, payload);

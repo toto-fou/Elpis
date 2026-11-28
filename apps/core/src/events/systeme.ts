@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/systeme.ts — bus système en mémoire (`SystemEvents`) : diffusion, logs staff, notifications par compte. */
-import { pyJsonDumps, warnThrottled } from "@elpis/common";
+import { warnThrottled } from "@elpis/common";
 
 import type { Journal } from "../journal";
 import { ABANDON, DELAI, FileAttente } from "./file";
@@ -176,7 +176,7 @@ export class SystemEvents {
             valide = false;
           }
           if (!valide) {
-            yield pyJsonDumps({ type: "session_expired" });
+            yield JSON.stringify({ type: "session_expired" });
             return;
           }
         }
@@ -188,7 +188,7 @@ export class SystemEvents {
         }
         let donnees: string;
         try {
-          donnees = pyJsonDumps(element);
+          donnees = JSON.stringify(element);
         } catch {
           this.options.journal?.debug("[system_events] payload non sérialisable droppé");
           continue;
@@ -265,7 +265,7 @@ export class SystemEvents {
     let texte = donnees;
     if (texte === undefined) {
       try {
-        texte = pyJsonDumps(message);
+        texte = JSON.stringify(message);
       } catch (e) {
         warnThrottled("[events] relay payload not serializable", e);
         return;
@@ -316,7 +316,7 @@ export class SystemEvents {
       }
       if (texte === undefined) {
         try {
-          texte = pyJsonDumps(message);
+          texte = JSON.stringify(message);
         } catch {
           this.options.journal?.debug("[system_events] payload non sérialisable droppé");
           return null;

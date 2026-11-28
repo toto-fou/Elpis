@@ -8,7 +8,6 @@ import {
   estErreurPython,
   estErreurValeur,
   floatPy,
-  FlottantPy,
   getPy,
   HttpError,
   JSONDecodeError,
@@ -190,7 +189,7 @@ async function ecrireCategorie(req: FastifyRequest): Promise<Dict> {
 async function vueManifeste(): Promise<Dict> {
   const m = load();
   const vue = m.toPublicDict();
-  vue["loaded_at"] = new FlottantPy(m.loaded_at);
+  vue["loaded_at"] = m.loaded_at;
   for (const ligne of vue["servers"] as Dict[]) {
     const url = ligne["url"];
     ligne["reachable"] =

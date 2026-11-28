@@ -9,8 +9,6 @@ import {
   bestEffortDetached,
   CancelledError,
   clesOrdonnees,
-  decoderJsonPy,
-  ErreurJsonPy,
   estDict,
   estErreurAnnulation,
   formatGabarit,
@@ -18,7 +16,6 @@ import {
   normpathPy,
   poserCle,
   pyJsonDumps,
-  pyJsonLoads,
   reprPy,
   strPy,
   safeSlice,
@@ -103,10 +100,10 @@ const DESKTOP_EVENT_KEYS = [
   "label_source",
 ];
 
-/** Résultat d'outil relu par `JSON.parse` (mêmes valeurs Python que `jsonLoads`, 40 fois plus vite sur 66 Ko). */
+/** A tool result as JSON: text decoded by `JSON.parse`, any other value as it is. */
 function lireJson(raw: unknown): unknown {
   if (typeof raw !== "string") return raw;
-  return pyJsonLoads(raw);
+  return JSON.parse(raw) as unknown;
 }
 
 /** `sig` et éléments allégés d'un `desktop_act`/`desktop_observe`, hors de la coupe à 2000 caractères de `result`. */
@@ -426,7 +423,7 @@ function coupureEcheanceJson(toolName: string, demarre: boolean, conclu = false)
   const fix =
     "Do not retry it and start nothing new: write your final report now and list under 'Left open' what this call was meant to do.";
   const cause = conclu ? "your parent asked you to wrap up" : "this sub-agent's time limit was reached";
-  return pyJsonDumps(
+  return JSON.stringify(
     demarre
       ? err(
           conclu ? "wrap_up" : "timeout",
@@ -434,7 +431,6 @@ function coupureEcheanceJson(toolName: string, demarre: boolean, conclu = false)
           { fix },
         )
       : err(conclu ? "wrap_up" : "time_limit", `${toolName} was NOT executed: ${cause}`, { fix }),
-    { ensureAscii: false },
   );
 }
 
@@ -467,7 +463,7 @@ async function appelerOutil(
       return bh;
     } catch (e) {
       if (estErreurAnnulation(e) || o.signal?.aborted) throw e;
-      return pyJsonDumps({ error: flattenExceptionMessage(e) }, { ensureAscii: false });
+      return JSON.stringify({ error: flattenExceptionMessage(e) });
     }
   }
   return executerOutilMcp(
@@ -599,14 +595,14 @@ export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   let d: unknown;
   try {
-    d = jsonLoads(resultat);
+    d = JSON.parse(resultat);
   } catch (e) {
     if (!isJsonReadError(e)) throw e;
     return resultat;
   }
   if (!estDict(d) || !Object.hasOwn(d, "disk_warning")) return resultat;
   delete d["disk_warning"];
-  return pyJsonDumps(d, { ensureAscii: false });
+  return JSON.stringify(d);
 }
 
 /** Outil du serveur LOCAL, reconnu par sa configuration (jamais par son nom). */
@@ -752,17 +748,9 @@ function sansIdentite(args: Dict): Dict {
   return sortie;
 }
 
-/** `json.loads` des arguments natifs : valeurs exactes ; en échec, le message exact de Python (`JSONDecodeError` ou `TypeError`). */
+/** The native channel's arguments decoded by `JSON.parse` (no text means none); text that is not JSON throws a SyntaxError. */
 function argumentsNatifs(brut: string | null): unknown {
-  const texte = brut === null || brut === "" ? "{}" : brut;
-  if (texte.startsWith("\uFEFF"))
-    throw new ErreurJsonPy("Unexpected UTF-8 BOM (decode using utf-8-sig)", texte, 0);
-  try {
-    return pyJsonLoads(texte);
-  } catch {
-    decoderJsonPy(texte);
-    throw new ErreurJsonPy("Expecting value", texte, 0);
-  }
+  return JSON.parse(brut === null || brut === "" ? "{}" : brut) as unknown;
 }
 
 const ANY_OBJECT = z.looseObject({});
@@ -816,7 +804,7 @@ export async function openNativeRound(
     try {
       args = estDict(brut) ? brut : argumentsNatifs(brut);
     } catch (e) {
-      if (!(e instanceof ErreurJsonPy || e instanceof TypeError)) throw e;
+      if (!(e instanceof SyntaxError)) throw e;
       args = {};
       argsError =
         `invalid JSON arguments for '${toolName}' (${e.message}) — tool NOT executed; resend a valid JSON object ` +
@@ -1121,7 +1109,7 @@ export async function runToolBatch(
     executeSingle: (nom, args, r) => {
       if (ctx.c.subagent && nom === "task")
         return Promise.resolve(
-          pyJsonDumps(
+          JSON.stringify(
             err(REFUS_TACHE_SOUS_AGENT.code, REFUS_TACHE_SOUS_AGENT.message, {
               fix: REFUS_TACHE_SOUS_AGENT.fix,
             }),
@@ -1157,7 +1145,7 @@ export async function runToolBatch(
     const toolName = p.tool_name;
     const finalArgs = p.final_args;
     const callId = p.call_id;
-    const brut = resultats.get(idx) ?? pyJsonDumps({ error: "no_result" });
+    const brut = resultats.get(idx) ?? JSON.stringify({ error: "no_result" });
     const resultat = ctx.c.subagent ? sansAlerteDisque(brut) : brut;
     if (!resultIsToolFailure(resultat)) hadSuccess = true;
     const evt: Dict = {

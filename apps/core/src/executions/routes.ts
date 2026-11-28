@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/executions/routes.ts — exécutions d'un compte : ligne et filles, chronologie, export JSON aux secrets masqués (shared_infra/observability/routes_runs.py). */
-import { HttpError, pyJsonDumps } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
@@ -47,7 +47,7 @@ export function creerFamilleExecutions(dep: DependancesExecutions): Famille {
       ),
       route("/api/runs/:run_id/export", async (req, rep) => {
         const run = await runDuCompte(base, req);
-        const corps = pyJsonDumps(await exporter(base, run), { ensureAscii: false, indent: 2 });
+        const corps = JSON.stringify(await exporter(base, run), null, 2);
         return rep
           .headers({
             "content-disposition": `attachment; filename="execution-${String(run["id"])}.json"`,

@@ -61,11 +61,11 @@ describe("run row and ownership", () => {
     chat_id: "c",
     kind: "chat",
     status: "ok",
-    started_at: { valeur: 5 },
+    started_at: 5,
     ended_at: null,
   };
 
-  it("reads a served row (whole REAL values wrapped) and a database row (plain numbers)", () => {
+  it("reads a database row: plain numbers, a bigint owner from PostgreSQL", () => {
     expect(runViewSchema.parse(row)).toMatchObject({ started_at: 5, ended_at: null, user_id: 7 });
     expect(runViewSchema.parse({ ...row, started_at: 5.5, user_id: 7n }).user_id).toBe(7);
   });

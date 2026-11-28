@@ -4,7 +4,7 @@ import "../environnement-fournisseurs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { lireVecteurs } from "../../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../../vecteurs-moteur";
 import { corpsAnthropicTs, fluxAnthropicTs } from "./ecart-anthropic";
 import { sortieAssainieTs } from "./ecart-dialecte-etendu";
 import { attendre, FauxServeur, portFerme } from "../faux-serveur";
@@ -176,7 +176,7 @@ describe("Anthropic : traduction et corps (vecteurs Python)", () => {
       expect(
         m.anthropic.toAnthropicMessages(structuredClone(c.historique), { withTools: c.avec_outils }),
         JSON.stringify(c.historique).slice(0, 80),
-      ).toEqual([c.systeme, c.messages]);
+      ).toEqual([c.systeme, nativeJsonSpelling(c.messages)]);
     for (const c of V.anthropic.outils) expect(m.anthropic.toAnthropicTools(c.entree)).toEqual(c.sortie);
   });
 
@@ -192,7 +192,7 @@ describe("Anthropic : traduction et corps (vecteurs Python)", () => {
         stream: true,
       });
       const attendu = corpsAnthropicTs(c.pense, c.corps, m.anthropic.thinkingConfig);
-      expect(corps, JSON.stringify({ ...c, corps: undefined })).toEqual(attendu);
+      expect(corps, JSON.stringify({ ...c, corps: undefined })).toEqual(nativeJsonSpelling(attendu));
     }
     for (const c of V.anthropic.versions) {
       expect(m.anthropic.claudeVersion(c.id), String(c.id)).toEqual(c.version);
@@ -352,7 +352,7 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
       }
       const attendu = fluxAnthropicTs(c);
       expect(resultat, c.nom).toEqual(attendu.resultat);
-      expect(erreur, c.nom).toEqual(attendu.erreur);
+      expect(nativeJsonSpelling(erreur), c.nom).toEqual(nativeJsonSpelling(attendu.erreur));
       expect(evenements, c.nom).toEqual(attendu.evenements);
       const requete = s.sur("/v1/messages")[0];
       expect(requete?.json(), c.nom).toEqual(c.appel[2]);

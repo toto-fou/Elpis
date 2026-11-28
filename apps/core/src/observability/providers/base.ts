@@ -5,7 +5,7 @@ import type { Dirent } from "node:fs";
 import { lstat, opendir, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { arrondiPy, bestEffort, FlottantPy, isErrno } from "@elpis/common";
+import { arrondiPy, bestEffort, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { jsonGet } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
@@ -110,10 +110,6 @@ export function scopeLabel(hours: number): string {
   return libelles[hours] ?? `${hours} h`;
 }
 
-export function flt(x: number): FlottantPy {
-  return new FlottantPy(x);
-}
-
 export function maintenant(): number {
   return Date.now() / 1000;
 }
@@ -133,12 +129,12 @@ export async function avgMetric(
   eventType: string,
   hours = 24,
   positiveOnly = true,
-): Promise<number | FlottantPy> {
+): Promise<number> {
   let q = "SELECT AVG(value) FROM metric_events WHERE event_type=? AND created_at>?";
   if (positiveOnly) q += " AND value>0";
   const [r] = await x.valeurs(q, [eventType, maintenant() - hours * 3600]);
   const v = r?.[0];
-  return v === null || v === undefined ? 0 : flt(arrondiPy(Number(v), 1));
+  return v === null || v === undefined ? 0 : arrondiPy(Number(v), 1);
 }
 
 const BRUT_SQLITE = "CAST((SELECT n FROM c) * ? / 100.0 AS INTEGER)";
@@ -151,7 +147,7 @@ export async function percentilesMetric(
   hours: number,
   percentiles: readonly number[],
   positiveOnly = true,
-): Promise<(number | FlottantPy)[]> {
+): Promise<number[]> {
   const filtre = "event_type=? AND created_at>?" + (positiveOnly ? " AND value>0" : "");
   const params = [eventType, maintenant() - hours * 3600];
   const lignes =
@@ -176,7 +172,7 @@ export async function percentilesMetric(
   const parRang = new Map(lignes.map((l) => [Number(l[0]), l[1]]));
   return rangs.map((r) => {
     const v = parRang.get(r);
-    return typeof v === "number" ? flt(arrondiPy(v, 2)) : 0;
+    return typeof v === "number" ? arrondiPy(v, 2) : 0;
   });
 }
 
@@ -187,7 +183,7 @@ export async function percentileMetric(
   hours: number,
   percentile: number,
   positiveOnly = true,
-): Promise<number | FlottantPy> {
+): Promise<number> {
   const [v] = await percentilesMetric(x, eventType, hours, [percentile], positiveOnly);
   return v ?? 0;
 }

@@ -473,7 +473,7 @@ export const EXPECTED: Record<
       true: "[]",
     },
     created_at: {
-      "1700000000": '[{"id":3,"name":"g","description":"d","created_at":1700000000.0,"member_count":2}]',
+      "1700000000": '[{"id":3,"name":"g","description":"d","created_at":1700000000,"member_count":2}]',
       "1700000000.5": '[{"id":3,"name":"g","description":"d","created_at":1700000000.5,"member_count":2}]',
       '"1700000000"': "[]",
       null: "[]",

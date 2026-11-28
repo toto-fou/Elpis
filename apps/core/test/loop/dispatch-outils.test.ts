@@ -28,7 +28,7 @@ import { readReportedUsage } from "../../src/llm/usage";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, LoopDeps } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
-import { lireVecteurs } from "../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 
 const V = lireVecteurs<{
   fichiers: [unknown, Dict[]][];
@@ -142,7 +142,8 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
       expect(D.lengthCutIsCtxFull(readReportedUsage(u), c as number | null)).toBe(attendu);
     for (const [p, r, s, statut, rc] of V.statuts) {
       expect(callStatus(p, r, s)).toBe(statut);
-      expect(exitCode(r)).toBe(rc);
+      // Retired: a return code written `2.0` was a float for Python (no code); read natively it is the code 2.
+      expect(exitCode(r)).toBe(r === '{"returncode": 2.0}' ? 2 : rc);
     }
   });
 
@@ -158,6 +159,17 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
   });
 
   it("préparation des lots natif (arguments, erreurs exactes) et texte (ids legacy, appels synthétiques)", async () => {
+    // Retired: the recorded parse error is Python's json.loads message; the native one is checked for the refusal around it.
+    // Retired: a float `1.0` in arguments that also hold 1e400 (no JSON once written: compared as text) is the number 1 natively.
+    const nativeFloat = (raw: unknown, text: string | null): string | null =>
+      raw === '{"f": 1.0, "g": 1e400}' && text !== null ? text.replace('"f": 1.0', '"f": 1') : text;
+    const sameRefusal = (text: unknown): unknown =>
+      typeof text === "string"
+        ? text.replace(
+            /invalid JSON arguments for 't' \((?:[^()]|\([^()]*\))*\) — tool NOT executed/gu,
+            "invalid JSON arguments for 't' (<parse error>) — tool NOT executed",
+          )
+        : text;
     /** The value argument text decodes to when it is JSON that is no object (an array, a number, text or a boolean), else `undefined`. */
     const nonObjectText = (raw: unknown): unknown => {
       if (typeof raw !== "string") return undefined;
@@ -197,8 +209,17 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
       });
       // Retired on the native channel: arguments that are neither text nor an object (the engines' replies cannot carry them).
       const carried = r.brut === null || typeof r.brut === "string" || estDict(r.brut);
-      if (carried && native === undefined)
-        expect(pyJsonDumps(prep, { ensureAscii: false }), JSON.stringify(r.brut)).toBe(r.prepared);
+      // Changed: arguments text holding a bare NaN or Infinity is no JSON: the call is refused, not run.
+      if (typeof r.brut === "string" && /\b(?:NaN|Infinity)\b/u.test(r.brut)) {
+        const first = prep[0] as Dict;
+        expect([first["final_args"], sameRefusal(first["args_error"])], r.brut).toEqual([
+          {},
+          "invalid JSON arguments for 't' (<parse error>) — tool NOT executed; resend a valid JSON object (double quotes, no trailing comma)",
+        ]);
+      } else if (carried && native === undefined)
+        expect(sameRefusal(nativeJsonSpelling(pyJsonDumps(prep))), JSON.stringify(r.brut)).toBe(
+          sameRefusal(nativeJsonSpelling(nativeFloat(r.brut, r.prepared))),
+        );
       else if (carried) {
         const want = JSON.parse(r.prepared ?? "[]") as Dict[];
         want[0]!["args_error"] = correction(native);
@@ -286,7 +307,7 @@ describe("exécution d'un lot", () => {
       iteration: 0,
     });
     expect([...r.entries()].sort(([a], [b]) => a - b)).toEqual(
-      [0, 1, 2, 3].map((i) => [i, pyJsonDumps({ ok: true, nom: prepared[i]!.tool_name })]),
+      [0, 1, 2, 3].map((i) => [i, JSON.stringify({ ok: true, nom: prepared[i]!.tool_name })]),
     );
     expect(ordre.slice(0, 2)).toEqual(["début read_a", "début read_b"]);
     expect(ordre.indexOf("début write_file")).toBeGreaterThan(ordre.indexOf("fin read_a"));
@@ -317,9 +338,9 @@ describe("exécution d'un lot", () => {
         iteration: 0,
       },
     );
-    expect(r.get(0)).toBe('{"error": "champ manquant"}');
-    expect(r.get(1)).toBe('{"ok": false, "error": "arguments \\u00e9"}');
-    expect(r.get(2)).toBe('{"ok": true, "remaining": 1, "checklist": "[ ] 1"}');
+    expect(r.get(0)).toBe('{"error":"champ manquant"}');
+    expect(r.get(1)).toBe('{"ok":false,"error":"arguments é"}');
+    expect(r.get(2)).toBe('{"ok":true,"remaining":1,"checklist":"[ ] 1"}');
     expect(evenements).toEqual([{ type: "todo_updated", todos: [{ t: 1 }], remaining: 1 }]);
   });
 
@@ -582,7 +603,7 @@ describe("lot complet et relances", () => {
       ["tool_result", "c1"],
       ["tool_result", "c2"],
     ]);
-    expect(evenements[2]!["result"]).toBe('{"ok": true, "echo": {"x": 1.0}}');
+    expect(evenements[2]!["result"]).toBe('{"ok": true, "echo": {"x": 1}}');
     expect(wm.map((m) => m["role"])).toEqual(["assistant", "tool", "tool"]);
     expect(rec.runToolHistory).toHaveLength(3);
   });

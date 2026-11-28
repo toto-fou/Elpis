@@ -2,16 +2,7 @@
 /** apps/core/src/tools/routes-openapi.ts — routes de la façade OpenAPI (mcp/routes_openapi.py) : spec d'une famille et appel d'un outil, par jeton d'outils seul. */
 import { politique, resoudreJeton, toucherJeton } from "@elpis/auth";
 import type { DependancesJetons, JetonResolu } from "@elpis/auth";
-import {
-  ErreurJsonPy,
-  ErreurLecturePy,
-  estDict,
-  HttpError,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
-  texteJsonPy,
-  trimEndChars,
-} from "@elpis/common";
+import { estDict, HttpError, trimEndChars } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "../journal";
@@ -121,10 +112,9 @@ export function creerFamilleOpenapi(dep: DependancesOpenapi): Famille {
     let args: unknown = {};
     if (brut.some((o) => !BLANCS_ASCII.has(o))) {
       try {
-        pyJsonLoadsOctets(brut);
-        args = pyJsonLoads(texteJsonPy(brut), { mode: "natif" });
+        args = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(brut));
       } catch (e) {
-        if (e instanceof ErreurJsonPy || (e instanceof ErreurLecturePy && e.nature !== "RecursionError"))
+        if (e instanceof SyntaxError || e instanceof TypeError)
           throw new HttpError(422, "Corps JSON invalide.");
         throw e;
       }

@@ -20,6 +20,7 @@ import {
 import { encoderDonneeSse, tramePing } from "../../src/events/sse";
 import { CLIENT_CLOSED, SystemEvents } from "../../src/events/systeme";
 import type { ElementSysteme, Message } from "../../src/events/systeme";
+import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 
@@ -152,9 +153,15 @@ describe("SystemEvents._fanout", () => {
       };
       const retires = new Set(scenario.messages.filter(retire).map((m) => rendu(m)));
       for (const m of scenario.messages) if (!retire(m)) bus.fanout(m);
-      const obtenu = files.map((f) => ({ inscrit: bus.clients.has(f), elements: f.contenu().map(rendu) }));
+      const obtenu = files.map((f) => ({
+        inscrit: bus.clients.has(f),
+        elements: f.contenu().map(rendu).map(jsonInOneSpelling),
+      }));
       expect(obtenu).toEqual(
-        scenario.files.map((f) => ({ ...f, elements: f.elements.filter((e) => !retires.has(e)) })),
+        scenario.files.map((f) => ({
+          ...f,
+          elements: f.elements.filter((e) => !retires.has(e)).map(jsonInOneSpelling),
+        })),
       );
     });
   }

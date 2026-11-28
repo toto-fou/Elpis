@@ -201,12 +201,13 @@ describe("the dry run of the write event is the tool's own reading", () => {
 });
 
 describe("text of decoded values", () => {
-  it("long integers and float wrappers nested in a list or an object: no throw, stable text", async () => {
+  // Changed: native arguments are read by JSON.parse: a long integer is the nearest double, `1.0` the number 1.
+  it("long integers and floats nested in a list or an object: no throw, stable text", async () => {
     const decoded = await decodedArguments(
       '{"keys": ["a", 9007199254740993, 1.0], "o": {"n": 1.0, "big": 9007199254740993}}',
     );
-    expect(textOrJson(decoded["keys"])).toBe('["a",9007199254740993,1.0]');
-    expect(textOrJson(decoded["o"])).toBe('{"n":1.0,"big":9007199254740993}');
+    expect(textOrJson(decoded["keys"])).toBe('["a",9007199254740992,1]');
+    expect(textOrJson(decoded["o"])).toBe('{"n":1,"big":9007199254740992}');
     expect(actionCycleSignature("desktop_act", decoded, "f")).toContain("keys=");
   });
 });

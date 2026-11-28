@@ -13,14 +13,7 @@ import {
   unlinkSync,
 } from "node:fs";
 
-import {
-  bestEffort,
-  copieProfondePy,
-  Utf8EncodeError,
-  isErrno,
-  warnThrottled,
-  pyJsonDumps,
-} from "@elpis/common";
+import { bestEffort, copieProfondePy, Utf8EncodeError, isErrno, warnThrottled } from "@elpis/common";
 
 import {
   ecrireTout,
@@ -275,9 +268,30 @@ export function writeTextAtomic(chemin: string, contenu: string): void {
   }
 }
 
-/** Écrit config.json comme `json.dumps(…, ensure_ascii=False, indent=2)` puis force la relecture. */
+/** `JSON.rawJSON` (Node 21+), absent from TypeScript's declarations. */
+const rawJson = (JSON as unknown as { rawJSON(text: string): unknown }).rawJSON;
+
+/** Replacer for request-body values decoded in the values mode (until the HTTP step reads bodies natively): a long integer written as its digits, the float wrapper as its number. */
+function requestBodyValues(this: unknown, key: string, value: unknown): unknown {
+  if (typeof value === "bigint") return rawJson(value.toString());
+  const original: unknown = typeof this === "object" && this !== null ? Reflect.get(this, key) : undefined;
+  if (
+    typeof original === "object" &&
+    original !== null &&
+    !Array.isArray(original) &&
+    !(original instanceof Date) &&
+    Object.getPrototypeOf(original) !== Object.prototype &&
+    Object.getPrototypeOf(original) !== null
+  ) {
+    const primitive: unknown = original.valueOf();
+    if (typeof primitive === "number") return primitive;
+  }
+  return value;
+}
+
+/** Writes config.json for a person to read (two-space indent, non-ASCII text as is, final newline), then forces a reread. */
 export function writeConfigJson(nouvelle: Readonly<Dict>): void {
-  writeTextAtomic(config.CONFIG_JSON_PATH, pyJsonDumps(nouvelle, { ensureAscii: false, indent: 2 }));
+  writeTextAtomic(config.CONFIG_JSON_PATH, `${JSON.stringify(nouvelle, requestBodyValues, 2)}\n`);
   invalidateConfigCache();
 }
 

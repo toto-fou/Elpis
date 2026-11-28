@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/openai-compat.ts — transport OpenAI-compatible : endpoint, en-têtes, sampling distant validé, payload assaini hors llama.cpp (dialecte étendu de vLLM et SGLang gardé). */
 import {
-  FlottantPy,
   integerFromText,
   strPy,
   urlsplit,
@@ -135,11 +134,9 @@ export function remoteSampling(
   return sortie;
 }
 
-/** The whole number a length cap holds (a finite number by its integer part, a float wrapper, a long integer, integer text), `undefined` for any other form; it is sent from 1, and 0 or -1 mean no cap. */
+/** The whole number a length cap holds (a finite number by its integer part, integer text), `undefined` for any other form; it is sent from 1, and 0 or -1 mean no cap. */
 function capValue(v: unknown): number | undefined {
-  if (v instanceof FlottantPy) return capValue(v.valeur);
   if (typeof v === "number") return Number.isFinite(v) ? Math.trunc(v) + 0 : undefined;
-  if (typeof v === "bigint") return Number(v);
   return typeof v === "string" ? integerFromText(v) : undefined;
 }
 

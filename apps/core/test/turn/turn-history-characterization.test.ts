@@ -30,7 +30,7 @@ import type { StoredChat } from "../../src/chat/stockage";
 /** JSON text of a value, big integers included (a float wrapper shows in Python's spelling, `2.0`). */
 const dump = (v: unknown): string =>
   JSON.stringify(v ?? null, (_k, x: unknown) => (typeof x === "bigint" ? `${x}n` : x)) ?? "undefined";
-/** A value as the store decodes it from stored text (a whole float comes as its wrapper). */
+/** A value as the store decodes it from stored text (native JSON: `4.0` is 4, NaN is null). */
 const decoded = (json: string): unknown => metaDe(`{"v": ${json}}`)["v"];
 
 /** Forms a field takes: what writers produce first, then odd ones. */
@@ -208,11 +208,11 @@ describe("normalizeClientMessages", () => {
         "pruned=3 -> {"role":"assistant","content":"r","pruned":3}",
         "pruned=0 -> {"role":"assistant","content":"r"}",
         "pruned=1.5 -> {"role":"assistant","content":"r"}",
-        "pruned=2.0 -> {"role":"assistant","content":"r"}",
+        "pruned=2 -> {"role":"assistant","content":"r","pruned":2}",
         "pruned="3" -> {"role":"assistant","content":"r"}",
         "pruned=true -> {"role":"assistant","content":"r"}",
         "pruned=100000 -> {"role":"assistant","content":"r"}",
-        "metrics={"a":1,"f":1.5,"w":2.0,"b":true,"s":"x","n":null,"thinking":"t","tool_history":[],"kv_cache":{"used":1,"total":2.0,"pct":"x","other":1},"long":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","list":[1]} -> {"role":"assistant","content":"r","metrics":{"a":1,"f":1.5,"w":2.0,"b":true,"s":"x","n":null,"kv_cache":{"used":1,"total":2.0}}}",
+        "metrics={"a":1,"f":1.5,"w":2,"b":true,"s":"x","n":null,"thinking":"t","tool_history":[],"kv_cache":{"used":1,"total":2,"pct":"x","other":1},"long":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","list":[1]} -> {"role":"assistant","content":"r","metrics":{"a":1,"f":1.5,"w":2,"b":true,"s":"x","n":null,"kv_cache":{"used":1,"total":2}}}",
         "metrics="x" -> {"role":"assistant","content":"r"}",
         "metrics=null -> {"role":"assistant","content":"r"}",
         "rag_sources=[] -> {"role":"assistant","content":"r"}",
@@ -599,7 +599,7 @@ describe("expandHistoryForLlm", () => {
         "delta true: [{"role":"user","content":"q"},{"role":"assistant","content":"","tool_calls":[{"id":"c1","type":"function","function":{"name":"read","arguments":"{\\"p\\":1}"}}]},{"role":"tool","content":"result one","tool_call_id":"c1"},{"role":"assistant","content":"a"}]",
         "delta 1: [{"role":"user","content":"q"},{"role":"assistant","content":"","tool_calls":[{"id":"c1","type":"function","function":{"name":"read","arguments":"{\\"p\\":1}"}}]},{"role":"tool","content":"result one","tool_call_id":"c1"}]",
         "numeric ids, pruned: [{"role":"user","content":"q"},{"role":"assistant","content":"","tool_calls":[{"id":7,"type":"function","function":{"name":"read","arguments":"{\\"p\\":1}"}}]},{"role":"tool","content":"a long tool output that was pruned","tool_call_id":7},{"role":"assistant","content":"a"}]",
-        "odd call fields: [{"role":"user","content":"q"},{"role":"assistant","content":null},{"role":"assistant"},{"role":"tool","content":"result one"},{"role":"tool","content":"result one"},{"role":"tool","content":"result one"},{"role":"tool","content":"result one"},{"role":"user","content":"u"},{"role":"assistant","content":"a"}]",
+        "odd call fields: [{"role":"user","content":"q"},{"role":"assistant","content":null},{"role":"assistant"},{"role":"tool","content":"result one"},{"role":"tool","content":"result one","tool_call_id":3},{"role":"tool","content":"result one"},{"role":"tool","content":"result one"},{"role":"user","content":"u"},{"role":"assistant","content":"a"}]",
         "list contents: [{"role":"user","content":[{"type":"text","text":"q"}]},{"role":"assistant","content":"","tool_calls":[{"id":"c","type":"function","function":{"name":"read","arguments":{"p":1}}}]},{"role":"tool","content":[{"type":"text","text":"r"}],"tool_call_id":"c"},{"role":"assistant","content":[{"type":"text","text":"a"}]}]",
         "continue prose: [{"role":"user","content":"q"},{"role":"assistant","content":"half an answer"},{"role":"user","content":"Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue."}]",
         "continue thinking only: [{"role":"user","content":"q"},{"role":"assistant","content":"<think>\\nhmm\\n</think>"},{"role":"user","content":"Your thinking phase is over. Now write your final answer for the user, building on the reasoning above — without repeating or continuing it, and without <think> tags."}]",
@@ -744,7 +744,7 @@ describe("Continue merges", () => {
     expect(prevs.map((p) => dump(mergeContinueMetrics(p, cur)))).toMatchInlineSnapshot(`
       [
         "{"input_tokens":15,"output_tokens":3,"duration":3.25,"model":"m","thinking_tokens_estimated":true,"segments":3}",
-        "{"input_tokens":6,"output_tokens":1,"duration":4.0,"model":"m","segments":2}",
+        "{"input_tokens":6,"output_tokens":1,"duration":4,"model":"m","segments":2}",
         "{"input_tokens":5,"output_tokens":1,"duration":3,"model":"m","segments":2}",
         "{"input_tokens":5,"output_tokens":1,"duration":2,"model":"m"}",
         "{"input_tokens":5,"output_tokens":1,"duration":2,"model":"m"}",
@@ -1043,7 +1043,7 @@ describe("persistTurn", () => {
         "conflict, same title: [true,"Title"] calls=[["Title",100.5],["Title",101.25]]",
         "conflict, float form: [true,"T"] calls=[["Title",100.5],["T",101]]",
         "conflict, bool form: [true,"T"] calls=[["Title",100.5],["T",101]]",
-        "conflict, NaN: [false,"Title"] calls=[["Title",100.5]]",
+        "conflict, NaN: [true,"T"] calls=[["Title",100.5],["T",101]]",
         "conflict, key order: [true,"T"] calls=[["Title",100.5],["T",101]]",
         "conflict, whole instant: [true,"T"] calls=[["Title",100],["T",101]]",
       ]

@@ -3,7 +3,6 @@
 import {
   BLANC_PY,
   comparePointsDeCode,
-  FlottantPy,
   journalDe,
   readEach,
   safeSlice,
@@ -602,9 +601,9 @@ export async function renderSiteContextual(
   return renderFullDomForPrompt(x, site, maxChars, owner);
 }
 
-/** Valeur REAL de la base : un flottant de Python (`1.0`), `null` gardé. */
-function reel(v: unknown): FlottantPy | null {
-  return v === null || v === undefined ? null : new FlottantPy(Number(v));
+/** A REAL value of the database as a number, `null` kept. */
+function reel(v: unknown): number | null {
+  return v === null || v === undefined ? null : Number(v);
 }
 
 /** `list_sites_with_stats` : sites connus et leurs compteurs ; identifiants donnés par l'appelant (coffre du compte qui consulte), aucun sans lui. */

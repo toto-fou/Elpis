@@ -4,8 +4,6 @@ import {
   estDict,
   estErreurPython,
   intPy,
-  pyJsonDumps,
-  pyJsonLoads,
   quotePy,
   strPy,
   veritePy,
@@ -144,9 +142,10 @@ export function budgetResultat(): number {
   return Math.max(4000, envInt(process.env, "PLAYWRIGHT_RESULT_BUDGET") ?? 24000);
 }
 
+/** Length of the result as JSON text, or `null` with a warning. */
 function longueurJson(obj: unknown): number | null {
   try {
-    return pyJsonDumps(obj).length;
+    return JSON.stringify(obj).length;
   } catch (e) {
     warnNameOnly("[browser] result length not measured", e);
     return null;
@@ -174,7 +173,7 @@ export function clipResult(obj: unknown, strCap = 2000): unknown {
       ok: true,
       _truncated: true,
       note: "page result too large even after clipping — use level='lite', viewport_only=True, or a narrower selector/target",
-      partial: safeSlice(pyJsonDumps(rogne), 0, budget),
+      partial: safeSlice(JSON.stringify(rogne), 0, budget),
     };
   return rogne;
 }
@@ -222,10 +221,10 @@ export async function refusSessionDAutrui(sessionId: unknown, username: string):
   });
 }
 
-/** JSON body of a service reply, decoded as Python does (`1.0` stays `1.0`); `undefined` (with a warning) when it is not JSON. */
+/** JSON body of a service reply; `undefined` (with a warning) when it is not JSON. */
 function decodeBody(text: string): unknown {
   try {
-    return pyJsonLoads(text);
+    return JSON.parse(text) as unknown;
   } catch (e) {
     warnNameOnly("[browser] response body is not JSON", e);
     return undefined;
@@ -331,7 +330,7 @@ export class ClientNavigateur {
     try {
       const query = methode === "GET" ? encoderParams(params) : "";
       chemin = `${endpoint}${query ? `?${query}` : ""}`;
-      if (methode !== "GET" && corps !== null) charge = pyJsonDumps(corps, { allowNan: false });
+      if (methode !== "GET" && corps !== null) charge = JSON.stringify(corps);
     } catch (e) {
       return { genre: "autre", message: e instanceof Error ? e.message : String(e) };
     }
@@ -401,7 +400,7 @@ export class ClientNavigateur {
       });
     }
     try {
-      return clipResult(pyJsonLoads(r.texte));
+      return clipResult(JSON.parse(r.texte));
     } catch (e) {
       return errPw(e instanceof Error ? e.message : String(e), "", { code: "invalid_response" });
     }
@@ -416,7 +415,7 @@ export class ClientNavigateur {
       return [-1, { error: r.message }];
     }
     try {
-      const corps = pyJsonLoads(r.texte);
+      const corps: unknown = JSON.parse(r.texte);
       return [r.statut, estDict(corps) ? corps : { value: corps }];
     } catch (e) {
       warnNameOnly("[browser] service response is not JSON", e);

@@ -2,7 +2,7 @@
 /** apps/core/test/turn/historique.test.ts — fonctions pures du tour contre les vecteurs Python : payload client, greffe, expansion vers le modèle, messages persistés (complet, partiel, « Continuer »), admission, drain coalescé, champs « image ». */
 import { readFileSync } from "node:fs";
 
-import { estDict, pyJsonLoads } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -41,9 +41,8 @@ import {
 import type { ContextUsageSnapshot } from "../../src/turn/persistance";
 
 type L = Dict[];
-const V = pyJsonLoads(
-  readFileSync(new URL("../vecteurs/tour-historique.json", import.meta.url), "utf-8"),
-) as {
+// Read as native JSON, as the readers of the client payload and of stored rows read it.
+const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-historique.json", import.meta.url), "utf-8")) as {
   entrees: Record<string, unknown[]>;
   sorties: Record<string, unknown[]>;
 };
@@ -58,16 +57,31 @@ const RETIRED_TEXT_ROWS: Readonly<Record<number, string>> = {
 /** Cells of the first recorded payload that pin Python truthiness of a flag (`1`, `"oui"`); the interface sends `true`. */
 const RETIRED_FLAG_CELLS = ["tool_history_delta", "thinkingTruncated"] as const;
 
+/** Retired: an image height `512.0` and a seed `3.0` were floats for Python (dropped); read natively they are the integers the interface sends, kept. */
+function withWholeFloats(m: Dict, j: number): Dict {
+  const images = m["generated_images"];
+  if (j === 2 && Array.isArray(images) && estDict(images[0]))
+    return { ...m, generated_images: [{ ...images[0], height: 512 }, ...images.slice(1)] };
+  const request = m["image_request"];
+  if (j === 4 && estDict(request)) return { ...m, image_request: { ...request, seed: 3 } };
+  return m;
+}
+
 describe("payload client et greffe d'un tour stoppé", () => {
   it("normalisation : rôles et contenus valides, copies aux champs bornés (fichiers, jalons, pied, images)", () => {
     const expected = (S["normalises"] as [Dict[], Dict[]][]).map(([filtered, persisted], i) => [
       filtered,
       persisted.map((m, j) =>
         i === 0 && j === 2
-          ? Object.fromEntries(
-              Object.entries(m).filter(([k]) => !(RETIRED_FLAG_CELLS as readonly string[]).includes(k)),
+          ? withWholeFloats(
+              Object.fromEntries(
+                Object.entries(m).filter(([k]) => !(RETIRED_FLAG_CELLS as readonly string[]).includes(k)),
+              ),
+              j,
             )
-          : m,
+          : i === 0
+            ? withWholeFloats(m, j)
+            : m,
       ),
     ]);
     expect(E["payloads"]!.map((p) => normalizeClientMessages(p))).toStrictEqual(expected);

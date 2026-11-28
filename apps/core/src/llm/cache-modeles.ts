@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/cache-modeles.ts — état des modèles du serveur intégré (sondé toutes les 10 s, diffusé s'il change) et crochets du bus d'événements. */
-import { comparePointsDeCode, pyJsonDumps, estDict, warnThrottled } from "@elpis/common";
+import { comparePointsDeCode, estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -44,15 +44,12 @@ export async function refreshModelCache(): Promise<void> {
       charge: sante["charge"] ?? null,
     };
     for (const cle of ["moteur", "charge"]) if (nouveau[cle] === null) Reflect.deleteProperty(nouveau, cle);
-    const nouvelle = pyJsonDumps(
-      {
-        ids: triable(ids),
-        loaded: triable([...charges]),
-        status: sante["status"] ?? "",
-        kv_pct: estDict(sante["kv_cache"]) ? (sante["kv_cache"]["pct"] ?? 0) : 0,
-      },
-      { sortKeys: true },
-    );
+    const nouvelle = JSON.stringify({
+      ids: triable(ids),
+      kv_pct: estDict(sante["kv_cache"]) ? (sante["kv_cache"]["pct"] ?? 0) : 0,
+      loaded: triable([...charges]),
+      status: sante["status"] ?? "",
+    });
     Object.assign(modelCache, nouveau);
     if (nouvelle !== empreinte) {
       empreinte = nouvelle;

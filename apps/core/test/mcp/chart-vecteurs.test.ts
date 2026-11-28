@@ -90,6 +90,16 @@ function rejouer(c: Cas): { resultat: string; fichiers: Record<string, string> }
   };
 }
 
+/** A JSON text as `JSON.stringify` writes it (Python wrote `1.0`, `1e+16`, `-0.0` and kept integer-like keys in place), or the text itself when it is not JSON. */
+function asJson(text: string): string {
+  try {
+    return JSON.stringify(JSON.parse(text));
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+}
+
 describe("outils chart_<type> et ressource chart:// rejoués contre le Python", () => {
   it("le fichier de vecteurs couvre les 30 types, les échecs et la ressource", () => {
     const noms = V.cas.filter((c) => c.type === "outil").map((c) => c.outil);
@@ -103,7 +113,7 @@ describe("outils chart_<type> et ressource chart:// rejoués contre le Python", 
       if (c.type === "ressource") {
         vi.stubEnv("CHART_CACHE_DIR", join(racine, "cache"));
         const lu = ressourcesChart()[0]?.lire({ username: c.username ?? "", chart_id: c.chart_id ?? "" });
-        expect(lu).toBe(c.resultat);
+        expect(typeof lu === "string" ? asJson(lu) : lu, c.nom).toBe(asJson(c.resultat));
         return;
       }
       const o = rejouer(c);

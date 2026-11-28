@@ -6,7 +6,6 @@ import {
   bestEffort,
   ecrireSecret,
   egalPy,
-  ErreurJsonPy,
   ErreurPython,
   estDict,
   floatPy,
@@ -21,10 +20,8 @@ import {
   ouPy,
   poserCle,
   pyJsonDumps,
-  pyJsonLoads,
   reprPy,
   veritePy,
-  versFlottantPy,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -142,7 +139,7 @@ function champsCompression(c: typeof config = config): Dict {
     endpoint_timeout_sec: c.COMPRESSION_ENDPOINT_TIMEOUT_SEC,
     max_per_chat: c.COMPRESSION_MAX_PER_CHAT,
     buffer_tokens: c.COMPACTION_BUFFER_TOKENS,
-    partial_target_ratio: versFlottantPy(c.COMPACTION_PARTIAL_TARGET_RATIO),
+    partial_target_ratio: c.COMPACTION_PARTIAL_TARGET_RATIO,
     threshold_pct: c.COMPACTION_THRESHOLD_PCT,
     threshold_tokens: c.COMPACTION_THRESHOLD_TOKENS,
   };
@@ -165,16 +162,16 @@ function messageDe(e: unknown, chemin: string): string {
 export function shownFileText(contenu: string): string {
   let cfg: unknown;
   try {
-    cfg = pyJsonLoads(contenu);
+    cfg = JSON.parse(contenu);
   } catch (e) {
-    if (!(e instanceof ErreurJsonPy)) throw e;
+    if (!(e instanceof SyntaxError)) throw e;
     warnThrottled("[admin] config.json is not valid JSON, masking as text", e);
     return masquerSecretsTexte(contenu);
   }
   if (!estDict(cfg)) return masquerSecretsTexte(contenu);
   const [masque, change] = masquerSecrets(cfg);
   return change || masquerSecretsTexte(contenu) !== contenu
-    ? pyJsonDumps(masque, { ensureAscii: false, indent: 2 })
+    ? `${JSON.stringify(masque, null, 2)}\n`
     : contenu;
 }
 
@@ -329,9 +326,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       );
     let entrant: unknown;
     try {
-      entrant = pyJsonLoads(contenu);
+      entrant = JSON.parse(contenu);
     } catch (e) {
-      if (e instanceof ErreurJsonPy) throw new HttpError(400, "Syntaxe JSON invalide.");
+      if (e instanceof SyntaxError) throw new HttpError(400, "Syntaxe JSON invalide.");
       throw e;
     }
     if (!estDict(entrant)) throw new HttpError(400, "Le contenu doit être un objet JSON.");
@@ -344,9 +341,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       let disque: unknown = {};
       if (existePy(chemin)) {
         try {
-          disque = pyJsonLoads(lireTextePy(chemin));
+          disque = JSON.parse(lireTextePy(chemin));
         } catch (e) {
-          if (!(e instanceof ErreurJsonPy)) throw e;
+          if (!(e instanceof SyntaxError)) throw e;
           warnThrottled("[admin] save config-file: config.json is not valid JSON", e);
           disque = null;
         }
@@ -372,7 +369,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
             `[admin] save config-file : ${restaures.length} section(s) restaurée(s) depuis le disque (le formulaire en portait une copie périmée) : ${restaures.join(", ")}`,
           );
         if (egalPy(getOu(entrant, "llm", null), {})) delete entrant["llm"];
-        texte = pyJsonDumps(entrant, { ensureAscii: false, indent: 2 });
+        texte = `${JSON.stringify(entrant, null, 2)}\n`;
       } catch (e) {
         dep.journal.warn(
           `[admin] save config-file : fusion échouée, rien n'est écrit (${(e instanceof Error ? e.message : String(e)).slice(0, 200)})`,
@@ -431,9 +428,9 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       if (existePy(chemin)) {
         try {
           texte = lireTextePy(chemin) || "{}";
-          disque = pyJsonLoads(texte);
+          disque = JSON.parse(texte);
         } catch (e) {
-          if (e instanceof ErreurJsonPy) return ["illisible"];
+          if (e instanceof SyntaxError) return ["illisible"];
           throw e;
         }
         if (!estDict(disque)) disque = {};
@@ -472,7 +469,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       const geres = cheminsGeresChanges(vise, d);
       if (geres.length) return ["gere", geres];
       // Copie relue avant modification : le journal compare les deux configs entières, secrets masqués à toute profondeur.
-      const relu = pyJsonLoads(texte);
+      const relu: unknown = JSON.parse(texte);
       const avant = estDict(relu) ? relu : {};
       lus.forEach(([parties, c], i) => {
         if (veritePy(getPy(c, "delete", null))) removePath(d, parties);
@@ -480,7 +477,7 @@ export function creerFamilleAdminConfig(dep: DependancesAdminConfig): Famille {
       });
       ecrits = diffConfig(avant, d);
       copierConfigJson(chemin);
-      writeTextAtomic(chemin, pyJsonDumps(d, { ensureAscii: false, indent: 2 }));
+      writeTextAtomic(chemin, `${pyJsonDumps(d, { ensureAscii: false, indent: 2 })}\n`);
       return ["ok", lus.length];
     });
     if (issue[0] === "illisible") throw new HttpError(500, CONFIG_ILLISIBLE);

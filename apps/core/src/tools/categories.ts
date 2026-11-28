@@ -4,14 +4,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import {
-  comparePointsDeCode,
-  estDict,
-  pyJsonDumps,
-  safeSlice,
-  warnThrottled,
-  decimalFromText,
-} from "@elpis/common";
+import { comparePointsDeCode, estDict, safeSlice, warnThrottled, decimalFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, readJsonFile } from "@elpis/config";
 
@@ -97,9 +90,7 @@ function ecrireCache(reg: CategoryRegistry): void {
     mkdirSync(path.dirname(cheminCache), { recursive: true });
     const tmp = `${cheminCache}.${process.pid}.tmp`;
     try {
-      const texte = pyJsonDumps(reg, { ensureAscii: false });
-      if (!texte.isWellFormed()) throw new Error("'utf-8' codec can't encode a lone surrogate");
-      writeFileSync(tmp, texte, "utf8");
+      writeFileSync(tmp, JSON.stringify(reg), "utf8");
       renameSync(tmp, cheminCache);
     } finally {
       supprimerSansErreur(tmp);

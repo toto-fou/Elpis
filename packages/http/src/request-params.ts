@@ -7,8 +7,8 @@ import { ErreurValidation } from "./erreurs";
 import { analyserRequete, decouperCible } from "./url";
 import { parseAt } from "./validation-issues";
 
-/** A schema per parameter name; every raw value is a string. */
-type ParamShape = Readonly<Record<string, z.ZodType<unknown, string>>>;
+/** A schema per parameter name; a raw value is a string, or `undefined` when the request does not have it. */
+type ParamShape = Readonly<Record<string, z.ZodType<unknown, string | undefined>>>;
 
 type Parsed<S extends ParamShape> = z.output<z.ZodObject<S>>;
 

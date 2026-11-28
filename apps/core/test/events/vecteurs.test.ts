@@ -52,6 +52,9 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/evenements.json", import.
   }[];
 };
 
+/** A frame compared on its JSON value with its keys in order (the recording is Python's spelling); the close marker as is. */
+const frameValue = (t: string): string => (t === "<FERME>" ? t : JSON.stringify(JSON.parse(t)));
+
 function rendu(element: ElementSysteme): string {
   if (element === CLIENT_CLOSED) return "<FERME>";
   return typeof element === "string" ? element : pyJsonDumps(element);
@@ -152,9 +155,15 @@ describe("SystemEvents._fanout", () => {
       };
       const retires = new Set(scenario.messages.filter(retire).map((m) => rendu(m)));
       for (const m of scenario.messages) if (!retire(m)) bus.fanout(m);
-      const obtenu = files.map((f) => ({ inscrit: bus.clients.has(f), elements: f.contenu().map(rendu) }));
+      const obtenu = files.map((f) => ({
+        inscrit: bus.clients.has(f),
+        elements: f.contenu().map(rendu).map(frameValue),
+      }));
       expect(obtenu).toEqual(
-        scenario.files.map((f) => ({ ...f, elements: f.elements.filter((e) => !retires.has(e)) })),
+        scenario.files.map((f) => ({
+          ...f,
+          elements: f.elements.filter((e) => !retires.has(e)).map(frameValue),
+        })),
       );
     });
   }

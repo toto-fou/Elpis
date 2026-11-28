@@ -48,7 +48,7 @@ describe("journal commun (write_event)", () => {
     ]);
   });
 
-  it('comme `time.time()` et `encode(errors="replace")` : horodatage entier écrit en flottant, demi-paire isolée en « ? »', () => {
+  it("a whole-second timestamp is written as an integer, a lone surrogate as « ? », with the separators the rsyslog filter matches", () => {
     const chemin = cheminJournalCommun(racineTemporaire());
     const horloge = vi.spyOn(Date, "now").mockReturnValue(1_759_843_045_000);
     try {
@@ -65,7 +65,7 @@ describe("journal commun (write_event)", () => {
       horloge.mockRestore();
     }
     expect(readFileSync(chemin, "utf8")).toBe(
-      `{"ts": 1759843045.0, "service": "main", "level": "INFO", "category": "app", "message": "a?b 😀", "logger": "system_events", "pid": ${process.pid}}\n`,
+      `{"ts": 1759843045, "service": "main", "level": "INFO", "category": "app", "message": "a?b 😀", "logger": "system_events", "pid": ${process.pid}}\n`,
     );
   });
 

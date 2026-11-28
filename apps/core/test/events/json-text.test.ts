@@ -33,6 +33,9 @@ describe("event bus text", () => {
     ctl.abort();
     expect(JSON.parse(frame)).toEqual(MESSAGE);
     expect(relayed.map((t) => JSON.parse(t) as unknown)).toEqual([MESSAGE]);
+    const compact =
+      '{"type":"notification","data":{"user_id":1,"kind":"routine_ok","title":"Routine « été » terminée","ratio":0.5,"created_at":1700000000}}';
+    expect([frame, relayed[0]]).toEqual([compact, compact]);
   });
 
   it("the admin → main publication body is the event as JSON", async () => {
@@ -46,6 +49,7 @@ describe("event bus text", () => {
       await publierVersMain(event, { url: "http://127.0.0.1:1", jeton: () => "t", fetch: fakeFetch }),
     ).toBe(true);
     expect(bodies.map((b) => JSON.parse(b) as unknown)).toEqual([event]);
+    expect(bodies[0]).toBe('{"type":"restart","message":"Bascule de base — été","started_at":1700000000.25}');
   });
 });
 

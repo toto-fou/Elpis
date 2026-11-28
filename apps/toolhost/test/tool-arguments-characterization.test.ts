@@ -913,7 +913,10 @@ describe("every tool of git, office, browser and skill_run", () => {
           ['{"A": "1"}', { A: "1" }],
           ["null", null],
           ["{}", {}],
-          ['{"A": 1}', REFUSAL],
+          ['{"A": 1}', { A: 1 }],
+          ['{"A": 1.0}', { A: 1 }],
+          ['{"A": 12345678901234567890}', { A: 12345678901234567000 }],
+          ['{"A": "5", "B": 8080}', { A: "5", B: 8080 }],
           ['{"A": true}', REFUSAL],
           ['{"A": null}', REFUSAL],
           ['{"A": [1]}', REFUSAL],
@@ -925,8 +928,14 @@ describe("every tool of git, office, browser and skill_run", () => {
         "skill_run_script",
         "args",
         [
-          ['[1, [2], {"a": 3}, null, true]', [1, [2], { a: 3 }, null, true]],
+          ['["resize", 800, 600, 1.0]', ["resize", 800, 600, 1]],
+          ["[12345678901234567890]", [12345678901234567000]],
           ['["a", "b"]', ["a", "b"]],
+          ["[true]", REFUSAL],
+          ["[null]", REFUSAL],
+          ["[[2]]", REFUSAL],
+          ['[{"a": 3}]', REFUSAL],
+          ['[1, [2], {"a": 3}, null, true]', REFUSAL],
           ["[]", []],
           ["null", null],
           ['"a"', REFUSAL],
@@ -965,6 +974,8 @@ describe("every tool of git, office, browser and skill_run", () => {
       ["pw_wait", "{}", "seconds", "2.0", "2.0"],
       ["skill_run_script", requiredBase("skill_run_script"), "timeout_sec", "30.0", "30.0"],
       ["pw_act", requiredBase("pw_act"), "position", '{"x": 1.0}', '{"x":1.0}'],
+      ["skill_run_script", requiredBase("skill_run_script"), "env", '{"A": 1.0}', '{"A":1.0}'],
+      ["skill_run_script", requiredBase("skill_run_script"), "args", '[1.0, "a"]', '[1.0,"a"]'],
     ] as const)
       expect(await rawOutcome(name, base, param, form), `${name}.${param}`).toBe(expected);
   });
@@ -986,7 +997,7 @@ describe("every tool of git, office, browser and skill_run", () => {
       ["git_commit", '{"repo": "r"}'],
       ["pw_wait", '{"seconds": "abc", "zz": 1}'],
       ["pw_act", '{"session_id": "s", "files": "a"}'],
-      ["skill_run_script", '{"name": "n", "script": "s", "env": {"A": 1}}'],
+      ["skill_run_script", '{"name": "n", "script": "s", "env": {"A": true}}'],
       ["docx_read", '{"path": "p", "zz": [1]}'],
       ["docx_read", "{}"],
     ] as const) {
@@ -1272,6 +1283,6 @@ const CORRECTION_TEXTS: Record<string, string> = {
     '{"ok": false, "error": "invalid_argument", "message": "pw_act: files: expected a list, got \\"a\\"", "fix": "Call pw_act again with these arguments corrected."}',
   'pw_wait {"seconds": "abc", "zz": 1}':
     '{"ok": false, "error": "invalid_argument", "message": "pw_wait: seconds: expected a number, got \\"abc\\"; zz: unknown argument (accepted: seconds, session_id, target, selector, condition, expected_text, attribute, expected_value, max_wait_s, poll_ms)", "fix": "Call pw_wait again with these arguments corrected."}',
-  'skill_run_script {"name": "n", "script": "s", "env": {"A": 1}}':
-    '{"ok": false, "error": "invalid_argument", "message": "skill_run_script: env.A: expected text, got 1", "fix": "Call skill_run_script again with these arguments corrected."}',
+  'skill_run_script {"name": "n", "script": "s", "env": {"A": true}}':
+    '{"ok": false, "error": "invalid_argument", "message": "skill_run_script: env.A: expected text or a number, got true", "fix": "Call skill_run_script again with these arguments corrected."}',
 };

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/relay/readers-schema.test.ts — the relay's row and reply readers: each form gives its reading, a placement that does not read refuses the host, and a proof over 10,000 seeded values. */
-import { initialiserBase } from "@elpis/db";
-import { ouvrirBaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { remplacerBase } from "../../src/base";
 import { sandboxHostFor } from "../../src/relay/hotes";
 import { appliedNetworkProfile, historySessionId } from "../../src/relay/host-replies-schema";
 import { placementOf } from "../../src/relay/placement";

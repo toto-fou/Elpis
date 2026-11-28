@@ -29,7 +29,7 @@ import { MIGRATIONS_DU_CORE } from "../base";
 import type { Journal } from "../journal";
 import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
 import { portsMigrationsDuCore } from "../secrets/reprise";
-import { estErreurOs, texteErreurPy } from "./erreurs-os";
+import { errorText, estErreurOs } from "./erreurs-os";
 import {
   AGENT_RUN_DIR,
   comptesDesSandboxes,
@@ -189,8 +189,15 @@ function ecrirePrive(dest: string, donnees: Buffer): void {
     if ((e as { code?: unknown }).code !== "ENOENT") throw e;
   }
   if (st !== undefined && (st.isDirectory() || st.uid !== process.geteuid?.())) {
-    const [code, errno] = st.isDirectory() ? ["EISDIR", -21] : ["EACCES", -13];
-    throw Object.assign(new Error(`${code}: open '${dest}'`), { code, errno, syscall: "open", path: dest });
+    const [code, errno, text] = st.isDirectory()
+      ? ["EISDIR", -21, "illegal operation on a directory"]
+      : ["EACCES", -13, "permission denied"];
+    throw Object.assign(new Error(`${code}: ${text}, open '${dest}'`), {
+      code,
+      errno,
+      syscall: "open",
+      path: dest,
+    });
   }
   ecrireSecret(dest, donnees, 0o600);
 }
@@ -273,7 +280,7 @@ export async function restoreFromZip(
       restored.push(entree);
     } catch (e) {
       if (!estRefusEcriture(e)) throw e;
-      errors.push(`${entree}: ${texteErreurPy(e)}`);
+      errors.push(`${entree}: ${errorText(e)}`);
     }
   };
 

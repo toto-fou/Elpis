@@ -58,4 +58,10 @@ describe("stored settings rewritten by the registered sandbox choice", () => {
   it.each(FORMS)("%s", async (_name, stored, after) => {
     expect(await registered(stored)).toEqual(after);
   });
+
+  it("a bare NaN of the old core is written back as JSON null, never as NaN", async () => {
+    await registered('{"ratio": NaN, "theme": "x"}');
+    const row = await t.base.get<{ settings_json: string }>("SELECT settings_json FROM users WHERE id=5");
+    expect(JSON.parse(row?.settings_json ?? "")).toMatchObject({ ratio: null, theme: "x" });
+  });
 });

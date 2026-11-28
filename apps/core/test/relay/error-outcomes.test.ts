@@ -80,7 +80,7 @@ describe("a preview token whose signature is not in the canonical form", () => {
         method: "GET",
         url: `/api/sandbox/pv/${jeton.slice(0, -1)}${tail}/a.css`,
       });
-      expect([r.statusCode, r.body]).toEqual([403, '{"detail": "Aper\\u00e7u expir\\u00e9 : rechargez-le"}']);
+      expect([r.statusCode, r.body]).toEqual([403, '{"detail":"Aperçu expiré : rechargez-le"}']);
     }
     expect(host.requetes).toHaveLength(0);
   });

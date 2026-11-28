@@ -8,6 +8,7 @@ import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { parseStoredJson } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -76,7 +77,7 @@ function ouvrir(url: string, chemin: string, entetes: Record<string, string>): P
   });
 }
 
-const CORPS_400 = '{"detail": "chemin refus\\u00e9"}';
+const CORPS_400 = '{"detail":"chemin refusé"}';
 
 let banc: Banc;
 let hote: FauxToolhost;
@@ -220,7 +221,7 @@ describe("relais HTTP : refus au format du Python", () => {
     for (const entetes of cas) {
       const r = await brut(banc.url, "/api/sandbox/tree", { entetes });
       expect(r.statut).toBe(401);
-      expect(r.corps.toString()).toBe('{"detail": "not logged in"}');
+      expect(r.corps.toString()).toBe('{"detail":"not logged in"}');
       expect(r.entetes["content-type"]).toBe("application/json; charset=utf-8");
     }
     expect(hote.requetes).toHaveLength(0);
@@ -248,7 +249,7 @@ describe("relais HTTP : refus au format du Python", () => {
     r = await brut(banc.url, "/api/sandbox/tree", { entetes: { cookie } });
     expect([r.statut, r.corps.toString()]).toEqual([
       503,
-      '{"detail": "h\\u00f4te d\'outils sans jeton de service"}',
+      '{"detail":"hôte d\'outils sans jeton de service"}',
     ]);
     banc.manifeste({ main: { url: "http://127.0.0.1:1", token: JETON } });
     r = await brut(banc.url, "/api/sandbox/tree", { entetes: { cookie } });
@@ -271,7 +272,7 @@ describe("relais HTTP : refus au format du Python", () => {
     expect(String(r.entetes.vary)).not.toMatch(/origin/iu);
     const preflight = { origin: origine, "access-control-request-method": "POST" };
     r = await brut(banc.url, "/api/sandbox/save", { methode: "OPTIONS", entetes: preflight });
-    expect([r.statut, r.corps.toString()]).toEqual([401, '{"detail": "not logged in"}']);
+    expect([r.statut, r.corps.toString()]).toEqual([401, '{"detail":"not logged in"}']);
     const restaurer = surchargerConfig({ SESSION_SECRET: "secret-apercu" });
     try {
       const [jeton] = makePreviewToken(2);
@@ -665,13 +666,13 @@ describe("relais HTTP : aperçus et placement", () => {
         const x = await brut(banc.url, `/api/sandbox/pv/${faux}/a.css`, { entetes: { cookie } });
         expect([x.statut, x.corps.toString()], faux).toEqual([
           403,
-          '{"detail": "Aper\\u00e7u expir\\u00e9 : rechargez-le"}',
+          '{"detail":"Aperçu expiré : rechargez-le"}',
         ]);
       }
       const nonAscii = await brut(banc.url, `/api/sandbox/pv/${jeton.slice(0, -1)}%C3%A9/a`);
       expect([nonAscii.statut, nonAscii.corps.toString()]).toEqual([
         403,
-        '{"detail": "Aper\\u00e7u expir\\u00e9 : rechargez-le"}',
+        '{"detail":"Aperçu expiré : rechargez-le"}',
       ]);
       expect(hote.requetes).toHaveLength(3);
     } finally {
@@ -960,7 +961,7 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
     expect(await reglages(1)).toEqual({ network_profile_id: "lan", sandbox_mode: "docker" });
   });
 
-  it("réglages trop imbriqués pour le lecteur fidèle : écriture annulée, imposition et autres réglages intacts", async () => {
+  it("settings nested past any parser limit: read, the imposed profile and the other settings kept", async () => {
     const profond = `{"forced_network_profile_id": "lan", "network_profile_id": "lan", "editor_ratio": ${"[".repeat(10_000)}${"]".repeat(10_000)}}`;
     await banc.base.base.run("UPDATE users SET settings_json = ? WHERE id = 3", [profond]);
     const chef = await banc.connecter(3);
@@ -970,11 +971,15 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
       const ligne = await banc.base.base.get<{ s: string }>(
         "SELECT settings_json AS s FROM users WHERE id = 3",
       );
-      expect(ligne?.s === profond, profil).toBe(true);
+      const lu = parseStoredJson(ligne?.s ?? "") as Record<string, unknown>;
+      let depth = 0;
+      for (let v = lu["editor_ratio"]; Array.isArray(v); v = v[0]) depth++;
+      expect([lu["forced_network_profile_id"], lu["network_profile_id"], depth], profil).toEqual([
+        "lan",
+        "lan",
+        10_000,
+      ]);
     }
-    expect(
-      lignes.some((l) => l.includes("choix du bac à sable non enregistré (uid=3) : RecursionError(")),
-    ).toBe(true);
     const suivante = await brut(banc.url, "/api/terminal/sessions", { entetes: { cookie: chef } });
     expect(JSON.parse(suivante.corps.toString())).toMatchObject({ profil: "lan" });
   });

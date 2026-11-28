@@ -94,34 +94,31 @@ describe("a stored custom agent that does not read", () => {
     );
   });
 
-  it("an infinite max_iters on a custom entry skips the entry with the overflow text traced", () => {
-    const roster = agentsRoster([{ name: "agent-a", prompt: PROMPT, max_iters: Infinity }]);
-    expect(roster.has("agent-a")).toBe(false);
-    expect(lines.filter((l) => l.includes("agent custom ignoré"))).toEqual([
-      expect.stringContaining("agent custom ignoré : cannot convert float infinity to integer"),
-    ]);
+  it("an infinite max_iters on a custom entry keeps the entry with the default iterations and one trace", () => {
+    const roster = agentsRoster([{ name: "agent-a", prompt: PROMPT, read_only: true, max_iters: Infinity }]);
+    expect(roster.get("agent-a")).toMatchObject({
+      readOnlyUser: true,
+      maxIters: agentsRoster([{ name: "agent-b", prompt: PROMPT }]).get("agent-b")?.maxIters,
+    });
+    expect(lines.filter((l) => l.includes("max_iters ignored"))).toHaveLength(1);
   });
 
-  it("an infinite max_iters on the override of a built-in agent skips that override with one trace and keeps the others", () => {
+  it("an infinite max_iters on the override of a built-in agent keeps every other field of the override", () => {
     const base = agentsRoster([]);
     const roster = agentsRoster([
-      { name: "explore", prompt: "mine", max_iters: Infinity },
+      { name: "implement", read_only: true, tool_categories: ["fs"], max_iters: Infinity },
       { name: "verify", max_iters: 7 },
     ]);
-    expect(roster.get("explore")).toEqual(base.get("explore"));
+    expect(roster.get("implement")).toMatchObject({ readOnlyUser: true, filterCategories: ["fs"] });
+    expect(roster.get("implement")?.maxIters).toBe(base.get("implement")?.maxIters);
     expect(roster.get("verify")?.maxIters).toBe(7);
-    expect(lines.filter((l) => l.includes("override of the built-in agent"))).toEqual([
-      expect.stringContaining(
-        "override of the built-in agent 'explore' ignored: cannot convert float infinity to integer",
-      ),
-    ]);
   });
 
-  it("normMaxIters: unreadable text or type gives null, a number is bounded, an infinity raises", () => {
+  it("normMaxIters: unreadable text or type gives null, a number is bounded, an infinity gives null", () => {
     for (const v of ["abc", Number.NaN, [], {}, "1e3", "", null, undefined, 0, -3])
       expect(normMaxIters(v), String(v)).toBeNull();
     expect([normMaxIters(5), normMaxIters("7"), normMaxIters(10_000)]).toEqual([5, 7, 200]);
-    expect(() => normMaxIters(Infinity)).toThrow("cannot convert float infinity to integer");
+    expect([normMaxIters(Infinity), normMaxIters(-Infinity)]).toEqual([null, null]);
   });
 });
 

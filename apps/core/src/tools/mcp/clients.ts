@@ -10,7 +10,6 @@ import {
   dansReseau,
   delaiMinuterie,
   dormirMs,
-  ErreurPython,
   estGlobaleIp,
   fixePy,
   hostname as hotePy,
@@ -221,7 +220,7 @@ export function urlSansSecret(url: string): string {
     const netloc = u.netloc.includes("@") ? u.netloc.slice(u.netloc.lastIndexOf("@") + 1) : u.netloc;
     return `${u.scheme ? u.scheme + "://" : ""}${netloc}${u.path}${u.query ? "?…" : ""}`;
   } catch (e) {
-    if (!(e instanceof RangeError || e instanceof TypeError || e instanceof ErreurPython)) throw e;
+    if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     return "(url illisible)";
   }
 }
@@ -243,7 +242,7 @@ export function masquerAdresse(texte: string, url: unknown): string {
     formes.add(u.netloc.slice(u.netloc.lastIndexOf("@") + 1));
     hote = hotePy(u);
   } catch (e) {
-    if (!(e instanceof RangeError || e instanceof TypeError || e instanceof ErreurPython)) throw e;
+    if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     hote = null;
   }
   const motifs = [...formes]
@@ -944,7 +943,7 @@ function urlFamille(url: string, famille: string): string | null {
   try {
     u = urlsplit(url);
   } catch (e) {
-    if (!(e instanceof RangeError || e instanceof TypeError || e instanceof ErreurPython)) throw e;
+    if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     return null;
   }
   const chemin = trimEndChars(u.path, "/");
@@ -988,7 +987,7 @@ function separerIdentifiants(url: string, headers: Record<string, string>): [str
   try {
     u = urlsplit(url);
   } catch (e) {
-    if (!(e instanceof RangeError || e instanceof TypeError || e instanceof ErreurPython)) throw e;
+    if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     return [url, headers];
   }
   const at = u.netloc.lastIndexOf("@");
@@ -1147,7 +1146,7 @@ export function serviceJoignable(url: string, delaiMs = 500): Promise<boolean> {
     hote = hotePy(u) ?? "127.0.0.1";
     port = portPy(u) ?? (u.scheme === "https" ? 443 : 80);
   } catch (e) {
-    if (!(e instanceof RangeError || e instanceof TypeError || e instanceof ErreurPython)) throw e;
+    if (!(e instanceof RangeError || e instanceof TypeError)) throw e;
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {

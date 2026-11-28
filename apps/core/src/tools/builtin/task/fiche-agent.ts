@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/fiche-agent.ts — fiche d'un agent du compte (`custom_agents`) : bornes, nom libre, description, budget, catégories et serveurs MCP normalisés. */
-import { estErreurPython, intPy, splitPy, texteOu, safeSlice } from "@elpis/common";
+import { ErreurPython, intPy, warnThrottled, splitPy, texteOu, safeSlice } from "@elpis/common";
 
 import { tokenHex } from "../../../loop/ports";
 import { manifesteMcp } from "../../ports";
@@ -44,15 +44,16 @@ export function freeAgentName(base: string, taken: ReadonlySet<string>): string 
   return `${sansBords(safeSlice(stem, 0, 20)) || "agent"}-${tokenHex(3)}`;
 }
 
-/** Budget d'itérations fixé par l'agent, borné à 1..200 ; `null` = suivre le défaut (TypeError et ValueError seuls, l'OverflowError d'un infini remonte). */
+/** Iteration budget set by the agent, bounded to 1..200; `null` = follow the default, for text or a number that is not a usable integer (an infinity is traced). */
 export function normMaxIters(raw: unknown): number | null {
   if (raw === null || raw === undefined || raw === "") return null;
   let v: number;
   try {
     v = intPy(raw);
   } catch (e) {
-    if (estErreurPython(e, "TypeError", "ValueError")) return null;
-    throw e;
+    if (!(e instanceof ErreurPython)) throw e;
+    if (e.type === "OverflowError") warnThrottled("[task_tool] max_iters ignored: not a finite number", e);
+    return null;
   }
   return v <= 0 ? null : Math.min(v, CUSTOM_ITERS_MAX);
 }

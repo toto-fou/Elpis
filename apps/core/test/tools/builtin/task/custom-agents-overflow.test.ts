@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/builtin/task/custom-agents-overflow.test.ts — a custom agent whose `max_iters` is infinite leaves the Settings write as the out-of-bounds 400, not as the refused-list 400. */
+/** apps/core/test/tools/builtin/task/custom-agents-overflow.test.ts — a custom agent whose `max_iters` is infinite is saved with the default iteration budget; a refused list still answers its own 400. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerCompte, demarrerCore } from "../../../contracts/aides";
@@ -29,10 +29,15 @@ async function put(payload: string): Promise<{ statut: number; corps: string }> 
 }
 
 describe("custom_agents with an infinite max_iters (decoded from the text Infinity)", () => {
-  it("answers 400 with the out-of-bounds sentence", async () => {
-    expect(
-      await put('{"custom_agents": [{"name": "agent-a", "prompt": "p", "max_iters": Infinity}]}'),
-    ).toEqual({ statut: 400, corps: '{"detail":"Paramètre hors bornes."}' });
+  it("is saved without a budget of its own (the default applies), the other fields kept", async () => {
+    const r = await put(
+      '{"custom_agents": [{"name": "agent-a", "prompt": "p", "read_only": true, "max_iters": Infinity}]}',
+    );
+    expect(r.statut).toBe(200);
+    const lu = await core.app.inject({ method: "GET", url: "/api/settings", headers: { cookie } });
+    const agents = (JSON.parse(lu.body) as { custom_agents: Record<string, unknown>[] }).custom_agents;
+    expect(agents).toEqual([expect.objectContaining({ name: "agent-a", prompt: "p", read_only: true })]);
+    expect(agents[0]).not.toHaveProperty("max_iters");
   });
 
   it("a refused list still answers its own sentence", async () => {

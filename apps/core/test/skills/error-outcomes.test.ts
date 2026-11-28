@@ -38,6 +38,9 @@ beforeAll(async () => {
     "plain/SKILL.md": SKILL("plain"),
     'a"b/SKILL.md': SKILL("a"),
     "c\nd/SKILL.md": SKILL("c"),
+    "c\rd/SKILL.md": SKILL("c"),
+    "a'b/SKILL.md": SKILL("a"),
+    "a(b)/SKILL.md": SKILL("a"),
   });
   const restoreEnv = poserEnv({
     APP_SKILLS_DIR: join(root, "global"),
@@ -89,26 +92,20 @@ describe("export of a skill", () => {
   });
 
   it("any other name is carried by `filename*` (UTF-8, percent-encoded) with an ASCII fallback, never as it is", async () => {
-    expect(await exportSkill("naïf")).toEqual([
-      200,
-      "application/zip",
-      "attachment; filename=\"na_f.zip\"; filename*=UTF-8''na%C3%AFf.zip",
-    ]);
-    expect(await exportSkill("日本語")).toEqual([
-      200,
-      "application/zip",
-      "attachment; filename=\"___.zip\"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%E8%AA%9E.zip",
-    ]);
-    expect(await exportSkill('a"b')).toEqual([
-      200,
-      "application/zip",
-      "attachment; filename=\"a_b.zip\"; filename*=UTF-8''a%22b.zip",
-    ]);
-    expect(await exportSkill("c\nd")).toEqual([
-      200,
-      "application/zip",
-      "attachment; filename=\"c_d.zip\"; filename*=UTF-8''c%0Ad.zip",
-    ]);
+    for (const [name, fallback, encoded] of [
+      ["naïf", "na_f.zip", "na%C3%AFf.zip"],
+      ["日本語", "___.zip", "%E6%97%A5%E6%9C%AC%E8%AA%9E.zip"],
+      ['a"b', "a_b.zip", "a%22b.zip"],
+      ["c\nd", "c_d.zip", "c%0Ad.zip"],
+      ["c\rd", "c_d.zip", "c%0Dd.zip"],
+      ["a'b", "a_b.zip", "a%27b.zip"],
+      ["a(b)", "a_b_.zip", "a%28b%29.zip"],
+    ] as const)
+      expect(await exportSkill(name), name).toEqual([
+        200,
+        "application/zip",
+        `attachment; filename="${fallback}"; filename*=utf-8''${encoded}`,
+      ]);
   });
 
   it("an unknown skill answers 404 with its sentence", async () => {

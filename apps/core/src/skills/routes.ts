@@ -56,6 +56,7 @@ import { splitFrontmatter, strFrontmatter, veriteFrontmatter } from "./frontmatt
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import {
+  contentDisposition,
   corpsJsonValeurs,
   entrees,
   erreurValidation,
@@ -90,19 +91,6 @@ type Charge = { brut: true; rawMd: string; filename: unknown } | ({ brut: false 
 const PLAFOND_LECTURE = 256 * 1024;
 const ERRNO_IGNORES = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
-const SAFE_FILE_NAME = /^[A-Za-z0-9._-]+$/u;
-
-/** `Content-Disposition` of the export zip: the plain form for a safe name, else an ASCII fallback plus the RFC 6266 `filename*` (UTF-8, percent-encoded); no character of the name reaches the header as it is. */
-function zipDisposition(name: string): string {
-  const fileName = `${name}.zip`;
-  if (SAFE_FILE_NAME.test(fileName)) return `attachment; filename="${fileName}"`;
-  const fallback = fileName.replace(/[^A-Za-z0-9._-]/gu, "_");
-  const encoded = Array.from(Buffer.from(fileName.toWellFormed(), "utf8"), (byte) => {
-    const c = String.fromCharCode(byte);
-    return /[A-Za-z0-9!#$&+.^_`|~-]/u.test(c) ? c : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
-  }).join("");
-  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
-}
 
 /** `_require_admin` : 403 « Admin required » hors admin. */
 async function exigerAdmin(base: Base, uid: number): Promise<void> {
@@ -667,7 +655,7 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           const spec = await trouverSpec(ident, uid, brut ? scopeValide(brut) : null);
           if (spec === null) throw new HttpError(404, `skill '${ident}' introuvable`);
           const archive = await enHttp(400, () => exportSkillZip(spec));
-          const disposition = zipDisposition(spec.name);
+          const disposition = contentDisposition(`${spec.name}.zip`, "attachment", { asciiFallback: true });
           return rep.header("content-disposition", disposition).type("application/zip").send(archive);
         },
       },

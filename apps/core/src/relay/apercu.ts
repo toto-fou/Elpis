@@ -38,10 +38,10 @@ function signature(corps: string, secret: string): string {
 const SIGNATURE_FORM = /^[0-9a-f]{32}$/u;
 
 /** True when `sig` is the expected signature; any other form is refused before the constant-time comparison of two equal-length texts. */
-function isSignatureValid(sig: string, attendue: string): boolean {
+function isSignatureValid(sig: string, expected: string): boolean {
   return (
     SIGNATURE_FORM.test(sig) &&
-    egauxEnTempsConstant(Buffer.from(sig, "latin1"), Buffer.from(attendue, "latin1"))
+    egauxEnTempsConstant(Buffer.from(sig, "latin1"), Buffer.from(expected, "latin1"))
   );
 }
 

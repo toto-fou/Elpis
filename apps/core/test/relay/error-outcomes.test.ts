@@ -2,13 +2,27 @@
 /** apps/core/test/relay/error-outcomes.test.ts — the preview-token check on a signature that is not ASCII, and the URL readers whose catch also names the Python-shaped class. */
 import { hostname, port, urlsplit, urlunsplit } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkPreviewToken, makePreviewToken, previewPathUid } from "../../src/relay/apercu";
 import { isLoopback } from "../../src/relay/hotes";
 import { normalizeHost } from "../../src/git/detection";
 import { FauxToolhost, JETON, monterBanc } from "./aides";
 import type { Banc } from "./aides";
+
+const compare = vi.hoisted(() => ({ calls: [] as [Buffer, Buffer][] }));
+vi.mock("@elpis/security", async () => {
+  const real = await vi.importActual<{ egauxEnTempsConstant: (a: Buffer, b: Buffer) => boolean }>(
+    "@elpis/security",
+  );
+  return {
+    ...real,
+    egauxEnTempsConstant: (a: Buffer, b: Buffer): boolean => {
+      compare.calls.push([a, b]);
+      return real.egauxEnTempsConstant(a, b);
+    },
+  };
+});
 
 let bench: Banc;
 let host: FauxToolhost;
@@ -47,6 +61,16 @@ describe("a preview token whose signature is not in the canonical form", () => {
         sig,
       ).toEqual([null, null]);
     expect(checkPreviewToken(jeton)).toBe(1);
+  });
+
+  it("the signature is compared by the constant-time comparison, on two texts of the same length, and only when its form is right", () => {
+    const [jeton] = makePreviewToken(1);
+    compare.calls.length = 0;
+    expect(checkPreviewToken(jeton)).toBe(1);
+    expect(compare.calls.map(([a, b]) => [a.length, b.length])).toEqual([[32, 32]]);
+    compare.calls.length = 0;
+    expect(checkPreviewToken(`${jeton.slice(0, -1)}é`)).toBeNull();
+    expect(compare.calls).toEqual([]);
   });
 
   it("the HTTP request answers the 403 expired-preview refusal and nothing reaches the host", async () => {

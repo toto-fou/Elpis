@@ -82,10 +82,17 @@ export function entetesStat(
   };
 }
 
-/** `Content-Disposition` : `filename="…"` si `quote()` ne change rien, sinon `filename*=utf-8''…`. */
-export function contentDisposition(filename: string, type = "attachment"): string {
+/** `Content-Disposition` : `filename="…"` si `quote()` ne change rien, sinon `filename*=utf-8''…` (RFC 6266), précédé d'un `filename="…"` ASCII de repli avec `asciiFallback`. */
+export function contentDisposition(
+  filename: string,
+  type = "attachment",
+  options: { readonly asciiFallback?: boolean } = {},
+): string {
   const cite = quotePy(filename);
-  return cite !== filename ? `${type}; filename*=utf-8''${cite}` : `${type}; filename="${filename}"`;
+  if (cite === filename) return `${type}; filename="${filename}"`;
+  const fallback =
+    options.asciiFallback === true ? `; filename="${filename.replace(/[^A-Za-z0-9._-]/gu, "_")}"` : "";
+  return `${type}${fallback}; filename*=utf-8''${cite}`;
 }
 
 /** `int()` d'un morceau de plage ; ValueError → `null`. */

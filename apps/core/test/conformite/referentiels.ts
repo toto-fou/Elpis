@@ -413,7 +413,11 @@ export const EXIGENCES: readonly Exigence[] = [
     [
       ["apps/core/test/conformite/securite-parcours.test.ts", "ASVS 5.0 V3.4.4 et V3.4.5"],
       ["apps/core/test/conformite/securite-parcours.test.ts", "ASVS 5.0 V3.4.6 et RFC 9700 §4.16"],
-      ["apps/core/test/securite-oidc.test.ts", "corps invalide : 400 ; cible hors liste : 400"],
+      [
+        "apps/core/test/securite-oidc.test.ts",
+        "an invalid body or a target outside the list: the shared 422 list",
+      ],
+      ["apps/core/test/securite-oidc.test.ts", "an unreadable body: 400 `Corps JSON invalide.`, no flow"],
       [
         "apps/core/test/securite-oidc.test.ts",
         "tout refus mène à un code de la liste fermée et à une référence de 8 caractères, jamais ailleurs que `/`",
@@ -479,7 +483,11 @@ export const EXIGENCES: readonly Exigence[] = [
     null,
     [
       ["apps/core/test/securite-oidc.test.ts", "`oauth_next` valide repris, hostile ignoré"],
-      ["apps/core/test/securite-oidc.test.ts", "corps invalide : 400 ; cible hors liste : 400"],
+      [
+        "apps/core/test/securite-oidc.test.ts",
+        "an invalid body or a target outside the list: the shared 422 list",
+      ],
+      ["apps/core/test/securite-oidc.test.ts", "an unreadable body: 400 `Corps JSON invalide.`, no flow"],
       [
         "apps/core/test/securite-oidc.test.ts",
         "la cible `console` mène à l'adresse de la console calculée depuis la configuration",
@@ -815,7 +823,11 @@ export const EXIGENCES: readonly Exigence[] = [
   ),
   ex("RFC 9700", "4.11", "Open Redirection", true, null, [
     ["apps/core/test/securite-oidc.test.ts", "`oauth_next` valide repris, hostile ignoré"],
-    ["apps/core/test/securite-oidc.test.ts", "corps invalide : 400 ; cible hors liste : 400"],
+    [
+      "apps/core/test/securite-oidc.test.ts",
+      "an invalid body or a target outside the list: the shared 422 list",
+    ],
+    ["apps/core/test/securite-oidc.test.ts", "an unreadable body: 400 `Corps JSON invalide.`, no flow"],
   ]),
   ex(
     "RFC 9700",

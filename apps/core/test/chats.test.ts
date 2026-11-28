@@ -37,6 +37,7 @@ import {
   upsertChat,
 } from "../src/chat/stockage";
 import { creerFamilleChats } from "../src/chat/routes-chats";
+import { nativeLayerReply } from "./native-layer-replies";
 import { creerFamillePrompts } from "../src/prompts/routes";
 import { idGraphiqueSur, nomSur, refsGraphiques } from "../src/charts/incrustation";
 import { deleteForChats, root as racineImages } from "../src/images/magasin";
@@ -181,6 +182,62 @@ const CHANGED_STEPS: Readonly<Record<number, ChangedStep>> = {
   53: {
     reason: "ids must be a list: the 422 list",
     outcome: [422, listOf(item(["body", "ids"], "type invalide (liste attendu)"))],
+  },
+  61: {
+    reason: "wrong type: 422 (was 500)",
+    outcome: [422, listOf(item(["body", "content"], "type invalide (texte attendu)"))],
+  },
+  66: {
+    reason: "user_ids must be a list: the 422 list",
+    outcome: [422, listOf(item(["body", "user_ids"], "type invalide (liste attendu)"))],
+  },
+  67: {
+    reason: "user_ids hold integers: the 422 list",
+    outcome: [422, listOf(item(["body", "user_ids", 0], "type invalide (nombre attendu)"))],
+  },
+  68: {
+    reason: "user_ids hold integers: the 422 list",
+    outcome: [
+      422,
+      listOf(
+        item(["body", "user_ids", 0], "type invalide (nombre attendu)"),
+        item(["body", "user_ids", 1], "type invalide (entier attendu)"),
+        item(["body", "user_ids", 2], "type invalide (nombre attendu)"),
+      ),
+    ],
+  },
+  79: {
+    reason: "ids are numbers (Python read the text '4' as 4): the 422 list",
+    outcome: [422, listOf(item(["body", "ids", 1], "type invalide (nombre attendu)"))],
+  },
+  92: {
+    reason: "body not an object: 422 (was a 400 text)",
+    outcome: [422, listOf(item(["body"], "type invalide (objet attendu)"))],
+  },
+  93: { reason: "unreadable body: the one text", outcome: [400, UNREADABLE] },
+  101: {
+    reason: "the name is a text: the 422 list",
+    outcome: [422, listOf(item(["body", "name"], "type invalide (texte attendu)"))],
+  },
+  102: {
+    reason: "content and title are texts (Python stored 1.0 as '1.0')",
+    outcome: [
+      422,
+      listOf(
+        item(["body", "content"], "type invalide (texte attendu)"),
+        item(["body", "title"], "type invalide (texte attendu)"),
+      ),
+    ],
+  },
+  103: {
+    reason: "content and title are texts (Python wrote its own spelling of 1e16 and a list)",
+    outcome: [
+      422,
+      listOf(
+        item(["body", "content"], "type invalide (texte attendu)"),
+        item(["body", "title"], "type invalide (texte attendu)"),
+      ),
+    ],
   },
   105: {
     reason: "ids are texts (Python wrote 1.0 as '1.0')",
@@ -359,7 +416,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
       }
       if (methode === "POST" && chemin === "/api/saved/chats/new" && r.statusCode === 200)
         crees.push((r.json() as { id: string }).id);
-      const attendu = V.reponses[i];
+      const attendu = V.reponses[i] === undefined ? undefined : nativeLayerReply(V.reponses[i]);
       const vus = Object.fromEntries(
         ["cache-control", "pragma", "expires"].flatMap((k) =>
           r.headers[k] ? [[k, String(r.headers[k])]] : [],

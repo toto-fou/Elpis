@@ -509,7 +509,7 @@ describe("cache file with values nothing writes", () => {
       readCache(
         '{"descriptors": {}, "tool_to_category": {"a": "fs"}, "tool_policy": {"a": {"timeout_s": NaN}}}',
       ).tool_policy,
-    ).toEqual({});
+    ).toEqual({ a: {} });
   });
 
   it("a file without readable descriptors or tool table is no registry", () => {

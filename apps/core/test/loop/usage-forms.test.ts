@@ -694,7 +694,9 @@ describe.each(REPORTS)("report: %s", (_name, usage, timings, expected) => {
 
   it("declared reasoning tokens, cache flags, duration", () => {
     expect(readReportedUsage(usage).reasoning).toBe(expected.reasoning);
-    expect(cacheReported(readReportedUsage(usage), readReportedTimings(timings))).toBe(expected.cacheReported);
+    expect(cacheReported(readReportedUsage(usage), readReportedTimings(timings))).toBe(
+      expected.cacheReported,
+    );
     expect(durationMsFromTimings(timings)).toBe(expected.duration);
     const rec = new RunRecord();
     rec.compterRequete(readReportedUsage(usage), readReportedTimings(timings));

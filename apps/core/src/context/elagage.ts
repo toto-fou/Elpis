@@ -963,11 +963,20 @@ export function atomicGroups(messages: readonly unknown[]): number[][] {
 
 const DROP_LOW_WATERMARK = 0.75;
 
+/** What the fit of a conversation to the window reports (the fields the loop reads; the others are for the trace). */
+export interface FitStats extends Dict {
+  dropped?: number;
+  drop_floor?: number;
+  over_budget?: boolean;
+  estimated?: number;
+  budget?: number | null;
+}
+
 export interface OptionsBudgetDur {
   modelId?: string | null;
   genCapTokens?: number | null;
   fixedOverheadTokens?: number | null;
-  statsOut?: Dict | null;
+  statsOut?: FitStats | null;
   dropFloor?: number | null;
   signal?: AbortSignal | undefined;
 }
@@ -978,7 +987,7 @@ export async function enforceContextBudget(
   ctxSize: number | null | undefined,
   options: OptionsBudgetDur = {},
 ): Promise<unknown[]> {
-  const note = (kw: Dict): void => {
+  const note = (kw: FitStats): void => {
     if (options.statsOut) Object.assign(options.statsOut, kw);
   };
   if (!ctxSize || ctxSize <= 0 || !messages.length) {
@@ -1082,7 +1091,7 @@ export interface OptionsFit {
   visionKeep?: number;
   realCtxTokens?: number | null;
   realCtxMsgCount?: number | null;
-  statsOut?: Dict | null;
+  statsOut?: FitStats | null;
   pruneKeys?: Iterable<string> | null;
   dropFloor?: number;
   signal?: AbortSignal | undefined;

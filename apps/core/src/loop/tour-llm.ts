@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/tour-llm.ts — un tour LLM de la boucle : rappels de flux, compaction, élagage, ajustement au contexte, appel dans le slot, récupérations, décodage. */
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
-import { arrondiEntierPy, CancelledError, estDict, estErreurAnnulation, intPy, strPy } from "@elpis/common";
+import { arrondiEntierPy, CancelledError, estDict, estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -9,7 +9,9 @@ import {
   indexPrunedToolOutputs,
   maybeCompressConversation,
 } from "../context/compresseur";
+import type { CompactionStats } from "../context/compresseur";
 import { fitContext, selectPruneKeys, truncateHeadTail } from "../context/elagage";
+import type { FitStats } from "../context/elagage";
 import {
   compactionGate,
   gateTokens,
@@ -382,7 +384,7 @@ export async function callLlm(
   let resumeConsumed = false;
   let resumeReq: ResumeRequest = AUCUNE_REPRISE;
   let toolsFixedTok = 0;
-  const fitStats: Dict = {};
+  const fitStats: FitStats = {};
   let compacted: unknown[] = workingMessages;
   let raw: Dict;
   let coupure: ReturnType<typeof coupureAEcheance> = null;
@@ -493,19 +495,19 @@ export async function callLlm(
         );
         workingMessages = messages;
         rec.travail = workingMessages;
-        if (stats["reason"] === "max_rounds_reached") st.comprCapped = true;
-        const nouvel = stats["new_state"];
-        if (estDict(nouvel))
+        if (stats.reason === "max_rounds_reached") st.comprCapped = true;
+        const nouvel = stats.new_state;
+        if (nouvel !== undefined)
           st.comprStateCur = {
             ...nouvel,
             applied_drop: true,
-            applied_drop_turns: intPy(nouvel["covered_turns"] || 0),
+            applied_drop_turns: nouvel.covered_turns ?? 0,
           };
-        if (compressionWasAttempted(stats) || stats["defer_retry"]) {
+        if (compressionWasAttempted(stats) || stats.defer_retry) {
           st.comprFailStreak =
-            stats["compressed"] && !stats["defer_retry"] ? 0 : Math.min(st.comprFailStreak + 1, 3);
+            stats.compressed && !stats.defer_retry ? 0 : Math.min(st.comprFailStreak + 1, 3);
           st.lastCompressionIter = iteration;
-          if (stats["compressed"]) {
+          if (stats.compressed) {
             st.compactionsThisRun += 1;
             rec.budgetDropFloor = 0;
             st.ctxOverflowRetries = 0;
@@ -514,8 +516,8 @@ export async function callLlm(
             st.occAnchorTok = null;
             st.occAnchorCount = null;
           }
-        } else if (stats["reason"] === "threshold_not_reached" && stats["occupancy_tokens"]) {
-          st.occAnchorTok = intPy(stats["occupancy_tokens"]);
+        } else if (stats.reason === "threshold_not_reached" && stats.occupancy_tokens) {
+          st.occAnchorTok = Math.trunc(stats.occupancy_tokens);
           st.occAnchorCount = workingMessages.length;
         }
       }
@@ -559,14 +561,14 @@ export async function callLlm(
       dropFloor: rec.budgetDropFloor,
       signal,
     });
-    rec.budgetDropFloor = intPy(fitStats["drop_floor"] || 0);
+    rec.budgetDropFloor = fitStats.drop_floor ?? 0;
     st.fitDropped =
-      Boolean(fitStats["dropped"]) || rec.budgetDropFloor > 0 || compacted.length !== workingMessages.length;
-    if (fitStats["over_budget"] && !st.overBudgetWarned) {
+      Boolean(fitStats.dropped) || rec.budgetDropFloor > 0 || compacted.length !== workingMessages.length;
+    if (fitStats.over_budget && !st.overBudgetWarned) {
       st.overBudgetWarned = true;
-      const est = fitStats["estimated"];
-      const bud = fitStats["budget"];
-      const chiffres = est && bud ? ` (~${strPy(est)} tokens estimés pour ~${strPy(bud)} disponibles)` : "";
+      const est = fitStats.estimated;
+      const bud = fitStats.budget;
+      const chiffres = est && bud ? ` (~${est} tokens estimés pour ~${bud} disponibles)` : "";
       await emit(onEvent, {
         type: "warning",
         text:
@@ -654,7 +656,7 @@ export async function callLlm(
         rec.ctxSize && rec.ctxSize > 0
           ? compactionGate(rec.ctxSize, { thinkingMode, threshold: st.compactionThreshold })
           : null;
-      let stats: Dict;
+      let stats: CompactionStats;
       try {
         [workingMessages, stats] = await ctx.appelLLM(() =>
           maybeCompressConversation(workingMessages, {
@@ -682,19 +684,19 @@ export async function callLlm(
         throw e;
       }
       rec.travail = workingMessages;
-      if (stats["compressed"]) {
+      if (stats.compressed) {
         st.compactionsThisRun += 1;
         rec.budgetDropFloor = 0;
         st.lastRealCtxTok = null;
         st.realCtxMsgCount = null;
         st.occAnchorTok = null;
         st.occAnchorCount = null;
-        const nouvel = stats["new_state"];
-        if (estDict(nouvel))
+        const nouvel = stats.new_state;
+        if (nouvel !== undefined)
           st.comprStateCur = {
             ...nouvel,
             applied_drop: true,
-            applied_drop_turns: intPy(nouvel["covered_turns"] || 0),
+            applied_drop_turns: nouvel.covered_turns ?? 0,
           };
         log.warn(
           `[run_chat_multi_mcp] contexte dépassé iter ${iteration} → compaction puis relance (${st.ctxOverflowRetries}/${CTX_OVERFLOW_RETRY_MAX} de la série)`,

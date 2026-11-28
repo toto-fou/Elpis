@@ -182,7 +182,7 @@ describe.each(MOTEURS)("secrets MCP au coffre (%s)", (moteur) => {
       t.base,
       alice,
       id,
-      { value: '{"headers": {"X-K": "v"}, "env": {"A": 1}}' },
+      { value: '{"headers": {"X-K": "v"}, "env": {"A": "1"}}' },
       acteur(),
     );
     expect(await lireSecretMcp(t.base, alice, id, "s")).toEqual({

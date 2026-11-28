@@ -480,7 +480,7 @@ are removed from the host's database. A host that is unreachable or fails refuse
 | `MCP_TOOL_THREADS` | `64` | Service threads for synchronous tools and its HTTP routes (anyio default: 40); keep 8 more threads than `MCP_TOOL_MAX_CONCURRENT` |
 | `LOCAL_MCP_LIST_PAGE_SIZE` | `100` | Tools per `tools/list` page (pagination by `cursor`) |
 | `LOCAL_MCP_ALLOWED_ORIGINS` | *(empty)* | Browser origins allowed in addition to `mcp.allowed_origins` and `app.cors_origins` (comma-separated, `scheme://host:*` accepted) |
-| `TOOL_TEXT_BUDGET` / `TOOL_LIST_BUDGET` | `6000` / `50` | Tool output budgets (characters of a text / items of a paginated list) |
+| `TOOL_TEXT_BUDGET` | `6000` | Tool output budget (characters of a text) |
 
 > **MCP auth.** As soon as a token is configured, the shared service
 > requires `Authorization: Bearer …` (FastMCP `StaticTokenVerifier`). The service

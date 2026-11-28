@@ -86,6 +86,7 @@ export {
   MCP_HANDSHAKE_TIMEOUT_S,
   McpFileSaturee,
   messageErreur,
+  metaText,
   nomErreur,
   PoolMcp,
 } from "./pool";

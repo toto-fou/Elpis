@@ -17,7 +17,7 @@ const optionalText = () =>
 export const taskArgumentsSchema = z.object({
   description: optionalText(),
   prompt: text(),
-  subagent_type: optionalText(),
+  subagent_type: optionalText().transform((v) => v.trim()),
   task_id: text().nullish(),
   read_only: flag(),
   background: flag(),

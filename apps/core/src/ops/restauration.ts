@@ -11,13 +11,9 @@ import {
   ecrireSecret,
   UnresolvablePathError,
   Utf8EncodeError,
-  FlottantPy,
   groupeDonnees,
   isErrno,
   modePartage,
-  pyJsonDumps,
-  pyJsonLoads,
-  versFlottantPy,
   decimalFromText,
 } from "@elpis/common";
 import { config, pyJoin, realpathPy, writeTextAtomic } from "@elpis/config";
@@ -216,21 +212,16 @@ export async function fermerToutesSessions(chemin: string, ts: number = Date.now
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
     }
-    const cfg = objet(pyJsonLoads(texte.trim() || "{}"));
+    const cfg = objet(JSON.parse(texte.trim() || "{}"));
     const securite = objet(cfg["security"]);
     const session = objet(securite["session"]);
     const stored = session["global_min_ts"];
-    const parsed =
-      typeof stored === "string"
-        ? decimalFromText(stored)
-        : stored instanceof FlottantPy
-          ? stored.valeur
-          : stored;
+    const parsed = typeof stored === "string" ? decimalFromText(stored) : stored;
     const actuel = typeof parsed === "number" && Number.isFinite(parsed) ? parsed : 0;
-    session["global_min_ts"] = versFlottantPy(Math.max(actuel, ts));
+    session["global_min_ts"] = Math.max(actuel, ts);
     securite["session"] = session;
     cfg["security"] = securite;
-    writeTextAtomic(chemin, pyJsonDumps(cfg, { ensureAscii: false, indent: 2 }));
+    writeTextAtomic(chemin, `${JSON.stringify(cfg, null, 2)}\n`);
   });
 }
 

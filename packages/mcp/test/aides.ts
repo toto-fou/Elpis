@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { expect } from "vitest";
 
 import { ErreurPython } from "@elpis/common";
+import { MissingServiceTokenError } from "@elpis/security";
 
 import { brancherJournal, SecretMcpIndisponible, secretsDeJson, secretsEnJson } from "../src";
 import type { CoffreMcp, Journal, MotifSecretMcp, SecretsServeur } from "../src";
@@ -42,6 +43,8 @@ const DOMAINE = new Set(["InvalidPair", "StdioRefused", "UrlNotAllowed"]);
 
 function nomErreur(e: unknown): string {
   if (e instanceof ErreurPython) return e.type;
+  // The old core raised this refusal as Python's `ValueError`, which the recorded vectors name (until step 4.g replaces them).
+  if (e instanceof MissingServiceTokenError) return "ValueError";
   return e instanceof Error ? e.name : typeof e;
 }
 

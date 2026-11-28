@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/test/json-parse.test.ts — exact integers and rows written by the old Python core. */
 import { describe, expect, it } from "vitest";
-import { parseJsonExactInts, parseStoredJson } from "../src";
+import { parseJsonExactInts, parseJsonNonFinite, parseStoredJson } from "../src";
 
 describe("parseJsonExactInts", () => {
   it("keeps safe integers as numbers", () => {
@@ -101,5 +101,53 @@ describe("parseStoredJson", () => {
     expect(() => parseStoredJson("{'a': 1}")).toThrow(SyntaxError);
     expect(() => parseStoredJson('{"a": NaNx}')).toThrow(SyntaxError);
     expect(() => parseStoredJson('{"a": NaN,}')).toThrow(SyntaxError);
+  });
+});
+
+describe("parseJsonNonFinite", () => {
+  it("reads JSON as JSON.parse does (1.0 as 1)", () => {
+    expect(parseJsonNonFinite('{"a": 1.0, "b": [true, null], "c": "é"}')).toEqual({
+      a: 1,
+      b: [true, null],
+      c: "é",
+    });
+  });
+
+  it("reads the bare NaN, Infinity and -Infinity of a value as those numbers", () => {
+    expect(parseJsonNonFinite('{"a": NaN, "b": [Infinity, -Infinity], "c": {"d": NaN}}')).toEqual({
+      a: Number.NaN,
+      b: [Infinity, -Infinity],
+      c: { d: Number.NaN },
+    });
+  });
+
+  it("never touches a string: the text NaN, its marker or an escaped spelling stay text", () => {
+    expect(
+      parseJsonNonFinite('{"s": "NaN", "t": "non-finite:NaN", "u": "\\u006eon-finite:Infinity", "a": NaN}'),
+    ).toEqual({ s: "NaN", t: "non-finite:NaN", u: "non-finite:Infinity", a: Number.NaN });
+    expect(parseJsonNonFinite('{"u": "\\u006eon-finite:NaN", "a": Infinity}')).toEqual({
+      u: "non-finite:NaN",
+      a: Infinity,
+    });
+  });
+
+  it.each([
+    "{NaN: 1}",
+    "{Infinity : 1}",
+    "[-NaN]",
+    "[infinity]",
+    "[1, NaN,]",
+    '{"a": NaN,}',
+    "[NaN] x",
+    "[01, NaN]",
+  ])("refuses %s with the SyntaxError of JSON.parse", (text) => {
+    let first: unknown;
+    try {
+      JSON.parse(text);
+    } catch (e) {
+      first = e;
+    }
+    expect(() => parseJsonNonFinite(text)).toThrow(SyntaxError);
+    expect(() => parseJsonNonFinite(text)).toThrow((first as Error).message);
   });
 });

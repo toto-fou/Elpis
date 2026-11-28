@@ -50,11 +50,11 @@ export interface Comparaison {
 }
 
 /** Result of the connection test: the account's login, or the failure of the call. */
-export type ConnectionResult =
+type ConnectionResult =
   { ok: true; login: string | null } | { ok: false; error: string; status?: number | null };
 
 /** Result of the repository listing. */
-export type ListResult =
+type ListResult =
   | { ok: true; repos: RepoSummary[] }
   | { ok: false; error: string; status: number | null; repos: [] }
   | { ok: false; error_code: string; error: string; repos: [] };

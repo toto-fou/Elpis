@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/ops/ops-readers.test.ts — the readers of the operations folder: /work entries and summaries item by item, the last-send record, the remote backup protections that fail closed. */
-import { pyJsonLoads } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { readLastSend } from "../../src/ops/last-send-schema";
@@ -72,7 +71,7 @@ describe("the last-send record", () => {
       Number.NaN,
       Infinity,
       2n ** 70n,
-      pyJsonLoads("4.0"),
+      { valeur: 4 },
       [],
       {},
     ];

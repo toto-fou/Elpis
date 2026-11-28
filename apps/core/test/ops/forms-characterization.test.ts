@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { pyJsonLoads } from "@elpis/common";
+// eslint-disable-next-line elpis/no-python-shim -- the decoder's float wrapper is an input form of the reader under test
+import { FlottantPy } from "@elpis/common";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { fermerToutesSessions } from "../../src/ops/restauration";
@@ -111,7 +112,7 @@ describe("the schedule", () => {
     expect([
       at({}),
       at({ at: 500 }),
-      at({ at: pyJsonLoads("500.0") }),
+      at({ at: new FlottantPy(500) }),
       at({ at: 500, ok: false }),
       at({ at: 500, ok: false, incomplete: true }),
       at({ at: "500" }),

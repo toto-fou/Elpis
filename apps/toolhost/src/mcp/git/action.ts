@@ -30,7 +30,6 @@ import {
   tirer,
 } from "./commun";
 import type { CompteGit } from "./commun";
-import { ErreurFichierGit } from "./requete";
 
 export interface ArgsActionGit {
   repo: string;
@@ -358,8 +357,7 @@ export function gitAction(c: CompteGit, a: ArgsActionGit): Promise<Dict> {
         act === "init" || act === "clone" ? await initOuClone(c, act, a) : await actionDepot(c, act, a);
       return echecGit(r, `${act}_failed`, CONSEILS[act] ?? "");
     } catch (e) {
-      if (e instanceof ToolRefusal || (e instanceof ErreurFichierGit && e.name === "FileNotFoundError"))
-        return errGit(e.message);
+      if (e instanceof ToolRefusal) return errGit(e.message);
       return errGit(`unexpected: ${strExc(e)}`);
     }
   });

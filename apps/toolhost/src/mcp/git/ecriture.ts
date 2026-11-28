@@ -15,7 +15,7 @@ import type { ModelPattern } from "../fs/pattern";
 import { statsDiff } from "../fs/texte";
 import { depotSur, errGit, fichierDuDepot, MAX_FILE_READ, MAX_FILE_WRITE, strExc } from "./commun";
 import type { CompteGit } from "./commun";
-import { ErreurFichierGit, octetsSous } from "./requete";
+import { octetsSous } from "./requete";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
@@ -202,7 +202,7 @@ export async function gitWrite(c: CompteGit, a: ArgsEcritureGit): Promise<Dict> 
   try {
     return await ecrireDepot(c, a);
   } catch (e) {
-    if (e instanceof ToolRefusal || e instanceof ErreurFichierGit) return errGit(e.message);
+    if (e instanceof ToolRefusal) return errGit(e.message);
     return errGit(`unexpected: ${strExc(e)}`);
   }
 }

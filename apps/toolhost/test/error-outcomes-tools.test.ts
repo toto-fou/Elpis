@@ -486,7 +486,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
     }
   });
 
-  it("reading a missing file or a folder through git_query is an unexpected failure carrying the agent's code; git_write on a folder is is_dir", async () => {
+  it("reading a missing file or a folder through git_query is refused with the code, like git_write", async () => {
     mkdirSync(work("proj/.git"), { recursive: true });
     mkdirSync(work("proj/sub"), { recursive: true });
     const s = await session("git");
@@ -495,13 +495,13 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
         JSON.parse((await s.call("git_query", { repo: "proj", action: "read", target })).text);
       expect(await readBack("nofile.txt")).toEqual({
         ok: false,
-        error: "unexpected",
-        message: "unexpected: not_found",
+        error: "not_found",
+        message: "not_found",
       });
       expect(await readBack("sub")).toEqual({
         ok: false,
-        error: "unexpected",
-        message: "unexpected: is_dir",
+        error: "is_dir",
+        message: "is_dir",
       });
       const writeOver = await s.call("git_write", {
         repo: "proj",
@@ -615,7 +615,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
     );
   });
 
-  it("reading a file of the sandbox: missing and folder keep the file-error names, an oversized file is too_large", async () => {
+  it("reading a file of the sandbox: missing, folder and oversized are refusals with the code as text", async () => {
     mkdirSync(work("proj/sub"), { recursive: true });
     writeFileSync(work("proj/a.txt"), "12345");
     const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
@@ -624,8 +624,8 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
         name: (x as Error).name,
         message: (x as Error).message,
       }));
-    expect(await readBack("proj/nofile", 10)).toEqual({ name: "FileNotFoundError", message: "not_found" });
-    expect(await readBack("proj/sub", 10)).toEqual({ name: "IsADirectoryError", message: "is_dir" });
+    expect(await readBack("proj/nofile", 10)).toEqual({ name: "ToolRefusal", message: "not_found" });
+    expect(await readBack("proj/sub", 10)).toEqual({ name: "ToolRefusal", message: "is_dir" });
     expect(await readBack("proj/a.txt", 3)).toMatchObject({ message: "too_large: 5B" });
     expect(((await readBack("proj/a.txt", 10)) as Buffer).toString()).toBe("12345");
   });

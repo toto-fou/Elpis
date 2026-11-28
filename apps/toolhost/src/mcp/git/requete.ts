@@ -125,20 +125,12 @@ function echecRequete(act: string, r: Dict): Dict {
   return echecGit(r, `${act}_failed`);
 }
 
-/** `FileNotFoundError` / `IsADirectoryError` de `_read_bytes_under` : `str(e)` = le code. */
-export class ErreurFichierGit extends Error {
-  constructor(nature: "FileNotFoundError" | "IsADirectoryError", message: string) {
-    super(message);
-    this.name = nature;
-  }
-}
-
 /** `_read_bytes_under` : octets d'un fichier du bac lus par l'agent, bornés ; refus de l'agent → `ValueError(code)`. */
 export async function octetsSous(esp: Espace, rel: string, maxOctets: number): Promise<Buffer> {
   try {
     const e = await esp.stat(rel);
-    if (e["kind"] === "missing") throw new ErreurFichierGit("FileNotFoundError", "not_found");
-    if (e["kind"] === "dir") throw new ErreurFichierGit("IsADirectoryError", "is_dir");
+    if (e["kind"] === "missing") throw new ToolRefusal("not_found");
+    if (e["kind"] === "dir") throw new ToolRefusal("is_dir");
     const taille = intPy(e["size"] || 0);
     if (taille > maxOctets) throw new ToolRefusal(`too_large: ${taille}B`);
     return (await esp.lire(rel, { maxBytes: maxOctets })).data;

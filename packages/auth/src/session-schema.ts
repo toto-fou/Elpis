@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/session-schema.ts — what a session cookie payload holds (written by `ouvrirSession`, signed by the cookie) and the account floor of a session. */
+/** packages/auth/src/session-schema.ts — what a session cookie payload holds (written when a session opens, signed by the cookie) and the account floor of a session. */
 import { z } from "zod";
 
 /** The account id of a session: a positive integer. */

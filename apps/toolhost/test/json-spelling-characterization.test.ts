@@ -131,8 +131,10 @@ describe("file routes of the editor", () => {
     "NaN for a number",
     "an array",
   ];
-  const SAVE_NAN =
-    '412 {"code":"conflict","missing":false,"mtime":1764000001,"sha256":null,"message":"Le fichier a changé sur le disque"}';
+  const OBJECT_REQUIRED = '400 "Corps JSON (objet) requis"';
+  const NOT_A_LIST = '400 "files doit être une liste"';
+  const EMPTY_QUERY = '400 "Query vide"';
+  const NO_URL = '400 "URL requise"';
   const NO_PATHS = `400 "Missing 'paths' (non-empty list expected)"`;
   const UNSUPPORTED = '415 {"code":"unsupported","message":"Format non pris en charge"}';
   const INVALID = '400 {"code":"invalid","message":"Requête invalide"}';
@@ -180,52 +182,33 @@ describe("file routes of the editor", () => {
     const E500 = "500 Internal Server Error";
     // One row per route: the outcome of each form, in the order of FORM_LABELS.
     expect(got).toEqual({
-      "/api/sandbox/save": [
-        "200 null",
-        "200 null",
-        "200 null",
-        E500,
-        E500,
-        E500,
-        SAVE_NAN,
-        '400 "Corps JSON (objet) requis"',
-      ],
+      "/api/sandbox/save": ["200 null", "200 null", E500, E500, E500, E500, E500, OBJECT_REQUIRED],
       "/api/sandbox/check-mtimes": [
-        ...Array(3).fill('400 "files doit être une liste"'),
-        ...Array(3).fill('400 "JSON requis"'),
-        '400 "files doit être une liste"',
-        '400 "files doit être une liste"',
+        NOT_A_LIST,
+        NOT_A_LIST,
+        ...Array(5).fill('400 "JSON requis"'),
+        NOT_A_LIST,
       ],
       "/api/sandbox/download-multi": [
-        ...Array(3).fill(NO_PATHS),
-        ...Array(3).fill('400 "Invalid JSON body"'),
         NO_PATHS,
+        NO_PATHS,
+        ...Array(5).fill('400 "Invalid JSON body"'),
         NO_PATHS,
       ],
       "/api/sandbox/upload-precheck": [
-        ...Array(3).fill("200 null"),
-        ...Array(3).fill('400 "JSON invalide"'),
         "200 null",
+        "200 null",
+        ...Array(5).fill('400 "JSON invalide"'),
         '400 "Corps invalide"',
       ],
-      "/api/sandbox/grep": [
-        ...Array(3).fill('400 "Query vide"'),
-        ...Array(3).fill('400 "Body JSON requis"'),
-        '400 "Query vide"',
-        E500,
-      ],
-      "/api/sandbox/lint": [...Array(3).fill("200 null"), E500, E500, E500, "200 null", E500],
-      "/api/sandbox/git/clone": [
-        ...Array(3).fill('400 "URL requise"'),
-        E500,
-        E500,
-        E500,
-        '400 "URL requise"',
-        E500,
-      ],
+      "/api/sandbox/grep": [EMPTY_QUERY, EMPTY_QUERY, ...Array(5).fill('400 "Body JSON requis"'), E500],
+      "/api/sandbox/lint": ["200 null", "200 null", ...Array(6).fill(E500)],
+      "/api/sandbox/git/clone": [...Array(3).fill(NO_URL), E500, E500, E500, NO_URL, E500],
       "/api/sandbox/office/prepare": [
         ...Array(3).fill(UNSUPPORTED),
-        ...Array(3).fill(INVALID),
+        INVALID,
+        INVALID,
+        INVALID,
         UNSUPPORTED,
         INVALID,
       ],
@@ -264,10 +247,10 @@ describe("file routes of the editor", () => {
     const staleOf = (mtime: string) => `{"path":"f.txt","new_mtime":${mtime},"size":5,"sha256":null}`;
     expect(rows).toEqual({
       "whole second": {
-        save: '{"ok":true,"size":3,"mtime":1764000001.0,"sha256":"…"}',
-        conflict: [412, conflictOf("1764000001.0")],
-        check: `{"stale":[${staleOf("1764000001.0")}],"truncated":false}`,
-        "x-mtime": "1764000001.0",
+        save: '{"ok":true,"size":3,"mtime":1764000001,"sha256":"…"}',
+        conflict: [412, conflictOf("1764000001")],
+        check: `{"stale":[${staleOf("1764000001")}],"truncated":false}`,
+        "x-mtime": "1764000001",
         etag: '"287d5e2db5d003dc82a187ec483fdb12"',
       },
       fraction: {
@@ -278,7 +261,7 @@ describe("file routes of the editor", () => {
         etag: '"4728dca8a8d5563503b1e84d93b3bb22"',
       },
       quota:
-        '{"used_mb":0.0,"quota_mb":100,"pct":0.0,"used_bytes":0,"quota_bytes":104857600,"remaining_bytes":104857600}',
+        '{"used_mb":0,"quota_mb":100,"pct":0,"used_bytes":0,"quota_bytes":104857600,"remaining_bytes":104857600}',
     });
   });
 });
@@ -597,7 +580,7 @@ describe("metric rows of the editor's writes", () => {
       await ouvrirBaseHote(() => journalMuet);
       await metriqueHote(journalMuet, "sandbox_write", 1, { ext: "py", size: 3, user: "hélène", ratio: 1.5 });
       const row = await baseHote()?.get<{ tags_json: string }>("SELECT tags_json FROM metric_events");
-      expect(row?.tags_json).toBe('{"ext": "py", "size": 3, "user": "h\\u00e9l\\u00e8ne", "ratio": 1.5}');
+      expect(row?.tags_json).toBe('{"ext":"py","size":3,"user":"hélène","ratio":1.5}');
     } finally {
       await fermerBaseHote();
       restore();

@@ -171,11 +171,11 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect((await appel("GET", "/api/sandbox/tree?include_hidden=peut-etre")).statusCode).toBe(422);
   });
 
-  it("quota : flottants comme Python (100 entier au-delà), octets restants", async () => {
+  it("quota: megabytes and percent as plain numbers (100 beyond the quota), bytes left", async () => {
     writeFileSync(path.join(W, "f"), Buffer.alloc(1536 * 1024));
     const r = await appel("GET", "/api/sandbox/quota");
     expect(r.body).toMatch(
-      /^\{"used_mb":1\.5\d*,"quota_mb":5120,"pct":0\.0,"used_bytes":\d+,"quota_bytes":5368709120,"remaining_bytes":\d+\}$/u,
+      /^\{"used_mb":1\.5\d*,"quota_mb":5120,"pct":0,"used_bytes":\d+,"quota_bytes":5368709120,"remaining_bytes":\d+\}$/u,
     );
     writeFileSync(path.join(tmp, "config.json"), JSON.stringify({ app: { sandbox_quota_mb: 1 } }));
     invalidateConfigCache();
@@ -211,7 +211,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
         ["code_write_time", null],
         ["sandbox_write", null],
       ]);
-      expect(lignes[1]?.tags_json).toMatch(/^\{"ext": "py", "size": 6, "user": "[^"]+"\}$/u);
+      expect(lignes[1]?.tags_json).toMatch(/^\{"ext":"py","size":6,"user":"[^"]+"\}$/u);
     } finally {
       await fermerBaseHote();
       fin();

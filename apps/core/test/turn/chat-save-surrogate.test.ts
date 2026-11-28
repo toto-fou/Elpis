@@ -81,7 +81,11 @@ describe("text with a lone surrogate", () => {
     expect(r.statusCode).toBe(200);
     const last = JSON.parse(r.body.trim().split("\n").at(-1) as string) as Record<string, unknown>;
     expect(last).toMatchObject({ type: "final" });
-    expect([last["persisted"], last["chat_id"]]).toEqual([false, "c-surrogate"]);
+    expect([last["persisted"], last["chat_id"], last["persist_error"]]).toEqual([
+      false,
+      "c-surrogate",
+      "collision",
+    ]);
     expect(await listChats(t.base, 1, 0)).toEqual([]);
   });
 });

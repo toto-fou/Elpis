@@ -196,14 +196,18 @@ describe("découverte, recherche et matching (vecteurs Python)", () => {
       learned: resumes(await discoverSkillsBySource("learned"), racine),
       user: resumes(await discoverSkillsBySource("user", user), racine),
       user_sans_dossier: resumes(await discoverSkillsBySource("user", null), racine),
-      // The vector records Python's ValueError; the code raises a plain Error with the same message.
-      source_invalide: ((r) => ("erreur" in r ? { ...r, erreur: "ValueError" } : r))(
-        await issue(() => discoverSkillsBySource("autre"), racine),
-      ),
+      source_invalide: await issue(() => discoverSkillsBySource("autre"), racine),
       user_absent: resumes(await discoverSkills(pyJoin(racine, "user_skills/absent")), racine),
     };
-    for (const [cle, attendu] of Object.entries(V.decouverte))
-      expect(json(sansCorpsBom(obtenu[cle as keyof typeof obtenu])), cle).toBe(json(sansCorpsBom(attendu)));
+    // The vector records Python's ValueError for an unknown source; the code raises a plain Error with the same message.
+    expect(obtenu.source_invalide).toEqual({ erreur: "Error", message: "source invalide : 'autre'" });
+    for (const [cle, attendu] of Object.entries(V.decouverte)) {
+      const lu =
+        cle === "source_invalide"
+          ? { ...obtenu.source_invalide, erreur: "ValueError" }
+          : obtenu[cle as keyof typeof obtenu];
+      expect(json(sansCorpsBom(lu)), cle).toBe(json(sansCorpsBom(attendu)));
+    }
   });
 
   it("retrouve les entrées par id, nom ou slug", async () => {

@@ -182,3 +182,47 @@ describe("restore of entries whose names hold a NUL or a lone surrogate", () => 
     ).toEqual(["a", "bon.txt", "c\ufffdd"]);
   });
 });
+
+describe("restore while config.json holds an escaped lone surrogate", () => {
+  it("the database is restored, the sessions cut is refused and reported, nothing aborts", async () => {
+    writeFileSync(join(root, "config.json"), '{"note": "\\ud800"}');
+    invalidateConfigCache();
+    const p = join(root, "elpis-copie.db");
+    const copie = ouvrirBase({ backend: "sqlite", path: p });
+    await initialiserBase(copie);
+    await copie.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    await copie.fermer();
+    const octets = readFileSync(p);
+    const z = join(root, "r2.zip");
+    writeFileSync(
+      z,
+      ecrireZip([
+        {
+          nom: "db/app.db",
+          donnees: octets,
+          dateHeure: [2020, 1, 1, 0, 0, 0],
+          attributsExternes: (0o600 << 16) >>> 0,
+        },
+      ]),
+    );
+    const r = await restoreFromZip(
+      z,
+      "db",
+      {
+        dbPath: join(root, "user_db", "app.db"),
+        userDbDir: join(root, "user_db"),
+        sandboxDir: join(root, "sb"),
+        memoryDir: join(root, "memoire"),
+        mcpDir: join(root, "mcp"),
+        skinsDir: join(root, "skins"),
+        skillsDir: join(root, "skills"),
+      },
+      base,
+    );
+    expect([r.restored, r.errors, r.dbReplaced]).toEqual([
+      ["db/app.db"],
+      ["db/app.db: 'utf-8' codec can't encode a lone surrogate"],
+      true,
+    ]);
+  });
+});

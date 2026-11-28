@@ -33,7 +33,7 @@ const COLUMN_DEFAULTS: Readonly<Record<string, unknown>> = { title: "", archived
 /** A row of the conversation lists. */
 export type ChatSummaryRow = z.output<typeof summaryColumns>;
 /** A whole chat row, `meta_json` and `messages_json` still as stored text. */
-export type ChatRow = z.output<typeof chatColumns>;
+type ChatRow = z.output<typeof chatColumns>;
 
 function parseColumns<S extends z.ZodObject>(schema: S, row: Ligne): z.output<S> {
   const input: Record<string, unknown> = { ...row };
@@ -91,7 +91,7 @@ const metaSchema = z.object({
 });
 
 /** The keys of `meta_json` a chat is read with. */
-export type ChatMeta = z.output<typeof metaSchema>;
+type ChatMeta = z.output<typeof metaSchema>;
 
 /** Value an unreadable key takes when it differs from its default: plan mode fails closed (read-only). */
 const RESTRICTIVE: Readonly<Record<string, unknown>> = { plan_mode: true };

@@ -329,6 +329,7 @@ describe("the preview manifest", () => {
       "payload name",
       [
         ["plain", "docs/Rapport final.docx"],
+        ["unreserved marks", "docs/R!'()* x.docx"],
         ["no extension", "docs/notes"],
         ["only an extension", ".docx"],
         ["folder only", "docs/"],
@@ -598,6 +599,9 @@ const EXPECTED: Record<string, Record<string, string[]>> = {
   },
   "payload name": {
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/Rapport%20final.pdf"': ["plain"],
+    '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/R!\'()*%20x.pdf"': [
+      "unreserved marks",
+    ],
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/notes.pdf"': ["no extension"],
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/.docx.pdf"': ["only an extension"],
     '"/api/sandbox/office/pdf/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/docs.pdf"': ["folder only"],

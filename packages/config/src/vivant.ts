@@ -13,14 +13,7 @@ import {
   unlinkSync,
 } from "node:fs";
 
-import {
-  bestEffort,
-  copieProfondePy,
-  Utf8EncodeError,
-  isErrno,
-  warnThrottled,
-  pyJsonDumps,
-} from "@elpis/common";
+import { bestEffort, copieProfondePy, Utf8EncodeError, isErrno, warnThrottled } from "@elpis/common";
 
 import {
   ecrireTout,
@@ -280,9 +273,9 @@ export function writeTextAtomic(chemin: string, contenu: string): void {
   }
 }
 
-/** Écrit config.json comme `json.dumps(…, ensure_ascii=False, indent=2)` puis force la relecture. */
+/** Writes config.json for a person to read (two-space indent, non-ASCII text as is, final newline), then forces a reread. */
 export function writeConfigJson(nouvelle: Readonly<Dict>): void {
-  writeTextAtomic(config.CONFIG_JSON_PATH, pyJsonDumps(nouvelle, { ensureAscii: false, indent: 2 }));
+  writeTextAtomic(config.CONFIG_JSON_PATH, `${JSON.stringify(nouvelle, null, 2)}\n`);
   invalidateConfigCache();
 }
 

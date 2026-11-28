@@ -1,0 +1,1 @@
+- Observability: figures of the usage and metrics tables and of usage reports are read through one reader; a figure that does not read counts as absent with one throttled warning instead of failing a report, a chart or a Prometheus scrape; the scrape token, the daily digest switch and the uploads folder are read through the config schema.

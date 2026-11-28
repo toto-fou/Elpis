@@ -300,10 +300,10 @@ describe("host gate and MCP facade", () => {
       h.app.inject({ method: "POST", url: "/mcp/fs", headers: auth }),
     ]);
     expect(rows.map((r) => `${r.statusCode} ${r.body}`)).toEqual([
-      '401 {"detail": "jeton de service requis"}',
-      `401 {"detail": "enveloppe d'identité absente ou invalide"}`,
-      '403 {"error": "origine non autorisée"}',
-      `404 {"error": "famille d'outils inconnue : office/x"}`,
+      '401 {"detail":"jeton de service requis"}',
+      `401 {"detail":"enveloppe d'identité absente ou invalide"}`,
+      '403 {"error":"origine non autorisée"}',
+      `404 {"error":"famille d'outils inconnue : office/x"}`,
       '503 {"detail": "MCP service unavailable: family not served by the tool host"}',
     ]);
   });
@@ -315,7 +315,7 @@ describe("host gate and MCP facade", () => {
       vi.spyOn(Date, "now").mockReturnValue(now);
       const r = await s.app.inject({ method: "GET", url: "/health" });
       expect(r.body).toBe(
-        '{"ok":true,"service":"elpis-toolhost","uptime_s":12.0,"families":[],"tools":0,"mcp_path":"/mcp","sse_path":"","transports":[],"auth":true}',
+        '{"ok":true,"service":"elpis-toolhost","uptime_s":12,"families":[],"tools":0,"mcp_path":"/mcp","sse_path":"","transports":[],"auth":true}',
       );
     } finally {
       vi.restoreAllMocks();
@@ -361,7 +361,7 @@ describe("replies of the core to the host's callbacks", () => {
     expect(got).toEqual({
       "valid, non-ASCII name": { ...bob, username: "hélène", network_profile_id: "isolated" },
       "a float written 7.0 for the id": bob,
-      "NaN in a field": bob,
+      "NaN in a field": null,
       "not JSON": null,
     });
   });

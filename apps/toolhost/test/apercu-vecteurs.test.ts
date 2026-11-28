@@ -33,10 +33,21 @@ const V = pyJsonLoads(readFileSync(new URL("./vecteurs/apercu.json", import.meta
   }[];
 };
 
+/** The JSON text the redirect script embeds, written back from its value: escapes of non-ASCII text are a spelling, not a difference. */
+function embeddedValue(html: string): string {
+  return html.replace(
+    /\}\)\(("(?:[^"\\]|\\.)*")\);<\/script>/u,
+    (_m, text: string) => `})(${JSON.stringify(JSON.parse(text))});</script>`,
+  );
+}
+
 describe("aperçu : vecteurs du Python", () => {
   it("réécriture HTML et CSS, base du résolveur, découpe du résolveur", () => {
     expect(MAX_REWRITE_BYTES).toBe(V.max_rewrite_bytes);
-    for (const c of V.html) expect(rewriteHtml(c.texte, c.base), JSON.stringify(c.texte)).toBe(c.sortie);
+    for (const c of V.html)
+      expect(embeddedValue(rewriteHtml(c.texte, c.base)), JSON.stringify(c.texte)).toBe(
+        embeddedValue(c.sortie),
+      );
     for (const c of V.css) expect(rewriteCss(c.texte, c.base), JSON.stringify(c.texte)).toBe(c.sortie);
     for (const c of V.resolver_base) expect(resolverBase(c.prefixe, c.dossier), c.dossier).toBe(c.sortie);
     for (const c of V.split_resolver) expect(splitResolver(c.reste), c.reste).toEqual(c.sortie);

@@ -84,7 +84,7 @@ export interface LigneUtilisateur {
 }
 
 /** Ce que la revalidation d'un flux lit du compte : plancher de session et suspension. */
-export interface EtatMinSession {
+interface EtatMinSession {
   min: number | null;
   suspended_at?: number | null;
   is_admin?: number | null;

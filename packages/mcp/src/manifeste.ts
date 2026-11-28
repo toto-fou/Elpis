@@ -32,19 +32,19 @@ export const BUILTIN_SENTINEL = "DEFAULT_LOCAL_PYTHON";
 
 export const ROLE_TOOLHOST = "toolhost";
 export const ROLE_APP = "app";
-export const ROLE_EXTERNAL = "external";
+const ROLE_EXTERNAL = "external";
 
-export const TYPE_HTTP = "http";
-export const TYPE_SSE = "sse";
-export const TYPE_STDIO = "stdio";
+const TYPE_HTTP = "http";
+const TYPE_SSE = "sse";
+const TYPE_STDIO = "stdio";
 export const TYPE_INPROCESS = "inprocess";
 const NETWORK_TYPES = [TYPE_HTTP, TYPE_SSE];
 
-export const IDENTITY_META = "meta";
-export const IDENTITY_TOKEN = "token";
+const IDENTITY_META = "meta";
+const IDENTITY_TOKEN = "token";
 
-export const DEFAULT_TOOLHOST_NAME = "elpis-tools";
-export const MANIFEST_VERSION = 1;
+const DEFAULT_TOOLHOST_NAME = "elpis-tools";
+const MANIFEST_VERSION = 1;
 
 const SUBST_RE = /\$\{(env|file|python|root)(?::([^}]*))?\}/g;
 
@@ -228,7 +228,7 @@ export function stripMcpPath(url: string | null | undefined): string {
 
 // ── Modèle ─────────────────────────────────────────────────────────────────
 
-export interface RepliStdio {
+interface RepliStdio {
   type: string;
   command: string;
   args: string[];
@@ -236,7 +236,7 @@ export interface RepliStdio {
 }
 
 /** The ways to reach an entry from a third-party application. */
-export type Endpoints = {
+type Endpoints = {
   http?: string;
   sse?: string;
   stdio?: { command: string; args: string[]; env: Record<string, string> };
@@ -543,7 +543,7 @@ export class Manifest {
 }
 
 /** The declared hosts as the manifest reads them: the single source for whoever routes to a host. */
-export interface DeclaredHosts {
+interface DeclaredHosts {
   hosts: ReadonlyMap<string, HostDescriptor>;
   unreadable: ReadonlySet<string>;
   placement: Placement;

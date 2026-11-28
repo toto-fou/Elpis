@@ -119,10 +119,10 @@ export const reglagesAgent = {
   delaiFluxS: 6 * 3600.0,
 };
 
-export const PETIT = 1 << 16;
-export const TRAME_D = 1 << 22;
-export const TRAME_J = 1 << 18;
-export const LIGNE_MAX = 1 << 15;
+const PETIT = 1 << 16;
+const TRAME_D = 1 << 22;
+const TRAME_J = 1 << 18;
+const LIGNE_MAX = 1 << 15;
 const O_CLOEXEC = 0o2000000;
 const EN_TETES: Readonly<Record<string, string>> = { "accept-encoding": "identity" };
 const PASSIF: Readonly<Record<string, string>> = { "x-elpis-passive": "1" };
@@ -192,7 +192,7 @@ export interface AgentListing {
 export type ResultatGitAgent = z.infer<typeof gitResultSchema>;
 
 /** End of a watch: the cursor (`last_seq`), the jobs still alive, whether the event counter was reset. A type alias, so it still fits the `Dict` its consumers declare. */
-export type WatchEnd = {
+type WatchEnd = {
   readonly last_seq: number;
   readonly running: number;
   readonly reset: boolean;
@@ -318,7 +318,7 @@ export function decalagesEntre(debut: number, fin: number): [number | null, numb
 }
 
 /** `_decalages_hote` : de 1980 (début des dates zip) à deux ans d'ici, recalculé une fois par jour. */
-export function decalagesHote(): [number | null, number][] {
+function decalagesHote(): [number | null, number][] {
   const maintenant = Date.now() / 1000;
   const jour = Math.floor(maintenant / 86400);
   const connu = decalagesParJour.get(jour);
@@ -392,7 +392,7 @@ export async function* tramesArchive(
 
 /** `AgentArchive` : `debut` (plan), puis octets de l'archive ou objets (`progress`, `entry` en `raw`) ; `fin` (bilan) une fois tout lu. */
 /** An archive as the agent client reads it: the plan and the end report are the frames the agent sent, read by their schemas (the sandbox port types only the counts it needs). */
-export class ArchiveEnFlux implements ArchiveAgent {
+class ArchiveEnFlux implements ArchiveAgent {
   debut: ArchiveStart = { start: true, files: 0, dirs: 0, bytes: 0, truncated: false };
   fin: ArchiveDone | null = null;
   private readonly iterateur: AsyncIterator<[string, Buffer]>;
@@ -538,7 +538,7 @@ export function jeterCorps(corps: { on(e: "error", f: () => void): unknown; dest
 }
 
 /** `_borne` : corps entier, jamais plus de `maxi` octets. */
-export async function lireBorne(blocs: AsyncIterable<Uint8Array>, maxi: number): Promise<Buffer> {
+async function lireBorne(blocs: AsyncIterable<Uint8Array>, maxi: number): Promise<Buffer> {
   const morceaux: Buffer[] = [];
   let n = 0;
   for await (const b of blocs) {
@@ -1532,7 +1532,7 @@ export class AgentClient implements AgentBac {
 }
 
 /** Événements au plus dans une réponse de `/v1/jobs/watch` (`_JOBS_VEILLE_LOT` de l'agent). */
-export const JOBS_LOT = 256;
+const JOBS_LOT = 256;
 
 /** Hello of an agent of any version: a version handshake must read the hello of an older agent, whose shape may differ; `version: null` is an unknown version, hence a relaunch. */
 type Hello = { readonly version: string | null };

@@ -171,7 +171,7 @@ export interface Selecteur {
   failure_count: number;
 }
 
-export interface NoeudDom {
+interface NoeudDom {
   id: number;
   parent_id: number | null;
   role: string;
@@ -186,7 +186,7 @@ export interface NoeudDom {
   children: NoeudDom[];
 }
 
-export interface PageDom {
+interface PageDom {
   roots: NoeudDom[];
   byId: Map<number, NoeudDom>;
 }
@@ -701,7 +701,7 @@ export async function getSiteStats(
 
 // ── Écriture ─────────────────────────────────────────────────────────────
 
-export interface Suppressions {
+interface Suppressions {
   nodes: number;
   selectors: number;
   transitions: number;

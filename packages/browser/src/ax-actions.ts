@@ -46,14 +46,14 @@ function chaine(v: unknown): string {
 }
 
 /** `node_key` : `rôle:nom` en minuscules, blancs réduits, nom borné à 80 caractères. */
-export function nodeKey(role: string, name: string): string {
+function nodeKey(role: string, name: string): string {
   const r = (role || "generic").trim().toLowerCase();
   const n = safeSlice(name.trim().replace(BLANCS, " ").toLowerCase(), 0, 80);
   return `${r}:${n}`;
 }
 
 /** `extract_selectors_from_kwargs` : `[stratégie, valeur]` des sélecteurs non vides (rôle et nom d'abord). */
-export function extractSelectorsFromKwargs(kw: Dict): [string, string][] {
+function extractSelectorsFromKwargs(kw: Dict): [string, string][] {
   const out: [string, string][] = [];
   const role = chaine(kw["role"]).trim();
   const name = chaine(kw["name"]).trim();
@@ -66,7 +66,7 @@ export function extractSelectorsFromKwargs(kw: Dict): [string, string][] {
 }
 
 /** `infer_region` : région sémantique du résultat de pw_act (ou du rôle de repli), `body` sinon. */
-export function inferRegion(result: unknown, fallbackRole = ""): string {
+function inferRegion(result: unknown, fallbackRole = ""): string {
   if (!estDict(result)) return "body";
   for (const cle of ["region", "region_tag", "ancestor", "closest_landmark"]) {
     const v = result[cle];
@@ -127,7 +127,7 @@ async function chaineAncetres(
   return parent;
 }
 
-export interface Action {
+interface Action {
   readonly url: string;
   readonly role: string;
   readonly name: string;

@@ -50,7 +50,7 @@ function estErreurLancement(e: unknown): boolean {
 }
 
 /** `returncode` de Python : code de sortie, ou `-numéro` du signal. */
-export function codeRetour(code: number | null, signal: NodeJS.Signals | null): number {
+function codeRetour(code: number | null, signal: NodeJS.Signals | null): number {
   if (code !== null) return code;
   return signal ? -(constants.signals[signal] ?? 0) : -1;
 }

@@ -45,7 +45,7 @@ export type { Fraicheurs, PorteFraicheur } from "./etat-compte";
 export * from "./ouverture";
 export { sessionUserIdSchema } from "./session-schema";
 export { fluxEncoreValide, metaSession, Session, validerSession } from "./session";
-export type { DependancesSession, EtatMinSession, LigneUtilisateur, MetaSession } from "./session";
+export type { DependancesSession, LigneUtilisateur, MetaSession } from "./session";
 export * from "./jetons";
 export * from "./defaut";
 export * from "./comptes";

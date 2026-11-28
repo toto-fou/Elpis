@@ -154,10 +154,10 @@ function enLigne(v: string, n: number): string {
 }
 
 function argumentsDict(appel: unknown): HistoryMessage | null {
-  const brut = callArguments(appel);
-  if (typeof brut !== "string") return brut;
-  if (!brut.trimStart().startsWith("{")) return null;
-  const lu = chargerJson(brut);
+  const raw = callArguments(appel);
+  if (typeof raw !== "string") return raw;
+  if (!raw.trimStart().startsWith("{")) return null;
+  const lu = chargerJson(raw);
   return lu.ok && estDict(lu.valeur) ? lu.valeur : null;
 }
 
@@ -199,9 +199,9 @@ const condenses = new WeakMap<object, string>();
 
 /** Marqueur d'une ligne (anglais) : outil, ok/error, argument principal, taille, 1-2 faits ; stable pour une même sortie. */
 export function condensePrunedOutput(content: string, appel: unknown): string {
-  const nom = callName(appel);
+  const name = callName(appel);
   const [statut, faits] = statutEtFaits(content);
-  const parts = [`${nom?.trim() ? enLigne(nom, 60) : "tool"} ${statut}`];
+  const parts = [`${name?.trim() ? enLigne(name, 60) : "tool"} ${statut}`];
   const args = argumentsDict(appel);
   const cle = args
     ? ARG_PRINCIPAL.find((k) => typeof args[k] === "string" && (args[k] as string).trim())
@@ -286,9 +286,9 @@ function estOutilEcriture(nom: unknown): boolean {
 
 /** Identité stable d'un tool_result : id | longueur | 48 premiers | 48 derniers points de code. */
 export function pruneKey(m: HistoryMessage): string | null {
-  const brut = textContent(m);
-  if (!brut) return null;
-  const c = sansJalonHarnais(brut);
+  const text = textContent(m);
+  if (!text) return null;
+  const c = sansJalonHarnais(text);
   if (!c) return null;
   const { length, head, tail } = keyEdges(c);
   return `${resultId(m) ?? ""}|${length}|${head}|${tail}`;
@@ -455,8 +455,8 @@ export async function selectPruneKeys(
         turns++;
         for (const tc of calls === "malformed" ? [] : calls) {
           const id = callId(tc);
-          const nom = callName(tc);
-          if (id !== null && nom !== null) toolNameById.set(id, nom);
+          const name = callName(tc);
+          if (id !== null && name !== null) toolNameById.set(id, name);
         }
       } else if (!prevWasTool) turns++;
       prevWasTool = false;
@@ -496,8 +496,8 @@ export async function selectPruneKeys(
     if (turnIdx[i]! > totalTurns - 2) continue;
     if (i === protectedDesktop) continue;
     const id = resultId(m);
-    const nom = (id === null ? undefined : toolNameById.get(id)) ?? "";
-    if (PRUNE_PROTECTED_TOOL_PREFIXES.some((p) => nom.startsWith(p))) continue;
+    const name = (id === null ? undefined : toolNameById.get(id)) ?? "";
+    if (PRUNE_PROTECTED_TOOL_PREFIXES.some((p) => name.startsWith(p))) continue;
     candidates.push(i);
     lots.push(lotIdx[i]!);
   }
@@ -1137,8 +1137,12 @@ export async function fitContext(workingMessages: unknown[], options: OptionsFit
     signal: options.signal,
   });
   if (statsOut) {
-    const vu = statsOut["dropped"];
-    statsOut["dropped"] = Math.max(typeof vu === "number" ? vu : 0, out.length - fitted.length, 0);
+    const recorded = statsOut["dropped"];
+    statsOut["dropped"] = Math.max(
+      typeof recorded === "number" ? recorded : 0,
+      out.length - fitted.length,
+      0,
+    );
   }
   return fitted;
 }

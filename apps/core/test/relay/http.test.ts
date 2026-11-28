@@ -971,10 +971,10 @@ describe("relais HTTP : choix du bac à sable enregistré par main", () => {
       const ligne = await banc.base.base.get<{ s: string }>(
         "SELECT settings_json AS s FROM users WHERE id = 3",
       );
-      const lu = parseStoredJson(ligne?.s ?? "") as Record<string, unknown>;
+      const stored = parseStoredJson(ligne?.s ?? "") as Record<string, unknown>;
       let depth = 0;
-      for (let v = lu["editor_ratio"]; Array.isArray(v); v = v[0]) depth++;
-      expect([lu["forced_network_profile_id"], lu["network_profile_id"], depth], profil).toEqual([
+      for (let v = stored["editor_ratio"]; Array.isArray(v); v = v[0]) depth++;
+      expect([stored["forced_network_profile_id"], stored["network_profile_id"], depth], profil).toEqual([
         "lan",
         "lan",
         10_000,

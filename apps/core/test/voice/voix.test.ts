@@ -204,10 +204,10 @@ describe("voix : fonctions pures (vecteurs Python)", () => {
         expect(obtenu, JSON.stringify(charge)).toEqual({ valeur: (attendu.valeur as unknown[]).map(nombre) });
     }
     // Retired: the recorded keys hash Python's spelling of the speed (`1.0`); the key of this in-process cache spells it as JS does, so it is checked on what it must do: the inputs the recording tells apart get distinct keys.
-    const cles = (V.pures["cles"] as [string, Dict, string][]).filter(([, cfg]) => cfg["speed"] !== 0);
-    const keys = cles.map(([t, cfg]) => cleCache(t, cfg as TtsConfig));
+    const keyCases = (V.pures["cles"] as [string, Dict, string][]).filter(([, cfg]) => cfg["speed"] !== 0);
+    const keys = keyCases.map(([t, cfg]) => cleCache(t, cfg as TtsConfig));
     expect(keys.every((k) => /^[0-9a-f]{32}$/u.test(k))).toBe(true);
-    expect(new Set(keys).size).toBe(new Set(cles.map(([, , recorded]) => recorded)).size);
+    expect(new Set(keys).size).toBe(new Set(keyCases.map(([, , recorded]) => recorded)).size);
   });
 
   it("multipart à l'octet de httpx et silence de la sonde à l'octet du module wave", () => {

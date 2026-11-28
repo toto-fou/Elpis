@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/traits.ts — ce qu'un outil fait (sériel, rejouable, lecture seule, mutant), décidé en un seul endroit. */
-import { veritePy, warnThrottled } from "@elpis/common";
-
 import { LLAMA_TOOL_SERIAL_PREFIXES } from "../llm/constantes";
 import { extractAnnotations, toolInfo, toolPolicy } from "./categories";
+import type { ToolDescriptor } from "./tool-descriptor-schema";
 
 export interface ToolTraits {
   readonly serial: boolean;
@@ -20,31 +19,18 @@ function commencePar(nom: string, prefixes: readonly string[]): boolean {
 }
 
 /** Traits de `name` : l'objet de `list_tools()` fait foi s'il est fourni, sinon le registre ; non déclaré = replis prudents par nom. */
-export function toolTraits(name: string | null | undefined, tool: unknown = null): ToolTraits {
+export function toolTraits(name: string | null | undefined, tool: ToolDescriptor | null = null): ToolTraits {
   const nom = (name || "").trim();
-  let pol: Record<string, unknown>;
-  let ann: Record<string, unknown>;
-  try {
-    pol = toolPolicy(nom);
-    ann = tool !== null && tool !== undefined ? extractAnnotations(tool) : toolInfo(nom);
-  } catch (e) {
-    warnThrottled("[tools] tool policy unreadable, undeclared traits", e);
-    pol = {};
-    ann = {};
-  }
-  const ro = Object.hasOwn(ann, "read_only") ? ann["read_only"] : null;
+  const pol = toolPolicy(nom);
+  const readOnly = (tool !== null ? extractAnnotations(tool) : toolInfo(nom)).read_only;
   const prefixe = commencePar(nom, LLAMA_TOOL_SERIAL_PREFIXES);
-  const serial = Object.hasOwn(pol, "serial") ? veritePy(pol["serial"]) : prefixe;
-  const replaySafe = Object.hasOwn(pol, "replay_safe")
-    ? veritePy(pol["replay_safe"])
-    : nom !== "" && !serial && !prefixe && !commencePar(nom, REPLAY_UNSAFE_PREFIXES);
+  const serial = pol.serial ?? prefixe;
+  const replaySafe =
+    pol.replay_safe ?? (nom !== "" && !serial && !prefixe && !commencePar(nom, REPLAY_UNSAFE_PREFIXES));
   return Object.freeze({
     serial,
     replaySafe,
-    readOnly: veritePy(ro),
-    mutates:
-      ro !== null && ro !== undefined
-        ? !veritePy(ro)
-        : commencePar(nom.toLowerCase(), LLAMA_TOOL_SERIAL_PREFIXES),
+    readOnly: readOnly === true,
+    mutates: readOnly !== undefined ? !readOnly : commencePar(nom.toLowerCase(), LLAMA_TOOL_SERIAL_PREFIXES),
   });
 }

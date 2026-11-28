@@ -1212,7 +1212,7 @@
   },
   "apps/core/src/tools/builtin/task/evenements.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 1
     }
   },
   "apps/core/src/tools/builtin/task/execution.ts": {
@@ -1265,14 +1265,9 @@
       "count": 2
     }
   },
-  "apps/core/src/tools/catalogue.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
   "apps/core/src/tools/categories.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 1
     }
   },
   "apps/core/src/tools/delais.ts": {
@@ -1312,7 +1307,7 @@
   },
   "apps/core/src/tools/openapi.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 2
     }
   },
   "apps/core/src/tools/routes-openapi.ts": {
@@ -1341,11 +1336,6 @@
     }
   },
   "apps/core/src/tools/todo/resultat.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/tools/traits.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

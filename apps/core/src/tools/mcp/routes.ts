@@ -115,7 +115,7 @@ function messageDe(e: unknown): string {
   const code = (e as { code?: unknown } | null)?.code;
   if (typeof code === "string" && /^E[A-Z]+$/u.test(code))
     return messageErreurOs(e, String((e as { path?: unknown }).path ?? ""));
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : String(e);
 }
 
 function supprimerDossier(req: FastifyRequest): Dict {
@@ -143,8 +143,7 @@ function categories(req: FastifyRequest): Dict {
   const out = getCategories().map((c) => {
     const d: Dict = {};
     for (const [k, v] of Object.entries(c)) if (k !== "tools") d[k] = v;
-    const outils = c.tools;
-    d["tools"] = (outils.length > 0 ? [...outils] : []).map((n) => toolInfo(n));
+    d["tools"] = c.tools.map((n) => toolInfo(n));
     return d;
   });
   return { ok: true, categories: out };
@@ -314,7 +313,7 @@ export async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
     const outils = await course(client.listerOutils(borne.signal), borne.signal);
     return {
       ok: true,
-      tools: outils.map((t) => strPy(getPy(t, "name", "?"))),
+      tools: outils.map((t) => (typeof t["name"] === "string" ? t["name"] : "?")),
       ms: arrondiPy(performance.now() - debut, 0),
     };
   } catch (e) {

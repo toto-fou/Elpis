@@ -2,17 +2,7 @@
 /** apps/core/src/tools/openapi.ts — façade OpenAPI des outils du service partagé (mcp/openapi.py) : spec tirée de tools/list, appel au nom du propriétaire du jeton. */
 import { randomBytes } from "node:crypto";
 
-import {
-  comparePointsDeCode,
-  copieProfondePy,
-  estDict,
-  pyJsonDumps,
-  pyJsonLoads,
-  strPy,
-  veritePy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { comparePointsDeCode, estDict, pyJsonDumps, pyJsonLoads, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   compilerSchema,
@@ -24,10 +14,12 @@ import {
   McpFileSaturee,
   ROLE_TOOLHOST,
 } from "@elpis/mcp";
-import type { ConfigMcp, PoolMcp } from "@elpis/mcp";
+import type { ConfigMcp, PoolMcp, ToolCallResult } from "@elpis/mcp";
 
 import { journal } from "../journal";
 import { extractCategory } from "./categories";
+import { readToolDescriptors, toolAnnotationsOf } from "./tool-descriptor-schema";
+import type { ToolDescriptor } from "./tool-descriptor-schema";
 import { toolTimeoutS } from "./delais";
 import {
   flattenExceptionMessage,
@@ -69,7 +61,7 @@ export class ServiceSaturated extends Error {
 }
 
 const log = journal("openapi");
-const cache = new Map<string, [number, Dict[]]>();
+const cache = new Map<string, [number, ToolDescriptor[]]>();
 
 /** Config de pool de l'entrée intégrée `role: toolhost` qui sert la famille ; jamais une entrée `role: app`. */
 export function familyCfg(family: string): ConfigMcp | null {
@@ -84,39 +76,18 @@ export function familyCfg(family: string): ConfigMcp | null {
   return entree.clientCfg(null);
 }
 
-/** `_tool_dict` : `_meta` rendu sous `meta` (placé en dernier, comme `dict.pop` puis affectation). */
-function outilVersDict(outil: unknown): Dict {
-  const d: Dict = estDict(outil) ? { ...outil } : {};
-  if (Object.hasOwn(d, "_meta") && !Object.hasOwn(d, "meta")) {
-    const meta = d["_meta"];
-    delete d["_meta"];
-    d["meta"] = meta;
-  }
-  return d;
-}
-
-function categorie(outil: Dict): string | null {
-  try {
-    return extractCategory(outil)[0];
-  } catch (e) {
-    warnThrottled("[tools] tool category unreadable", e);
-    return null;
-  }
-}
-
 /** Outils de la famille ; une entrée qui en sert plusieurs (manifeste hérité) est filtrée par catégorie, `skill_run` par préfixe. */
-function filtrerFamille(family: string, outils: Dict[], cfg: ConfigMcp): Dict[] {
+function filtrerFamille(family: string, outils: ToolDescriptor[], cfg: ConfigMcp): ToolDescriptor[] {
   const fams = Array.isArray(cfg["families"]) ? (cfg["families"] as unknown[]) : [];
   if (fams.length === 1 && fams[0] === family) return outils;
   const voulue = FAMILY_CATEGORY[family] ?? family;
-  let gardes = outils.filter((t) => categorie(t) === voulue);
-  if (family === "skill_run")
-    gardes = gardes.filter((t) => strPy(veritePy(t["name"]) ? t["name"] : "").startsWith("skill_run"));
+  let gardes = outils.filter((t) => extractCategory(t)[0] === voulue);
+  if (family === "skill_run") gardes = gardes.filter((t) => t.name.startsWith("skill_run"));
   return gardes;
 }
 
 /** Outils de la famille triés par nom, depuis le pool MCP de l'app, en cache 60 s ; lève `FamilyUnavailable`. */
-export async function familyTools(family: string, pool: PoolOutils = poolMcp): Promise<Dict[]> {
+export async function familyTools(family: string, pool: PoolOutils = poolMcp): Promise<ToolDescriptor[]> {
   const maintenant = performance.now() / 1000;
   const deja = cache.get(family);
   if (deja && maintenant - deja[0] < SPEC_TTL_S) return deja[1];
@@ -129,10 +100,9 @@ export async function familyTools(family: string, pool: PoolOutils = poolMcp): P
     log.warn({ err: e }, `service d'outils injoignable pour ${family}`);
     throw new FamilyUnavailable(family);
   }
-  const nom = (t: Dict): string => strPy(veritePy(t["name"]) ? t["name"] : "");
-  const outils = filtrerFamille(family, (brut ?? []).map(outilVersDict), cfg)
-    .sort((a, b) => comparePointsDeCode(nom(a), nom(b)))
-    .filter((t) => veritePy(t["name"]));
+  const outils = filtrerFamille(family, readToolDescriptors(brut, family), cfg).sort((a, b) =>
+    comparePointsDeCode(a.name, b.name),
+  );
   cache.set(family, [maintenant, outils]);
   return outils;
 }
@@ -141,51 +111,59 @@ export function clearCache(): void {
   cache.clear();
 }
 
+/** The text when it is a non-empty string. */
+function nonEmptyText(v: unknown): string | null {
+  return typeof v === "string" && v !== "" ? v : null;
+}
+
 /** Nom de composant sans collision entre outils (`[A-Za-z0-9._-]`). */
 function nomComposant(outil: string, genre: string, nom: string): string {
   return (genre ? `${outil}.${genre}.${nom}` : `${outil}.${nom}`).replace(/[^A-Za-z0-9._-]/gu, "_");
 }
 
 /** Copie du schéma dont les `$defs` partent dans `components/schemas` (préfixés par l'outil) et dont les `$ref` locaux suivent. */
-function remonterDefs(schema: unknown, outil: string, genre: string, composants: Dict): unknown {
-  if (!estDict(schema)) return schema;
-  const copie = copieProfondePy(schema) as Dict;
+function remonterDefs(schema: Dict, outil: string, genre: string, composants: Dict): Dict {
+  const copie = structuredClone(schema);
   const retirer = (cle: string): unknown => {
     const v = copie[cle];
     delete copie[cle];
     return v;
   };
-  let defs = retirer("$defs");
-  if (!veritePy(defs)) defs = retirer("definitions");
-  if (!veritePy(defs)) defs = {};
-  if (!estDict(defs)) throw new TypeError(`'${typeof defs}' object has no attribute 'items'`);
+  const hasEntries = (v: unknown): v is Dict => estDict(v) && Object.keys(v).length > 0;
+  // `$defs` when it holds definitions, else the legacy `definitions` (an empty `$defs` stands for none)
+  const own = retirer("$defs");
+  const defs: Dict = hasEntries(own)
+    ? own
+    : (() => {
+        const legacy = retirer("definitions");
+        return hasEntries(legacy) ? legacy : {};
+      })();
   const table = new Map(Object.keys(defs).map((n) => [n, nomComposant(outil, genre, n)]));
   const reecrire = (noeud: unknown): unknown => {
     if (Array.isArray(noeud)) return noeud.map(reecrire);
     if (!estDict(noeud)) return noeud;
-    const sortie: Dict = {};
-    for (const [k, brut] of Object.entries(noeud)) {
-      if (k === "$ref" && typeof brut === "string") {
+    return Object.fromEntries(
+      Object.entries(noeud).map(([k, brut]): [string, unknown] => {
+        if (k !== "$ref" || typeof brut !== "string") return [k, reecrire(brut)];
         let v = brut;
         for (const pre of ["#/$defs/", "#/definitions/"]) {
           const cible = table.get(v.slice(pre.length));
           if (v.startsWith(pre) && cible !== undefined) v = `#/components/schemas/${cible}`;
         }
-        sortie[k] = v;
-      } else sortie[k] = reecrire(brut);
-    }
-    return sortie;
+        return [k, v];
+      }),
+    );
   };
-  for (const [n, d] of Object.entries(defs)) composants[table.get(n) as string] = reecrire(d);
-  return reecrire(copie);
+  for (const [n, d] of Object.entries(defs)) composants[nomComposant(outil, genre, n)] = reecrire(d);
+  const reecrit = reecrire(copie);
+  return estDict(reecrit) ? reecrit : {};
 }
 
 /** Résultat non-objet enveloppé par FastMCP (`x-fastmcp-wrap-result`) : `[schéma interne, true]`. */
 function deballerSortie(schema: unknown): [Dict | null, boolean] {
   if (!estDict(schema)) return [null, false];
-  if (veritePy(schema["x-fastmcp-wrap-result"])) {
-    const props = veritePy(schema["properties"]) ? schema["properties"] : {};
-    if (!estDict(props)) throw new TypeError(`'${typeof props}' object has no attribute 'get'`);
+  if (schema["x-fastmcp-wrap-result"] === true) {
+    const props = estDict(schema["properties"]) ? schema["properties"] : {};
     const interne = props["result"];
     if (estDict(interne)) {
       const copie: Dict = { ...interne };
@@ -223,28 +201,23 @@ const REPONSES_ERREUR: readonly (readonly [string, string])[] = [
 /** Document OpenAPI 3.1 de la famille (pur : aucune E/S). */
 export function buildSpec(
   family: string,
-  outils: readonly Dict[],
+  outils: readonly ToolDescriptor[],
   serverUrl: string,
   version = "1.0.0",
 ): Dict {
   const composants: Dict = { ToolError: SCHEMA_ERREUR_OUTIL, HTTPError: SCHEMA_ERREUR_HTTP };
   const chemins: Dict = {};
   for (const t of outils) {
-    const nom = strPy(t["name"]);
-    let entree = remonterDefs(
-      veritePy(t["inputSchema"]) ? t["inputSchema"] : { type: "object" },
-      nom,
-      "",
-      composants,
-    );
-    if (!estDict(entree)) entree = { type: "object" };
-    const schemaEntree = entree as Dict;
+    const nom = t.name;
+    const schemaEntree = {
+      ...(estDict(t.inputSchema) ? remonterDefs(t.inputSchema, nom, "", composants) : { type: "object" }),
+    };
     if (!Object.hasOwn(schemaEntree, "type")) schemaEntree["type"] = "object";
     if (!Object.hasOwn(schemaEntree, "properties")) schemaEntree["properties"] = {};
     const compEntree = nomComposant(nom, "", "input");
     composants[compEntree] = schemaEntree;
 
-    const [sortieBrute] = deballerSortie(t["outputSchema"]);
+    const [sortieBrute] = deballerSortie(t.outputSchema);
     let schemaOk: Dict;
     if (sortieBrute !== null) {
       const compSortie = nomComposant(nom, "out", "output");
@@ -255,14 +228,12 @@ export function buildSpec(
       };
     } else schemaOk = { description: 'Tool result (JSON; plain text under "text").' };
 
-    const annBrute = veritePy(t["annotations"]) ? t["annotations"] : {};
-    if (!estDict(annBrute)) throw new TypeError(`'${typeof annBrute}' object has no attribute 'get'`);
-    const ann = annBrute;
-    const titre = strPy(veritePy(t["title"]) ? t["title"] : veritePy(ann["title"]) ? ann["title"] : nom);
+    const ann = toolAnnotationsOf(t) ?? {};
+    const titre = nonEmptyText(t.title) ?? nonEmptyText(ann["title"]) ?? nom;
     const op: Dict = {
       operationId: nom,
       summary: titre,
-      description: strPy(veritePy(t["description"]) ? t["description"] : titre),
+      description: nonEmptyText(t.description) ?? titre,
       tags: [family],
       requestBody: {
         required: true,
@@ -317,8 +288,8 @@ export function buildSpec(
 }
 
 /** Écarts des arguments à l'`inputSchema` (JSON Schema 2020-12) : dix au plus ; schéma illisible = aucun (le serveur valide aussi). */
-export function validationErrors(outil: Dict, args: unknown): { path: string; message: string }[] {
-  const schema = veritePy(outil["inputSchema"]) ? outil["inputSchema"] : { type: "object" };
+export function validationErrors(outil: ToolDescriptor, args: unknown): { path: string; message: string }[] {
+  const schema = estDict(outil.inputSchema) ? outil.inputSchema : { type: "object" };
   try {
     const erreurs = erreursSchema(compilerSchema(schema, "2020-12"), schema, args);
     return erreurs.slice(0, 10).map((e) => ({
@@ -326,17 +297,17 @@ export function validationErrors(outil: Dict, args: unknown): { path: string; me
       message: safeSlice(e.message, 0, 300),
     }));
   } catch (e) {
-    log.warn({ err: e }, `schéma d'entrée illisible pour ${strPy(outil["name"] ?? null)}`);
+    log.warn({ err: e }, `schéma d'entrée illisible pour ${outil.name}`);
     return [];
   }
 }
 
 /** `CallToolResult` → corps de la réponse 200 : contenu structuré (déballé s'il était enveloppé), sinon charge utile, texte sous « text ». */
-export function responseValue(res: unknown, outil: Dict): unknown {
-  if (estDict(res) && veritePy(res["isError"])) return pickToolPayload(res);
-  const sc = estDict(res) ? res["structuredContent"] : undefined;
-  if (estDict(sc)) {
-    const [, enveloppe] = deballerSortie(outil["outputSchema"]);
+export function responseValue(res: ToolCallResult, outil: ToolDescriptor): unknown {
+  if (res.isError === true) return pickToolPayload(res);
+  const sc = res.structuredContent;
+  if (sc !== undefined && sc !== null) {
+    const [, enveloppe] = deballerSortie(outil.outputSchema);
     if (enveloppe && Object.hasOwn(sc, "result")) return sc["result"];
     return sc;
   }
@@ -348,21 +319,21 @@ export function responseValue(res: unknown, outil: Dict): unknown {
 /** Appel au nom du propriétaire du jeton ; un délai dépassé est un échec d'OUTIL, la file pleine `ServiceSaturated`, le transport `FamilyUnavailable`. */
 export async function callTool(
   family: string,
-  outil: Dict,
+  outil: ToolDescriptor,
   args: Dict,
   qui: { username: string; userId: number },
   pool: PoolOutils = poolMcp,
 ): Promise<unknown> {
   const cfg = familyCfg(family);
   if (cfg === null) throw new FamilyUnavailable(family);
-  const nom = strPy(outil["name"]);
+  const nom = outil.name;
   const meta = {
     username: qui.username,
     user_id: String(Math.trunc(qui.userId)),
     call_id: `openapi-${randomBytes(6).toString("hex")}`,
   };
   const delai = toolTimeoutS(nom);
-  let res: unknown;
+  let res: ToolCallResult;
   try {
     res = await pool.callTool(cfg, nom, args, {
       resolveClient: resoudreClientMcp,

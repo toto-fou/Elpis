@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/catalogue.ts — catalogue d'outils d'un tour : outils de tous les serveurs MCP et outils intégrés, filtrés (refus, catégories, lecture seule, mémoire). */
-import { strPy, veritePy, estDict, iterPy, lire, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import { BUILTIN_SENTINEL, builtinClientCfgs, raisonAnnulation, sharedId } from "@elpis/mcp";
-import type { ConfigMcp, OutilMcp, PoolMcp } from "@elpis/mcp";
+import type { ConfigMcp, PoolMcp } from "@elpis/mcp";
 import { outilPermisSousAgent } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -12,6 +12,7 @@ import { journal } from "../journal";
 import { categorize, getHiddenCategories, manifestSource } from "./categories";
 import { friendlyMcpError, masquerAdresse, mcpToolToOpenai, poolMcp, resoudreClientMcp } from "./mcp/clients";
 import { retirerGraphiquesOffice } from "./office-sans-graphiques";
+import { readToolDescriptors } from "./tool-descriptor-schema";
 import { toolTraits } from "./traits";
 
 const log = journal("_collect_mcp_tools");
@@ -49,10 +50,6 @@ export interface OutilIntegre {
   handler: (args: Dict, appel?: AppelIntegre) => unknown;
 }
 
-function nomOutil(t: unknown): string {
-  return strPy(lire(t, "name") ?? "") || "";
-}
-
 /** `_emit` : l'événement part au flux, une panne du consommateur est tue. */
 async function emettre(surEvenement: SurEvenement, e: Evenement): Promise<void> {
   if (!surEvenement) return;
@@ -64,18 +61,36 @@ async function emettre(surEvenement: SurEvenement, e: Evenement): Promise<void> 
 }
 
 /** Retire les outils de la mémoire sans l'interrupteur, par nom et par catégorie (registre absent compris). */
-export function applyMemoryGate(
-  outils: readonly unknown[],
+export function applyMemoryGate<T extends { readonly name: string }>(
+  outils: readonly T[],
   memoryEnabled: boolean,
   categoriser: (nom: string) => string,
-): unknown[] {
+): T[] {
   if (memoryEnabled) return [...outils];
-  return outils.filter((t) => !MEMORY_TOOL_NAMES.has(nomOutil(t)) && categoriser(nomOutil(t)) !== "memory");
+  return outils.filter((t) => !MEMORY_TOOL_NAMES.has(t.name) && categoriser(t.name) !== "memory");
 }
 
 /** Serveur d'outils intégré (sentinelle développée ou hôte d'outils du manifeste), jamais un serveur tiers. */
-function serveurIntegre(cfg: unknown): boolean {
-  return lire(cfg, "command") === BUILTIN_SENTINEL || lire(cfg, "identity") === "meta";
+function serveurIntegre(cfg: ConfigMcp): boolean {
+  return cfg["command"] === BUILTIN_SENTINEL || cfg["identity"] === "meta";
+}
+
+/** The text a config entry holds under a key, empty when it holds none. */
+function textOf(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
+/** Name of a server for the messages that name it. */
+function serverName(cfg: ConfigMcp, fallback: string): string {
+  return typeof cfg["name"] === "string" ? cfg["name"] : fallback;
+}
+
+/** Categories a server may offer (`filter_categories`): null without a filter; a filter that is no list of names is unreadable. */
+function allowedCategories(cfg: ConfigMcp): { declared: number; names: string[] } | null {
+  const filtre = cfg["filter_categories"];
+  if (filtre === null || filtre === undefined) return null;
+  if (!Array.isArray(filtre)) throw new TypeError("filter_categories must be a list of category names");
+  return { declared: filtre.length, names: filtre.filter((c): c is string => typeof c === "string") };
 }
 
 function estSentinelle(cfg: unknown): cfg is ConfigMcp {
@@ -95,20 +110,20 @@ export function expandBuiltinConfigs(configs: readonly unknown[] | null | undefi
     }
     let developpees: ConfigMcp[];
     try {
-      const filtre = lire(cfg, "filter_categories");
-      developpees = builtinClientCfgs(filtre === null || filtre === undefined ? null : (filtre as unknown[]));
+      const filtre = cfg["filter_categories"];
+      developpees = builtinClientCfgs(Array.isArray(filtre) ? filtre : null);
     } catch (e) {
       warnThrottled("[tools] built-in category expansion failed, keeping the entry as is", e);
       developpees = [cfg];
     }
     const seule = developpees.filter((e) => e["command"] === BUILTIN_SENTINEL).length === 1;
     for (let e of developpees) {
-      const cle = strPy(veritePy(e["manifest"]) ? e["manifest"] : veritePy(e["command"]) ? e["command"] : "");
+      const cle = textOf(e["manifest"]) || textOf(e["command"]);
       if (vus.has(cle)) continue;
       vus.add(cle);
       if (e["command"] === BUILTIN_SENTINEL) {
         e = { ...cfg, ...e };
-        if (seule) e["name"] = veritePy(cfg["name"]) ? cfg["name"] : e["name"];
+        if (seule) e["name"] = textOf(cfg["name"]) !== "" ? cfg["name"] : e["name"];
       }
       out.push(e);
     }
@@ -133,9 +148,9 @@ const RETIRES_DU_SHELL = ["on_timeout", "background"];
 /** Définition offerte à un sous-agent : `execute_shell` sans `on_timeout` ni `background` (rien ne doit lui survivre). */
 function pourSousAgent(nom: string, definition: Dict): Dict {
   if (nom !== "execute_shell") return definition;
-  const fn = lire(definition, "function");
-  const params = lire(fn, "parameters");
-  const props = lire(params, "properties");
+  const fn = definition["function"];
+  const params = estDict(fn) ? fn["parameters"] : undefined;
+  const props = estDict(params) ? params["properties"] : undefined;
   if (
     !estDict(fn) ||
     !estDict(params) ||
@@ -183,52 +198,25 @@ function retenuParRegle(
 function dansListePermise(
   nom: string,
   permis: ReadonlySet<string> | null | undefined,
-  cachees: ReadonlySet<unknown>,
+  cachees: ReadonlySet<string>,
 ): boolean {
   return permis === null || permis === undefined || permis.has(nom) || cachees.has(categorize(nom));
 }
 
 /** Catégories d'un serveur : celles demandées, les cachées, et la mémoire si son interrupteur est posé. */
 function ensembleCategories(
-  permises: unknown,
-  cachees: ReadonlySet<unknown>,
+  permises: readonly string[],
+  cachees: ReadonlySet<string>,
   memoire: boolean,
-): Set<unknown> {
-  const ensemble = new Set<unknown>([...iterer(permises), ...cachees]);
+): Set<string> {
+  const ensemble = new Set<string>([...permises, ...cachees]);
   if (memoire) ensemble.add("memory");
   return ensemble;
-}
-
-function typePy(v: unknown): string {
-  if (v === null || v === undefined) return "NoneType";
-  if (typeof v === "boolean") return "bool";
-  if (typeof v === "number") return Number.isInteger(v) ? "int" : "float";
-  return Array.isArray(v) ? "list" : typeof v === "object" ? "dict" : typeof v;
 }
 
 /** Annulation d'un enfant isolé (le parent annulé a déjà levé) : un serveur défaillant, pas un Stop. */
 function estAbandon(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
-}
-
-/** `iter(x)` : liste, points de code d'un texte, clés d'un dict ; TypeError sinon. */
-function iterer(v: unknown): unknown[] {
-  const elements = iterPy(v);
-  if (elements === null) throw new TypeError(`'${typePy(v)}' object is not iterable`);
-  return elements;
-}
-
-/** `", ".join(cats)` : chaque élément doit être un texte. */
-function joindreCategories(cats: unknown): string {
-  const elements = iterPy(cats);
-  if (elements === null) throw new TypeError("can only join an iterable");
-  return elements
-    .map((c, i) => {
-      if (typeof c !== "string")
-        throw new TypeError(`sequence item ${i}: expected str instance, ${typePy(c)} found`);
-      return c;
-    })
-    .join(", ");
 }
 
 /** Connecte chaque serveur (en parallèle), filtre leurs outils et ajoute les intégrés ; un serveur en panne est un avertissement, pas une erreur de tour. */
@@ -246,7 +234,7 @@ export async function collectMcpTools(
   let cachees = new Set(getHiddenCategories());
   let masquesParPorte = 0;
 
-  const masque = (nom: string, explicites: ReadonlySet<unknown> = new Set()): boolean => {
+  const masque = (nom: string, explicites: ReadonlySet<string> = new Set()): boolean => {
     if (!nom) return false;
     if (!CTX.toolEnabled(nom)) return true;
     if (!CTX.gatingEnabled()) return false;
@@ -269,27 +257,27 @@ export async function collectMcpTools(
 
   for (const [i, cfg] of cfgs.entries()) {
     const issue = connexions[i];
-    const permises = lire(cfg, "filter_categories");
     try {
       if (issue === undefined) throw new Error("connexion MCP absente");
       if (issue.status === "rejected")
         throw estAbandon(issue.reason) ? new Error("connexion MCP annulée") : issue.reason;
-      let outils: OutilMcp[] = issue.value[1];
+      const permises = allowedCategories(cfg);
+      let outils = readToolDescriptors(issue.value[1], serverName(cfg, "?"));
       const registreOk = manifestSource() !== "empty";
       cachees = new Set(getHiddenCategories());
-      if (permises !== null && permises !== undefined && registreOk) {
-        const ensemble = ensembleCategories(permises, cachees, memoire);
-        outils = outils.filter((t) => ensemble.has(categorize(nomOutil(t))));
-      } else if (permises !== null && permises !== undefined && !registreOk) {
+      if (permises !== null && registreOk) {
+        const ensemble = ensembleCategories(permises.names, cachees, memoire);
+        outils = outils.filter((t) => ensemble.has(categorize(t.name)));
+      } else if (permises !== null) {
         log.warn(
-          `filter_categories=${strPy(permises)} requested but tool manifest is unavailable — passing all tools through. ` +
+          `filter_categories=${JSON.stringify(permises.names)} requested but tool manifest is unavailable — passing all tools through. ` +
             "Restart the MCP server to enable category filtering.",
         );
       }
-      outils = applyMemoryGate(outils, memoire, categorize) as OutilMcp[];
-      const explicites = new Set<unknown>(veritePy(permises) ? iterer(permises) : []);
+      outils = applyMemoryGate(outils, memoire, categorize);
+      const explicites = new Set<string>(permises?.names ?? []);
       for (const t of outils) {
-        const nom = nomOutil(t);
+        const nom = t.name;
         const lecture = toolTraits(nom, t).readOnly;
         if (!retenuParRegle(nom, options, refus, lecture, serveurIntegre(cfg))) continue;
         if (masque(nom, explicites)) {
@@ -300,8 +288,8 @@ export async function collectMcpTools(
         const deja = toolCfgMap.get(nom);
         if (deja !== undefined) {
           log.warn(
-            `outil '${nom}' déjà fourni par le serveur '${strPy(lire(deja, "name") ?? "?")}' — ` +
-              `doublon du serveur '${strPy(lire(cfg, "name") ?? "?")}' ignoré`,
+            `outil '${nom}' déjà fourni par le serveur '${serverName(deja, "?")}' — ` +
+              `doublon du serveur '${serverName(cfg, "?")}' ignoré`,
           );
           continue;
         }
@@ -309,17 +297,17 @@ export async function collectMcpTools(
         const def = mcpToolToOpenai(t);
         toolsPayload.push(options.sousAgent ? pourSousAgent(nom, def) : def);
       }
-      const extra = veritePy(permises) ? ` (${joindreCategories(permises)})` : "";
-      connectes.push(`${strPy(Object.hasOwn(cfg, "name") ? cfg["name"] : "")}${extra}`);
+      const extra = permises !== null && permises.declared > 0 ? ` (${permises.names.join(", ")})` : "";
+      connectes.push(`${serverName(cfg, "")}${extra}`);
     } catch (e) {
-      const nomSrv = strPy(Object.hasOwn(cfg, "name") ? cfg["name"] : "?");
+      const nomSrv = serverName(cfg, "?");
       warnThrottled(`[mcp] server '${nomSrv}' unreachable`, e);
       const cause = friendlyMcpError(e);
       await emettre(surEvenement, {
         type: "warning",
         text:
           `Serveur d'outils « ${nomSrv} » injoignable — ses outils sont absents de ce tour. ` +
-          (sharedId(lire(cfg, "id")) === null ? cause : masquerAdresse(cause, lire(cfg, "url"))),
+          (sharedId(cfg["id"]) === null ? cause : masquerAdresse(cause, cfg["url"])),
       });
     }
   }
@@ -332,7 +320,7 @@ export async function collectMcpTools(
           `${options.readOnly ? " (mode lecture seule)" : ""} — le tour se fera sans outils.`,
       );
     } else {
-      const noms = cfgs.map((c) => strPy(Object.hasOwn(c, "name") ? c["name"] : "?"));
+      const noms = cfgs.map((c) => serverName(c, "?"));
       throw new Error(
         `Impossible de se connecter aux serveurs MCP : ${noms.join(", ")}. Vérifiez la configuration dans Paramètres → MCP.`,
       );
@@ -350,11 +338,14 @@ export async function collectMcpTools(
     const homonyme = toolCfgMap.get(nom);
     if (homonyme !== undefined) {
       log.warn(
-        `builtin '${nom}' homonyme d'un outil du serveur '${strPy(lire(homonyme, "name") ?? "?")}' — ` +
+        `builtin '${nom}' homonyme d'un outil du serveur '${serverName(homonyme, "?")}' — ` +
           "le builtin prévaut, le schéma MCP est retiré",
       );
       toolCfgMap.delete(nom);
-      toolsPayload = toolsPayload.filter((d) => lire(lire(d, "function"), "name") !== nom);
+      toolsPayload = toolsPayload.filter((d) => {
+        const fn = d["function"];
+        return !(estDict(fn) && fn["name"] === nom);
+      });
     }
     toolsPayload.push(info.definition);
     builtinHandlers.set(nom, info.handler);

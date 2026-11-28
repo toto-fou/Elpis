@@ -2801,7 +2801,7 @@
   },
   "apps/toolhost/src/office/xlsx.ts": {
     "elpis/no-python-shim": {
-      "count": 10
+      "count": 8
     }
   },
   "apps/toolhost/src/porte.ts": {

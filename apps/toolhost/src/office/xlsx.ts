@@ -5,8 +5,6 @@ import {
   ErreurPython,
   estChiffresPy,
   fixePy,
-  floatPy,
-  intPy,
   journalDe,
   pyJoin,
   pyParent,
@@ -15,7 +13,7 @@ import {
 } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
-import { wholeNumber } from "./ooxml-numbers";
+import { decimalNumber, wholeNumber } from "./ooxml-numbers";
 import { AnalyseurXml, ErreurXml, nomLocal, parcourir } from "./xml";
 import type { ElementXml } from "./xml";
 
@@ -263,15 +261,7 @@ export function splitRef(ref: string): [number, number] {
   while (i < cps.length && /^\p{L}$/u.test(cps[i] as string)) i++;
   const col = i ? colOf(ref) : 0;
   const reste = cps.slice(i).join("");
-  let row = 0;
-  if (reste) {
-    try {
-      row = intPy(reste);
-    } catch (e) {
-      if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
-    }
-  }
-  return [col, row];
+  return [col, wholeNumber(reste) ?? 0];
 }
 
 /** `dimension` : (lignes, colonnes) de `<dimension>`, lu dans les 16 premiers Kio ; `null` sans lui. */
@@ -599,15 +589,15 @@ export function formatValue(
   if (typeCellule === "s" || typeCellule === "str" || typeCellule === "inlineStr") return raw;
   if (typeCellule === "b") return ["0", "", "false", "FALSE"].includes(raw) ? "FAUX" : "VRAI";
   if (typeCellule === "e") return raw;
-  let valeur: number;
+  const valeur = decimalNumber(raw);
+  if (valeur === null) return raw;
+  const f = typeof fmt === "string" ? new Format(fmt) : fmt;
   try {
-    valeur = floatPy(raw);
+    return f.isDate ? fmtDate(valeur, f, date1904) : fmtNumber(valeur, f);
   } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "ValueError" || e.type === "TypeError")) return raw;
+    if (e instanceof ErreurPython) return raw;
     throw e;
   }
-  const f = typeof fmt === "string" ? new Format(fmt) : fmt;
-  return f.isDate ? fmtDate(valeur, f, date1904) : fmtNumber(valeur, f);
 }
 
 /** `_espace_du_flux` : espace de noms de la feuille, lu dans son en-tête. */

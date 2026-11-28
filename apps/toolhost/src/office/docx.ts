@@ -160,23 +160,23 @@ function textePara(p: ElementXml): string {
   return s;
 }
 
-/** `CT_DecimalNumber.val` (attribut requis). */
-function valeurDecimale(el: ElementXml): number {
+/** A table whose merged cells do not line up: its row is read without the merge. */
+class ErreurTableau extends Error {}
+
+/** `CT_DecimalNumber.val`, or `null` when the attribute is missing or is not a whole number. */
+function valeurDecimale(el: ElementXml): number | null {
   const v = el.attrib.get(W + "val");
-  if (v === undefined) throw new Error("required 'w:val' attribute not present");
-  const n = wholeNumber(v);
-  if (n === null) throw new Error(`invalid literal for int() with base 10: ${JSON.stringify(v)}`);
-  return n;
+  return v === undefined ? null : wholeNumber(v);
 }
 
 function gridSpan(tc: ElementXml): number {
   const g = premier(premier(tc, W + "tcPr"), W + "gridSpan");
-  return g === undefined ? 1 : valeurDecimale(g);
+  return (g === undefined ? null : valeurDecimale(g)) ?? 1;
 }
 
 function gridBefore(tr: ElementXml): number {
   const g = premier(premier(tr, W + "trPr"), W + "gridBefore");
-  return g === undefined ? 0 : valeurDecimale(g);
+  return (g === undefined ? null : valeurDecimale(g)) ?? 0;
 }
 
 function vMerge(tc: ElementXml): string | null {
@@ -190,7 +190,7 @@ function cellules(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
   const dessus = (ligne: ElementXml, tc: ElementXml): ElementXml => {
     const i = lignes.indexOf(ligne);
     const avant = lignes[i - 1];
-    if (i <= 0 || avant === undefined) throw new Error("no tr above topmost tr in w:tbl");
+    if (i <= 0 || avant === undefined) throw new ErreurTableau("no tr above topmost tr in w:tbl");
     const tcs = enfants(ligne, W + "tc");
     const decalage = gridBefore(ligne) + tcs.slice(0, tcs.indexOf(tc)).reduce((n, c) => n + gridSpan(c), 0);
     let reste = decalage - gridBefore(avant);
@@ -199,7 +199,7 @@ function cellules(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
       if (reste === 0) return c;
       reste -= gridSpan(c);
     }
-    throw new Error(`no \`tc\` element at grid_offset=${decalage}`);
+    throw new ErreurTableau(`no \`tc\` element at grid_offset=${decalage}`);
   };
   const parCellule = (ligne: ElementXml, tc: ElementXml): void => {
     if (vMerge(tc) === "continue") {
@@ -211,6 +211,16 @@ function cellules(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
   };
   for (const tc of enfants(tr, W + "tc")) parCellule(tr, tc);
   return out;
+}
+
+/** The cells of a row; a row whose merges do not line up gives its own cells, once each. */
+function celluleDeLigne(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
+  try {
+    return cellules(tr, lignes);
+  } catch (e) {
+    if (!(e instanceof ErreurTableau)) throw e;
+    return enfants(tr, W + "tc");
+  }
 }
 
 /** `_texte_docx` : paragraphes du corps (fin de ligne retirée), puis chaque tableau, cellules jointes par « | » ; 422 si python-docx ne l'ouvrirait pas. */
@@ -229,7 +239,7 @@ export function texteDocx(donnees: Buffer): string {
     const trs = enfants(tbl, W + "tr");
     for (const tr of trs)
       lignes.push(
-        cellules(tr, trs)
+        celluleDeLigne(tr, trs)
           .map((tc) =>
             enfants(tc, W + "p")
               .map(textePara)

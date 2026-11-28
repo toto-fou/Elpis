@@ -314,7 +314,10 @@ describe("types communs (imagegen/base.py)", () => {
     for (const c of sous<V[]>("base.resultats")) {
       let obtenu: V;
       try {
-        const r = toResult(entrees[c["nom"] as string], [10, 20], { seed: 7, revisedPrompt: "rp" });
+        const r = toResult(entrees[c["nom"] as string] as Uint8Array | string, [10, 20], {
+          seed: 7,
+          revisedPrompt: "rp",
+        });
         obtenu = {
           valeur: {
             mime: r.mime,

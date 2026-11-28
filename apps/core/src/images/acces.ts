@@ -95,9 +95,9 @@ export function cleanPrefs(raw: unknown, cfg?: ConfigImage | null): PrefsImage {
       ? p.ratio
       : PREFS_DEFAULTS.ratio;
   const cotes = sidesFor(c);
-  const [plusPetit, plusGrand] = [cotes[0] ?? c.max_side, cotes[cotes.length - 1] ?? c.max_side];
-  const voulu = Math.max(plusPetit, Math.min(plusGrand, p?.side ?? (c.default_side || PREFS_DEFAULTS.side)));
-  let side = plusPetit;
+  const [smallest, largest] = [cotes[0] ?? c.max_side, cotes[cotes.length - 1] ?? c.max_side];
+  const voulu = Math.max(smallest, Math.min(largest, p?.side ?? (c.default_side || PREFS_DEFAULTS.side)));
+  let side = smallest;
   for (const s of cotes) if (Math.abs(s - voulu) < Math.abs(side - voulu)) side = s;
   const n = Math.max(1, Math.min(p?.n ?? 1, effectiveMaxN(c)));
   return { ratio, side, n, enhance: p?.enhance === true };

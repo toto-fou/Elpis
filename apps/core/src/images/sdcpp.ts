@@ -164,7 +164,7 @@ export class SdcppProvider implements ImageProvider {
       let genT0: number | null = null;
       let dernier = "";
       let delai = this.sondage.premier;
-      let sansEtat = 0;
+      let pollsWithoutState = 0;
       try {
         for (;;) {
           if (signal?.aborted) throw annule();
@@ -192,8 +192,8 @@ export class SdcppProvider implements ImageProvider {
           raiseForStatus(rj, "jobs");
           const st = parseJobState(jsonBody(rj, "jobs"));
           if (st === null) throw new ImageError("État de génération illisible.", { code: "engine" });
-          sansEtat = st.status === null ? sansEtat + 1 : 0;
-          if (sansEtat >= UNREADABLE_POLLS_MAX)
+          pollsWithoutState = st.status === null ? pollsWithoutState + 1 : 0;
+          if (pollsWithoutState >= UNREADABLE_POLLS_MAX)
             throw new ImageError("État de génération illisible.", { code: "engine" });
           const status = st.status ?? "";
           if (TERMINAUX.has(status)) terminal = true;

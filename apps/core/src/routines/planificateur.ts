@@ -808,7 +808,7 @@ export class Planificateur {
             content: neutraliserMarqueursTour(strPy(routine["system_prompt"])),
           });
         let contenu = strPy(ouPy(routine["task_prompt"], ""));
-        if (veritePy(o.context)) {
+        if (o.context) {
           const bloc = blocEvenement(strPy(o.context));
           contenu = contenu ? `${contenu}\n\n${bloc}` : bloc;
         }
@@ -839,7 +839,7 @@ export class Planificateur {
         const memoire =
           bestEffort(
             "[routines] memory setting",
-            () => veritePy(config.MEMORY_ENABLED) && reglages.memory_enabled,
+            () => config.MEMORY_ENABLED && reglages.memory_enabled,
             (e) => e instanceof ErreurPython,
           ) ?? false;
         let slotParent: number | null = null;

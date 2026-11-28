@@ -19,6 +19,7 @@ import {
   personalPublic,
   personalToConfig,
   repriseHeritee,
+  SecretMcpIndisponible,
   secretsDeJson,
   secretsEnJson,
   secretsHerites,
@@ -62,9 +63,7 @@ describe("valeur d'un secret MCP", () => {
     expect(secretsEnJson({ auth: "a", headers: [], env: [{ name: "K", value: "v" }] })).toBe(
       '{"auth":"a","env":[{"name":"K","value":"v"}]}',
     );
-    const lu = secretsDeJson(
-      '{"headers": {"X-K": "v", "Host": "h"}, "env": [{"name": "1A", "value": "x"}, {"name": ""}, 3]}',
-    );
+    const lu = secretsDeJson('{"headers": {"X-K": "v", "Host": "h"}, "env": [{"name": "1A", "value": "x"}]}');
     expect(lu).toEqual({
       auth: "",
       headers: [
@@ -73,6 +72,16 @@ describe("valeur d'un secret MCP", () => {
       ],
       env: [{ name: "1A", value: "x" }],
     });
+    // An object that is not what secretsEnJson writes is an unreadable secret, never a half-read one.
+    for (const junk of [
+      '{"env": [{"name": ""}]}',
+      '{"env": [3]}',
+      '{"auth": 5}',
+      '{"headers": {"X": 1}}',
+      '{"headers": [{"name": "X", "value": null}]}',
+      '{"headers": "x"}',
+    ])
+      expect(() => secretsDeJson(junk), junk).toThrow(SecretMcpIndisponible);
     const srv = { id: "v", type: "http", url: "https://v/mcp" };
     expect(await personalToConfig(srv, { confiance: true, secrets: lu })).toMatchObject({
       headers: { "X-K": "v" },

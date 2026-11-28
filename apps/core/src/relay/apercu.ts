@@ -2,7 +2,7 @@
 /** apps/core/src/relay/apercu.ts — jeton d'URL de l'aperçu « Web » (`/api/sandbox/pv|pvs/<jeton>/…`), port de preview_token.py. */
 import { createHash, createHmac } from "node:crypto";
 
-import { ErreurPython, intPy } from "@elpis/common";
+import { ErreurPython } from "@elpis/common";
 import { config } from "@elpis/config";
 import { egauxEnTempsConstant } from "@elpis/security";
 
@@ -45,9 +45,15 @@ function compareTextes(a: string, b: string): boolean {
 
 /** `(jeton, expiration epoch)`, signé avec la clé dérivée du secret de session. */
 export function makePreviewToken(userId: number, ttl = TTL_S, options: OptionsJeton = {}): [string, number] {
-  const exp = Math.floor(options.maintenant ?? Date.now() / 1000) + intPy(ttl);
-  const corps = `${intPy(userId)}-${exp}`;
+  const exp = Math.floor(options.maintenant ?? Date.now() / 1000) + Math.trunc(ttl);
+  const corps = `${userId}-${exp}`;
   return [`${corps}-${signature(corps, options.secret ?? config.SESSION_SECRET)}`, exp];
+}
+
+/** The number a token field spells exactly as `String(n)` writes it (ASCII digits, no sign, no leading zero), `null` otherwise: the signature covers that spelling only. */
+function wholeNumber(text: string): number | null {
+  const n = /^(?:0|[1-9][0-9]*)$/u.test(text) ? Number(text) : Number.NaN;
+  return Number.isSafeInteger(n) ? n : null;
 }
 
 /** Identifiant du jeton, ou `null` (forme, signature, expiré) ; une signature non ASCII lève comme en Python. */
@@ -55,15 +61,9 @@ export function checkPreviewToken(jeton: string, options: OptionsJeton = {}): nu
   const parties = jeton.split("-");
   if (parties.length !== 3) return null;
   const [uidTexte = "", expTexte = "", sig = ""] = parties;
-  let uid: number;
-  let exp: number;
-  try {
-    uid = intPy(uidTexte);
-    exp = intPy(expTexte);
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "ValueError" || e.type === "TypeError")) return null;
-    throw e;
-  }
+  const uid = wholeNumber(uidTexte);
+  const exp = wholeNumber(expTexte);
+  if (uid === null || exp === null) return null;
   const secret = options.secret ?? config.SESSION_SECRET;
   if (!compareTextes(sig, signature(`${uid}-${exp}`, secret))) return null;
   if (exp < (options.maintenant ?? Date.now() / 1000)) return null;

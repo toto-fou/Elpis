@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { validerArguments } from "@elpis/mcp-tools";
+import { parseToolArguments } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -119,14 +119,12 @@ describe("outils de la famille skill rejoués sur les vecteurs Python", () => {
         const outil = outils.get(e.outil);
         if (outil === undefined) throw new Error(`outil absent : ${e.outil}`);
         const brut = developper(e.args) as Dict;
-        const valide = validerArguments(
-          { fonction: outil.fonction ?? outil.nom, parametres: outil.signature },
-          brut,
-        );
-        if (!valide.ok) throw new Error(`${etiquette} : ${valide.texte}`);
+        if (!("arguments" in outil)) throw new Error(`${etiquette} : outil sans schéma`);
+        const valide = parseToolArguments(outil.nom, outil.arguments, brut);
+        if (!valide.ok) throw new Error(`${etiquette} : ${JSON.stringify(valide.refusal)}`);
         const infos: string[] = [];
         const obtenu: unknown = await Promise.resolve(
-          outil.traiter(valide.valeurs, contexte(e.utilisateur, infos), brut),
+          outil.traiter(valide.value, contexte(e.utilisateur, infos), brut),
         ).catch((erreur: unknown) => ({ exception: (erreur as Error).message }));
         // L'ordre des champs compte (texte JSON de la réponse) : comparaison sur la sérialisation.
         const attendu = e.exception === undefined ? e.resultat : { exception: e.message };

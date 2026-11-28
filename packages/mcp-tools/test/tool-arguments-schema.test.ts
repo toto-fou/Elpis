@@ -751,4 +751,18 @@ describe("agreement: what the published schema does not allow is refused", () =>
   it.each(table)("%#", (shape, expected) => {
     expect(argumentsDisagreements(PUBLISHED, z.strictObject(shape))).toStrictEqual(expected);
   });
+
+  it("numbers outside the published bounds", () => {
+    const bounded: Dict = {
+      type: "object",
+      required: ["n"],
+      properties: { n: { type: "integer", minimum: 1, maximum: 4 }, x: { type: "number", minimum: 0 } },
+    };
+    expect(
+      argumentsDisagreements(bounded, z.object({ n: integer({ min: 1, max: 4 }), x: number().optional() })),
+    ).toStrictEqual(["x: -0.5 accepted, not published"]);
+    expect(argumentsDisagreements(bounded, z.object({ n: integer(), x: number().optional() }))).toStrictEqual(
+      ["n: 0 accepted, not published", "n: 5 accepted, not published", "x: -0.5 accepted, not published"],
+    );
+  });
 });

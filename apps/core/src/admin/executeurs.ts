@@ -377,7 +377,7 @@ export function configAssainie(nouveau: Dict, cur: unknown, profils: Dict[]): Di
   if (keepExtra) assainie["extra_run_args"] = storedRaw("extra_run_args");
   const jobs = getPy(nouveau, "jobs", null);
   if (jobs !== null) assainie["jobs"] = assainirReglagesJobs(jobs);
-  else if (estDict(storedRaw("jobs"))) assainie["jobs"] = reglagesJobsDepuis(storedRaw("jobs"));
+  else if (estDict(storedRaw("jobs"))) assainie["jobs"] = reglagesJobsDepuis(stored.jobs);
   const disque = getPy(nouveau, "disk", null);
   if (disque !== null) assainie["disk"] = assainirSeuilsDisque(disque);
   else if (estDict(storedRaw("disk"))) assainie["disk"] = diskThresholdsFrom(stored.disk);

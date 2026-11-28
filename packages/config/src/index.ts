@@ -6,6 +6,25 @@ import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
 export { bootRaw, config, racineDepot } from "./instance";
 export { decimalFromText, integerFromText, parseConfigFile, UNREADABLE } from "./config-file-schema";
+export {
+  BUDGET_DEFAUTS,
+  errorLabelOf,
+  isTextPath,
+  parseContextConfig,
+  readTextNode,
+  textNodeAt,
+  toolEntryOf,
+  toolsSwitchedOff,
+  windowBudget,
+} from "./context-config-schema";
+export type {
+  ContextConfigFile,
+  ErrorLabel,
+  TextNode,
+  TextPath,
+  ToolEntry,
+  ValeursBudget,
+} from "./context-config-schema";
 export { trimWhiteSpace } from "./white-space";
 export type { ConfigFile, ExecutorsSection, NetworkProfileEntry } from "./config-file-schema";
 export { envFlag, envFloat, envInt, envText } from "./env";
@@ -29,7 +48,6 @@ export {
 } from "./reglages";
 export type { CibleDesktop, Reglages } from "./reglages";
 export {
-  asStr,
   deepGet,
   gelerProfond,
   parseJsonPy,

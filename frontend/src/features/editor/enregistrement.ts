@@ -212,7 +212,10 @@ export function setupEditorSave(
     if (silent && !force && diskConflicts.value[chemin]) return false;
     const base = disque.fileMtimes.value[chemin];
     const format = disque.fileFormats[chemin];
-    const corps: Record<string, unknown> = { path: chemin, content: format?.bom ? "﻿" + contenu : contenu };
+    const corps: Record<string, unknown> = {
+      path: chemin,
+      content: format?.bom ? "\uFEFF" + contenu : contenu,
+    };
     if (o.source) corps["source"] = o.source;
     else if (e.restorePending.has(chemin)) corps["source"] = "restore";
     if (!force) {

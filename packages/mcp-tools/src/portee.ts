@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/portee.ts — portée d'une requête : familles cachées selon le client (jeton d'outils, délégation) et l'URL `/mcp/<famille>`. */
-import { strPy, veritePy, trimChars } from "@elpis/common";
-import type { Dict } from "@elpis/common";
+import { trimChars } from "@elpis/common";
 import { FAMILY_NAMES } from "@elpis/mcp";
 
+import type { TokenClaims } from "./token-claims-schema";
+
 /** `hidden_families_for_current_client` : la portée par l'URL ne fait que restreindre, jamais élargir. */
-export function famillesCachees(claims: Dict | null, famille: string | null): Set<string> {
+export function famillesCachees(claims: TokenClaims | null, famille: string | null): Set<string> {
   const cachees = new Set<string>();
-  const c = claims ?? {};
-  const permises = c["families"];
-  if (
-    (Array.isArray(permises) || permises instanceof Set) &&
-    (veritePy(permises) || veritePy(c["delegated"]))
-  ) {
-    const liste = new Set([...(permises as Iterable<unknown>)].map((f) => strPy(f)));
+  const permises = claims?.families;
+  if (permises !== undefined && (permises.length > 0 || claims?.delegated === true)) {
+    const liste = new Set(permises);
     for (const f of FAMILY_NAMES) if (!liste.has(f)) cachees.add(f);
-  } else if (c["client_kind"] === "tools") for (const f of FAMILY_NAMES) cachees.add(f);
+  } else if (claims?.client_kind === "tools") for (const f of FAMILY_NAMES) cachees.add(f);
   if (famille) for (const f of FAMILY_NAMES) if (f !== famille) cachees.add(f);
   return cachees;
 }

@@ -8,9 +8,7 @@ import {
   ErreurLecturePy,
   estDict,
   HttpError,
-  intPy,
   pyJsonLoadsOctets,
-  veritePy,
   trimEndChars,
   trimStartChars,
 } from "@elpis/common";
@@ -135,9 +133,9 @@ export async function verifierClient(
       const d = await resoudreJeton(dep.jetons, jeton, ["tools"]);
       if (!d) return null;
       return {
-        user_id: intPy(veritePy(d.user_id) ? d.user_id : 0),
-        username: veritePy(d.username) ? d.username : "",
-        kind: veritePy(d.kind) ? d.kind : "",
+        user_id: d.user_id,
+        username: d.username,
+        kind: d.kind,
         families: [...d.families],
       };
     },
@@ -152,7 +150,7 @@ export async function verifierClient(
       dep.journal.warn({ err: e }, "vérificateur de client en échec");
       c = null;
     }
-    if (c && veritePy(c.username)) return c;
+    if (c && c.username) return c;
   }
   return null;
 }

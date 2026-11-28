@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/question.ts — outil `ask_user` du tour : questionnaire affiché au-dessus de la barre de saisie, réponses dans le message suivant. */
 import { estDict, pyJsonDumps, reprPy, veritePy, safeSlice } from "@elpis/common";
-import { asList, asStr } from "@elpis/mcp-tools";
+import { asList, asStr, parseToolArguments } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
 
 import { enveloppe } from "../../skills/outils";
 import type { OutilIntegre } from "../catalogue";
+import { checkBuiltinArguments } from "./published-arguments";
+import { askUserArgumentsSchema } from "./question-arguments-schema";
 
 export const TOOL_NAME = "ask_user";
 export const ASK_MAX_QUESTIONS = 8;
@@ -46,14 +48,15 @@ export function definitionOutilQuestion(): Dict {
   };
 }
 
+checkBuiltinArguments(definitionOutilQuestion(), askUserArgumentsSchema);
+
 /** Questionnaire normalisé et borné ; ce qui dépasse est écarté et signalé dans `warning`. */
-export function askUser(args: { questions: unknown }): Dict {
-  const brut = asList(args.questions);
+export function askUser(questions: readonly unknown[]): Dict {
   const items: Dict[] = [];
   const coupes: string[] = [];
-  if (brut.length > ASK_MAX_QUESTIONS)
-    coupes.push(`${brut.length - ASK_MAX_QUESTIONS} question(s) dropped (max ${ASK_MAX_QUESTIONS})`);
-  for (const x of brut.slice(0, ASK_MAX_QUESTIONS)) {
+  if (questions.length > ASK_MAX_QUESTIONS)
+    coupes.push(`${questions.length - ASK_MAX_QUESTIONS} question(s) dropped (max ${ASK_MAX_QUESTIONS})`);
+  for (const x of questions.slice(0, ASK_MAX_QUESTIONS)) {
     if (!estDict(x)) continue;
     const d: Dict = x;
     const champ = (k: string): unknown => (Object.hasOwn(d, k) ? d[k] : undefined);
@@ -93,9 +96,10 @@ export function askUser(args: { questions: unknown }): Dict {
 
 /** `{ask_user}` du tour : même résultat que l'ancien outil de la famille skill, rendu en JSON. */
 export function buildQuestionBuiltinTool(): Record<string, OutilIntegre> {
-  const handler = (brut: Dict): string =>
-    pyJsonDumps(askUser({ questions: brut !== null && typeof brut === "object" ? brut["questions"] : [] }), {
-      ensureAscii: false,
-    });
+  const handler = (brut: Dict): string => {
+    const parsed = parseToolArguments(TOOL_NAME, askUserArgumentsSchema, brut);
+    if (!parsed.ok) return pyJsonDumps(parsed.refusal);
+    return pyJsonDumps(askUser(parsed.value.questions), { ensureAscii: false });
+  };
   return { [TOOL_NAME]: { definition: definitionOutilQuestion(), handler } };
 }

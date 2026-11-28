@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 
 import { py } from "@elpis/http";
 
-import { avant } from "../src/arguments";
 import type { Signature } from "../src/arguments";
 import { outilDuGolden } from "../src/goldens";
 import type { Golden } from "../src/goldens";
@@ -32,12 +31,9 @@ export function lireGolden(famille: string): Golden {
   return JSON.parse(readFileSync(new URL(`../../../${chemin}`, import.meta.url), "utf-8")) as Golden;
 }
 
-const todoItem = avant(
-  py.model(
-    { content: py.str(), status: py.optional(py.str()).defaut("") },
-    { extra: "ignore", classe: "TodoItem" },
-  ),
-  (d) => (typeof d === "string" ? { content: d } : d),
+const todoItem = py.model(
+  { content: py.str(), status: py.optional(py.str()).defaut("") },
+  { extra: "ignore", classe: "TodoItem" },
 );
 
 /** Signatures Python réelles de todowrite, memory et session_search (FastMCP les valide par TypeAdapter). */

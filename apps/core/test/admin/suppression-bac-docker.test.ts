@@ -9,8 +9,8 @@ import { getUserSandbox, reglagesBac, resetUserSandboxCache, WORK_SUBDIR } from 
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { oublierConfigurationAudit } from "@elpis/security";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { oublierManifeste } from "@elpis/mcp";
 
-import { oublierHotes } from "../../src/relay/hotes";
 import { JETON } from "../relay/aides";
 import { demarrerHoteReel, ouvrirConsole } from "./aides-bac";
 import type { ConsoleDeTest, HoteReel } from "./aides-bac";
@@ -77,7 +77,7 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
       JSON.stringify({ mcpServers: {}, sandboxHosts: { local: { url: hote.url, token: JETON } } }),
     );
     process.env["APP_MCP_MANIFEST"] = manifeste;
-    oublierHotes();
+    oublierManifeste();
     c = await ouvrirConsole(noms);
   });
 
@@ -95,7 +95,7 @@ describe.skipIf(!ACTIF)("pilote du bac de la console (docker réel)", () => {
     vi.unstubAllEnvs();
     if (manifesteAvant === undefined) delete process.env["APP_MCP_MANIFEST"];
     else process.env["APP_MCP_MANIFEST"] = manifesteAvant;
-    oublierHotes();
+    oublierManifeste();
     rmSync(tmp, { recursive: true, force: true });
   });
 

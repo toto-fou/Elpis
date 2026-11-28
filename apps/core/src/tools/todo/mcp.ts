@@ -1,33 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/mcp.ts — outil MCP `todowrite` (famille todo) : définition figée par le golden, signature pydantic lax, identité de l'appel. */
-import { py } from "@elpis/http";
 import golden from "./todo.golden.json" with { type: "json" };
-import { avant, getChatId, getUsername, outilDuGolden } from "@elpis/mcp-tools";
-import type { DefinitionOutil, Golden } from "@elpis/mcp-tools";
+import { getChatId, getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
+import type { Golden, ToolDefinition } from "@elpis/mcp-tools";
 
 import { todowrite } from "./ecriture";
 import type { DependancesTodo } from "./ecriture";
-
-/** `TodoItem` : une chaîne seule devient `{content}`, clés en plus ignorées, `status` vide par défaut. */
-const todoItem = avant(
-  py.model(
-    { content: py.str(), status: py.optional(py.str()).defaut("") },
-    { extra: "ignore", classe: "TodoItem" },
-  ),
-  (d) => (typeof d === "string" ? { content: d } : d),
-);
+import { todowriteArgumentsSchema } from "./todo-arguments-schema";
 
 /** Outils de la famille `todo` (`todowrite`) ; compte et chat viennent de l'identité de l'appel (`get_username(ctx, "")`). */
-export function outilsTodo(dep: DependancesTodo): DefinitionOutil[] {
+export function outilsTodo(dep: DependancesTodo): ToolDefinition[] {
   return [
-    outilDuGolden(golden as unknown as Golden, "todowrite", {
-      signature: { todos: py.list(todoItem) },
+    typedToolFromGolden(golden as unknown as Golden, "todowrite", {
+      arguments: todowriteArgumentsSchema,
       traiter: (args, ctx) =>
-        todowrite(
-          dep,
-          { username: getUsername(ctx, ""), chatId: getChatId(ctx, "") },
-          args["todos"] as unknown[],
-        ),
+        todowrite(dep, { username: getUsername(ctx, ""), chatId: getChatId(ctx, "") }, args.todos),
     }),
   ];
 }

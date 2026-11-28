@@ -22,6 +22,16 @@ import type { ContexteAppel } from "@elpis/mcp-tools";
 import { ouChamps, ouvrirAppel, rappelOngletActif, refusUrlAppel, urlApres } from "./appel";
 import type { ServicesBrowser } from "./appel";
 import { fichiersUpload } from "./fichiers";
+import type {
+  pwActArgumentsSchema,
+  pwChainArgumentsSchema,
+  pwFindArgumentsSchema,
+} from "./browser-arguments-schema";
+import type { z } from "zod";
+
+type FindArgs = z.output<typeof pwFindArgumentsSchema>;
+type ActArgs = z.output<typeof pwActArgumentsSchema>;
+type ChainArgs = z.output<typeof pwChainArgumentsSchema>;
 
 const NAV: Readonly<Record<string, string>> = {
   goto: "goto",
@@ -83,29 +93,34 @@ export function byNonNuls(target: string): Dict {
 
 /** `pw_find` : sans cible, inspection légère ; sinon `/locator` (DSL prioritaire, `max_items` l'emporte sur `max`). */
 export function pwFind(s: ServicesBrowser) {
-  return async (a: Dict, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a["session_id"]);
+  return async (a: FindArgs, ctx: ContexteAppel): Promise<unknown> => {
+    const o = await ouvrirAppel(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client } = o.appel;
-    const target = mergeTarget(a["target"] as string, a["selector"] as string);
-    const seuls = ["role", "text", "label", "placeholder", "test_id", "css", "xpath", "alt", "title"];
-    if (!target && !seuls.some((k) => veritePy(a[k]))) {
-      const params: Dict = { session_id: a["session_id"], level: "lite", skip_screenshot: "true" };
-      if (veritePy(a["max_items"])) params["max_items"] = clampItems(a["max_items"]);
+    const target = mergeTarget(a.target, a.selector);
+    const seuls = [a.role, a.text, a.label, a.placeholder, a.test_id, a.css, a.xpath, a.alt, a.title];
+    if (!target && !seuls.some((v) => v)) {
+      const params: Dict = { session_id: a.session_id, level: "lite", skip_screenshot: "true" };
+      if (a.max_items) params["max_items"] = clampItems(a.max_items);
       return client.req("GET", "/smart_inspect", { params });
     }
     const [charge] = buildLocatorPayload({
       target,
-      ...(Object.fromEntries(
-        ["role", "name", "text", "label", "placeholder", "test_id", "css", "xpath", "alt", "title"].map(
-          (k) => [k, a[k]],
-        ),
-      ) as Dict),
-      nth: a["nth"],
-      max: veritePy(a["max_items"]) ? clampItems(a["max_items"]) : a["max"],
+      role: a.role,
+      name: a.name,
+      text: a.text,
+      label: a.label,
+      placeholder: a.placeholder,
+      test_id: a.test_id,
+      css: a.css,
+      xpath: a.xpath,
+      alt: a.alt,
+      title: a.title,
+      nth: a.nth,
+      max: a.max_items ? clampItems(a.max_items) : a.max,
     });
-    charge["session_id"] = a["session_id"];
-    if (a["include_frames"]) charge["include_frames"] = true;
+    charge["session_id"] = a.session_id;
+    if (a.include_frames) charge["include_frames"] = true;
     return client.req("POST", "/locator", { json: charge });
   };
 }
@@ -137,16 +152,16 @@ function roleEtNom(geste: string, resolus: Dict, resultat: unknown): [unknown, u
 
 /** `pw_act` : `pick` (toute liste déroulante), navigation (garde de l'adresse ; ni élément ni transition AX), gestes sur une cible (`nth`, `strict`, fichiers du bac pour `upload` ; transition AX s'ils changent de page) ; page jointe au résultat. */
 export function pwAct(s: ServicesBrowser) {
-  return async (a: Dict, ctx: ContexteAppel): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a["session_id"]);
+  return async (a: ActArgs, ctx: ContexteAppel): Promise<unknown> => {
+    const o = await ouvrirAppel(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client, ax } = o.appel;
-    const sid = a["session_id"] as string;
-    const geste = first(a["action"], a["do"]);
-    const v = mergeValue(a["value"], a["v"]);
-    const target = mergeTarget(a["target"] as string, a["selector"] as string);
+    const sid = a.session_id;
+    const geste = first(a.action, a.do);
+    const v = mergeValue(a.value, a.v);
+    const target = mergeTarget(a.target, a.selector);
     const urlAvant = ax !== null ? await client.axGetCurrentUrl(sid) : "";
-    const observe = a["observe"] as boolean;
+    const observe = a.observe;
     if (geste === "pick") {
       const sel = dslToSelector(target);
       if (!sel)
@@ -154,35 +169,35 @@ export function pwAct(s: ServicesBrowser) {
           message: "pick needs to know WHICH dropdown to open.",
           fix: "pw_act(session_id, action='pick', target='css=#city', option_label='Lyon')",
         });
-      if (!first(a["option_label"], a["option_value"], v))
+      if (!first(a.option_label, a.option_value, v))
         return errPw("option_required", "", {
           message: "pick needs the option to choose.",
           fix: "pass option_label='<visible text>' (or option_value=).",
         });
-      const texte = a["option_label"] || v || "";
+      const texte = a.option_label || v || "";
       const r = await client.req("POST", "/handle_dropdown", {
         json: {
           session_id: sid,
           selector: sel,
           option_text: texte,
-          option_value: a["option_value"] || "",
+          option_value: a.option_value || "",
           search_text: texte,
         },
         timeout: Math.max(client.delaiS, 25),
       });
-      return client.finishAct(await rappelOngletActif(client, sid, r), sid, observe, a["max_items"]);
+      return client.finishAct(await rappelOngletActif(client, sid, r), sid, observe, a.max_items);
     }
     if (Object.hasOwn(NAV, geste)) {
-      const url = a["url"] as string;
+      const url = a.url;
       if (geste === "goto") {
         const bloque = await refusUrlAppel(o.appel, url);
         if (bloque !== null) return bloque;
       }
       const r = await client.req("POST", "/action", {
-        json: { session_id: sid, type: NAV[geste], url, ...waitPayload(a["wait_after"]) },
+        json: { session_id: sid, type: NAV[geste], url, ...waitPayload(a.wait_after) },
         timeout: Math.max(client.delaiS, 75),
       });
-      return client.finishAct(r, sid, observe, a["max_items"]);
+      return client.finishAct(r, sid, observe, a.max_items);
     }
     if (!geste)
       return errPw("action_required", "", {
@@ -196,53 +211,49 @@ export function pwAct(s: ServicesBrowser) {
       );
     const [charge, resolus] = buildLocatorPayload({
       target,
-      ...(Object.fromEntries(
-        [
-          "role",
-          "name",
-          "text",
-          "label",
-          "placeholder",
-          "test_id",
-          "css",
-          "xpath",
-          "alt",
-          "title",
-          "ref",
-        ].map((k) => [k, a[k]]),
-      ) as Dict),
+      role: a.role,
+      name: a.name,
+      text: a.text,
+      label: a.label,
+      placeholder: a.placeholder,
+      test_id: a.test_id,
+      css: a.css,
+      xpath: a.xpath,
+      alt: a.alt,
+      title: a.title,
+      ref: a.ref,
     });
-    const direction = a["direction"];
-    const amount = a["amount"];
+    const direction = a.direction;
+    const amount = a.amount;
     const type =
-      geste === "scroll" && target && !direction && !veritePy(amount) ? "scroll_into_view" : GESTES[geste];
+      geste === "scroll" && target && !direction && amount === 0 ? "scroll_into_view" : GESTES[geste];
     const corps: Dict = { session_id: sid, type, ref: charge["ref"] };
     for (const by of BY_ACT) corps[by] = charge[by];
     Object.assign(corps, {
       text: v || null,
       value: v || null,
       key: v || null,
-      ...waitPayload(a["wait_after"]),
+      ...waitPayload(a.wait_after),
     });
-    if (a["option_label"]) corps["option_label"] = a["option_label"];
-    if (a["option_value"]) corps["option_value"] = a["option_value"];
+    if (a.option_label) corps["option_label"] = a.option_label;
+    if (a.option_value) corps["option_value"] = a.option_value;
     if (typeof charge["nth"] === "number") corps["nth"] = charge["nth"];
-    if (a["strict"] === true) corps["strict"] = true;
+    if (a.strict === true) corps["strict"] = true;
     if (geste === "upload") {
-      const f = await fichiersUpload(a["files"], o.appel.username);
+      const f = await fichiersUpload(a.files, o.appel.username);
       if ("refus" in f) return f.refus;
       corps["files"] = f.fichiers;
     }
     if (direction) corps["direction"] = direction;
-    if (veritePy(amount)) corps["amount"] = amount;
-    if (estDict(a["position"])) corps["position"] = a["position"];
+    if (amount !== 0) corps["amount"] = amount;
+    if (a.position !== null) corps["position"] = a.position;
     if (geste === "drag") {
-      const vers = mergeTarget(a["to"] as string, "");
+      const vers = mergeTarget(a.to, "");
       if (vers) {
         corps["to"] = byNonNuls(vers);
         const selVers = dslToSelector(vers);
         if (selVers) corps["target_selector"] = selVers;
-      } else if (!(direction || veritePy(amount)))
+      } else if (!(direction || amount !== 0))
         return errPw("drag_destination_required", "", {
           message: "drag needs WHERE to drop.",
           fix: "pw_act(session_id, action='drag', target='css=#a', to='css=#b') — or direction=/amount= for an offset.",
@@ -269,7 +280,7 @@ export function pwAct(s: ServicesBrowser) {
         s.journal.warn(`[ax-hook] hook exception: ${messageErreur(e)}`);
       }
     }
-    return client.finishAct(r, sid, observe, a["max_items"]);
+    return client.finishAct(r, sid, observe, a.max_items);
   };
 }
 
@@ -350,22 +361,22 @@ async function apprendreEtapes(s: ServicesBrowser, ax: Base, actions: Dict[], r:
 
 /** `pw_chain` : étapes traduites et jouées en un aller-retour (`/chain`), étapes qui ont navigué apprises (mémoire AX), page jointe au résultat. */
 export function pwChain(s: ServicesBrowser) {
-  return async (a: Dict, ctx: ContexteAppel, brut: Dict): Promise<unknown> => {
-    const o = await ouvrirAppel(ctx, s, a["session_id"]);
+  return async (a: ChainArgs, ctx: ContexteAppel, brut: Dict): Promise<unknown> => {
+    const o = await ouvrirAppel(ctx, s, a.session_id);
     if (o.refus !== null) return o.refus;
     const { client, ax } = o.appel;
-    const actions = (Array.isArray(brut["actions"]) ? brut["actions"] : a["actions"]) as Dict[];
+    const actions = (Array.isArray(brut["actions"]) ? brut["actions"] : a.actions) as Dict[];
     if (!actions.length) return errPw("actions[] required", "pass a non-empty list of action steps");
     const r = await client.req("POST", "/chain", {
       json: {
-        session_id: a["session_id"],
+        session_id: a.session_id,
         actions: actions.map(etape),
-        stop_on_error: a["stop_on_error"],
-        screenshot_on_fail: a["screenshot_on_fail"],
+        stop_on_error: a.stop_on_error,
+        screenshot_on_fail: a.screenshot_on_fail,
       },
       timeout: Math.max(client.delaiS, 60),
     });
     if (ax !== null) await apprendreEtapes(s, ax, actions, r);
-    return client.finishAct(r, a["session_id"] as string, a["observe"] as boolean, a["max_items"]);
+    return client.finishAct(r, a.session_id, a.observe, a.max_items);
   };
 }

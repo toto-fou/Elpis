@@ -103,7 +103,11 @@ describe("H-02 : index de session avant l'effacement d'une sortie", () => {
       idUtilisateur: async (nom: string) =>
         Number((await t.base.get<{ id: number }>("SELECT id FROM users WHERE username = ?", [nom]))?.id),
     };
-    const trouve = await sessionSearch(dep, { username: "alice", chatId: SESSION }, { query: JETON });
+    const trouve = await sessionSearch(
+      dep,
+      { username: "alice", chatId: SESSION },
+      { query: JETON, limit: 5, ref: null },
+    );
     expect(trouve["ok"]).toBe(true);
     const matches = trouve["matches"] as Dict[];
     expect(matches.length).toBe(1);

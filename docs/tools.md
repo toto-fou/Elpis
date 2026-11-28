@@ -36,7 +36,7 @@ do), `retryable`, plus structured context
 `context_config.json › errors.<code>`.
 
 **Output budgets** (env): `TOOL_TEXT_BUDGET` (6000 chars), `TOOL_LINES_BUDGET`
-(400 lines), `TOOL_LIST_BUDGET` (50 items). Every truncation leaves a parsable
+(400 lines). Every truncation leaves a parsable
 marker saying what was omitted and how to get the rest — a tool result
 is **permanent** context for the rest of the run.
 

@@ -7,13 +7,10 @@ import {
   ErreurJsonPy,
   ErreurLecturePy,
   estDict,
-  getPy,
   HttpError,
-  poserCle,
   pyJsonLoads,
   pyJsonLoadsOctets,
   reprPy,
-  veritePy,
 } from "@elpis/common";
 import { creerIdentite, IDENTITY_HEADER, sign } from "@elpis/security";
 import type { Identity } from "@elpis/security";
@@ -22,6 +19,7 @@ import { base } from "../base";
 import { journal } from "../journal";
 import type { Journal } from "../journal";
 import type { SandboxHost } from "./hotes";
+import { appliedNetworkProfile } from "./host-replies-schema";
 
 export { profilReseauDesReglages as resolveNetworkProfileId };
 
@@ -103,10 +101,8 @@ export async function enregistrerChoixBac(
   j: Journal = journal("sandbox-relay"),
 ): Promise<void> {
   try {
-    const d = pyJsonLoadsOctets(corps);
-    const mode = getPy(d, "mode");
-    const profil = getPy(d, "network_profile_id");
-    if (!veritePy(getPy(d, "ok")) || mode !== "docker" || typeof profil !== "string") return;
+    const profil = appliedNetworkProfile(pyJsonLoadsOctets(corps));
+    if (profil === null) return;
     const profils = new Set(chargerConfigBac().network_profiles.map((p) => p.id));
     const refus = (): void => j.warn(`profil ${reprPy(profil)} de l'hôte non enregistré (uid=${uid})`);
     if (!profils.has(profil)) return refus();
@@ -118,8 +114,8 @@ export async function enregistrerChoixBac(
       const reglages = reglagesAEcrire(uid, ligne.settings_json);
       const impose = storedSettingsFromText(ligne.settings_json, uid).forced_network_profile_id.trim();
       if (profils.has(impose) && impose !== profil) return refus();
-      poserCle(reglages, "sandbox_mode", mode);
-      poserCle(reglages, "network_profile_id", profil);
+      reglages["sandbox_mode"] = "docker";
+      reglages["network_profile_id"] = profil;
       await x.run("UPDATE users SET settings_json=? WHERE id=?", [reglagesEnJson(reglages), uid]);
     });
   } catch (e) {

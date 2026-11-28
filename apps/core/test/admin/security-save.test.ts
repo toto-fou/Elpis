@@ -10,7 +10,10 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
+import { HttpError } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { validerMotDePasse } from "../../src/accounts/aides";
 
 import { creerFamilleAdminSecurite } from "../../src/admin/routes-securite";
 import { appTest, journalMuet } from "../aides";
@@ -149,5 +152,34 @@ describe("session revocation: only global_min_ts is written", () => {
     const session = (saved()["security"] as { session: Record<string, unknown> }).session;
     expect(Object.keys(session).sort()).toEqual(["global_min_ts", "idle_timeout_sec", "n"]);
     expect([session["idle_timeout_sec"], session["n"], saved()["x"]]).toEqual(["x", null, 1]);
+  });
+});
+
+describe("password policy: a cleared field no longer breaks every password request", () => {
+  it("min_length stored as an empty text, require_* stored as words", () => {
+    const check = (password: string, policy: unknown): number => {
+      try {
+        validerMotDePasse(password, { security: { password_policy: policy } });
+        return 200;
+      } catch (e) {
+        return e instanceof HttpError ? e.statusCode : 500;
+      }
+    };
+    expect(check("a", { min_length: "" })).toBe(200);
+    expect(check("a", { min_length: null })).toBe(200);
+    expect(check("a", { require_uppercase: "false" })).toBe(200);
+    expect(check("abc", { min_length: "4" })).toBe(400);
+    expect(check("abc", { min_length: "x" })).toBe(400);
+    expect(check("abcdefghijkl", { min_length: "x", require_numbers: "x" })).toBe(400);
+    expect(check("Abcdefghijk1", { min_length: "x", require_numbers: "x", require_special: "x" })).toBe(400);
+    expect(
+      check("Abcdefghij1!", {
+        min_length: "x",
+        require_numbers: "x",
+        require_special: "x",
+        require_uppercase: "x",
+        require_lowercase: "x",
+      }),
+    ).toBe(200);
   });
 });

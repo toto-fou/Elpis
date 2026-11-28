@@ -8,7 +8,7 @@ const HOSTS: [unknown, string][] = [
   [true, "127.0.0.1"],
   [false, "0.0.0.0"],
   [undefined, "0.0.0.0"],
-  ["false", "127.0.0.1"],
+  ["false", "0.0.0.0"],
 ];
 
 describe("bind host and security.https.enabled", () => {

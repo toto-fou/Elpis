@@ -104,7 +104,7 @@ const SESSION_ROWS: Record<string, [unknown, unknown][]> = {
     [600, 600],
     ["600", 600],
     [5.5, 5],
-    [null, 1],
+    [null, 0],
     ["x", 1],
     [true, 1],
   ],
@@ -137,7 +137,7 @@ const SESSION_ROWS: Record<string, [unknown, unknown][]> = {
     [0, 0],
     [1.5, 1.5],
     ["2.5", 2.5],
-    [null, 9007199254740991],
+    [null, 0],
     ["x", 9007199254740991],
     [true, 9007199254740991],
   ],
@@ -295,18 +295,18 @@ const POLICY_ROWS: [unknown, unknown][] = [
   [{}, true],
   [{ min_length: 8 }, false],
   [{ min_length: "8" }, false],
-  [{ min_length: null }, false],
+  [{ min_length: null }, true],
   [{ min_length: "x" }, false],
   [{ min_length: 8.5 }, false],
   [{ min_length: 0 }, true],
-  [{ require_uppercase: "false" }, false],
+  [{ require_uppercase: "false" }, true],
   [{ require_uppercase: true }, false],
   [{ require_special: 1 }, false],
-  [{ require_numbers: [] }, true],
-  [{ require_lowercase: "" }, true],
-  [null, false],
-  [[], false],
-  ["x", false],
+  [{ require_numbers: [] }, false],
+  [{ require_lowercase: "" }, false],
+  [null, true],
+  [[], true],
+  ["x", true],
 ];
 /** Stored `app_info` → the `instance_named` fact. */
 const NAME_ROWS: [unknown, unknown][] = [
@@ -377,7 +377,7 @@ const REMOTE_ROWS: [unknown, unknown][] = [
 ];
 
 describe("overview facts: what each stored form gives", () => {
-  it("password policy empty (an unreadable policy is not reported as empty)", async () => {
+  it("password policy empty (an unreadable rule counts as a rule)", async () => {
     const shown: unknown[] = [];
     for (const [form] of POLICY_ROWS) {
       const r = await fact("securite", { security: { password_policy: form } });
@@ -385,7 +385,7 @@ describe("overview facts: what each stored form gives", () => {
     }
     expect(shown).toEqual(POLICY_ROWS.map(([, e]) => e));
     expect(((await fact("securite", {})) as Dict)["policy_empty"]).toBe(true);
-    expect(((await fact("securite", { security: null })) as Dict)["policy_empty"]).toBe(false);
+    expect(((await fact("securite", { security: null })) as Dict)["policy_empty"]).toBe(true);
   });
 
   it("instance named", async () => {

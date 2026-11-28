@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/tool-arguments-agreement.ts — checks a tool's argument schema against the JSON Schema published to the model (names, values of each published type and enum, defaults, required and unknown arguments, `null` where published); the tests of each family call it. */
+/** packages/mcp-tools/test/tool-arguments-agreement.ts — checks a tool's argument schema against the JSON Schema published to the model (names, values of each published type and enum, defaults, required and unknown arguments, `null` where published; values of the other types, `null` elsewhere and text outside an enum refused; the lax forms accepted); the tests of each family call it. */
 import { isDeepStrictEqual } from "node:util";
 
 import type { Dict } from "@elpis/common";
 
-import { readToolArguments } from "../src/tool-arguments-schema";
+import { choiceValues, readToolArguments } from "../src/tool-arguments-schema";
 import type { ToolArgumentsSchema } from "../src/tool-arguments-schema";
 
 const isObject = (v: unknown): v is Dict => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** The published variants of a property: its `anyOf` branches, or itself. */
 const variants = (p: Dict): Dict[] => (Array.isArray(p["anyOf"]) ? p["anyOf"].filter(isObject) : [p]);
+
+/** The JSON types a property is published with (`null` included). */
+const typesOf = (p: Dict): Set<string> =>
+  new Set(variants(p).flatMap((b) => [b["type"]].flat().filter((t): t is string => typeof t === "string")));
 
 /** A value the published schema of `p` allows: its first enum value, its default, its minimum, else one of its first non-null type. */
 function sample(p: Dict): unknown {
@@ -25,6 +29,27 @@ function sample(p: Dict): unknown {
   if (type === "object") return {};
   return "x";
 }
+
+/** One value of each JSON type, none of them a lax form of another type. */
+const PROBES: readonly (readonly [string, unknown])[] = [
+  ["string", "__probe__"],
+  ["integer", 7],
+  ["number", 1.5],
+  ["boolean", true],
+  ["array", []],
+  ["object", {}],
+];
+
+/** The lax forms every family reads for a published type (the boundary's `integer()`, `number()`, `boolean()`), built from a published value. */
+const LAX: Readonly<Record<string, (published: unknown) => readonly unknown[]>> = {
+  integer: (v) => [String(v), ` ${String(v)} `, `${String(v)}.0`],
+  number: (v) => [String(v)],
+  boolean: () => ["true", "no", 1, 0],
+};
+
+/** Whether a probe of JSON type `probe` is a value of one of the `published` types (an integer is a number). */
+const allowed = (probe: string, published: ReadonlySet<string>): boolean =>
+  published.has(probe) || (probe === "integer" && published.has("number"));
 
 const UNKNOWN = "__unpublished_argument__";
 
@@ -57,6 +82,7 @@ export function argumentsDisagreements(published: unknown, schema: ToolArguments
   }
   for (const k of Object.keys(props).filter((x) => declared.includes(x))) {
     const p = property(k);
+    const enumValues = Array.isArray(p["enum"]) ? p["enum"] : null;
     if (!required.includes(k) && Object.hasOwn(p, "default")) {
       const absent: unknown = parsed.value[k];
       if (!isDeepStrictEqual(absent, p["default"]))
@@ -64,14 +90,35 @@ export function argumentsDisagreements(published: unknown, schema: ToolArguments
           `${k}: absent gives ${JSON.stringify(absent)}, published default ${JSON.stringify(p["default"])}`,
         );
     }
-    const values = new Set([sample(p), ...(Array.isArray(p["enum"]) ? p["enum"] : [])]);
-    if (variants(p).some((b) => b["type"] === "null")) values.add(null);
+    const types = typesOf(p);
+    const values = new Set([sample(p), ...(enumValues ?? [])]);
+    if (types.has("null")) values.add(null);
     for (const v of values) {
       const r = read({ ...base, [k]: v });
       if (!r.ok) out.push(`${k}: published value ${JSON.stringify(v)} refused`);
-      else if (Array.isArray(p["enum"]) && p["enum"].includes(v) && r.value[k] !== v)
+      else if (enumValues?.includes(v) === true && r.value[k] !== v)
         out.push(`${k}: published value ${JSON.stringify(v)} read as ${JSON.stringify(r.value[k])}`);
     }
+    const accepts = (v: unknown): boolean => read({ ...base, [k]: v }).ok;
+    const refusedForms: unknown[] = [];
+    if (types.size > 0 && !types.has("null")) refusedForms.push(null);
+    for (const [type, probe] of PROBES) if (types.size > 0 && !allowed(type, types)) refusedForms.push(probe);
+    const items = isObject(p["items"]) ? typesOf(p["items"]) : new Set<string>();
+    if (types.has("array") && items.size > 0)
+      refusedForms.push(...PROBES.filter(([type]) => !allowed(type, items)).map(([, probe]) => [probe]));
+    if (enumValues !== null) {
+      refusedForms.push("__not_listed__");
+      for (const v of enumValues.filter((x): x is string => typeof x === "string"))
+        refusedForms.push(...[` ${v}`, v.toUpperCase()].filter((x) => !enumValues.includes(x)));
+      const choices = choiceValues(schema.shape[k]!);
+      if (choices !== undefined && !isDeepStrictEqual(new Set(choices), new Set(enumValues)))
+        out.push(`${k}: schema values ${JSON.stringify(choices)}, published ${JSON.stringify(enumValues)}`);
+    }
+    for (const v of refusedForms)
+      if (accepts(v)) out.push(`${k}: ${JSON.stringify(v)} accepted, not published`);
+    for (const type of types)
+      for (const v of enumValues === null ? (LAX[type]?.(sample(p)) ?? []) : [])
+        if (!accepts(v)) out.push(`${k}: lax form ${JSON.stringify(v)} refused`);
   }
   const extra = read({ ...base, [UNKNOWN]: 1 });
   const refusesUnknown = !extra.ok && extra.issues.some((i) => i.problem === "unknown");

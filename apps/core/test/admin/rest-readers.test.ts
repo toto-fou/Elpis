@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { brancherJournal } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -428,7 +429,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
     { name: "a", access: "list", allowed_users: ["bob", " ", 5, null, "carol"] },
     {
       changed: ["a"],
-      written: { name: "a", access: "list", allowed_users: ["bob", "carol", "zed", 5, null] },
+      written: { name: "a", access: "list", allowed_users: ["5", "None", "bob", "carol", "zed"] },
     },
   ],
   [
@@ -441,11 +442,11 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "list", allowed_users: "bob" },
-    { changed: [], written: { name: "a", access: "list", allowed_users: "bob" } },
+    { changed: ["a"], written: { name: "a", access: "list", allowed_users: ["b", "o", "zed"] } },
   ],
   [
     { name: "a", access: "LIST", allowed_users: [] },
-    { changed: ["a"], written: { name: "a", access: "LIST", allowed_users: ["zed"] } },
+    { changed: [], written: { name: "a", access: "LIST", allowed_users: [] } },
   ],
   [
     { name: "a", access: "all", allowed_users: [] },
@@ -453,7 +454,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: 5, allowed_users: [] },
-    { changed: ["a"], written: { name: "a", access: 5, allowed_users: ["zed"] } },
+    { changed: [], written: { name: "a", access: 5, allowed_users: [] } },
   ],
   [
     { name: "a", access: null, allowed_users: [] },
@@ -465,7 +466,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
   ],
   [
     { name: "a", access: "x", allowed_users: [] },
-    { changed: ["a"], written: { name: "a", access: "x", allowed_users: ["zed"] } },
+    { changed: [], written: { name: "a", access: "x", allowed_users: [] } },
   ],
   [
     { name: 5, access: "list", allowed_users: [] },
@@ -484,7 +485,7 @@ const DESKTOP_ROWS: [unknown, unknown][] = [
 ];
 
 const DESKTOP_SHAPES: [unknown, unknown][] = [
-  ["x", []],
+  ["x", "AttributeError"],
   [null, []],
   [[], []],
   [{ targets: null }, []],
@@ -574,5 +575,24 @@ describe("desktop machines of an account", () => {
       shown.push(await outcome(() => definirAccesBureau("zed", new Set(["a"]))));
     }
     expect(shown).toEqual(DESKTOP_SHAPES.map(([, e]) => e));
+  });
+});
+
+describe("saved database target: the pending target is not reported as the live setting", () => {
+  it("an unreadable pending port leaves no warning under database.port", () => {
+    const warnings: string[] = [];
+    brancherJournal(() => ({
+      debug: () => undefined,
+      info: () => undefined,
+      warn: (...a: unknown[]) => void warnings.push(a.join(" ")),
+      error: () => undefined,
+    }));
+    try {
+      store({ database: { pending: { port: "x", host: "p", backend: "postgres" } } });
+      expect(saved({})["pending"]).toBe(true);
+      expect(warnings.filter((w) => w.includes("database.port"))).toEqual([]);
+    } finally {
+      brancherJournal(null);
+    }
   });
 });

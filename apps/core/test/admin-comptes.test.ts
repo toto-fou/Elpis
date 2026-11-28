@@ -66,81 +66,6 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/admin-comptes.json", impor
   sorties: Sortie[];
 };
 
-/** Recorded steps that read differently now (the desktop machines are read by the config schema): the keys of the result that differ, and why. */
-const DESKTOP_DIFFERENCES: Readonly<Record<number, readonly [Partial<Sortie>, string]>> = {
-  68: [
-    {
-      corps:
-        '{"ok":true,"changed":["vm-01","vm-03","vm-04"],"desktop_targets":[{"name":"vm-01","os":"linux","access":"list","allowed_users":["bob","dave","zed"]},{"name":"vm-02","os":"linux","access":"all","allowed_users":[]},{"name":"vm-03","os":"linux","access":"list","allowed_users":["dave"]}]}',
-      audit: [
-        {
-          action: "admin.user.desktop_targets",
-          details: {
-            changed: ["vm-01", "vm-03", "vm-04"],
-            target_user_id: 4,
-            target_username: "dave",
-            targets: ["vm-01", "vm-03"],
-          },
-          service: "admin",
-          ts: 1800000000,
-          user_id: 1,
-          username: "alice",
-        },
-      ],
-      config:
-        '{\n  "app": {\n    "sandbox_quota_mb": 2048\n  },\n  "security": {\n    "password_policy": {\n      "min_length": 8,\n      "require_numbers": true\n    }\n  },\n  "executors": {\n    "network_profiles": [\n      {\n        "id": "isolated",\n        "name": "Isolé",\n        "mode": "none"\n      },\n      {\n        "id": "web",\n        "name": "Web",\n        "mode": "allowlist",\n        "domains": [\n          "example.com"\n        ],\n        "ports": [\n          443\n        ]\n      }\n    ]\n  },\n  "desktop": {\n    "targets": [\n      {\n        "name": "vm-01",\n        "agent_url": "http://10.0.0.1:9",\n        "access": "list",\n        "allowed_users": [\n          "bob",\n          "dave",\n          "zed"\n        ]\n      },\n      {\n        "name": "vm-02",\n        "agent_url": "http://10.0.0.2:9"\n      },\n      {\n        "name": "vm-03",\n        "agent_url": "http://10.0.0.3:9",\n        "access": "LIST",\n        "allowed_users": [\n          "dave"\n        ]\n      },\n      {\n        "name": "vm-04",\n        "access": "list",\n        "allowed_users": [\n          7\n        ]\n      }\n    ]\n  }\n}',
-    },
-    "a machine whose access reads as the list (LIST in capitals) is edited; a stored user that is not text stays as stored, not turned into its text",
-  ],
-  74: [
-    {
-      corps:
-        '{"ok":true,"changed":["vm-01"],"desktop_targets":[{"name":"vm-01","os":"linux","access":"list","allowed_users":["dave","zed"]},{"name":"vm-02","os":"linux","access":"all","allowed_users":[]},{"name":"vm-03","os":"linux","access":"list","allowed_users":["dave"]}]}',
-      config:
-        '{\n  "app": {\n    "sandbox_quota_mb": 2048\n  },\n  "security": {\n    "password_policy": {\n      "min_length": 8,\n      "require_numbers": true\n    }\n  },\n  "executors": {\n    "network_profiles": [\n      {\n        "id": "isolated",\n        "name": "Isolé",\n        "mode": "none"\n      },\n      {\n        "id": "web",\n        "name": "Web",\n        "mode": "allowlist",\n        "domains": [\n          "example.com"\n        ],\n        "ports": [\n          443\n        ]\n      }\n    ]\n  },\n  "desktop": {\n    "targets": [\n      {\n        "name": "vm-01",\n        "agent_url": "http://10.0.0.1:9",\n        "access": "list",\n        "allowed_users": [\n          "dave",\n          "zed"\n        ]\n      },\n      {\n        "name": "vm-02",\n        "agent_url": "http://10.0.0.2:9"\n      },\n      {\n        "name": "vm-03",\n        "agent_url": "http://10.0.0.3:9",\n        "access": "LIST",\n        "allowed_users": [\n          "dave"\n        ]\n      },\n      {\n        "name": "vm-04",\n        "access": "list",\n        "allowed_users": [\n          7\n        ]\n      }\n    ]\n  }\n}',
-    },
-    "a machine whose access reads as the list (LIST in capitals) is edited",
-  ],
-  75: [
-    {
-      corps:
-        '{"ok":true,"changed":["vm-01","vm-03"],"desktop_targets":[{"name":"vm-01","os":"linux","access":"list","allowed_users":["zed"]},{"name":"vm-02","os":"linux","access":"all","allowed_users":[]},{"name":"vm-03","os":"linux","access":"list","allowed_users":[]}]}',
-      audit: [
-        {
-          action: "admin.user.desktop_targets",
-          details: {
-            changed: ["vm-01", "vm-03"],
-            target_user_id: 4,
-            target_username: "dave",
-            targets: ["vm-02", "vm-02"],
-          },
-          service: "admin",
-          ts: 1800000000,
-          user_id: 1,
-          username: "alice",
-        },
-      ],
-      config:
-        '{\n  "app": {\n    "sandbox_quota_mb": 2048\n  },\n  "security": {\n    "password_policy": {\n      "min_length": 8,\n      "require_numbers": true\n    }\n  },\n  "executors": {\n    "network_profiles": [\n      {\n        "id": "isolated",\n        "name": "Isolé",\n        "mode": "none"\n      },\n      {\n        "id": "web",\n        "name": "Web",\n        "mode": "allowlist",\n        "domains": [\n          "example.com"\n        ],\n        "ports": [\n          443\n        ]\n      }\n    ]\n  },\n  "desktop": {\n    "targets": [\n      {\n        "name": "vm-01",\n        "agent_url": "http://10.0.0.1:9",\n        "access": "list",\n        "allowed_users": [\n          "zed"\n        ]\n      },\n      {\n        "name": "vm-02",\n        "agent_url": "http://10.0.0.2:9"\n      },\n      {\n        "name": "vm-03",\n        "agent_url": "http://10.0.0.3:9",\n        "access": "LIST",\n        "allowed_users": []\n      },\n      {\n        "name": "vm-04",\n        "access": "list",\n        "allowed_users": [\n          7\n        ]\n      }\n    ]\n  }\n}',
-    },
-    "a stored user that is not text stays as stored, and the machine read as a list is edited",
-  ],
-  76: [
-    {
-      config:
-        '{\n  "app": {\n    "sandbox_quota_mb": 2048\n  },\n  "security": {\n    "password_policy": {\n      "min_length": 8,\n      "require_numbers": true\n    }\n  },\n  "executors": {\n    "network_profiles": [\n      {\n        "id": "isolated",\n        "name": "Isolé",\n        "mode": "none"\n      },\n      {\n        "id": "web",\n        "name": "Web",\n        "mode": "allowlist",\n        "domains": [\n          "example.com"\n        ],\n        "ports": [\n          443\n        ]\n      }\n    ]\n  },\n  "desktop": {\n    "targets": [\n      {\n        "name": "vm-01",\n        "agent_url": "http://10.0.0.1:9",\n        "access": "list",\n        "allowed_users": [\n          "carol",\n          "zed"\n        ]\n      },\n      {\n        "name": "vm-02",\n        "agent_url": "http://10.0.0.2:9"\n      },\n      {\n        "name": "vm-03",\n        "agent_url": "http://10.0.0.3:9",\n        "access": "LIST",\n        "allowed_users": []\n      },\n      {\n        "name": "vm-04",\n        "access": "list",\n        "allowed_users": [\n          7\n        ]\n      }\n    ]\n  }\n}',
-    },
-    "a stored user that is not text stays as stored",
-  ],
-  127: [
-    {
-      config:
-        '{\n  "app": {\n    "sandbox_quota_mb": 2048\n  },\n  "security": {\n    "password_policy": {\n      "min_length": 8,\n      "require_numbers": true\n    }\n  },\n  "executors": {\n    "network_profiles": [\n      {\n        "id": "isolated",\n        "name": "Isolé",\n        "mode": "none"\n      },\n      {\n        "id": "web",\n        "name": "Web",\n        "mode": "allowlist",\n        "domains": [\n          "example.com"\n        ],\n        "ports": [\n          443\n        ]\n      }\n    ]\n  },\n  "desktop": {\n    "targets": [\n      {\n        "name": "vm-01",\n        "agent_url": "http://10.0.0.1:9",\n        "access": "list",\n        "allowed_users": [\n          "zed"\n        ]\n      },\n      {\n        "name": "vm-02",\n        "agent_url": "http://10.0.0.2:9"\n      },\n      {\n        "name": "vm-03",\n        "agent_url": "http://10.0.0.3:9",\n        "access": "LIST",\n        "allowed_users": []\n      },\n      {\n        "name": "vm-04",\n        "access": "list",\n        "allowed_users": [\n          7\n        ]\n      }\n    ]\n  }\n}',
-    },
-    "a stored user that is not text stays as stored",
-  ],
-};
-
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 /** Écart voulu (relecture M1) : un reset de mot de passe réussi publie aussi la révocation du compte, que le Python omet. */
@@ -361,14 +286,13 @@ describe.each(MOTEURS)("console : comptes, groupes, clients OAuth (%s)", (moteur
         : attendu;
       // A quota above 2^53 MiB is read as a plain number by the stored settings schema.
       const body = attenduNormalise.corps;
-      const expected0 =
+      const expected =
         typeof body === "string" && e.u === "/api/admin/users-with-groups"
           ? {
               ...attenduNormalise,
               corps: body.replace("12345678901234567890123", "12345678901234567741440"),
             }
           : attenduNormalise;
-      const expected = { ...expected0, ...DESKTOP_DIFFERENCES[i]?.[0] };
       expect(res, `étape ${i} : ${JSON.stringify(e).slice(0, 160)}`).toEqual(expected);
     }
   });

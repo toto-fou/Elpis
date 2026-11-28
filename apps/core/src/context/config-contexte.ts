@@ -113,7 +113,7 @@ export class ContextConfig {
     return this.view.tool_gating.enabled;
   }
 
-  /** Vrai si une catégorie listée dans `tool_gating.gated` (`keyword:a,b`) n'a aucun de ses mots-clés dans le texte ; un gate illisible la garde masquée. */
+  /** True when a category of `tool_gating.gated` (`keyword:a,b`) has none of its keywords in the text; an unreadable gate keeps it gated. */
   categoryGatedOut(category: string | null | undefined, keywordsText: string | null = ""): boolean {
     if (!category || !this.gatingEnabled()) return false;
     const gated = this.view.tool_gating.gated;

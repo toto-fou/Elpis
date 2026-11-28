@@ -292,6 +292,17 @@ describe.skipIf(!PYTHON)("fs tools: codecs and the since filter", () => {
       await s.close();
     }
   });
+
+  it("a cutoff on a whole second, as the result text writes it", async () => {
+    writeFileSync(work("a.txt"), "x\n");
+    const s = await session("fs");
+    try {
+      const text = (await s.call("list_files", { path: ".", since: "1735689600" })).text;
+      expect(text).toMatch(/"since_cutoff": ?1735689600\.0[,}]/u);
+    } finally {
+      await s.close();
+    }
+  });
 });
 
 describe.skipIf(!PYTHON)("code outline: failures shown as an error element", () => {

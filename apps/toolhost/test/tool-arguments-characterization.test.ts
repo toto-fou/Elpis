@@ -405,7 +405,10 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     expect(checked).toBe(1615);
   });
 
-  it("an enum takes its exact values only (no case folding, no trim, no null)", async () => {
+  /** Enums read in any case with surrounding white space ignored, as the edit tool always read them. */
+  const FOLDED = new Set(["edit_file.action", "edit_file.position"]);
+
+  it("an enum takes its exact values only (no case folding, no trim, no null), edit_file's action and position aside", async () => {
     let checked = 0;
     for (const name of SAMPLED) {
       const base = requiredBase(name);
@@ -416,7 +419,10 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
         for (const v of values) expect(await outcome(name, base, param, JSON.stringify(v))).toBe(v);
         const first = values.find((v) => v !== "") ?? "";
         const otherCase = first === first.toUpperCase() ? first.toLowerCase() : first.toUpperCase();
-        for (const form of [otherCase, ` ${first}`, null, 1, true])
+        const folded = FOLDED.has(`${name}.${param}`);
+        for (const form of [otherCase, ` ${first}`])
+          if (folded) expect(await outcome(name, base, param, JSON.stringify(form))).toBe(first);
+        for (const form of folded ? [null, 1, true] : [otherCase, ` ${first}`, null, 1, true])
           expect(
             await outcome(name, base, param, JSON.stringify(form)),
             `${name}.${param} = ${form}`,
@@ -446,11 +452,12 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
         expectedFor("read_file", expected),
       );
     const edits: Table = [
-      ['[{"old_str": "a", "new_str": 1.0}]', [{ old_str: "a", new_str: 1 }]],
-      [
-        '[{"old_str": "a", "end_line": 12345678901234567890}]',
-        [{ old_str: "a", end_line: Number(12345678901234567890n) }],
-      ],
+      ['[{"action": "insert", "new_str": "a"}]', [{ action: "insert", new_str: "a" }]],
+      ['[{"action": " Insert ", "start_line": "2", "x": 1}]', [{ action: "insert", start_line: 2 }]],
+      ['[{"action": "insert", "start_line": 2.0}]', [{ action: "insert", start_line: 2 }]],
+      ['[{"action": "insert", "count": null}]', [{ action: "insert", count: null }]],
+      ['[{"old_str": "a", "new_str": 1.0}]', refused("required", "text")],
+      ['[{"action": "replace", "end_line": 12345678901234567890}]', refused("an integer")],
       ["[]", []],
       ['["a", "b"]', refused("dict_type", "dict_type")],
       ['{"old_str": "a"}', refused("list_type")],

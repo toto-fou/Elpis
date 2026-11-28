@@ -159,33 +159,32 @@ describe.skipIf(!PYTHON)("edit_file multi: malformed edits of the batch", () => 
         expect(r.error).toBe(true);
         return r.text;
       };
-      expect(await multi({ action: 5 })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: \'int\' object has no attribute \'strip\'"}',
+      const refusal = (message: string): Dict => ({
+        ok: false,
+        error: "invalid_argument",
+        message: `edit_file: ${message}`,
+        fix: "Call edit_file again with these arguments corrected.",
+      });
+      const ACTIONS =
+        'one of "str_replace", "str_replace_ctx", "regex", "insert", "delete", "replace", "anchor", "indent"';
+      expect(JSON.parse(await multi({ action: 5 }))).toEqual(
+        refusal(`edits.0.action: expected ${ACTIONS}, got 5`),
       );
-      expect(await multi({ action: "str_replace", old_str: 5, new_str: "x" })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: old_str must be str, not int"}',
+      expect(JSON.parse(await multi({ action: "str_replace", old_str: 5, new_str: "x" }))).toEqual(
+        refusal("edits.0.old_str: expected text, got 5"),
       );
-      expect(await multi({ action: "regex", pattern: "t", flags: 7 })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: \'int\' object has no attribute \'lower\'"}',
+      expect(JSON.parse(await multi({ action: "regex", pattern: "t", flags: 7 }))).toEqual(
+        refusal("edits.0.flags: expected text, got 7"),
       );
-      expect(await multi({ action: "anchor", anchor_str: "one", position: 3, content: "z" })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: \'int\' object has no attribute \'lower\'"}',
-      );
-      for (const edit of [
-        { action: "replace", start_line: "abc", end_line: 2, content: "x" },
-        { action: "replace", start_line: 1, end_line: "zz", content: "x" },
-      ]) {
-        const text = await multi(edit);
-        const bad = edit.start_line === "abc" ? "abc" : "zz";
-        expect(JSON.parse(text)).toEqual({
-          ok: false,
-          error: "invalid_integer",
-          message: `edit #1 (index 0) failed: invalid literal for int() with base 10: '${bad}'`,
-          fix: "All edits aborted; file unchanged. Fix the failing edit and retry.",
-          failed_index: 0,
-          applied_so_far: [],
-        });
-      }
+      expect(
+        JSON.parse(await multi({ action: "anchor", anchor_str: "one", position: 3, content: "z" })),
+      ).toEqual(refusal('edits.0.position: expected one of "before", "after", got 3'));
+      expect(
+        JSON.parse(await multi({ action: "replace", start_line: "abc", end_line: 2, content: "x" })),
+      ).toEqual(refusal('edits.0.start_line: expected an integer, got "abc"'));
+      expect(
+        JSON.parse(await multi({ action: "replace", start_line: 1, end_line: "zz", content: "x" })),
+      ).toEqual(refusal('edits.0.end_line: expected an integer, got "zz"'));
     } finally {
       await s.close();
     }

@@ -46,13 +46,14 @@ import { utilisateur } from "../accounts/routes";
 import {
   boolParam,
   contentDisposition,
+  formList,
   lireFormulaire,
   parseBody,
   parseInput,
   parseParams,
+  receivedFile,
   textParam,
 } from "@elpis/http";
-import type { Formulaire, ValeurFormulaire } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { getUsernameById } from "@elpis/auth";
 import { config, pyJoin, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
@@ -78,13 +79,6 @@ const PLAFOND_LECTURE = 256 * 1024;
 const ERRNO_IGNORES = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 const UTF8_REMPLACEMENT = new TextDecoder("utf-8", { ignoreBOM: true });
 
-/** A file part of a multipart form, as `lireFormulaire` gives it. */
-const receivedFile = z.object({
-  filename: z.string(),
-  contentType: z.string(),
-  chemin: z.string(),
-  taille: z.number(),
-});
 const importForm = z.object({ file: receivedFile });
 const folderForm = z.object({ files: z.array(receivedFile), paths: z.array(z.string()) });
 
@@ -244,12 +238,6 @@ async function scopeEtDestination(base: Base, uid: number, brut: string): Promis
     return [scope, racineSkillsGlobale()];
   }
   return [scope, await dossierPerso(uid)];
-}
-
-/** Every value of a multipart list field; none at all is an absent field. */
-function listeFormulaire(f: Formulaire, nom: string): ValeurFormulaire[] | undefined {
-  const valeurs = f.getAll(nom);
-  return valeurs.length === 0 ? undefined : valeurs;
 }
 
 /** Paramètres de requête communs aux deux imports. */
@@ -533,8 +521,8 @@ export function creerFamilleSkills(dep: DependancesSkills): Famille {
           const formulaire = await lireFormulaire(req);
           const options = optionsImport(req);
           const { files, paths } = parseInput("body", folderForm, {
-            files: listeFormulaire(formulaire, "files"),
-            paths: listeFormulaire(formulaire, "paths"),
+            files: formList(formulaire, "files"),
+            paths: formList(formulaire, "paths"),
           });
           const [scope, dest] = await scopeEtDestination(base, uid, options.scope);
           if (files.length !== paths.length)

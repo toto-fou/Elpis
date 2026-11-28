@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { HttpError, messageErreurOs, texteUtf8 } from "@elpis/common";
 
 import type { Famille } from "../routes";
-import { lireFormulaire, valeursFormulaire } from "@elpis/http";
+import { lireFormulaire, parseInput, receivedFile } from "@elpis/http";
+import { z } from "zod";
 import type { CoreModule } from "../core-module";
 import type { Base } from "@elpis/db";
 import { getAllUsers } from "@elpis/auth";
@@ -17,6 +18,9 @@ import { brancherInvalidationOutils, brancherOutilsMcp } from "./mcp/clients";
 
 export const MAX_EXTRACTION = 2 * 1024 * 1024;
 
+/** The text-extraction form: one file part. */
+const extractForm = z.object({ file: receivedFile });
+
 export const familleOutils: Famille = {
   nom: "outils",
   routes: [
@@ -26,9 +30,7 @@ export const familleOutils: Famille = {
       processus: ["main"],
       acces: "session",
       traiter: async (req) => {
-        const { file } = valeursFormulaire(await lireFormulaire(req), {
-          file: { type: "fichier", requis: true },
-        });
+        const { file } = parseInput("body", extractForm, { file: (await lireFormulaire(req)).get("file") });
         if (file.taille > MAX_EXTRACTION)
           throw new HttpError(
             413,

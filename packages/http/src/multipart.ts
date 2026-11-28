@@ -9,8 +9,7 @@ import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
-import { ErreurValidation, HttpError } from "./erreurs";
-import type { ErreurPydantic } from "./erreurs";
+import { HttpError } from "./erreurs";
 
 export const MAX_CHAMPS = 1000;
 export const MAX_FICHIERS = 1000;
@@ -263,55 +262,6 @@ export function lireFormulaire(
     formulaires.set(requete, f);
   }
   return f;
-}
-
-export interface ParametreFormulaire {
-  readonly type: "fichier" | "texte";
-  readonly requis: boolean;
-}
-
-type ValeurDe<P extends ParametreFormulaire> = P["type"] extends "fichier"
-  ? P["requis"] extends true
-    ? FichierRecu
-    : FichierRecu | null
-  : P["requis"] extends true
-    ? string
-    : string | null;
-
-/** Paramètres `File(...)` / `Form(...)` d'une route : un seul 422 groupé dans l'ordre de la spec ; "" vaut absent comme dans FastAPI. */
-export function valeursFormulaire<S extends Readonly<Record<string, ParametreFormulaire>>>(
-  f: Formulaire,
-  spec: S,
-): { [K in keyof S]: ValeurDe<S[K]> } {
-  const erreurs: ErreurPydantic[] = [];
-  const sortie: Record<string, ValeurFormulaire | null> = {};
-  for (const [nom, p] of Object.entries(spec)) {
-    const v = f.get(nom);
-    if (v === undefined || v === "") {
-      if (p.requis) erreurs.push({ type: "missing", loc: ["body", nom], msg: "Field required", input: null });
-      sortie[nom] = null;
-    } else if (p.type === "fichier" && typeof v === "string") {
-      const erreur: ErreurPydantic & { ctx: unknown } = {
-        type: "value_error",
-        loc: ["body", nom],
-        msg: "Value error, Expected UploadFile, received: <class 'str'>",
-        input: v,
-        ctx: { error: {} },
-      };
-      erreurs.push(erreur);
-    } else if (p.type === "texte" && typeof v !== "string") {
-      erreurs.push({
-        type: "string_type",
-        loc: ["body", nom],
-        msg: "Input should be a valid string",
-        input: { filename: v.filename, size: v.taille },
-      });
-    } else {
-      sortie[nom] = v;
-    }
-  }
-  if (erreurs.length) throw new ErreurValidation(erreurs);
-  return sortie as { [K in keyof S]: ValeurDe<S[K]> };
 }
 
 /** `save_upload_bounded` : copie plafonnée vers une destination neuve (création exclusive, aucun lien suivi) ; au-delà, destination supprimée et 413 en Mo entiers. */

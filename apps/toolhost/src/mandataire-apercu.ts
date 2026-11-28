@@ -131,7 +131,8 @@ const portSchema = z.object({ port: intParam() });
 function segments(requete: FastifyRequest): Segments {
   const decode = cheminDecode(requete);
   const pvs = MOTIF_PVS.exec(decode);
-  const m = (pvs ?? MOTIF_PREVIEW.exec(decode)) as RegExpExecArray;
+  const m = pvs ?? MOTIF_PREVIEW.exec(decode);
+  if (m === null) throw new HttpError(404, "Not Found");
   const { port } = parseInput("path", portSchema, { port: pvs ? pvs[2] : m[1] });
   if (pvs) exigerJetonCanonique(pvs[1] ?? "");
   return {
@@ -324,7 +325,6 @@ export function creerFamilleMandataireApercu(ctx: ContexteMandataire): Famille {
       {
         methode: ["GET", "HEAD", "POST"],
         chemin: CHEMIN_PREVIEW,
-        motifsStarlette: [MOTIF_PREVIEW],
         processus: ["toolhost"],
         acces: "enveloppe",
         traiter: (req, rep) => traiter(ctx, req, rep),
@@ -332,7 +332,6 @@ export function creerFamilleMandataireApercu(ctx: ContexteMandataire): Famille {
       {
         methode: ["GET", "HEAD", "POST", "OPTIONS"],
         chemin: CHEMIN_PVS,
-        motifsStarlette: [MOTIF_PVS],
         processus: ["toolhost"],
         acces: "enveloppe",
         traiter: (req, rep) => traiter(ctx, req, rep),

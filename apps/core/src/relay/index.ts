@@ -22,7 +22,7 @@ import { entetesRelais } from "./identite";
 import { guardRevalidation } from "./revalidation-guard";
 import { ConnexionWs, fermee, fermerBorne } from "./ws";
 import type { PreparationWs } from "./ws";
-import { decouperCible } from "@elpis/http";
+import { cheminDecode, decouperCible } from "@elpis/http";
 
 export const AUCUN_HOTE = "aucun hôte d'outils déclaré : mcp.json › sandboxHosts";
 export const SANS_JETON = "hôte d'outils sans jeton de service";
@@ -53,11 +53,6 @@ export interface Relais {
 function estRouteApercu(requete: FastifyRequest): boolean {
   const motif = requete.routeOptions.url ?? "";
   return PREVIEW_PREFIXES.some((p) => motif.startsWith(p));
-}
-
-/** Chemin décodé comme `scope["path"]`. */
-function cheminDecode(requete: FastifyRequest): string {
-  return percentDecode(decouperCible(requete.originalUrl).chemin);
 }
 
 /** Identité du chemin d'aperçu (décodé), ou celle de la session posée par la garde. */
@@ -250,7 +245,6 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
   const relais: Relais = {
     famille: {
       nom: "relais",
-      intercepteur: true,
       contexte,
       routes: [
         ...RELAY_PREFIXES.flatMap((p) => routes(p, "session")),

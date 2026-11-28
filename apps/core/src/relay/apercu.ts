@@ -4,12 +4,12 @@ import { createHash, createHmac } from "node:crypto";
 
 import { integerFromText } from "@elpis/common";
 import { config } from "@elpis/config";
+import { routeIntrouvable } from "@elpis/http";
 import { egauxEnTempsConstant } from "@elpis/security";
 
 import { utilisateur } from "../accounts/routes";
 import type { Famille } from "../routes";
 import { CHEMIN_JETON_APERCU, PREVIEW_PREFIXES } from "./chemins";
-import { routeIntrouvable } from "@elpis/http";
 
 export const TTL_S = 3600;
 
@@ -107,11 +107,12 @@ export const familleJetonApercu: Famille = {
       },
     },
     {
+      // Without it these methods would fall to the relay's `/api/sandbox/*` wildcard and be forwarded to the tool host.
       methode: ["HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       chemin: CHEMIN_JETON_APERCU,
       processus: ["main"],
       acces: "public",
-      motifsStarlette: [],
+      corps: { limite: 0, avant: () => false },
       traiter: routeIntrouvable,
     },
   ],

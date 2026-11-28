@@ -17,15 +17,15 @@ import {
   skinDetail,
 } from "../appearance/skins";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { ErreurValidation, HttpError } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import {
   boolParam,
   lireFormulaire,
   parseBody,
   parseInput,
   parseParams,
+  receivedFile,
   textParam,
-  valeursFormulaire,
 } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 
@@ -62,8 +62,8 @@ function idDe(req: FastifyRequest): string {
   return parseParams(req, { path: { skin_id: textParam() } }).path.skin_id;
 }
 
-/** Text fields of the import form: `overwrite` is a boolean word, absent or empty meaning false. */
-const IMPORT_FIELDS = z.object({ overwrite: boolParam().optional() });
+/** The import form: `file` (required) and `overwrite`: `overwrite` is a boolean word, absent or empty meaning false. */
+const IMPORT_FORM = z.object({ file: receivedFile, overwrite: boolParam().optional() });
 
 /** `await file.read(MAX_ZIP_BYTES + 1)` : au plus un octet de plus que le plafond, l'import refuse alors l'archive. */
 async function lireBorne(f: FichierRecu, max: number): Promise<Buffer> {
@@ -77,28 +77,15 @@ async function lireBorne(f: FichierRecu, max: number): Promise<Buffer> {
   }
 }
 
-/** `file` (required) and `overwrite` of the import form: one 422 listing both fields' failures. */
+/** `file` and `overwrite` of the import form: one 422 listing both fields' failures. */
 async function formulaireImport(req: FastifyRequest): Promise<{ fichier: FichierRecu; overwrite: boolean }> {
   const f = await lireFormulaire(req);
-  const erreurs: ErreurValidation["erreurs"][number][] = [];
-  let fichier: FichierRecu | null = null;
-  let overwrite = false;
-  try {
-    fichier = valeursFormulaire(f, { file: { type: "fichier", requis: true } }).file;
-  } catch (e) {
-    if (!(e instanceof ErreurValidation)) throw e;
-    erreurs.push(...e.erreurs);
-  }
   const brut = f.get("overwrite");
-  try {
-    overwrite =
-      parseInput("body", IMPORT_FIELDS, { overwrite: brut === "" ? undefined : brut }).overwrite ?? false;
-  } catch (e) {
-    if (!(e instanceof ErreurValidation)) throw e;
-    erreurs.push(...e.erreurs);
-  }
-  if (erreurs.length > 0 || fichier === null) throw new ErreurValidation(erreurs);
-  return { fichier, overwrite };
+  const { file, overwrite } = parseInput("body", IMPORT_FORM, {
+    file: f.get("file"),
+    overwrite: brut === "" ? undefined : brut,
+  });
+  return { fichier: file, overwrite: overwrite ?? false };
 }
 
 export function creerFamilleAdminSkins(): Famille {

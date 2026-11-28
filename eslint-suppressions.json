@@ -21,17 +21,12 @@
   },
   "apps/core/src/accounts/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/accounts/suppression.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/src/admin/aides.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
     }
   },
   "apps/core/src/admin/bac.ts": {
@@ -80,11 +75,6 @@
     }
   },
   "apps/core/src/admin/routes-identite.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/admin/routes-skins.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -907,7 +897,7 @@
   },
   "apps/core/src/tools/routes.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/tools/todo/ecriture.ts": {
@@ -1028,11 +1018,6 @@
   "apps/core/src/web/routes.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/test/admin-aides.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "apps/core/test/admin-comptes.test.ts": {
@@ -1529,11 +1514,6 @@
       "count": 7
     }
   },
-  "apps/core/test/multipart.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/notifications.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -1846,12 +1826,12 @@
   },
   "apps/toolhost/src/files/archives.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/src/files/ecriture.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "apps/toolhost/src/files/historique.ts": {
@@ -2593,11 +2573,6 @@
       "count": 1
     }
   },
-  "packages/auth/src/comptes.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/auth/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 9
@@ -3218,11 +3193,6 @@
       "count": 23
     }
   },
-  "packages/http/src/multipart.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/http/src/pydantic.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -3234,11 +3204,6 @@
     }
   },
   "packages/http/src/reponses.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "packages/http/src/routeur-starlette.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -3361,11 +3326,6 @@
   "packages/mcp/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 7
-    }
-  },
-  "packages/mcp/src/invalidation.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "packages/mcp/src/manifeste.ts": {

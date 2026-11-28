@@ -557,12 +557,6 @@ async function proprietesAnnoncees(eng: EngineRef, modelId: string): Promise<Dic
   };
 }
 
-/** Les deux routes Starlette derrière le joker `/api/llm/models/*` (`{model_id:path}` = `.*` de Python, saut de ligne exclu). */
-const MOTIFS_MODELE: readonly RegExp[] = [
-  /^\/api\/llm\/models\/[^\n]*\/props$/,
-  /^\/api\/llm\/models\/[^\n]*\/effective-params$/,
-];
-
 /** `GET /api/llm/models/{model_id:path}/…` : le joker de Starlette est gourmand, le suffixe se lit à la fin. */
 async function routeModele(dep: DependancesLlm, req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
   const { path, query } = parseParams(req, {
@@ -1007,14 +1001,12 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
     methode: "GET" | "POST" | "PUT" | "DELETE",
     chemin: string,
     traiter: (req: FastifyRequest, rep: FastifyReply) => unknown,
-    motifsStarlette?: readonly RegExp[],
   ) => ({
     methode,
     chemin,
     processus: ["main"] as const,
     acces: "session" as const,
     traiter,
-    ...(motifsStarlette ? { motifsStarlette } : {}),
   });
   return {
     nom: "llm",
@@ -1026,7 +1018,7 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
       route("POST", "/api/llm/connectors/:cid/test", (req) => testerConnecteur(dep, req)),
       route("GET", "/api/llm/connectors/:cid/models", (req) => modelesDuConnecteur(dep, req)),
       route("GET", "/api/llm/models", (req, rep) => listerModeles(dep, req, rep)),
-      route("GET", "/api/llm/models/*", (req, rep) => routeModele(dep, req, rep), MOTIFS_MODELE),
+      route("GET", "/api/llm/models/*", (req, rep) => routeModele(dep, req, rep)),
       route("GET", "/api/llm/health", async (req, rep) => {
         utilisateur(req);
         const sante = await getLlmHealth();

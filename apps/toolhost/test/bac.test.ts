@@ -216,13 +216,13 @@ describe("/api/sandbox/me", () => {
       403,
       {
         detail:
-          "Votre profil réseau est imposé par l'administrateur ('isolated') et ne peut pas être changé ici.",
+          'Votre profil réseau est imposé par l\'administrateur ("isolated") et ne peut pas être changé ici.',
       },
     ]);
     const r400 = await requete("POST", "/api/sandbox/me", { network_profile_id: "zzz" });
     expect([r400.statusCode, r400.json()]).toEqual([
       400,
-      { detail: "Profil réseau 'zzz' introuvable. Disponibles : ['isolated', 'web', 'lan']" },
+      { detail: 'Profil réseau "zzz" introuvable. Disponibles : ["isolated","web","lan"]' },
     ]);
     const rMode = await requete("POST", "/api/sandbox/me", { mode: { a: [1, true] } });
     expect([rMode.statusCode, rMode.json()]).toEqual([
@@ -234,7 +234,7 @@ describe("/api/sandbox/me", () => {
       },
     ]);
     const rText = await requete("POST", "/api/sandbox/me", { mode: "folder2" });
-    expect(rText.json()).toEqual({ detail: "mode doit être 'docker' (reçu 'folder2')" });
+    expect(rText.json()).toEqual({ detail: "mode doit être 'docker' (reçu \"folder2\")" });
     const unreadable = await requete("POST", "/api/sandbox/me", "{pas du json");
     expect([unreadable.statusCode, unreadable.json()]).toEqual([400, { detail: "Corps JSON invalide." }]);
     expect((await requete("POST", "/api/sandbox/me", [1])).statusCode).toBe(422);

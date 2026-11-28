@@ -439,19 +439,19 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
       "git_query",
       { repo: "/abs", action: "status" },
       "repo_not_relative",
-      "repo must be a RELATIVE path, not absolute. Got: '/abs'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.",
+      "repo must be a RELATIVE path, not absolute. Got: \"/abs\". Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.",
     ],
     [
       "git_query",
       { repo: "a/../b", action: "status" },
       "repo_traversal",
-      "repo path may not contain '..' (path traversal). Got: 'a/../b'.",
+      "repo path may not contain '..' (path traversal). Got: \"a/../b\".",
     ],
     [
       "git_query",
       { repo: "nope", action: "status" },
       "repo_not_found",
-      "Repo not found: nope. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path='nope') or via git_action(action='init', repo='nope').",
+      "Repo not found: nope. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path=\"nope\") or via git_action(action='init', repo=\"nope\").",
     ],
     [
       "git_query",
@@ -459,49 +459,49 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
       "ref_cannot_start_with",
       "ref cannot start with '-'",
     ],
-    ["git_query", { repo: "proj", action: "show", target: "a b" }, "invalid_ref", "Invalid ref: 'a b'"],
-    ["git_query", { repo: "proj", action: "log", target: "a;b" }, "invalid_ref", "Invalid ref: 'a;b'"],
+    ["git_query", { repo: "proj", action: "show", target: "a b" }, "invalid_ref", 'Invalid ref: "a b"'],
+    ["git_query", { repo: "proj", action: "log", target: "a;b" }, "invalid_ref", 'Invalid ref: "a;b"'],
     [
       "git_query",
       { repo: "proj", action: "read", target: "../x" },
       "invalid_path",
-      "Invalid path: '../x'. '..' (path traversal) is blocked. Use only paths inside the repo root.",
+      "Invalid path: \"../x\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
     ],
     [
       "git_query",
       { repo: "proj", action: "read", target: "/etc/passwd" },
       "invalid_path",
-      "Invalid path: '/etc/passwd'. Use a path RELATIVE to the repo root, not absolute. Try path='etc/passwd' instead.",
+      "Invalid path: \"/etc/passwd\". Use a path RELATIVE to the repo root, not absolute. Try path='etc/passwd' instead.",
     ],
     [
       "git_action",
       { repo: "proj", action: "switch", branch: "-x" },
       "invalid_branch_name",
-      "Invalid branch name: '-x'",
+      'Invalid branch name: "-x"',
     ],
     [
       "git_action",
       { repo: "proj", action: "stage", paths: ["~/x"] },
       "invalid_path",
-      "Invalid path: '~/x'. Tilde expansion is not performed; pass a path relative to the repo root.",
+      'Invalid path: "~/x". Tilde expansion is not performed; pass a path relative to the repo root.',
     ],
     [
       "git_action",
       { repo: "proj", action: "stage", paths: ["a:b"] },
       "invalid_path",
-      "Invalid path: 'a:b'. Colons are not permitted in paths (possible scheme prefix or Windows drive).",
+      'Invalid path: "a:b". Colons are not permitted in paths (possible scheme prefix or Windows drive).',
     ],
     [
       "git_action",
       { repo: "proj", action: "stage", paths: ["-x"] },
       "invalid_path",
-      "Invalid path: '-x'. Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './-x' if the file genuinely starts with a dash.",
+      "Invalid path: \"-x\". Paths starting with '-' are blocked (could be misinterpreted as a CLI flag). Try './-x' if the file genuinely starts with a dash.",
     ],
     [
       "git_write",
       { repo: "proj", action: "write", path: "../x", content: "a" },
       "invalid_path",
-      "Invalid path: '../x'. '..' (path traversal) is blocked. Use only paths inside the repo root.",
+      "Invalid path: \"../x\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
     ],
     [
       "git_start_work",
@@ -541,7 +541,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
         expect(JSON.parse(r.text), repo).toEqual({
           ok: false,
           error: "repo_not_relative",
-          message: `repo must be a RELATIVE path, not absolute. Got: '${repo}'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
+          message: `repo must be a RELATIVE path, not absolute. Got: "${repo}". Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
         });
       }
       for (const into of ["~", "~/x", "~root", "~no_such_account_x", "~é/x"]) {
@@ -559,7 +559,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
         ok: false,
         error: "repo_not_found",
         message:
-          "Repo not found: a/~b. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path='a/~b') or via git_action(action='init', repo='a/~b').",
+          "Repo not found: a/~b. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path=\"a/~b\") or via git_action(action='init', repo=\"a/~b\").",
       });
     } finally {
       await s.close();
@@ -575,7 +575,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
         ok: false,
         error: "bad_path",
         message: "bad_path",
-        fix: "Invalid path: '../x'. '..' (path traversal) is blocked. Use only paths inside the repo root.",
+        fix: "Invalid path: \"../x\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
         path: "../x",
       });
     } finally {
@@ -683,10 +683,10 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
       "path required — pass a path RELATIVE to the repo root, e.g. path='src/main.py' or path='README.md'",
     );
     expect(refuse(() => fichierDuDepot("proj", "..")).message).toBe(
-      "Invalid path: '..'. '..' (path traversal) is blocked. Use only paths inside the repo root.",
+      "Invalid path: \"..\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
     );
     expect(refuse(() => fichierDuDepot("", "a/../../b")).message).toBe(
-      "Invalid path: 'a/../../b'. '..' (path traversal) is blocked. Use only paths inside the repo root.",
+      "Invalid path: \"a/../../b\". '..' (path traversal) is blocked. Use only paths inside the repo root.",
     );
     expect(refuse(() => fichierDuDepot("", ".")).message).toBe("path outside repo");
     expect(refuse(() => rejeter(["git", "a;b"])).message).toBe("Shell chars forbidden in git args");
@@ -726,7 +726,7 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
     );
     expect(e).toBeInstanceOf(ToolRefusal);
     expect((e as Error).message).toBe(
-      "repo must be a RELATIVE path, not absolute. Got: '~no_such_account_x/p'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.",
+      "repo must be a RELATIVE path, not absolute. Got: \"~no_such_account_x/p\". Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.",
     );
     expect(stats).not.toHaveBeenCalled();
   });

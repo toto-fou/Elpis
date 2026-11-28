@@ -8,12 +8,8 @@ import {
   ErreurJsonPy,
   ErreurPython,
   estDict,
-  getPy,
-  intPy,
   pyJsonLoads,
-  strPy,
   texteJsonPy,
-  veritePy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -31,6 +27,7 @@ import { entetesRelais } from "../relay/identite";
 import { brancherTravail, dateZip } from "./sauvegarde";
 import type { PortTravail } from "./sauvegarde";
 import { ZIP64_LIMIT } from "./zip-disque";
+import { readStreamError, readUploadReply, readWorkEntry, readWorkSummary } from "./work-reply-schema";
 import type { EcrivainZip } from "./zip-disque";
 
 /** Bornes données à l'hôte : la copie se fait en flux, rien n'est gardé en mémoire. */
@@ -120,7 +117,8 @@ class FluxHote implements AsyncIterable<Buffer | Dict> {
         this.fin = estDict(fin) ? fin : {};
         return;
       } else if (Object.hasOwn(corps, "error")) {
-        throw new ErreurTravail(strPy(corps["error"]), strPy(getPy(corps, "message") ?? ""));
+        const { code, message } = readStreamError(corps);
+        throw new ErreurTravail(code, message);
       } else {
         yield corps;
       }
@@ -138,7 +136,10 @@ class FluxHote implements AsyncIterable<Buffer | Dict> {
 function detailHote(statut: number, contenu: Uint8Array): string {
   const detail = bestEffort(
     "[backup] read host refusal detail",
-    () => getPy(pyJsonLoads(texteJsonPy(contenu)), "detail"),
+    () => {
+      const corps = pyJsonLoads(texteJsonPy(contenu));
+      return estDict(corps) ? corps["detail"] : undefined;
+    },
     (e) => e instanceof ErreurJsonPy || e instanceof ErreurPython,
   );
   return typeof detail === "string" && detail ? detail : `HTTP ${statut}`;
@@ -182,15 +183,26 @@ async function copierFlux(
 ): Promise<Dict> {
   const it = flux[Symbol.asyncIterator]();
   let courant = await it.next();
+  let discarded = false;
   while (!courant.done) {
     const x = courant.value;
-    if (Buffer.isBuffer(x)) throw new ErreurTravail("bad_response", "octets hors d'une entrée");
+    if (Buffer.isBuffer(x)) {
+      if (!discarded) throw new ErreurTravail("bad_response", "octets hors d'une entrée");
+      courant = await it.next();
+      continue;
+    }
     if (!Object.hasOwn(x, "entry")) {
       courant = await it.next();
       continue;
     }
-    const entree = strPy(x["entry"]);
-    const taille = Number(x["size"]);
+    const announced = readWorkEntry(x);
+    discarded = announced === null;
+    if (announced === null) {
+      incomplets.push("une entrée illisible de l'hôte — non sauvegardée");
+      courant = await it.next();
+      continue;
+    }
+    const { entry: entree, size: taille } = announced;
     let ecrits = 0;
     const corps = async function* (): AsyncGenerator<Buffer> {
       for (;;) {
@@ -209,8 +221,8 @@ async function copierFlux(
       await zip.ajouterFlux(
         {
           nom: `${arcroot}/${entree}`,
-          dateHeure: dateZip(Number(x["mtime_ns"]) / 1e9),
-          attributsExternes: (0o100000 | (Number(x["mode"]) & 0o7777)) * 0x10000,
+          dateHeure: dateZip(announced.mtime_ns / 1e9),
+          attributsExternes: (0o100000 | (announced.mode & 0o7777)) * 0x10000,
           forceZip64: taille >= ZIP64_LIMIT,
         },
         corps(),
@@ -257,12 +269,7 @@ async function envoyerFichier(
     const brut = Buffer.from(await r.body.arrayBuffer());
     if (r.statusCode === 413) return { ok: false, code: "too_large", status: 413 };
     if (r.statusCode !== 200) return { ok: false, code: AGENT_ABSENT, status: 0 };
-    const d = pyJsonLoads(texteJsonPy(brut));
-    return {
-      ok: veritePy(getPy(d, "ok")),
-      code: strPy(getPy(d, "code") ?? ""),
-      status: intPy(getPy(d, "status") ?? 0),
-    };
+    return readUploadReply(pyJsonLoads(texteJsonPy(brut)));
   } catch (e) {
     warnThrottled("[backup] work file upload to tool host failed", e);
     return { ok: false, code: AGENT_ABSENT, status: 0 };
@@ -295,12 +302,11 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
         await flux?.fermer();
         skipped.push(...incomplets.map((i) => `${arcroot}/${i}`));
       }
-      const omis = Array.isArray(fin["skipped"]) ? fin["skipped"] : [];
-      for (const o of omis)
-        if (estDict(o)) skipped.push(`${arcroot}/${strPy(getPy(o, "path"))} — ${strPy(getPy(o, "error"))}`);
-      const reste = intPy(veritePy(fin["omitted"]) ? fin["omitted"] : 0) - omis.length;
+      const summary = readWorkSummary(fin);
+      for (const o of summary.skipped) skipped.push(`${arcroot}/${o.path} — ${o.error}`);
+      const reste = summary.omitted - summary.skipped.length;
       if (reste > 0) skipped.push(`${arcroot} — ${reste} autre(s) entrée(s) omise(s)`);
-      if (veritePy(fin["truncated"]))
+      if (summary.truncated)
         skipped.push(`${arcroot} — sauvegarde tronquée (${BACKUP_WORK_MAX_ENTREES} entrées au plus)`);
       return true;
     },

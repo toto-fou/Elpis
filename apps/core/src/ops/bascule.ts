@@ -7,23 +7,22 @@ import {
   bestEffort,
   ecrireSecret,
   ErreurPython,
-  intPy,
   isErrno,
   modePartage,
   pyJsonDumps,
   pyJsonLoads,
-  strPy,
   veritePy,
   warnThrottled,
 } from "@elpis/common";
 import {
   config,
   CONFIG_ILLISIBLE,
-  configView,
+  configFile,
+  integerFromText,
   DB_BACKENDS_RETIRED,
   lireConfigDisque,
-  readConfigJson,
   sousVerrouConfigJson,
+  trimWhiteSpace,
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
@@ -64,29 +63,26 @@ function get(d: unknown, cle: string): unknown {
   return estDict(d) && Object.hasOwn(d, cle) ? d[cle] : undefined;
 }
 
-/** `int(x or 0)` ; une valeur illisible vaut 0 comme les `except (TypeError, ValueError)` du Python. */
+/** An integer of the maintenance flag or the job card: a finite number's integer part, 0 for anything else. */
 function entier(v: unknown): number {
-  return (
-    bestEffort(
-      "[db-switch] read integer",
-      () => intPy(veritePy(v) ? v : 0),
-      (e) => e instanceof ErreurPython,
-    ) ?? 0
-  );
+  return typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0;
 }
 
-/** `int(x or 0)` sans repli : une génération illisible lève (500) comme en Python. */
-function entierStrict(v: unknown): number {
-  return intPy(veritePy(v) ? v : 0);
+/** `database.generation` of the raw config.json before it is incremented: absent or null is 0, an integer or integer text is itself, anything else raises (a lower generation must never be published). */
+function storedGeneration(v: unknown): number {
+  if (v === undefined || v === null) return 0;
+  const n = typeof v === "string" ? integerFromText(v) : v;
+  if (typeof n === "number" && Number.isSafeInteger(n)) return n;
+  throw new ErreurPython("ValueError", "database.generation is not an integer");
 }
 
 export function processGeneration(): number {
-  return entier(config.DB_GENERATION);
+  return config.DB_GENERATION;
 }
 
 /** Génération publiée dans config.json. */
 export function currentGeneration(): number {
-  return entier(get(get(configView(), "database") ?? {}, "generation"));
+  return configFile().database.generation;
 }
 
 /** Drapeau de maintenance : `null` absent, `{}` présent mais illisible. */
@@ -110,7 +106,7 @@ export function maintenanceActive(): boolean {
   const cible = entier(get(d, "generation"));
   if (!cible) return enCours();
   if (processGeneration() >= cible) return false;
-  return veritePy(get(d, "published")) || currentGeneration() >= cible || enCours();
+  return get(d, "published") === true || currentGeneration() >= cible || enCours();
 }
 
 /** `MaintenanceASGI` : 503 sur les requêtes qui écrivent pendant une bascule (hors base, authentification et canal interne), état relu au plus une fois par seconde. */
@@ -154,7 +150,8 @@ function lireJob(): Dict {
 
 function pidVivant(pid: unknown): boolean {
   try {
-    process.kill(intPy(pid), 0);
+    if (typeof pid !== "number" || !Number.isSafeInteger(pid) || pid <= 0) return false;
+    process.kill(pid, 0);
     return true;
   } catch (e) {
     return (e as { code?: unknown }).code === "EPERM";
@@ -203,14 +200,7 @@ export function savePassword(motDePasse: string, pending = false): void {
 
 /** Mot de passe de la cible enregistrée sans bascule (aucun pour un moteur retiré), ou "". */
 export function pendingPassword(): string {
-  const pending = get(get(readConfigJson(), "database") ?? {}, "pending") ?? {};
-  if (
-    DB_BACKENDS_RETIRED.includes(
-      strPy(get(pending, "backend") || "")
-        .trim()
-        .toLowerCase(),
-    )
-  )
+  if (DB_BACKENDS_RETIRED.includes(trimWhiteSpace(configFile().database.pending.backend).toLowerCase()))
     return "";
   return (
     bestEffort(
@@ -240,7 +230,7 @@ export async function writeDatabaseConfig(cible: Dict, bascule: boolean): Promis
       db["pending"] = pending;
       if (veritePy(cible["password"])) savePassword(String(cible["password"]), true);
       writeConfigJson(cfg);
-      return entierStrict(db["generation"]);
+      return storedGeneration(db["generation"]);
     }
     if (cible["backend"] !== "sqlite") {
       for (const k of CONN_KEYS) if (!vide(cible[k])) db[k] = cible[k];
@@ -250,7 +240,7 @@ export async function writeDatabaseConfig(cible: Dict, bascule: boolean): Promis
       rmSync(cheminMotDePasse(true), { force: true });
     }
     db["backend"] = cible["backend"];
-    const generation = entierStrict(db["generation"]) + 1;
+    const generation = storedGeneration(db["generation"]) + 1;
     db["generation"] = generation;
     writeConfigJson(cfg);
     return generation;

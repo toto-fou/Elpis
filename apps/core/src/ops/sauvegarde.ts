@@ -17,8 +17,8 @@ import type { BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { bestEffort, ErreurPython, estDossierPy, estFichierPy, existePy, veritePy } from "@elpis/common";
-import { config, liveConfigValue, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { bestEffort, ErreurPython, estDossierPy, estFichierPy, existePy } from "@elpis/common";
+import { config, configFile, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import Database from "better-sqlite3";
 
@@ -472,7 +472,7 @@ async function construire(
             { backend: "sqlite", path: snap },
             journal ? { journal } : {},
           );
-          if (!veritePy(rep["ok"])) {
+          if (rep["ok"] !== true) {
             const ecarts = Array.isArray(rep["mismatches"]) ? rep["mismatches"].map(String) : [];
             throw new Error(ecarts.join("; ") || "vérification");
           }
@@ -540,7 +540,7 @@ async function construire(
       await ajouterChemin(config.SKINS_DIR, "user_skins");
       await ajouterChemin(config.USER_SKILLS_DIR, "user_skills");
       // Journal de sécurité archivé avec la sauvegarde complète, jamais restauré par-dessus le journal en place.
-      if (options.inclureAudit ?? veritePy(liveConfigValue("backup.include_audit", true))) {
+      if (options.inclureAudit ?? configFile().backup.include_audit) {
         const dossierAudit = etatEcritureAudit().dossier;
         try {
           critiques.push(dossierAudit);

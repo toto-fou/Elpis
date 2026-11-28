@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/captures.ts — captures servies par l'hôte (shared_infra/routes/tools.py) : JPEG et PNG du service navigateur du bac du compte, à son seul propriétaire. */
 import { HttpError } from "@elpis/common";
-import { entrees, py } from "@elpis/http";
+import { parseParams, textParam } from "@elpis/http";
 import { getPwSessionOwner, requeteService } from "@elpis/browser";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -49,7 +49,7 @@ async function servirCapture(
   req: FastifyRequest,
   rep: FastifyReply,
 ): Promise<FastifyReply> {
-  const { filename } = entrees(req, { path: { filename: py.str() } }).path;
+  const { filename } = parseParams(req, { path: { filename: textParam() } }).path;
   const sid = sessionDeLaCapture(filename);
   const attendu = req.identite?.username ?? `user_${Math.trunc(req.identite?.user_id ?? 0)}`;
   const proprietaire = await getPwSessionOwner(sid);

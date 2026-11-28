@@ -2,7 +2,7 @@
 /** apps/toolhost/src/socle.ts — routes propres de l'hôte (toolhost/app.py) : `/health` ouvert, `/manifest` et la session d'historique ouverte par main au login. */
 import { arrondiPy, pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { entrees, py } from "@elpis/http";
+import { parseParams, textParam } from "@elpis/http";
 import { FAMILY_NAMES } from "@elpis/mcp";
 import type { FastifyReply } from "fastify";
 
@@ -129,8 +129,8 @@ export function creerFamilleSocle(ctx: ContexteSocle): Famille {
         processus: ["toolhost"],
         acces: "enveloppe",
         traiter: (req, rep) => {
-          const q = entrees(req, {
-            query: { transport: py.str().defaut("http"), base_url: py.str().defaut("") },
+          const q = parseParams(req, {
+            query: { transport: textParam().default("http"), base_url: textParam().default("") },
           }).query;
           return reponseJson(rep, manifeste(ctx, q.transport, q.base_url));
         },

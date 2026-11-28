@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";
+import { parseToolArguments } from "@elpis/mcp-tools";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { SessionCalcul } from "../src/files/calcul-execution";
@@ -17,6 +18,8 @@ import {
   ordonnerMulti,
   verifierRegexSure,
 } from "../src/mcp/fs/edition";
+import { editFileArgumentsSchema } from "../src/mcp/fs/fs-arguments-schema";
+import type { Edit } from "../src/mcp/fs/fs-arguments-schema";
 import { ErreurPyRe } from "@elpis/common";
 import {
   cleParcours,
@@ -60,7 +63,23 @@ const RECORDED_NAME = {
 const fil = new SessionCalcul();
 afterAll(() => fil.fermer());
 
-async function sortieTs(texte: string, edit: Dict): Promise<Sortie> {
+/** The items of a batch as edit_file reads them, or `null` when the argument boundary refuses one. */
+function readEdits(edits: readonly unknown[]): Edit[] | null {
+  const r = parseToolArguments("edit_file", editFileArgumentsSchema, { path: "x", action: "multi", edits });
+  return r.ok ? r.value.edits : null;
+}
+
+/** Recorded rows whose edit the argument boundary refuses before the engine sees it (`invalid_argument`): an unknown action, a position other than before/after, a count that is no integer. */
+const REFUSED_EDITS: readonly Dict[] = [
+  { action: "frobnicate" },
+  { action: "anchor", anchor_str: "def", position: "middle", content: "x" },
+  { action: "str_replace", old_str: "same", new_str: "S", count: "deux" },
+];
+
+/** Recorded batches the argument boundary refuses: start_line "x", end_line "y", an item that is no object. */
+const REFUSED_BATCHES = [5, 6, 8];
+
+async function sortieTs(texte: string, edit: Edit): Promise<Sortie> {
   try {
     return { ok: await appliquerEdition(texte, edit, fil) };
   } catch (e) {
@@ -78,10 +97,18 @@ function enPoints(texte: string, i: number): number {
 }
 
 describe("_apply_one_edit (vecteurs)", () => {
+  it("the rows refused at the argument boundary are exactly the retired ones", () => {
+    const refused = V.editions.filter((c) => readEdits([c.edit]) === null).map((c) => c.edit);
+    expect(refused).toHaveLength(27);
+    for (const e of refused) expect(REFUSED_EDITS).toContainEqual(e);
+  });
+
   it.each(V.editions.map((c, i) => [i, JSON.stringify(c.edit).slice(0, 80), c] as const))(
     "%i %s",
     async (_i, _n, c) => {
-      const sortie = await sortieTs(c.texte, c.edit);
+      const edit = readEdits([c.edit])?.[0];
+      if (edit === undefined) return;
+      const sortie = await sortieTs(c.texte, edit);
       const python =
         ("erreur" in c.sortie && ["PatternError", "IndexError"].includes(c.sortie.erreur)) ||
         ("valueerror" in c.sortie && /^(regex: bad pattern|anchor: bad regex) \(/u.test(c.sortie.valueerror));
@@ -101,10 +128,16 @@ describe("_apply_one_edit (vecteurs)", () => {
 });
 
 describe("_order_multi_edits (vecteurs)", () => {
+  it("the batches refused at the argument boundary are exactly the retired ones", () => {
+    expect(V.lots.flatMap((c, i) => (readEdits(c.lot) === null ? [i] : []))).toEqual(REFUSED_BATCHES);
+  });
+
   it.each(V.lots.map((c, i) => [i, c] as const))("lot %i", (_i, c) => {
+    const edits = readEdits(c.lot);
+    if (edits === null) return;
     let sortie: unknown;
     try {
-      sortie = { ordre: ordonnerMulti(c.lot).map(([i]) => i) };
+      sortie = { ordre: ordonnerMulti(edits).map(([i]) => i) };
     } catch (e) {
       sortie = { valueerror: (e as Error).message };
     }

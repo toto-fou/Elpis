@@ -159,33 +159,32 @@ describe.skipIf(!PYTHON)("edit_file multi: malformed edits of the batch", () => 
         expect(r.error).toBe(true);
         return r.text;
       };
-      expect(await multi({ action: 5 })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: \'int\' object has no attribute \'strip\'"}',
+      const refusal = (message: string): Dict => ({
+        ok: false,
+        error: "invalid_argument",
+        message: `edit_file: ${message}`,
+        fix: "Call edit_file again with these arguments corrected.",
+      });
+      const ACTIONS =
+        'one of "str_replace", "str_replace_ctx", "regex", "insert", "delete", "replace", "anchor", "indent"';
+      expect(JSON.parse(await multi({ action: 5 }))).toEqual(
+        refusal(`edits.0.action: expected ${ACTIONS}, got 5`),
       );
-      expect(await multi({ action: "str_replace", old_str: 5, new_str: "x" })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: old_str must be str, not int"}',
+      expect(JSON.parse(await multi({ action: "str_replace", old_str: 5, new_str: "x" }))).toEqual(
+        refusal("edits.0.old_str: expected text, got 5"),
       );
-      expect(await multi({ action: "regex", pattern: "t", flags: 7 })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: \'int\' object has no attribute \'lower\'"}',
+      expect(JSON.parse(await multi({ action: "regex", pattern: "t", flags: 7 }))).toEqual(
+        refusal("edits.0.flags: expected text, got 7"),
       );
-      expect(await multi({ action: "anchor", anchor_str: "one", position: 3, content: "z" })).toBe(
-        '{"ok": false, "error": "unexpected", "message": "unexpected: \'int\' object has no attribute \'lower\'"}',
-      );
-      for (const edit of [
-        { action: "replace", start_line: "abc", end_line: 2, content: "x" },
-        { action: "replace", start_line: 1, end_line: "zz", content: "x" },
-      ]) {
-        const text = await multi(edit);
-        const bad = edit.start_line === "abc" ? "abc" : "zz";
-        expect(JSON.parse(text)).toEqual({
-          ok: false,
-          error: "invalid_integer",
-          message: `edit #1 (index 0) failed: invalid literal for int() with base 10: '${bad}'`,
-          fix: "All edits aborted; file unchanged. Fix the failing edit and retry.",
-          failed_index: 0,
-          applied_so_far: [],
-        });
-      }
+      expect(
+        JSON.parse(await multi({ action: "anchor", anchor_str: "one", position: 3, content: "z" })),
+      ).toEqual(refusal('edits.0.position: expected one of "before", "after", got 3'));
+      expect(
+        JSON.parse(await multi({ action: "replace", start_line: "abc", end_line: 2, content: "x" })),
+      ).toEqual(refusal('edits.0.start_line: expected an integer, got "abc"'));
+      expect(
+        JSON.parse(await multi({ action: "replace", start_line: 1, end_line: "zz", content: "x" })),
+      ).toEqual(refusal('edits.0.end_line: expected an integer, got "zz"'));
     } finally {
       await s.close();
     }
@@ -513,6 +512,49 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
     }
   });
 
+  it("a repo or an into_path that starts with ~ is refused as a path that is not relative, whatever follows", async () => {
+    const s = await session("git");
+    try {
+      for (const repo of [
+        "~",
+        "~/x",
+        "~/../x",
+        "~root",
+        "~root/x",
+        "~no_such_account_x",
+        "~no_such_account_x/p",
+        "~é",
+      ]) {
+        const r = await s.call("git_query", { repo, action: "status" });
+        expect(r.error, repo).toBe(true);
+        expect(JSON.parse(r.text), repo).toEqual({
+          ok: false,
+          error: "repo_not_relative",
+          message: `repo must be a RELATIVE path, not absolute. Got: '${repo}'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.`,
+        });
+      }
+      for (const into of ["~", "~/x", "~root", "~no_such_account_x", "~é/x"]) {
+        const r = await s.call("git_clone", { url: "https://example.invalid/r.git", into_path: into });
+        expect(r.error, into).toBe(true);
+        expect(JSON.parse(r.text), into).toEqual({
+          ok: false,
+          error: "bad_into_path",
+          message: "bad_into_path",
+          fix: "into_path must be relative + no '..'.",
+        });
+      }
+      const inner = await s.call("git_query", { repo: "a/~b", action: "status" });
+      expect(JSON.parse(inner.text)).toEqual({
+        ok: false,
+        error: "repo_not_found",
+        message:
+          "Repo not found: a/~b. Use git_query(action='repos') to list discoverable repos in your sandbox. To create one: git_clone(url='https://...', into_path='a/~b') or via git_action(action='init', repo='a/~b').",
+      });
+    } finally {
+      await s.close();
+    }
+  });
+
   it("a commit with a refused path reports bad_path with the guard's text as the fix", async () => {
     mkdirSync(work("proj/.git"), { recursive: true });
     const s = await session("git");
@@ -664,14 +706,18 @@ describe.skipIf(!PYTHON)("git guards called directly: the refusal text and its t
     expect((await politique(account, "proj")).protected_branches).toContain("main");
   });
 
-  it("depotSur refuses a tilde repo of an unknown account with the plain Error of the home lookup", async () => {
+  it("depotSur refuses a repo that starts with ~ with the not-relative refusal", async () => {
     const space = new Espace(sandbox.sandboxPath, 7, new AgentClient(sandbox));
+    const stats = vi.spyOn(space, "stats");
     const e = await depotSur(space, "~no_such_account_x/p").then(
       () => null,
-      (x: unknown) => x as Error,
+      (x: unknown) => x,
     );
-    expect(e?.message).toBe("Could not determine home directory.");
-    expect(e?.constructor.name).toBe("Error");
+    expect(e).toBeInstanceOf(ToolRefusal);
+    expect((e as Error).message).toBe(
+      "repo must be a RELATIVE path, not absolute. Got: '~no_such_account_x/p'. Pass just the path within your sandbox, e.g. 'myproject' or 'code/web-app'.",
+    );
+    expect(stats).not.toHaveBeenCalled();
   });
 
   it("an unreachable agent while locating the repo is repo_unavailable with its code", async () => {

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 const todoItem = z.preprocess(
   (v) => (typeof v === "string" ? { content: v } : v),
-  z.object({ content: text(), status: text().nullable().default("") }, "a task"),
+  z.object({ content: text(), status: text().nullable().default("") }),
 );
 
 export const todowriteArgumentsSchema = z.strictObject({ todos: list(todoItem) });

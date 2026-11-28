@@ -27,8 +27,17 @@ const FAMILIES: readonly (readonly [string, readonly ToolDefinition[], number])[
   ["chart", outilsChart(), 30],
 ];
 
-/** Disagreements a tool declares on purpose, by tool then argument, with the reason. */
-const EXPECTED: Readonly<Record<string, Readonly<Record<string, string>>>> = {};
+/** The chart engine reads `data` and every option itself, so those arguments take any value; only `title` and the three flags are read by the family. */
+const CHART_READ_BY_FAMILY = new Set(["title", "horizontal", "show_values", "trend"]);
+
+/** Disagreements declared on purpose, each with its reason: a wider reading than the published schema. */
+function isExpected(tool: string, disagreement: string): boolean {
+  if (!disagreement.endsWith("accepted, not published")) return false;
+  const argument = disagreement.slice(0, disagreement.indexOf(":"));
+  // A todo item may be given as plain text standing for its content.
+  if (tool === "todowrite") return argument === "todos" && disagreement.includes("__probe__");
+  return tool.startsWith("chart_") && !CHART_READ_BY_FAMILY.has(argument);
+}
 
 describe("argument schemas agree with the published tool definitions", () => {
   for (const [family, tools, count] of FAMILIES)
@@ -38,9 +47,8 @@ describe("argument schemas agree with the published tool definitions", () => {
         expect("arguments" in tool, tool.nom).toBe(true);
         if (!("arguments" in tool)) continue;
         const found = argumentsDisagreements((tool.definition as Dict)["inputSchema"], tool.arguments);
-        const allowed = Object.keys(EXPECTED[tool.nom] ?? {});
         expect(
-          found.filter((d) => !allowed.some((a) => d.startsWith(`${a}:`))),
+          found.filter((d) => !isExpected(tool.nom, d)),
           tool.nom,
         ).toEqual([]);
       }

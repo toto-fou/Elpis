@@ -807,11 +807,6 @@
       "count": 10
     }
   },
-  "apps/core/src/memory/mcp.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/memory/migration.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -819,7 +814,7 @@
   },
   "apps/core/src/memory/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 13
+      "count": 12
     }
   },
   "apps/core/src/memory/routes.ts": {
@@ -1372,12 +1367,7 @@
   },
   "apps/core/src/tools/mcp/famille-chart.ts": {
     "elpis/no-python-shim": {
-      "count": 7
-    }
-  },
-  "apps/core/src/tools/mcp/famille-skill.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
+      "count": 5
     }
   },
   "apps/core/src/tools/mcp/routes-oauth.ts": {
@@ -1408,11 +1398,6 @@
   "apps/core/src/tools/todo/ecriture.ts": {
     "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/core/src/tools/todo/mcp.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/src/tools/todo/normalisation.ts": {
@@ -4021,7 +4006,7 @@
   },
   "packages/mcp-tools/src/boite.ts": {
     "elpis/no-python-shim": {
-      "count": 17
+      "count": 15
     }
   },
   "packages/mcp-tools/src/contenu-elide.ts": {

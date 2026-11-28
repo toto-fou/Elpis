@@ -3,6 +3,7 @@
 import "../moteur-environnement";
 
 import type { AddressInfo } from "node:net";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Dict } from "@elpis/common";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -267,17 +268,9 @@ async function call(name: string, json: string): Promise<unknown> {
   return got === null ? { notCalled: r } : { values: plain(got.values), raw: jsonText(got.raw) };
 }
 
-const block = (
-  fn: string,
-  loc: string,
-  msg: string,
-  type: string,
-  input: string,
-  inputType: string,
-): unknown => ({
-  error:
-    `1 validation error for call[${fn}]\n${loc}\n  ${msg} [type=${type}, input_value=${input}, input_type=${inputType}]\n` +
-    `    For further information visit https://errors.pydantic.dev/2.13/v/${type}`,
+/** The correction envelope the model gets back for a refused call. */
+const refusal = (tool: string, message: string): unknown => ({
+  error: `{"ok": false, "error": "invalid_argument", "message": ${JSON.stringify(`${tool}: ${message}`)}, "fix": "Call ${tool} again with these arguments corrected."}`,
 });
 
 describe("families served in process: memory, skill, chart", () => {
@@ -300,37 +293,23 @@ describe("families served in process: memory, skill, chart", () => {
       ],
       [
         '{"action": "ADD", "store": "memory"}',
-        block(
-          "memory",
-          "action",
-          "Input should be 'add', 'replace', 'remove' or 'rewrite'",
-          "literal_error",
-          "'ADD'",
-          "str",
-        ),
+        refusal("memory", 'action: expected one of "add", "replace", "remove", "rewrite", got "ADD"'),
       ],
       [
         '{"action": "add", "store": "Memory"}',
-        block("memory", "store", "Input should be 'memory' or 'user'", "literal_error", "'Memory'", "str"),
+        refusal("memory", 'store: expected one of "memory", "user", got "Memory"'),
       ],
       [
         '{"action": "add", "store": "memory", "content": 5}',
-        block("memory", "content", "Input should be a valid string", "string_type", "5", "int"),
+        refusal("memory", "content: expected text, got 5"),
       ],
-      [
-        '{"action": "add"}',
-        block(
-          "memory",
-          "store",
-          "Missing required argument",
-          "missing_argument",
-          "{'action': 'add'}",
-          "dict",
-        ),
-      ],
+      ['{"action": "add"}', refusal("memory", "store: required")],
       [
         '{"action": "add", "store": "memory", "extra": 1}',
-        block("memory", "extra", "Unexpected keyword argument", "unexpected_keyword_argument", "1", "int"),
+        refusal(
+          "memory",
+          "extra: unknown argument (accepted: action, store, content, target, old_text, title)",
+        ),
       ],
     ];
     for (const [json, expected] of table) expect(await call("memory", json), json).toStrictEqual(expected);
@@ -347,21 +326,8 @@ describe("families served in process: memory, skill, chart", () => {
         '{"query": "x", "limit": 2.0}',
         { values: { query: "x", limit: 2, ref: null }, raw: '{"query":"x","limit":2.0}' },
       ],
-      [
-        '{"query": "x", "limit": 2.7}',
-        block(
-          "session_search",
-          "limit",
-          "Input should be a valid integer, got a number with a fractional part",
-          "int_from_float",
-          "2.7",
-          "float",
-        ),
-      ],
-      [
-        '{"query": "x", "limit": null}',
-        block("session_search", "limit", "Input should be a valid integer", "int_type", "None", "NoneType"),
-      ],
+      ['{"query": "x", "limit": 2.7}', refusal("session_search", "limit: expected an integer, got 2.7")],
+      ['{"query": "x", "limit": null}', refusal("session_search", "limit: expected an integer, got null")],
       [
         '{"query": "x", "ref": "12"}',
         { values: { query: "x", limit: 5, ref: 12 }, raw: '{"query":"x","ref":"12"}' },
@@ -370,10 +336,7 @@ describe("families served in process: memory, skill, chart", () => {
         '{"query": "x", "ref": null}',
         { values: { query: "x", limit: 5, ref: null }, raw: '{"query":"x","ref":null}' },
       ],
-      [
-        '{"query": 5}',
-        block("session_search", "query", "Input should be a valid string", "string_type", "5", "int"),
-      ],
+      ['{"query": 5}', refusal("session_search", "query: expected text, got 5")],
     ];
     for (const [json, expected] of table)
       expect(await call("session_search", json), json).toStrictEqual(expected);
@@ -396,29 +359,10 @@ describe("families served in process: memory, skill, chart", () => {
         `{${base}, "tags": null}`,
         { values: { ...values, tags: null, domain: null }, raw: `{${raw},"tags":null}` },
       ],
-      [
-        `{${base}, "tags": "a"}`,
-        block("skill_save", "tags", "Input should be a valid list", "list_type", "'a'", "str"),
-      ],
-      [
-        `{${base}, "tags": "[\\"a\\"]"}`,
-        block("skill_save", "tags", "Input should be a valid list", "list_type", `'["a"]'`, "str"),
-      ],
-      [
-        '{"name": "n", "description": "d", "body": 5}',
-        block("skill_save", "body", "Input should be a valid string", "string_type", "5", "int"),
-      ],
-      [
-        '{"name": "n", "description": "d"}',
-        block(
-          "skill_save",
-          "body",
-          "Missing required argument",
-          "missing_argument",
-          "{'name': 'n', 'description': 'd'}",
-          "dict",
-        ),
-      ],
+      [`{${base}, "tags": "a"}`, refusal("skill_save", 'tags: expected a list, got "a"')],
+      [`{${base}, "tags": "[\\"a\\"]"}`, refusal("skill_save", 'tags: expected a list, got "[\\"a\\"]"')],
+      ['{"name": "n", "description": "d", "body": 5}', refusal("skill_save", "body: expected text, got 5")],
+      ['{"name": "n", "description": "d"}', refusal("skill_save", "body: required")],
     ];
     for (const [json, expected] of table)
       expect(await call("skill_save", json), json).toStrictEqual(expected);
@@ -454,33 +398,16 @@ describe("families served in process: memory, skill, chart", () => {
       ],
       [
         '{"data": [], "horizontal": "maybe"}',
-        block(
-          "chart_bar",
-          "horizontal",
-          "Input should be a valid boolean, unable to interpret input",
-          "bool_parsing",
-          "'maybe'",
-          "str",
-        ),
+        refusal("chart_bar", 'horizontal: expected true or false, got "maybe"'),
       ],
-      [
-        '{"data": [], "title": 5}',
-        block("chart_bar", "title", "Input should be a valid string", "string_type", "5", "int"),
-      ],
-      [
-        '{"title": "T"}',
-        block(
-          "chart_bar",
-          "data",
-          "Missing required keyword only argument",
-          "missing_keyword_only_argument",
-          "{'title': 'T'}",
-          "dict",
-        ),
-      ],
+      ['{"data": [], "title": 5}', refusal("chart_bar", "title: expected text, got 5")],
+      ['{"title": "T"}', refusal("chart_bar", "data: required")],
       [
         '{"data": [], "nope": 1}',
-        block("chart_bar", "nope", "Unexpected keyword argument", "unexpected_keyword_argument", "1", "int"),
+        refusal(
+          "chart_bar",
+          "nope: unknown argument (accepted: data, title, x, y, group, unit, stack, horizontal, sort, top, show_values, highlight, lines, trend)",
+        ),
       ],
     ];
     for (const [json, expected] of table) expect(await call("chart_bar", json), json).toStrictEqual(expected);
@@ -503,34 +430,12 @@ describe("todowrite: item model, then the status reading of the todo list", () =
         '{"todos": [{"content": "  "}, {"content": "x", "status": "in-progress"}]}',
         { written: [todo("x", "in_progress")] },
       ],
-      [
-        '{"todos": "a"}',
-        block("todowrite", "todos", "Input should be a valid list", "list_type", "'a'", "str"),
-      ],
-      [
-        '{"todos": "[\\"a\\"]"}',
-        block("todowrite", "todos", "Input should be a valid list", "list_type", `'["a"]'`, "str"),
-      ],
-      [
-        '{"todos": [5]}',
-        block(
-          "todowrite",
-          "todos.0",
-          "Input should be a valid dictionary or instance of TodoItem",
-          "model_type",
-          "5",
-          "int",
-        ),
-      ],
-      [
-        '{"todos": [{"status": "pending"}]}',
-        block("todowrite", "todos.0.content", "Field required", "missing", "{'status': 'pending'}", "dict"),
-      ],
-      [
-        '{"todos": [{"content": 5}]}',
-        block("todowrite", "todos.0.content", "Input should be a valid string", "string_type", "5", "int"),
-      ],
-      ["{}", block("todowrite", "todos", "Missing required argument", "missing_argument", "{}", "dict")],
+      ['{"todos": "a"}', refusal("todowrite", 'todos: expected a list, got "a"')],
+      ['{"todos": "[\\"a\\"]"}', refusal("todowrite", 'todos: expected a list, got "[\\"a\\"]"')],
+      ['{"todos": [5]}', refusal("todowrite", "todos.0: expected an object, got 5")],
+      ['{"todos": [{"status": "pending"}]}', refusal("todowrite", "todos.0.content: required")],
+      ['{"todos": [{"content": 5}]}', refusal("todowrite", "todos.0.content: expected text, got 5")],
+      ["{}", refusal("todowrite", "todos: required")],
     ];
     for (const [json, expected] of table) expect(await call("todowrite", json), json).toStrictEqual(expected);
   });
@@ -665,7 +570,7 @@ const OWN_DEFINITIONS = new Map(
   ].map((d) => [d.nom, d.definition] as const),
 );
 
-/** Table of an argument as the tool reads it today: the published type, except the chart options, which are `Any` apart from `title` and the three booleans. */
+/** Table of an argument as the tool read it before the schema: the published type, except the chart options, which are `Any` apart from `title` and the three booleans. */
 function kindOf(name: string, param: string): Table | "enum" | "other" {
   const definition = OWN_DEFINITIONS.get(name);
   if (definition === undefined) throw new Error(name);
@@ -700,21 +605,48 @@ function requiredBase(name: string): string {
 const withParam = (base: string, param: string, form: string): string =>
   base === "{}" ? `{"${param}": ${form}}` : `${base.slice(0, -1)}, "${param}": ${form}}`;
 
-/** The value handed to the tool for `param`, or the error types of the refusal. */
-async function outcome(name: string, base: string, param: string, form: string): Promise<unknown> {
+const REFUSAL = { refused: ["invalid_argument"] };
+
+const isRefusal = (v: unknown): boolean =>
+  v !== null && typeof v === "object" && Object.keys(v).join() === "refused";
+
+/** The value handed to the handler, or the one refusal every tool gives (the correction envelope). */
+async function outcomeNow(name: string, base: string, param: string, form: string): Promise<unknown> {
   const r = (await call(name, withParam(base, param, form))) as { values?: Dict; error?: string };
-  if (r.error !== undefined)
-    return refused(...[...r.error.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
+  if (r.error !== undefined) {
+    expect(JSON.parse(r.error), `${name}.${param} = ${form}`).toMatchObject({ error: "invalid_argument" });
+    return REFUSAL;
+  }
   return (r.values as Dict)[param];
 }
+
+const TABLE_LABELS = new Map<Table, string>([
+  [INTEGER, "integer"],
+  [OPTIONAL_INTEGER, "optional integer"],
+  [BOOLEAN, "boolean"],
+  [TEXT, "text"],
+  [OPTIONAL_TEXT, "optional text"],
+  [OPTIONAL_TEXT_LIST, "optional text list"],
+  [ANY, "forwarded"],
+]);
+
+/** Rows of the tables that the Python signature accepted and the schema refuses (side effects of Python's coercion), by kind and form, with how many tool arguments each row touched. */
+const RETIRED_ROWS: Record<string, number> = {
+  'integer: "1_000"': 1,
+  "integer: 12345678901234567890": 1,
+  "integer: false": 1,
+  "integer: true": 1,
+  "optional integer: true": 1,
+};
 
 describe("every tool of memory, skill and chart", () => {
   it("has 36 tools", () => {
     expect(OWN_TOOLS).toHaveLength(36);
   });
 
-  it("every argument follows the table of its kind", async () => {
+  it("every argument follows the table of its kind, except the retired rows", async () => {
     let checked = 0;
+    const changed: Record<string, number> = {};
     for (const name of OWN_TOOLS) {
       const base = requiredBase(name);
       const props = Object.keys((OWN_DEFINITIONS.get(name)?.["inputSchema"] as Dict)["properties"] as Dict);
@@ -722,13 +654,18 @@ describe("every tool of memory, skill and chart", () => {
         const kind = kindOf(name, param);
         if (typeof kind === "string") continue;
         for (const [form, expected] of kind) {
-          expect(await outcome(name, base, param, form), `${name}.${param} = ${form}`).toStrictEqual(
-            expected,
-          );
+          const now = await outcomeNow(name, base, param, form);
+          const before = isRefusal(expected) ? REFUSAL : expected;
+          if (!isDeepStrictEqual(now, before)) {
+            expect(now, `${name}.${param} = ${form}`).toStrictEqual(REFUSAL);
+            const label = `${TABLE_LABELS.get(kind) ?? "?"}: ${form}`;
+            changed[label] = (changed[label] ?? 0) + 1;
+          }
           checked++;
         }
       }
     }
+    expect(changed).toStrictEqual(RETIRED_ROWS);
     expect(checked).toBe(CHECKED_OWN);
   });
 
@@ -740,13 +677,13 @@ describe("every tool of memory, skill and chart", () => {
       for (const [param, p] of Object.entries(props)) {
         if (kindOf(name, param) !== "enum") continue;
         const values = (p as Dict)["enum"] as string[];
-        for (const v of values) expect(await outcome(name, base, param, JSON.stringify(v))).toBe(v);
+        for (const v of values) expect(await outcomeNow(name, base, param, JSON.stringify(v))).toBe(v);
         const first = values[0] ?? "";
         for (const form of [first.toUpperCase(), ` ${first}`, null, 1, true])
           expect(
-            await outcome(name, base, param, JSON.stringify(form)),
+            await outcomeNow(name, base, param, JSON.stringify(form)),
             `${name}.${param} = ${form}`,
-          ).toStrictEqual(refused("literal_error"));
+          ).toStrictEqual(REFUSAL);
         checked++;
       }
     }
@@ -757,14 +694,14 @@ describe("every tool of memory, skill and chart", () => {
     for (const name of OWN_TOOLS) {
       const base = requiredBase(name);
       const unknown = (await call(name, withParam(base, "zz_unknown", "1"))) as { error?: string };
-      expect(unknown.error, name).toContain("unexpected_keyword_argument");
+      expect(unknown.error, name).toContain("zz_unknown: unknown argument");
       const required = ((OWN_DEFINITIONS.get(name)?.["inputSchema"] as Dict)["required"] ?? []) as string[];
       for (const k of required) {
         const rest = JSON.stringify(
           Object.fromEntries(Object.entries(JSON.parse(base) as Dict).filter(([key]) => key !== k)),
         );
         const r = (await call(name, rest)) as { error?: string };
-        expect(r.error, `${name} without ${k}`).toMatch(/\[type=missing_(keyword_only_)?argument/u);
+        expect(r.error, `${name} without ${k}`).toContain(`${k}: required`);
       }
     }
   });
@@ -884,7 +821,8 @@ describe("todowrite: every form of the list, of an item, of its content and of i
   async function todos(json: string): Promise<unknown> {
     const r = (await call("todowrite", json)) as { error?: string; written?: unknown };
     if (r.error === undefined) return r.written;
-    return refused(...[...r.error.matchAll(/\[type=([a-z_]+)/gu)].map((m) => m[1] ?? ""));
+    expect(JSON.parse(r.error)).toMatchObject({ error: "invalid_argument" });
+    return REFUSAL;
   }
 
   it("the list: a list of items, nothing else", async () => {
@@ -897,7 +835,8 @@ describe("todowrite: every form of the list, of an item, of its content and of i
       ['{"todos": [], "x": 1}', refused("unexpected_keyword_argument")],
       ['{"todos": [], "priority": "high"}', refused("unexpected_keyword_argument")],
     ];
-    for (const [json, expected] of table) expect(await todos(json), json).toStrictEqual(expected);
+    for (const [json, expected] of table)
+      expect(await todos(json), json).toStrictEqual(isRefusal(expected) ? REFUSAL : expected);
   });
 
   it("an item: a text is its content, an object needs a text content, other keys are ignored", async () => {
@@ -918,7 +857,8 @@ describe("todowrite: every form of the list, of an item, of its content and of i
       ['{"todos": [{"content": ["a"]}]}', refused("string_type")],
       ['{"todos": ["a", 5]}', refused("model_type")],
     ];
-    for (const [json, expected] of table) expect(await todos(json), json).toStrictEqual(expected);
+    for (const [json, expected] of table)
+      expect(await todos(json), json).toStrictEqual(isRefusal(expected) ? REFUSAL : expected);
   });
 
   it("a status: any text or null is read by the todo list (synonyms, case, separators); another type is refused", async () => {
@@ -946,7 +886,7 @@ describe("todowrite: every form of the list, of an item, of its content and of i
     for (const [form, expected] of forms) {
       const json = `{"todos": [{"content": "a", "status": ${form}}]}`;
       expect(await todos(json), json).toStrictEqual(
-        typeof expected === "string" ? [item("a", expected)] : expected,
+        typeof expected === "string" ? [item("a", expected)] : REFUSAL,
       );
     }
   });

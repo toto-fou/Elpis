@@ -9,8 +9,6 @@ import {
   ErreurJsonPy,
   ErreurPython,
   estDict,
-  estErreurPython,
-  FlottantPy,
   floatPy,
   fnmatchPy,
   intPy,

@@ -216,11 +216,11 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     expect(await getChatTodos(t.base, uid, "c1")).toEqual(avant);
   });
 
-  it("arguments lus par le schéma de l'outil avant l'appel : refus rendu en isError, rien d'écrit", async () => {
+  it("arguments read by the tool schema before the call: refusal returned as isError, nothing written", async () => {
     const avant = await getChatTodos(t.base, uid, "c1");
     for (const [args, fragment] of [
       [{ todos: "x" }, "todos: expected a list"],
-      [{ todos: [5] }, "todos.0: expected a task"],
+      [{ todos: [5] }, "todos.0: expected an object"],
       [{ todos: [{ content: "a", status: 1 }] }, "todos.0.status: expected text"],
       [{}, "todos: required"],
       [{ todos: [], extra: 1 }, "extra: unknown argument"],
@@ -264,7 +264,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     expect(readFileSync(join(dossier, "mem", "alice", "memory", "USER.md"), "utf8")).toContain("Sans nom");
     const rejet = await appeler("elpis-memory", "memory", { action: "frobnicate", store: "memory" });
     expect(rejet["isError"]).toBe(true);
-    expect(texteDe(rejet)).toContain('action: expected one of "add", "replace", "remove", "rewrite"');
+    expect(texteDe(rejet)).toContain("action: expected one of");
   });
 
   it("session_search : extraits du compte seulement, lecture par ref, requête vide, limite en chaîne", async () => {

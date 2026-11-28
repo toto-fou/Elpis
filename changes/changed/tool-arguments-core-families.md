@@ -1,0 +1,1 @@
+- The memory, session_search, todowrite, skill and chart tools read the arguments the model gives them through one schema per family: `"1_000"`, `true` for a number and integers beyond 2^53 are refused, and memory no longer folds the case or the quotes of `action` and `store`.

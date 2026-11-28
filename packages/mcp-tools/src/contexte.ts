@@ -4,6 +4,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { Dict } from "@elpis/common";
 
+import type { TokenClaims } from "./token-claims-schema";
+
 /** Niveaux MCP de `logging/setLevel`, du moins au plus grave. */
 export const NIVEAUX_JOURNAL = [
   "debug",
@@ -23,7 +25,7 @@ export interface JetonAcces {
   readonly client_id: string;
   readonly scopes: readonly string[];
   readonly expires_at: number | null;
-  readonly claims: Dict;
+  readonly claims: TokenClaims;
 }
 
 export interface OptionsJournal {

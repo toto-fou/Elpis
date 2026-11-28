@@ -4014,11 +4014,6 @@
       "count": 1
     }
   },
-  "packages/mcp-tools/src/goldens.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "packages/mcp-tools/src/http.ts": {
     "elpis/no-python-shim": {
       "count": 8
@@ -4077,11 +4072,6 @@
   "packages/mcp-tools/test/hote-goldens.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "packages/mcp-tools/test/protocole.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "packages/mcp-tools/test/ressources-arguments.test.ts": {

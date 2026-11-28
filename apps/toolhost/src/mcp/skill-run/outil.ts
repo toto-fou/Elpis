@@ -71,7 +71,7 @@ export const RUNNER =
   'SKILL_DIR="$d" "$i" "$d/$r" "$@" </dev/null; rc=$?; ' +
   'cd /; rm -rf "$d"; trap - EXIT; exit $rc';
 
-/** Arguments validés de `skill_run_script` : `args` et `env` sous leur forme reçue (`1.0`, entier long), chaque valeur prise en texte par `skillRunScript`. */
+/** Validated arguments of `skill_run_script`: `args` and `env` in the form received (`1.0`, long integer), each value taken as text by `skillRunScript`. */
 export type ArgsSkillRun = Omit<z.output<typeof skillRunScriptArgumentsSchema>, "args" | "env"> & {
   readonly args: unknown[] | null;
   readonly env: Dict | null;
@@ -307,7 +307,7 @@ export function appuisParDefaut(pont: PontExec): AppuisSkillRun {
   };
 }
 
-/** Outil de la famille `skill_run` sur ses points d'appui ; `args` et `env` sont lus sous leur forme reçue (`1.0`, entier long). */
+/** The `skill_run` tool on its supports; `args` and `env` are read in the form received (`1.0`, long integer). */
 export function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
   return [
     typedToolFromGolden(goldenSkillRun as Golden, "skill_run_script", {

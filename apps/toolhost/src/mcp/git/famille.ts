@@ -68,7 +68,7 @@ export function outilsGit(rappel: RappelGit | null = null): ToolDefinition[] {
       }
       return f(c, a, ctx);
     };
-  const repoDe = (a: { readonly repo: string }): string => a.repo;
+  const repoOf = (a: { readonly repo: string }): string => a.repo;
   return [
     typedToolFromGolden(g, "git_query", {
       arguments: gitQueryArgumentsSchema,
@@ -92,11 +92,11 @@ export function outilsGit(rappel: RappelGit | null = null): ToolDefinition[] {
     }),
     typedToolFromGolden(g, "git_start_work", {
       arguments: gitStartWorkArgumentsSchema,
-      traiter: surCompte<z.output<typeof gitStartWorkArgumentsSchema>>((c, a) => gitStartWork(c, a), repoDe),
+      traiter: surCompte<z.output<typeof gitStartWorkArgumentsSchema>>((c, a) => gitStartWork(c, a), repoOf),
     }),
     typedToolFromGolden(g, "git_commit", {
       arguments: gitCommitArgumentsSchema,
-      traiter: surCompte<z.output<typeof gitCommitArgumentsSchema>>((c, a) => gitCommit(c, a), repoDe),
+      traiter: surCompte<z.output<typeof gitCommitArgumentsSchema>>((c, a) => gitCommit(c, a), repoOf),
     }),
     typedToolFromGolden(g, "git_submit", {
       arguments: gitSubmitArgumentsSchema,

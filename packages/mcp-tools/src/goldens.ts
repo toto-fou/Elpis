@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/goldens.ts — goldens `tools/list` des familles (relevés sur local_mcp_server.py) : définitions publiées figées et signatures Python. */
-import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { py } from "@elpis/http";
-import type { SchemaPy } from "@elpis/http";
 
 import type { output } from "zod";
 
@@ -90,44 +87,4 @@ export function typedToolFromGolden<S extends ToolArgumentsSchema>(
     arguments: o.arguments,
     traiter: (args, ctx, raw) => o.traiter(args, ctx, raw),
   };
-}
-
-/** Type pydantic d'une annotation Python des goldens (`str`, `int`, `float`, `bool`, `Any`, `list`, `Optional[…]`, `List[…]`, `Dict[str, …]`). */
-export function schemaDAnnotation(annotation: string): SchemaPy<unknown> {
-  const generique = /^(Optional|List|Dict)\[(.*)\]$/u.exec(annotation);
-  if (generique?.[1] === "Optional") return py.optional(schemaDAnnotation(generique[2] ?? ""));
-  if (generique?.[1] === "List") return py.list(schemaDAnnotation(generique[2] ?? ""));
-  if (generique?.[1] === "Dict" && generique[2]?.startsWith("str, "))
-    return py.dict(py.str(), schemaDAnnotation(generique[2].slice("str, ".length)));
-  const simples: Record<string, () => SchemaPy<unknown>> = {
-    str: () => py.str(),
-    int: () => py.int(),
-    float: () => py.float(),
-    bool: () => py.bool(),
-    Any: () => py.any(),
-    list: () => py.list(py.any()),
-  };
-  const simple = simples[annotation];
-  if (simple === undefined) throw new Error(`annotation Python non prise en charge : ${annotation}`);
-  return simple();
-}
-
-/** `repr(float)` Python relu (`inf`, `-inf`, `nan` compris). */
-function flottantDuRepr(repr: string): number {
-  const speciaux: Readonly<Record<string, number>> = { inf: Infinity, "-inf": -Infinity, nan: NaN };
-  return speciaux[repr] ?? Number(repr);
-}
-
-/** Signature validée comme FastMCP d'après le golden : paramètres, types et défauts (`{"$f": "0.0"}` = flottant) de la fonction Python. */
-export function signatureDuGolden(golden: Golden, nom: string): DefinitionOutil["signature"] {
-  const fonction = golden.fonctions[nom];
-  if (fonction === undefined) throw new Error(`outil absent du golden ${golden.famille} : ${nom}`);
-  return Object.fromEntries(
-    fonction.parametres.map((p) => {
-      const schema = schemaDAnnotation(p.annotation);
-      if (p.requis) return [p.nom, schema];
-      const repr = estDict(p.defaut) ? p.defaut["$f"] : undefined;
-      return [p.nom, schema.defaut(typeof repr === "string" ? flottantDuRepr(repr) : (p.defaut ?? null))];
-    }),
-  );
 }

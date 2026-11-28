@@ -1954,11 +1954,6 @@
       "count": 1
     }
   },
-  "apps/core/test/url-ip/columns.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "apps/core/test/urls.test.ts": {
     "elpis/no-python-shim": {
       "count": 2

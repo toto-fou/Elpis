@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/essais.ts — outils d'essai d'IHM : `pw_mock`, `pw_recorder`, `pw_observe`, `pw_a11y`, `pw_visual`. */
-import { reprPy, versFlottantPy } from "@elpis/common";
+import { reprPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { dslToSelector, errPw, first } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -116,7 +116,7 @@ export function pwVisual(s: ServicesBrowser) {
     const corps: Dict = {
       session_id: a.session_id,
       name: a.name || "default",
-      ...(a.threshold !== null ? { threshold: versFlottantPy(a.threshold) } : {}),
+      ...(a.threshold !== null ? { threshold: a.threshold } : {}),
       update: a.update,
     };
     const sel = a.selector.trim() || dslToSelector(a.target);

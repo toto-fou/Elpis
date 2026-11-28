@@ -9,7 +9,6 @@ import {
   finishTarArchive,
   messageErreurPy,
   paxRecord,
-  reprFlottant,
   signTarHeader,
   stMtimePy,
   TAR_BLOCK_SIZE,
@@ -92,7 +91,7 @@ function entete(e: Entete): Buffer {
 /** Texte que `str.encode("ascii")` accepte. */
 const estAscii = (s: string): boolean => [...s].every((c) => c.charCodeAt(0) < 0x80);
 
-/** Membre au format pax de `tarfile` : `path`/`linkpath` hors ASCII ou trop longs, `uid`/`gid` hors du champ, `mtime` flottant toujours. */
+/** A member in the pax format of `tarfile`: `path`/`linkpath` outside ASCII or too long, `uid`/`gid` beyond their field, `mtime` always (decimal seconds). */
 function membre(
   nom: string,
   lien: string,
@@ -104,7 +103,7 @@ function membre(
   if (!estAscii(lien) || lien.length > 100) records.push(paxRecord("linkpath", Buffer.from(lien, "utf8")));
   if (e.uid > MAX8) records.push(paxRecord("uid", Buffer.from(String(e.uid))));
   if (e.gid > MAX8) records.push(paxRecord("gid", Buffer.from(String(e.gid))));
-  records.push(paxRecord("mtime", Buffer.from(reprFlottant(e.mtime))));
+  records.push(paxRecord("mtime", Buffer.from(String(e.mtime))));
   const parties: Buffer[] = [];
   if (records.length > 0) {
     const pax = Buffer.concat(records);

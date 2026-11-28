@@ -127,7 +127,7 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
   };
 }
 
-/** Aperçu du remplacement : liste et présélection par l'agent, candidats lus par lots et remplacés dans le thread, bornes de fichiers et de temps. */
+/** Replace preview: the agent lists the files and keeps those containing a literal search (its patterns are Python's, so a pattern is tried by the thread on every listed file); candidates are read in batches and replaced in the thread, within the file and time bounds. */
 async function apercu(
   fil: SessionCalcul,
   agent: AgentClient,
@@ -158,19 +158,19 @@ async function apercu(
     const fichiers = entrees
       .filter((e) => e.kind === "file" && Number(e.size) <= GREP_MAX_FILE_BYTES)
       .map((e) => e.path);
-    const [trouves, bilan]: [GrepFound[], GrepSummary | null] = fichiers.length
-      ? await agent.grep(fichiers, spec.query, {
-          ignoreCase: !spec.caseSensitive,
-          regex: spec.regex,
-          filesOnly: true,
-          maxHits: fichiers.length,
-          maxFileBytes: GREP_MAX_FILE_BYTES,
-          maxLine: GREP_MAX_FILE_BYTES,
-          deadlineS: Math.max(0.5, REPLACE_SCAN_TIMEOUT_S - (Date.now() - debut) / 1000),
-        })
-      : [[], null];
-    truncated = truncated || bilan?.timed_out === true;
-    const candidats = trouves.map((h) => h.file);
+    let candidats = fichiers;
+    if (!spec.regex && fichiers.length) {
+      const [trouves, bilan] = await agent.grep(fichiers, spec.query, {
+        ignoreCase: !spec.caseSensitive,
+        filesOnly: true,
+        maxHits: fichiers.length,
+        maxFileBytes: GREP_MAX_FILE_BYTES,
+        maxLine: GREP_MAX_FILE_BYTES,
+        deadlineS: Math.max(0.5, REPLACE_SCAN_TIMEOUT_S - (Date.now() - debut) / 1000),
+      });
+      truncated = truncated || bilan.timed_out === true;
+      candidats = trouves.map((h) => h.file);
+    }
     let nLus = 0;
     while (nLus < candidats.length) {
       if (files.length >= REPLACE_MAX_FILES || Date.now() - debut > REPLACE_SCAN_TIMEOUT_S * 1000) {

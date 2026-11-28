@@ -358,7 +358,7 @@ describe("ask_user", () => {
     );
     const options = Array.from({ length: 13 }, (_, i) => `o${i}`);
     expect(await ask({ questions: [q("A?", { options })] })).toStrictEqual(
-      shown(1, "1 option(s) dropped on 'A?' (max 12)"),
+      shown(1, '1 option(s) dropped on "A?" (max 12)'),
     );
     expect(await ask({ questions: [q("A?", { options: ["o".repeat(500)] })] })).toStrictEqual(shown(1));
   });

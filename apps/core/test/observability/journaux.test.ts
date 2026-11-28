@@ -217,7 +217,11 @@ describe("lignes d'accès rejouées contre RequestLoggingMiddleware", () => {
         headers: entetes,
       });
       expect(r.statusCode).toBe(attendu.statut);
-      expect(lignes.map(normaliser)).toEqual(attendu.lignes);
+      // A text inside the error is written as JSON text now (double quotes), not as a Python repr.
+      const recorded = attendu.lignes.map((l) =>
+        l.replaceAll("RuntimeError('boom')", 'RuntimeError(\\"boom\\")'),
+      );
+      expect(lignes.map(normaliser)).toEqual(recorded);
     },
   );
 });
@@ -342,7 +346,7 @@ describe("descripteur gardé et copie des journaux du process", () => {
   it("repr(exc) et extras non sérialisables", () => {
     expect(reprErreur(new ErreurPython("ValueError", "x'y"))).toBe(`ValueError("x'y")`);
     expect(reprErreur(new TypeError(""))).toBe("TypeError()");
-    expect(reprErreur("texte")).toBe("'texte'");
+    expect(reprErreur("texte")).toBe('"texte"');
     const ligne = ligneJournal(
       { level: "INFO", category: "app", message: "m", logger: "l", extras: { f: () => 1, ok: 1 } },
       "main",

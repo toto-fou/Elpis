@@ -49,7 +49,11 @@ describe("ask_user intégré", () => {
       const args = developper(e.args) as Dict;
       const obtenu = JSON.parse(String(await outil.handler(args))) as unknown;
       expect(sansSuggestion(JSON.stringify(compacter(obtenu))), `#${i}`).toBe(
-        enAnglais(JSON.stringify(e.resultat)),
+        // The question named in the warning is written as JSON text now, not as a Python repr.
+        enAnglais(JSON.stringify(e.resultat)).replace(
+          /dropped on '([^']*)'/u,
+          (_m, t: string) => `dropped on \\"${t}\\"`,
+        ),
       );
     }
   });

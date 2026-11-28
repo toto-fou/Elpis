@@ -299,7 +299,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
     expect(existsSync(ailleurs)).toBe(true);
     expect((await supprimer("absent")).json()).toEqual({ detail: "Serveur introuvable" });
     expect((await supprimer("note")).json()).toEqual({
-      detail: `Erreur suppression: [Errno 20] Not a directory: PosixPath('${realpathSync(path.join(racine, "note"))}')`,
+      detail: `Erreur suppression: [Errno 20] Not a directory: PosixPath("${realpathSync(path.join(racine, "note"))}")`,
     });
     expect((await supprimer("srv")).json()).toEqual({ ok: true });
     expect(existsSync(path.join(racine, "srv"))).toBe(false);

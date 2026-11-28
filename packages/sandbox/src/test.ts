@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/test.ts — raw `executors` literals read as config.json reads them (tests only), faux binaire `docker` à état pour les essais (un conteneur par nom, options de `run` gardées, `find /work … -delete` joué sur le montage) : core, hôte TS et toolhost Python. */
+/** packages/sandbox/src/test.ts — test entry: raw `executors` literals read as config.json reads them, and a stateful fake `docker` binary (one container per name, `run` options kept, `find /work … -delete` played on the mount) for the core, the TS host and the Python toolhost. */
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -41,7 +41,8 @@ export function regleGitDepuis(
   warn: Avertir,
 ): Pick<ProfilReseau, "git_access" | "git_servers"> {
   const [entry] = sectionFromRaw({ network_profiles: [raw] }, warn).network_profiles;
-  return entry === undefined ? { git_access: "servers", git_servers: [] } : gitRuleFrom(entry, id, warn);
+  if (entry === undefined) throw new RangeError("network profile not read");
+  return gitRuleFrom(entry, id, warn);
 }
 
 /** Disk thresholds of a raw `disk` value, read as config.json reads it. */

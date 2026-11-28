@@ -102,7 +102,8 @@ describe("a figure that does not read never fails a report", () => {
       });
       bad.mockRestore();
       expect(texte).not.toMatch(/NaN|None|undefined/u);
-      expect(texte).toContain("elpis_users_total 0");
+      expect(texte).toContain("# TYPE elpis_users_total gauge");
+      expect(texte).not.toMatch(/^elpis_users_total /mu);
       vi.spyOn(t.base, "get").mockResolvedValue({
         turns: "abc",
         input_tokens: Number.NaN,
@@ -111,6 +112,56 @@ describe("a figure that does not read never fails a report", () => {
       const totals = await usageTotals(t.base, 0);
       expect(totals["total_tokens"]).toBe(0);
       expect(totals["response_tokens"]).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
+      await t.fermer();
+    }
+  });
+});
+
+describe("reasoning tokens are read wherever an engine reports them", () => {
+  it.each([
+    [
+      "flat key (compression endpoint)",
+      { prompt_tokens: 800, completion_tokens: 120, reasoning_tokens: 30 },
+      30,
+    ],
+    [
+      "completion details (SGLang, vLLM, OpenAI)",
+      { completion_tokens: 90, completion_tokens_details: { reasoning_tokens: 25 } },
+      25,
+    ],
+    [
+      "output details (Responses style)",
+      { input_tokens: 70, output_tokens: 80, output_tokens_details: { reasoning_tokens: 40 } },
+      40,
+    ],
+    ["none reported", { prompt_tokens: 5, completion_tokens: 6 }, 0],
+  ])("%s", (_name, report, thinking) => {
+    expect(normalizeUsage(report).thinking_tokens).toBe(thinking);
+  });
+});
+
+describe("a null cell keeps its base reading in the scrape", () => {
+  it("counts 0, ages -1", async () => {
+    const t = ouvrirBaseDeTest("sqlite");
+    try {
+      await initialiserBase(t.base);
+      vi.spyOn(t.base, "valeurs").mockResolvedValue([[null]]);
+      const texte = await textePrometheus({
+        base: t.base,
+        systeme: {
+          virtualMemory: () => ({ total: 8, available: 4, percent: 50, used: 4 }) as never,
+          diskUsage: () => ({ total: 10, used: 2, free: 8, percent: 20 }) as never,
+        },
+        cpuPourcent: () => 1,
+        echantillons: [],
+        pid: 1,
+        santeLlm: async () => ({}),
+      });
+      expect(texte).toContain("\nelpis_users_total 0\n");
+      expect(texte).toContain("\nelpis_avg_tps 0\n");
+      expect(texte).toContain("\nelpis_maintenance_last_run_seconds -1\n");
     } finally {
       vi.restoreAllMocks();
       await t.fermer();

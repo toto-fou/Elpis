@@ -7,7 +7,7 @@ import { egauxEnTempsConstant } from "@elpis/security";
 
 import { lastHeartbeatAt } from "./echantillonneur";
 import type { Echantillons } from "./echantillonneur";
-import { storedCount, storedFigure, storedLabel } from "./figures-schema";
+import { storedFigure, storedLabel } from "./figures-schema";
 import type { SystemeMetriques } from "./providers/base";
 import { businessSql } from "./providers/usage";
 
@@ -46,20 +46,30 @@ function echapper(v: unknown): string {
   );
 }
 
-function entier(v: unknown): number {
-  return storedCount(v, "scrape count");
+/** A cell as the text of a sample: `0` for a null cell, the integer part of a figure, `null` when the cell does not read (no sample is written). */
+function entier(v: unknown): string | null {
+  if (v === null || v === undefined) return "0";
+  const n = storedFigure(v, "scrape count");
+  return n === undefined ? null : String(Math.trunc(n) || 0);
 }
 
-/** `round(x, n)` of a float spelled like Python, `0` for an absent, null or unreadable value. */
-function arrondiOuZero(v: unknown, n: number): string {
+/** `round(x, n)` of a float spelled like Python: `0` for a null or zero cell, `null` when the cell does not read. */
+function arrondiOuZero(v: unknown, n: number): string | null {
+  if (v === null || v === undefined) return "0";
   const x = storedFigure(v, "scrape average");
-  return x === undefined || x === 0 ? "0" : reprFlottant(arrondiPy(x, n));
+  return x === undefined ? null : x === 0 ? "0" : reprFlottant(arrondiPy(x, n));
 }
 
-/** Age (s) of a timestamp rounded to 0.1, `-1` when there is none or it is unreadable. */
-function age(maintenant: number, quand: unknown): string {
+/** Age (s) of a timestamp rounded to 0.1: `-1` when there is none (null or 0), `null` when the cell does not read. */
+function age(maintenant: number, quand: unknown): string | null {
+  if (quand === null || quand === undefined) return "-1";
   const t = storedFigure(quand, "scrape timestamp");
-  return t === undefined || t === 0 ? "-1" : reprFlottant(arrondiPy(maintenant - t, 1));
+  return t === undefined ? null : t === 0 ? "-1" : reprFlottant(arrondiPy(maintenant - t, 1));
+}
+
+/** One sample line, written only when its value reads. */
+function put(lignes: string[], serie: string, valeur: string | null): void {
+  if (valeur !== null) lignes.push(`${serie} ${valeur}`);
 }
 
 export interface SourcesPrometheus {
@@ -75,30 +85,25 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   const un = async (sql: string, params: Valeur[] = []): Promise<unknown> =>
     ((await x.valeurs(sql, params))[0] ?? [])[0];
   const maintenant = (): number => Date.now() / 1000;
-  const jauge = (nom: string, aide: string, valeur: string): void => {
-    lignes.push(`# HELP ${nom} ${aide}`, `# TYPE ${nom} gauge`, `${nom} ${valeur}`);
+  const jauge = (nom: string, aide: string, valeur: string | null): void => {
+    lignes.push(`# HELP ${nom} ${aide}`, `# TYPE ${nom} gauge`);
+    put(lignes, nom, valeur);
   };
-  jauge(
-    "elpis_users_total",
-    "Total registered users",
-    String(entier(await un("SELECT COUNT(*) FROM users"))),
-  );
+  jauge("elpis_users_total", "Total registered users", entier(await un("SELECT COUNT(*) FROM users")));
   jauge(
     "elpis_chats_active",
     "Total active chats",
-    String(entier(await un("SELECT COUNT(*) FROM chats WHERE archived=0"))),
+    entier(await un("SELECT COUNT(*) FROM chats WHERE archived=0")),
   );
   jauge(
     "elpis_messages_total",
     "Total assistant messages",
-    String(
-      entier(
-        await un(`
+    entier(
+      await un(`
             SELECT COUNT(*) FROM metric_events
             WHERE event_type='message_sent'
               AND tags_json LIKE '%"role": "assistant"%'
         `),
-      ),
     ),
   );
   const depuis24h = maintenant() - 86400;
@@ -115,23 +120,17 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   jauge(
     "elpis_rag_hits_24h",
     "RAG queries in last 24 hours",
-    String(
-      entier(
-        await un("SELECT COUNT(*) FROM metric_events WHERE event_type='rag_hit' AND created_at>?", [
-          depuis24h,
-        ]),
-      ),
+    entier(
+      await un("SELECT COUNT(*) FROM metric_events WHERE event_type='rag_hit' AND created_at>?", [depuis24h]),
     ),
   );
   jauge(
     "elpis_tool_calls_24h",
     "Tool calls in last 24 hours",
-    String(
-      entier(
-        await un("SELECT COUNT(*) FROM metric_events WHERE event_type='tool_call' AND created_at>?", [
-          depuis24h,
-        ]),
-      ),
+    entier(
+      await un("SELECT COUNT(*) FROM metric_events WHERE event_type='tool_call' AND created_at>?", [
+        depuis24h,
+      ]),
     ),
   );
   for (const [nom, aide] of [
@@ -154,27 +153,27 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
       [depuis],
     );
     const totaux = t ?? [0, 0, 0];
-    lignes.push(`elpis_tokens_total{window="${fenetre}"} ${entier(totaux[0])}`);
-    lignes.push(`elpis_turns_total{window="${fenetre}"} ${entier(totaux[1])}`);
-    lignes.push(`elpis_tokens_offhours{window="${fenetre}"} ${entier(totaux[2])}`);
+    put(lignes, `elpis_tokens_total{window="${fenetre}"}`, entier(totaux[0]));
+    put(lignes, `elpis_turns_total{window="${fenetre}"}`, entier(totaux[1]));
+    put(lignes, `elpis_tokens_offhours{window="${fenetre}"}`, entier(totaux[2]));
     for (const r of await x.valeurs(
       "SELECT model, COALESCE(SUM(input_tokens+output_tokens),0) FROM usage_events WHERE ts>? GROUP BY model",
       [depuis],
     ))
-      lignes.push(`elpis_tokens_by_model{window="${fenetre}",model="${echapper(r[0])}"} ${entier(r[1])}`);
+      put(lignes, `elpis_tokens_by_model{window="${fenetre}",model="${echapper(r[0])}"}`, entier(r[1]));
     for (const r of await x.valeurs(
       "SELECT source, COALESCE(SUM(input_tokens+output_tokens),0), COUNT(*) " +
         "FROM usage_events WHERE ts>? GROUP BY source",
       [depuis],
     )) {
       const source = echapper(r[0]);
-      lignes.push(`elpis_tokens_by_source{window="${fenetre}",source="${source}"} ${entier(r[1])}`);
-      lignes.push(`elpis_turns_by_source{window="${fenetre}",source="${source}"} ${entier(r[2])}`);
+      put(lignes, `elpis_tokens_by_source{window="${fenetre}",source="${source}"}`, entier(r[1]));
+      put(lignes, `elpis_turns_by_source{window="${fenetre}",source="${source}"}`, entier(r[2]));
     }
     for (const r of await x.valeurs("SELECT status, COUNT(*) FROM usage_events WHERE ts>? GROUP BY status", [
       depuis,
     ]))
-      lignes.push(`elpis_turns_by_status{window="${fenetre}",status="${echapper(r[0])}"} ${entier(r[1])}`);
+      put(lignes, `elpis_turns_by_status{window="${fenetre}",status="${echapper(r[0])}"}`, entier(r[1]));
   }
   lignes.push(
     "# HELP elpis_routine_runs Routine runs per status over the window",
@@ -185,19 +184,19 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
       "SELECT status, COUNT(*) FROM editor_routine_runs WHERE started_at>? GROUP BY status",
       [maintenant() - secondes],
     ))
-      lignes.push(`elpis_routine_runs{window="${fenetre}",status="${echapper(r[0])}"} ${entier(r[1])}`);
+      put(lignes, `elpis_routine_runs{window="${fenetre}",status="${echapper(r[0])}"}`, entier(r[1]));
   const vivant = await lastHeartbeatAt(x);
   lignes.push(
     "# HELP elpis_scheduler_last_seen_seconds Age of the last scheduler heartbeat (-1 = never)",
     "# TYPE elpis_scheduler_last_seen_seconds gauge",
-    `elpis_scheduler_last_seen_seconds ${age(maintenant(), vivant)}`,
   );
+  put(lignes, "elpis_scheduler_last_seen_seconds", age(maintenant(), vivant));
   const entretien = await un("SELECT MAX(created_at) FROM metric_events WHERE event_type='maintenance_pass'");
   lignes.push(
     "# HELP elpis_maintenance_last_run_seconds Age of the last upkeep pass (-1 = never)",
     "# TYPE elpis_maintenance_last_run_seconds gauge",
-    `elpis_maintenance_last_run_seconds ${age(maintenant(), entretien)}`,
   );
+  put(lignes, "elpis_maintenance_last_run_seconds", age(maintenant(), entretien));
   const sautees = await un(
     "SELECT COALESCE(SUM(value),0) FROM metric_events WHERE event_type='scheduler_skip' AND created_at>?",
     [depuis24h],
@@ -205,8 +204,8 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   lignes.push(
     "# HELP elpis_scheduler_skipped_minutes_24h Cron minutes never evaluated in last 24h",
     "# TYPE elpis_scheduler_skipped_minutes_24h gauge",
-    `elpis_scheduler_skipped_minutes_24h ${entier(sautees)}`,
   );
+  put(lignes, "elpis_scheduler_skipped_minutes_24h", entier(sautees));
 }
 
 /** Lignes du serveur LLM ; une santé illisible arrête la section là où Python lèverait. */

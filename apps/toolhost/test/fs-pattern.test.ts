@@ -202,6 +202,11 @@ describe("replacement templates", () => {
     expect(sub("x*", "-", "a\u{1F600}")).toEqual(["-a-\u{1F600}-", 3]);
   });
 
+  it("an empty match never falls between the two halves of a surrogate pair", () => {
+    expect(sub("\\B", ".", "x\u{1F600}y \u{1F600}")).toEqual(["x\u{1F600}y .\u{1F600}.", 2]);
+    expect(sub("(?<![x])(?![x])", ".", "x\u{1F600}y")).toEqual(["x\u{1F600}.y.", 2]);
+  });
+
   it.each([
     ["\\q", "bad escape \\q at position 0"],
     ["\\", "bad escape (end of pattern) at position 0"],

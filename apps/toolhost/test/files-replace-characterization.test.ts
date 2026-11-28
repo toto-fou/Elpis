@@ -30,7 +30,7 @@ const PLAIN_WORDS: readonly Row[] = [
   ["$5", "$&$1\\1", false, true, "Price: $5, $50", ["Price: $&$1\\1, $&$1\\10", 2]],
   ["café", "tea", false, false, "Café CAFÉ cafe café", ["tea tea cafe tea", 3]],
   ["straße", "road", false, false, "Straße STRASSE strasse", ["road STRASSE strasse", 1]],
-  ["i", "I", false, false, "ici \u0130stanbul \u0131l\u0131k", ["IcI Istanbul IlIk", 5]],
+  ["i", "I", false, false, "ici \u0130stanbul \u0131l\u0131k", ["IcI \u0130stanbul \u0131l\u0131k", 2]],
   ["k", "K", false, false, "kilo Kelvin \u212A", ["Kilo Kelvin K", 3]],
   ["s", "S", false, false, "sos \u017F", ["SoS S", 3]],
   ["(", ")", false, true, "f(x) (y", ["f)x) )y", 2]],
@@ -52,21 +52,28 @@ const GROUPS_AND_TEMPLATES: readonly Row[] = [
   ["(a)|(b)", "<\\1|\\2>", true, true, "abc", ["<a|><|b>c", 2]],
   ["(.)\\1", "<double>", true, true, "aabcc", ["<double>b<double>", 2]],
   ["(\\w)(\\w)", "\\2\\1", true, true, "abcd", ["badc", 2]],
-  [
-    "(?<y>\\d+)",
-    "<\\g<y>>",
-    true,
-    true,
-    "year 2024",
-    { error: "Regex invalide : unknown extension ?<y at position 1" },
-  ],
+  ["(?<y>\\d+)", "<\\g<y>>", true, true, "year 2024", ["year <2024>", 1]],
   ["x", "$$", true, true, "axb", ["a$b", 1]],
   ["x", "\\n", true, true, "axb", ["a\nb", 1]],
   ["x", "\\t\\\\", true, true, "axb", ["a\t\\b", 1]],
-  ["x", "\\0", true, true, "axb", ["a\u0000b", 1]],
-  ["x", "\\a", true, true, "axb", ["a\u0007b", 1]],
-  ["x", "\\$", true, true, "axb", ["a\\$b", 1]],
-  ["(x)", "\\101", true, true, "axb", ["aAb", 1]],
+  [
+    "x",
+    "\\0",
+    true,
+    true,
+    "axb",
+    { error: "Remplacement invalide : \\0 is not supported at position 0; use \\g<0> for the whole match" },
+  ],
+  ["x", "\\a", true, true, "axb", { error: "Remplacement invalide : bad escape \\a at position 0" }],
+  ["x", "\\$", true, true, "axb", { error: "Remplacement invalide : bad escape \\$ at position 0" }],
+  [
+    "(x)",
+    "\\101",
+    true,
+    true,
+    "axb",
+    { error: "Remplacement invalide : invalid group reference 10 at position 1" },
+  ],
   [
     "x",
     "\\g<1>",
@@ -95,10 +102,20 @@ const ANCHORS_AND_CLASSES: readonly Row[] = [
   ["$", ";", true, true, "line", ["line;", 1]],
   ["\\Afoo", "FOO", true, true, "foo foo", ["FOO foo", 1]],
   ["bar\\Z", "BAR", true, true, "bar bar", ["bar BAR", 1]],
-  ["\\d+", "#", true, true, "a1 b22 c\u0663\u0664", ["a# b# c#", 3]],
+  ["\\d+", "#", true, true, "a1 b22 c\u0663\u0664", ["a# b# c\u0663\u0664", 2]],
   ["\\bvu\\b", "VU", true, true, "vu déjà vu vue", ["VU déjà VU vue", 2]],
   ["\\w+", "W", true, true, "Café 日本語 x_1", ["W W W", 3]],
-  ["[^\\W\\d]+", "L", true, true, "abc123déf", ["L123L", 2]],
+  [
+    "[^\\W\\d]+",
+    "L",
+    true,
+    true,
+    "abc123déf",
+    {
+      error:
+        'Regex invalide : unsupported construct: \\W inside a character class "\\W" at position 2. This tool takes a JavaScript regular expression; write [^\\p{L}\\p{N}_] outside the class.',
+    },
+  ],
   ["\\W+", "-", true, true, "a, b; c", ["a-b-c", 2]],
   ["(?i)hello", "bye", true, true, "Hello HELLO", ["bye bye", 2]],
   ["hello", "bye", true, false, "Hello HELLO", ["bye bye", 2]],
@@ -109,30 +126,73 @@ const ANCHORS_AND_CLASSES: readonly Row[] = [
   ["a{,2}", "-", true, true, "aaa", ["---", 3]],
   [".", "*", true, true, "a😀b", ["***", 3]],
   ["\\B", ".", true, true, "x😀y 😀", ["x😀y .😀.", 2]],
-  ["\\s+", "_", true, true, "\uFEFFa b", ["\uFEFFa_b", 1]],
+  ["\\s+", "_", true, true, "\uFEFFa b", ["_a_b", 2]],
   ["😀", ":)", true, true, "a😀b", ["a:)b", 1]],
   ["é", "e", true, false, "é É e", ["e e e", 2]],
 ];
 
 const EMPTY_MATCHES: readonly Row[] = [
   ["x*", "-", true, true, "axb", ["-a--b-", 4]],
-  ["|a", "-", true, true, "ab", ["---b-", 4]],
-  ["a*?", "-", true, true, "ab", ["---b-", 4]],
+  ["|a", "-", true, true, "ab", ["-a-b-", 3]],
+  ["a*?", "-", true, true, "ab", ["-a-b-", 3]],
   ["", "-", true, true, "ab", ["-a-b-", 3]],
 ];
 
 const PYTHON_ONLY: readonly Row[] = [
-  ["(?x) a b # comment", "AB", true, true, "ab a b", ["AB a b", 1]],
-  ["(?a)\\w+", "W", true, true, "café", ["Wé", 1]],
-  ["(?>ab|a)c", "X", true, true, "abc ac", ["X X", 2]],
-  ["a++", "X", true, true, "aaa", ["X", 1]],
+  [
+    "(?x) a b # comment",
+    "AB",
+    true,
+    true,
+    "ab a b",
+    {
+      error:
+        'Regex invalide : unsupported construct: inline flag "(?x)" at position 0. This tool takes a JavaScript regular expression; write the pattern without verbose mode.',
+    },
+  ],
+  [
+    "(?a)\\w+",
+    "W",
+    true,
+    true,
+    "café",
+    {
+      error:
+        'Regex invalide : unsupported construct: inline flag "(?a)" at position 0. This tool takes a JavaScript regular expression; only the inline flags i, m and s are accepted.',
+    },
+  ],
+  [
+    "(?>ab|a)c",
+    "X",
+    true,
+    true,
+    "abc ac",
+    {
+      error:
+        'Regex invalide : unsupported construct: atomic group "(?>" at position 0. This tool takes a JavaScript regular expression; use a lookahead with a backreference or a simpler pattern.',
+    },
+  ],
+  [
+    "a++",
+    "X",
+    true,
+    true,
+    "aaa",
+    {
+      error:
+        'Regex invalide : unsupported construct: possessive quantifier "++" at position 1. This tool takes a JavaScript regular expression; use a plain quantifier.',
+    },
+  ],
   [
     "(a)?(?(1)b|c)",
     "X",
     true,
     true,
     "ab c",
-    { error: "Regex invalide : motif sans équivalent JavaScript (conditionnelle, \\N{\u2026})" },
+    {
+      error:
+        'Regex invalide : unsupported construct: conditional group "(?(" at position 4. This tool takes a JavaScript regular expression; split it into two alternatives.',
+    },
   ],
   [
     "\\N{EM DASH}",
@@ -140,43 +200,66 @@ const PYTHON_ONLY: readonly Row[] = [
     true,
     true,
     "a\u2014b",
-    { error: "Regex invalide : motif sans équivalent JavaScript (conditionnelle, \\N{\u2026})" },
+    {
+      error:
+        'Regex invalide : unsupported construct: named character escape "\\N{\u2026}" at position 0. This tool takes a JavaScript regular expression; write the character itself or a \\u{\u2026} escape.',
+    },
   ],
-  ["a(?#note)b", "X", true, true, "ab", ["X", 1]],
+  [
+    "a(?#note)b",
+    "X",
+    true,
+    true,
+    "ab",
+    {
+      error:
+        'Regex invalide : unsupported construct: comment group "(?#" at position 1. This tool takes a JavaScript regular expression; remove the comment.',
+    },
+  ],
   [
     "a(?i)b",
     "X",
     true,
     true,
     "ab",
-    { error: "Regex invalide : global flags not at the start of the expression at position 1" },
+    {
+      error:
+        'Regex invalide : unsupported construct: inline flags "(?i)" at position 1. This tool takes a JavaScript regular expression; they are only accepted at the very start of the pattern, or scoped as (?i:\u2026).',
+    },
   ],
 ];
 
 const INVALID: readonly Row[] = [
-  ["(", "x", true, true, "a", { error: "Regex invalide : missing ), unterminated subpattern at position 0" }],
-  ["[a-", "x", true, true, "a", { error: "Regex invalide : unterminated character set at position 0" }],
+  ["(", "x", true, true, "a", { error: "Regex invalide : Invalid regular expression: Unterminated group" }],
+  [
+    "[a-",
+    "x",
+    true,
+    true,
+    "a",
+    { error: "Regex invalide : Invalid regular expression: Unterminated character class" },
+  ],
   [
     "a{2,1}",
     "x",
     true,
     true,
     "a",
-    { error: "Regex invalide : min repeat greater than max repeat at position 2" },
+    { error: "Regex invalide : Invalid regular expression: numbers out of order in {} quantifier" },
   ],
-  ["*a", "x", true, true, "a", { error: "Regex invalide : nothing to repeat at position 0" }],
+  ["*a", "x", true, true, "a", { error: "Regex invalide : Invalid regular expression: Nothing to repeat" }],
   [
     "(?P<1a>x)",
     "x",
     true,
     true,
     "x",
-    { error: "Regex invalide : bad character in group name '1a' at position 4" },
+    { error: "Regex invalide : Invalid regular expression: Invalid capture group name" },
   ],
-  ["\\p{L}+", "L", true, true, "abc", { error: "Regex invalide : bad escape \\p at position 0" }],
+  ["\\p{L}+", "L", true, true, "abc", ["L", 1]],
 ];
 
-/** Accepted by the engine: the route's guard and the calculation thread's deadline are what stop them. */
+/** Accepted by the engine: the replace route's guard refuses the first, the calculation thread's deadline stops a long run of the second. */
 const CATASTROPHIC: readonly Row[] = [
   ["(a+)+$", "x", true, true, "aaa", ["x", 1]],
   ["(a|a)*$", "x", true, true, "aaa", ["xx", 2]],
@@ -250,33 +333,26 @@ describe.skipIf(!PYTHON)("POST /api/sandbox/replace preview (sandbox agent witho
     expect(await preview("", "x")).toEqual({ status: 400, body: { detail: "Query vide" } });
   });
 
-  it("a nested quantifier is previewed like any pattern", async () => {
+  it("a nested quantifier is refused before it runs, as the model's tools refuse it", async () => {
     expect(await preview("(a+)+$", "x")).toEqual({
-      status: 200,
-      body: {
-        files: [{ path: "a.txt", count: 1, samples: [{ line: 1, before: "aaa", after: "x" }] }],
-        total: 1,
-        truncated: false,
-        skipped: [],
-      },
+      status: 400,
+      body: { detail: "Regex invalide : pattern at risk of catastrophic backtracking (nested quantifier)" },
     });
   });
 
-  it("a JavaScript-only named group is refused by the engine", async () => {
+  it("a JavaScript-only named group is refused by the sandbox agent's preselection", async () => {
     expect(await preview("(?<y>\\d+)", "<\\g<y>>")).toEqual({
       status: 400,
-      body: { detail: "Regex invalide : unknown extension ?<y at position 1" },
+      body: { detail: "Expression régulière invalide" },
     });
   });
 
-  it("an atomic group is previewed", async () => {
+  it("an atomic group is refused by name", async () => {
     expect(await preview("(?>ab|a)c", "X")).toEqual({
-      status: 200,
+      status: 400,
       body: {
-        files: [{ path: "a.txt", count: 2, samples: [{ line: 2, before: "abc ac", after: "X X" }] }],
-        total: 2,
-        truncated: false,
-        skipped: [],
+        detail:
+          'Regex invalide : unsupported construct: atomic group "(?>" at position 0. This tool takes a JavaScript regular expression; use a lookahead with a backreference or a simpler pattern.',
       },
     });
   });

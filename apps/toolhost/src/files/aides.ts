@@ -3,7 +3,7 @@
 import { Readable } from "node:stream";
 
 import { estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
-import { FlottantPy, HttpError, reprFlottant } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import { contentDisposition } from "@elpis/http";
 import {
   AgentError,
@@ -23,11 +23,6 @@ import { mtimeS, parAgent, une } from "./commun";
 import { looksBinary, SNIFF_BYTES } from "./types";
 
 export const DOWNLOAD_SHA_MAX = 64 * 1024 * 1024;
-
-/** `_mtime_s` rendu en JSON comme un `float` de Python (`1.0`, jamais `1`). */
-export function mtimeF(ns: number | bigint): FlottantPy {
-  return new FlottantPy(mtimeS(ns));
-}
 
 /** État d'un chemin vu de l'éditeur (`_etat_agent`). */
 export type Etat =
@@ -154,7 +149,7 @@ export function entetesTelechargement(
   return {
     "content-disposition": contentDisposition(nom),
     ...SANS_CACHE,
-    "x-mtime": reprFlottant(mtimeS(st.mtime_ns)),
+    "x-mtime": String(mtimeS(st.mtime_ns)),
     "x-size": String(st.size),
     "access-control-expose-headers": exposes,
   };

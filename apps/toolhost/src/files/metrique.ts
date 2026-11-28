@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/metrique.ts — `log_metric` des écritures de l'éditeur dans la base de l'hôte (shared_infra/db/_connection.py) : best-effort, jamais levé. */
-import { pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { baseHote } from "../base-hote";
@@ -23,7 +22,7 @@ export async function metriqueHote(
         : undefined;
     await base.run(
       "INSERT INTO metric_events(event_type, value, tags_json, created_at, user_id) VALUES(?,?,?,?,?)",
-      [eventType, value, pyJsonDumps(tags), Date.now() / 1000, ligne ? ligne.id : null],
+      [eventType, value, JSON.stringify(tags), Date.now() / 1000, ligne ? ligne.id : null],
     );
   } catch (e) {
     journal.error(`Metric Error: ${e instanceof Error ? e.message : String(e)}`);

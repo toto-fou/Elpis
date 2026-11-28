@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/recherche.ts — recherche et remplacement multi-fichiers de l'éditeur (routes_files.py `/grep`, `/replace`) : parcours et présélection par l'agent du conteneur, expressions de Python, remplacements dans un thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { comparePointsDeCode, getPy, HttpError, pyJsonLoadsOctets, reprPy, veritePy } from "@elpis/common";
+import { comparePointsDeCode, getPy, HttpError, reprPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, sha256Bytes } from "@elpis/fichiers";
 import type { AgentClient, GrepFound, GrepSummary, StatEntry, WriteResult } from "@elpis/fichiers";
@@ -9,8 +9,9 @@ import { stripWorkPrefix } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
-import { cheminHote, histEcrire, mtimeF, sousVerrouFichier } from "./aides";
-import { contextHit, parAgent, reponseJson, uidDe, une } from "./commun";
+import { parseUtf8Json } from "../utf8-json";
+import { cheminHote, histEcrire, sousVerrouFichier } from "./aides";
+import { contextHit, mtimeS, parAgent, reponseJson, uidDe, une } from "./commun";
 import type { ContexteFichiers } from "./commun";
 import { quotaMb, sousVerrouQuota } from "./quota";
 import {
@@ -43,11 +44,12 @@ function route(
   return { methode: "POST", chemin, processus: ["toolhost"], acces: "enveloppe", traiter };
 }
 
-/** Corps JSON (illisible : 400 « Body JSON requis »). */
+/** The request body as JSON; a body that does not read is a 400 « Body JSON requis ». */
 function corps(q: FastifyRequest): unknown {
   try {
-    return pyJsonLoadsOctets(q.corpsBrut);
-  } catch {
+    return parseUtf8Json(q.corpsBrut);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     throw new HttpError(400, "Body JSON requis");
   }
 }
@@ -307,7 +309,7 @@ async function appliquer(
       done.push({
         path: rel,
         count: issue.n,
-        mtime: mtimeF(issue.r.mtime_ns),
+        mtime: mtimeS(issue.r.mtime_ns),
         sha256: sha256Bytes(issue.nouveau),
       });
     }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/expected-errors.ts — errors that are normal when probing system files or parsing stored values. */
-import { ErreurJsonPy, isErrno } from "@elpis/common";
+import { isErrno } from "@elpis/common";
 
 const ABSENT_CODES = ["ENOENT", "ENOTDIR"] as const;
 
@@ -11,5 +11,5 @@ export function isFsAbsent(e: unknown): boolean {
 
 /** True when a stored value is not JSON (malformed row or payload). */
 export function isBadValue(e: unknown): boolean {
-  return e instanceof ErreurJsonPy;
+  return e instanceof SyntaxError;
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/series.ts — séries temporelles : calendrier explicite des seaux (frise datée, seaux vides à 0), agrégats SQL et rendu Chart.js (shared_infra/observability/metrics/series.py). */
-import { arrondiPy, comparePointsDeCode, FlottantPy } from "@elpis/common";
+import { arrondiPy, comparePointsDeCode } from "@elpis/common";
 import { config } from "@elpis/config";
 import { castInt, localStrftime, utcStrftime } from "@elpis/db";
 import type { Executeur, Valeur } from "@elpis/db";
@@ -221,12 +221,12 @@ export function toChart(
     comparePointsDeCode(storedLabel(a, ""), storedLabel(b, "")),
   );
   const datasets: Record<string, unknown>[] = series.map(([serie, points], i) => {
-    const valeurs: unknown[] = plan.keys.map(() => new FlottantPy(0.0));
+    const valeurs: unknown[] = plan.keys.map(() => 0);
     for (const [cle, val] of points) {
       const pos = index.get(cle);
       if (pos === undefined) continue;
       const arrondir = o.roundTo !== null && o.roundTo !== undefined && !Number.isInteger(val);
-      valeurs[pos] = arrondir ? new FlottantPy(arrondiPy(val, o.roundTo as number)) : val;
+      valeurs[pos] = arrondir ? arrondiPy(val, o.roundTo as number) : val;
     }
     const c = couleur(i);
     const etiquettes = o.labelsMap ?? {};
@@ -253,7 +253,7 @@ export function toChart(
   if (!datasets.length) {
     datasets.push({
       label: "Total",
-      data: plan.keys.map(() => new FlottantPy(0.0)),
+      data: plan.keys.map(() => 0),
       borderColor: `rgb(${PALETTE[0]})`,
       backgroundColor: `rgba(${PALETTE[0]},0.12)`,
       tension: 0.35,
@@ -268,8 +268,8 @@ export function toChart(
     meta: {
       granularity: plan.granularity,
       timezone: plan.tzName,
-      start: plan.edges.length ? new FlottantPy(plan.edges[0] as number) : 0,
-      end: plan.edges.length ? new FlottantPy(plan.edges[plan.edges.length - 1] as number) : 0,
+      start: plan.edges[0] ?? 0,
+      end: plan.edges.at(-1) ?? 0,
       stacked,
     },
   };

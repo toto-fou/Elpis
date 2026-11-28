@@ -7,7 +7,6 @@ import {
   comparePointsDeCode,
   estDict,
   fixePy,
-  reprFlottant,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -22,7 +21,6 @@ import {
   countMetric,
   distinctUsers,
   fillState,
-  flt,
   fournisseur,
   maintenant,
   nomCourt,
@@ -36,10 +34,9 @@ import type { Fournisseur } from "./base";
 const GO = 1024 ** 3;
 const MO = 1024 ** 2;
 
-/** A SQL REAL value as a float wrapper, `null` when it is absent or unreadable. */
-function flottantOuNul(v: unknown): unknown {
-  const n = storedFigure(v, "chart value");
-  return n === undefined ? null : flt(n);
+/** A SQL REAL value, `null` when it is absent or unreadable. */
+function flottantOuNul(v: unknown): number | null {
+  return storedFigure(v, "chart value") ?? null;
 }
 
 async function compter(x: Executeur, sql: string): Promise<number> {
@@ -93,7 +90,7 @@ export async function procTrendChart(
     if (rows.length > labels.length) labels = rows.map((r) => r[0]);
     datasets.push({
       label,
-      data: rows.map((r) => flt(storedAmount(r[1], "chart value"))),
+      data: rows.map((r) => storedAmount(r[1], "chart value")),
       borderColor: `rgb(${color})`,
       backgroundColor: `rgba(${color},0.1)`,
       tension: 0.4,
@@ -361,7 +358,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           const tableau = c.base.dialecte === "postgres" ? "messages_json::json" : "messages_json";
           const [r] = await c.base.valeurs(`SELECT AVG(json_array_length(${tableau})) FROM chats`);
           const v = r?.[0];
-          moyenne = typeof v === "number" && v ? flt(arrondiPy(v, 1)) : 0;
+          moyenne = typeof v === "number" && v ? arrondiPy(v, 1) : 0;
         } catch {
           moyenne = 0;
         }
@@ -537,7 +534,7 @@ export function fournisseursMoteur(): Fournisseur[] {
             detail: `sur ${scopeLabel(h)}`,
           });
         return valeur(
-          `${reprFlottant(arrondiPy((100.0 * servies) / requetes, 1))} %`,
+          `${arrondiPy((100.0 * servies) / requetes, 1).toFixed(1)} %`,
           "des requêtes",
           "emerald",
           "ph-recycle",
@@ -620,8 +617,8 @@ export function fournisseursMoteur(): Fournisseur[] {
       getData: async (c) => {
         const d = c.systeme.diskUsage("/");
         return {
-          value: reprFlottant(arrondiPy(d.used / GO, 1)),
-          unit: `/ ${reprFlottant(arrondiPy(d.total / GO, 1))} Go`,
+          value: arrondiPy(d.used / GO, 1).toFixed(1),
+          unit: `/ ${arrondiPy(d.total / GO, 1).toFixed(1)} Go`,
           color: d.percent < 80 ? "amber" : "red",
           icon: "ph-hard-drive",
           state: fillState(d.percent),
@@ -641,8 +638,8 @@ export function fournisseursMoteur(): Fournisseur[] {
       getData: async (c) => {
         const m = c.systeme.virtualMemory();
         return {
-          value: reprFlottant(arrondiPy(m.used / GO, 1)),
-          unit: `/ ${reprFlottant(arrondiPy(m.total / GO, 1))} Go`,
+          value: arrondiPy(m.used / GO, 1).toFixed(1),
+          unit: `/ ${arrondiPy(m.total / GO, 1).toFixed(1)} Go`,
           color: m.percent < 80 ? "purple" : "red",
           icon: "ph-memory",
           state: fillState(m.percent),
@@ -720,9 +717,9 @@ export function fournisseursMoteur(): Fournisseur[] {
         try {
           logiques = c.systeme.cpuCountLogical() || 1;
           physiques = c.systeme.cpuCountCores() || logiques;
-          ramGo = flt(arrondiPy(c.systeme.virtualMemory().total / GO, 1));
+          ramGo = arrondiPy(c.systeme.virtualMemory().total / GO, 1);
           const f = c.systeme.cpuFreq();
-          ghz = f && f.current ? flt(arrondiPy(f.current / 1000, 2)) : null;
+          ghz = f && f.current ? arrondiPy(f.current / 1000, 2) : null;
         } catch {
           logiques = physiques = 0;
           ramGo = 0;
@@ -736,7 +733,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           datasets: [
             {
               label: "CPU %",
-              data: h.map((p) => flt(p.cpu)),
+              data: h.map((p) => p.cpu),
               borderColor: "#3b82f6",
               backgroundColor: "rgba(59,130,246,0.08)",
               borderWidth: 2,
@@ -746,7 +743,7 @@ export function fournisseursMoteur(): Fournisseur[] {
             },
             {
               label: "RAM %",
-              data: h.map((p) => flt(p.ram)),
+              data: h.map((p) => p.ram),
               borderColor: "#8b5cf6",
               backgroundColor: "rgba(139,92,246,0.08)",
               borderWidth: 2,
@@ -771,7 +768,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           datasets: [
             {
               label: "Lecture Mo/s",
-              data: h.map((p) => flt(p.disk_read)),
+              data: h.map((p) => p.disk_read),
               borderColor: "#10b981",
               backgroundColor: "rgba(16,185,129,0.08)",
               borderWidth: 2,
@@ -781,7 +778,7 @@ export function fournisseursMoteur(): Fournisseur[] {
             },
             {
               label: "Écriture Mo/s",
-              data: h.map((p) => flt(p.disk_write)),
+              data: h.map((p) => p.disk_write),
               borderColor: "#ef4444",
               backgroundColor: "rgba(239,68,68,0.08)",
               borderWidth: 2,
@@ -807,7 +804,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           datasets: [
             {
               label: "RSS Mo",
-              data: h.map((p) => flt(p.rss_mb)),
+              data: h.map((p) => p.rss_mb),
               borderColor: "#8b5cf6",
               backgroundColor: "rgba(139,92,246,0.08)",
               borderWidth: 2,
@@ -1206,7 +1203,7 @@ export function fournisseursMoteur(): Fournisseur[] {
           labels: tailles.map(([l]) => l),
           datasets: [
             {
-              data: tailles.map(([, v]) => flt(arrondiPy(v / MO, 2))),
+              data: tailles.map(([, v]) => arrondiPy(v / MO, 2)),
               backgroundColor: ["#06b6d4", "#f97316", "#8b5cf6", "#94a3b8"],
               label: "Mo",
             },

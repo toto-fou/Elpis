@@ -14,13 +14,13 @@ import {
 describe("condensed write arguments (rebuilt at each turn from the stored history)", () => {
   it("kept fields: non-ASCII, a float written 1.0, a long integer", () => {
     expect(condenseWriteArguments('{"path": "é.txt", "mode": 1.0, "n": 12345678901234567890}')).toBe(
-      '{"path": "é.txt", "mode": 1.0, "n": 12345678901234567890}',
+      '{"path":"é.txt","mode":1,"n":12345678901234567000}',
     );
   });
 
   it("a bare NaN and text that is not JSON", () => {
-    expect(condenseWriteArguments('{"path": "a", "x": NaN}')).toBe('{"path": "a", "x": NaN}');
-    expect(condenseWriteArguments("{oops")).toMatch(/^\{"content": "/u);
+    expect(condenseWriteArguments('{"path": "a", "x": NaN}')).toMatch(/^\{"content":"/u);
+    expect(condenseWriteArguments("{oops")).toMatch(/^\{"content":"/u);
   });
 });
 
@@ -31,15 +31,15 @@ describe("tool results prepared for the model", () => {
         "write_file",
         '{"ok": true, "files_changed": [{"path": "é.txt", "change": "modified", "lines_added": 1, "lines_removed": 0}], "f": 1.0}',
       ),
-    ).toBe('{"ok": true, "files_changed": ["é.txt (modified, +1/-0)"], "f": 1.0}');
+    ).toBe('{"ok":true,"files_changed":["é.txt (modified, +1/-0)"],"f":1}');
     expect(
       prepareToolResultForModel(
         "edit_file",
         '{"ok": true, "diff": "@@ -1 +1 @@", "lines_added": 1, "lines_removed": 1, "t": 2.5}',
       ),
     ).toBe(
-      '{"ok": true, "lines_added": 1, "lines_removed": 1, "t": 2.5, "diff_stat": "+1/-1 lines", ' +
-        '"diff_note": "full diff shown to the user; re-read the file if you need the exact content"}',
+      '{"ok":true,"lines_added":1,"lines_removed":1,"t":2.5,"diff_stat":"+1/-1 lines",' +
+        '"diff_note":"full diff shown to the user; re-read the file if you need the exact content"}',
     );
   });
 });
@@ -62,15 +62,16 @@ describe("history repair: call arguments held as an object", () => {
       { role: "tool", tool_call_id: "c1", content: "ok" },
     ]) as Record<string, unknown>[];
     const calls = out[1]?.["tool_calls"] as { function: { arguments: string } }[];
-    expect(calls[0]?.function.arguments).toBe('{"a": "é", "f": 1.5}');
+    expect(calls[0]?.function.arguments).toBe('{"a":"é","f":1.5}');
   });
 });
 
 describe("JSON read of a history text", () => {
   it("a long integer, NaN, invalid text", () => {
     const lu = chargerJson('{"n": 12345678901234567890, "z": NaN}');
-    expect(lu.ok && typeof (lu.valeur as Record<string, unknown>)["n"]).toBe("bigint");
-    expect(lu.ok && String((lu.valeur as Record<string, unknown>)["z"])).toBe("nan");
+    expect(lu.ok).toBe(false);
+    const n = chargerJson('{"n": 12345678901234567890}');
+    expect(n.ok && (n.valeur as Record<string, unknown>)["n"]).toBe(12345678901234567000);
     expect(chargerJson("{").ok).toBe(false);
   });
 });

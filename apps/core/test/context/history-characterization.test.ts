@@ -1076,17 +1076,19 @@ const EXPECTED_MESSAGES: Groups = [
 ];
 
 // Numbers of the facts are written as JavaScript writes them (`0.00001`, `1e-7`).
+// Changed: an output is read as native JSON: `3.0` counts as 3, a bare NaN makes it no JSON, a long integer is the nearest double.
 const EXPECTED_FACTS: Groups = [
   [['{"count": 3}'], "[cleared: grep ok, path=src, 12 chars, count=3]"],
-  [['{"count": 3.0}', '{"count": "3"}', '{"count": NaN}'], "[cleared: grep ok, path=src, 14 chars]"],
+  [['{"count": 3.0}'], "[cleared: grep ok, path=src, 14 chars, count=3]"],
   [['{"count": 0.5}'], "[cleared: grep ok, path=src, 14 chars, count=0.5]"],
   [['{"count": 1e-05}'], "[cleared: grep ok, path=src, 16 chars, count=0.00001]"],
   [['{"count": 0.0000001}'], "[cleared: grep ok, path=src, 20 chars, count=1e-7]"],
   [
     ['{"count": 123456789012345678901234}'],
-    "[cleared: grep ok, path=src, 35 chars, count=123456789012345678901234]",
+    "[cleared: grep ok, path=src, 35 chars, count=1.2345678901234569e+23]",
   ],
   [['{"count": true}'], "[cleared: grep ok, path=src, 15 chars]"],
+  [['{"count": "3"}', '{"count": NaN}'], "[cleared: grep ok, path=src, 14 chars]"],
   [['{"count": -0}'], "[cleared: grep ok, path=src, 13 chars, count=0]"],
   [
     ['{"returncode": 1, "exit_code": 2, "total": 4}'],
@@ -1198,7 +1200,7 @@ const EXPECTED_CALL_MEMBERS: Record<string, Groups> = {
     ],
     [
       ['{"a": 1}'],
-      '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"write_file","arguments":"{\\"a\\": 1}"}}]},{"role":"tool","tool_call_id":"c1","content":"done"}] ¦ [cleared: write_file ok, 4 chars]',
+      '[{"role":"assistant","content":null,"tool_calls":[{"id":"c1","type":"function","function":{"name":"write_file","arguments":"{\\"a\\":1}"}}]},{"role":"tool","tool_call_id":"c1","content":"done"}] ¦ [cleared: write_file ok, 4 chars]',
     ],
   ],
   // A call `type` that is not non-empty text is written `function`.
@@ -1233,12 +1235,12 @@ const EXPECTED_CALL_MEMBERS: Record<string, Groups> = {
 
 const EXPECTED_REAL_SHAPES = {
   sanitized:
-    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"reasoning_content":"Je lis d\'abord.","role":"assistant","content":null,"tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"{\\"ok\\": true, \\"total_lines\\": 120, \\"content\\": \\"ligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\n\\"}"},{"_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"role":"assistant","content":"","tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":"{\\"2\\": 18446744073709551616, \\"10\\": 1, \\"path\\": \\"a.txt\\", \\"content\\": \\"é×2100\\"}"}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1,"n":12345678901234567000,"e":1e-7}},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"contenu lu 😀"},{"role":"user","content":"Suite"}]',
+    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"reasoning_content":"Je lis d\'abord.","role":"assistant","content":null,"tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"{\\"ok\\": true, \\"total_lines\\": 120, \\"content\\": \\"ligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\nligne é 😀\\\\n\\"}"},{"_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"role":"assistant","content":"","tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":"{\\"2\\":18446744073709552000,\\"10\\":1,\\"path\\":\\"a.txt\\",\\"content\\":\\"é×2100\\"}"}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1,"n":12345678901234567000,"e":1e-7}},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"x×2100\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"contenu lu 😀"},{"role":"user","content":"Suite"}]',
   sanitizedSame: [true, true, false, false, false, false, false, true, true, true, false, false, false, true],
   marked:
-    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"role":"assistant","content":null,"reasoning_content":"Je lis d\'abord.","tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"[Old tool output cleared: read_file ok, path=src/é.py, 407 chars, lines=120 — use session_search to retrieve it]"},{"role":"assistant","content":"","_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":{"2":18446744073709552000,"10":1,"path":"a.txt","content":"é×2100"}}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1,"n":12345678901234567000,"e":1e-7}},{"role":"tool","tool_call_id":"orphan","content":"orphelin"},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\": \\"a.txt\\", \\"content\\": \\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"[Old tool output cleared: read_file ok, path=a, 13 chars — use session_search to retrieve it]"},{"role":"user","content":"Suite"}]',
+    '[{"role":"system","content":"You are Elpis."},{"role":"user","content":"Résume le fichier 日本 😀"},{"role":"assistant","content":null,"reasoning_content":"Je lis d\'abord.","tool_calls":[{"id":"call_a1","type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"src/é.py\\", \\"start_line\\": 1.0}"}}]},{"role":"tool","tool_call_id":"call_a1","content":"[Old tool output cleared: read_file ok, path=src/é.py, 407 chars, lines=120 — use session_search to retrieve it]"},{"role":"assistant","content":"","_anthropic_thinking":[{"type":"thinking","thinking":"plan","signature":"EqQBCkYIBRgCKkA=="}],"tool_calls":[{"id":"toolu_01","type":"function","function":{"name":"write_file","arguments":{"2":18446744073709552000,"10":1,"path":"a.txt","content":"é×2100"}}},{"id":"toolu_02","type":"function","function":{"name":"write_file","arguments":"{\\"path\\":\\"a.txt\\",\\"content\\":\\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":"toolu_01","content":[{"type":"text","text":"written ✓"}]},{"role":"tool","tool_call_id":"toolu_02","content":"{\\"ok\\": true, \\"diff_stat\\": \\"+1/-0 lines\\"}"},{"role":"user","content":[{"type":"text","text":"Et l\'image ?"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"low"}}]},{"role":"assistant","content":"Voici.","provider_specific":{"x":1,"n":12345678901234567000,"e":1e-7}},{"role":"tool","tool_call_id":"orphan","content":"orphelin"},{"role":"user","content":"Deux outils"},{"role":"assistant","content":null,"tool_calls":[{"id":1,"type":"function","function":{"name":"read_file","arguments":"{\\"path\\": \\"a\\"}"}},{"id":2,"type":"function","function":{"name":"write_file","arguments":"{\\"path\\":\\"a.txt\\",\\"content\\":\\"[content elided: 2100 chars, sha256 bc7b5d333dd6 — re-read the file if needed]\\"}"}}]},{"role":"tool","tool_call_id":2,"content":"{\\"ok\\": true}"},{"role":"tool","tool_call_id":1,"content":"[Old tool output cleared: read_file ok, path=a, 13 chars — use session_search to retrieve it]"},{"role":"user","content":"Suite"}]',
   markedSame: [true, true, true, false, false, true, true, true, true, true, true, false, true, false, true],
-  fitted: "77f1477c423451fd",
+  fitted: "a37b603dea07ac1a",
   fittedSame: [true, true, true, false, false, true, true, true, true, true, true, false, true, false, true],
   stats: {
     fastpath: false,
@@ -1295,7 +1297,7 @@ const EXPECTED_REAL_SHAPES = {
 };
 
 const EXPECTED_ASSEMBLY = {
-  bytes: "dfbbd443484f8107",
+  bytes: "5da1ea9e9013ac2f",
   head: '{"role":"system","content":"You are Elpis.\\n\\n---\\n\\n# Active tools (this session)\\n\\nThe tools callable this session are EXACTLY the ones below — a tool absent',
   same: [false, true, false, false, false, false, false, true, true, true, false, false, false, true],
   ax: "",
@@ -1306,7 +1308,7 @@ const EXPECTED_LONG = {
   keys: [361, 22, "d01f35960bd96a07"],
   fitted: [
     132,
-    "377916782783654c",
+    "0702574e31683e0f",
     {
       fastpath: false,
       dropped: 701,
@@ -1315,14 +1317,14 @@ const EXPECTED_LONG = {
   ],
   budget: [
     31,
-    "0107b83b8d22f0b1",
+    "593f24230940e852",
     {
       drop_floor: 460,
       dropped: 802,
     },
   ],
-  sanitized: "10d210147edd85ff",
-  working: "b2661e9c672e024c",
+  sanitized: "0a42802b7998b0fb",
+  working: "3baba25c8a68bc40",
   signatures: "4ad05593cb8d72f6",
   unchanged: true,
 };

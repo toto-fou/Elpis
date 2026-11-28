@@ -41,7 +41,6 @@ describe("prompt assembly fallbacks", () => {
     expect(ligne).toContain("Network: depends on the sandbox profile");
     expect(warned("[context] network status line")).toBe(true);
   });
-
 });
 
 describe("legitimate values are not replaced by a fallback", () => {

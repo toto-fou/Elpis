@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { estDict, longueurPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { lireVecteurs } from "../vecteurs-moteur";
+import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 import { attendre, FauxServeur, fauxLlama, portFerme } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";
 import { moteurFrais, urlLlama } from "../llm/moteur-frais";
@@ -407,17 +407,18 @@ describe("comptage exact sur le faux llama-server", () => {
     });
   });
 
-  it("outils : JSON de json.dumps (ensure_ascii=False) envoyé tel quel, estimé si le compte exact manque", async () => {
+  it("outils : JSON compact envoyé tel quel, compté par le moteur", async () => {
     expect(await m.tokens.countToolsTokensEx([])).toEqual([0, false]);
     expect(await m.tokens.countToolsTokensEx(null)).toEqual([0, false]);
+    // Changed: the tools text is compact JSON, a lone surrogate written as its escape (so it is counted exactly too).
     for (const c of V.textes) {
       const avant = s.sur("/tokenize").length;
       const r = await m.tokens.countToolsTokensEx([{ t: c.texte }], "m");
-      if (c.outils_json.isWellFormed()) {
-        expect(s.sur("/tokenize").length, c.texte).toBe(avant + 1);
-        expect((s.sur("/tokenize").at(-1)?.json() as { content: string }).content).toBe(c.outils_json);
-        expect(r).toEqual([Array.from(c.outils_json).length, false]);
-      } else expect(r).toEqual([Math.max(1, m.tokens.estTokensText(c.outils_json)), true]);
+      const attendu = JSON.stringify([{ t: c.texte }]);
+      expect(attendu).toBe(nativeJsonSpelling(c.outils_json));
+      expect(s.sur("/tokenize").length, c.texte).toBe(avant + 1);
+      expect((s.sur("/tokenize").at(-1)?.json() as { content: string }).content).toBe(attendu);
+      expect(r).toEqual([Array.from(attendu).length, false]);
     }
   });
 

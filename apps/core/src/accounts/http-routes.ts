@@ -11,21 +11,18 @@ import {
   getUsernameById,
   ligneUtilisateur,
   METHODES_MUTANTES,
+  sessionUserIdSchema,
   validerSession,
 } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
 import {
   clesOrdonnees,
   encoderUtf8Py,
-  ErreurPython,
   estDict,
   getPy,
   HttpError,
-  intPy,
-  poserCle,
   pyJsonDumps,
   pyJsonLoads,
-  veritePy,
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -48,20 +45,16 @@ const SECTIONS_COMPTE: readonly string[] = ["welcome", "app_info", "login_page"]
 /** Copie réduite à `SECTIONS_COMPTE` : toute autre section, présente ou future, reste côté instance. */
 function sectionsCompte(cfg: Dict): Dict {
   const out: Dict = {};
-  for (const cle of clesOrdonnees(cfg)) if (SECTIONS_COMPTE.includes(cle)) poserCle(out, cle, cfg[cle]);
+  for (const cle of clesOrdonnees(cfg)) if (SECTIONS_COMPTE.includes(cle)) out[cle] = cfg[cle];
   return out;
 }
 
-/** `user_id` converti par `int()` ; `undefined` s'il manque, `null` si la conversion échoue. */
+/** Identifiant de compte de la session (entier positif, comme la garde d'`@elpis/auth`) ; `undefined` si la session n'en porte pas, `null` si ce qu'elle porte n'en est pas un. */
 export function uidDeSession(lire: (cle: string) => unknown): number | null | undefined {
   const v = lire("user_id");
   if (v === null || v === undefined) return undefined;
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    return null;
-  }
+  const lu = sessionUserIdSchema.safeParse(v);
+  return lu.success ? lu.data : null;
 }
 
 /** `_session_uid_any` : session valide (portes de deps.py) et, sur une écriture, mot de passe à jour (panne de base = 503) ; `null` sinon. */
@@ -179,7 +172,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
           if (!(await existe(chemin))) ecrireJsonAtomique(chemin, defaut);
           const fichier = await lireJsonFichier(chemin);
           let cfgCompte: Dict = estDict(fichier) ? sectionsCompte(fichier) : {};
-          if (!veritePy(cfgCompte)) cfgCompte = defaut;
+          if (Object.keys(cfgCompte).length === 0) cfgCompte = defaut;
           return reponseJsonPy(
             rep,
             {

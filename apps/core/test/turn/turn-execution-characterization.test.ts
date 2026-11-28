@@ -26,6 +26,7 @@ import { kvGaugeUsedTokens, payloadFinal } from "../../src/turn/execution";
 import { sourceFromMessage } from "../../src/turn/image";
 import { erreurPropre, JournalEtapes } from "../../src/turn/journal-etapes";
 import {
+  journalCapBytes,
   journalPath,
   listActiveChatIds,
   readLines,
@@ -441,6 +442,20 @@ describe("step journal and errors", () => {
   });
 });
 
+describe("run journal size cap", () => {
+  it("0 megabytes is the default cap; any other value is at least one megabyte", () => {
+    const MB = 1024 * 1024;
+    expect([0, 64, 10, 0.5, -3, 1.5].map(journalCapBytes)).toEqual([
+      64 * MB,
+      64 * MB,
+      10 * MB,
+      MB,
+      MB,
+      Math.trunc(1.5 * MB),
+    ]);
+  });
+});
+
 describe("run journal", () => {
   let dir = "";
   let t: BaseDeTest;
@@ -715,7 +730,11 @@ describe("gates a stored chat and the posted servers open", () => {
       { name: "Shared", type: "http", url: "http://127.0.0.1:1/mcp" },
       { userId: null, username: null },
     );
-    await mergeUserSettings(t.base, 1, (r) => void Object.assign(r, { shared_mcp_visible: [`shared:${id}`] }));
+    await mergeUserSettings(
+      t.base,
+      1,
+      (r) => void Object.assign(r, { shared_mcp_visible: [`shared:${id}`] }),
+    );
     let n = 0;
     const system = async (cats: unknown): Promise<number[]> => {
       const chat = `shared${(n += 1)}`;

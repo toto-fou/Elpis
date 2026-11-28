@@ -155,11 +155,16 @@ function joinParts(ev: EnAttente): Dict {
   return out;
 }
 
-/** `llm.run_journal_max_mb` (64 MB by default, 1 MB at least). */
+/** Size cap of a run journal in bytes for a configured number of megabytes: 0 is the default (64 MB), any other value is at least 1 MB. */
+export function journalCapBytes(megabytes: number): number {
+  const mb = megabytes === 0 ? 64 : Math.max(megabytes, 1);
+  return Math.trunc(mb * 1024 * 1024);
+}
+
+/** `llm.run_journal_max_mb` as a size in bytes. */
 function maxBytes(): number {
   if (reglages.maxBytes !== null) return reglages.maxBytes();
-  const mb = configFile().llm.run_journal_max_mb;
-  return Math.trunc((mb > 1 ? mb : 1) * 1024 * 1024);
+  return journalCapBytes(configFile().llm.run_journal_max_mb);
 }
 
 /** La racine appartient-elle à ce compte, sans droits pour les autres ? Sinon le journal est désactivé (un tiers injecterait des événements). */

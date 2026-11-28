@@ -134,41 +134,35 @@ const UTF8_SIG = new TextDecoder("utf-8");
 const UTF8_STRICT = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true });
 const UTF8_SIG_STRICT = new TextDecoder("utf-8", { fatal: true });
 
+const UTF16 = {
+  le: new TextDecoder("utf-16le", { ignoreBOM: true }),
+  be: new TextDecoder("utf-16be", { ignoreBOM: true }),
+  leStrict: new TextDecoder("utf-16le", { ignoreBOM: true, fatal: true }),
+  beStrict: new TextDecoder("utf-16be", { ignoreBOM: true, fatal: true }),
+};
+
+/** UTF-16 without its BOM, `decalage` bytes into the file; strict refuses an unpaired surrogate or an odd last byte. */
 function decoderUtf16(b: Uint8Array, petit: boolean, strict: boolean, decalage: number): string {
-  if (b.length % 2 === 0) {
-    const copie = Buffer.from(b);
-    const t = (petit ? copie : copie.swap16()).toString("utf16le");
-    if (t.isWellFormed()) return t;
+  if (!strict) return (petit ? UTF16.le : UTF16.be).decode(b);
+  try {
+    return (petit ? UTF16.leStrict : UTF16.beStrict).decode(b);
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    throw utf16Failure(b, petit, decalage);
   }
-  let sortie = "";
+}
+
+/** The failure of a strict UTF-16 decoding: the first unpaired surrogate, else the odd last byte. */
+function utf16Failure(b: Uint8Array, little: boolean, offset: number): ErreurCodec {
+  const unit = (i: number): number =>
+    little ? (b[i] as number) | ((b[i + 1] as number) << 8) : ((b[i] as number) << 8) | (b[i + 1] as number);
   const n = b.length - (b.length % 2);
   for (let i = 0; i < n; i += 2) {
-    const u = petit
-      ? (b[i] as number) | ((b[i + 1] as number) << 8)
-      : ((b[i] as number) << 8) | (b[i + 1] as number);
-    if (u >= 0xd800 && u <= 0xdbff) {
-      if (i + 3 < n + (b.length % 2) && i + 2 < n) {
-        const v = petit
-          ? (b[i + 2] as number) | ((b[i + 3] as number) << 8)
-          : ((b[i + 2] as number) << 8) | (b[i + 3] as number);
-        if (v >= 0xdc00 && v <= 0xdfff) {
-          sortie += String.fromCharCode(u, v);
-          i += 2;
-          continue;
-        }
-      }
-      if (strict) throw new ErreurCodec("decode", "illegal encoding", decalage + i);
-      sortie += REMPLACEMENT;
-    } else if (u >= 0xdc00 && u <= 0xdfff) {
-      if (strict) throw new ErreurCodec("decode", "illegal encoding", decalage + i);
-      sortie += REMPLACEMENT;
-    } else sortie += String.fromCharCode(u);
+    const u = unit(i);
+    if (u >= 0xd800 && u <= 0xdbff && i + 2 < n && (unit(i + 2) & 0xfc00) === 0xdc00) i += 2;
+    else if (u >= 0xd800 && u <= 0xdfff) return new ErreurCodec("decode", "illegal encoding", offset + i);
   }
-  if (b.length % 2) {
-    if (strict) throw new ErreurCodec("decode", "truncated data", decalage + n);
-    sortie += REMPLACEMENT;
-  }
-  return sortie;
+  return new ErreurCodec("decode", "truncated data", offset + n);
 }
 
 function decoderUtf32(b: Uint8Array, petit: boolean, strict: boolean, decalage: number): string {

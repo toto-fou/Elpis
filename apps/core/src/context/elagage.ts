@@ -264,9 +264,10 @@ function eliderAppels(tcs: readonly unknown[], ks: ReadonlySet<string>): readonl
   let change = false;
   const out = tcs.map((tc) => {
     const k = argsPruneKey(tc);
+    if (k === null || !ks.has(k)) return tc;
     const fn = callFunction(tc);
     const args = callArguments(tc);
-    if (k === null || !ks.has(k) || !estDict(tc) || fn === null || typeof args !== "string") return tc;
+    if (!estDict(tc) || fn === null || typeof args !== "string") return tc;
     let condense = argsCondenses.get(fn);
     if (condense === undefined) {
       condense = condenseWriteArguments(args);
@@ -383,16 +384,15 @@ export function applyPruneMarks(messages: unknown[], keys: Iterable<string> | nu
     if (!estDict(m)) return m;
     appels.noter(m);
     const role = roleOf(m);
-    const text = textContent(m);
-    if (role === "tool" && text !== null && !estMarqueurElague(text) && ks.has(pruneKey(m) ?? "\0")) {
-      return { ...m, content: appels.marqueur(m) };
+    if (role === "tool") {
+      const text = textContent(m);
+      const marked = text !== null && !estMarqueurElague(text) && ks.has(pruneKey(m) ?? "\0");
+      return marked ? { ...m, content: appels.marqueur(m) } : m;
     }
     const calls = role === "assistant" ? toolCallsOf(m) : null;
-    if (Array.isArray(calls)) {
-      const elides = eliderAppels(calls, ks);
-      if (elides !== calls) return { ...m, tool_calls: elides };
-    }
-    return m;
+    if (!Array.isArray(calls)) return m;
+    const elides = eliderAppels(calls, ks);
+    return elides !== calls ? { ...m, tool_calls: elides } : m;
   });
 }
 
@@ -606,8 +606,9 @@ export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep
   if (imgIdx.length <= Math.max(0, keep, seuil)) return messages;
   const toStrip = new Set(keep <= 0 ? imgIdx : imgIdx.slice(0, -keep));
   return messages.map((m, i) => {
+    if (!toStrip.has(i)) return m;
     const parts = contentParts(m);
-    if (!toStrip.has(i) || parts === null || !estDict(m)) return m;
+    if (parts === null || !estDict(m)) return m;
     const kept: unknown[] = [];
     let stripped = false;
     for (const b of parts) {

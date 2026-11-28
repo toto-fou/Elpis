@@ -15,24 +15,16 @@ import type { Fraicheurs, StoredSettings } from "@elpis/auth";
 import {
   bestEffort,
   CancelledError,
-  cleHashPy,
   dormirMs,
   ErreurPython,
   estDict,
   estErreurAnnulation,
-  fixePy,
-  floatPy,
-  intPy,
-  iterExige,
-  ouPy,
   reprPy,
-  strPy,
-  veritePy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config } from "@elpis/config";
+import { config, envFloat, envInt } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
   clientBuiltinRef,
@@ -89,27 +81,14 @@ const log = journal("routines");
 /** Portée créée au chargement du module : chaque run part dans un contexte neuf (`contextvars.Context()`), sans la cible ni l'exécution de son lanceur. */
 const CONTEXTE_VIDE = new AsyncResource("elpis.routines");
 
-/** `max(min, int(os.environ.get(nom, défaut)))` ; une valeur illisible est signalée et remplacée par le défaut (écart : Python refusait le module). */
+/** Whole-number environment variable, at least `min`; unset or unreadable (reported by `envInt`), `defaut`. */
 function reglageEntier(nom: string, defaut: number, min: number): number {
-  const brut = process.env[nom];
-  if (brut === undefined) return defaut;
-  try {
-    return Math.max(min, intPy(brut));
-  } catch {
-    log.warn(`[ROUTINES] ${nom}=${reprPy(brut)} illisible : ${defaut} retenu`);
-    return defaut;
-  }
+  return Math.max(min, envInt(process.env, nom) ?? defaut);
 }
 
+/** Finite decimal environment variable, at least `min`; unset or unreadable (reported by `envFloat`), `defaut`. */
 function reglageFlottant(nom: string, defaut: number, min: number): number {
-  const brut = process.env[nom];
-  if (brut === undefined) return defaut;
-  try {
-    return Math.max(min, floatPy(brut));
-  } catch {
-    log.warn(`[ROUTINES] ${nom}=${reprPy(brut)} illisible : ${defaut} retenu`);
-    return defaut;
-  }
+  return Math.max(min, envFloat(process.env, nom) ?? defaut);
 }
 
 const CADRE_EVENEMENT =
@@ -149,7 +128,7 @@ export const BOOT_ID = randomBytes(8).toString("hex");
 
 /** `str(e)` de Python. */
 function texte(e: unknown): string {
-  return e instanceof Error ? e.message : strPy(e);
+  return e instanceof Error ? e.message : typeof e === "string" ? e : "non-Error value thrown";
 }
 
 /** `type(e).__name__`. */
@@ -163,9 +142,14 @@ function reprErreur(e: unknown): string {
   return `${nomType(e)}(${reprPy(texte(e))})`;
 }
 
+/** A usage figure the loop reported: the number, or nothing when it is not one (the store writes it as a whole count). */
+function figure(v: unknown): number | undefined {
+  return typeof v === "number" ? v : undefined;
+}
+
 /** Clé synthétique d'un run = clé d'annulation : source unique de l'exécuteur et de la route « stop ». */
-export function runChatKey(routineId: unknown, runId: unknown): string {
-  return `routine:${intPy(routineId)}:run:${intPy(runId)}`;
+export function runChatKey(routineId: number, runId: number): string {
+  return `routine:${routineId}:run:${runId}`;
 }
 
 /** Chemins écrits pendant un run, dans l'ordre d'écriture, écritures en échec écartées. */
@@ -173,8 +157,7 @@ export function filesWritten(events: unknown): string[] {
   const out: string[] = [];
   if (!Array.isArray(events)) return out;
   for (const ev of events) {
-    if (!estDict(ev) || ev["type"] !== "tool_result") continue;
-    if (!veritePy(Object.hasOwn(ev, "ok") ? ev["ok"] : true)) continue;
+    if (!estDict(ev) || ev["type"] !== "tool_result" || ev["ok"] === false) continue;
     const p = ev["path"];
     if (typeof p !== "string" || !p.trim()) continue;
     const chemin = p.trim();
@@ -234,34 +217,54 @@ export function deniedForRoutine(): Set<string> {
   }
 }
 
+/** Text of a field of an MCP entry: the text itself, `""` when the field is absent or null, `undefined` for any other form (the entry cannot be read). */
+function entryText(entry: Dict, key: string): string | undefined {
+  const v = Object.hasOwn(entry, key) ? entry[key] : undefined;
+  if (typeof v === "string") return v;
+  return v === undefined || v === null ? "" : undefined;
+}
+
 /** Secrets MCP relus au coffre pour le compte `proprietaire` (si leur politique les permet aux routines) : partagé résolu par id, outils locaux reconstruits, manifeste par nom, perso par id puis url puis nom ; le reste est jeté. */
 export async function rehydrateMcpSecrets(
   base: Base,
-  snapshot: unknown,
+  snapshot: readonly unknown[],
   reglages: Pick<StoredSettings, "mcp_servers" | "shared_mcp_visible"> | null,
   confiance = false,
   proprietaire: number | null = null,
 ): Promise<Dict[]> {
   const serveurs: unknown[] = Array.isArray(reglages?.mcp_servers) ? reglages.mcp_servers : [];
   const visibles = new Set(
-    (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).map((v) => strPy(v)),
+    (Array.isArray(reglages?.shared_mcp_visible) ? reglages.shared_mcp_visible : []).filter(
+      (v): v is string => typeof v === "string",
+    ),
   );
   const parId = new Map<string, Dict>();
-  const parUrl = new Map<unknown, Dict>();
-  const parNom = new Map<unknown, Dict>();
+  const parUrl = new Map<string, Dict>();
+  const parNom = new Map<string, Dict>();
   for (const s of serveurs) {
     if (!estDict(s)) continue;
-    if (veritePy(s["id"])) parId.set(strPy(s["id"]), s);
-    if (veritePy(s["url"])) parUrl.set(cleHashPy(s["url"]), s);
-    if (veritePy(s["name"])) parNom.set(cleHashPy(s["name"]), s);
+    const [id, url, name] = [entryText(s, "id"), entryText(s, "url"), entryText(s, "name")];
+    if (id) parId.set(id, s);
+    if (url) parUrl.set(url, s);
+    if (name) parNom.set(name, s);
   }
   const out: Dict[] = [];
-  for (const brut of iterExige(ouPy(snapshot, []))) {
-    if (!estDict(brut)) continue;
-    const cfg: Dict = { ...brut };
+  for (const item of snapshot) {
+    if (!estDict(item)) continue;
+    const cfg: Dict = { ...item };
+    const [id, url, name, manifest] = [
+      entryText(cfg, "id"),
+      entryText(cfg, "url"),
+      entryText(cfg, "name"),
+      entryText(cfg, "manifest"),
+    ];
+    if (id === undefined || url === undefined || name === undefined || manifest === undefined) {
+      warnThrottled("[routines] MCP entry of the snapshot skipped", "a field is not text");
+      continue;
+    }
     const rid = sharedId(cfg["id"]);
     if (rid !== null) {
-      if (!visibles.has(strPy(cfg["id"]))) continue;
+      if (!visibles.has(id)) continue;
       const resolu = await resolveConfig(base, rid, { routine: true });
       if (resolu) out.push(resolu);
       continue;
@@ -271,20 +274,18 @@ export async function rehydrateMcpSecrets(
       out.push(ref);
       continue;
     }
-    if (!veritePy(cfg["id"]) && veritePy(cfg["manifest"])) {
-      const mcfg = resolveExternalCfg(strPy(cfg["manifest"]));
+    if (!id && manifest) {
+      const mcfg = resolveExternalCfg(manifest);
       if (mcfg) {
         if (Array.isArray(cfg["filter_categories"])) mcfg["filter_categories"] = cfg["filter_categories"];
         out.push(mcfg);
       }
       continue;
     }
-    let match: Dict | undefined;
-    if (veritePy(cfg["id"]) && parId.has(strPy(cfg["id"]))) match = parId.get(strPy(cfg["id"]));
-    else if (veritePy(cfg["url"]) && parUrl.has(cleHashPy(cfg["url"])))
-      match = parUrl.get(cleHashPy(cfg["url"]));
-    else if (veritePy(cfg["name"]) && parNom.has(cleHashPy(cfg["name"])))
-      match = parNom.get(cleHashPy(cfg["name"]));
+    const match =
+      (id ? parId.get(id) : undefined) ??
+      (url ? parUrl.get(url) : undefined) ??
+      (name ? parNom.get(name) : undefined);
     if (match !== undefined) {
       const etat = await secretsPerso(base, proprietaire, match, { routine: true });
       const motif = etat.erreur ?? drapeauSecret(match);
@@ -293,11 +294,10 @@ export async function rehydrateMcpSecrets(
         continue;
       }
       const complete = await personalToConfig(match, { confiance, secrets: etat.valeur });
-      if (veritePy(complete)) out.push(complete);
+      if (Object.keys(complete).length > 0) out.push(complete);
     } else {
-      const nom = strPy(ouPy(cfg["name"], ouPy(cfg["id"], "?")));
       log.warn(
-        `[ROUTINES] serveur MCP du snapshot sans correspondance (${reprPy(safeSlice(nom, 0, 80))}) : ignoré`,
+        `[ROUTINES] serveur MCP du snapshot sans correspondance (${reprPy(safeSlice(name || id || "?", 0, 80))}) : ignoré`,
       );
     }
   }
@@ -562,10 +562,9 @@ export class Planificateur {
 
   /** Arrêt demandé par le propriétaire : drapeau posé (lu par la boucle) et run coupé sur-le-champ s'il est enregistré dans ce process ; faux, sans rien faire, pour le run d'un autre compte (écart au Python, qui ne contrôlait pas). */
   demanderArret(uid: number, routineId: number, runId: number): boolean {
-    const demandeur = intPy(uid);
-    const entree = this.runs.get(intPy(runId));
-    if (entree !== undefined && entree.uid !== demandeur) return false;
-    this.annulations.set(`${demandeur}|${runChatKey(routineId, runId)}`, Date.now() / 1000);
+    const entree = this.runs.get(runId);
+    if (entree !== undefined && entree.uid !== uid) return false;
+    this.annulations.set(`${uid}|${runChatKey(routineId, runId)}`, Date.now() / 1000);
     this.balayerAnnulations();
     if (entree !== undefined && entree.enregistre && !entree.termine)
       entree.controleur.abort(new CancelledError("User cancelled"));
@@ -606,7 +605,7 @@ export class Planificateur {
       const reste = limite - performance.now();
       if (reste <= 0 || !(await avantDelai(Promise.all(actifs.map((r) => r.fini)), reste))) {
         log.warn(
-          `[ROUTINES] drain shutdown : ${this.nombreRunsActifs()} run(s) toujours actif(s) après ${fixePy(timeoutS, 0)}s`,
+          `[ROUTINES] drain shutdown : ${this.nombreRunsActifs()} run(s) toujours actif(s) après ${timeoutS.toFixed(0)}s`,
         );
         return total;
       }
@@ -787,7 +786,7 @@ export class Planificateur {
       const modele = model || config.LLAMA_MODEL;
       const suite = async (): Promise<void> => {
         o.surMoteur?.(currentEngine().key);
-        const messages: Dict[] = [];
+        const messages: { role: string; content: string }[] = [];
         if (routine.system_prompt)
           messages.push({
             role: "system",
@@ -795,7 +794,7 @@ export class Planificateur {
           });
         let contenu = routine.task_prompt;
         if (o.context) {
-          const bloc = blocEvenement(strPy(o.context));
+          const bloc = blocEvenement(o.context);
           contenu = contenu ? `${contenu}\n\n${bloc}` : bloc;
         }
         messages.push({ role: "user", content: neutraliserMarqueursTour(contenu) });
@@ -811,8 +810,8 @@ export class Planificateur {
           }
           if (bloc) {
             const premier = messages[0];
-            if (premier !== undefined && premier["role"] === "system")
-              premier["content"] = `${strPy(premier["content"])}\n\n${bloc}`;
+            if (premier !== undefined && premier.role === "system")
+              premier.content = `${premier.content}\n\n${bloc}`;
             else messages.unshift({ role: "system", content: bloc });
           }
         }
@@ -822,12 +821,7 @@ export class Planificateur {
         const estAnnule = (): boolean => this.annule(compte, cleRun);
         entree.enregistre = true;
         void this.battre(runId, battement.signal);
-        const memoire =
-          bestEffort(
-            "[routines] memory setting",
-            () => config.MEMORY_ENABLED && reglages.memory_enabled,
-            (e) => e instanceof ErreurPython,
-          ) ?? false;
+        const memoire = config.MEMORY_ENABLED && reglages.memory_enabled;
         let slotParent: number | null = null;
         let sortie: SortieRun | null = null;
         const refuses = deniedForRoutine();
@@ -865,7 +859,7 @@ export class Planificateur {
             if (estAnnule()) throw new CancelledError("User cancelled", { cause: e });
             if (essai >= REGLAGES.runMaxAttempts) throw e;
             log.warn(
-              `[ROUTINES] run ${runId} tentative ${essai}/${REGLAGES.runMaxAttempts} échouée (${texte(e)}) — reprise dans ${fixePy(REGLAGES.runRetryBackoffS, 0)}s`,
+              `[ROUTINES] run ${runId} tentative ${essai}/${REGLAGES.runMaxAttempts} échouée (${texte(e)}) — reprise dans ${REGLAGES.runRetryBackoffS.toFixed(0)}s`,
             );
             await this.horloge.dormir(REGLAGES.runRetryBackoffS * 1000, signal);
           }
@@ -877,9 +871,9 @@ export class Planificateur {
             const [, visible] = brut ? extractThinking(brut) : ["", ""];
             return safeSlice((visible || "").trim(), 0, 4000);
           }) ?? safeSlice(brut, 0, 4000);
-        const jetonsEntree = intPy(ouPy(m["input_tokens"], 0));
-        const jetonsSortie = intPy(ouPy(m["output_tokens"], 0));
-        if (veritePy(m["ended_with_error"])) {
+        const jetonsEntree = figure(m["input_tokens"]);
+        const jetonsSortie = figure(m["output_tokens"]);
+        if (m["ended_with_error"] === true) {
           const marque = await markRunError(this.base, runId, {
             error: "génération interrompue (erreur LLM) — réponse partielle conservée",
             durationMs: ms(),
@@ -899,7 +893,7 @@ export class Planificateur {
           outputTokens: jetonsSortie,
           durationMs: ms(),
           summary: resume,
-          toolLimitReached: veritePy(m["tool_limit_reached"]),
+          toolLimitReached: m["tool_limit_reached"] === true,
           files: filesWritten(sortie?.[1]),
         });
         if (ok) {
@@ -1069,7 +1063,7 @@ export function planificateurDuProcess(): Planificateur | null {
 /** `_llm_reachable` : `/health` du moteur ; une sonde en panne laisse partir le run (il journalisera l'erreur réelle). */
 async function llmJoignable(): Promise<boolean> {
   try {
-    return veritePy((await getLlmHealth())["server_reachable"]);
+    return (await getLlmHealth())["server_reachable"] === true;
   } catch (e) {
     warnThrottled("[routines] llm health probe failed, run allowed", e);
     return true;

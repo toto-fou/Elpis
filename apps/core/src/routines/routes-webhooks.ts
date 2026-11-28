@@ -6,20 +6,14 @@ import { Readable } from "node:stream";
 import {
   ErreurJsonPy,
   ErreurLecturePy,
-  ErreurPython,
   ErreurValidation,
   estDict,
   estErreurAnnulation,
-  getPy,
   HttpError,
   intPy,
-  iterExige,
   lire,
-  nomTypePy,
-  ouPy,
   pyJsonLoads,
   reprPy,
-  strPy,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
@@ -35,8 +29,9 @@ import {
   recordWebhookDelivery,
 } from "./magasin";
 import type { Planificateur } from "./planificateur";
+import { readWebhookFilter } from "./rows-schema";
 import type { Routine } from "./rows-schema";
-import { brancheDe, CORPS_MAX, LimiteurDebit, resumeEvenement } from "./webhooks";
+import { brancheDe, CORPS_MAX, LimiteurDebit, payloadRepository, resumeEvenement } from "./webhooks";
 import type { Famille } from "../routes";
 import { entrees, py, reponseJsonPy } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -92,14 +87,6 @@ function idDuChemin(req: FastifyRequest): number | null {
   }
 }
 
-/** `(x or "").strip()` d'une valeur du filtre : autre chose qu'une chaîne lève comme Python. */
-function texteFiltre(v: unknown): string {
-  const t = ouPy(v, "");
-  if (typeof t !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(t)}' object has no attribute 'strip'`);
-  return t.trim();
-}
-
 /** `json.loads(raw.decode("utf-8", errors="replace")) or {}`, `{}` hors dict ou sur ValueError. */
 function lirePayload(brut: Buffer): Dict {
   try {
@@ -112,23 +99,14 @@ function lirePayload(brut: Buffer): Dict {
   }
 }
 
-/** Raison du refus du filtre de la routine, `null` si la livraison passe. */
+/** Reason the routine's filter refuses the delivery, `null` when it passes; a filter that cannot be read lets nothing through. */
 function horsFiltre(r: Routine, event: string, payload: Dict): string | null {
-  const flt = r.webhook_filter;
-  const events: string[] = [];
-  for (const e of iterExige(ouPy(getPy(flt, "events"), []))) {
-    const s = strPy(e).trim();
-    if (s) events.push(s.toLowerCase());
-  }
-  if (events.length && !events.includes(event)) return `event ${reprPy(event)} hors filtre`;
-  const branche = texteFiltre(getPy(flt, "branch"));
-  if (branche && brancheDe(event, payload) !== branche) return "branche hors filtre";
-  const depot = texteFiltre(getPy(flt, "repo")).toLowerCase();
-  if (depot) {
-    const repository = lire(payload, "repository");
-    const depotRecu = estDict(repository) ? lire(repository, "full_name") : undefined;
-    if (strPy(ouPy(depotRecu, "")).toLowerCase() !== depot) return "dépôt hors filtre";
-  }
+  const flt = readWebhookFilter(r.webhook_filter);
+  if (flt.eventsDeclared && !flt.events.includes(event)) return `event ${reprPy(event)} hors filtre`;
+  if (flt.branch === undefined || (flt.branch !== "" && brancheDe(event, payload) !== flt.branch))
+    return "branche hors filtre";
+  if (flt.repo === undefined || (flt.repo !== "" && payloadRepository(payload).toLowerCase() !== flt.repo))
+    return "dépôt hors filtre";
   return null;
 }
 

@@ -297,6 +297,58 @@ export function readCount(row: Ligne | undefined): number {
   return row === undefined ? 0 : parseColumns(countColumns, "editor_routine_runs", row).n;
 }
 
+/** What a stored webhook filter lets through. A form that cannot be read never lets a delivery through. */
+interface WebhookFilter {
+  /** Lower-cased names of the events listed. */
+  events: string[];
+  /** The filter lists events (an unreadable entry counts as listed): a delivery whose event is not in `events` is refused. */
+  eventsDeclared: boolean;
+  /** Branch to match, "" for none, `undefined` when the stored form cannot be read. */
+  branch: string | undefined;
+  /** Repository to match in lower case, "" for none, `undefined` when the stored form cannot be read. */
+  repo: string | undefined;
+}
+
+const filterText = z.preprocess(
+  (v) => (v === undefined || v === null ? "" : v),
+  z.string({ error: "expected text" }).transform((t) => t.trim()),
+);
+
+/** The `webhook_filter` of a routine, key by key; a key of another form is reported once a minute (never its value). */
+export function readWebhookFilter(filter: Dict): WebhookFilter {
+  const own = (key: string): unknown => (Object.hasOwn(filter, key) ? filter[key] : undefined);
+  const unreadable = (key: string): void =>
+    warnThrottled(`[routines] editor_routines.webhook_filter.${key} unreadable`, "nothing is let through");
+  const listed = own("events");
+  const events: string[] = [];
+  let eventsDeclared = false;
+  if (listed !== undefined && listed !== null) {
+    if (!Array.isArray(listed)) {
+      unreadable("events");
+      eventsDeclared = true;
+    } else
+      for (const item of listed) {
+        if (typeof item !== "string") {
+          unreadable("events");
+          eventsDeclared = true;
+        } else if (item.trim() !== "") {
+          events.push(item.trim().toLowerCase());
+          eventsDeclared = true;
+        }
+      }
+  }
+  const branch = filterText.safeParse(own("branch"));
+  const repo = filterText.safeParse(own("repo"));
+  if (!branch.success) unreadable("branch");
+  if (!repo.success) unreadable("repo");
+  return {
+    events,
+    eventsDeclared,
+    branch: branch.success ? branch.data : undefined,
+    repo: repo.success ? repo.data.toLowerCase() : undefined,
+  };
+}
+
 /** The run count of one routine in a `GROUP BY routine_id` row. */
 export function readRunningCount(row: Ligne): { routine_id: number; n: number } {
   return parseColumns(runningColumns, "editor_routine_runs", row);

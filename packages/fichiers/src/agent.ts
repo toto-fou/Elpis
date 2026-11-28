@@ -28,6 +28,8 @@ import {
   parseJsonExactInts,
   pyParent,
   pyPath,
+  readEach,
+  readOne,
   texteJsonPy,
   trimEndChars,
   warnThrottled,
@@ -1267,9 +1269,8 @@ export class AgentClient implements AgentBac {
         }
         if (++seen > JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
         // The events are read back from a file of the sandbox: one that does not parse is skipped, the cursor moves on with the end frame.
-        const e = jobEventSchema.safeParse(obj);
-        if (e.success) events.push(e.data);
-        else warnSkipped("job event", e.error);
+        const e = readOne(jobEventSchema, obj, "[files] agent job event skipped");
+        if (e !== null) events.push(e);
       }
     } catch (e) {
       if (o.arret?.aborted) throw new AgentError("cancelled", "veille arrêtée");
@@ -1532,22 +1533,9 @@ export const JOBS_LOT = 256;
 /** Hello of an agent of any version: a version handshake must read the hello of an older agent, whose shape may differ; `version: null` is an unknown version, hence a relaunch. */
 type Hello = { readonly version: string | null };
 
-/** One warning naming where an item of a relayed list failed to parse (never its value); the item is skipped. */
-function warnSkipped(what: string, error: z.ZodError): void {
-  journalDe("files").warn(
-    `[files] agent ${what} skipped: unreadable at ${error.issues[0]?.path.join(".") ?? "?"}`,
-  );
-}
-
 /** The job cards that parse: they come back from files the sandbox can rewrite, so one bad card must not fail the list. */
 function readCards(items: readonly unknown[]): JobCard[] {
-  const cards: JobCard[] = [];
-  for (const item of items) {
-    const c = jobCardSchema.safeParse(item);
-    if (c.success) cards.push(c.data);
-    else warnSkipped("job card", c.error);
-  }
-  return cards;
+  return readEach(jobCardSchema, items, "[files] agent job card skipped");
 }
 
 function readHello(d: Dict | null): Hello | null {

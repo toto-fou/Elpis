@@ -91,17 +91,14 @@ describe("vault routes: request forms", () => {
       null: [400, INVALID_REQUEST],
       list: [400, INVALID_REQUEST],
       truncated: [400, INVALID_JSON],
-      notUtf8: [500, "Internal Server Error"],
-      utf16: [200, 2],
-      nan: [400, field("value")],
-      loneSurrogate: [
-        422,
-        { detail: "Invalid secret value: 16384 characters at most.", code: "secret_value_invalid" },
-      ],
+      notUtf8: [400, INVALID_JSON],
+      utf16: [400, INVALID_JSON],
+      nan: [400, INVALID_JSON],
+      loneSurrogate: [400, INVALID_JSON],
       extraKey: [400, INVALID_REQUEST],
       number: [400, field("value")],
-      ok: [200, 3],
-      textPlain: [200, 4],
+      ok: [200, 2],
+      textPlain: [200, 3],
     });
   });
 
@@ -153,14 +150,29 @@ describe("vault routes: request forms", () => {
     });
   });
 
-  it("an MCP server secret: the update route takes a new value", async () => {
+  it("an MCP server secret: the update route refuses a new value, as rotation does; other fields still change", async () => {
     const mcp = await creerSecret(
       core.base,
       uid,
       { name: "mcp-srv", kind: "mcp", scope: { server: "srv-1" }, value: '{"auth":"x"}' },
       { ...ACTOR, userId: uid },
     );
-    const [status, reply] = await send("PUT", `/api/secrets/${mcp.id}`, JSON.stringify({ value: "nue" }));
-    expect([status, (reply as { secret?: { version: number } }).secret?.version]).toEqual([200, 2]);
+    expect(await send("PUT", `/api/secrets/${mcp.id}`, JSON.stringify({ value: "nue" }))).toEqual([
+      409,
+      {
+        detail:
+          "This secret holds the credentials of an MCP server: change or delete them with the server (MCP servers; Administration › Models and services › MCP for a shared server). A new value would replace them with a single value.",
+        code: "secret_managed",
+      },
+    ]);
+    const [status, reply] = await send(
+      "PUT",
+      `/api/secrets/${mcp.id}`,
+      JSON.stringify({ value: "", username: "svc" }),
+    );
+    expect([status, (reply as { secret?: { version: number; username: string } }).secret]).toEqual([
+      200,
+      expect.objectContaining({ version: 1, username: "svc" }),
+    ]);
   });
 });

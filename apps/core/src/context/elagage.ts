@@ -587,7 +587,10 @@ const VISION_FRAME_PLACEHOLDER =
   "[previous screenshot elided to save context — call desktop_observe to see the current screen]";
 
 function porteImage(m: unknown): boolean {
-  return contentParts(m)?.some(isImageUrlPart) ?? false;
+  const parts = contentParts(m);
+  if (parts === null) return false;
+  for (const p of parts) if (isImageUrlPart(p)) return true;
+  return false;
 }
 
 /** Images gardées par la boucle : élaguées au-delà de `VISION_SEUIL`, jusqu'à `VISION_KEEP` (le préfixe ne bouge qu'une capture sur quatre). */
@@ -596,7 +599,8 @@ export const VISION_SEUIL = 5;
 
 /** Copie où, au-delà de `seuil` images, seules les `keep` dernières restent ; les plus anciennes deviennent un court texte. */
 export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep): unknown[] {
-  const imgIdx = messages.flatMap((m, i) => (porteImage(m) ? [i] : []));
+  const imgIdx: number[] = [];
+  for (let i = 0; i < messages.length; i++) if (porteImage(messages[i])) imgIdx.push(i);
   if (imgIdx.length <= Math.max(0, keep, seuil)) return messages;
   const toStrip = new Set(keep <= 0 ? imgIdx : imgIdx.slice(0, -keep));
   return messages.map((m, i) => {
